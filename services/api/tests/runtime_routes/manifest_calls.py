@@ -328,6 +328,18 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ),
     ),
     "/compliance/control": _SHELL,
+    # PRP-106 item 5: the policy pages list GET /api/v1/governance/policy/domains/{domain}/
+    # {policies,violations,exceptions} (limit=25) and /status on render. They are not listed: the
+    # in-memory composed app has no Cosmos, so the engine is disabled there and every call answers
+    # 503 by design (same reason as /interactions). A stack with Cosmos answers 200 with empty
+    # lists; the calls are covered by the page and mock-API tests and the real-stack browser
+    # suite. The detail routes also need an id taken from a list row.
+    "/governance/policies": _SHELL,
+    "/governance/policy": _SHELL,
+    "/governance/policy/edit": _SHELL,
+    "/governance/violations": _SHELL,
+    "/governance/violation": _SHELL,
+    "/governance/exceptions": _SHELL,
     "/catalog": (
         *_SHELL,
         ApiCall("/api/v1/catalog/domains/{domain}/entities", q(page_size=50)),
