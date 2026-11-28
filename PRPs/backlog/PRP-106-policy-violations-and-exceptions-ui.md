@@ -230,10 +230,10 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-a0ee7556c7f80cd3c (07496b5f) | plan approved 2026-11-28 (s-0b15f6): 1 -> 2/3/4 [P] -> 5 -> 6 -> 8; one reviewer per item. Review REWORK (mock error contract drift: 422 vs 409, reason codes, 503 engine-off) fixed in 6680d514; 120 vitest pass, lint, typecheck, Snyk 0 |
-| 2 | in-progress | | dispatched 2026-11-28 |
-| 3 | in-progress | | dispatched 2026-11-28 |
+| 2 | merged | worktree-agent-a225d7fbd2c66d8b8 (11cdb48b) | review APPROVE (nits: transport-retry mints a new idempotency key, list params diffed by index, runtime `@vite-ignore` mock import in policies.test) |
+| 3 | merged | worktree-agent-a0261cb42706042dd (7d7081f7) | review APPROVE (nit: no 'start next draft' on a published version); found mock bounds drift, fixed in 04b49e1a; 230 vitest on integration, lint, typecheck, prettier, Snyk 0 |
 | 4 | merged | worktree-agent-aacd8f2fb78ce5748 (af811541) | review APPROVE (nits: policy-id slug validation, filter reset on domain change, first-page exceptions on violation page, 90-day max hard-coded); 153 vitest on integration, typecheck, Snyk 0 |
-| 5 | todo | | |
+| 5 | in-progress | | dispatched 2026-11-28 |
 | 6 | todo | | |
 | 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up #427 |
 | 8 | todo | | |
