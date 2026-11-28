@@ -229,14 +229,16 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | in-progress | | plan approved 2026-11-28 (s-0b15f6): 1 -> 2/3/4 [P] -> 5 -> 6 -> 8; one reviewer per item |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
-| 7 | todo | | serial-after PRP-108 |
+| 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up issue filed at close-out |
 | 8 | todo | | |
+
+Plan deltas approved 2026-11-28: stale draft is 409 `stale_version` (missing If-Match 422 `precondition_required`), not 412; capability text read from `GET /status` `points[]` with `capabilities.ts` fallback; interaction link `/interactions?domain_id=&interaction_id=`; Tier-2 inventory appends allowed in `frontend/tests/mock-api/features/registry.test.ts` (item 1), `frontend/src/app/shell.test.tsx`, `frontend/tests/e2e/shell.spec.ts`, `services/api/tests/runtime_routes/manifest_calls.py` (item 5).
 
 ## Completion note (filled at ship)
 - Date and PR:
