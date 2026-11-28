@@ -14,7 +14,7 @@ depends_on: [PRP-105-policy-engine-core]
 wave: W23
 branch: prp-106-policy-ui
 allow_parallel: true
-issues: []
+issues: [427]
 ---
 
 # PRP-106: Governance policy, violations and exceptions UI
@@ -235,7 +235,7 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
-| 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up issue filed at close-out |
+| 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up #427 |
 | 8 | todo | | |
 
 Plan deltas approved 2026-11-28: stale draft is 409 `stale_version` (missing If-Match 422 `precondition_required`), not 412; capability text read from `GET /status` `points[]` with `capabilities.ts` fallback; interaction link `/interactions?domain_id=&interaction_id=`; Tier-2 inventory appends allowed in `frontend/tests/mock-api/features/registry.test.ts` (item 1), `frontend/src/app/shell.test.tsx`, `frontend/tests/e2e/shell.spec.ts`, `services/api/tests/runtime_routes/manifest_calls.py` (item 5).
