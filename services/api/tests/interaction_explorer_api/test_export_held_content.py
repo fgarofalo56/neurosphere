@@ -3,7 +3,7 @@
 Criterion 5: "Held content is exportable; nothing in this PRP deletes content." An export of held
 interactions carries their stored redacted content, says ``includes_held_content: true``, and
 leaves every interaction record and content blob in place, also after the export itself expires
-and its own blobs are deleted. Harness from ``test_export``.
+and its own blobs are deleted. Harness from ``test_explorer_export``.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from test_content_read import (  # pyright: ignore[reportMissingImports]
     new_id,
     record_doc,
 )
-from test_export import ExportApi  # pyright: ignore[reportMissingImports]
+from test_explorer_export import ExportApi  # pyright: ignore[reportMissingImports]
 
 HOLD = "hold-2026-0007"
 

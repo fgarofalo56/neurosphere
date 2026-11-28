@@ -2,7 +2,7 @@
 
 Reuses, without editing, the item 3-5 harnesses in ``services/api/tests/interaction_explorer_api``
 (those directories have no ``__init__.py``, so they are put on ``sys.path`` here and imported by
-module name, as ``test_export`` imports ``test_content_read``): the PRP-06 dev-issuer authz
+module name, as ``test_explorer_export`` imports ``test_content_read``): the PRP-06 dev-issuer authz
 harness, the spying :class:`InMemoryInteractionStore` (counts every decrypt), the spying audit
 repository (counts every append), the recording denial hook, and the spying export backend and
 key wrapper (counts every bundle unwrap). What this module adds:
@@ -66,8 +66,8 @@ from test_content_read import (  # noqa: E402  # pyright: ignore[reportMissingIm
     investigator_role,
     object_id,
 )
-from test_export import BODY as _BODY  # noqa: E402  # pyright: ignore[reportMissingImports]
-from test_export import ExportApi  # noqa: E402  # pyright: ignore[reportMissingImports]
+from test_explorer_export import BODY as _BODY  # noqa: E402  # pyright: ignore[reportMissingImports]
+from test_explorer_export import ExportApi  # noqa: E402  # pyright: ignore[reportMissingImports]
 from test_replay_payload import (  # noqa: E402  # pyright: ignore[reportMissingImports]
     TRACE,
     CountingReader,

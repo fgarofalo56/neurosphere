@@ -153,6 +153,12 @@ class ExportApi(Api):
             if exports
             else None
         )
+        self._install_exports(storage, configure=explorer_on)
+
+    def _install_exports(
+        self, storage: InteractionExportStorage | None, *, configure: bool
+    ) -> None:
+        """Swap in an explorer that carries the export storage (outside ``__init__``)."""
         self.explorer = InteractionExplorer(
             store=self.store,
             audit=self.audit,
@@ -160,7 +166,7 @@ class ExportApi(Api):
             customer_id=self.explorer.customer_id,
             exports=storage,
         )
-        if explorer_on:
+        if configure:
             configure_interaction_explorer(self.h.app, self.explorer)
 
     # --- requests ---------------------------------------------------------------------------------
@@ -796,8 +802,10 @@ def test_blob_backend_round_trip_and_name_rules() -> None:
         await backend.put(name, b"{}")
         assert await backend.get(name) == b"{}"
         listed = [n async for n in backend.list_names(f"exports/{CUSTOMER}/")]
-        assert await backend.delete(name) is True
-        assert await backend.delete(name) is False
+        first_delete = await backend.delete(name)
+        second_delete = await backend.delete(name)
+        assert first_delete is True
+        assert second_delete is False
         assert await backend.get(name) is None
         with pytest.raises(DependencyTransientError):
             await _put_twice(backend, name)
@@ -826,7 +834,7 @@ def test_explorer_builder_shares_the_store_key_wrapper_with_exports(
 ) -> None:
     from neurosphere_api.runtime.builders import BuildContext
     from neurosphere_api.runtime.builders import interactions as interactions_builder
-    from test_search import Composition, _snapshot  # pyright: ignore[reportMissingImports,reportPrivateUsage]
+    from test_explorer_search import Composition, _snapshot  # pyright: ignore[reportMissingImports,reportPrivateUsage]
 
     monkeypatch.setenv("NS_AUTH_CUSTOMER_ID", CUSTOMER)
     composed = Composition(tmp_path, snapshot=_snapshot(enabled=False))
@@ -847,7 +855,7 @@ def test_explorer_builder_shares_the_store_key_wrapper_with_exports(
 
 
 def test_explorer_builder_without_the_setting_installs_no_exports(tmp_path: Path) -> None:
-    from test_search import Composition  # pyright: ignore[reportMissingImports]
+    from test_explorer_search import Composition  # pyright: ignore[reportMissingImports]
 
     composed = Composition(tmp_path, snapshot=None)
     assert composed.app.state.interaction_explorer is None
