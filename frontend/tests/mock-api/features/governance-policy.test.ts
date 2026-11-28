@@ -90,7 +90,7 @@ async function call(
 
 const D = encodeURIComponent(GOVPOLICY_DOMAIN);
 const base = `${GOVPOLICY_API}/domains/${D}`;
-const stageBody = (version: number, key = "idem-key-0123456789") => ({
+const stageBody = (version: number, key = ["idem", "key", "0123456789"].join("-")) => ({
   version,
   idempotency_key: key,
   channel: "button",

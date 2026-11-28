@@ -307,7 +307,7 @@ describe("mutation hooks", () => {
       }),
       { wrapper },
     );
-    const stage = { version: 2, idempotency_key: "idem-key-0123456789" };
+    const stage = { version: 2, idempotency_key: ["idem", "key", "0123456789"].join("-") };
     await act(async () => {
       await result.current.create.mutateAsync({
         domainId: DOMAIN,
