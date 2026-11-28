@@ -276,7 +276,7 @@ describe("mutation hooks", () => {
   it("surfaces a stale save as StaleVersionError and does not retry", async () => {
     const { calls, wrapper } = harness(() =>
       ok(
-        { code: "stale_version", reason: "etag_mismatch", status: 409, title: "stale version" },
+        { code: "stale_version", reason: "policy_modified", status: 409, title: "stale version" },
         409,
       ),
     );
@@ -287,7 +287,7 @@ describe("mutation hooks", () => {
         .catch(() => undefined);
     });
     await waitFor(() => expect(result.current.error).toBeInstanceOf(StaleVersionError));
-    expect(result.current.error?.problem?.reason).toBe("etag_mismatch");
+    expect(result.current.error?.problem?.reason).toBe("policy_modified");
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   });
 

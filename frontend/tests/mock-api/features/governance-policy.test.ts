@@ -16,7 +16,9 @@ import {
   GOVPOLICY_API,
   GOVPOLICY_DOMAIN,
   GOVPOLICY_DOMAIN_EMPTY,
+  GOVPOLICY_DOMAIN_ENGINE_OFF,
   GOVPOLICY_DOMAIN_FORBIDDEN,
+  POLICY_OTHER_CUSTOMER_ID,
   MOCK_POINTS,
   POLICY_DRAFT_ID,
   POLICY_DRAFT_READY_ID,
@@ -159,6 +161,7 @@ describe("governance policy mock: policies", () => {
     const kinds = r.body["policy"]["rules"].map((x: Body) => x["kind"]);
     expect(kinds).toContain("identity_entitlement");
     expect(r.body["publish_refusals"]).toEqual([
+      { reason: "rule_kind_unavailable", pointer: "/rules/1/kind" },
       { reason: "rule_kind_unavailable", pointer: "/rules/2/kind" },
     ]);
   });
@@ -212,7 +215,7 @@ describe("governance policy mock: draft writes", () => {
     const loaded = await call("GET", path);
     const stale = await call("PUT", `${path}/draft`, { body, ifMatch: '"etag-old"' });
     expect(stale.status).toBe(409);
-    expect(stale.body).toMatchObject({ code: "stale_version", reason: "etag_mismatch" });
+    expect(stale.body).toMatchObject({ code: "stale_version", reason: "policy_modified" });
     expect((await call("GET", path)).body["etag"]).toBe(loaded.body["etag"]);
   });
 
@@ -253,9 +256,22 @@ describe("governance policy mock: publish and retire", () => {
     expect(r.body["intent"]).toMatchObject({
       action_kind: "governance_policy_publish",
       state: "validated",
-      target_version: `${POLICY_DRAFT_READY_ID}@1`,
+      target_version: `v1`,
     });
     expect(r.body["intent"]["status_reason"]).toContain("advisory_connector");
+    // The server's three ops, in order: version (an int), digest, status.
+    const ops: Body[] = r.body["intent"]["proposed_diff"]["operations"];
+    expect(ops.map((o) => [o["op"], o["path"]])).toEqual([
+      ["test", "/policy_version"],
+      ["test", "/policy_digest"],
+      ["replace", "/status"],
+    ]);
+    expect(ops[0]?.["value"]).toBe(1);
+    expect(ops[1]?.["value"]).toMatch(/^sha256:[0-9]{64}$/);
+    expect(ops[1]?.["value"]).toBe(
+      (await call("GET", `${base}/policies/${POLICY_DRAFT_READY_ID}`)).body["policy_digest"],
+    );
+    expect(ops[2]?.["value"]).toBe("published");
     // The policy keeps showing draft until the server says otherwise.
     const after = await call("GET", `${base}/policies/${POLICY_DRAFT_READY_ID}`);
     expect(after.body["policy"]["status"]).toBe("draft");
@@ -277,6 +293,32 @@ describe("governance policy mock: publish and retire", () => {
     expect(r.body).toMatchObject({ code: "invalid_schema", reason: "rule_kind_unavailable" });
   });
 
+  it("refuses publishing a version with mode enforce, before any state check", async () => {
+    const path = `${base}/policies/${POLICY_DRAFT_READY_ID}`;
+    const loaded = await call("GET", path);
+    const body = {
+      display_name: "Two owners",
+      mode: "enforce",
+      severity: "medium",
+      rules: loaded.body["policy"]["rules"],
+    };
+    await call("PUT", `${path}/draft`, { body, ifMatch: loaded.body["etag"] });
+    const r = await call("POST", `${path}/publish`, { body: stageBody(1) });
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({
+      code: "invalid_schema",
+      reason: "enforce_requires_mode_change",
+    });
+  });
+
+  it("is 422 policy_not_draft when publishing a version that is not a draft", async () => {
+    const r = await call("POST", `${base}/policies/${POLICY_PII_ID}/publish`, {
+      body: stageBody(2, "idem-key-publish-0003"),
+    });
+    expect(r.status).toBe(422);
+    expect(r.body).toMatchObject({ code: "invalid_schema", reason: "policy_not_draft" });
+  });
+
   it("retires a published policy and refuses retiring a draft", async () => {
     const ok = await call("POST", `${base}/policies/${POLICY_PII_ID}/retire`, {
       body: stageBody(2, "idem-key-retire-0001"),
@@ -286,16 +328,40 @@ describe("governance policy mock: publish and retire", () => {
     const bad = await call("POST", `${base}/policies/${POLICY_DRAFT_READY_ID}/retire`, {
       body: stageBody(1, "idem-key-retire-0002"),
     });
-    expect(bad.body).toMatchObject({ code: "stale_version", reason: "policy_not_published" });
+    expect(bad.status).toBe(422);
+    expect(bad.body).toMatchObject({ code: "invalid_schema", reason: "policy_not_published" });
   });
 
-  it("is 403 for a read-only role on writes", async () => {
-    const r = await call("POST", `${base}/policies/${POLICY_PII_ID}/retire`, {
-      body: stageBody(2),
-      role: "viewer",
+  it("is 403 for any role without govpolicy.manage on writes", async () => {
+    for (const role of ["viewer", "analyst", "auditor"]) {
+      const r = await call("POST", `${base}/policies/${POLICY_PII_ID}/retire`, {
+        body: stageBody(2),
+        role,
+      });
+      expect(r.status, role).toBe(403);
+      expect(r.body["code"]).toBe("forbidden");
+    }
+    const steward = await call("POST", `${base}/policies/${POLICY_PII_ID}/retire`, {
+      body: stageBody(2, "idem-key-retire-0009"),
+      role: "steward",
     });
-    expect(r.status).toBe(403);
-    expect(r.body["code"]).toBe("forbidden");
+    expect(steward.status).toBe(201);
+  });
+
+  it("is 409 policy_draft_exists on creating over an open draft and policy_exists for another customer's id", async () => {
+    const rules = [
+      { rule_id: "o", kind: "required_owner", applies_to: {}, params: { min_owners: 2 } },
+    ];
+    const body = { display_name: "x", mode: "audit", severity: "low", rules };
+    const open = await call("POST", `${base}/policies`, {
+      body: { ...body, policy_id: POLICY_DRAFT_READY_ID },
+    });
+    expect(open.status).toBe(409);
+    expect(open.body).toMatchObject({ code: "stale_version", reason: "policy_draft_exists" });
+    const taken = await call("POST", `${base}/policies`, {
+      body: { ...body, policy_id: POLICY_OTHER_CUSTOMER_ID },
+    });
+    expect(taken.body).toMatchObject({ code: "stale_version", reason: "policy_exists" });
   });
 });
 
@@ -340,6 +406,7 @@ describe("governance policy mock: violations and evidence", () => {
 
 describe("governance policy mock: exceptions", () => {
   const path = (id: string): string => `${base}/violations/${id}/exception-requests`;
+  const as = { role: "steward" };
   const request = (over: Body = {}): Body => ({
     justification_code: "business_continuity",
     justification_text: "Synthetic justification for the test.",
@@ -359,7 +426,7 @@ describe("governance policy mock: exceptions", () => {
   });
 
   it("opens a review item and lists the new exception as requested", async () => {
-    const r = await call("POST", path(VIOLATION_OPEN_ID), { body: request() });
+    const r = await call("POST", path(VIOLATION_OPEN_ID), { ...as, body: request() });
     expect(r.status).toBe(201);
     expect(r.body["review_item_id"]).toMatch(/^review-exc-new-/);
     expect(r.body["exception"]["status"]).toBe("requested");
@@ -368,23 +435,39 @@ describe("governance policy mock: exceptions", () => {
   });
 
   it("refuses with a readable problem detail on the refused violation", async () => {
-    const r = await call("POST", path(VIOLATION_REFUSED_ID), { body: request() });
+    const r = await call("POST", path(VIOLATION_REFUSED_ID), { ...as, body: request() });
     expect(r.status).toBe(409);
-    expect(r.body).toMatchObject({
-      code: "capability_unavailable",
-      reason: "exception_workflow_unavailable",
-    });
+    expect(r.body).toMatchObject({ code: "stale_version", reason: "violation_not_open" });
     expect(String(r.body["detail"]).length).toBeGreaterThan(10);
   });
 
+  it("needs action.propose: an analyst may request, an admin or viewer may not", async () => {
+    expect(
+      (await call("POST", path(VIOLATION_OPEN_ID), { role: "analyst", body: request() })).status,
+    ).toBe(201);
+    for (const role of ["admin", "viewer", "auditor"]) {
+      const r = await call("POST", path(VIOLATION_OPEN_ID), { role, body: request() });
+      expect(r.status, role).toBe(403);
+    }
+  });
+
+  it("refuses a malformed justification with invalid_justification", async () => {
+    for (const over of [{ justification_code: "Bad Code" }, { justification_text: "" }]) {
+      const r = await call("POST", path(VIOLATION_OPEN_ID), { ...as, body: request(over) });
+      expect(r.body).toMatchObject({ code: "invalid_schema", reason: "invalid_justification" });
+    }
+  });
+
   it("refuses a violation that is not open and an expiry out of range", async () => {
-    const closed = await call("POST", path(VIOLATION_EXCEPTED_ID), { body: request() });
+    const closed = await call("POST", path(VIOLATION_EXCEPTED_ID), { ...as, body: request() });
     expect(closed.body).toMatchObject({ code: "stale_version", reason: "violation_not_open" });
     const far = await call("POST", path(VIOLATION_OPEN_ID), {
+      ...as,
       body: request({ expires_at: isoInDays(400) }),
     });
-    expect(far.body).toMatchObject({ code: "invalid_schema", reason: "expiry_out_of_range" });
+    expect(far.body).toMatchObject({ code: "invalid_schema", reason: "invalid_exception_expiry" });
     const past = await call("POST", path(VIOLATION_OPEN_ID), {
+      ...as,
       body: request({ expires_at: isoInDays(-1) }),
     });
     expect(past.status).toBe(422);
@@ -417,6 +500,26 @@ describe("governance policy mock: bindings and status", () => {
     ]);
     expect(r.body["points"]).toEqual(MOCK_POINTS);
     expect(r.body["runs_truncated"]).toBe(false);
+  });
+});
+
+describe("governance policy mock: engine off", () => {
+  it("answers 503 dependency_transient with reason capability_unavailable on every domain route", async () => {
+    const root = `${GOVPOLICY_API}/domains/${encodeURIComponent(GOVPOLICY_DOMAIN_ENGINE_OFF)}`;
+    for (const [method, route] of [
+      ["GET", `${root}/policies`],
+      ["GET", `${root}/violations`],
+      ["GET", `${root}/exceptions`],
+      ["GET", `${root}/bindings`],
+      ["PUT", `${root}/policies/${POLICY_PII_ID}/draft`],
+    ] as const) {
+      const r = await call(method, route);
+      expect(r.status, route).toBe(503);
+      expect(r.body).toMatchObject({
+        code: "dependency_transient",
+        reason: "capability_unavailable",
+      });
+    }
   });
 });
 
@@ -473,6 +576,8 @@ describe("governance policy mock: fixtures carry no content", () => {
     const text = JSON.stringify(governancePolicyFixtures());
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
     // The pseudonymous principal is `p-` plus a repeated digit, the contract's own shape.
-    expect(text.replace(/p-([01])\1{63}/g, "p-x")).not.toMatch(/[0-9a-f]{32,}/i);
+    expect(text.replace(/p-([01])\1{63}/g, "p-x").replace(/sha256:[0-9]{64}/g, "d")).not.toMatch(
+      /[0-9a-f]{32,}/i,
+    );
   });
 });

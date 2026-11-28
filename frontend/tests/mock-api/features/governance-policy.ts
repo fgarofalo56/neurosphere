@@ -2,32 +2,41 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 
 /**
  * PRP-106 item 1 mock: the governance policy routes under `/api/v1/governance/policy`, shaped
- * after `services/api/neurosphere_api/governance/policy/{router,models}.py` (PRP-105). Every id,
+ * after `services/api/neurosphere_api/governance/policy/{router,models,service,deps}.py` and
+ * `neurosphere_core/governance/policy/{actions,exceptions,lifecycle,store}.py` (PRP-105). Every id,
  * number and timestamp is SYNTHETIC and human-readable; no fixture carries interaction content.
  *
- * ERROR-PATH TRIGGERS
- * - 403 `forbidden` on every domain route: domain `GOVPOLICY_DOMAIN_FORBIDDEN`. A read-only role
- *   (`viewer`, `auditor`, `security_auditor`) is also 403 on every write.
- * - Empty domain `GOVPOLICY_DOMAIN_EMPTY`: lists answer `items: []`; a single policy or violation
- *   is 404 `not_found`.
- * - Stale save: `PUT .../draft` with an `If-Match` that is not the draft's current ETag is 409
- *   `stale_version` (reason `etag_mismatch`); a published policy is 409 `stale_version` reason
- *   `policy_published`; a missing `If-Match` is 422 `precondition_required` (code `invalid_schema`).
+ * ERROR-PATH TRIGGERS (code / reason as the real server sends them)
+ * - 403 `forbidden`: any route of `GOVPOLICY_DOMAIN_FORBIDDEN`; a write by a role without
+ *   `govpolicy.manage` (draft, publish, retire: only steward, domain_steward, admin may) or, for
+ *   the exception request, without `action.propose` (only analyst, steward, domain_steward; an
+ *   admin does NOT hold it).
+ * - 503 `dependency_transient` reason `capability_unavailable`: every domain route of
+ *   `GOVPOLICY_DOMAIN_ENGINE_OFF` (engine not enabled in this deployment).
+ * - Empty domain `GOVPOLICY_DOMAIN_EMPTY`: lists `items: []`; a single policy or violation is
+ *   404 `not_found`.
+ * - `PUT .../draft`: no `If-Match` -> 422 `invalid_schema` reason `precondition_required`; an
+ *   `If-Match` that is not current -> 409 `stale_version` reason `policy_modified`; a published
+ *   policy -> 409 `stale_version` reason `policy_published`; a retired one -> `policy_retired`.
+ * - `POST .../policies`: a policy whose latest version is a draft -> 409 `stale_version` reason
+ *   `policy_draft_exists`; the id `POLICY_OTHER_CUSTOMER_ID` -> 409 reason `policy_exists`.
  * - Out-of-bounds parameter in a draft body (budget `threshold_percent` outside 1..100,
  *   `required_owner.min_owners` outside 1..10, attestation `max_age_days` outside 1..365, no
- *   rules, more than 32 rules): 422 `invalid_schema` with reason `parameter_out_of_bounds` and the
- *   JSON pointer in `detail`.
- * - Publish: `POLICY_DRAFT_READY_ID` -> 201 advisory `governance_policy_publish` intent (no
- *   connector until PRP-108); the same `idempotency_key` replays with 200; `POLICY_DRAFT_ID`
- *   (a rule kind with no evaluator) -> 422 `invalid_schema` reason `rule_kind_unavailable`; a
- *   policy that is not a draft -> 409 `stale_version` reason `policy_not_draft`.
- * - Retire: `POLICY_PII_ID` -> 201 advisory intent; a policy that is not published -> 409
- *   `stale_version` reason `policy_not_published`.
- * - Exception request: `VIOLATION_OPEN_ID` -> 201 with a review item id; `VIOLATION_EXCEPTED_ID`
- *   or `VIOLATION_RESOLVED_ID` -> 409 `stale_version` reason `violation_not_open`;
- *   `VIOLATION_REFUSED_ID` -> 409 `capability_unavailable` reason `exception_workflow_unavailable`
- *   with a readable detail; an expiry in the past or more than `EXCEPTION_MAX_DAYS` days away ->
- *   422 `invalid_schema` reason `expiry_out_of_range`; missing code or text -> 422.
+ *   rules, more than 32 rules): 422 `invalid_schema` reason `parameter_out_of_bounds`, JSON
+ *   pointer in `detail`.
+ * - Publish (refusal check runs first, as `check_publishable` does before `publish_diff`): a
+ *   version with `mode: enforce` -> 422 `invalid_schema` reason `enforce_requires_mode_change`; a
+ *   rule kind without an evaluator (`POLICY_DRAFT_ID`) -> 422 reason `rule_kind_unavailable`;
+ *   a version that is not a draft -> 422 reason `policy_not_draft`. `POLICY_DRAFT_READY_ID` ->
+ *   201 advisory intent; the same `idempotency_key` replays with 200.
+ * - Retire: `POLICY_PII_ID` version 2 -> 201 advisory intent; not published -> 422 reason
+ *   `policy_not_published`.
+ * - Exception request: `VIOLATION_OPEN_ID` -> 201 with a review item id; a violation that is not
+ *   open (`VIOLATION_EXCEPTED_ID`, `VIOLATION_RESOLVED_ID`) and `VIOLATION_REFUSED_ID` (open in
+ *   the list; the server's view changed since, a race) -> 409 `stale_version` reason
+ *   `violation_not_open`; expiry in the past or beyond `EXCEPTION_MAX_DAYS` -> 422 reason
+ *   `invalid_exception_expiry`; missing or malformed code or text -> 422 reason
+ *   `invalid_justification`.
  * - Unknown policy or violation id: 404 `not_found`. Any other method on a route: 405.
  */
 
@@ -35,6 +44,10 @@ export const GOVPOLICY_API = "/api/v1/governance/policy";
 export const GOVPOLICY_DOMAIN = "commercial:e2e:sandbox:domain:finance";
 export const GOVPOLICY_DOMAIN_EMPTY = "commercial:e2e:sandbox:domain:empty";
 export const GOVPOLICY_DOMAIN_FORBIDDEN = "commercial:e2e:sandbox:domain:restricted";
+/** The governance policy engine is off here: every domain route answers 503. */
+export const GOVPOLICY_DOMAIN_ENGINE_OFF = "commercial:e2e:sandbox:domain:engine-off";
+/** A policy id another customer already uses (`POST` -> 409 `policy_exists`). */
+export const POLICY_OTHER_CUSTOMER_ID = "pol-other-cust-001";
 
 /** Published; two versions whose rules differ by an added, a removed and a changed rule. */
 export const POLICY_PII_ID = "pol-pii-001";
@@ -68,7 +81,10 @@ export const EVIDENCE_AUDIT_REF = "aud-synth-001";
 export const EVIDENCE_WINDOW_REF = "win-synth-001";
 
 export const REVIEW_ITEM_REQUESTED_ID = "review-exc-001";
-export const READ_ONLY_ROLES: readonly string[] = ["viewer", "auditor", "security_auditor"];
+/** Roles holding `govpolicy.manage` (permissions.py): steward is the mock persona name. */
+export const MANAGE_ROLES: readonly string[] = ["steward", "domain_steward", "admin"];
+/** Roles holding `action.propose`: analyst and steward; admin does not. */
+export const PROPOSE_ROLES: readonly string[] = ["analyst", "steward", "domain_steward"];
 
 const CLOUD = "commercial";
 const CUSTOMER = "e2e";
@@ -192,7 +208,6 @@ const ATTESTATION_RULE = rule("attestation-fresh", "required_attestation", {
 interface Stored {
   doc: Doc;
   rev: number;
-  refusals: Doc[];
 }
 
 function policyDoc(id: string, version: number, status: string, rules: Doc[], over: Doc = {}): Doc {
@@ -236,7 +251,6 @@ function initialPolicies(): Map<string, Stored[]> {
             },
           ),
           rev: 1,
-          refusals: [],
         },
         {
           doc: policyDoc(
@@ -247,7 +261,6 @@ function initialPolicies(): Map<string, Stored[]> {
             { display_name: "PII handling" },
           ),
           rev: 1,
-          refusals: [],
         },
       ],
     ],
@@ -277,7 +290,6 @@ function initialPolicies(): Map<string, Stored[]> {
             { display_name: "Entitlements and content", severity: "medium" },
           ),
           rev: 1,
-          refusals: [{ reason: "rule_kind_unavailable", pointer: "/rules/2/kind" }],
         },
       ],
     ],
@@ -293,7 +305,6 @@ function initialPolicies(): Map<string, Stored[]> {
             { display_name: "Two owners", severity: "medium" },
           ),
           rev: 1,
-          refusals: [],
         },
       ],
     ],
@@ -314,7 +325,6 @@ function initialPolicies(): Map<string, Stored[]> {
             { display_name: "Legacy registration", severity: "low" },
           ),
           rev: 1,
-          refusals: [],
         },
       ],
     ],
@@ -523,12 +533,34 @@ export function governancePolicyFixtures(): unknown[] {
 const etagOf = (s: Stored): string =>
   `"etag-${String(s.doc["policy_id"])}-v${String(s.doc["policy_version"])}-r${s.rev}"`;
 
+/** `sha256:` plus 64 digits, as the server's digest shape; synthetic and deterministic. */
+function digestOf(doc: Doc): string {
+  let n = 0;
+  for (const ch of String(doc["content_sha256"])) n = (n * 31 + ch.charCodeAt(0)) % 1_000_000_007;
+  return `sha256:${String(n).padStart(64, "0")}`;
+}
+
+/** `check_publishable`: `enforce_requires_mode_change` first, then one per unevaluable rule. */
+function refusalsOf(doc: Doc): Doc[] {
+  const out: Doc[] = [];
+  if (doc["mode"] === "enforce")
+    out.push({ reason: "enforce_requires_mode_change", pointer: "/mode" });
+  const rules = (doc["rules"] ?? []) as Doc[];
+  rules.forEach((r, i) => {
+    const kind = String(r["kind"]);
+    if (!KINDS.includes(kind) || kind === UNAVAILABLE_RULE_KIND) {
+      out.push({ reason: "rule_kind_unavailable", pointer: `/rules/${i}/kind` });
+    }
+  });
+  return out;
+}
+
 function policyView(s: Stored): Doc {
   return {
     policy: s.doc,
     etag: etagOf(s),
-    policy_digest: `digest-synth-${String(s.doc["content_sha256"])}`,
-    publish_refusals: s.doc["status"] === "draft" ? s.refusals : [],
+    policy_digest: digestOf(s.doc),
+    publish_refusals: s.doc["status"] === "draft" ? refusalsOf(s.doc) : [],
   };
 }
 
@@ -691,15 +723,12 @@ function stageIntent(policy: Doc, stage: "publish" | "retire", body: Doc): Doc {
       canonical_id: `${CLOUD}:${CUSTOMER}:neurosphere:governance_policy:${id}`,
       entity_type: "governance_policy",
     },
-    target_version: `${id}@${version}`,
+    target_version: `v${version}`,
     proposed_diff: {
       format: "json_patch",
       operations: [
-        {
-          op: "test",
-          path: "/policy_digest",
-          value: `digest-synth-${String(policy["content_sha256"])}`,
-        },
+        { op: "test", path: "/policy_version", value: version },
+        { op: "test", path: "/policy_digest", value: digestOf(policy) },
         { op: "replace", path: "/status", value: stage === "publish" ? "published" : "retired" },
       ],
     },
@@ -740,20 +769,23 @@ function stage(
   if (target === undefined || !/^[A-Za-z0-9._:-]{16,128}$/.test(key)) {
     return problem(ctx, 422, "invalid_schema", "invalid_stage_body");
   }
-  const status = target.doc["status"];
   if (which === "publish") {
-    if (status !== "draft") return problem(ctx, 409, "stale_version", "policy_not_draft");
-    if (target.refusals.length > 0) {
+    // check_publishable runs before publish_diff checks the state.
+    const [first] = refusalsOf(target.doc);
+    if (first !== undefined) {
       return problem(
         ctx,
         422,
         "invalid_schema",
-        "rule_kind_unavailable",
-        "This deployment has no evaluator for a rule kind in this draft.",
+        String(first["reason"]),
+        "This version cannot be published in this deployment.",
       );
     }
-  } else if (status !== "published") {
-    return problem(ctx, 409, "stale_version", "policy_not_published");
+    if (target.doc["status"] !== "draft") {
+      return problem(ctx, 422, "invalid_schema", "policy_not_draft");
+    }
+  } else if (target.doc["status"] !== "published") {
+    return problem(ctx, 422, "invalid_schema", "policy_not_published");
   }
   const view = stageIntent(target.doc, which, body);
   state.replays.set(key, view);
@@ -789,14 +821,17 @@ async function policyRoutes(
         `Out of bounds: ${bad}`,
       );
     }
+    if (id === POLICY_OTHER_CUSTOMER_ID) {
+      return problem(ctx, 409, "stale_version", "policy_exists", "policy id is already used");
+    }
     const existing = state.policies.get(id);
     if (existing !== undefined && latest(existing).doc["status"] === "draft") {
-      return problem(ctx, 409, "stale_version", "draft_open");
+      return problem(ctx, 409, "stale_version", "policy_draft_exists");
     }
     state.counter += 1;
     const version = existing === undefined ? 1 : Number(latest(existing).doc["policy_version"]) + 1;
     const doc = nextDraftDoc(policyDoc(id, version, "draft", []), body);
-    const created: Stored = { doc, rev: 1, refusals: [] };
+    const created: Stored = { doc, rev: 1 };
     state.policies.set(id, [...(existing ?? []), created]);
     return json(ctx, 201, policyView(created), { etag: etagOf(created) });
   }
@@ -829,7 +864,7 @@ async function policyRoutes(
     if (current.doc["status"] !== "draft") {
       return problem(ctx, 409, "stale_version", "policy_retired");
     }
-    if (header !== etagOf(current)) return problem(ctx, 409, "stale_version", "etag_mismatch");
+    if (header !== etagOf(current)) return problem(ctx, 409, "stale_version", "policy_modified");
     const bad = outOfBounds(body);
     if (bad !== undefined) {
       return problem(
@@ -843,7 +878,6 @@ async function policyRoutes(
     state.counter += 1;
     current.doc = nextDraftDoc(current.doc, body);
     current.rev += 1;
-    current.refusals = [];
     return json(ctx, 200, policyView(current), { etag: etagOf(current) });
   }
   if ((tail === "publish" || tail === "retire") && method === "POST") {
@@ -855,25 +889,22 @@ async function policyRoutes(
 async function exceptionRequest(ctx: FeatureMockContext, violation: Doc): Promise<void> {
   const body = await readJson(ctx);
   const violationId = String(violation["violation_id"]);
-  if (violationId === VIOLATION_REFUSED_ID) {
+  if (violationId === VIOLATION_REFUSED_ID || violation["status"] !== "open") {
     return problem(
       ctx,
       409,
-      "capability_unavailable",
-      "exception_workflow_unavailable",
-      "Exceptions are not enabled for this rule in this deployment.",
+      "stale_version",
+      "violation_not_open",
+      "The violation is no longer open.",
     );
-  }
-  if (violation["status"] !== "open") {
-    return problem(ctx, 409, "stale_version", "violation_not_open");
   }
   const code = body["justification_code"];
   const text = body["justification_text"];
   if (typeof code !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(code)) {
-    return problem(ctx, 422, "invalid_schema", "invalid_justification_code");
+    return problem(ctx, 422, "invalid_schema", "invalid_justification");
   }
   if (typeof text !== "string" || text.length < 1 || text.length > 1000) {
-    return problem(ctx, 422, "invalid_schema", "invalid_justification_text");
+    return problem(ctx, 422, "invalid_schema", "invalid_justification");
   }
   const expires = Date.parse(String(body["expires_at"] ?? ""));
   const now = Date.now();
@@ -882,7 +913,7 @@ async function exceptionRequest(ctx: FeatureMockContext, violation: Doc): Promis
       ctx,
       422,
       "invalid_schema",
-      "expiry_out_of_range",
+      "invalid_exception_expiry",
       `The expiry must be in the future and at most ${EXCEPTION_MAX_DAYS} days away.`,
     );
   }
@@ -913,9 +944,21 @@ async function route(ctx: FeatureMockContext, parts: string[]): Promise<void> {
   if (domain === GOVPOLICY_DOMAIN_FORBIDDEN) {
     return problem(ctx, 403, "forbidden", "forbidden", "You may not read this domain.");
   }
-  const writes = method !== "GET";
-  if (writes && ctx.role !== undefined && READ_ONLY_ROLES.includes(ctx.role)) {
-    return problem(ctx, 403, "forbidden", "forbidden", "Your role may not change governance.");
+  if (domain === GOVPOLICY_DOMAIN_ENGINE_OFF) {
+    return problem(
+      ctx,
+      503,
+      "dependency_transient",
+      "capability_unavailable",
+      "The governance policy engine is not enabled in this deployment.",
+    );
+  }
+  if (method !== "GET") {
+    const proposing = kind === "violations";
+    const allowed = proposing ? PROPOSE_ROLES : MANAGE_ROLES;
+    if (ctx.role === undefined || !allowed.includes(ctx.role)) {
+      return problem(ctx, 403, "forbidden", "forbidden", "Your role may not do this.");
+    }
   }
   const inDomain = domain === GOVPOLICY_DOMAIN;
   if (kind === "policies") return policyRoutes(ctx, rest, method, domain);
