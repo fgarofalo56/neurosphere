@@ -229,10 +229,10 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | | plan approved 2026-11-28 (s-0b15f6): 1 -> 2/3/4 [P] -> 5 -> 6 -> 8; one reviewer per item |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
+| 1 | merged | worktree-agent-a0ee7556c7f80cd3c (07496b5f) | plan approved 2026-11-28 (s-0b15f6): 1 -> 2/3/4 [P] -> 5 -> 6 -> 8; one reviewer per item. Review REWORK (mock error contract drift: 422 vs 409, reason codes, 503 engine-off) fixed in 6680d514; 120 vitest pass, lint, typecheck, Snyk 0 |
+| 2 | in-progress | | dispatched 2026-11-28 |
+| 3 | in-progress | | dispatched 2026-11-28 |
+| 4 | in-progress | | dispatched 2026-11-28 |
 | 5 | todo | | |
 | 6 | todo | | |
 | 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up #427 |
