@@ -234,9 +234,9 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 | 3 | merged | worktree-agent-a0261cb42706042dd (7d7081f7) | review APPROVE (nit: no 'start next draft' on a published version); found mock bounds drift, fixed in 04b49e1a; 230 vitest on integration, lint, typecheck, prettier, Snyk 0 |
 | 4 | merged | worktree-agent-aacd8f2fb78ce5748 (af811541) | review APPROVE (nits: policy-id slug validation, filter reset on domain change, first-page exceptions on violation page, 90-day max hard-coded); 153 vitest on integration, typecheck, Snyk 0 |
 | 5 | merged | worktree-agent-a025562a6c531f41a (8d12ac18) | orchestrator diff review (registry lines only). manifest_calls entries are `_SHELL` (in-memory app has no Cosmos -> engine off -> 503, same as /interactions); manifest count pins 61->67 also in `test_manifest_routes_serve.py` and `tests/integration/real_stack/test_manifest_routes.py`. 328 vitest, 121 pytest, lint, typecheck |
-| 6 | in-progress | | dispatched 2026-11-28 |
+| 6 | merged | worktree-agent-a2c56e5a06187dee4 (3ae04090) | e2e spec 11 tests, a11y 42 (no axe violations), demo-audit 2 DETAIL_VIA lines, real-stack 6 entries with NO_DATA reasons. Orchestrator found the stale-save e2e flaking 2/3 under load: real race, editor save notice dropped on post-save remount; fixed in 4d240a6a (mutateAsync), 19/19 twice. Real-stack `-g governance` 6 passed |
 | 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up #427 |
-| 8 | todo | | |
+| 8 | in-progress | | runbook Policy pages section + changelog fragment (244ae4ce); close-out pending |
 
 Plan deltas approved 2026-11-28: stale draft is 409 `stale_version` (missing If-Match 422 `precondition_required`), not 412; capability text read from `GET /status` `points[]` with `capabilities.ts` fallback; interaction link `/interactions?domain_id=&interaction_id=`; Tier-2 inventory appends allowed in `frontend/tests/mock-api/features/registry.test.ts` (item 1), `frontend/src/app/shell.test.tsx`, `frontend/tests/e2e/shell.spec.ts`, `services/api/tests/runtime_routes/manifest_calls.py` (item 5).
 
