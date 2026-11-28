@@ -379,17 +379,20 @@ function EditorBody({
     setRefusal(undefined);
     const body = toBody(draft);
     const onError = (error: ApiError): void => setRefusal(error);
+    // mutateAsync, not mutate(vars, {onSuccess}): a successful save invalidates the policy query,
+    // the refetch brings a new ETag and that remounts this body (its key carries the ETag).
+    // TanStack drops per-call mutate callbacks of an unmounted caller, so the "saved" notice was
+    // lost whenever the refetch won the race. The promise resolves regardless, and onSaved sets
+    // state on the parent page, which stays mounted.
     if (view === undefined) {
       const id = draft.fields.policy_id.trim();
-      create.mutate(
-        { domainId, body: { policy_id: id, ...body } },
-        { onSuccess: () => onSaved(S.created, id), onError },
-      );
+      void create
+        .mutateAsync({ domainId, body: { policy_id: id, ...body } })
+        .then(() => onSaved(S.created, id), onError);
     } else {
-      save.mutate(
-        { domainId, policyId: view.policy.policy_id, body, etag: view.etag },
-        { onSuccess: () => onSaved(S.saved, undefined), onError },
-      );
+      void save
+        .mutateAsync({ domainId, policyId: view.policy.policy_id, body, etag: view.etag })
+        .then(() => onSaved(S.saved, undefined), onError);
     }
   };
 
