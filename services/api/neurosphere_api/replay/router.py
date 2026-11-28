@@ -59,7 +59,7 @@ from neurosphere_api.replay.dependencies import (
     get_trace_reader,
 )
 from neurosphere_api.replay.models import Span, TraceDetail, TracePage
-from neurosphere_api.replay.reader import TraceReader, TraceRecords
+from neurosphere_api.replay.reader import SpanRecord, TraceReader, TraceRecords
 from neurosphere_api.routers import RouterRegistry
 
 __all__ = ["BATCH_TOO_LARGE", "PREFIX", "build_router", "register"]
@@ -115,12 +115,21 @@ def _interaction_id(pointer: str) -> str | None:
     return iid if _INTERACTION_ID.fullmatch(iid) else None
 
 
-def _domain_pointers(records: TraceRecords, domain_id: str) -> dict[str, str]:
-    """span_id -> payload pointer, for this domain's spans only."""
+def _domain_pointers(records: TraceRecords, domain_id: str, trace_id: str) -> dict[str, str]:
+    """span_id -> payload pointer, for this trace's spans in this domain only.
+
+    Mirrors ``assemble_trace`` exactly: records of another trace are dropped, and on a duplicate
+    span id the FIRST record in ``(event_time, span_id)`` order wins, so a span's body always comes
+    from the record whose metadata the detail shows, never from another interaction's pointer.
+    """
+    kept = [r for r in records.spans if r.trace_id == trace_id and r.domain_id == domain_id]
+    first: dict[str, SpanRecord] = {}
+    for rec in sorted(kept, key=lambda r: (r.event_time, r.span_id)):
+        first.setdefault(rec.span_id, rec)
     return {
-        r.span_id: r.payload_pointer
-        for r in records.spans
-        if r.domain_id == domain_id and r.payload_pointer is not None
+        span_id: rec.payload_pointer
+        for span_id, rec in first.items()
+        if rec.payload_pointer is not None
     }
 
 
@@ -128,7 +137,7 @@ def _redacted_interactions(
     records: TraceRecords, detail: TraceDetail, domain_id: str
 ) -> dict[str, str]:
     """span_id -> interaction id, for this domain's ``redacted`` spans with interaction pointers."""
-    pointers = _domain_pointers(records, domain_id)
+    pointers = _domain_pointers(records, domain_id, detail.trace_id)
     out: dict[str, str] = {}
     for span in detail.spans:
         pointer = pointers.get(span.span_id)
@@ -148,7 +157,7 @@ async def _legacy_bodies(
     domain_id: str,
 ) -> TraceDetail:
     """Pre-PRP-104 branch, only while no explorer is installed (the archive reader returns None)."""
-    pointers = _domain_pointers(records, domain_id)
+    pointers = _domain_pointers(records, domain_id, detail.trace_id)
     spans: list[Span] = []
     for span in detail.spans:
         pointer = pointers.get(span.span_id)

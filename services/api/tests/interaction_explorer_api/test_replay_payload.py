@@ -11,6 +11,7 @@ only: every canary is generated at runtime.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -383,6 +384,72 @@ def test_exactly_100_interactions_is_one_read(api: ReplayApi) -> None:
     (record,) = api.records()
     assert record.subject is not None and record.subject.state_digest is not None
     assert record.subject.state_digest.root == batch_digest(ids)
+
+
+# --- pointer selection matches assemble_trace (item 9 review fix) ---------------------------------
+
+
+class LeakyScanReader(CountingReader):
+    """A trace reader whose scan also returns OTHER traces' records (an over-broad archive scan)."""
+
+    async def get_trace(self, customer_id: str, domain_id: str, trace_id: str) -> TraceRecords:
+        self.trace_reads += 1
+        return TraceRecords(spans=tuple(r for r in self.records if r.customer_id == customer_id))
+
+
+@pytest.mark.parametrize("kept_first_in_input", [True, False])
+def test_duplicate_span_id_takes_the_body_of_the_record_assemble_kept(
+    api: ReplayApi, kept_first_in_input: bool
+) -> None:
+    kept_id, dropped_id = new_id(), new_id()
+    kept_mark, dropped_mark = api.seed(kept_id, dropped_id)
+    kept = span(1, pointer=interaction_pointer(kept_id))
+    # Same span id, later event time: assemble_trace keeps the FIRST in (event_time, span_id).
+    dropped = replace(
+        span(1, pointer=interaction_pointer(dropped_id)),
+        event_time=T0 + timedelta(seconds=5),
+    )
+    api.reader.add(*((kept, dropped) if kept_first_in_input else (dropped, kept)))
+
+    response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
+    assert response.status_code == 200, response.text
+    (shown,) = response.json()["spans"]
+    assert shown["span_id"] == sid(1)
+    assert shown["payload"] == redacted(kept_id, kept_mark).model_dump(mode="json")
+    assert dropped_mark not in response.text
+    assert api.events == ["audit:interaction.read", f"decrypt:{kept_id}"]
+    (record,) = api.records()
+    assert record.subject is not None and record.subject.state_digest is not None
+    assert record.subject.state_digest.root == batch_digest([kept_id])
+
+
+def test_records_of_another_trace_are_never_attached_or_audited(api: ReplayApi) -> None:
+    api.reader = LeakyScanReader()
+    mine, same_span_other_trace, other_span_other_trace = new_id(), new_id(), new_id()
+    mine_mark, *foreign_marks = api.seed(mine, same_span_other_trace, other_span_other_trace)
+    other_trace = "d" * 32
+    api.reader.add(
+        span(1, pointer=interaction_pointer(mine)),
+        # Another trace's record sharing span id 1 (earlier, so it would win any time-ordered pick)
+        replace(
+            span(1, pointer=interaction_pointer(same_span_other_trace)),
+            trace_id=other_trace,
+            event_time=T0 - timedelta(seconds=5),
+        ),
+        replace(span(2, pointer=interaction_pointer(other_span_other_trace)), trace_id=other_trace),
+    )
+
+    response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
+    assert response.status_code == 200, response.text
+    body = payloads(response)
+    assert body == {sid(1): redacted(mine, mine_mark).model_dump(mode="json")}
+    assert not any(mark in response.text for mark in foreign_marks)
+    assert api.events == ["audit:interaction.read", f"decrypt:{mine}"]
+    (record,) = api.records()
+    assert record.subject is not None and record.subject.state_digest is not None
+    assert record.subject.state_digest.root == batch_digest([mine])
+    dumped = record.model_dump_json()
+    assert same_span_other_trace not in dumped and other_span_other_trace not in dumped
 
 
 # --- the archive reader never decrypts ------------------------------------------------------------
