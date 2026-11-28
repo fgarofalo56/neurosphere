@@ -20,8 +20,8 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  *   policy -> 409 `stale_version` reason `policy_published`; a retired one -> `policy_retired`.
  * - `POST .../policies`: a policy whose latest version is a draft -> 409 `stale_version` reason
  *   `policy_draft_exists`; the id `POLICY_OTHER_CUSTOMER_ID` -> 409 reason `policy_exists`.
- * - Out-of-bounds parameter in a draft body (budget `threshold_percent` outside 1..100,
- *   `required_owner.min_owners` outside 1..10, attestation `max_age_days` outside 1..365, no
+ * - Out-of-bounds parameter in a draft body (budget `threshold_percent` outside 1..1000,
+ *   `required_owner.min_owners` outside 1..5, attestation `max_age_days` outside 1..730, no
  *   rules, more than 32 rules): 422 `invalid_schema` reason `parameter_out_of_bounds`, JSON
  *   pointer in `detail`.
  * - Publish (refusal check runs first, as `check_publishable` does before `publish_diff`): a
@@ -684,11 +684,11 @@ function outOfBounds(body: Doc): string | undefined {
       return typeof value !== "number" || value < lo || value > hi;
     };
     const at = (key: string): string => `/rules/${index}/params/${key}`;
-    if (r["kind"] === "budget" && bad("threshold_percent", 1, 100)) return at("threshold_percent");
-    if (r["kind"] === "required_owner" && "min_owners" in params && bad("min_owners", 1, 10)) {
+    if (r["kind"] === "budget" && bad("threshold_percent", 1, 1000)) return at("threshold_percent");
+    if (r["kind"] === "required_owner" && "min_owners" in params && bad("min_owners", 1, 5)) {
       return at("min_owners");
     }
-    if (r["kind"] === "required_attestation" && bad("max_age_days", 1, 365)) {
+    if (r["kind"] === "required_attestation" && bad("max_age_days", 1, 730)) {
       return at("max_age_days");
     }
   }

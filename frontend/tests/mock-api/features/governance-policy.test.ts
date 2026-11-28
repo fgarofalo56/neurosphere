@@ -237,12 +237,27 @@ describe("governance policy mock: draft writes", () => {
     const loaded = await call("GET", path);
     const bad = {
       ...body,
-      rules: [{ rule_id: "b", kind: "budget", params: { threshold_percent: 140 } }],
+      rules: [{ rule_id: "b", kind: "budget", params: { threshold_percent: 1001 } }],
     };
     const r = await call("PUT", `${path}/draft`, { body: bad, ifMatch: loaded.body["etag"] });
     expect(r.status).toBe(422);
     expect(r.body).toMatchObject({ code: "invalid_schema", reason: "parameter_out_of_bounds" });
     expect(r.body["detail"]).toContain("/rules/0/params/threshold_percent");
+  });
+
+  it("accepts parameters at the schema maxima (policy-definition.schema.json)", async () => {
+    const path = `${base}/policies/${POLICY_DRAFT_READY_ID}`;
+    const loaded = await call("GET", path);
+    const atMax = {
+      ...body,
+      rules: [
+        { rule_id: "b", kind: "budget", params: { threshold_percent: 1000 } },
+        { rule_id: "o", kind: "required_owner", params: { min_owners: 5 } },
+        { rule_id: "a", kind: "required_attestation", params: { max_age_days: 730 } },
+      ],
+    };
+    const r = await call("PUT", `${path}/draft`, { body: atMax, ifMatch: loaded.body["etag"] });
+    expect(r.body["reason"]).not.toBe("parameter_out_of_bounds");
   });
 });
 
