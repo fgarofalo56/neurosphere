@@ -1,6 +1,6 @@
 # Governance policy engine
 
-Status date: 2026-11-26. This runbook covers the governance policy engine (PRP-105): policy
+Status date: 2026-11-28. This runbook covers the governance policy engine (PRP-105) and its pages (PRP-106): policy
 definitions, the `policy_eval` worker that finds violations, time-boxed exceptions through HITL,
 enforcement bindings and the in-process decision function `decide`.
 
@@ -21,7 +21,7 @@ draft. A violation is evidence of a rule match, not a legal or compliance verdic
 | Worker role `policy_eval` | `neurosphere_workers.policy_eval` | Built; runs when listed in `NS_WORKER_ROLES` |
 | API routes and the optional component `governance_policy` | `neurosphere_api.governance.policy`, `runtime/builders/governance.py` | Built; on by default |
 | Executing publish, retire and enforcement mode changes | PRP-108 platform-control target | Planned; intents are advisory until then |
-| Policy UI | PRP-106 | Planned |
+| Policy UI | `frontend/src/features/governance/policy` (PRP-106), see "Policy pages" below | Built; proposal buttons (suspend, mode change) wait for PRP-108 (issue #427) |
 | Violation notifications | PRP-107 binds `violation_event_sink` | Built; queued to the notification outbox when the Cosmos store is configured, see `docs/runbooks/notifications.md` |
 | `content_rule` interaction finding reader | PRP-104 binds `interaction_finding_reader` | Planned; `content_rule` is unavailable today |
 | Cosmos containers | `policy_definitions`, `policy_violations`, `policy_exceptions` (PRP-102) | Declared; filled by this engine |
@@ -128,6 +128,63 @@ reads the item back: an approval makes the exception `active` until its expiry a
 their own request: the worker refuses an approval whose reviewer is the requester, or whose
 review item was opened by someone else, and closes the exception as `rejected` with
 `self_approval_refused`.
+
+## Policy pages
+
+PRP-106 adds six pages under the Governance navigation group ("Policies", "Violations", "Policy
+exceptions"). The navigation entries are shown to everyone; the API decides access, so a caller
+without `govpolicy.read` in the selected domain sees the page's forbidden state, not an error.
+When the engine is off (`NS_GOVPOLICY_ENABLED=false`, or no Cosmos client) every page shows an
+"unavailable" state for the 503 `capability_unavailable` answer.
+
+| Page | Route | What it shows |
+|---|---|---|
+| Policies | `/governance/policies` | Every policy in the domain with status, mode, severity, rule count and current version; a "New policy" link |
+| Policy | `/governance/policy?domain_id=&policy_id=&version=` | Rules (kind, applies-to, parameters as read-only fields), the version list, a diff of any two versions, the policy's bindings with the capability statement for each point, and the publish and retire buttons |
+| Policy editor | `/governance/policy/edit?domain_id=&policy_id=` | One typed form per rule kind (no id means a new policy) |
+| Violations | `/governance/violations` | Filters by status, severity, policy and rule kind; server cursor pagination |
+| Violation | `/governance/violation?domain_id=&violation_id=` | Subject, rule, first and last seen, occurrence count, evidence links, the violation's exceptions and the "Request exception" button |
+| Policy exceptions | `/governance/exceptions` | Status, subject, rule, requester, expiry and review item of every exception the caller can read |
+
+Editing. The editor offers one form per known rule kind with inputs bounded by the PRP-99
+parameter schemas (enums as selects, bounded lists, numbers with minimum and maximum). There is no
+free-text rule or expression field. A rule kind the UI does not know yet is shown read-only
+("no editor in this version") and saved back unchanged; a kind whose evaluator is unavailable
+(`GET /status`, today `content_rule`) carries a warning. Saving a new policy is `POST .../policies`;
+saving a draft is `PUT .../draft` with the `If-Match` ETag from the page's read. When someone else
+saved first the server answers 409 `stale_version` (reason `policy_modified`) and the editor offers
+a reload; it never retries or overwrites. A published or retired version opens read-only.
+
+Publish and retire. The buttons call the publish and retire routes and show the intent the server
+returns (state, kind `governance_policy_publish`, target, version and the server's reason) with a
+link to the action detail page. The policy keeps showing the status the server reports. Until
+PRP-108 lands the intent is advisory and the policy stays a draft; the page shows that reason as
+the server sends it. Publish refusals (`rule_kind_unavailable`, `enforce_requires_mode_change`)
+are shown with their reason codes.
+
+Capability statements. Binding rows read the point capability table from `GET /status` and fall
+back to the copy in `capabilities.ts` (mirrored from `ENFORCEMENT_POINT_CAPABILITIES` and pinned
+by a unit test). The `sdk` point always reads "cooperative, not a control". No page says a point
+blocks something the table says it cannot.
+
+Evidence. On the violation page `catalog_entity` evidence links to the catalog entity page,
+`relation` to the catalog edge page, `interaction_record` to the interaction explorer
+(`/interactions?domain_id=&interaction_id=`, metadata only) and `audit_record` to the audit page
+for the domain with the record id shown. Other kinds show the id as text. No page in this feature
+fetches or renders interaction content.
+
+Requesting an exception. On an open violation, "Request exception" opens a dialog with a reason
+code from a list, a justification (1 to 1000 characters) and an expiry from tomorrow up to 90
+days. The dialog calls the exception-requests route and links to the review item it opened. The
+requester needs `action.propose` in the domain (analyst, steward and domain_steward hold it; admin
+does not), and the server's refusal message is shown verbatim. The UI has no approve or reject
+control: a reviewer with `catalog.curate` decides in the review queue, and a self-review is
+refused there. If a deployment sets `NS_GOVPOLICY_EXCEPTION_MAX_DAYS` above 90 the dialog still
+stops at 90 days; a lower setting is enforced by the server's 422 `invalid_exception_expiry`.
+
+What waits for PRP-108 (issue #427): "Propose suspension" on agent-version violations and
+"Propose mode change" on bindings, both through `ChangeConfirmDialog`. PRP-109 adds its
+"Governance trail" link to the violation page through `violationLinks.ts`.
 
 ## The decision function
 
