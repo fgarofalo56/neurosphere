@@ -2,7 +2,8 @@
 
 Status date: 2026-11-25. This runbook covers where opt-in captured interaction content rests
 (PRP-102) and how the ingest edge captures it (PRP-103, see "Capture at the ingest edge"
-below). The explorer (PRP-104) adds its own section later.
+below). The explorer (PRP-104) is covered in "Interaction explorer, audited content reads and
+export" at the end.
 Nothing in this runbook makes the product capture content: capture stays off by default, and the
 store refuses every write until the customer retention policy opts in.
 
@@ -230,6 +231,18 @@ version may be disabled. A recorded key id that names a different vault or key i
 | `content_record_mismatch`, `interaction_index_invalid` | The index document disagrees with the content or the contract |
 | `interaction_store_unavailable`, `content_container_missing` | Cosmos or blob storage unavailable; the content container is missing outside `NS_ENV=local` |
 | `invalid_query` | An index query or continuation token that does not belong to that query |
+| `interaction_explorer_unconfigured` | The explorer is off (PRP-104, see "When the explorer is off"); 503 |
+| `interaction_purpose_invalid` | Missing, unknown or unsafe purpose code or case reference; 422 before any read |
+| `audit_write_failed` | The fail-closed content-read, export or download record could not be written; 503, nothing decrypted |
+| `tenancy_mismatch`, `permission_missing`, `target_out_of_scope`, `domain_not_readable` | Content read or export refused (wrong cloud or customer, no unexpired permission, other domain, no `data.read` there); 403 with a denial record |
+| `interaction_content_purged` | Content read of an interaction whose content is purged; 404 |
+| `interaction_batch_too_large` | More than 100 interactions in one replay trace read; 422 |
+| `role_assignment_too_long` | An `interaction_investigator` assignment longer than 7 days; 422 |
+| `interaction_export_limit_reached` | A 6th open export; 429 with `Retry-After` |
+| `interaction_export_selection_too_broad`, `interaction_export_filters_invalid` | Export filters match more than 10,000 interactions, or are invalid; 422 |
+| `interaction_export_empty`, `interaction_export_not_found`, `interaction_export_expired` | Nothing matched; unknown export; export past its 24 hours; 404 |
+| `export_not_owned` | Manifest or bundle requested by someone other than its creator; 403 |
+| `interaction_export_unconfigured`, `interaction_export_storage_unavailable`, `interaction_export_state_unavailable`, `interaction_export_seal_failed`, `interaction_export_integrity_failed` | Export storage not configured or unavailable, cap scan too large, sealing failed, bundle failed its integrity check |
 
 Orphan blobs left by a failed index write are counted on `ns.interactions.store.orphan_cleanup`
 (attribute `ns.outcome`: `removed`, `failed`, or `kept` when the outcome of the write is unknown).
@@ -278,3 +291,212 @@ fallback, such as a Key Vault secret used as the key-encryption key, is built (G
 
 A local round trip (`encrypt` then `decrypt` with associated data) was run against the installed
 50.0.2 on the status date and returned the plaintext.
+
+## Interaction explorer, audited content reads and export
+
+Status date: 2026-11-28 (PRP-104). The explorer is the only path by which a person sees
+captured content. Metadata (who, when, which agent, tool and data asset, detected categories,
+redaction state) is browsable with ordinary read access; content is readable only by a
+time-bound investigator who states a purpose, and every content read and every export is
+audited before anything is decrypted. The explorer shows only what the store holds: redacted
+content. A value redaction removed at capture was never stored and cannot be recovered here.
+
+The explorer is an investigation aid over captured, redacted interactions. It is not a data
+loss prevention product, an e-discovery system or a compliance attestation, and detection
+coverage is "structured identifiers only" (the label the UI shows next to findings).
+
+### Assigning the `interaction_investigator` role
+
+Content access needs the role `interaction_investigator`, which holds exactly two permissions,
+`interaction.read` and `interaction.export`. No other role holds either, admin included.
+
+| Rule | What happens otherwise |
+|---|---|
+| The role is privileged: every assignment needs `expires_at` | 422 (the privileged-role rule) |
+| `expires_at` is at most 7 days from now (GD-16) | 422 `invalid_schema`, reason `role_assignment_too_long` |
+| Only an admin with customer-wide `policy.manage` may assign or remove it | 403 `customer_scope_required` |
+| Nobody may assign it to themselves | 403 `self_modification_forbidden` |
+| The assignment is bound to named domains | Content of any other domain stays refused |
+
+Assign it through the identity admin API or the Admin, Identity page, like any other role
+assignment; the change is audited on every named domain's chain. Renew a longer investigation
+with a new assignment once the previous one is about to expire.
+
+The investigator ALSO needs a viewer (`data.read`) assignment in the same domain. Listing
+interactions needs `data.read`, and a content read or export is refused with
+`domain_not_readable` in a domain where the caller cannot also list the interaction. Assign
+both together.
+
+### Why admin cannot read content
+
+By owner decision GD-2, content access is separated from administration: an admin can grant
+the investigator role to someone else but holds neither content permission, and cannot grant it
+to themselves. This follows the existing separation of duties in which admin holds no audit or
+evidence permissions. Every other role (security auditor, steward, analyst, viewer) is refused
+content too, each refusal with a denial record.
+
+### Purposes
+
+Every content read and export states a purpose (PRP-99 `InteractionAccessPurpose`): a
+`purpose_code` and an optional `case_ref`.
+
+| `purpose_code` | Use it for |
+|---|---|
+| `incident_investigation` | A security or operational incident |
+| `policy_violation_review` | Reviewing a governance policy violation |
+| `legal_hold_review` | Reviewing content kept under a legal hold |
+| `data_subject_request` | Answering a data-subject request |
+| `security_review` | A planned security review |
+| `quality_review` | A quality review of agent answers |
+
+`case_ref` is a slug-style record id of the case in your own tracker (for example
+`inc-2026-0142`), never prose. A missing or unknown code, free text, an e-mail-shaped value or a
+GUID-shaped reference is refused with 422 `interaction_purpose_invalid`: the audit content guard
+would refuse it, and nothing is read. The code and the reference are bound into the audit
+record's `state_digest`, never stored in clear.
+
+### Browsing metadata
+
+The page Governance, Interactions (`/interactions`) lists and filters a domain's captured
+interactions and shows each one's findings and redaction state. It uses two routes, both
+`data.read` in the path domain:
+
+| Route | Returns |
+|---|---|
+| `GET /api/v1/domains/{domain_id}/interactions` | A page of `InteractionRecord` metadata; filters `agent_id`, `principal_id`, `from` (inclusive), `to` (exclusive), `tool_id`, `data_asset_id`, `detected_category`; bounded `page_size`, opaque `continuation` |
+| `GET /api/v1/domains/{domain_id}/interactions/{interaction_id}` | One `InteractionRecord` |
+
+Neither has a content field. Each allowed call writes an allowed-read record
+(`interaction.search` or `interaction.metadata_read`); a caller without `data.read` in the
+domain gets 403 and a denial record.
+
+### Reading content
+
+`POST /api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads` with the purpose
+as the body. The UI asks for the purpose in the "Reveal content" dialog. Checks run in this
+order, and nothing is decrypted unless every earlier step passed:
+
+1. Purpose: 422 `interaction_purpose_invalid`, with no read and no record.
+2. Authorization: deployment cloud and customer, an unexpired `interaction.read` in the domain,
+   and `data.read` there. 403 (`tenancy_mismatch`, `permission_missing`,
+   `target_out_of_scope`, `domain_not_readable`) with a denial record.
+3. Metadata: an unknown interaction, or one of another cloud, customer or domain, is 404
+   `interaction_not_found`; purged content is 404 `interaction_content_purged`.
+4. Audit, fail closed: one `interaction.read` record is appended. If it cannot be written the
+   answer is 503 `audit_write_failed` and nothing is decrypted.
+5. Decrypt: the stored `RedactedContent` is returned with `Cache-Control: no-store`.
+
+The route first requires `interaction.read` as a gate, so a caller without it gets 403 even
+when the purpose is also invalid.
+
+### Exporting
+
+`POST /api/v1/domains/{domain_id}/interaction-exports` with a purpose and filters (`from`,
+`to`, `agent_ids`, `detected_categories`) needs `interaction.export` (and `data.read`) in the
+domain and answers 201 with an `InteractionExportManifest`.
+
+| Limit (GD-17) | Behaviour |
+|---|---|
+| At most 500 interactions per bundle | Newest first; the rest, and purged ones, are counted in `excluded_count` |
+| One domain per export | The path domain |
+| At most 5 open exports per investigator | The 6th is 429 `interaction_export_limit_reached` with `Retry-After` (seconds until the oldest open export expires) |
+| The bundle expires 24 hours after creation | Afterwards 404 `interaction_export_expired` and its blobs are deleted |
+| Selections matching more than 10,000 interactions | 422 `interaction_export_selection_too_broad`; narrow the filters |
+
+The export appends one fail-closed `interaction.export` record before any content is read; the
+bundle is sealed with the same envelope and content key as the store and written with its
+manifest under `exports/` in the content container. Only the creator can read the manifest
+(`GET .../interaction-exports/{export_id}`) and download the bundle
+(`GET .../interaction-exports/{export_id}/bundle`); another investigator gets 403
+`export_not_owned` and creates their own export with their own purpose. Each download appends
+its own fail-closed `interaction.export_download` record before the bundle is opened and is
+served with `Cache-Control: no-store`.
+
+Held content is exportable (the manifest's `includes_held_content` says so). Nothing in the
+explorer deletes interaction content; only expired export blobs are removed.
+
+### Replay payloads
+
+The replay trace route returns span bodies only for an investigator:
+`GET /api/v1/replay/domains/{domain_id}/traces/{trace_id}?include_payload=true&purpose_code=...`
+(optional `case_ref`). The caller must hold an unexpired `interaction.read` in the domain and
+the explorer must be installed. The `interaction:` pointers of the trace's redacted spans are
+read under ONE `interaction.read` record per trace read, listing the interaction ids, before
+anything is decrypted. A trace naming more than 100 distinct interactions is 422
+`interaction_batch_too_large` with no audit and no decrypt; read those through the
+content-reads route. An investigator with an invalid purpose gets 422
+`interaction_purpose_invalid`. Everyone else, admin and viewers included, gets the same
+payload-free detail as before, with no error and no record.
+
+### What the audit records show
+
+| Operation | Written when | Chain |
+|---|---|---|
+| `interaction.search` | An allowed metadata list | Domain |
+| `interaction.metadata_read` | An allowed metadata detail | Domain |
+| `interaction.read` | Before a content read or a replay batch is decrypted (fail closed) | Domain |
+| `interaction.export` | Before an export reads content (fail closed) | Domain |
+| `interaction.export_download` | Before a bundle is opened (fail closed) | Domain |
+
+Each record carries the actor, the subject (the interaction, the domain for a batch, or the
+export id), the correlation id, and a `state_digest` over the interaction ids with the purpose
+code and case reference. Purpose and case reference are inside the digest, never in clear, and
+no record carries content. Refusals produce denial records with their reason code.
+
+### When the explorer is off
+
+The readiness component `interaction_explorer` is optional and never blocks readiness. While it
+is off, the explorer routes answer 503 `interaction_explorer_unconfigured` and the replay route
+stays payload-free. The off reason is logged at startup; the first failing gate wins:
+
+| Off reason | Meaning |
+|---|---|
+| `startup_pending` | The builder has not run yet |
+| `setting_absent` | No `interaction_capture` stored setting exists at all |
+| `retention_not_enabled` | The retention policy does not opt in to bodies |
+| `key_vault_not_configured`, `key_host_refused`, `blob_not_configured`, `cosmos_unconfigured`, `local_key_not_allowed` | The store cannot be built (see "Key configuration") |
+| `customer_unconfigured` | The deployment's customer id is not resolved |
+| `audit_unavailable` | No audit repository; content is never read unaudited |
+| `explorer_build_error` | An unexpected error (logged by type only) |
+
+The explorer stays ON when the `interaction_capture` setting exists but capture is disabled:
+stored, possibly held, content can still be investigated after capture stops. Exports are
+optional inside the explorer: when the content container or key wrapper cannot be built the
+explorer still installs and the export routes answer 503 `interaction_export_unconfigured`.
+
+Note: the `interaction_capture` setting key is still pending in core (`PENDING_SETTING_KEYS`),
+so a real deployment reads it as absent and the explorer reports `setting_absent` until
+PRP-108/109 make the setting loadable.
+
+### `content_rule` policies
+
+PRP-105's `content_rule` policy kind is evaluated over the interaction index through an
+index-only finding reader (category counts and interaction ids, never content, never a decrypt).
+In the API it is bound when the interaction store can be built, the same gate as the explorer;
+otherwise `content_rule` is `evaluator_unavailable` and a policy using it is refused at publish
+dry run with `rule_kind_unavailable`. The policy evaluation worker binds it when
+`NS_INTERACTION_CONTENT_CONTAINER` is set and Cosmos is configured. The two signals are
+independent, so check both components after a configuration change; the binding is resolved
+at startup, so restart after changing it.
+
+### Copilot and MCP never see content
+
+By owner decision GD-3, no copilot tool and no MCP tool can reach the content reader or the
+store's content read; a structural test enforces it. Metadata-only tools arrive with PRP-116.
+
+### Known limits
+
+- The 7-day investigator cap is enforced by the identity admin API, not in core: the sandbox
+  grant script does not apply it.
+- The open-export cap is checked per replica, so concurrent creates on several replicas can
+  pass 5; the cap scan answers 503 `interaction_export_state_unavailable` past 2,000 manifests
+  per customer.
+- No metadata access entry is written on the interaction index; the fail-closed audit record is
+  the access trail.
+- An investigator whose cloud or customer does not match the deployment gets 403 on replay with
+  `include_payload=true` rather than the payload-free detail.
+- The explorer turns off with `retention_not_enabled` even though held content may still exist.
+- A non-creator asking for an expired export gets 403 rather than 404; an orphan bundle can
+  remain if cleanup after a failed export fails.
+- The replay page UI does not yet offer the payload flow; use the content-reads route or the
+  Interactions page.
