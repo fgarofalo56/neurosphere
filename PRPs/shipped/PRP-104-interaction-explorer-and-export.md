@@ -1,7 +1,9 @@
 ---
 name: PRP-104-interaction-explorer-and-export
-status: active
+status: shipped
 started: 2026-11-27
+shipped: 2026-11-28
+pr: 423
 execution: session
 max_lanes: 2
 priority: P0
@@ -17,7 +19,7 @@ depends_on: [PRP-99-governance-contracts-a, PRP-102-encrypted-interaction-store-
 wave: W23
 branch: prp-104-interaction-explorer
 allow_parallel: true
-issues: []
+issues: [388, 424, 425, 426]
 ---
 
 # PRP-104: Interaction explorer, audited content reads and export
@@ -35,15 +37,15 @@ Out of scope: capture and storage (PRP-103, PRP-102); copilot or MCP access to c
 - Audit export precedent: `services/api/neurosphere_api/audit/export.py:45-50,167-169` (row cap, `audit.export`).
 
 ## Acceptance criteria
-- [ ] `interaction_investigator` exists in core with exactly `interaction.read` and `interaction.export`; no other role holds either (test over `ROLE_PERMISSIONS`); it is privileged (an assignment without `expires_at` is refused) and assignable by `policy.manage`; an admin cannot assign it to themselves (`self_modification_forbidden`).
-- [ ] Given a caller with `data.read` in domain D, When they search interactions in D, Then they get metadata, findings summary and redaction state, never content, with an allowed-read record; a caller without `data.read` in D gets 403 and a denial record.
-- [ ] Given an unexpired investigator in D, When they `POST .../interactions/{id}/content-reads` with a valid `InteractionAccessPurpose`, Then one `interaction.read` audit record (actor, interaction target, purpose code and case reference bound into `state_digest`, correlation id) is appended BEFORE the blob is decrypted, and the response is the stored `RedactedContent` with `Cache-Control: no-store`; if the audit write fails, the answer is 503 and nothing is decrypted.
-- [ ] Admin, security auditor, steward, analyst, viewer, an expired investigator, an investigator of another domain, another customer or another cloud all get 403 on content reads and exports, each with a denial record; a missing or unknown purpose code is 422 before any read.
-- [ ] Given an export request with a purpose and filters, Then at most 500 interactions are bundled (excess counted in `excluded_count`), the bundle is sealed with PRP-102's envelope under the content key, the `InteractionExportManifest` lists ids, counts, `includes_held_content` and the `interaction.export` audit id, the bundle expires after 24 hours, and the download writes its own fail-closed audit record. Held content is exportable; nothing in this PRP deletes content.
-- [ ] Exports and reads contain only stored redacted content: a redacted-away value (generated secret, card) never appears in a response or bundle.
-- [ ] The replay route returns a span payload only when `include_payload` is true, the deployment has the explorer configured, the caller holds `interaction.read` in the domain and supplies a purpose; it goes through the same audited read; otherwise behaviour is exactly as today (`services/api/tests/replay` passes).
-- [ ] Content is never returned to the copilot or MCP: no copilot tool or MCP server tool depends on the content reader (structural import test plus a tool-list test), and captured canaries never appear in copilot or MCP responses, logs, audit records, SIEM events or `services/api/openapi.json` examples.
-- [ ] The explorer UI lists and filters interactions, shows findings with the "structured identifiers only" coverage label, asks for a purpose before revealing content, and offers export; every new route is in the inventories and boots under `verify_route_permissions`.
+- [x] `interaction_investigator` exists in core with exactly `interaction.read` and `interaction.export`; no other role holds either (test over `ROLE_PERMISSIONS`); it is privileged (an assignment without `expires_at` is refused) and assignable by `policy.manage`; an admin cannot assign it to themselves (`self_modification_forbidden`). Evidence: `packages/core/tests/auth/scope/test_roles.py:80-82,293`, `tests/security/authz/test_privileged_roles.py`, `services/api/tests/interaction_explorer_api/test_role_assignment.py` (6 tests incl. the 7-day cap); item 1 row.
+- [x] Given a caller with `data.read` in domain D, When they search interactions in D, Then they get metadata, findings summary and redaction state, never content, with an allowed-read record; a caller without `data.read` in D gets 403 and a denial record. Evidence: `services/api/tests/interaction_explorer_api/test_explorer_search.py` (20 tests, `read_content` spy count 0); item 2 row.
+- [x] Given an unexpired investigator in D, When they `POST .../interactions/{id}/content-reads` with a valid `InteractionAccessPurpose`, Then one `interaction.read` audit record (actor, interaction target, purpose code and case reference bound into `state_digest`, correlation id) is appended BEFORE the blob is decrypted, and the response is the stored `RedactedContent` with `Cache-Control: no-store`; if the audit write fails, the answer is 503 and nothing is decrypted. Evidence: `test_content_read.py` (shared event log asserts `["audit:interaction.read", "decrypt:<id>"]`), `test_audit_fail_closed.py`; review mutation-tested the ordering. The investigator also needs a viewer assignment in D (Gotchas + Clarification row 6).
+- [x] Admin, security auditor, steward, analyst, viewer, an expired investigator, an investigator of another domain, another customer or another cloud all get 403 on content reads and exports, each with a denial record; a missing or unknown purpose code is 422 before any read. Evidence: `tests/security/authz/test_interaction_access.py` (13 caller dimensions x content read, export create, manifest, bundle; zero decrypts/unwraps/appends), `tests/security/interaction_access/test_cross_cloud.py`; item 7 row (5/5 mutations killed).
+- [x] Given an export request with a purpose and filters, Then at most 500 interactions are bundled (excess counted in `excluded_count`), the bundle is sealed with PRP-102's envelope under the content key, the `InteractionExportManifest` lists ids, counts, `includes_held_content` and the `interaction.export` audit id, the bundle expires after 24 hours, and the download writes its own fail-closed audit record. Held content is exportable; nothing in this PRP deletes content. Evidence: `test_explorer_export.py` (25 tests), `test_export_held_content.py`; item 4 row.
+- [x] Exports and reads contain only stored redacted content: a redacted-away value (generated secret, card) never appears in a response or bundle. Evidence: `tests/security/interaction_access/test_no_content_in_sinks.py` (real PRP-101 redaction; responses, bundle and replay payloads scanned), `test_content_read.py` canary case.
+- [x] The replay route returns a span payload only when `include_payload` is true, the deployment has the explorer configured, the caller holds `interaction.read` in the domain and supplies a purpose; it goes through the same audited read; otherwise behaviour is exactly as today (`services/api/tests/replay` passes). Evidence: `test_replay_payload.py` (19 tests incl. the item 9 span-matching regressions); `services/api/tests/replay` unchanged and passing; item 5 row.
+- [x] Content is never returned to the copilot or MCP: no copilot tool or MCP server tool depends on the content reader (structural import test plus a tool-list test), and captured canaries never appear in copilot or MCP responses, logs, audit records, SIEM events or `services/api/openapi.json` examples. Evidence: `tests/security/interaction_access/test_no_content_to_models.py` (AST import graph + tool lists), `test_no_content_in_sinks.py` (logs, audit chains, SIEM, denials, committed and live OpenAPI, an MCP session). Copilot has no dynamic test: the structural test covers it (item 7 row).
+- [x] The explorer UI lists and filters interactions, shows findings with the "structured identifiers only" coverage label, asks for a purpose before revealing content, and offers export; every new route is in the inventories and boots under `verify_route_permissions`. Evidence: `frontend/src/features/interactions/interactions.test.tsx`, `frontend/tests/e2e/interactions/interactions.spec.ts`, a11y sample, 4 visual baselines, real-stack `routes.spec.ts` `/interactions` passed locally and in CI (`real-stack-browser`); `services/api/tests/authz` (route inventory derived from the app) green in CI.
 - PRP exit: touched suites, `tests/security/authz`, `tests/security/interaction_access`, ruff, pyright, frontend gates, `validate_planning.py` pass; PR open with CI green; `openapi.json` regenerated.
 
 ## Clarifications (decided)
@@ -296,10 +298,21 @@ None run here. Reading content on the hosted app (synthetic domain) is part of P
 | 9 | merged | worktree-agent-a73f78c2b171c52e2 (opus) + orchestrator | 2026-11-28: replay _domain_pointers fix (2/3 new tests fail pre-fix), runbook explorer section + reason codes, changelog; verified ruff/format/pyright + 192 pytest + validate_planning PASS; Snyk 0; orchestrator review of the fix (matches assemble_trace); merged 836ed369. Real-stack browser `/interactions` 1 passed. Follow-up issues #424, #425, #426 |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-11-28, PR #423 (draft until close-out; CI green on head `a27d3431`: 33 success, 1 skipped `deploy to Pages`). Item merges: 0bc2dad2 (1), d4c46c74 (2), 9b30571b (8), fcc0849d (3), 20822618 (5), af7d3eb1 (4), 5598fc0b (6), f7377760 (7), 836ed369 (9); CI fix a27d3431. Closes #388.
 - Deviations:
-- Descoped items:
+  - Plan sequencing (owner-approved 2026-11-27): 1 -> 2 -> {3, 8} -> {4, 5} -> {6, 7} -> 9; item 5 ran after item 3 against the real reader instead of a stub.
+  - `runtime/builders/interactions.py` (was must_not_touch) gained additive public accessors, `interaction_store(ctx)` and `interaction_content_storage(ctx)`, memoized so capture, explorer and exports share one store, container and key wrapper. PRP-103 had exported no factory (owner-approved 2026-11-27).
+  - The explorer stays ON when the capture setting is present but disabled, so stored and held content remains readable.
+  - Content reads and exports also require `data.read` in the domain (the `allowed_domains` intersection from Gotchas + row 6), so an investigator also needs a viewer assignment there.
+  - The 7-day cap answers 422 `role_assignment_too_long` with no denial record, matching the existing expiry refusals.
+  - Exports: the 6th open export is 429 `interaction_export_limit_reached` with Retry-After; manifest and bundle are creator-only; an expired export is 404 and deleted; state lives in blobs under `exports/`; the request uses the contract manifest Filters; more than 10,000 matches is 422; the download audit operation is `interaction.export_download`; the metadata detail audit operation is `interaction.metadata_read`.
+  - Replay: more than 100 interaction pointers in one trace is 422 `interaction_batch_too_large`. The legacy per-span loop is kept (reachable only through a test dependency override).
+  - CI fix: the explorer test modules were renamed to `test_explorer_search.py` / `test_explorer_export.py` (a bare-name module clash with `map_topology_api/test_search.py`), and the CodeQL side-effect-assert and overwritten-attribute findings were fixed.
+- Descoped items: Clarification row 4's "metadata access entry on the interaction index" (owner decision 2026-11-27). The `InteractionRecord` contract has no field and the core store has no API to write one, so the fail-closed audit record is the access trail. Follow-up #424.
 - OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files):
+  - Live: reading content on the hosted app (synthetic domain) stays OPEN until PRP-109's north-star run and PRP-136's evidence.
+  - `verify-gates.ps1 -Mode full` was not run locally (about 1 h; the full suite ran in CI instead).
+  - The local pytest re-run of the CI fix was killed for low memory; CI is the verification of record (green).
+- Env vars for the operator: none new. Note that the `interaction_capture` stored-setting key is still in core `PENDING_SETTING_KEYS`, so capture and the explorer read as off in real deployments until PRP-108/109. The worker binds the finding reader only when `NS_INTERACTION_CONTENT_CONTAINER` is set and Cosmos is configured.
+- Follow-up issues: #424 (identity cap in core, contract docstring, index access entry, explorer vs retention, purpose/tenancy precedence, finding-reader binding), #425 (export hardening: cross-replica cap race, audit vs manifest ids, orphan bundles, cap scan cost, non-creator expired), #426 (429 client retry delay, export dialog validation, mock time filters, replay page purpose prompt, structural-test hardening).
+- Product check (can an operator use it without editing files): partially. An admin can grant `interaction_investigator` (plus a viewer assignment) through the identity admin UI, and an investigator can browse, reveal with a purpose, export and download from `/interactions`, with no file edits. Only once interaction capture can be switched on, though, and that waits on the pending setting key (PRP-108/109). Until then the page shows "explorer not configured" in real deployments; the flows are proven on fakes, the mock API and the real-stack route test. The replay page has no purpose prompt yet (#426).
