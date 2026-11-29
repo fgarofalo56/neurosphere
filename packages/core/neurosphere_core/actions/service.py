@@ -253,7 +253,9 @@ class ActionService:
                 "target": request.target.model_dump(mode="json"),
                 "target_version": request.target_version,
                 "proposed_diff": diff_to_wire(request.proposed_diff),
-                "prerequisite_results": [],
+                "prerequisite_results": [
+                    result.model_dump(mode="json") for result in request.prerequisite_results
+                ],
                 "evidence": [e.model_dump(mode="json") for e in request.evidence],
                 "confirmation_hash": None,
                 "confirmation_expires_at": None,
@@ -313,8 +315,11 @@ class ActionService:
         at = self._now(now)
         stored = await self.get(key)
         _require_state(stored, "drafted", "validated")
-        results = [r.model_dump(mode="json") for r in prerequisite_results]
-        statuses = {r.status for r in prerequisite_results}
+        retained = {r.check_id: r for r in stored.intent.prerequisite_results}
+        for result in prerequisite_results:
+            retained.setdefault(result.check_id, result)
+        results = [r.model_dump(mode="json") for r in retained.values()]
+        statuses = {r.status for r in retained.values()}
         if "failed" in statuses:
             target, reason = "failed", "prerequisite_failed"
         elif "unknown" in statuses:

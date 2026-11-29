@@ -1,0 +1,1 @@
+"""Catalog registration prerequisite tests."""
