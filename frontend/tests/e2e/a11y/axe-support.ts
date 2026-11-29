@@ -1,22 +1,38 @@
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect } from "../../e2e-support/fixtures.ts";
+import {
+  A11Y_TAGS,
+  type AxeRecord,
+  type Impact,
+  type Mode,
+  RECORD_DIR,
+  type StyleId,
+  type ViolationRecord,
+} from "./axe-aggregate.ts";
 import type { RouteSample } from "./route-samples.ts";
 
 // PRP-24 item 3: shared axe plumbing. Automated axe is necessary, not sufficient: it proves the
 // absence of the machine-detectable failures below, nothing about conformance. See
 // docs/accessibility/README.md.
 
-export const A11Y_TAGS = [
-  "wcag2a",
-  "wcag2aa",
-  "wcag21a",
-  "wcag21aa",
-  "wcag22aa",
-  "section508",
-] as const;
+// Types, constants and the aggregate writer live in axe-aggregate.ts (no test fixtures, so the
+// run-level global-teardown.ts can load it); re-exported so spec imports stay unchanged.
+export {
+  A11Y_TAGS,
+  ALL_IMPACTS,
+  type AxeRecord,
+  type Impact,
+  MODES,
+  type Mode,
+  PACKS,
+  RESULTS_FILE,
+  STYLES,
+  type StyleId,
+  type ViolationRecord,
+} from "./axe-aggregate.ts";
 
 /**
  * Fluent UI's Tabster injects 1px aria-hidden focus sentinels (`<i tabindex="0" aria-hidden>`)
@@ -25,44 +41,6 @@ export const A11Y_TAGS = [
  * already use. Nothing else is excluded. Recorded in docs/accessibility/remediation-log.md.
  */
 export const TABSTER_SENTINEL = "[data-tabster-dummy]";
-
-export const MODES = ["light", "dark", "high-contrast"] as const;
-export type Mode = (typeof MODES)[number];
-export const PACKS = ["default", "sample-agency"] as const;
-/** PRP-30 UI styles; enterprise-fluent is the built-in default. */
-export const STYLES = ["enterprise-fluent", "ops-console"] as const;
-export type StyleId = (typeof STYLES)[number];
-
-export type Impact = "critical" | "serious" | "moderate" | "minor";
-
-export interface ViolationRecord {
-  readonly id: string;
-  readonly impact: string;
-  readonly help: string;
-  readonly nodes: number;
-  readonly targets: readonly string[];
-}
-
-export interface AxeRecord {
-  readonly kind: "route" | "sandbox" | "theme" | "special";
-  readonly pattern: string;
-  readonly name: string;
-  readonly url: string;
-  readonly mode: string;
-  readonly packId: string;
-  /** UI style seeded for this check; absent when none was seeded (built-in default). */
-  readonly styleId?: string;
-  readonly sandboxMode: boolean;
-  readonly counts: Record<Impact, number>;
-  readonly violations: readonly ViolationRecord[];
-  readonly note?: string;
-}
-
-const OUT_DIR = join(process.cwd(), "test-results", "a11y");
-const RECORD_DIR = join(OUT_DIR, "records");
-export const RESULTS_FILE = join(OUT_DIR, "axe-results.json");
-
-export const ALL_IMPACTS: readonly Impact[] = ["critical", "serious", "moderate", "minor"];
 
 /** Seeds the persisted theme and sandbox preferences before any page script runs. */
 export async function seedPreferences(
@@ -158,46 +136,6 @@ export function record(rec: AxeRecord): void {
     .join("__")
     .replace(/[^A-Za-z0-9_.-]+/g, "-");
   writeFileSync(join(RECORD_DIR, `${key}.json`), JSON.stringify(rec));
-}
-
-/** Folds every per-test record of this run into one machine-readable file (atomic rename). */
-export function writeAggregate(): void {
-  let files: string[];
-  try {
-    files = readdirSync(RECORD_DIR).filter((f) => f.endsWith(".json"));
-  } catch {
-    return;
-  }
-  const records = files
-    .map((f) => JSON.parse(readFileSync(join(RECORD_DIR, f), "utf8")) as AxeRecord)
-    .sort((a, b) =>
-      `${a.kind}${a.pattern}${a.mode}${a.packId}${a.styleId ?? ""}${a.sandboxMode}`.localeCompare(
-        `${b.kind}${b.pattern}${b.mode}${b.packId}${b.styleId ?? ""}${b.sandboxMode}`,
-      ),
-    );
-  const byImpact: Record<Impact, number> = { critical: 0, serious: 0, moderate: 0, minor: 0 };
-  const rules: Record<string, number> = {};
-  for (const r of records) {
-    for (const i of ALL_IMPACTS) byImpact[i] += r.counts[i];
-    for (const v of r.violations) rules[v.id] = (rules[v.id] ?? 0) + 1;
-  }
-  const summary = {
-    generatedAt: new Date().toISOString(),
-    tags: A11Y_TAGS,
-    modes: MODES,
-    packs: PACKS,
-    styles: STYLES,
-    totals: {
-      checks: records.length,
-      routes: new Set(records.filter((r) => r.kind === "route").map((r) => r.pattern)).size,
-      byImpact,
-      ruleIds: rules,
-    },
-    records,
-  };
-  const tmp = join(OUT_DIR, `axe-results.${process.pid}.tmp`);
-  writeFileSync(tmp, JSON.stringify(summary, null, 2));
-  renameSync(tmp, RESULTS_FILE);
 }
 
 export function blocking(violations: readonly ViolationRecord[]): ViolationRecord[] {

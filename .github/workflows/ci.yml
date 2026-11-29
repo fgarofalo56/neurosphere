@@ -242,9 +242,10 @@ jobs:
             test "$E2E" = "success"
           fi
 
-  # Four shards since the CI audit of 2026-11-28: with three, shard 3 ran 780 s against 653 and
-  # 610 s. fullyParallel is on, so Playwright already splits by test count (it has no
-  # duration-weighted mode); a fourth shard shortens the slowest contiguous chunk.
+  # Four shards since the CI audit of 2026-11-28 (three ran 780/653/610 s). Shards balance by
+  # test count, but fullyParallel only splits a file per test when it has no beforeAll/afterAll
+  # hook; the a11y aggregate writers moved to globalTeardown so the 790 a11y tests split evenly
+  # (273/272/272/272 tests, was 352/244/221/272). Keep such hooks out of large spec files.
   frontend-e2e:
     name: frontend e2e (shard ${{ matrix.shard }}/4)
     needs: changes

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../e2e-support/fixtures.ts";
 import { openSample, seedPreferences, type Mode } from "./axe-support.ts";
-import { Recorder, writePrecheckAggregate } from "./precheck-support.ts";
+import { Recorder } from "./precheck-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
 
 // PRP-24 item 3b: per-route keyboard sweep for every route in route-manifest.json (one sample per
@@ -113,9 +113,6 @@ async function probe(page: Page): Promise<Stop> {
   });
 }
 
-test.afterAll(() => {
-  writePrecheckAggregate();
-});
 
 for (const mode of SWEEP_MODES) {
   for (const sample of ROUTE_SAMPLES) {

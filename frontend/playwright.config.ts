@@ -9,7 +9,10 @@ const visualEnabled = process.platform === "linux" || process.env["NS_VISUAL"] =
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // fullyParallel splits tests across shards one by one, except files with beforeAll/afterAll
+  // hooks, which stay in a few large groups; keep run-level work in globalTeardown instead.
   fullyParallel: true,
+  globalTeardown: "./tests/e2e/a11y/global-teardown.ts",
   forbidOnly: isCi,
   retries: isCi ? 1 : 0,
   reporter: isCi
