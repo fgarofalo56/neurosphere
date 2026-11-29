@@ -250,6 +250,17 @@ CONTAINERS: Final[tuple[ContainerSpec, ...]] = (
         default_ttl=TTL_PER_ITEM,
         notes="PRP-107 builds the store and sets the expiry per row",
     ),
+    # --- platform-control write target (PRP-108) ----------------------------------------------
+    ContainerSpec(
+        "platform_control_snapshots",
+        _CUSTOMER,
+        "neurosphere_core.actions.platform_control.cosmos_snapshots",
+        default_ttl=TTL_PER_ITEM,
+        notes=(
+            "PRP-108 rollback prior-state snapshots; id is '<action_kind>:<intent_id>', "
+            "create-only, per-item ttl (90 days), configuration only, never content"
+        ),
+    ),
 )
 
 
