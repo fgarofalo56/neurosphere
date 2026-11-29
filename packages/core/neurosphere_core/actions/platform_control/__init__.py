@@ -1,0 +1,129 @@
+"""Platform-control handlers: NeuroSphere's own governed state as action targets (PRP-108).
+
+Pure core (no connector SDK, no services). Each handler plans, applies, reads back and rolls
+back one family of NeuroSphere-internal state through its shipped store; the worker's
+``platform-control`` write connector adapts them to the executor and audits apply and rollback.
+Every result names the effect ``neurosphere_state`` (:data:`EFFECT_NEUROSPHERE_STATE`): the
+governed state is the target, never a stand-in for an external change.
+
+* :mod:`.protocol` - :class:`PlatformControlHandler`, the value types and the closed reasons;
+* :mod:`.registry` - :class:`PlatformControlHandlers` (one handler per action kind);
+* :mod:`.policy_publish` - ``governance_policy_publish`` over :class:`PolicyLifecycle`;
+* :mod:`.mode_change` - ``enforcement_mode_change`` over :class:`BindingStore`;
+* :mod:`.capture` - ``capture_policy_change`` over PRP-103's governed change function, and its
+  diff grammar;
+* :mod:`.agent_version` - ``agent_version_approve`` / ``agent_version_suspend`` over the catalog
+  repository, and their diff grammar.
+"""
+
+from neurosphere_core.actions.platform_control.agent_version import (
+    AGENT_VERSION_APPROVE_KIND,
+    AGENT_VERSION_ENTITY_TYPE,
+    AGENT_VERSION_SUSPEND_KIND,
+    BAD_AGENT_VERSION_DIFF,
+    AgentVersionApproveDiff,
+    AgentVersionHandler,
+    AgentVersionSuspendDiff,
+    agent_version_target,
+    agent_version_target_version,
+    build_approve_diff,
+    build_suspend_diff,
+    parse_agent_version_approve_diff,
+    parse_agent_version_suspend_diff,
+)
+from neurosphere_core.actions.platform_control.capture import (
+    BAD_CAPTURE_CHANGE_DIFF,
+    CAPTURE_POLICY_CHANGE_KIND,
+    CAPTURE_STAGE_ALLOWED_FROM,
+    CapturePolicyChangeDiff,
+    CapturePolicyChangeHandler,
+    capture_change_diff,
+    capture_change_target,
+    capture_change_target_version,
+    parse_capture_change_diff,
+)
+from neurosphere_core.actions.platform_control.mode_change import (
+    COMMERCIAL_ONLY_POINTS,
+    EnforcementModeChangeHandler,
+    point_can_enforce,
+)
+from neurosphere_core.actions.platform_control.policy_publish import (
+    GovernancePolicyPublishHandler,
+)
+from neurosphere_core.actions.platform_control.protocol import (
+    ACTION_KIND_MISMATCH,
+    APPROVAL_UNCHANGED,
+    CLOUD_BOUNDARY_MISMATCH,
+    EFFECT_NEUROSPHERE_STATE,
+    EVIDENCE_REQUIRED,
+    INVALID_TARGET_ID,
+    PLATFORM_CONTROL_REASONS,
+    POINT_CANNOT_ENFORCE,
+    ROLLBACK_TOKEN_INVALID,
+    ROLLBACK_UNAVAILABLE,
+    TARGET_NOT_FOUND,
+    TARGET_VERSION_CHANGED,
+    AppliedChange,
+    PlannedChange,
+    PlatformControlContext,
+    PlatformControlHandler,
+    PlatformControlRequest,
+    ReadBack,
+    ReadBackCheck,
+    RollbackOutcome,
+)
+from neurosphere_core.actions.platform_control.registry import (
+    DuplicateHandlerError,
+    PlatformControlHandlers,
+)
+
+__all__ = [
+    "ACTION_KIND_MISMATCH",
+    "AGENT_VERSION_APPROVE_KIND",
+    "AGENT_VERSION_ENTITY_TYPE",
+    "AGENT_VERSION_SUSPEND_KIND",
+    "APPROVAL_UNCHANGED",
+    "BAD_AGENT_VERSION_DIFF",
+    "BAD_CAPTURE_CHANGE_DIFF",
+    "CAPTURE_POLICY_CHANGE_KIND",
+    "CAPTURE_STAGE_ALLOWED_FROM",
+    "CLOUD_BOUNDARY_MISMATCH",
+    "COMMERCIAL_ONLY_POINTS",
+    "EFFECT_NEUROSPHERE_STATE",
+    "EVIDENCE_REQUIRED",
+    "INVALID_TARGET_ID",
+    "PLATFORM_CONTROL_REASONS",
+    "POINT_CANNOT_ENFORCE",
+    "ROLLBACK_TOKEN_INVALID",
+    "ROLLBACK_UNAVAILABLE",
+    "TARGET_NOT_FOUND",
+    "TARGET_VERSION_CHANGED",
+    "AgentVersionApproveDiff",
+    "AgentVersionHandler",
+    "AgentVersionSuspendDiff",
+    "AppliedChange",
+    "CapturePolicyChangeDiff",
+    "CapturePolicyChangeHandler",
+    "DuplicateHandlerError",
+    "EnforcementModeChangeHandler",
+    "GovernancePolicyPublishHandler",
+    "PlannedChange",
+    "PlatformControlContext",
+    "PlatformControlHandler",
+    "PlatformControlHandlers",
+    "PlatformControlRequest",
+    "ReadBack",
+    "ReadBackCheck",
+    "RollbackOutcome",
+    "agent_version_target",
+    "agent_version_target_version",
+    "build_approve_diff",
+    "build_suspend_diff",
+    "capture_change_diff",
+    "capture_change_target",
+    "capture_change_target_version",
+    "parse_agent_version_approve_diff",
+    "parse_agent_version_suspend_diff",
+    "parse_capture_change_diff",
+    "point_can_enforce",
+]
