@@ -38,7 +38,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 import httpx
 from azure.core.credentials_async import AsyncTokenCredential
@@ -59,7 +59,11 @@ from neurosphere_connector_foundry_actions import create_swap_connector
 from neurosphere_core.actions import ActionAuditor, ActionService
 from neurosphere_core.actions.audit import AuditRepositoryActionAuditor
 from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
-from neurosphere_core.actions.targets import ACTION_CONNECTORS, APIM_GATEWAY_CONNECTOR
+from neurosphere_core.actions.targets import (
+    ACTION_CONNECTORS,
+    APIM_GATEWAY_CONNECTOR,
+    PLATFORM_CONTROL_CONNECTOR,
+)
 from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.admin.runtime import judge_init_args, load_stored_settings
 from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
@@ -262,6 +266,10 @@ from neurosphere_workers.sources_status import (
     observe_foundry,
     observe_gateway,
 )
+
+if TYPE_CHECKING:
+    # PRP-108: annotation only; the module itself is imported lazily (cyclic-import rule).
+    from neurosphere_workers.actions.platform_control import PlatformControlStores
 
 __all__ = [
     "BUILDERS",
@@ -718,17 +726,43 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
     # neither configured the registry is empty and every intent fails closed with
     # capability_unavailable (no connector call, no pretend change).
     registry, gateways = await _action_write_targets(cfg, lifetime, cosmos)
-    hitl = await _hitl_service(cfg, cosmos, audit)
-    executor = compose_action_executor(
-        service,
-        registry,
-        auditor=auditor,
-        recorder=_publication_recorder(cfg, cosmos, audit, stack, registry),
-        execution_control=control,
-        worker_id=cfg.worker.worker_id or f"{socket.gethostname()}-{os.getpid()}",
-        on_finished=ReviewItemCompletion(hitl, auditor=auditor),
-        gateways=gateways,
+    # PRP-108: the platform-control target (NeuroSphere's own governed state) unless
+    # NS_PLATFORM_CONTROL_ENABLED=false. Imported lazily: worker role modules importing each
+    # other at module level trip CodeQL py/unsafe-cyclic-import.
+    from neurosphere_workers.actions.platform_control import (
+        compose_platform_control_executor,
+        load_platform_control_settings,
+        register_platform_control_target,
     )
+
+    try:
+        platform_settings = load_platform_control_settings()
+    except ValueError:
+        raise RoleConfigError("platform_control_settings_invalid") from None
+    if platform_settings.enabled:
+        register_platform_control_target(
+            registry,
+            _platform_control_stores(cfg, lifetime, cosmos, audit),
+            settings=platform_settings,
+        )
+    hitl = await _hitl_service(cfg, cosmos, audit)
+    options: dict[str, Any] = {
+        "execution_control": control,
+        "worker_id": cfg.worker.worker_id or f"{socket.gethostname()}-{os.getpid()}",
+        "on_finished": ReviewItemCompletion(hitl, auditor=auditor),
+        "gateways": gateways,
+    }
+    recorder = _publication_recorder(cfg, cosmos, audit, stack, registry)
+    if PLATFORM_CONTROL_CONNECTOR in registry.names():
+        # Binds the executed intent's ids and approval for the connector (and keeps the APIM
+        # publication hand-off when a recorder is wired).
+        executor = compose_platform_control_executor(
+            service, registry, approvals=hitl, auditor=auditor, recorder=recorder, **options
+        )
+    else:
+        executor = compose_action_executor(
+            service, registry, auditor=auditor, recorder=recorder, **options
+        )
     warn_if_actions_idle(registry)
     return actions_role(
         cfg,
@@ -737,6 +771,68 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
         actions=service,
         auditor=auditor,
         checkpoints=_runtime_checkpoints(cfg, cosmos),
+    )
+
+
+def _platform_control_stores(
+    cfg: RuntimeConfig, lifetime: ClientLifetime, cosmos: CosmosClient, audit: AuditRepository
+) -> PlatformControlStores:
+    """PRP-108: the worker's platform-control stores over the role's Cosmos client (the local
+    emulator under ``NS_ENV=local``): PRP-105 definitions, bindings and ``PolicyLifecycle``,
+    PRP-103 capture policies, the catalog, the ``platform_control_snapshots`` container, the
+    audit chain and the worker's OWN derived scope (built on first use)."""
+    from neurosphere_core.actions.platform_control import CosmosPriorStateStore
+    from neurosphere_core.catalog.graph.access import AccessEngine
+    from neurosphere_core.governance.policy import (
+        CosmosBindingStore,
+        CosmosPolicyDefinitionStore,
+        PolicyLifecycle,
+    )
+    from neurosphere_core.governance.policy.rules import RuleBuildContext, build_rule_registry
+    from neurosphere_core.interactions import (
+        DEFAULT_CAPTURE_POLICY_CONTAINER,
+        CosmosCapturePolicyStore,
+    )
+
+    from neurosphere_workers.actions.platform_control import PlatformControlStores
+    from neurosphere_workers.policy_eval.assembly import interaction_finding_reader
+
+    database = cfg.store.database
+    db = _database(cfg, cosmos)
+    catalog = CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER))
+    scopes = _lazy_scopes(cfg, cosmos)
+    policies = CosmosPolicyDefinitionStore.from_client(cosmos, database=database)
+    bindings = CosmosBindingStore(
+        CosmosAdminConfigRepository.from_client(
+            cosmos,
+            database=database,
+            cloud=cfg.cloud,  # type: ignore[arg-type]
+        )
+    )
+    rules = build_rule_registry(
+        RuleBuildContext(
+            catalog=catalog,
+            metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+            access=AccessEngine(catalog, RepositoryGraphQuery(catalog, FixtureSearchIndex([]))),
+            cosmos_client=cosmos,
+            cloud=cfg.cloud,
+            scope_provider=scopes,
+            clock=partial(datetime.now, UTC),
+        ),
+        finding_reader=interaction_finding_reader(cfg, lifetime),
+    )
+    return PlatformControlStores(
+        policies=policies,
+        bindings=bindings,
+        lifecycle=PolicyLifecycle(policies, bindings, audit, rules, catalog),
+        capture_policies=CosmosCapturePolicyStore.from_client(
+            cosmos, database=database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
+        ),
+        catalog=catalog,
+        snapshots=CosmosPriorStateStore.from_client(cosmos, database=database),
+        audit=audit,
+        scopes=scopes,
+        deployment_cloud=cfg.cloud,
     )
 
 
@@ -2136,6 +2232,7 @@ async def register_write_targets(
     seams: WriteTargetSeams | None = None,
     deploy: DeployWriteSettings | None = None,
     entries: Sequence[WriteTargetEntry] | None = None,
+    platform_control: PlatformControlStores | None = None,
 ) -> tuple[str, ...]:
     """Register the configured write connectors into ``registry``; returns its names.
 
@@ -2143,8 +2240,14 @@ async def register_write_targets(
     ``foundry`` and ``apim``: each enabled entry is built by the same factories and registered
     under its domain (``_register_entries``).
 
-    Foundry first, then APIM, then deploy (deterministic; ``deploy`` None = off). Disabled
-    targets are silent; enabled ones that cannot be registered are skipped with a logged reason.
+    ``platform_control`` (PRP-108): the caller's own platform-control stores (the worker builds
+    Cosmos ones in ``build_actions``; the API passes its own). Given, the ``platform-control``
+    connector is registered unless ``NS_PLATFORM_CONTROL_ENABLED=false``; ``None`` registers
+    nothing and the five governance kinds stay advisory.
+
+    Foundry first, then APIM, then deploy, then platform-control (deterministic; ``deploy``
+    None = off). Disabled targets are silent; enabled ones that cannot be registered are
+    skipped with a logged reason.
     Infrastructure errors from a factory (ARM or the gateway registry unreachable) propagate:
     the worker supervisor retries the role, and the API startup hook logs them and leaves the
     registry without that target.
@@ -2173,6 +2276,20 @@ async def register_write_targets(
             deploy=deploy,
             sources=sources.deploy,
         )
+    if platform_control is not None:
+        # Lazy: worker role modules importing each other at module level trip CodeQL
+        # py/unsafe-cyclic-import.
+        from neurosphere_workers.actions.platform_control import (
+            load_platform_control_settings,
+            register_platform_control_target,
+        )
+
+        try:
+            platform_settings = load_platform_control_settings()
+        except ValueError:
+            _skipped("platform_control", "platform_control_settings_invalid")
+        else:
+            register_platform_control_target(registry, platform_control, settings=platform_settings)
     return registry.names()
 
 
