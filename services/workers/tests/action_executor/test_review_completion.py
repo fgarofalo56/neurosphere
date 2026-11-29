@@ -228,6 +228,12 @@ def test_worker_uses_the_one_core_action_kind_table() -> None:
         "gateway_mode_change": "apim-gateway",
         "deploy_plan_apply": "deploy-orchestrator",
         "deploy_uninstall": "deploy-orchestrator",
+        # PRP-108: the platform-control governance kinds.
+        "agent_version_approve": "platform-control",
+        "agent_version_suspend": "platform-control",
+        "capture_policy_change": "platform-control",
+        "governance_policy_publish": "platform-control",
+        "enforcement_mode_change": "platform-control",
     }
     assert ACTION_KIND in DEFAULT_ACTION_CONNECTORS
     assert FAKE_CONNECTOR not in DEFAULT_ACTION_CONNECTORS.values()

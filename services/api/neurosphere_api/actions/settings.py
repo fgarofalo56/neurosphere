@@ -34,6 +34,12 @@ class ActionKindPolicy(BaseModel):
 
 DEFAULT_ACTION_KINDS: Final[dict[str, ActionKindPolicy]] = {
     "model_deployment_swap": ActionKindPolicy(requires_approval=True),
+    # PRP-108: the platform-control governance kinds (approval required, clarification 3).
+    "agent_version_approve": ActionKindPolicy(requires_approval=True),
+    "agent_version_suspend": ActionKindPolicy(requires_approval=True),
+    "capture_policy_change": ActionKindPolicy(requires_approval=True),
+    "governance_policy_publish": ActionKindPolicy(requires_approval=True),
+    "enforcement_mode_change": ActionKindPolicy(requires_approval=True),
 }
 
 

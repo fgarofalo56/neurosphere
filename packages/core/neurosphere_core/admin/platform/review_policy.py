@@ -12,11 +12,19 @@ known approver permission):
 ``LoadableReviewPolicyRegistry`` is an immutable registry that replaces its tables exactly once at
 startup (no hot reload, A1); with nothing stored it equals ``ReviewPolicyRegistry()``.
 
-Nothing here logs: a policy body is never a log field.
+Self-approval pin (PRP-108, clarification 3): for the governance action kinds in
+:data:`PINNED_NO_SELF_APPROVAL` :meth:`LoadableReviewPolicyRegistry.resolve` always returns
+``self_approval_forbidden=True``, whatever the stored document says for ``maker_checker`` or for
+the kind. Only that flag is pinned; who approves stays the stored (validated) policy.
+
+A policy body is never a log field: the one log line here (a stored policy that tried to allow
+self-approval for a pinned kind, reason ``self_approval_pinned``) names the review kind and the
+action kind only.
 """
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Final
@@ -26,6 +34,7 @@ from neurosphere_contracts.admin.v1.review_policy_document import (
     ReviewPolicySettings,
 )
 
+from neurosphere_core.actions.targets import PLATFORM_CONTROL_ACTION_KINDS
 from neurosphere_core.admin.store import AdminConfigRepository
 from neurosphere_core.auth.scope.permissions import Permission
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
@@ -38,8 +47,10 @@ from neurosphere_core.hitl.policy import (
 
 __all__ = [
     "MIN_SLA_SECONDS",
+    "PINNED_NO_SELF_APPROVAL",
     "REVIEW_POLICY_ID",
     "REVIEW_POLICY_KIND",
+    "SELF_APPROVAL_PINNED",
     "LoadableReviewPolicyRegistry",
     "PolicyAlreadyLoadedError",
     "PolicyChange",
@@ -53,6 +64,11 @@ __all__ = [
 REVIEW_POLICY_KIND: Final = "review_policy"
 REVIEW_POLICY_ID: Final = "review-policy"
 MIN_SLA_SECONDS: Final = 60
+#: Action kinds whose maker can never approve their own change, whatever is stored (PRP-108).
+PINNED_NO_SELF_APPROVAL: Final[frozenset[str]] = PLATFORM_CONTROL_ACTION_KINDS
+#: Log reason when a stored policy tried to allow self-approval for a pinned kind.
+SELF_APPROVAL_PINNED: Final = "self_approval_pinned"
+_log = logging.getLogger(__name__)
 _MAKER_CHECKER: Final = "maker_checker"
 _FIELDS: Final = (
     "self_approval_forbidden",
@@ -219,6 +235,20 @@ class LoadableReviewPolicyRegistry(ReviewPolicyRegistry):
         if stored is not None:
             self._defaults = dict(stored.kind_defaults)
             self._overrides = dict(stored.action_overrides)
+
+    def resolve(self, kind: str, action_kind: str | None = None) -> ReviewPolicy:
+        """As the base registry, but a kind in :data:`PINNED_NO_SELF_APPROVAL` never allows
+        self-approval: a stored ``false`` is replaced by ``true`` and logged (no policy body)."""
+        policy = super().resolve(kind, action_kind)
+        if action_kind not in PINNED_NO_SELF_APPROVAL or policy.self_approval_forbidden:
+            return policy
+        _log.warning(
+            "review_policy_self_approval_pinned review_kind=%s action_kind=%s reason=%s",
+            kind,
+            action_kind,
+            SELF_APPROVAL_PINNED,
+        )
+        return policy.model_copy(update={"self_approval_forbidden": True})
 
     async def load_from(self, repository: AdminConfigRepository, customer_id: str) -> bool:
         """Read the stored document and :meth:`load` it; True when a stored policy applied.

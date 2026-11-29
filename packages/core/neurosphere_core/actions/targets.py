@@ -30,6 +30,8 @@ __all__ = [
     "DEPLOY_ACTION_CONNECTORS",
     "DEPLOY_CONNECTOR",
     "FOUNDRY_SWAP_CONNECTOR",
+    "PLATFORM_CONTROL_ACTION_KINDS",
+    "PLATFORM_CONTROL_CONNECTOR",
     "TARGET_KIND_CONNECTORS",
     "KeyedWriteTargetSource",
     "WriteTargetSource",
@@ -43,6 +45,20 @@ FOUNDRY_SWAP_CONNECTOR: Final = "foundry-model-swap"
 APIM_GATEWAY_CONNECTOR: Final = "apim-gateway"
 
 DEPLOY_CONNECTOR: Final = "deploy-orchestrator"
+
+#: PRP-108: the write target for NeuroSphere's own governed state ("NeuroSphere state change").
+PLATFORM_CONTROL_CONNECTOR: Final = "platform-control"
+#: The governance action kinds it executes; approval required, self-approval always forbidden
+#: (``neurosphere_core.admin.platform.review_policy.PINNED_NO_SELF_APPROVAL``).
+PLATFORM_CONTROL_ACTION_KINDS: Final[frozenset[str]] = frozenset(
+    {
+        "agent_version_approve",
+        "agent_version_suspend",
+        "capture_policy_change",
+        "governance_policy_publish",
+        "enforcement_mode_change",
+    }
+)
 
 #: PRP-08 item 14: deploy apply / uninstall-preview kinds -> the deploy write connector. A test
 #: pins these strings to ``neurosphere_workers.actions.deploy`` (core never imports workers). The
@@ -68,6 +84,15 @@ ACTION_CONNECTORS: Final[Mapping[str, str]] = MappingProxyType(
         "mcp_server_publish": APIM_GATEWAY_CONNECTOR,
         "mcp_server_unpublish": APIM_GATEWAY_CONNECTOR,
         "gateway_mode_change": APIM_GATEWAY_CONNECTOR,
+        # PRP-108: NeuroSphere's own governed state (the platform-control write target). Until
+        # that connector is registered as a write target these kinds stay advisory. No
+        # TARGET_KIND_CONNECTORS entry: an entity-type override would capture other kinds
+        # (PRP-112's gateway_policy_apply on a binding must keep reaching APIM).
+        "agent_version_approve": PLATFORM_CONTROL_CONNECTOR,
+        "agent_version_suspend": PLATFORM_CONTROL_CONNECTOR,
+        "capture_policy_change": PLATFORM_CONTROL_CONNECTOR,
+        "governance_policy_publish": PLATFORM_CONTROL_CONNECTOR,
+        "enforcement_mode_change": PLATFORM_CONTROL_CONNECTOR,
     }
 )
 
