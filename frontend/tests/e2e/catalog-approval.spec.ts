@@ -62,6 +62,69 @@ test("suspension carries only evidence IDs and cancellation restores keyboard fo
   await expect(page.getByRole("group", { name: "Approval workflow" })).toBeFocused();
 });
 
+for (const state of ["failed", "expired"] as const) {
+  test(`persisted ${state} confirmation can be cancelled and replaced with a fresh draft`, async ({
+    page,
+  }) => {
+    const persisted = new Map<string, { intent: { state: string } }>();
+    const confirmed: string[] = [];
+    const readBack: string[] = [];
+    await openSample(page, sample);
+    await page.route("**/api/v1/actions/domains/*/intents/**", async (route) => {
+      const request = route.request();
+      const url = request.url();
+      if (request.method() === "POST" && url.endsWith("/confirm")) {
+        const addressed = url.slice(0, -"/confirm".length);
+        const response = await page.request.get(addressed, {
+          headers: { authorization: "Bearer ns-e2e-fake-token.Steward" },
+        });
+        const view = (await response.json()) as { intent: { state: string } };
+        // Match the executor: persist the terminal state BEFORE returning the transition error.
+        view.intent.state = state;
+        persisted.set(addressed, view);
+        confirmed.push(addressed);
+        await route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          json: {
+            type: "about:blank",
+            title: "Stale version",
+            status: 409,
+            code: "stale_version",
+            reason: state === "expired" ? "confirmation_expired" : "target_version_changed",
+          },
+        });
+      } else if (request.method() === "GET" && persisted.has(url)) {
+        readBack.push(url);
+        await route.fulfill({ json: persisted.get(url) });
+      } else await route.fallback();
+    });
+    const panel = page.getByTestId("agent-approval-panel");
+    await panel.getByRole("button", { name: "Submit for approval" }).click();
+    const dialog = page.getByRole("alertdialog");
+    const exactDiff = await dialog.getByTestId("approval-exact-diff").innerText();
+    await dialog.getByRole("button", { name: "Confirm change" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Confirmation failed (stale_version)");
+    await expect(dialog.getByRole("button", { name: "Confirm change" })).toBeDisabled();
+    await expect(dialog.getByTestId("approval-exact-diff")).toHaveText(exactDiff);
+    expect(readBack).toEqual(confirmed);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel).toContainText(`Intent status: ${state}`);
+    await expect(panel.getByRole("button", { name: "Review and confirm" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Suspend agent version" })).toBeEnabled();
+    const draftRequest = page.waitForResponse(
+      (r) => r.url().endsWith("/submit") && r.request().method() === "POST",
+    );
+    await panel.getByRole("button", { name: "Submit for approval" }).click();
+    const fresh = (await (await draftRequest).json()) as { intent: { intent_id: string } };
+    expect(confirmed[0]).not.toContain(fresh.intent.intent_id);
+    await expect(dialog.getByRole("button", { name: "Confirm change" })).toBeEnabled();
+    await expect(dialog.getByTestId("change-target")).toHaveText(APPROVAL_ENTITY);
+    await expect(dialog.getByTestId("change-version")).toHaveText("etag-approval-1");
+    expect(confirmed).toHaveLength(1);
+  });
+}
+
 test("viewer sees read-only approval state and ordinary agents have no panel", async ({ page }) => {
   // The shared mock domain inventory grants action.propose regardless of token persona.
   // Override only that inventory response to exercise the actual read-only permission state.

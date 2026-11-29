@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../../../api/index.js";
 import { AgentApprovalPanel, bindingModes } from "./AgentApprovalPanel";
+import { intentPath } from "../../actions/hooks";
 import { approvalPath } from "./hooks";
 
 class ResizeObserverStub {
@@ -33,7 +34,12 @@ const operations = [
   { op: "replace", path: "/lifecycle_status", value: "active" },
 ];
 function mount(
-  options: { mode?: string; error?: boolean; advisory?: boolean; failedConfirm?: boolean } = {},
+  options: {
+    mode?: string;
+    error?: boolean;
+    advisory?: boolean;
+    failedConfirm?: "failed" | "expired";
+  } = {},
 ) {
   const mode = options.mode ?? "audit";
   const calls: { path: string; method: string; body: unknown }[] = [];
@@ -80,7 +86,10 @@ function mount(
           code: "invalid_schema",
           reason: "registration_blocked",
         };
-      } else
+      } else {
+        intent.intent_id = `intent-unit-${calls.filter((c) => c.path.endsWith("/submit") || c.path.endsWith("/suspend")).length}`;
+        intent.state = "drafted";
+        intent.confirmation_hash = null;
         data = {
           intent: { ...intent },
           advisory: options.advisory ?? false,
@@ -89,6 +98,15 @@ function mount(
           review_item_id: null,
           execution: null,
         };
+      }
+    } else if (method === "GET" && path === intentPath(domain, intent.intent_id)) {
+      data = {
+        intent: { ...intent },
+        advisory: false,
+        requires_approval: true,
+        self_approval_forbidden: true,
+        review_item_id: null,
+      };
     } else if (path.endsWith("/validate")) {
       intent.state = "validated";
       data = {
@@ -110,8 +128,16 @@ function mount(
       };
     } else if (path.endsWith("/confirm")) {
       if (options.failedConfirm) {
+        intent.state = options.failedConfirm;
         status = 409;
-        data = { type: "about:blank", title: "Stale version", status, code: "stale_version" };
+        data = {
+          type: "about:blank",
+          title: "Stale version",
+          status,
+          code: "stale_version",
+          reason:
+            options.failedConfirm === "expired" ? "confirmation_expired" : "target_version_changed",
+        };
       } else {
         intent.state = "awaiting_approval";
         data = {
@@ -209,16 +235,44 @@ describe("agent approval", () => {
     expect(calls.some((c) => c.path.endsWith("/validate"))).toBe(false);
     expect(screen.queryByRole("alertdialog", { hidden: true })).toBeNull();
   });
-  it("keeps a stale confirmation error in the dialog", async () => {
-    mount({ failedConfirm: true });
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Submit for approval" }));
-    const dialog = await screen.findByRole("alertdialog", { hidden: true });
-    await user.click(within(dialog).getByRole("button", { name: "Confirm change", hidden: true }));
-    expect(await within(dialog).findByRole("alert", { hidden: true })).toHaveTextContent(
-      "Confirmation failed",
-    );
-  });
+  it.each(["failed", "expired"] as const)(
+    "reconciles a persisted %s intent before cancel and fresh proposal",
+    async (state) => {
+      const calls = mount({ failedConfirm: state });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Submit for approval" }));
+      const dialog = await screen.findByRole("alertdialog", { hidden: true });
+      await user.click(
+        within(dialog).getByRole("button", { name: "Confirm change", hidden: true }),
+      );
+      expect(await within(dialog).findByRole("alert", { hidden: true })).toHaveTextContent(
+        "Confirmation failed",
+      );
+      await screen.findByText(new RegExp(`Intent status: ${state}`), { selector: "p" });
+      expect(
+        within(dialog).getByRole("button", { name: "Confirm change", hidden: true }),
+      ).toBeDisabled();
+      expect(
+        calls.some((c) => c.method === "GET" && c.path === intentPath(domain, "intent-unit-1")),
+      ).toBe(true);
+      expect(
+        calls.filter(
+          (c) => c.method === "GET" && c.path === approvalPath({ domainId: domain, entityId: id }),
+        ).length,
+      ).toBeGreaterThan(1);
+      await user.click(within(dialog).getByRole("button", { name: "Cancel", hidden: true }));
+      expect(screen.queryByRole("button", { name: "Review and confirm", hidden: true })).toBeNull();
+      const trigger = screen.getByRole("button", { name: "Submit for approval" });
+      expect(trigger).toBeEnabled();
+      await user.click(trigger);
+      const fresh = await screen.findByRole("alertdialog", { hidden: true });
+      expect(
+        within(fresh).getByRole("button", { name: "Confirm change", hidden: true }),
+      ).toBeEnabled();
+      expect(calls.filter((c) => c.path.endsWith("/submit"))).toHaveLength(2);
+      expect(calls.filter((c) => c.path.endsWith("/confirm"))).toHaveLength(1);
+    },
+  );
   it("does not validate advisory drafts", async () => {
     const calls = mount({ advisory: true });
     await userEvent

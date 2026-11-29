@@ -1,10 +1,15 @@
 import { Button, Field, Input } from "@fluentui/react-components";
 import { useRef, useState, type ReactElement } from "react";
-import type { ApiError } from "../../../api/index.js";
+import { useApiClient, type ApiError } from "../../../api/index.js";
 import { useSelectedDomain } from "../../../app/domain";
 import { DataTable, LoadingState, Panel, StatusPill } from "../../../design-system";
 import { ActionWorkflow } from "../../actions/ActionWorkflow";
-import { useConfirmIntent, usePresentConfirmation, useValidateIntent } from "../../actions/hooks";
+import {
+  intentPath,
+  useConfirmIntent,
+  usePresentConfirmation,
+  useValidateIntent,
+} from "../../actions/hooks";
 import type { ActionView } from "../../actions/types";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryProblem } from "../explorerParts";
@@ -40,6 +45,7 @@ export function AgentApprovalPanel({
   readonly entity: CatalogEntityView;
 }): ReactElement {
   const params = { domainId: entity.domain_id, entityId: entity.id };
+  const client = useApiClient();
   const status = useApprovalStatus(params);
   const draft = useDraftApproval();
   const validate = useValidateIntent();
@@ -57,7 +63,9 @@ export function AgentApprovalPanel({
   const [evidenceId, setEvidenceId] = useState("");
   const triggerRef = useRef<HTMLElement | null>(null);
   const workflowRef = useRef<HTMLDivElement | null>(null);
-  const busy = draft.isPending || validate.isPending || present.isPending || confirm.isPending;
+  const [reconciling, setReconciling] = useState(false);
+  const busy =
+    reconciling || draft.isPending || validate.isPending || present.isPending || confirm.isPending;
   const current = view ?? status.data?.open_intent ?? null;
   const openIntent =
     current !== null &&
@@ -95,7 +103,13 @@ export function AgentApprovalPanel({
     setTimeout(() => workflowRef.current?.focus(), 0);
   };
   const submit = async (): Promise<void> => {
-    if (current?.intent.confirmation_hash === null || current === null) return;
+    if (
+      busy ||
+      current === null ||
+      current.intent.state !== "awaiting_confirmation" ||
+      current.intent.confirmation_hash === null
+    )
+      return;
     setError(null);
     try {
       const next = await confirm.mutateAsync({
@@ -109,6 +123,19 @@ export function AgentApprovalPanel({
       setTimeout(() => triggerRef.current?.focus(), 0);
     } catch (caught) {
       setError(caught as ApiError);
+      // A rejected transition can already have persisted failed/expired. Read this exact
+      // intent rather than retaining the pre-confirmation snapshot over refreshed status.
+      setReconciling(true);
+      try {
+        setView(
+          await client.get<ActionView>(intentPath(entity.domain_id, current.intent.intent_id)),
+        );
+      } catch (refreshError) {
+        setError(refreshError as ApiError);
+      } finally {
+        await status.refetch();
+        setReconciling(false);
+      }
     }
   };
 
@@ -243,7 +270,8 @@ export function AgentApprovalPanel({
             </pre>
           }
           reasonNote="Exact server-issued JSON Patch. Confirmation requests maker-checker approval; it does not execute the change."
-          submitting={confirm.isPending}
+          submitting={confirm.isPending || reconciling}
+          controlsValid={current.intent.state === "awaiting_confirmation"}
           error={error === null ? null : `Confirmation failed (${error.code}).`}
           triggerRef={triggerRef}
           onClose={close}
