@@ -30,6 +30,13 @@ on top and invents no extra automated check.
 
 - [ ] Same patterns and credential-shaped filenames, scanned across every commit
       in the range, not just the tip.
+- [ ] gitleaks over the same range, with `.gitleaks.toml` and `.gitleaksignore`
+      exactly as CI uses them (`--redact`, so values never print). The hook looks
+      for gitleaks on `PATH`, then in `~/.local/bin`. If it is missing, the hook
+      prints `gitleaks NOT RUN` and lets the push through; install gitleaks 8.30.1
+      (the version pinned in `secret-scan.yml`) to stop a finding locally.
+- [ ] A finding on a test fixture (for example an idempotency key) means the
+      value looks like a key: make it visibly fake. Do not widen `.gitleaks.toml`.
 - [ ] Review the range yourself: `git log --stat origin/main..HEAD`.
 - [ ] Nothing from `temp/` or generated output is tracked.
 - [ ] Operator approval for the push itself; never force-push.
@@ -45,8 +52,8 @@ on top and invents no extra automated check.
 - Weekly scheduled full-history re-scan. The rules only change when the pinned
   gitleaks version in `secret-scan.yml` is bumped.
 
-Optional local equivalent of the CI gate:
-`gitleaks git . --config .gitleaks.toml --redact --no-banner`
+Local equivalent of the CI gate over all history (the pre-push hook scans only
+the pushed range): `gitleaks git . --config .gitleaks.toml --redact --no-banner`
 
 ## Bypass warning
 
