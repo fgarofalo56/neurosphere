@@ -267,8 +267,8 @@ External effects of an approval (revoking a gateway grant stays `grant_unpublish
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
+| 1 | in-progress | prp-108-item-1 | Plan approved by owner 2026-11-29 (s-10c006): wave A = items 1+2 parallel, then 3-8 serial, per-item verify + one review. Agent-version diff grammar lives in `actions/platform_control/agent_version.py`; item 5 re-exports it from `catalog/approval/diff.py` |
+| 2 | in-progress | prp-108-item-2 | |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
