@@ -23,7 +23,7 @@ Three layers, each independent, because any one of them can be bypassed:
 | Layer | Where | Catches |
 |---|---|---|
 | Local pre-commit | `.githooks/pre-commit` | credential-shaped filenames, key/token/JWT/connection-string patterns, SSN and card numbers in the staged diff |
-| Local pre-push | `.githooks/pre-push` | the same patterns across the **whole range** being pushed, not just the tip |
+| Local pre-push | `.githooks/pre-push` | the same patterns across the **whole range** being pushed, not just the tip; plus gitleaks over that range with the CI config (`--redact`), skipped with a loud notice when gitleaks is not installed |
 | CI | `.github/workflows/secret-scan.yml` | gitleaks over **full history** (digest-pinned binary), tracked credential-shaped paths, PII scan; weekly re-scan |
 
 Install the local layers once per clone: `bash scripts/install-git-hooks.sh`.
