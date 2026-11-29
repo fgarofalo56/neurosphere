@@ -7,6 +7,21 @@ remote="${1:-origin}"
 z40=0000000000000000000000000000000000000000
 fail=0
 
+# gitleaks over the outgoing commits, with the same config and .gitleaksignore as CI's
+# full-history scan (secret-scan.yml), so a finding costs a local retry, not a push cycle.
+# Never edit .gitleaks.toml to get past it. --redact keeps secret values out of the output.
+# Without gitleaks the push goes ahead with a loud notice; CI remains the enforcement.
+gitleaks_bin=$(command -v gitleaks 2>/dev/null)
+if [ -z "$gitleaks_bin" ]; then
+  for candidate in "$HOME/.local/bin/gitleaks" "$HOME/.local/bin/gitleaks.exe"; do
+    if [ -x "$candidate" ]; then gitleaks_bin=$candidate; break; fi
+  done
+fi
+if [ -z "$gitleaks_bin" ]; then
+  printf '\033[33mgitleaks NOT RUN\033[0m - gitleaks is not installed (PATH or ~/.local/bin).\n' >&2
+  printf 'Only the regex guard ran. CI secret-scan (full history) still applies; install gitleaks 8.30.1 to catch findings before pushing.\n' >&2
+fi
+
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$z40" ] && continue                      # branch deletion
   if [ "$remote_sha" = "$z40" ]; then
@@ -48,6 +63,14 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   if [ -n "$hits" ]; then
     printf '\033[31mPUSH BLOCKED\033[0m - secret-shaped content in %s:\n%s\n' "$range" "$hits" >&2
     fail=1
+  fi
+  if [ -n "$gitleaks_bin" ]; then
+    if ! "$gitleaks_bin" git --config .gitleaks.toml --redact --verbose --no-banner \
+        --exit-code 1 --log-opts="$range" . >&2; then
+      printf '\033[31mPUSH BLOCKED\033[0m - gitleaks findings (or a gitleaks error) in %s, see above.\n' "$range" >&2
+      printf 'Fixture values that look like keys: make them visibly fake or add the fingerprint to .gitleaksignore.\n' >&2
+      fail=1
+    fi
   fi
 done
 

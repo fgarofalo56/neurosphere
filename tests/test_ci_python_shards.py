@@ -83,9 +83,76 @@ def test_gate_keeps_the_required_name_and_needs_every_python_job() -> None:
     jobs = _jobs()
     gate = jobs["python"]
     assert gate["name"] == GATE_NAME
-    assert sorted(gate["needs"]) == ["python-static", "python-tests"]
+    assert sorted(gate["needs"]) == [
+        "changes",
+        "python-docs-guard",
+        "python-static",
+        "python-tests",
+    ]
     assert gate["if"] == "always()"
     script = gate["steps"][0]["run"]
+    assert 'test "$CHANGES" = "success"' in script
     assert 'test "$STATIC" = "success"' in script
     assert 'test "$TESTS" = "success"' in script
+    # Docs-only PRs: the shards must be skipped and the docs guard must pass instead.
+    assert 'test "$GUARD" = "success"' in script
+    assert 'test "$DOCS_ONLY" = "false"' in script
     assert jobs["python-tests"]["strategy"]["fail-fast"] is False
+
+
+FRONTEND_GATE = "frontend (lint, typecheck, vitest, audit)"
+DOCS_SKIPPABLE = (
+    "python-tests",
+    "python-static",
+    "frontend-checks",
+    "frontend-e2e",
+    "helm",
+    "egress-compose",
+)
+# Required checks (or cheap ones they rely on) that must never hinge on the changes job: if it
+# failed, a dependant would be skipped, and a skipped required check counts as passing.
+ALWAYS_RUN = ("planning", "mermaid", "bicep")
+
+
+def test_frontend_gate_keeps_the_required_name_and_docs_only_rule() -> None:
+    gate = _jobs()["frontend"]
+    assert gate["name"] == FRONTEND_GATE
+    assert sorted(gate["needs"]) == ["changes", "frontend-checks", "frontend-e2e"]
+    assert gate["if"] == "always()"
+    script = gate["steps"][0]["run"]
+    assert 'test "$CHANGES" = "success"' in script
+    assert 'test "$CHECKS" = "success"' in script
+    assert 'test "$E2E" = "success"' in script
+    assert 'test "$DOCS_ONLY" = "false"' in script
+
+
+def test_docs_only_skip_wiring() -> None:
+    jobs = _jobs()
+    for name in DOCS_SKIPPABLE:
+        assert jobs[name]["needs"] == "changes", name
+        assert jobs[name]["if"] == "needs.changes.outputs.docs_only != 'true'", name
+    guard = jobs["python-docs-guard"]
+    assert guard["needs"] == "changes"
+    assert guard["if"] == "needs.changes.outputs.docs_only == 'true'"
+    for name in ALWAYS_RUN:
+        assert "needs" not in jobs[name], name
+        assert "if" not in jobs[name], name
+
+
+def test_ci_has_no_workflow_level_path_filter() -> None:
+    # A path-filtered workflow leaves its required checks pending forever on a filtered PR.
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    triggers = workflow.get("on", workflow.get(True))  # PyYAML reads a bare `on` key as True
+    for event in ("pull_request", "push"):
+        spec = triggers[event] or {}
+        assert "paths" not in spec, event
+        assert "paths-ignore" not in spec, event
+
+
+def test_e2e_runs_four_shards() -> None:
+    e2e = _jobs()["frontend-e2e"]
+    assert e2e["strategy"]["matrix"]["shard"] == [1, 2, 3, 4]
+    run = next(s["run"] for s in e2e["steps"] if s.get("name", "").startswith("E2E"))
+    assert run.endswith("--shard=${{ matrix.shard }}/4")
