@@ -21,7 +21,11 @@ Read-back uses :func:`~neurosphere_core.interactions.policy_store.read_back_capt
 Evidence holds ids, versions, the stage and the domain; never a policy body, content or a
 detector match (a proposed body is compared by digest).
 
-Rollback writes the captured prior record back through the shipped
+Apply records the prior record in a
+:class:`~neurosphere_core.actions.platform_control.snapshots.PriorStateStore` BEFORE the write;
+the rollback token holds only the target, the snapshot key and the version written (bounded, so
+it always fits the executor's 1024-character token). Rollback loads that snapshot (a missing one
+is ``rollback_unavailable`` and writes nothing) and writes the prior record back through the shipped
 :class:`~neurosphere_core.interactions.policy_store.CapturePolicyStore` (ETag-conditional, as a
 new version); a policy the change created is retired, since the store has no delete.
 """
@@ -45,8 +49,10 @@ from neurosphere_core.actions.platform_control._common import (
     decode_token,
     encode_token,
     evidence,
+    load_prior_state,
     neurosphere_target_id,
     not_found,
+    record_prior_state,
     require_cloud,
     require_evidence,
     require_kind,
@@ -65,6 +71,7 @@ from neurosphere_core.actions.platform_control.protocol import (
     ReadBackCheck,
     RollbackOutcome,
 )
+from neurosphere_core.actions.platform_control.snapshots import PriorStateStore
 from neurosphere_core.audit.builders import AuditContext
 from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.audit.repository import AuditRepository
@@ -267,11 +274,13 @@ class CapturePolicyChangeHandler:
         *,
         store: CapturePolicyStore,
         audit: AuditRepository,
+        snapshots: PriorStateStore,
         deployment_cloud: str,
         clock: Clock = utc_now,
     ) -> None:
         self._store = store
         self._audit = audit
+        self._snapshots = snapshots
         self._cloud = check_cloud(deployment_cloud)
         self._clock = clock
 
@@ -404,6 +413,19 @@ class CapturePolicyChangeHandler:
         domain = self._check(ctx, policy_id, diff, stored)
         intent_id, audit_id = require_evidence(ctx)
         scope = ctx.scope
+        # The prior record (a configuration body, never content) is kept BEFORE the write, so a
+        # crash after the write can still roll back; the token only names the snapshot.
+        key = await record_prior_state(
+            self._snapshots,
+            ctx,
+            CAPTURE_POLICY_CHANGE_KIND,
+            intent_id,
+            {
+                "target_id": request.target.canonical_id,
+                "capture_policy_id": policy_id,
+                "prior": None if stored is None else stored.policy.model_dump(mode="json"),
+            },
+        )
         change = CapturePolicyChange(
             stage=diff.stage,
             capture_policy_id=policy_id,
@@ -426,13 +448,12 @@ class CapturePolicyChangeHandler:
             ),
             clock=self._clock,
         )
-        prior = None if stored is None else stored.policy.model_dump(mode="json")
         token = encode_token(
             CAPTURE_POLICY_CHANGE_KIND,
             {
                 "target_id": request.target.canonical_id,
                 "capture_policy_id": policy_id,
-                "prior": prior,
+                "snapshot_key": key,
                 "version_after": written.version,
             },
         )
@@ -508,8 +529,11 @@ class CapturePolicyChangeHandler:
                 "the token names another target", reason=ROLLBACK_TOKEN_INVALID
             )
         version_after = token_field(body, "version_after", int)
-        prior = body.get("prior")
-        if prior is not None and not isinstance(prior, dict):
+        snapshot = await load_prior_state(self._snapshots, ctx, body, target.canonical_id)
+        prior = snapshot.get("prior")
+        if snapshot.get("capture_policy_id") != policy_id or (
+            prior is not None and not isinstance(prior, dict)
+        ):
             raise InvalidSchemaError(
                 "the rollback token is not usable", reason=ROLLBACK_TOKEN_INVALID
             )

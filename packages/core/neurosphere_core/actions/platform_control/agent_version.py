@@ -24,8 +24,11 @@ both null. Apply writes the approval block through
 :meth:`~neurosphere_core.catalog.protocol.CatalogRepository.update_entity` under the caller's
 scope and the confirmed ETag, stamping ``intent_id``, ``audit_id``, ``decided_by``,
 ``decided_at`` and the policy version; approve also moves ``lifecycle_status`` ``draft`` ->
-``active``. Rollback restores the prior approval block and lifecycle unless a later write moved
-the entity (``not_needed``).
+``active``. The prior approval block and lifecycle are recorded in a
+:class:`~neurosphere_core.actions.platform_control.snapshots.PriorStateStore` before the write;
+the token holds the target, the snapshot key and a digest of the ETag written. Rollback restores
+the prior approval block and lifecycle unless a later write moved the entity (``not_needed``); a
+missing snapshot is ``rollback_unavailable``.
 """
 
 from __future__ import annotations
@@ -47,9 +50,12 @@ from neurosphere_core.actions.platform_control._common import (
     check,
     check_cloud,
     decode_token,
+    digest_of,
     encode_token,
     evidence,
+    load_prior_state,
     not_found,
+    record_prior_state,
     require_cloud,
     require_evidence,
     require_kind,
@@ -71,6 +77,7 @@ from neurosphere_core.actions.platform_control.protocol import (
     ReadBackCheck,
     RollbackOutcome,
 )
+from neurosphere_core.actions.platform_control.snapshots import PriorStateStore
 from neurosphere_core.catalog.protocol import CatalogRepository
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
 
@@ -282,9 +289,15 @@ class AgentVersionHandler:
     """Approves or suspends an agent version through the catalog repository."""
 
     def __init__(
-        self, *, catalog: CatalogRepository, deployment_cloud: str, clock: Clock = utc_now
+        self,
+        *,
+        catalog: CatalogRepository,
+        snapshots: PriorStateStore,
+        deployment_cloud: str,
+        clock: Clock = utc_now,
     ) -> None:
         self._catalog = catalog
+        self._snapshots = snapshots
         self._cloud = check_cloud(deployment_cloud)
         self._clock = clock
 
@@ -451,6 +464,19 @@ class AgentVersionHandler:
         if isinstance(diff, AgentVersionApproveDiff) and diff.activate:
             body["lifecycle_status"] = "active"
         body["updated_at"] = max(str(body["updated_at"]), str(approval["decided_at"]))
+        # The prior approval block (person ids up to 512 characters) is kept BEFORE the write;
+        # the token names the snapshot and a digest of the ETag written, so it stays bounded.
+        key = await record_prior_state(
+            self._snapshots,
+            ctx,
+            request.action_kind,
+            intent_id,
+            {
+                "target_id": request.target.canonical_id,
+                "prior_approval": prior_approval,
+                "prior_lifecycle": prior_lifecycle,
+            },
+        )
         updated = await self._catalog.update_entity(
             ctx.scope, AgentVersion.model_validate(body), entity.etag.root
         )
@@ -460,9 +486,8 @@ class AgentVersionHandler:
             request.action_kind,
             {
                 "target_id": request.target.canonical_id,
-                "prior_approval": prior_approval,
-                "prior_lifecycle": prior_lifecycle,
-                "etag_after": updated.etag.root,
+                "snapshot_key": key,
+                "etag_after": digest_of(updated.etag.root),
             },
         )
         stamped = self._evidence(request, diff, entity)
@@ -544,8 +569,9 @@ class AgentVersionHandler:
                 "the token names another target", reason=ROLLBACK_TOKEN_INVALID
             )
         etag_after = token_field(body, "etag_after", str)
-        prior_lifecycle = token_field(body, "prior_lifecycle", str)
-        prior_approval = body.get("prior_approval")
+        snapshot = await load_prior_state(self._snapshots, ctx, body, target.canonical_id)
+        prior_lifecycle = snapshot.get("prior_lifecycle")
+        prior_approval = snapshot.get("prior_approval")
         if prior_lifecycle not in _LIFECYCLES or (
             prior_approval is not None and not isinstance(prior_approval, dict)
         ):
@@ -553,7 +579,7 @@ class AgentVersionHandler:
                 "the rollback token is not usable", reason=ROLLBACK_TOKEN_INVALID
             )
         entity = await self._load(ctx, target)
-        if entity.etag.root != etag_after:
+        if digest_of(entity.etag.root) != etag_after:
             # Already rolled back, or a later write moved the entity: undoing it would be wrong.
             return RollbackOutcome(target=target, status="not_needed")
         doc = entity.model_dump(mode="json")

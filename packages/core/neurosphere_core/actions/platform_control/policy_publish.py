@@ -12,7 +12,12 @@ Apply is :meth:`PolicyLifecycle.publish` (or ``retire``), which audits itself
 lifecycle's own before-record id). Read-back matches only when the definition AND the catalog
 ``Policy`` projection both show the version. Rollback of a publish retires the version again
 (the projection falls back to a version that is still published, or becomes ``deprecated``) and
-restores the bindings' modes; the shipped store has no published -> draft transition, so a
+restores the bindings' modes. The prior modes are recorded in a
+:class:`~neurosphere_core.actions.platform_control.snapshots.PriorStateStore` before the write
+(the token holds only ids, the version and the snapshot key, so it stays within 1024 characters
+whatever the binding count); bindings the publish created are the policy's bindings with no
+prior mode, and are turned ``off``. A missing snapshot is ``rollback_unavailable``. The shipped
+store has no published -> draft transition, so a
 rolled-back version reads ``retired``, never ``draft``. A retire cannot be undone
 (``rollback_unavailable``: a retired version stays retired).
 """
@@ -31,9 +36,11 @@ from neurosphere_core.actions.platform_control._common import (
     decode_token,
     encode_token,
     evidence,
+    load_prior_state,
     neurosphere_target_id,
     not_found,
     principal_id,
+    record_prior_state,
     require_evidence,
     require_kind,
     stale,
@@ -52,6 +59,7 @@ from neurosphere_core.actions.platform_control.protocol import (
     ReadBackCheck,
     RollbackOutcome,
 )
+from neurosphere_core.actions.platform_control.snapshots import PriorStateStore
 from neurosphere_core.catalog.protocol import CatalogRepository
 from neurosphere_core.errors import (
     CapabilityUnavailableError,
@@ -98,6 +106,7 @@ class GovernancePolicyPublishHandler:
         bindings: BindingStore,
         lifecycle: PolicyLifecycle,
         catalog: CatalogRepository,
+        snapshots: PriorStateStore,
         deployment_cloud: str,
         clock: Clock = utc_now,
     ) -> None:
@@ -105,6 +114,7 @@ class GovernancePolicyPublishHandler:
         self._bindings = bindings
         self._lifecycle = lifecycle
         self._catalog = catalog
+        self._snapshots = snapshots
         self._cloud = check_cloud(deployment_cloud)
         self._clock = clock
 
@@ -202,10 +212,25 @@ class GovernancePolicyPublishHandler:
         before = await self._bindings.list(
             scope.customer_id, policy_id=policy_id, domain_ids=scope.allowed_domains
         )
-        prior_modes = {
+        prior_modes: dict[str, Any] = {
             b.binding.binding_id.root: (b.binding.mode.root if b.binding.mode else "audit")
             for b in before
         }
+        # Every binding's prior mode is kept BEFORE the write (it grows with the binding count,
+        # so it never goes in the token); a crash after the write can still roll back.
+        key = await record_prior_state(
+            self._snapshots,
+            ctx,
+            GOVERNANCE_POLICY_PUBLISH_KIND,
+            intent_id,
+            {
+                "target_id": request.target.canonical_id,
+                "policy_id": policy_id,
+                "policy_version": diff.policy_version,
+                "stage": diff.stage,
+                "prior_modes": prior_modes,
+            },
+        )
         audit_ctx = LifecycleAuditContext(
             scope=scope, correlation_id=ctx.correlation_id, intent_id=intent_id
         )
@@ -225,11 +250,6 @@ class GovernancePolicyPublishHandler:
                 audit_ctx=audit_ctx,
                 expected_digest=diff.policy_digest,
             )
-        created = sorted(
-            b.binding.binding_id.root
-            for b in outcome.bindings
-            if b.binding.binding_id.root not in prior_modes
-        )
         published = outcome.stored.policy
         token = encode_token(
             GOVERNANCE_POLICY_PUBLISH_KIND,
@@ -238,8 +258,7 @@ class GovernancePolicyPublishHandler:
                 "stage": diff.stage,
                 "policy_id": policy_id,
                 "policy_version": diff.policy_version,
-                "prior_modes": prior_modes,
-                "created_bindings": created,
+                "snapshot_key": key,
             },
         )
         stamped = self._evidence(request, diff, stored)
@@ -324,13 +343,33 @@ class GovernancePolicyPublishHandler:
             )
         version = token_field(body, "policy_version", int)
         stage = token_field(body, "stage", str)
-        prior_modes = token_field(body, "prior_modes", dict)
-        created = token_field(body, "created_bindings", list)
         if stage != "publish":
             raise CapabilityUnavailableError(
                 ROLLBACK_UNAVAILABLE, "a retired policy version stays retired"
             )
+        snapshot = await load_prior_state(self._snapshots, ctx, body, target.canonical_id)
+        prior_modes = snapshot.get("prior_modes")
+        if (
+            snapshot.get("policy_id") != policy_id
+            or snapshot.get("policy_version") != version
+            or snapshot.get("stage") != stage
+            or not isinstance(prior_modes, dict)
+        ):
+            raise InvalidSchemaError(
+                "the snapshot names another change", reason=ROLLBACK_TOKEN_INVALID
+            )
         scope = ctx.scope
+        # The bindings the publish created are the policy's bindings that had no prior mode:
+        # derived here rather than recorded after the write, so a crash mid-apply still undoes
+        # them.
+        current = await self._bindings.list(
+            scope.customer_id, policy_id=policy_id, domain_ids=scope.allowed_domains
+        )
+        created = sorted(
+            b.binding.binding_id.root
+            for b in current
+            if b.binding.binding_id.root not in prior_modes
+        )
         stored = await self._policies.get(scope.customer_id, policy_id, version=version)
         if stored is None or stored.policy.domain_id.root not in scope.allowed_domains:
             raise not_found()

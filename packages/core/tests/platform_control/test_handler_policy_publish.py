@@ -15,7 +15,9 @@ from neurosphere_core.actions.platform_control import (
     TARGET_NOT_FOUND,
     TARGET_VERSION_CHANGED,
     GovernancePolicyPublishHandler,
+    InMemoryPriorStateStore,
     PlatformControlRequest,
+    PriorStateStore,
 )
 from neurosphere_core.errors import (
     CapabilityUnavailableError,
@@ -52,12 +54,15 @@ KIND = "governance_policy_publish"
 SCOPE = make_scope([DOMAIN, OTHER_DOMAIN])
 
 
-def _handler(world: PolicyWorld, cloud: str = "commercial") -> GovernancePolicyPublishHandler:
+def _handler(
+    world: PolicyWorld, cloud: str = "commercial", snapshots: PriorStateStore | None = None
+) -> GovernancePolicyPublishHandler:
     return GovernancePolicyPublishHandler(
         policies=world.policies,
         bindings=world.bindings,
         lifecycle=world.lifecycle,
         catalog=world.catalog,
+        snapshots=snapshots or InMemoryPriorStateStore(),
         deployment_cloud=cloud,
         clock=world.clock,
     )

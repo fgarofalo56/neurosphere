@@ -16,7 +16,9 @@ from neurosphere_core.actions.platform_control import (
     TARGET_NOT_FOUND,
     TARGET_VERSION_CHANGED,
     AgentVersionHandler,
+    InMemoryPriorStateStore,
     PlatformControlRequest,
+    PriorStateStore,
     agent_version_target,
     agent_version_target_version,
     build_approve_diff,
@@ -58,8 +60,17 @@ async def _world(**kw: Any) -> tuple[InMemoryCatalogRepository, AgentVersion]:
     return repo, created
 
 
-def _handler(repo: InMemoryCatalogRepository, cloud: str = "commercial") -> AgentVersionHandler:
-    return AgentVersionHandler(catalog=repo, deployment_cloud=cloud, clock=Clock())
+def _handler(
+    repo: InMemoryCatalogRepository,
+    cloud: str = "commercial",
+    snapshots: PriorStateStore | None = None,
+) -> AgentVersionHandler:
+    return AgentVersionHandler(
+        catalog=repo,
+        snapshots=snapshots or InMemoryPriorStateStore(),
+        deployment_cloud=cloud,
+        clock=Clock(),
+    )
 
 
 def _approve(entity: AgentVersion, **kw: Any) -> PlatformControlRequest:

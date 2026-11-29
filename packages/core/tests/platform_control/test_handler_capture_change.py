@@ -15,7 +15,9 @@ from neurosphere_core.actions.platform_control import (
     TARGET_NOT_FOUND,
     TARGET_VERSION_CHANGED,
     CapturePolicyChangeHandler,
+    InMemoryPriorStateStore,
     PlatformControlRequest,
+    PriorStateStore,
     capture_change_diff,
     capture_change_target,
     capture_change_target_version,
@@ -56,10 +58,17 @@ CONTENT_MARKERS = ("otel-gateway", "Support bot capture", "detectors-1.0")
 
 
 def _handler(
-    store: InMemoryCapturePolicyStore, audit: AuditRepository, cloud: str = "commercial"
+    store: InMemoryCapturePolicyStore,
+    audit: AuditRepository,
+    cloud: str = "commercial",
+    snapshots: PriorStateStore | None = None,
 ) -> CapturePolicyChangeHandler:
     return CapturePolicyChangeHandler(
-        store=store, audit=audit, deployment_cloud=cloud, clock=Clock()
+        store=store,
+        audit=audit,
+        snapshots=snapshots or InMemoryPriorStateStore(),
+        deployment_cloud=cloud,
+        clock=Clock(),
     )
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -18,14 +19,25 @@ from neurosphere_core.actions.platform_control.protocol import (
     EVIDENCE_REQUIRED,
     INVALID_TARGET_ID,
     ROLLBACK_TOKEN_INVALID,
+    ROLLBACK_TOKEN_MAX_CHARS,
+    ROLLBACK_TOKEN_TOO_LARGE,
+    ROLLBACK_UNAVAILABLE,
     TARGET_NOT_FOUND,
     EvidenceValue,
     PlatformControlContext,
     PlatformControlRequest,
     ReadBackCheck,
 )
+from neurosphere_core.actions.platform_control.snapshots import (
+    JSONValue,
+    PriorStateStore,
+    check_key,
+    snapshot_key,
+)
 from neurosphere_core.errors import (
+    CapabilityUnavailableError,
     ForbiddenError,
+    InternalError,
     InvalidSchemaError,
     NotFoundError,
     StaleVersionError,
@@ -161,10 +173,70 @@ def check(op: str, path: str, expected: Any, observed: Any) -> ReadBackCheck:
 
 
 def encode_token(kind: str, payload: Mapping[str, Any]) -> str:
-    """``pc1:`` + compact JSON naming the kind; ids, versions and prior records only."""
-    return _TOKEN_PREFIX + json.dumps(
+    """``pc1:`` + compact JSON naming the kind; ids, versions and a snapshot key only.
+
+    A token longer than :data:`ROLLBACK_TOKEN_MAX_CHARS` is refused here (``internal_error``
+    reason ``rollback_token_too_large``): the executor could not persist it. Some handlers only
+    reach this after their write, so every handler keeps its token bounded by construction (the
+    prior record goes to a :class:`PriorStateStore`, never into the token).
+    """
+    token = _TOKEN_PREFIX + json.dumps(
         {"kind": kind, **payload}, separators=(",", ":"), sort_keys=True
     )
+    if len(token) > ROLLBACK_TOKEN_MAX_CHARS:
+        raise InternalError(
+            "the rollback token is longer than the executor can keep",
+            reason=ROLLBACK_TOKEN_TOO_LARGE,
+        )
+    return token
+
+
+def digest_of(value: str) -> str:
+    """``sha256:<hex>`` of a string of unbounded length (an ETag in a token)."""
+    return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+async def record_prior_state(
+    store: PriorStateStore,
+    ctx: PlatformControlContext,
+    kind: str,
+    intent_id: str,
+    payload: Mapping[str, JSONValue],
+) -> str:
+    """Write the prior-state snapshot BEFORE the store write; returns its key for the token."""
+    key = snapshot_key(kind, intent_id)
+    await store.put(ctx.scope.customer_id, key, payload)
+    return key
+
+
+async def load_prior_state(
+    store: PriorStateStore,
+    ctx: PlatformControlContext,
+    body: Mapping[str, Any],
+    target_id: str,
+) -> Mapping[str, Any]:
+    """The snapshot the token names; ``rollback_unavailable`` when it is missing.
+
+    The key must belong to the token's kind and the snapshot must name the same target,
+    otherwise the token is ``rollback_token_invalid``.
+    """
+    key = token_field(body, "snapshot_key", str)
+    if not key.startswith(f"{body.get('kind')}:"):
+        raise InvalidSchemaError("the rollback token is not usable", reason=ROLLBACK_TOKEN_INVALID)
+    try:
+        check_key(key)
+    except InvalidSchemaError:
+        raise InvalidSchemaError(
+            "the rollback token is not usable", reason=ROLLBACK_TOKEN_INVALID
+        ) from None
+    snapshot = await store.get(ctx.scope.customer_id, key)
+    if snapshot is None:
+        raise CapabilityUnavailableError(
+            ROLLBACK_UNAVAILABLE, "the prior state of this change was not recorded"
+        )
+    if snapshot.get("target_id") != target_id:
+        raise InvalidSchemaError("the token names another target", reason=ROLLBACK_TOKEN_INVALID)
+    return snapshot
 
 
 def decode_token(token: str, kinds: frozenset[str]) -> dict[str, Any]:

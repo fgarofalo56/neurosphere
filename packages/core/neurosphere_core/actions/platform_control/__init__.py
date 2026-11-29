@@ -8,6 +8,8 @@ governed state is the target, never a stand-in for an external change.
 
 * :mod:`.protocol` - :class:`PlatformControlHandler`, the value types and the closed reasons;
 * :mod:`.registry` - :class:`PlatformControlHandlers` (one handler per action kind);
+* :mod:`.snapshots` - :class:`PriorStateStore`, where a handler keeps the prior state its
+  rollback restores, so a rollback token stays within :data:`ROLLBACK_TOKEN_MAX_CHARS`;
 * :mod:`.policy_publish` - ``governance_policy_publish`` over :class:`PolicyLifecycle`;
 * :mod:`.mode_change` - ``enforcement_mode_change`` over :class:`BindingStore`;
 * :mod:`.capture` - ``capture_policy_change`` over PRP-103's governed change function, and its
@@ -56,10 +58,14 @@ from neurosphere_core.actions.platform_control.protocol import (
     CLOUD_BOUNDARY_MISMATCH,
     EFFECT_NEUROSPHERE_STATE,
     EVIDENCE_REQUIRED,
+    INVALID_SNAPSHOT_KEY,
     INVALID_TARGET_ID,
     PLATFORM_CONTROL_REASONS,
     POINT_CANNOT_ENFORCE,
+    PRIOR_STATE_CONFLICT,
     ROLLBACK_TOKEN_INVALID,
+    ROLLBACK_TOKEN_MAX_CHARS,
+    ROLLBACK_TOKEN_TOO_LARGE,
     ROLLBACK_UNAVAILABLE,
     TARGET_NOT_FOUND,
     TARGET_VERSION_CHANGED,
@@ -76,6 +82,13 @@ from neurosphere_core.actions.platform_control.registry import (
     DuplicateHandlerError,
     PlatformControlHandlers,
 )
+from neurosphere_core.actions.platform_control.snapshots import (
+    SNAPSHOT_KEY_MAX_CHARS,
+    InMemoryPriorStateStore,
+    JSONValue,
+    PriorStateStore,
+    snapshot_key,
+)
 
 __all__ = [
     "ACTION_KIND_MISMATCH",
@@ -91,11 +104,16 @@ __all__ = [
     "COMMERCIAL_ONLY_POINTS",
     "EFFECT_NEUROSPHERE_STATE",
     "EVIDENCE_REQUIRED",
+    "INVALID_SNAPSHOT_KEY",
     "INVALID_TARGET_ID",
     "PLATFORM_CONTROL_REASONS",
     "POINT_CANNOT_ENFORCE",
+    "PRIOR_STATE_CONFLICT",
     "ROLLBACK_TOKEN_INVALID",
+    "ROLLBACK_TOKEN_MAX_CHARS",
+    "ROLLBACK_TOKEN_TOO_LARGE",
     "ROLLBACK_UNAVAILABLE",
+    "SNAPSHOT_KEY_MAX_CHARS",
     "TARGET_NOT_FOUND",
     "TARGET_VERSION_CHANGED",
     "AgentVersionApproveDiff",
@@ -107,11 +125,14 @@ __all__ = [
     "DuplicateHandlerError",
     "EnforcementModeChangeHandler",
     "GovernancePolicyPublishHandler",
+    "InMemoryPriorStateStore",
+    "JSONValue",
     "PlannedChange",
     "PlatformControlContext",
     "PlatformControlHandler",
     "PlatformControlHandlers",
     "PlatformControlRequest",
+    "PriorStateStore",
     "ReadBack",
     "ReadBackCheck",
     "RollbackOutcome",
@@ -126,4 +147,5 @@ __all__ = [
     "parse_agent_version_suspend_diff",
     "parse_capture_change_diff",
     "point_can_enforce",
+    "snapshot_key",
 ]

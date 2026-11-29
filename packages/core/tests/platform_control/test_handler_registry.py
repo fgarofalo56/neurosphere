@@ -12,6 +12,7 @@ from neurosphere_core.actions.platform_control import (
     DuplicateHandlerError,
     EnforcementModeChangeHandler,
     GovernancePolicyPublishHandler,
+    InMemoryPriorStateStore,
     PlatformControlHandler,
     PlatformControlHandlers,
     _common,
@@ -41,13 +42,21 @@ def _handlers(cloud: str = "commercial") -> list[PlatformControlHandler]:
             bindings=world.bindings,
             lifecycle=world.lifecycle,
             catalog=world.catalog,
+            snapshots=InMemoryPriorStateStore(),
             deployment_cloud=cloud,
         ),
         EnforcementModeChangeHandler(bindings=world.bindings, deployment_cloud=cloud),
         CapturePolicyChangeHandler(
-            store=InMemoryCapturePolicyStore(), audit=audit_repo(), deployment_cloud=cloud
+            store=InMemoryCapturePolicyStore(),
+            audit=audit_repo(),
+            snapshots=InMemoryPriorStateStore(),
+            deployment_cloud=cloud,
         ),
-        AgentVersionHandler(catalog=InMemoryCatalogRepository(), deployment_cloud=cloud),
+        AgentVersionHandler(
+            catalog=InMemoryCatalogRepository(),
+            snapshots=InMemoryPriorStateStore(),
+            deployment_cloud=cloud,
+        ),
     ]
 
 
@@ -104,7 +113,11 @@ def test_the_effect_and_the_closed_reasons() -> None:
 
 def test_a_deployment_cloud_outside_the_two_clouds_is_refused() -> None:
     with pytest.raises(ValueError):
-        AgentVersionHandler(catalog=InMemoryCatalogRepository(), deployment_cloud="aws")
+        AgentVersionHandler(
+            catalog=InMemoryCatalogRepository(),
+            snapshots=InMemoryPriorStateStore(),
+            deployment_cloud="aws",
+        )
 
 
 def test_tokens_round_trip_and_name_their_kind() -> None:

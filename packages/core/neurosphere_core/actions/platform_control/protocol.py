@@ -18,8 +18,10 @@ The calls mirror the write path:
   caller's server-derived scope, stamping the contract's evidence fields;
 * :meth:`PlatformControlHandler.read_back` - reads the STORE again (never the apply result) and
   checks every field the diff names;
-* :meth:`PlatformControlHandler.rollback` - restores the prior value captured in the rollback
-  token; a second call (or a target a later change already moved) is ``not_needed``.
+* :meth:`PlatformControlHandler.rollback` - restores the prior value named by the rollback
+  token (a bounded token; a prior record too large for it lives in a
+  :class:`~neurosphere_core.actions.platform_control.snapshots.PriorStateStore`); a second
+  call (or a target a later change already moved) is ``not_needed``.
 
 Refusals are a closed set of reason codes (:data:`PLATFORM_CONTROL_REASONS`) on the shipped
 error taxonomy; a store's own reason (for example ``policy_modified``) passes through unchanged.
@@ -43,10 +45,14 @@ __all__ = [
     "CLOUD_BOUNDARY_MISMATCH",
     "EFFECT_NEUROSPHERE_STATE",
     "EVIDENCE_REQUIRED",
+    "INVALID_SNAPSHOT_KEY",
     "INVALID_TARGET_ID",
     "PLATFORM_CONTROL_REASONS",
     "POINT_CANNOT_ENFORCE",
+    "PRIOR_STATE_CONFLICT",
     "ROLLBACK_TOKEN_INVALID",
+    "ROLLBACK_TOKEN_MAX_CHARS",
+    "ROLLBACK_TOKEN_TOO_LARGE",
     "ROLLBACK_UNAVAILABLE",
     "TARGET_NOT_FOUND",
     "TARGET_VERSION_CHANGED",
@@ -81,6 +87,15 @@ APPROVAL_UNCHANGED: Final = "approval_unchanged"
 ROLLBACK_TOKEN_INVALID: Final = "rollback_token_invalid"  # noqa: S105 - a reason code
 #: The stored state cannot be put back with the shipped interfaces (for example a retire).
 ROLLBACK_UNAVAILABLE: Final = "rollback_unavailable"
+#: A built rollback token is longer than the executor can persist (a handler bug, never input).
+ROLLBACK_TOKEN_TOO_LARGE: Final = "rollback_token_too_large"  # noqa: S105 - a reason code
+#: A different prior-state snapshot is already recorded for this intent.
+PRIOR_STATE_CONFLICT: Final = "prior_state_conflict"
+#: A snapshot key is empty, too long or holds a character a document id cannot hold.
+INVALID_SNAPSHOT_KEY: Final = "invalid_snapshot_key"
+
+#: ``ApplyResult.rollback_token`` is capped at this many characters (connector SDK write models).
+ROLLBACK_TOKEN_MAX_CHARS: Final = 1024
 
 #: Every reason a platform-control handler raises itself (store reasons pass through).
 PLATFORM_CONTROL_REASONS: Final = frozenset(
@@ -94,6 +109,9 @@ PLATFORM_CONTROL_REASONS: Final = frozenset(
         APPROVAL_UNCHANGED,
         ROLLBACK_TOKEN_INVALID,
         ROLLBACK_UNAVAILABLE,
+        ROLLBACK_TOKEN_TOO_LARGE,
+        PRIOR_STATE_CONFLICT,
+        INVALID_SNAPSHOT_KEY,
         TARGET_VERSION_CHANGED,
     }
 )
@@ -143,7 +161,8 @@ class PlannedChange:
 @dataclass(frozen=True, slots=True)
 class AppliedChange:
     """A real write happened. ``rollback_token`` is what :meth:`~PlatformControlHandler.rollback`
-    needs to restore the prior value (ids, versions and the prior record; never content)."""
+    needs to restore the prior value: ids, versions and a snapshot key, never content, and at most
+    :data:`ROLLBACK_TOKEN_MAX_CHARS` characters."""
 
     target: TargetRef
     version_before: str
