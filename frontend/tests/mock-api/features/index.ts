@@ -4,6 +4,7 @@ import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
 import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
+import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
@@ -33,6 +34,7 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   curation,
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.
   catalogAccess,
+  catalogApproval,
   catalog,
   audit,
   finops,

@@ -29,6 +29,7 @@ import {
   useRecertify,
   useReloadEntity,
 } from "./explorerHooks";
+import { AgentApprovalPanel } from "./approval/AgentApprovalPanel";
 import { EntityFormPanel } from "./EntityForm";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
 import { isFormType } from "./entityFormModel";
@@ -512,6 +513,9 @@ function EntityBody({ entityId }: { readonly entityId: string }): ReactElement {
     <div className={styles.stack}>
       <Detail entity={entity.data} />
       <Actions entity={entity.data} />
+      {entity.data.entity_type === "agent_version" ? (
+        <AgentApprovalPanel entity={entity.data} />
+      ) : null}
       <LineageSection entity={entity.data} />
     </div>
   );
