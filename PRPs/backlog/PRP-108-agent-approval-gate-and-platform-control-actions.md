@@ -268,7 +268,7 @@ External effects of an approval (revoking a gateway grant stays `grant_unpublish
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | in-progress | prp-108-item-1 | Plan approved by owner 2026-11-29 (s-10c006): wave A = items 1+2 parallel, then 3-8 serial, per-item verify + one review. Agent-version diff grammar lives in `actions/platform_control/agent_version.py`; item 5 re-exports it from `catalog/approval/diff.py` |
-| 2 | in-progress | prp-108-item-2 | |
+| 2 | merged | prp-108-item-2 (c2b99c40) | Verify: 803 passed, ruff/format/pyright clean; Snyk 0; review APPROVE. Pin at `review_policy.py` `resolve`; 3 cross-test pins updated additively. Follow-up: pinned-override warning logs per resolve call (log once at load) |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
