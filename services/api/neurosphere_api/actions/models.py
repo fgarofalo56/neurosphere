@@ -11,10 +11,16 @@ leaves the API.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Annotated, Literal, Self
 
-from neurosphere_contracts.actions.v1.action_intent import ActionIntent, EvidenceRef, ProposedDiff
+from neurosphere_contracts.actions.v1.action_intent import (
+    ActionIntent,
+    EvidenceRef,
+    PrerequisiteResult,
+    ProposedDiff,
+)
 from neurosphere_contracts.actions.v1.target_ref import TargetRef
 from neurosphere_core.actions import (
     CanaryOutcome,
@@ -60,8 +66,12 @@ class DraftIntentBody(_Body):
     channel: Channel = "rest"
     dry_run: bool = False
 
-    def to_draft_request(self) -> DraftRequest:
+    def to_draft_request(
+        self, *, prerequisite_results: Sequence[PrerequisiteResult] = ()
+    ) -> DraftRequest:
+        """Server-only results; deliberately not a field on the public request body."""
         return DraftRequest(
+            prerequisite_results=list(prerequisite_results),
             action_kind=self.action_kind,
             target=self.target,
             target_version=self.target_version,

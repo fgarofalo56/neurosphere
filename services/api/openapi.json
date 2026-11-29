@@ -2651,6 +2651,55 @@
         "title": "ApprovalDecision",
         "type": "object"
       },
+      "ApprovalStatus": {
+        "properties": {
+          "approval": {
+            "additionalProperties": true,
+            "title": "Approval",
+            "type": "object"
+          },
+          "effect": {
+            "const": "neurosphere_state",
+            "default": "neurosphere_state",
+            "title": "Effect",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "open_intent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prerequisite_results": {
+            "items": {
+              "$ref": "#/components/schemas/PrerequisiteResult"
+            },
+            "title": "Prerequisite Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "approval",
+          "open_intent",
+          "mode",
+          "prerequisite_results"
+        ],
+        "title": "ApprovalStatus",
+        "type": "object"
+      },
       "ApprovePlanBody": {
         "additionalProperties": false,
         "description": "``POST .../plans/approve``: the approver attests to exactly this plan and target.",
@@ -14290,6 +14339,34 @@
         "title": "PatchOperation",
         "type": "object"
       },
+      "PendingApprovals": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PendingApprovals",
+        "type": "object"
+      },
       "Person": {
         "additionalProperties": false,
         "description": "Person as a pseudonymous principal only. There is deliberately no email, name, UPN, display_name, free-text or attributes field; re-identification is a policy-store concern, not a contract field. The id segment of the canonical ID is the pseudonym. Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at), validate_person_id_is_pseudonym (id segment equals principal_pseudonym).",
@@ -21663,6 +21740,32 @@
         "title": "SubjectId",
         "type": "string"
       },
+      "SubmitBody": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "SubmitBody",
+        "type": "object"
+      },
       "SubscriptionEntry": {
         "additionalProperties": false,
         "description": "APIM subscription metadata. Keys are never requested (no ``listSecrets``).",
@@ -21819,6 +21922,46 @@
         ],
         "title": "SupportStatus",
         "type": "string"
+      },
+      "SuspendBody": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "reason_code": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Reason Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "reason_code"
+        ],
+        "title": "SuspendBody",
+        "type": "object"
       },
       "SyncView": {
         "additionalProperties": false,
@@ -29443,6 +29586,249 @@
         "summary": "Region groups available to the access query",
         "tags": [
           "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}": {
+      "get": {
+        "operationId": "status_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "catalog-approvals"
+        ]
+      }
+    },
+    "/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit": {
+      "post": {
+        "operationId": "submit_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit",
+        "tags": [
+          "catalog-approvals"
+        ]
+      }
+    },
+    "/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend": {
+      "post": {
+        "operationId": "suspend_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__suspend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suspend",
+        "tags": [
+          "catalog-approvals"
+        ]
+      }
+    },
+    "/api/v1/catalog/approvals/domains/{domain}/pending": {
+      "get": {
+        "operationId": "pending_api_v1_catalog_approvals_domains__domain__pending_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingApprovals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pending",
+        "tags": [
+          "catalog-approvals"
         ]
       }
     },

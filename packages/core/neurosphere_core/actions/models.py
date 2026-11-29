@@ -19,6 +19,7 @@ from typing import Annotated, Any, Final, Literal
 from neurosphere_contracts.actions.v1.action_intent import (
     ActionIntent,
     EvidenceRef,
+    PrerequisiteResult,
     ProposedDiff,
 )
 from neurosphere_contracts.actions.v1.actor import Actor
@@ -185,6 +186,7 @@ class DraftRequest(BaseModel):
     target_version: str
     proposed_diff: ProposedDiff
     evidence: list[EvidenceRef] = Field(default_factory=list[EvidenceRef])
+    prerequisite_results: list[PrerequisiteResult] = Field(default_factory=list[PrerequisiteResult])
     idempotency_key: str
     channel: IntentChannel = "rest"
     dry_run: bool = False

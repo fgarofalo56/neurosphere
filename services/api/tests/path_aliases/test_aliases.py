@@ -92,6 +92,8 @@ def test_every_moved_operation_is_served_in_both_forms() -> None:
             continue  # PRP-31 adapters are new routes, not moved ones: no deprecated alias
         if path.startswith(AUDIT_VIEW_PREFIXES):
             continue  # PRP-40 audit views are new routes under /api/v1/audit: no deprecated alias
+        if path.startswith("/api/v1/catalog/approvals/"):
+            continue  # PRP-108 approval routes are new, versioned-only endpoints.
         for alias, new in MOVES:
             if path.startswith(new + "/") or path == new:
                 assert (method, alias + path[len(new) :]) in served, path
