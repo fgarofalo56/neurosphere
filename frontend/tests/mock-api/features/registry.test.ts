@@ -5,6 +5,7 @@ import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
 import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
+import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
@@ -31,6 +32,7 @@ describe("feature mock registry", () => {
       agentMatch,
       curation,
       catalogAccess,
+      catalogApproval,
       catalog,
       audit,
       finops,

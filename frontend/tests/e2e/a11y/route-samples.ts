@@ -15,6 +15,7 @@ import {
   VIOLATION_OPEN_ID,
 } from "../../mock-api/features/governance-policy.ts";
 import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
+import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 
 // PRP-24 item 3: one or more concrete URLs for EVERY pattern in src/app/route-manifest.json. The
@@ -235,6 +236,13 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "catalog entity",
     url: `/catalog/entity?${q(`&entity_id=${encodeURIComponent(ENTITY_ID)}`)}`,
     ready: "main h1",
+  },
+  {
+    pattern: "/catalog/entity",
+    name: "agent approval",
+    url: `/catalog/entity?${q(`&entity_id=${encodeURIComponent(APPROVAL_ENTITY)}`)}`,
+    ready: "[data-testid='agent-approval-panel'] table",
+    persona: "Steward",
   },
   {
     pattern: "/catalog/edge",
