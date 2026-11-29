@@ -65,5 +65,8 @@ def test_string_literals_match_but_comments_and_docstrings_do_not() -> None:
     assert references_docs('text = read("CHANGELOG.md")\n')
     assert not references_docs('"""See docs/runbooks/ingest.md."""\nx = 1  # docs/a.md\n')
     assert not references_docs('def f():\n    """Uses docs/x.md."""\n    return "/docs"\n')
+    # HTTP routes and URLs are not repository paths.
+    assert not references_docs('ROUTES = {"/docs", "/docs/oauth2-redirect"}\n')
+    assert not references_docs('SPEC = "https://opentelemetry.io/docs/specs/otlp/"\n')
     # A file that does not parse is selected, so a syntax error cannot hide a test.
     assert references_docs("def broken(:\n")

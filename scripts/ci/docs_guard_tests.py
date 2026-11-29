@@ -11,7 +11,8 @@ Selection, by static parsing (no imports, no collection):
 * A file matches when one of its string literals (not comments, not docstrings) names a doc
   path: exactly ``docs``, ``PRPs`` or ``changelog.d``, or containing ``docs/``, ``PRPs/``,
   ``changelog.d/``, ``.md``, ``README`` or ``CHANGELOG``. That covers both
-  ``ROOT / "docs" / "runbooks"`` and ``"docs/runbooks/x.md"``. A file that does not parse
+  ``ROOT / "docs" / "runbooks"`` and ``"docs/runbooks/x.md"``. URL-shaped literals (leading
+  ``/`` or containing ``://``) are routes or links, not repo paths. A file that does not parse
   matches, so a syntax error cannot hide a test. Over-selection only costs time.
 * A match selects its whole directory, so helpers and ``conftest.py`` pull in their sibling
   tests. A match directly in a suite root (``tests/`` or ``<member>/tests``) selects only that
@@ -55,6 +56,17 @@ def _docstring_ids(tree: ast.AST) -> set[int]:
     }
 
 
+def names_doc_path(value: str) -> bool:
+    """True when one string literal names a repository documentation path.
+
+    URL-shaped strings (an HTTP route such as ``/docs/oauth2-redirect``, or anything with
+    ``://``) are not repository paths; matching them pulled the whole 3-minute authz suite in.
+    """
+    if value.startswith("/") or "://" in value:
+        return False
+    return value in EXACT or PATTERN.search(value) is not None
+
+
 def references_docs(source: str) -> bool:
     """True when a string literal in ``source`` names a documentation path."""
     try:
@@ -67,7 +79,7 @@ def references_docs(source: str) -> bool:
             isinstance(node, ast.Constant)
             and isinstance(node.value, str)
             and id(node) not in skip
-            and (node.value in EXACT or PATTERN.search(node.value))
+            and names_doc_path(node.value)
         ):
             return True
     return False
