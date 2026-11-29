@@ -18,30 +18,117 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Docs-only pull requests skip the expensive jobs. Workflow-level `paths:` is not used: a
+  # workflow skipped by a path filter leaves its required checks pending and blocks the merge.
+  # The diff is the PR merge commit against its first parent, i.e. the whole PR against the
+  # current base, never only the latest push (a cancelled run must not hide a code commit).
+  # Push and manual runs are never docs-only. planning, mermaid and bicep do not depend on this
+  # job, so a failure here cannot turn those required checks into a skipped pass; the two gates
+  # below fail when this job did not succeed.
+  changes:
+    name: classify changes (docs-only?)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Classify the PR's changed paths
+        id: classify
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -o pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          else
+            : > "$RUNNER_TEMP/changed.txt"
+          fi
+          head -50 "$RUNNER_TEMP/changed.txt"
+          python3 scripts/ci/classify_changes.py --event "$EVENT" < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   # The single python job reached the 30 minute limit on PR #292 (about 12,300 tests, pytest
   # alone 19 to 27 minutes) and was cancelled twice with no test failure. The suite is now
   # split across four shards (services/api is two of them), and lint, types and the dependency audit
   # run beside them. `python` keeps the required-check name as a gate that fails unless the
   # static job and every test shard succeeded; a skipped or cancelled dependency fails it too.
+  # The one exception is a docs-only PR: then static and the shards must be skipped and the
+  # docs-guard job (the tests that read docs/PRPs/markdown) must succeed instead.
   # The shard paths together must equal `testpaths` in pyproject.toml.
   python:
     name: python (ruff, pyright, pytest, pip-audit)
-    needs: [python-static, python-tests]
+    needs: [changes, python-static, python-tests, python-docs-guard]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every python job to succeed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           STATIC: ${{ needs.python-static.result }}
           TESTS: ${{ needs.python-tests.result }}
+          GUARD: ${{ needs.python-docs-guard.result }}
         run: |
-          echo "static=$STATIC tests=$TESTS"
-          test "$STATIC" = "success"
-          test "$TESTS" = "success"
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY static=$STATIC tests=$TESTS docs-guard=$GUARD"
+          test "$CHANGES" = "success"
+          if [ "$DOCS_ONLY" = "true" ]; then
+            test "$STATIC" = "skipped"
+            test "$TESTS" = "skipped"
+            test "$GUARD" = "success"
+          else
+            test "$DOCS_ONLY" = "false"
+            test "$STATIC" = "success"
+            test "$TESTS" = "success"
+          fi
+
+  # Docs-only PRs only: every python test whose source names a docs/PRPs/markdown path, chosen
+  # by scripts/ci/docs_guard_tests.py, one pytest invocation per shard group.
+  python-docs-guard:
+    name: python tests (docs-only guard)
+    needs: changes
+    if: needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Sync workspace
+        run: uv sync --frozen --group dev
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.0
+      - name: Tool versions the static egress tests need
+        run: |
+          helm version --short
+          az bicep install
+          az bicep version
+      - name: Select docs-reading tests
+        # The script exits non-zero on an empty selection; pipefail keeps that through tee.
+        run: |
+          set -o pipefail
+          uv run python scripts/ci/docs_guard_tests.py | tee "$RUNNER_TEMP/invocations.txt"
+          test -s "$RUNNER_TEMP/invocations.txt"
+      - name: Pytest
+        run: |
+          rc=0
+          while IFS= read -r args; do
+            [ -n "$args" ] || continue
+            echo "::group::pytest $args"
+            # shellcheck disable=SC2086 # word splitting of the path list is intended
+            uv run pytest -q $args || rc=1
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/invocations.txt"
+          exit $rc
 
   python-tests:
     name: python tests (${{ matrix.shard.name }})
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -102,6 +189,8 @@ jobs:
 
   python-static:
     name: python checks (ruff, pyright, pip-audit)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -124,105 +213,91 @@ jobs:
           uv run pip-audit --strict --progress-spinner off --no-deps --disable-pip -r requirements-audit.txt
 
   # PRP-30 clarification 15: the single frontend job reached 20m36s on PR #134 (e2e alone
-  # 955 s), so Playwright is sharded across three jobs. `frontend` keeps the required-check
+  # 955 s), so Playwright is sharded across jobs. `frontend` keeps the required-check
   # name as a gate that fails unless the checks job and every e2e shard succeeded; a
-  # skipped or cancelled dependency fails it too, so e2e still blocks merges.
+  # skipped or cancelled dependency fails it too, so e2e still blocks merges. The one
+  # exception is a docs-only PR (nothing under frontend/ reads docs): both must be skipped.
   frontend:
     name: frontend (lint, typecheck, vitest, audit)
-    needs: [frontend-checks, frontend-e2e]
+    needs: [changes, frontend-checks, frontend-e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every frontend job to succeed
         env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           CHECKS: ${{ needs.frontend-checks.result }}
           E2E: ${{ needs.frontend-e2e.result }}
         run: |
-          echo "checks=$CHECKS e2e=$E2E"
-          test "$CHECKS" = "success"
-          test "$E2E" = "success"
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY checks=$CHECKS e2e=$E2E"
+          test "$CHANGES" = "success"
+          if [ "$DOCS_ONLY" = "true" ]; then
+            test "$CHECKS" = "skipped"
+            test "$E2E" = "skipped"
+          else
+            test "$DOCS_ONLY" = "false"
+            test "$CHECKS" = "success"
+            test "$E2E" = "success"
+          fi
 
+  # Four shards since the CI audit of 2026-11-28: with three, shard 3 ran 780 s against 653 and
+  # 610 s. fullyParallel is on, so Playwright already splits by test count (it has no
+  # duration-weighted mode); a fourth shard shortens the slowest contiguous chunk.
   frontend-e2e:
-    name: frontend e2e (shard ${{ matrix.shard }}/3)
+    name: frontend e2e (shard ${{ matrix.shard }}/4)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
-      - name: Detect frontend workspace
-        id: detect
-        run: |
-          if [ -f frontend/package.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "frontend/ not scaffolded yet (PRP-04); nothing to run"
-          fi
       - uses: pnpm/action-setup@v6
-        if: steps.detect.outputs.present == 'true'
       - uses: actions/setup-node@v7
-        if: steps.detect.outputs.present == 'true'
         with:
           node-version-file: .node-version
           cache: pnpm
       - name: Install
-        if: steps.detect.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
       - name: Install Playwright browser
-        if: steps.detect.outputs.present == 'true'
         run: pnpm --filter @neurosphere/frontend exec playwright install --with-deps chromium
       - name: E2E (mock API, stubbed sign-in)
-        if: steps.detect.outputs.present == 'true'
         # test:e2e is pinned to the chromium project; the pixel-comparison `visual` project is
         # excluded on the bare runner and runs in the pinned image in the checks job.
-        run: pnpm --filter @neurosphere/frontend test:e2e --shard=${{ matrix.shard }}/3
+        run: pnpm --filter @neurosphere/frontend test:e2e --shard=${{ matrix.shard }}/4
 
   frontend-checks:
     name: frontend checks (lint, typecheck, vitest, visual, audit)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     # Ran ~10.5 min on PR #87 and hit the old 15-min cap on a slow runner for PR #88.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Detect frontend workspace
-        id: detect
-        run: |
-          if [ -f frontend/package.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "frontend/ not scaffolded yet (PRP-04); nothing to run"
-          fi
       - uses: pnpm/action-setup@v6
-        if: steps.detect.outputs.present == 'true'
       - uses: actions/setup-node@v7
-        if: steps.detect.outputs.present == 'true'
         with:
           node-version-file: .node-version
           cache: pnpm
       - name: Install
-        if: steps.detect.outputs.present == 'true'
         run: pnpm install --frozen-lockfile
       - name: Lint
-        if: steps.detect.outputs.present == 'true'
         run: pnpm lint
       - name: Typecheck
-        if: steps.detect.outputs.present == 'true'
         run: pnpm typecheck
       - name: Test
-        if: steps.detect.outputs.present == 'true'
         run: pnpm test
       - name: Visual regression (pinned Playwright image, compare only)
-        if: steps.detect.outputs.present == 'true'
         # Baselines were generated in mcr.microsoft.com/playwright:v<@playwright/test>-noble
         # (frontend/scripts/update-visual-baselines.mjs); the same image renders them here.
         run: pnpm --filter @neurosphere/frontend visual:check
       - name: Audit
-        if: steps.detect.outputs.present == 'true'
         run: pnpm audit --audit-level high
 
   planning:
@@ -287,6 +362,8 @@ jobs:
 
   helm:
     name: helm 4 lint and template
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -309,6 +386,8 @@ jobs:
   # only; in-cluster proof OPEN.
   egress-compose:
     name: egress blocked (compose probe)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
