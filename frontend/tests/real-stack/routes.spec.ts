@@ -292,6 +292,69 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-106 item 6: the engine is on in the compose stack but nothing is seeded until PRP-109, so
+  // the lists render their empty state and the detail pages (no id in the URL) their id-required
+  // state. The operator may lack govpolicy.read, which answers 403 and shows the forbidden state.
+  {
+    route: "/governance/exceptions",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the policy exception list needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
+  {
+    route: "/governance/policies",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the policy list needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
+  {
+    route: "/governance/policy",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the policy page needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
+  {
+    route: "/governance/policy/edit",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the policy editor needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
+  {
+    route: "/governance/violation",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the violation page needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
+  {
+    route: "/governance/violations",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/policy/",
+        why: "the violation list needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
   { route: "/map" },
   { route: "/map/table" },
   { route: "/mcp-admin", rows: "server-row" },
@@ -349,7 +412,16 @@ const ENTRIES: readonly Entry[] = [
  * Routes whose seeded data is known to be absent for the operator: the reason, as reported.
  * The review queue needs a reviewer role: grant the operator `domain_steward` as well as `admin`.
  */
-const NO_DATA: Readonly<Record<string, string>> = {};
+const NO_DATA: Readonly<Record<string, string>> = {
+  // PRP-106: the governance policy engine is on, but no policy, violation or exception is seeded
+  // until PRP-109. The lists render their empty state; the detail pages their id-required state.
+  "/governance/exceptions": "no policy exception until PRP-109 seeds one",
+  "/governance/policies": "no published policy until PRP-109 seeds one",
+  "/governance/policy": "no published policy until PRP-109 seeds one",
+  "/governance/policy/edit": "no draft policy until PRP-109 seeds one",
+  "/governance/violation": "no violation until PRP-109 seeds one",
+  "/governance/violations": "no violation until PRP-109 seeds one",
+};
 
 const manifest = JSON.parse(
   readFileSync(resolve(process.cwd(), "src/app/route-manifest.json"), "utf8"),

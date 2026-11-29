@@ -38,6 +38,12 @@ const DETAIL_VIA: Readonly<Record<string, { list: string; link: string }>> = {
   "/mcp-admin/server": { list: "/mcp-admin", link: 'a[href*="/mcp-admin/server"]' },
   "/catalog/entity": { list: "/catalog", link: 'a[href*="/catalog/entity"]' },
   "/gateways/detail": { list: "/gateways", link: 'a[href*="/gateways/detail"]' },
+  // PRP-106: the policy and violation lists link to their detail pages.
+  "/governance/policy": { list: "/governance/policies", link: 'a[href*="/governance/policy?"]' },
+  "/governance/violation": {
+    list: "/governance/violations",
+    link: 'a[href*="/governance/violation?"]',
+  },
 };
 
 /** A detail route whose id arrives in the URL and that no list page links to. */

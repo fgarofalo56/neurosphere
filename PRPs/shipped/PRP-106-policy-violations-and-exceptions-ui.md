@@ -1,6 +1,9 @@
 ---
 name: PRP-106-policy-violations-and-exceptions-ui
-status: backlog
+status: shipped
+shipped: 2026-11-28
+pr: 429
+ac_not_met: [AC8]
 priority: P0
 order: 106
 review: required
@@ -14,7 +17,7 @@ depends_on: [PRP-105-policy-engine-core]
 wave: W23
 branch: prp-106-policy-ui
 allow_parallel: true
-issues: []
+issues: [427, 428]
 ---
 
 # PRP-106: Governance policy, violations and exceptions UI
@@ -32,16 +35,16 @@ Out of scope: the engine, stores, evaluator and routes (PRP-105); the platform-c
 - PRP-109's north-star chain assumes the violation page can propose the fix with the violation's canonical id as evidence (`PRPs/backlog/PRP-109-north-star-scenario-acceptance.md:47`); nothing else in W23 offers that button.
 
 ## Acceptance criteria
-- [ ] Given a steward with `govpolicy.read` in domain D, When they open `/governance/policies?domain_id=D`, Then they see each policy with status, mode, severity, rule count and current version; a draft, a published and a retired policy each render; an empty domain shows the empty state; a 403 shows the forbidden state, not an error.
-- [ ] The policy page shows rules (kind, applies-to, parameters as labelled read-only fields), the version list, a diff of any two versions (added, removed and changed rules and parameters), and every binding with point, target, mode and state, each with the capability statement for its point from the PRP-105 table; nothing on screen says a point blocks what the table says it cannot, and `sdk` always reads "cooperative, not a control".
-- [ ] The draft editor offers one form per known rule kind with typed inputs matching the PRP-99 parameter schemas (bounded lists, enums as selects, numbers with min and max); unknown kinds (for example PRP-110's `identity_entitlement` before this UI learns it) are shown read-only with "no editor in this version"; kinds the server reports `evaluator_unavailable` show a warning. Save is `POST` (new) or `PUT .../draft` with `If-Match`; a 412 shows "changed by someone else, reload" and never overwrites.
-- [ ] Publish and retire call PRP-105's routes and show the returned intent (state, kind `governance_policy_publish`, target, version) with a link to `/actions/detail`; the policy keeps showing `draft` until the server says otherwise. Before PRP-108 is merged the intent shows as advisory with the server's reason; the UI does not hide or restate it.
-- [ ] The violations list filters by status, severity, policy and rule kind, paginates with the server cursor, and links each row to a violation page with subject, rule, first and last seen, occurrence count and evidence. Evidence links: `catalog_entity` to `/catalog/entity`, `relation` to `/catalog/edge`, `interaction_record` to PRP-104's `/interactions` (metadata only), `audit_record` to `/audit` for the domain with the id shown; other kinds show the id as text. No interaction text is fetched or rendered anywhere in this feature.
-- [ ] Given a caller with `action.propose`, When they request an exception on an open violation (reason code from a list, bounded justification text, expiry no later than the server maximum), Then the PRP-105 `exception-requests` route is called, the returned HITL item id links to `/review/item`, and the exception appears as `requested`; the UI offers no approve or reject control for exceptions (decisions happen in the review queue by a `catalog.curate` reviewer); a self-review attempt is refused by the server and the message is shown.
-- [ ] The exceptions list shows status, subject, rule, requester, expiry and review item for every exception the caller may read.
+- [x] Given a steward with `govpolicy.read` in domain D, When they open `/governance/policies?domain_id=D`, Then they see each policy with status, mode, severity, rule count and current version; a draft, a published and a retired policy each render; an empty domain shows the empty state; a 403 shows the forbidden state, not an error. Evidence: `frontend/src/features/governance/policy/PoliciesPage.tsx`; `policies.test.tsx` (draft, published, retired, empty, 403, 503); e2e `frontend/tests/e2e/governance-policy/governance-policy.spec.ts` (list, forbidden domain).
+- [x] The policy page shows rules (kind, applies-to, parameters as labelled read-only fields), the version list, a diff of any two versions (added, removed and changed rules and parameters), and every binding with point, target, mode and state, each with the capability statement for its point from the PRP-105 table; nothing on screen says a point blocks what the table says it cannot, and `sdk` always reads "cooperative, not a control". Evidence: `PolicyPage.tsx`, `VersionDiff.tsx` and `ruleDiff.ts`, `capabilities.ts`; `policies.test.tsx`, `versionDiff.test.ts`, `capabilities.test.tsx` (points pinned to `EnforcementPoint`, the JSON schema enum and the Python table; `sdk` statement); e2e bindings and version diff.
+- [x] The draft editor offers one form per known rule kind with typed inputs matching the PRP-99 parameter schemas (bounded lists, enums as selects, numbers with min and max); unknown kinds (for example PRP-110's `identity_entitlement` before this UI learns it) are shown read-only with "no editor in this version"; kinds the server reports `evaluator_unavailable` show a warning. Save is `POST` (new) or `PUT .../draft` with `If-Match`; a 412 shows "changed by someone else, reload" and never overwrites. Evidence: `PolicyEditorPage.tsx`, `ruleForms/` (bounds from `policy-definition.schema.json`); `editor.test.tsx`, `ruleForms.test.tsx`; e2e save and stale save. Deviation (approved 2026-11-28): the server's stale answer is 409 `stale_version` reason `policy_modified`, not 412; the page shows the reload state on it.
+- [x] Publish and retire call PRP-105's routes and show the returned intent (state, kind `governance_policy_publish`, target, version) with a link to `/actions/detail`; the policy keeps showing `draft` until the server says otherwise. Before PRP-108 is merged the intent shows as advisory with the server's reason; the UI does not hide or restate it. Evidence: `PolicyPage.tsx` stage result; `policies.test.tsx` (publish shows the intent and the status stays draft; retire; refusal reasons); e2e publish test.
+- [x] The violations list filters by status, severity, policy and rule kind, paginates with the server cursor, and links each row to a violation page with subject, rule, first and last seen, occurrence count and evidence. Evidence links: `catalog_entity` to `/catalog/entity`, `relation` to `/catalog/edge`, `interaction_record` to PRP-104's `/interactions` (metadata only), `audit_record` to `/audit` for the domain with the id shown; other kinds show the id as text. No interaction text is fetched or rendered anywhere in this feature. Evidence: `ViolationsPage.tsx`, `ViolationPage.tsx`, `paths.ts` `evidenceHref`; `violations.test.tsx` (filters, pagination, every evidence kind, no content path); e2e evidence click-through. Rule kind is filtered client-side on loaded rows (the server filters by `rule_id` only), with a hint.
+- [x] Given a caller with `action.propose`, When they request an exception on an open violation (reason code from a list, bounded justification text, expiry no later than the server maximum), Then the PRP-105 `exception-requests` route is called, the returned HITL item id links to `/review/item`, and the exception appears as `requested`; the UI offers no approve or reject control for exceptions (decisions happen in the review queue by a `catalog.curate` reviewer); a self-review attempt is refused by the server and the message is shown. Evidence: `ExceptionRequestDialog.tsx`; `exceptions.test.tsx` (success links the review item; 409, 422 and 403 server messages shown verbatim; no approve or reject control); e2e steward request, refused request, viewer 403. Self-review is refused by the server at decision time in the review queue; this UI shows any server refusal message verbatim.
+- [x] The exceptions list shows status, subject, rule, requester, expiry and review item for every exception the caller may read. Evidence: `ExceptionsPage.tsx`; `exceptions.test.tsx`; e2e exceptions list.
 - [ ] `[serial-after: PRP-108]` From a violation whose subject is an agent version, "Propose suspension" drafts `agent_version_suspend` through PRP-108's suspend route with the violation's canonical id `<cloud>:<customer>:neurosphere:policy_violation:<id>` as evidence; from a binding, "Propose mode change" drafts `enforcement_mode_change` through the actions API with the PRP-105 diff grammar; both open `ChangeConfirmDialog` with the exact target, version and diff and say "NeuroSphere state change"; `enforce` is offered only for points whose capability says they can block.
-- [ ] Every new route is in `route-manifest.json`, has an axe sample in `route-samples.ts` and an entry in the real-stack `routes.spec.ts` with its expected 403 and empty states; mock handlers serve every API path the pages call; lint, typecheck, unit tests and the e2e spec pass.
-- PRP exit: frontend lint, typecheck, test, format and test:e2e pass; `validate_planning.py` passes; PR open with CI green (including `frontend-e2e`).
+- [x] Every new route is in `route-manifest.json`, has an axe sample in `route-samples.ts` and an entry in the real-stack `routes.spec.ts` with its expected 403 and empty states; mock handlers serve every API path the pages call; lint, typecheck, unit tests and the e2e spec pass. Evidence: `frontend/src/app/route-manifest.json` (six routes), `frontend/tests/e2e/a11y/route-samples.ts` (axe 42 passed, no violations), `frontend/tests/real-stack/routes.spec.ts` (six entries, expected 403, `NO_DATA` reasons; CI `real-stack-browser` green on a42b9101), `frontend/tests/mock-api/features/governance-policy.ts`; CI green on PR 429.
+- PRP exit: frontend lint, typecheck, test, format and test:e2e pass; `validate_planning.py` passes; PR open with CI green (including `frontend-e2e`). Evidence: PR 429 CI green on a42b9101 (33 success, 1 skipped Pages deploy) including the `frontend-e2e` shards and `real-stack-browser`; `validate_planning.py` PASS.
 
 ## Clarifications (decided)
 | # | Question | Options offered | Decision |
@@ -229,20 +232,35 @@ An expression or rule-text editor (closed typed kinds only); editing a published
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | serial-after PRP-108 |
-| 8 | todo | | |
+| 1 | merged | worktree-agent-a0ee7556c7f80cd3c (07496b5f) | plan approved 2026-11-28 (s-0b15f6): 1 -> 2/3/4 [P] -> 5 -> 6 -> 8; one reviewer per item. Review REWORK (mock error contract drift: 422 vs 409, reason codes, 503 engine-off) fixed in 6680d514; 120 vitest pass, lint, typecheck, Snyk 0 |
+| 2 | merged | worktree-agent-a225d7fbd2c66d8b8 (11cdb48b) | review APPROVE (nits: transport-retry mints a new idempotency key, list params diffed by index, runtime `@vite-ignore` mock import in policies.test) |
+| 3 | merged | worktree-agent-a0261cb42706042dd (7d7081f7) | review APPROVE (nit: no 'start next draft' on a published version); found mock bounds drift, fixed in 04b49e1a; 230 vitest on integration, lint, typecheck, prettier, Snyk 0 |
+| 4 | merged | worktree-agent-aacd8f2fb78ce5748 (af811541) | review APPROVE (nits: policy-id slug validation, filter reset on domain change, first-page exceptions on violation page, 90-day max hard-coded); 153 vitest on integration, typecheck, Snyk 0 |
+| 5 | merged | worktree-agent-a025562a6c531f41a (8d12ac18) | orchestrator diff review (registry lines only). manifest_calls entries are `_SHELL` (in-memory app has no Cosmos -> engine off -> 503, same as /interactions); manifest count pins 61->67 also in `test_manifest_routes_serve.py` and `tests/integration/real_stack/test_manifest_routes.py`. 328 vitest, 121 pytest, lint, typecheck |
+| 6 | merged | worktree-agent-a2c56e5a06187dee4 (3ae04090) | e2e spec 11 tests, a11y 42 (no axe violations), demo-audit 2 DETAIL_VIA lines, real-stack 6 entries with NO_DATA reasons. Orchestrator found the stale-save e2e flaking 2/3 under load: real race, editor save notice dropped on post-save remount; fixed in 4d240a6a (mutateAsync), 19/19 twice. Real-stack `-g governance` 6 passed |
+| 7 | descoped | | owner 2026-11-28: PRP-108 still backlog; follow-up #427 |
+| 8 | merged | prp-106-policy-ui (244ae4ce) | runbook Policy pages section + changelog fragment; review nits and the 'start next draft' gap filed as #428 (owner 2026-11-28); local full real-stack run killed for low memory (28 pass, 2 Chromium out-of-resources crashes, 43 not run), owner chose CI real-stack-browser as the full run; governance subset 6/6 locally |
+
+Plan deltas approved 2026-11-28: stale draft is 409 `stale_version` (missing If-Match 422 `precondition_required`), not 412; capability text read from `GET /status` `points[]` with `capabilities.ts` fallback; interaction link `/interactions?domain_id=&interaction_id=`; Tier-2 inventory appends allowed in `frontend/tests/mock-api/features/registry.test.ts` (item 1), `frontend/src/app/shell.test.tsx`, `frontend/tests/e2e/shell.spec.ts`, `services/api/tests/runtime_routes/manifest_calls.py` (item 5).
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-11-28, PR #429 (branch `prp-106-policy-ui`, head a42b9101; CI 33 success, 1 skipped Pages deploy). Item merges: 07496b5f (1), 64b8999c (4), 6397186e (2), 0e56d278 (3), 4437bb36 (5), 9a8ecf6d (6); orchestrator commits 04b49e1a (mock bounds), 4d240a6a (editor save race), 244ae4ce (runbook, changelog), a42b9101 (CI fix).
 - Deviations:
-- Descoped items:
+  - Stale draft save is 409 `stale_version` (`policy_modified`), missing `If-Match` 422 `precondition_required`, not 412 (closed error taxonomy; owner-approved plan delta).
+  - Capability text is read from `GET /status` `points[]`; `capabilities.ts` is the pinned fallback.
+  - Inventory lines outside the declared ownership: `frontend/tests/mock-api/features/registry.test.ts`, `frontend/src/app/shell.test.tsx`, `frontend/tests/e2e/shell.spec.ts`, `services/api/tests/runtime_routes/manifest_calls.py` (owner-approved); plus the same kind of mechanical line in `services/api/tests/runtime_routes/test_manifest_routes_serve.py` and `tests/integration/real_stack/test_manifest_routes.py` (count 61 to 67), `frontend/tests/e2e/demo-audit.spec.ts` (two `DETAIL_VIA`), `frontend/tests/e2e/map-table-keyboard.spec.ts` (Tab budget 40 to 60, the new nav links added Tab stops) and `.gitleaksignore` (two synthetic idempotency-key fingerprints from c762d354).
+  - `manifest_calls.py` entries are `_SHELL` only: the in-memory composed app has no Cosmos, so the engine answers 503 there by design (same as `/interactions`).
+  - Mock error contract and parameter bounds were realigned with the server during review (`invalid_schema` vs `stale_version`, reason codes, 503 engine-off domain, schema bounds 1..1000, 1..5, 1..730).
+  - A real race found by e2e: a successful save remounted the editor (ETag in its key) and TanStack dropped the per-call `onSuccess`, so the saved notice could vanish; fixed with `mutateAsync` (4d240a6a).
+- Descoped items: item 7 (proposal buttons: suspend agent version, change binding mode), PRP-108 not started; owner decision 2026-11-28, issue #427.
 - OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files or calling raw APIs):
+  - The seeded real stack has no published policy, violation or exception until PRP-109 seeds one; those routes are in `NO_DATA` and report OPEN.
+  - The local full real-stack browser run was killed for low memory (28 passed, 2 Chromium out-of-resources crashes, 43 not run); the owner chose CI `real-stack-browser` as the full run, which is green on a42b9101. The governance subset passed 6/6 locally.
+  - `verify-gates.ps1 -Mode full` was not run locally (about 1 h); the full suites ran in CI.
+  - Pre-existing, not from this PRP: `prettier --check` fails locally on three PRP-103 capture files on `main`.
+- Env vars for the operator: none new. The pages need the PRP-105 engine on (`NS_GOVPOLICY_ENABLED`, default true, with Cosmos); otherwise they show the unavailable state.
+- Follow-up issues: #427 (item 7 after PRP-108), #428 ("start next draft" on a published policy plus review nits: policy-id slug validation, filter reset on domain change, first-page exceptions on the violation page, hard-coded 90-day max, idempotency key reuse on transport retry, list-param diff by index, dynamic mock import, three duplicated error-state helpers).
+- Product check (can an operator use it without editing files or calling raw APIs): partly. A steward can list policies, author a new policy in typed forms, save drafts safely, publish (an advisory intent until PRP-108), browse violations with evidence and request an exception, all in the UI; reviewers decide exceptions in the existing review queue. Not yet: amending a published policy (no "start next draft", #428), and publish actually taking effect (PRP-108). Demo on the seeded stack waits for PRP-109's seed.
+
+### Acceptance criteria not met
+- Criterion 8 (`[serial-after: PRP-108]` "Propose suspension" and "Propose mode change"): measured, not built; target, both buttons through `ChangeConfirmDialog`; owner decision 2026-11-28 to descope until PRP-108 merges; follow-up #427.

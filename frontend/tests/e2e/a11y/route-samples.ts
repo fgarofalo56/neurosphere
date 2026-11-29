@@ -8,6 +8,12 @@ import {
 } from "../../mock-api/server.ts";
 import { AUDIT_DOMAIN_FINANCE } from "../../mock-api/features/audit.ts";
 import { ADMIN_PRINCIPAL_ID } from "../../mock-api/features/admin-core.ts";
+import {
+  GOVPOLICY_DOMAIN,
+  POLICY_DRAFT_ID,
+  POLICY_PII_ID,
+  VIOLATION_OPEN_ID,
+} from "../../mock-api/features/governance-policy.ts";
 import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 
@@ -30,6 +36,7 @@ export interface RouteSample {
 
 const domain = encodeURIComponent(DOMAIN_OK);
 const q = (extra = ""): string => `domain_id=${domain}${extra}`;
+const gq = (extra = ""): string => `domain_id=${encodeURIComponent(GOVPOLICY_DOMAIN)}${extra}`;
 const REPORT_ID = "rpt-seed-own";
 const ENTITY_ID = "commercial:e2e:catalog:agent:sample-agent";
 const EDGE_ID = "commercial:e2e:edge:sample-agent/uses/sample-model";
@@ -75,6 +82,43 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "gateway detail",
     url: `/gateways/detail?${q(`&gateway_id=gw-${"1".repeat(32)}`)}`,
     ready: "[data-testid='inventory-apis']",
+  },
+  // PRP-106 item 6: governance policy pages on the policy fixture domain (Viewer persona reads).
+  {
+    pattern: "/governance/policies",
+    name: "governance policies",
+    url: `/governance/policies?${gq()}`,
+    ready: "[data-testid='policy-row']",
+  },
+  {
+    pattern: "/governance/policy",
+    name: "governance policy",
+    url: `/governance/policy?${gq(`&policy_id=${POLICY_PII_ID}`)}`,
+    ready: "[data-testid='version-diff']",
+  },
+  {
+    pattern: "/governance/policy/edit",
+    name: "governance policy editor",
+    url: `/governance/policy/edit?${gq(`&policy_id=${POLICY_DRAFT_ID}`)}`,
+    ready: "[data-testid='rule-card']",
+  },
+  {
+    pattern: "/governance/violations",
+    name: "governance violations",
+    url: `/governance/violations?${gq()}`,
+    ready: "[data-testid='violation-row']",
+  },
+  {
+    pattern: "/governance/violation",
+    name: "governance violation",
+    url: `/governance/violation?${gq(`&violation_id=${VIOLATION_OPEN_ID}`)}`,
+    ready: "[data-testid='violation-detail']",
+  },
+  {
+    pattern: "/governance/exceptions",
+    name: "governance exceptions",
+    url: `/governance/exceptions?${gq()}`,
+    ready: "[data-testid='exception-row']",
   },
   // PRP-104 item 6: the interaction explorer with one record open (Viewer persona: metadata only).
   {
