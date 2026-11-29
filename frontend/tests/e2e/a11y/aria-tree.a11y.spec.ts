@@ -1,7 +1,7 @@
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { DOMAIN_OK, INTENT_EXPIRED } from "../../mock-api/server.ts";
 import { openSample, seedPreferences } from "./axe-support.ts";
-import { Recorder, writePrecheckAggregate } from "./precheck-support.ts";
+import { Recorder } from "./precheck-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
 
 // PRP-24 item 3b: for each row of docs/accessibility/screen-reader-checklist.md assert the
@@ -14,9 +14,6 @@ import { ROUTE_SAMPLES } from "./route-samples.ts";
 const SCOPE = "sr-flow";
 const DOMAIN = encodeURIComponent(DOMAIN_OK);
 
-test.afterAll(() => {
-  writePrecheckAggregate();
-});
 
 test("skip link: a link named 'Skip to main content' that lands in the main landmark", async ({
   page,

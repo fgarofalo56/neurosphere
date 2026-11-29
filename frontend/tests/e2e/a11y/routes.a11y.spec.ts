@@ -11,7 +11,6 @@ import {
   record,
   seedPreferences,
   STYLES,
-  writeAggregate,
   type AxeRecord,
 } from "./axe-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
@@ -29,9 +28,6 @@ const manifest = JSON.parse(
 
 const BANNER_NAME = "Sandbox mode: synthetic data only";
 
-test.afterAll(() => {
-  writeAggregate();
-});
 
 test("every route in the manifest has an axe sample and every sample is in the manifest", () => {
   const sampled = new Set(ROUTE_SAMPLES.map((s) => s.pattern));
