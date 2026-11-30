@@ -258,6 +258,9 @@ class CatalogService:
         )
         payload.setdefault("schema_version", "1.0.0")
         payload.setdefault("lifecycle_status", "draft")
+        if payload.get("entity_type") == "agent_version":
+            # Approval evidence is stamped only by the executed platform-control action.
+            payload["approval"] = None
         if payload["lifecycle_status"] not in ("draft", "active"):
             raise InvalidSchemaError(
                 "a new entity starts as draft or active", reason="lifecycle_not_allowed"
@@ -325,6 +328,8 @@ class CatalogService:
             updated_at=format_timestamp(self._clock()),
         )
         payload.setdefault("schema_version", current["schema_version"])
+        if stored.entity_type == "agent_version":
+            payload["approval"] = current.get("approval")
         if stored.entity_type == "owner":
             for key in _OWNER_RECERT:
                 payload[key] = current.get(key)
