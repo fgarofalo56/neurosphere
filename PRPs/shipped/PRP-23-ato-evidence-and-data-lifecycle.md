@@ -243,7 +243,7 @@ Run the collector twice and confirm `git diff --stat docs/evidence/inventory.md`
 | 2 | merged | prp-23-round2-lifecycle-runtime | backends done; emulator test written, NOT RUN (PRP-38 holds compose) |
 | 3 | merged | prp-23-round2-lifecycle-runtime | API + builder done; openapi.json NOT regenerated (Tier 3, merge step) |
 | 4 | merged | prp-23-round2-lifecycle-runtime | worker wiring, runbook; worker /readyz detail of mode NOT done (supervisor has no detail field) |
-| 5 | merged | prp-23-round2-lifecycle-runtime | AU-11/SI-12 text updated; Tier 3 regen, review, completion note left for merge step; audit 2026-11-30: deliverables on main; worker readyz mode detail, emulator read-back run and full gate run still owed (#119) |
+| 5 | merged | prp-23-round2-lifecycle-runtime | AU-11/SI-12 text updated; Tier 3 regen, review, completion note left for merge step; audit 2026-11-30: deliverables on main; emulator read-back assertions passed locally but the test failed in cleanup on a local emulator 500; worker readyz mode detail and full gate run still owed (#119) |
 
 ## Completion note (filled at ship)
 - Date, PR, merge commit: 2026-11-15, PR #276 (squash merge commit is the PR's merge commit on main).
