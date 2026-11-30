@@ -275,7 +275,7 @@ A user delete or hard purge of revisions; revision restore or rollback of an ent
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | review | worktree-agent-a05cd23f9b3baaa75 @ b1bfe4cc (sonnet) | verified 2026-11-30: ruff/format/pyright clean, pytest 325 passed (catalog_revisions, catalog, stores_registry, hosted_demo), stores --check up to date. Bicep loads the compose JSON, so no bicep edit; also bumped tests/unit/hosted_demo/test_cosmos_container_drift.py count 39 to 40 (pinned list) |
+| 1 | merged | worktree-agent-a05cd23f9b3baaa75 @ b1bfe4cc (sonnet), merge 1e824a0e | review APPROVE 2026-11-30 (follow-ups: domain-move key note, corrupt-row page policy, different-body replay test); verified 2026-11-30: ruff/format/pyright clean, pytest 325 passed (catalog_revisions, catalog, stores_registry, hosted_demo), stores --check up to date. Bicep loads the compose JSON, so no bicep edit; also bumped tests/unit/hosted_demo/test_cosmos_container_drift.py count 39 to 40 (pinned list) |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
