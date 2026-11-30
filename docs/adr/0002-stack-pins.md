@@ -138,8 +138,8 @@ only when the package is dev-only (hypothesis, for example).
 | azure-storage-blob | 12.31.1 | MIT | https://pypi.org/project/azure-storage-blob/ | runtime; no EOL published locally; Dependabot tracks releases |
 | black | 26.10.1 | MIT | https://pypi.org/project/black/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | boolean-py | 5.0 | BSD-2-Clause | https://pypi.org/project/boolean-py/ | dev-only; no EOL published locally; Dependabot tracks releases |
-| boto3 | 1.44.8 | Apache-2.0 | https://pypi.org/project/boto3/ | runtime; no EOL published locally; Dependabot tracks releases |
-| botocore | 1.44.9 | Apache-2.0 | https://pypi.org/project/botocore/ | runtime; no EOL published locally; Dependabot tracks releases |
+| boto3 | 1.44.13 | Apache-2.0 | https://pypi.org/project/boto3/ | runtime; no EOL published locally; Dependabot tracks releases |
+| botocore | 1.44.15 | Apache-2.0 | https://pypi.org/project/botocore/ | runtime; no EOL published locally; Dependabot tracks releases |
 | cachecontrol | 0.14.4 | Apache-2.0 | https://pypi.org/project/cachecontrol/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | certifi | 2026.10.19 | MPL-2.0 | https://pypi.org/project/certifi/ | runtime; no EOL published locally; Dependabot tracks releases |
 | cffi | 2.1.1 | MIT-0 | https://pypi.org/project/cffi/ | runtime; no EOL published locally; Dependabot tracks releases |
@@ -150,7 +150,7 @@ only when the package is dev-only (hypothesis, for example).
 | cyclonedx-python-lib | 11.12.0 | Apache-2.0 | https://pypi.org/project/cyclonedx-python-lib/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | datamodel-code-generator | 0.86.0 | MIT | https://pypi.org/project/datamodel-code-generator/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | defusedxml | 0.7.1 | PSF-2.0 | https://pypi.org/project/defusedxml/ | dev-only; 0.x: minor releases may break; no support window recorded |
-| fastapi | 0.163.1 | MIT | https://pypi.org/project/fastapi/ | runtime; 0.x: minor releases may break; no support window recorded |
+| fastapi | 0.165.0 | MIT | https://pypi.org/project/fastapi/ | runtime; 0.x: minor releases may break; no support window recorded |
 | filelock | 4.2.4 | MIT | https://pypi.org/project/filelock/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | https://pypi.org/project/frozenlist/ | runtime; no EOL published locally; Dependabot tracks releases |
 | genson | 1.4.0 | MIT | https://pypi.org/project/genson/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -160,7 +160,7 @@ only when the package is dev-only (hypothesis, for example).
 | httpx | 0.28.1 | BSD-3-Clause | https://pypi.org/project/httpx/ | runtime; 0.x: minor releases may break; no support window recorded |
 | httpx2 | 2.16.0 | BSD-3-Clause | https://pypi.org/project/httpx2/ | runtime; no EOL published locally; Dependabot tracks releases |
 | httpx2-jsfetch | 1.0 | BSD-3-Clause | https://pypi.org/project/httpx2-jsfetch/ | runtime; PyPI license_expression, https://pypi.org/project/httpx2-jsfetch/1.0/, retrieved 2026-10-22; locked only for sys_platform == 'emscripten' (mcp -> httpx2, PRP-22) |
-| hypothesis | 6.170.17 | MPL-2.0 | https://pypi.org/project/hypothesis/ | dev-only; dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
+| hypothesis | 6.170.22 | MPL-2.0 | https://pypi.org/project/hypothesis/ | dev-only; dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
 | idna | 3.20 | BSD-3-Clause | https://pypi.org/project/idna/ | runtime; no EOL published locally; Dependabot tracks releases |
 | inflect | 7.5.0 | MIT | https://pypi.org/project/inflect/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | iniconfig | 2.3.1 | MIT | https://pypi.org/project/iniconfig/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -244,7 +244,7 @@ only when the package is dev-only (hypothesis, for example).
 | python-multipart | 0.0.32 | Apache-2.0 | https://pypi.org/project/python-multipart/ | runtime; 0.x: minor releases may break; no support window recorded |
 | pytokens | 0.4.1 | MIT | https://pypi.org/project/pytokens/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | pywin32 | 312 | PSF-2.0 | https://pypi.org/project/pywin32/ | runtime; no EOL published locally; Dependabot tracks releases |
-| pyyaml | 6.0.3 | MIT | https://pypi.org/project/pyyaml/ | runtime; no EOL published locally; Dependabot tracks releases |
+| pyyaml | 6.0.4 | MIT | https://pypi.org/project/pyyaml/ | runtime; no EOL published locally; Dependabot tracks releases |
 | referencing | 0.37.0 | MIT | https://pypi.org/project/referencing/ | runtime; 0.x: minor releases may break; no support window recorded |
 | requests | 2.34.2 | Apache-2.0 | https://pypi.org/project/requests/ | runtime; no EOL published locally; Dependabot tracks releases |
 | requests-oauthlib | 2.0.0 | ISC | https://pypi.org/project/requests-oauthlib/ | runtime; no EOL published locally; Dependabot tracks releases |
