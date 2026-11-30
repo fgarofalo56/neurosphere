@@ -103,6 +103,12 @@ def _register_catalog(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_catalog_approval(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.approval import register
+
+    register(registry)
+
+
 def _register_catalog_curation(registry: RouterRegistry) -> None:
     from neurosphere_api.catalog.curation import register
 
@@ -329,6 +335,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_deploy_apply,
     _register_catalog,
     _register_catalog_curation,
+    _register_catalog_approval,
     _register_dashboards,
     _register_reconciliation,
     _register_recommendations,

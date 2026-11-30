@@ -328,6 +328,17 @@
       }
     },
     {
+      "default_ttl": -1,
+      "name": "platform_control_snapshots",
+      "owner": "neurosphere_core.actions.platform_control.cosmos_snapshots",
+      "partition_key": {
+        "kind": "Hash",
+        "paths": [
+          "/customer_id"
+        ]
+      }
+    },
+    {
       "default_ttl": null,
       "name": "policy",
       "owner": "neurosphere_core.auth.scope.cosmos_repository",
