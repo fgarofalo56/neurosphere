@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `e87579ce801d0e2629eb72291cb7d5b5f7d985a8`. Generated: 2026-11-28.
+> Source commit: `8ca9547bfaab89bc5438faa55be025c94c009152`. Generated: 2026-11-29.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 259 operations on 217 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 263 operations on 221 paths.
 
 ## Status and verification
 
@@ -162,6 +162,10 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/catalog/search` | Search |
+| catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}` | Status |
+| catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit` | Submit |
+| catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend` | Suspend |
+| catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/pending` | Pending |
 | catalog-curation | GET | `/api/v1/catalog/curation/edges/{edge_id}` | Presented |
 | catalog-curation | POST | `/api/v1/catalog/curation/edges/{edge_id}/decisions` | Decide |
 | catalog-curation | GET | `/api/v1/catalog/curation/edges/{edge_id}/observations` | Observations |
@@ -1311,6 +1315,38 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Search
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
+
+### Tag: catalog-approvals
+
+#### GET `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}`
+
+- Operation id: `status_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__get`
+- Summary: Status
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Responses: `200` `ApprovalStatus`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit`
+
+- Operation id: `submit_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__submit_post`
+- Summary: Submit
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Request body: application/json: `SubmitBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend`
+
+- Operation id: `suspend_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__suspend_post`
+- Summary: Suspend
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Request body: application/json: `SuspendBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/approvals/domains/{domain}/pending`
+
+- Operation id: `pending_api_v1_catalog_approvals_domains__domain__pending_get`
+- Summary: Pending
+- Parameters: `domain` (path, required), `cursor` (query), `limit` (query)
+- Responses: `200` `PendingApprovals`; `422` `HTTPValidationError`
 
 ### Tag: catalog-curation
 
