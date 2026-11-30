@@ -276,7 +276,7 @@ A user delete or hard purge of revisions; revision restore or rollback of an ent
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-a05cd23f9b3baaa75 @ b1bfe4cc (sonnet), merge 1e824a0e | review APPROVE 2026-11-30 (follow-ups: domain-move key note, corrupt-row page policy, different-body replay test); verified 2026-11-30: ruff/format/pyright clean, pytest 325 passed (catalog_revisions, catalog, stores_registry, hosted_demo), stores --check up to date. Bicep loads the compose JSON, so no bicep edit; also bumped tests/unit/hosted_demo/test_cosmos_container_drift.py count 39 to 40 (pinned list) |
-| 2 | todo | | |
+| 2 | merged | worktree-agent-aefa8dc5bb3e74c15 @ 3fe8b7f5 (sonnet) | orchestrator gate run 2026-11-30: ruff/format/pyright clean, pytest 4129 passed (item-2 gate set + tests/unit), validate_planning PASS; | implementer report 2026-11-30: warning via X-NeuroSphere-Warning header from get_service (router.py untouched); guard on create/import; audit_id null (run_audited_mutation hides the id); review APPROVE 2026-11-30 (follow-ups: decider exception turns create into 500 even in audit/off; enforce blocks without an approval rule, as the PRP text says; diff 404 on reconstructed version; page-spanning gap unreported); orchestrator full gate run in flight |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |

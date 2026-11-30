@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-76-catalog-registration-completeness](active/PRP-76-catalog-registration-completeness.md) | P1 | 1/8 (12%) | todo 7, merged 1 | sonnet / sonnet | required |
+| [PRP-76-catalog-registration-completeness](active/PRP-76-catalog-registration-completeness.md) | P1 | 2/8 (25%) | todo 6, merged 2 | sonnet / sonnet | required |
 
 ## Backlog
 
