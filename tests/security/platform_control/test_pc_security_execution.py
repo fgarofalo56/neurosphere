@@ -66,13 +66,33 @@ async def test_worker_own_scope_fails_closed_for_every_kind(kind, failure):
 
 @pytest.mark.parametrize("kind", worker.KINDS)
 @pytest.mark.parametrize("deployment_cloud", ["commercial", "government"])
-async def test_every_handler_refuses_cross_cloud_before_writing(kind, deployment_cloud):
-    world = await worker.make_world()
+async def test_every_handler_refuses_cross_cloud_before_writing(
+    kind, deployment_cloud, monkeypatch
+):
+    # The shared world builder derives scope, stored targets and approval actors from these
+    # constants. Keep all of them in the deployment cloud so scope denial cannot mask a
+    # missing target-cloud check. monkeypatch restores the helper after each parameter case.
+    for field in ("CLOUD", "DOMAIN", "OTHER_DOMAIN", "MAKER_ID", "APPROVER_ID"):
+        value = getattr(worker, field)
+        monkeypatch.setattr(worker, field, value.replace("commercial", deployment_cloud, 1))
+    agent_version_doc = worker.agent_version_doc
+
+    def cloud_agent_version_doc():
+        document = agent_version_doc().model_dump(mode="json")
+        document["cloud"] = deployment_cloud
+        return worker.AgentVersion.model_validate(document)
+
+    monkeypatch.setattr(worker, "agent_version_doc", cloud_agent_version_doc)
+    world = await worker.make_world(worker.make_scope((worker.DOMAIN,)))
+    assert world.scope.cloud == deployment_cloud
     change = world.change(kind)
+    assert change.target.canonical_id.startswith(deployment_cloud + ":")
     target_cloud = "government" if deployment_cloud == "commercial" else "commercial"
     target = change.target.model_copy(
         update={
-            "canonical_id": change.target.canonical_id.replace("commercial:", target_cloud + ":", 1)
+            "canonical_id": change.target.canonical_id.replace(
+                deployment_cloud + ":", target_cloud + ":", 1
+            )
         }
     )
     stores = world.stores()
@@ -93,6 +113,22 @@ async def test_every_handler_refuses_cross_cloud_before_writing(kind, deployment
         )
     assert caught.value.reason == "cloud_boundary_mismatch"
     assert await snapshot(world) == before
+
+    planned = await connector.dry_run(
+        WriteRequest(
+            target=change.target,
+            target_version=change.target_version,
+            proposed_diff=change.diff,
+        )
+    )
+    assert planned.evidence["effect"] == "neurosphere_state"
+    harness = worker.Harness()
+    key = await harness.approved(change)
+    report = await executor(harness, connector).execute(key)
+    assert report.outcome == "succeeded"
+    stored = await harness.current(key)
+    assert stored.execution.verify_matched is True
+    assert await snapshot(world) != before
 
 
 @pytest.mark.parametrize("kind", worker.KINDS)
