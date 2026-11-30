@@ -193,6 +193,15 @@ CONTAINERS: Final[tuple[ContainerSpec, ...]] = (
         ),
     ),
     ContainerSpec(
+        "catalog_revisions",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.catalog.revisions.cosmos",
+        notes=(
+            "append-only EntityRevision documents (PRP-76); id is '<entity id>@<version>' "
+            "URL-quoted, create-only, never replaced or deleted"
+        ),
+    ),
+    ContainerSpec(
         "lifecycle_requests",
         _CUSTOMER,
         "neurosphere_core.lifecycle.cosmos",
