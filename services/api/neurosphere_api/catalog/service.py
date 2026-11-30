@@ -26,11 +26,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import re
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, Protocol
 
 from neurosphere_contracts.catalog.v1.agent import Agent
+from neurosphere_contracts.catalog.v1.agent_version import AgentVersion
 from neurosphere_core.audit import (
     AuditContext,
     AuditDraft,
@@ -52,6 +55,8 @@ from neurosphere_core.catalog import (
     parse_timestamp,
 )
 from neurosphere_core.catalog.repo.documents import dump, entity_domain, parse_entity
+from neurosphere_core.catalog.revisions import RevisionStore, build_revision, is_semver
+from neurosphere_core.catalog.revisions.record import plain
 from neurosphere_core.errors import (
     ForbiddenError,
     InvalidSchemaError,
@@ -61,6 +66,7 @@ from neurosphere_core.errors import (
 from neurosphere_core.paging import Page, PageRequest
 from neurosphere_core.paging.models import MAX_PAGE_SIZE
 from neurosphere_core.scope import IdentityScope
+from opentelemetry import metrics as otel_metrics
 
 from neurosphere_api.catalog.curation.service import Clock
 from neurosphere_api.catalog.models import (
@@ -82,7 +88,9 @@ from neurosphere_api.catalog.models import (
 __all__ = [
     "MAX_SCAN_PAGES",
     "PLAN_TTL",
+    "REVISION_WRITE_FAILED",
     "CatalogService",
+    "RegistrationRunner",
     "audit_chain_for",
     "plan_digest",
 ]
@@ -97,6 +105,24 @@ PLAN_TTL: Final = timedelta(hours=1)
 _STALE_ATTRIBUTE: Final = "stale_since"
 _IMMUTABLE: Final = ("id", "entity_type", "cloud", "customer_id", "domain_id", "created_at")
 _OWNER_RECERT: Final = ("recertified_at", "recertify_by")
+REVISION_WRITE_FAILED: Final = "revision_write_failed"
+"""Reason-coded warning when the entity write succeeded but its revision could not be stored."""
+_PERSON_ID: Final = re.compile(
+    r"^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:person:[a-z0-9._/=-]+$"
+)
+_LOG = logging.getLogger("neurosphere_api.catalog.revisions")
+_REVISION_FAILURES: Final = otel_metrics.get_meter("neurosphere_api.catalog").create_counter(
+    "ns.catalog.revision_write_failed", unit="{item}"
+)
+
+RevisionOperation = Literal["create", "update", "deprecate", "recertify", "import"]
+WarningSink = Callable[[str], None]
+
+
+class RegistrationRunner(Protocol):
+    """What the registration guard needs: PRP-108's ``RegistrationCheck`` satisfies it."""
+
+    async def run(self, scope: IdentityScope, entity: AgentVersion, *, now: datetime) -> Any: ...
 
 
 def audit_chain_for(customer_id: str, domain_id: str) -> str:
@@ -112,6 +138,20 @@ def _refusal(exc: BaseException) -> str:
     return "error"
 
 
+def _check_version_label(entity_type: object, doc: Doc) -> None:
+    """``invalid_version_label`` (422) for an AgentVersion ``semver`` that is not SemVer 2.0.0.
+
+    Checked on the raw document before the contract parses it, so the answer is always this
+    reason and never a generic schema failure. A null or absent ``semver`` is allowed; the
+    free-text ``version_label`` is never validated.
+    """
+    if entity_type != "agent_version":
+        return
+    semver = doc.get("semver")
+    if semver is not None and not (isinstance(semver, str) and is_semver(semver)):
+        raise InvalidSchemaError("semver is not a semantic version", reason="invalid_version_label")
+
+
 def plan_digest(scope_hash: str, as_of: str, window_days: int, refs: list[tuple[str, str]]) -> str:
     """Digest binding a stale-agent plan to the caller scope, time, window and exact set."""
     payload = json.dumps(
@@ -123,10 +163,65 @@ def plan_digest(scope_hash: str, as_of: str, window_days: int, refs: list[tuple[
 class CatalogService:
     """Entity writes and governance workflows. Reads go straight to the repository / graph."""
 
-    def __init__(self, repository: CatalogRepository, audit: AuditRepository, clock: Clock) -> None:
+    def __init__(
+        self,
+        repository: CatalogRepository,
+        audit: AuditRepository,
+        clock: Clock,
+        *,
+        revisions: RevisionStore | None = None,
+        registration: RegistrationRunner | None = None,
+        warning_sink: WarningSink | None = None,
+    ) -> None:
         self._repo = repository
         self._audit = audit
         self._clock = clock
+        self._revisions = revisions
+        self._registration = registration
+        self._warning_sink = warning_sink
+        #: Reason-coded warnings raised by this service instance (one instance per request).
+        self.warnings: list[str] = []
+
+    # -- revisions -------------------------------------------------------------------------
+
+    def _warn(self, reason: str) -> None:
+        if reason not in self.warnings:
+            self.warnings.append(reason)
+        if self._warning_sink is not None:
+            self._warning_sink(reason)
+
+    async def _record_revision(
+        self,
+        scope: IdentityScope,
+        entity: CatalogEntity,
+        *,
+        operation: RevisionOperation,
+        previous: CatalogEntity | None,
+        correlation_id: str,
+    ) -> None:
+        """Append the revision of an entity that was just written; never fails the write.
+
+        Any failure (store down, throttled, incoherent record) leaves a visible gap in the
+        history, a ``revision_write_failed`` warning and a counter increment.
+        """
+        if self._revisions is None:
+            return
+        try:
+            principal = str(plain(scope.to_contract().principal.principal_id))
+            person = principal if _PERSON_ID.fullmatch(principal) else None
+            revision = build_revision(
+                entity,
+                operation=operation,
+                previous=previous,
+                recorded_by=person,
+                recorded_at=self._clock(),
+                correlation_id=correlation_id,
+            )
+            await self._revisions.append(scope, revision)
+        except Exception as exc:
+            _REVISION_FAILURES.add(1, {"reason": _refusal(exc)})
+            _LOG.warning("revision write failed", extra={"revision_reason": _refusal(exc)})
+            self._warn(REVISION_WRITE_FAILED)
 
     # -- authorization helpers -------------------------------------------------------------
 
@@ -155,6 +250,7 @@ class CatalogService:
         before: CatalogEntity | None,
         action: Callable[[], Awaitable[CatalogEntity]],
         reason_code: ReasonCode | None = None,
+        revision_operation: RevisionOperation = "update",
     ) -> CatalogEntity:
         ctx = AuditContext.from_scope(
             scope, correlation_id=correlation_id, operation=operation, channel=channel
@@ -196,7 +292,7 @@ class CatalogService:
         def failed(exc: BaseException) -> AuditDraft:
             return build_after(ctx, subject, result="failed", verified=False, detail=_refusal(exc))
 
-        return await run_audited_mutation(
+        result = await run_audited_mutation(
             self._audit,
             chain,
             before=build_before(ctx, subject),
@@ -204,6 +300,16 @@ class CatalogService:
             after=succeeded,
             on_error=failed,
         )
+        # After the verified entity write (decision row 2): a failed entity write leaves no
+        # phantom revision, a failed revision write is a visible gap and a warning.
+        await self._record_revision(
+            scope,
+            result,
+            operation=revision_operation,
+            previous=before,
+            correlation_id=correlation_id,
+        )
+        return result
 
     async def _deny(
         self,
@@ -246,6 +352,7 @@ class CatalogService:
         raw_domain = doc.get("id") if doc.get("entity_type") == "domain" else raw_domain
         if not isinstance(raw_domain, str) or raw_domain not in self._curate_domains(scope):
             raise ForbiddenError("the target domain is outside the caller's scope")
+        _check_version_label(doc.get("entity_type"), doc)
         now = format_timestamp(self._clock())
         payload: Doc = dict(doc)
         payload.update(
@@ -282,12 +389,52 @@ class CatalogService:
         channel: Channel = "rest",
     ) -> CatalogEntity:
         entity = self._prepare_new(scope, doc)
+        await self._check_registration(scope, entity, correlation_id=correlation_id)
         return await self._create_prepared(
             scope, entity, correlation_id=correlation_id, channel=channel
         )
 
+    async def _check_registration(
+        self, scope: IdentityScope, entity: CatalogEntity, *, correlation_id: str
+    ) -> None:
+        """Refuse a new AgentVersion that is born ``active`` without approval under ``enforce``.
+
+        Only create and import can set ``active`` directly (``update`` always keeps the stored
+        lifecycle, and ``approval`` is forced to ``None`` on a new entity, so it is never
+        approved here). In ``audit`` and ``off`` mode, or with no governance plane, nothing
+        changes. The refusal is recorded as a denial and nothing is written.
+        """
+        if (
+            self._registration is None
+            or not isinstance(entity, AgentVersion)
+            or entity.lifecycle_status.root != "active"
+        ):
+            return
+        result = await self._registration.run(scope, entity, now=self._clock())
+        approval = entity.approval
+        approved = approval is not None and approval.state.root == "approved"
+        if getattr(result, "mode", None) == "enforce" and not approved:
+            exc = InvalidSchemaError(
+                "registration is enforced: the agent version needs approval before it is active",
+                reason="registration_blocked",
+            )
+            await self._deny(
+                scope,
+                entity,
+                exc,
+                operation="catalog.entity_create",
+                correlation_id=correlation_id,
+            )
+            raise exc
+
     async def _create_prepared(
-        self, scope: IdentityScope, entity: CatalogEntity, *, correlation_id: str, channel: Channel
+        self,
+        scope: IdentityScope,
+        entity: CatalogEntity,
+        *,
+        correlation_id: str,
+        channel: Channel,
+        revision_operation: RevisionOperation = "create",
     ) -> CatalogEntity:
         domain = entity_domain(dump(entity)) or ""
         return await self._mutate(
@@ -301,6 +448,7 @@ class CatalogService:
             customer_id=entity.customer_id.root,
             before=None,
             action=lambda: self._repo.create_entity(scope, entity),
+            revision_operation=revision_operation,
         )
 
     # -- update / deprecate / recertify ----------------------------------------------------
@@ -317,6 +465,7 @@ class CatalogService:
     ) -> CatalogEntity:
         """Replace ``stored`` with ``doc`` (server-owned fields kept from the stored entity)."""
         current = dump(stored)
+        _check_version_label(stored.entity_type, doc)
         payload: Doc = dict(doc)
         for key in _IMMUTABLE:
             if key in current:
@@ -369,6 +518,7 @@ class CatalogService:
             channel,
             lambda: self._repo.deprecate_entity(scope, stored.id, expected_etag),
             reason_code=reason_code,
+            revision_operation="deprecate",
         )
 
     async def recertify(
@@ -406,6 +556,7 @@ class CatalogService:
             channel,
             lambda: self._repo.update_entity(scope, entity, expected_etag),
             reason_code=reason_code,
+            revision_operation="recertify",
         )
 
     async def _guarded(
@@ -417,6 +568,7 @@ class CatalogService:
         channel: Channel,
         action: Callable[[], Awaitable[CatalogEntity]],
         reason_code: ReasonCode | None = None,
+        revision_operation: RevisionOperation = "update",
     ) -> CatalogEntity:
         domain = entity_domain(dump(stored)) or ""
         return await self._mutate(
@@ -431,6 +583,7 @@ class CatalogService:
             before=stored,
             action=action,
             reason_code=reason_code,
+            revision_operation=revision_operation,
         )
 
     # -- import ----------------------------------------------------------------------------
@@ -451,6 +604,7 @@ class CatalogService:
             ident = doc.get("id") if isinstance(doc.get("id"), str) else None
             try:
                 entity = self._prepare_new(scope, doc)
+                await self._check_registration(scope, entity, correlation_id=correlation_id)
                 if entity.id in seen or await self._repo.get_entity(scope, entity.id) is not None:
                     raise InvalidSchemaError(
                         "an entity with this ID already exists", reason="exists"
@@ -476,7 +630,11 @@ class CatalogService:
                 continue
             try:
                 await self._create_prepared(
-                    scope, entity, correlation_id=correlation_id, channel=channel
+                    scope,
+                    entity,
+                    correlation_id=correlation_id,
+                    channel=channel,
+                    revision_operation="import",
                 )
             except NeuroSphereError as exc:
                 failed = True

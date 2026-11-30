@@ -52,6 +52,7 @@ carries a reason code. The item ids are stable:
 | `optional.admin_system` | `admin_system` | as above | as above |
 | `optional.agent_matcher` | `agent_matcher` | as above | as above |
 | `optional.sources_status` | `sources_status` | as above | as above |
+| `optional.catalog_revisions` | `catalog_revisions` | as above | as above |
 | `optional.agent_identity` | `agent_identity` | as above | as above |
 | `optional.interaction_capture` | `interaction_capture` | as above | as above |
 | `optional.interaction_explorer` | `interaction_explorer` | as above | as above |

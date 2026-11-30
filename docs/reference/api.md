@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `8ca9547bfaab89bc5438faa55be025c94c009152`. Generated: 2026-11-29.
+> Source commit: `a4f54d6b0041cf7c0cda3909e861cfad04c5c62b`. Generated: 2026-11-30.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 263 operations on 221 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 267 operations on 225 paths.
 
 ## Status and verification
 
@@ -138,6 +138,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/api/v1/catalog/search` | Search |
+| catalog | GET | `/api/v1/catalog/versions` | Revisions of a catalog entity |
+| catalog | GET | `/api/v1/catalog/versions/diff` | Diff between two revisions of a catalog entity |
 | catalog | POST | `/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/catalog/access/region-groups` | Region groups available to the access query |
@@ -162,6 +164,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/catalog/search` | Search |
+| catalog | GET | `/catalog/versions` | Revisions of a catalog entity |
+| catalog | GET | `/catalog/versions/diff` | Diff between two revisions of a catalog entity |
 | catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}` | Status |
 | catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit` | Submit |
 | catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend` | Suspend |
@@ -1085,6 +1089,22 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
 
+#### GET `/api/v1/catalog/versions`
+
+- Operation id: `list_versions_api_v1_catalog_versions_get`
+- Summary: Revisions of a catalog entity
+- Description: Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.
+- Parameters: `entity_id` (query, required), `limit` (query), `cursor` (query)
+- Responses: `200` `RevisionListResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/versions/diff`
+
+- Operation id: `diff_versions_api_v1_catalog_versions_diff_get`
+- Summary: Diff between two revisions of a catalog entity
+- Description: Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.
+- Parameters: `entity_id` (query, required), `from` (query, required), `to` (query, required)
+- Responses: `200` `EntityRevisionDiff`; `422` `HTTPValidationError`
+
 #### POST `/catalog/access/dependents`
 
 **Deprecated**
@@ -1315,6 +1335,26 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Search
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
+
+#### GET `/catalog/versions`
+
+**Deprecated**
+
+- Operation id: `list_versions_catalog_versions_get`
+- Summary: Revisions of a catalog entity
+- Description: Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.
+- Parameters: `entity_id` (query, required), `limit` (query), `cursor` (query)
+- Responses: `200` `RevisionListResponse`; `422` `HTTPValidationError`
+
+#### GET `/catalog/versions/diff`
+
+**Deprecated**
+
+- Operation id: `diff_versions_catalog_versions_diff_get`
+- Summary: Diff between two revisions of a catalog entity
+- Description: Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.
+- Parameters: `entity_id` (query, required), `from` (query, required), `to` (query, required)
+- Responses: `200` `EntityRevisionDiff`; `422` `HTTPValidationError`
 
 ### Tag: catalog-approvals
 
