@@ -16,7 +16,7 @@ depends_on: []
 wave: W19
 branch: prp-51-composition-hygiene
 allow_parallel: true
-issues: [254, 130, 131, 133, 132]
+issues: [254, 130, 133]
 ---
 
 # PRP-51: Composition and API hygiene
@@ -257,3 +257,4 @@ Alias deletion before the Sunset date; worker identity validation; `/readyz` aut
 
 - Follow-up issue numbers: none filed in this unattended session; worker identity validation and per-profile `NS_READYZ_DETAIL` are carried by PRP-58.
 - Issue state (#130, #131, #132, #133): #130 and #254 closed by the PR; #131 closed except worker identity (follow-up); #132 and #133 stay open with the remaining bullets above.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #131, #132.

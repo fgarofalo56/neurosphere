@@ -17,7 +17,7 @@ depends_on: [PRP-105-policy-engine-core]
 wave: W23
 branch: prp-106-policy-ui
 allow_parallel: true
-issues: [427, 428]
+issues: []
 ---
 
 # PRP-106: Governance policy, violations and exceptions UI
@@ -264,3 +264,4 @@ Plan deltas approved 2026-11-28: stale draft is 409 `stale_version` (missing If-
 
 ### Acceptance criteria not met
 - Criterion 8 (`[serial-after: PRP-108]` "Propose suspension" and "Propose mode change"): measured, not built; target, both buttons through `ChangeConfirmDialog`; owner decision 2026-11-28 to descope until PRP-108 merges; follow-up #427.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #427, #428.

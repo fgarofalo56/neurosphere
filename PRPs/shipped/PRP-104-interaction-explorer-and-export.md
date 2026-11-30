@@ -19,7 +19,7 @@ depends_on: [PRP-99-governance-contracts-a, PRP-102-encrypted-interaction-store-
 wave: W23
 branch: prp-104-interaction-explorer
 allow_parallel: true
-issues: [388, 424, 425, 426]
+issues: [388]
 ---
 
 # PRP-104: Interaction explorer, audited content reads and export
@@ -316,3 +316,4 @@ None run here. Reading content on the hosted app (synthetic domain) is part of P
 - Env vars for the operator: none new. Note that the `interaction_capture` stored-setting key is still in core `PENDING_SETTING_KEYS`, so capture and the explorer read as off in real deployments until PRP-108/109. The worker binds the finding reader only when `NS_INTERACTION_CONTENT_CONTAINER` is set and Cosmos is configured.
 - Follow-up issues: #424 (identity cap in core, contract docstring, index access entry, explorer vs retention, purpose/tenancy precedence, finding-reader binding), #425 (export hardening: cross-replica cap race, audit vs manifest ids, orphan bundles, cap scan cost, non-creator expired), #426 (429 client retry delay, export dialog validation, mock time filters, replay page purpose prompt, structural-test hardening).
 - Product check (can an operator use it without editing files): partially. An admin can grant `interaction_investigator` (plus a viewer assignment) through the identity admin UI, and an investigator can browse, reveal with a purpose, export and download from `/interactions`, with no file edits. Only once interaction capture can be switched on, though, and that waits on the pending setting key (PRP-108/109). Until then the page shows "explorer not configured" in real deployments; the flows are proven on fakes, the mock API and the real-stack route test. The replay page has no purpose prompt yet (#426).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #424, #425, #426.

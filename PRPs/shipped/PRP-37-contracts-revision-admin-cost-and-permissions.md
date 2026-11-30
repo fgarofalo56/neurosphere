@@ -16,7 +16,7 @@ depends_on: []
 wave: W11
 branch: prp-37-contracts-admin
 allow_parallel: true
-issues: [226, 190, 114, 195, 148]
+issues: [226, 190, 114]
 ---
 
 # PRP-37: Contracts revision for the control plane (admin schemas, cost tags, query enum, error taxonomy)
@@ -185,9 +185,9 @@ Ingest tag mapping, ledger tag queries, API error handler changes, catalog prove
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | verifying | prp-37-contracts-admin | admin/v1 common, credential-reference and identity schemas, examples, bindings, credential walker; admin-config-document moved to item 2 (its body is the item-2 kind schemas) |
-| 2 | verifying | prp-37-contracts-admin | producer, connector, domain, SpendBudget (title renamed: query/v1 owns Budget), price sheet, review policy, system setting, checklist item and AdminConfigDocument (body pinned per kind); mapping tests to PriceSnapshot, ReviewPolicyRegistry, ProducerRegistration |
-| 3 | verifying | prp-37-contracts-admin | CostRecord.tags, query grant/mcp_server/grants_access_to, 4 error codes + core classes (audit denial enum mirrored), manifest caps, provenance test, additive-only baseline + test, ADR-0004 amendment; follow-up #272 for API handlers |
+| 1 | merged | prp-37-contracts-admin | admin/v1 common, credential-reference and identity schemas, examples, bindings, credential walker; admin-config-document moved to item 2 (its body is the item-2 kind schemas) |
+| 2 | merged | prp-37-contracts-admin | producer, connector, domain, SpendBudget (title renamed: query/v1 owns Budget), price sheet, review policy, system setting, checklist item and AdminConfigDocument (body pinned per kind); mapping tests to PriceSnapshot, ReviewPolicyRegistry, ProducerRegistration |
+| 3 | merged | prp-37-contracts-admin | CostRecord.tags, query grant/mcp_server/grants_access_to, 4 error codes + core classes (audit denial enum mirrored), manifest caps, provenance test, additive-only baseline + test, ADR-0004 amendment; follow-up #272 for API handlers |
 | 4 | merged | prp-37-contracts-admin | merge step: rebase on main, regenerate Tier-3 (openapi.json, docs/reference, status table, INDEX.md, CHANGELOG), close out |
 
 ## Completion note (filled at ship)
@@ -203,3 +203,4 @@ Ingest tag mapping, ledger tag queries, API error handler changes, catalog prove
 - Env vars for the operator: none.
 - Follow-up issues: #272 (API handlers emit the four new problem codes; the frontend `TAXONOMY_CODES` list is in its scope). For PRP-42: validate per-kind `ConnectorConfig.settings` values (URL, resource id, integer) server-side, since a neutral key such as `endpoint` can still carry a 512-char secret-like string. For PRP-46: call a core validator (`validate_cost_tags`) for the 16-entry cap and `cost_center` pattern; the generated `CostTags` and admin `cost_tags` models do not enforce them. Still open: #226 (permissions and stores half is PRP-65), #190 beyond tags (ingest mapping, ledger queries), #114 (deployment-scope helper, PRP-65), #195 (catalog provenance population), #148 (non-enum items).
 - Product check (can an operator use it without editing files): no, by design: this PRP ships contracts only; the console and APIs that use them are PRP-39..57 and PRP-65.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #195, #148.

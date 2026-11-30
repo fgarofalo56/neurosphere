@@ -17,7 +17,7 @@ allow_parallel: true
 shipped: 2026-11-15
 pr: 282
 absorbs: P4.3 + P4.4, G07
-issues: [232, 105, 106, 107]
+issues: [232, 105, 106]
 ---
 
 # PRP-21: Scale, federation, FinOps and DR (round 2)
@@ -239,6 +239,7 @@ No data migration. New settings default to off or unset, so existing deployments
 - Env vars for the operator (`NS_ADMISSION_ENABLED`, `NS_ADMISSION_POLICY_FILE`, `NS_FEDERATION_PEERS_FILE`, `NS_FEDERATION_CACHE_MAX_TTL_SECONDS`): all four are new, all optional, defaults off or unset; no `.env.example` edit was made, the operator adds them.
 - Follow-up issue numbers: #108 (open, operator). Reviewer follow-ups, to be filed or handled: (1) the `_admit` charge only runs on routes that use `require_permission`; routes without it are not rate limited, and the runbook should say so. (2) `federation/service.py` now maps `CapabilityUnavailableError` from a cell to `unavailable` instead of raising; intended, but confirm no other PRP relies on the old raise. (3) The `T_975` table uses the next lower df between 30 and 120, so the band is slightly wide; conservative and acceptable. (4) The reviewer did not run the tests or review the evidence JSON, helm, compose or load-profile files in depth.
 - Product check (can an operator set quotas and add a cell without editing code?): partly. Quotas and peers are file-driven (`NS_ADMISSION_POLICY_FILE`, `NS_FEDERATION_PEERS_FILE`, Helm `admission.policyFile`) with no code edits, but there is no admin UI or API for them (PRP-44/PRP-57).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #107.
 
 ## History
 - Round 1 (PR #103, merged 2026-10-22, merge `6b43d63`) shipped the load profiles, the admission library, federation summaries, the FinOps forecast, the DR drill and the router wiring (items 1-6). The pilot failed its 1k events/s target on compose and was recorded as bounded feasibility.

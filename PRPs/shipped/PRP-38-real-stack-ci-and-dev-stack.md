@@ -235,9 +235,9 @@ No `NS_LIVE_APPROVED=1` item and no paid call: everything runs on emulators. Ope
 | 1 | merged | prp-38-real-stack-ci | fresh make stack-up exit 0, api/workers/frontend healthy (live) |
 | 2 | merged | prp-38-real-stack-ci | test_seed passed 5 runs in a row on fresh emulators (live) |
 | 3 | verifying | prp-38-real-stack-ci | unit-tested; live make replay counts not run |
-| 4 | partial | prp-38-real-stack-ci | gateway seeded + OPT_IN_ROLES removed; forecast 409 OPEN: ingestion prices from infra/dev/ledger-prices.dev.json (synthetic-model only), outside ownership |
-| 5 | verifying | prp-38-real-stack-ci | real-stack.yml written, actionlint ok; first CI run URL pending; seeded-stack suites skip in CI (no seeded stack) |
-| 6 | verifying | prp-38-real-stack-ci | headless run passes locally (route walk 44 + 4 flow specs on a freshly seeded stack, ports 5300/8765); sign-in via msal loadExternalTokens in global-setup, no frontend/src change; CI job real-stack-browser added, first CI run pending |
+| 4 | descoped | prp-38-real-stack-ci | gateway seeded + OPT_IN_ROLES removed; forecast 409 OPEN: ingestion prices from infra/dev/ledger-prices.dev.json (synthetic-model only), outside ownership; audit 2026-11-30: gateway seed and OPT_IN_ROLES removal are on main, the forecast half is descoped and tracked on #209 |
+| 5 | merged | prp-38-real-stack-ci | real-stack.yml written, actionlint ok; first CI run URL pending; seeded-stack suites skip in CI (no seeded stack); audit 2026-11-30: job green on main (real-stack.yml run 46359700060) |
+| 6 | merged | prp-38-real-stack-ci | headless run passes locally (route walk 44 + 4 flow specs on a freshly seeded stack, ports 5300/8765); sign-in via msal loadExternalTokens in global-setup, no frontend/src change; CI job real-stack-browser added, first CI run pending; audit 2026-11-30: job green on main (real-stack.yml run 46359700060) |
 | 7 | merged | prp-38-real-stack-ci | close-out 2026-11-15 |
 
 ## Completion note (filled at ship)

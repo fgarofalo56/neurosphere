@@ -14,7 +14,7 @@ depends_on: [PRP-99-governance-contracts-a, PRP-102-encrypted-interaction-store-
 wave: W22
 branch: prp-107-notification-channels
 allow_parallel: true
-issues: [421, 422]
+issues: []
 started: 2026-11-26
 shipped: 2026-11-27
 pr: 420
@@ -276,3 +276,4 @@ Execution deltas (2026-11-26): integration tests live in `tests/integration/noti
 - OPEN gates: live delivery per channel kind (customer webhook, Teams Workflows tenant, email once built) needs an operator environment and `NS_LIVE_APPROVED=1`; handed to PRP-136. `verify-gates.ps1 -Mode full` not run locally (CI full suite green).
 - Env vars for the operator: `NS_WORKER_ROLES` must list `notifications` for delivery; the `notifications` system setting (`egress_allowed_hosts`, retry, dedup) must be stored; Key Vault secrets for each channel endpoint and signing key; workload identity needs read on them. See `docs/runbooks/notifications.md`.
 - Follow-up issues: #421 (attempt cap on lease reclaim; per-row store errors in the worker), #422 (refuse subscriptions whose domain or audience roles can never match). Frontend: the page could show a friendlier text per reason code (not filed).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #421, #422.

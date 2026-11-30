@@ -17,7 +17,7 @@ depends_on: [PRP-99-governance-contracts-a, PRP-101-sensitive-information-detect
 wave: W22
 branch: prp-103-capture-policy-and-edge
 allow_parallel: true
-issues: [411, 414, 415]
+issues: []
 ---
 
 # PRP-103: Interaction capture policy and the ingest-edge capture path
@@ -302,3 +302,4 @@ None here. Capture end to end on the hosted app (synthetic domain only, enabled 
 ### Acceptance criteria not met
 - AC2 (capture of a span from source S with `domain_id` D). Measured: met for CloudEvents telemetry (`test_edge_capture.py`); OTLP spans are never captured because the edge has no `domain_id` for spans, so every span is `domain_missing` (fail-closed, GD-46). Target: spans from S with domain D are captured. Operator decision: owner accepted CloudEvents-only capture on 2026-11-25. Follow-up: #414.
 - Product check (can an operator use it without editing files): an operator can see capture status, the off reason and any policies on Admin, Interaction capture (`/admin/capture`) and in readiness; capture itself cannot be turned on in any deployment until PRP-108 (approval executor) and PRP-109 (stored-setting key, hosted enablement) ship. Capture stays OFF by default, so `docs/PRD.md` "prompt/response bodies disabled by default" stays true.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #411, #414, #415.

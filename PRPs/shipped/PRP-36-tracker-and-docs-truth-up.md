@@ -16,7 +16,7 @@ depends_on: []
 wave: W11
 branch: prp-36-docs-truth-up
 allow_parallel: true
-issues: [225, 41, 148]
+issues: [225, 41]
 ---
 
 # PRP-36: Tracker and docs truth-up
@@ -216,7 +216,7 @@ No live run, no `NS_LIVE_APPROVED=1`, no paid call. Nothing here changes a gate 
 | 4 | merged | prp-36-docs-truth-up | see commit |
 | 5 | merged | prp-36-docs-truth-up | see commit |
 | 6 | merged | prp-36-docs-truth-up | see commit |
-| 7 | verifying | prp-36-docs-truth-up | gates run locally; CHANGELOG, INDEX, status table, close-out are merge-step Tier 3 |
+| 7 | merged | prp-36-docs-truth-up | gates run locally; CHANGELOG, INDEX, status table, close-out are merge-step Tier 3 |
 
 ## Completion note (filled at ship)
 - Date and PR: 2026-11-14, PR #271.
@@ -226,3 +226,4 @@ No live run, no `NS_LIVE_APPROVED=1`, no paid call. Nothing here changes a gate 
 - Env vars for the operator: none. The process for future additions is `docs/dev/env-example-process.md`.
 - Follow-up issues: #148 items 1, 2, 4 (other PRPs); issue #41 is recorded in the gate register; the allowed-read audit gap goes to PRP-48 and the APIM rate-limit gap to PRP-52.
 - Product check: docs, tracker and a hook only; no operator-facing capability changed.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #148.

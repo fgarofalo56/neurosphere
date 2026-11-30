@@ -177,9 +177,9 @@ Routes, UI, mock handlers, worker pickup, any secret value storage; schema chang
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | verifying | prp-65-admin-store | permissions, control-domain helpers, role pins; tests pass locally |
-| 2 | verifying | prp-65-admin-store | policy_admin.py twins + pure changes; emulator suite written, not run (PRP-38 holds compose) |
-| 3 | verifying | prp-65-admin-store | neurosphere_core.admin + admin_config container + export; emulator suite written, not run (PRP-38 holds compose) |
+| 1 | merged | prp-65-admin-store | permissions, control-domain helpers, role pins; tests pass locally |
+| 2 | merged | prp-65-admin-store | policy_admin.py twins + pure changes; emulator suite written, not run (PRP-38 holds compose); audit 2026-11-30: code on main, emulator suite still never run (OPEN) |
+| 3 | merged | prp-65-admin-store | neurosphere_core.admin + admin_config container + export; emulator suite written, not run (PRP-38 holds compose); audit 2026-11-30: code on main, emulator suite still never run (OPEN) |
 | 4 | merged | prp-65-admin-store | close-out 2026-11-15 |
 
 ## Completion note (filled at ship)
