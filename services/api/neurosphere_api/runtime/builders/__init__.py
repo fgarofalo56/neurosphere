@@ -388,6 +388,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         agent_identity,
         analytics,
         authz,
+        catalog_revisions,
         copilot,
         data,
         edge,
@@ -417,6 +418,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         admin_platform.BUILDER,
         admin_system.BUILDER,
         sources_status.BUILDER,
+        catalog_revisions.BUILDER,  # PRP-76: optional revision store
         agent_identity.BUILDER,
         interactions.BUILDER,
         interaction_explorer.BUILDER,  # PRP-104: reuses the interactions store factory

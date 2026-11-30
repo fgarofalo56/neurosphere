@@ -453,6 +453,9 @@ def test_all_catalog_routes_declare_permissions() -> None:
         (f"{PREFIX}/access/query", ("POST",)): read,
         (f"{PREFIX}/access/dependents", ("POST",)): read,
         (f"{PREFIX}/access/region-groups", ("GET",)): read,
+        # PRP-76 item 2: version history.
+        (f"{PREFIX}/versions", ("GET",)): read,
+        (f"{PREFIX}/versions/diff", ("GET",)): read,
         (f"{PREFIX}/import", ("POST",)): curate,
         (f"{PREFIX}/export", ("GET",)): ("data.export",),
         (f"{PREFIX}/recertifications", ("GET",)): read,

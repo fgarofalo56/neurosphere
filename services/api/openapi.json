@@ -7818,6 +7818,182 @@
         "title": "EntityPage",
         "type": "object"
       },
+      "EntityRevisionCapabilityChanges": {
+        "additionalProperties": false,
+        "description": "Declared capabilities added to and removed from the entity between the two versions.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "maxItems": 64,
+            "title": "Added",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/Capability"
+            },
+            "maxItems": 64,
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "EntityRevisionCapabilityChanges",
+        "type": "object"
+      },
+      "EntityRevisionChange": {
+        "additionalProperties": false,
+        "description": "One differing field. path is an RFC 6901 JSON Pointer into the entity document (one to six lowercase snake_case segments, no array indexes).",
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "op": {
+            "enum": [
+              "added",
+              "removed",
+              "changed"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "path": {
+            "pattern": "^(/[a-z0-9_]{1,64}){1,6}$",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "op"
+        ],
+        "title": "EntityRevisionChange",
+        "type": "object"
+      },
+      "EntityRevisionDiff": {
+        "additionalProperties": false,
+        "description": "Computed difference between two retained revisions of one catalog entity (PRP-70; computed on read by PRP-76, never stored). Answers 'what changed between version N and M' including the declared-capability and tag diff of the original 5b story. changes is capped at 200 entries; truncated is true when more differences existed than were returned. before and after hold the compared values at that path (a scalar or a list, null when absent on that side; changed members of nested objects are reported as deeper paths, so a value is never an object) and are the entity's own field values, so the diff inherits the entity's visibility rules. Python validators: check_revision_version_order (from_version < to_version).",
+        "properties": {
+          "capability_changes": {
+            "$ref": "#/components/schemas/EntityRevisionCapabilityChanges"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRevisionChange"
+            },
+            "maxItems": 200,
+            "title": "Changes",
+            "type": "array"
+          },
+          "entity_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CanonicalId"
+          },
+          "entity_type": {
+            "$ref": "#/components/schemas/EntityType"
+          },
+          "from_version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "tag_changes": {
+            "$ref": "#/components/schemas/EntityRevisionTagChanges"
+          },
+          "to_version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "schema_version",
+          "entity_id",
+          "entity_type",
+          "from_version",
+          "to_version",
+          "changes",
+          "capability_changes",
+          "tag_changes",
+          "truncated"
+        ],
+        "title": "EntityRevisionDiff",
+        "type": "object"
+      },
+      "EntityRevisionTagChanges": {
+        "additionalProperties": false,
+        "description": "Tags added to and removed from the entity between the two versions.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "maxItems": 64,
+            "title": "Added",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "maxItems": 64,
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "added",
+          "removed"
+        ],
+        "title": "EntityRevisionTagChanges",
+        "type": "object"
+      },
       "EntityType": {
         "enum": [
           "person",
@@ -18999,6 +19175,202 @@
           "review_request_id"
         ],
         "title": "ReviewState",
+        "type": "object"
+      },
+      "RevisionListResponse": {
+        "additionalProperties": false,
+        "description": "A page of revisions, newest first.",
+        "properties": {
+          "gaps": {
+            "description": "Entity versions with no stored revision (for example a revision write that failed); empty when the history is contiguous. At most 100 are listed.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RevisionListResponse",
+        "type": "object"
+      },
+      "RevisionRecordView": {
+        "additionalProperties": false,
+        "description": "The contract ``EntityRevision`` as JSON (see the module docstring).",
+        "properties": {
+          "audit_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Id"
+          },
+          "body": {
+            "additionalProperties": true,
+            "description": "The full entity document at that version.",
+            "title": "Body",
+            "type": "object"
+          },
+          "body_sha256": {
+            "title": "Body Sha256",
+            "type": "string"
+          },
+          "change_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Reason"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "cloud": {
+            "title": "Cloud",
+            "type": "string"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "customer_id": {
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_type": {
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "entity_version": {
+            "title": "Entity Version",
+            "type": "integer"
+          },
+          "operation": {
+            "description": "create, update, deprecate, recertify, retire, import or projection.",
+            "title": "Operation",
+            "type": "string"
+          },
+          "previous_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pseudonymous person id; null for workers and connectors.",
+            "title": "Recorded By"
+          },
+          "revision_id": {
+            "description": "'<entity id>@<entity version>'.",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "revision_id",
+          "entity_id",
+          "entity_type",
+          "entity_version",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "operation",
+          "recorded_at",
+          "changed_fields",
+          "body_sha256",
+          "body"
+        ],
+        "title": "RevisionRecordView",
+        "type": "object"
+      },
+      "RevisionView": {
+        "additionalProperties": false,
+        "description": "One revision as the API presents it.",
+        "properties": {
+          "reconstructed": {
+            "default": false,
+            "description": "True when this revision was synthesized from the current entity because no revision was ever stored for it (an entity written before revisions existed). It is never stored and no earlier version is invented.",
+            "title": "Reconstructed",
+            "type": "boolean"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/RevisionRecordView"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "RevisionView",
         "type": "object"
       },
       "RevocationRequest": {
@@ -32385,6 +32757,147 @@
         ]
       }
     },
+    "/api/v1/catalog/versions": {
+      "get": {
+        "description": "Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.",
+        "operationId": "list_versions_api_v1_catalog_versions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisions of a catalog entity",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/versions/diff": {
+      "get": {
+        "description": "Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.",
+        "operationId": "diff_versions_api_v1_catalog_versions_diff_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "From",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "To",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityRevisionDiff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff between two revisions of a catalog entity",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/compliance/domains/{domain}/bundle": {
       "get": {
         "operationId": "get_bundle_api_v1_compliance_domains__domain__bundle_get",
@@ -40717,6 +41230,149 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/versions": {
+      "get": {
+        "deprecated": true,
+        "description": "Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.",
+        "operationId": "list_versions_catalog_versions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revisions of a catalog entity",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/versions/diff": {
+      "get": {
+        "deprecated": true,
+        "description": "Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.",
+        "operationId": "diff_versions_catalog_versions_diff_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "From",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "To",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityRevisionDiff"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff between two revisions of a catalog entity",
         "tags": [
           "catalog"
         ]
