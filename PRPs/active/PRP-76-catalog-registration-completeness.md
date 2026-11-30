@@ -1,6 +1,9 @@
 ---
 name: PRP-76-catalog-registration-completeness
-status: backlog
+status: active
+started: 2026-11-30
+execution: session
+max_lanes: 2
 priority: P1
 order: 67
 review: required
@@ -64,6 +67,9 @@ Evidence from the current tree (re-verified in this worktree):
 | 6 | Registered versus draft | Include drafts; active only | Active agents only; undeclared drafts are reported separately so the metric is not diluted by agents nobody registered |
 | 7 | Edge-assert endpoints | Any relation; allowlist | Allowlist `owned_by` (agent, tool, service, model deployment, grounding source to an owner), `reads` and `writes` (agent to grounding source); other relations stay with import and curation |
 | 8 | Undeclared source of truth | New reconciliation job; read existing drafts | Read the existing drafts the projections already create (no new job). ASSUMPTION: unresolved candidates in `catalog_quarantine` are not "agents" yet and are not listed |
+| 9 | Data scopes in the History diff | Show current declared scopes; derive from edge timestamps | Show current scopes (approved 2026-11-30): data scopes are `reads`/`writes` edges, never entity fields, so revisions and PRP-70's `EntityRevisionDiff` carry only field, capability and tag changes; History lists the current declared scope edges beside the diff. Deviation from the acceptance text, recorded at close-out |
+| 10 | Where the semver-checked version lives | AgentVersion form only; Agent flow creates v1 | AgentVersion form only (approved 2026-11-30): the field maps to `AgentVersion.semver` and `invalid_version_label` applies to it; the free-text `version_label` is unchanged; the Agent form gains owner, tags, capabilities, environment and scopes |
+| 11 | Revision record shape | Extend the contract; wrap it | Store PRP-70's `EntityRevision` (body carries the ETag, `recorded_by` the pseudonym); the API view wraps it with `reconstructed` and gap flags, since the contract has neither and this PRP edits no contract |
 
 ## Context manifest
 
@@ -264,7 +270,7 @@ A user delete or hard purge of revisions; revision restore or rollback of an ent
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2, 4, 5 and 8 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 2, 4, 5 and 8 accepted at plan approval 2026-11-30)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
