@@ -17,7 +17,7 @@ depends_on: []
 wave: W18b
 branch: prp-138-entra-admin-role-mapping
 allow_parallel: true
-issues: [331, 332, 333, 334, 335, 336, 337, 338, 339, 344, 345]
+issues: []
 ---
 
 # PRP-138: Entra admin role mapping and first admin (app roles and groups to NeuroSphere roles)
@@ -366,3 +366,4 @@ All ten items are merged: PR #330 (items 1 to 8 and 10) and PR #341 (item 9). Re
   - #338 Local emulator: unquoted Cosmos ETags are answered quoted and then refused as stale on `If-Match` writes (seen on domain retire; believed emulator-only, not confirmed on a real account).
   - #339 Snyk High (DOM XSS) on `frontend/src/features/admin/audit/AdminAuditPage.tsx` download helper, not touched by this PRP; likely a false positive, needs triage.
 - Product check: on the local emulators, with the mapping set and an empty policy store, a token carrying the mapped role opened the Admin status route, registered a domain and saw it in `/me/domains`, with no script and nothing written to the policy store (`tests/integration/real_stack/test_entra_role_mapping.py`). Not yet shown on a hosted deployment with a real Entra sign-in (G-138).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #331, #332, #333, #334, #335, #336, #337, #338, #339, #344, #345.

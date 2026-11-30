@@ -225,14 +225,14 @@ New container `deploy_plan_approvals`: created by the emulator bootstrap locally
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | verifying | prp-55-real-deploy-apply | core approvals store + container; tests green |
-| 2 | verifying | prp-55-real-deploy-apply | PlanApprovalStore over core repository (async), eviction removed, bootstrap builds Cosmos repo; ARM names from core table |
-| 3 | verifying | prp-55-real-deploy-apply | core ARM allowlist table; worker BearerDeployHttp + HttpArmProvisioner; MockTransport tests green |
-| 4 | verifying | prp-55-real-deploy-apply | DeployWriteSettings.register_container; actions role builds durable approvals + Cosmos register + ARM/Fabric (deploy_wiring, lazy import); API gets plan-only provisioners |
-| 5 | verifying | prp-55-real-deploy-apply | connector customer binding (customer_mismatch), allowlist pre-check, tagged create; verify mismatch -> executor rollback path -> failed (no delete) |
-| 6 | verifying | prp-55-real-deploy-apply | unmarked in-memory e2e (API approve -> worker executor -> fake ARM -> verify -> register) green; integration twin written, collected, NOT run (no compose stack in this session); live runner refuses without NS_LIVE_APPROVED=1 |
-| 7 | verifying | prp-55-land | PRP-58 shipped (#312); Helm deployApply env and App Service deployApplySettings now reach the workers too; test_helm_render updated, green |
-| 8 | done | prp-55-land | close-out at merge (PR 314) |
+| 1 | merged | prp-55-real-deploy-apply | core approvals store + container; tests green |
+| 2 | merged | prp-55-real-deploy-apply | PlanApprovalStore over core repository (async), eviction removed, bootstrap builds Cosmos repo; ARM names from core table |
+| 3 | merged | prp-55-real-deploy-apply | core ARM allowlist table; worker BearerDeployHttp + HttpArmProvisioner; MockTransport tests green |
+| 4 | merged | prp-55-real-deploy-apply | DeployWriteSettings.register_container; actions role builds durable approvals + Cosmos register + ARM/Fabric (deploy_wiring, lazy import); API gets plan-only provisioners |
+| 5 | merged | prp-55-real-deploy-apply | connector customer binding (customer_mismatch), allowlist pre-check, tagged create; verify mismatch -> executor rollback path -> failed (no delete) |
+| 6 | merged | prp-55-real-deploy-apply | unmarked in-memory e2e (API approve -> worker executor -> fake ARM -> verify -> register) green; integration twin written, collected, NOT run (no compose stack in this session); live runner refuses without NS_LIVE_APPROVED=1; audit 2026-11-30: the completion note records the integration twin as run (2 passed, 2026-11-16), not re-run by the audit |
+| 7 | merged | prp-55-land | PRP-58 shipped (#312); Helm deployApply env and App Service deployApplySettings now reach the workers too; test_helm_render updated, green |
+| 8 | merged | prp-55-land | close-out at merge (PR 314) |
 
 ## Completion note (filled at ship)
 - Date and PR: 2026-11-16, PR #314 (merged after W18 PRP-58 #312).

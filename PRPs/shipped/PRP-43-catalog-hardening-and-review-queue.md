@@ -16,7 +16,7 @@ depends_on: [PRP-37-contracts-revision-admin-cost-and-permissions]
 wave: W14
 branch: prp-43-catalog-hardening
 allow_parallel: true
-issues: [237, 193, 194, 195, 207, 208, 210]
+issues: [237, 194, 207, 208, 210]
 ---
 
 # PRP-43: Catalog hardening and the relationship review queue
@@ -278,3 +278,4 @@ Keyed stale-agent digest; moving the search `cache_key` helper (PRP-60); connect
 - Env vars for the operator: `NS_WORKER_CATALOG_QUARANTINE_WARN` (default 100; `.env.example` not edited by the agent).
 - Follow-up issue numbers: non-user principal refusal and connector enrichment (not yet filed). Reviewer follow-ups: (1) `GET /catalog/curation/review-queue` in `services/api/neurosphere_api/catalog/curation/router.py` applies `limit` in `queue.list_open` before filtering to curatable domains, so a steward with curate rights on only some domains can get a short or empty page; filter in the query or over-fetch. (2) Restart durability is now wired (`build_projections` passes `CosmosCandidateQuarantine` after PRP-42 shipped) but needs the emulator run to close the criterion.
 - Issue state: #237 (tracking), #193, #194, #195, #207, #208, #210 closed after merge, except #193 and #195 keep a comment on the remaining OPEN emulator evidence.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #193, #195.

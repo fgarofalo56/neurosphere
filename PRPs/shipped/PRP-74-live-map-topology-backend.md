@@ -17,7 +17,7 @@ depends_on: [PRP-70-contracts-revision-restored-scope, PRP-71-realistic-seeded-w
 wave: W22
 branch: prp-74-live-map-topology-backend
 allow_parallel: true
-issues: [403, 404]
+issues: []
 ---
 
 # PRP-74: Live map topology backend (services and tools, facets, topology push, search, impact)
@@ -254,3 +254,4 @@ Plan approved 2026-11-23: waves A(1) -> B(2 || 4) -> C(3) -> D(5) -> one review 
 - Recorded server timings (hardware stated): `docs/evidence/G07/map/server-timings.json`. Local Cosmos emulator, AMD Ryzen 9 5950X (32 logical cores), 128 GB RAM, Windows 11, 50,000 entities and 9,608 edges. Medians: viewport cluster overview 45.3 s, viewport 2000-node page 19.7 s, search 8.0 s (stopped at `timeout_ms`, 0 matches), impact depth 5 28.4 s (stopped at `timeout_ms`, 0 levels), topology poll 85.6 s (10k of 50k nodes, scan cap). All five are over 2 s and are follow-ups. In-memory 50k shape checks pass in CI.
 - Follow-up issue numbers: #403 (performance at 50k, partial results on timeout, search index, incremental topology poll), #404 (inferred-health filter mismatch, response-local inferred health, silent topology scan cap, no snapshot backoff, MCP server health, `last_error_at`, per-edge traffic, client delta null-merge, search private calls and memory, cache eviction, leftover emulator databases).
 - Product check (can a client see a new agent appear and ask for impact without a reload?): server side yes. A subscribed session gets a `topology` message after a catalog write and refetches; `POST .../impact` answers dependents for any readable node. The current UI ignores `topology` messages and does not call impact; PRP-77 draws them. At 50k entities on the emulator the routes are too slow to be usable (#403).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #403, #404.

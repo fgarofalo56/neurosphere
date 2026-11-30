@@ -16,7 +16,7 @@ depends_on: []
 wave: W15
 branch: prp-47-shell-test-infra
 allow_parallel: true
-issues: [240, 92, 93, 94, 95, 125, 209]
+issues: [240, 92, 93, 94, 95, 125]
 ---
 
 # PRP-47: Frontend shell fixes and test infrastructure
@@ -259,3 +259,4 @@ No live run, no `NS_LIVE_APPROVED=1`, no paid call. The human accessibility sign
 - Env vars for the operator: none.
 - Follow-up issues: #209 stays open for PRP-38 items 2 and 3.
 - Product check: shell and test-infrastructure fixes only; no operator capability is added or needed.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #209.

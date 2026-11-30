@@ -17,7 +17,7 @@ depends_on: [PRP-70-contracts-revision-restored-scope, PRP-73-graph-access-and-s
 wave: W23
 branch: prp-78-copilot-graph-tools
 allow_parallel: true
-issues: [384]
+issues: []
 ---
 
 # PRP-78: Copilot graph, timeline and recommender tools, tool-call audit, demo-profile copilot
@@ -275,3 +275,4 @@ Live product check, second run 2026-11-23 (after F1-F3; fresh `make demo-up OPER
 - Env vars for the operator: `NS_COPILOT_MODE=recorded` (local only; `misconfigured` elsewhere); the demo profile sets `NS_DEMO_COPILOT_MODE=recorded`. A demo database seeded before PRP-78 holds stored `copilot`/`search` rows that keep it off: reseed (`docker compose down -v`, `make demo-up OPERATOR_OID=...`).
 - Follow-up issues: #384 (builtin tools populate `domain_ids`, shared `_subject_target`, change-log page-cap truncation flag, `synthetic` OpenAPI note, keep the progress live region mounted, runbook reseed note, `recorded_demo` AdapterKind, graph node field allowlist, PRP-64 row). Not filed: the shell defaults to the `customer-control` domain ("name unavailable"), where an admin-only operator reads nothing, so the first dock question abstains until a business domain is picked.
 - Product check (can an operator use it without editing files): yes. Fresh `make demo-up OPERATOR_OID=...` plus an API restart after the seed; with a business domain selected, all five demo questions answer in the dock with resolving citations and the "Recorded demo model, not AI" label (evidence in the Execution state notes).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #384.

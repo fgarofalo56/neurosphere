@@ -16,7 +16,7 @@ depends_on: []
 wave: W17
 branch: prp-59-deploy-gov-followups
 allow_parallel: true
-issues: [249, 36, 38, 212, 213, 214, 133]
+issues: [249, 36, 38, 212, 133]
 ---
 
 # PRP-59: Deploy and Government follow-ups
@@ -261,3 +261,4 @@ Real apply or durable approvals (PRP-55); signature scheme for scan bodies; anal
 - Env vars for the operator (none): none.
 - Follow-up issue numbers: none new.
 - Issue state (#36, #38, #133, #212, #213, #214): #36, #38, #133, #212 closed by this PR; #213 stays open (item 3); #214 stays open (Snyk UI ignore is operator-only); #249 is the tracking issue and is closed.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #213, #214.

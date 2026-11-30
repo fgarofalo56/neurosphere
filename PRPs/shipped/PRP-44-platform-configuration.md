@@ -16,7 +16,7 @@ depends_on: [PRP-37-contracts-revision-admin-cost-and-permissions, PRP-65-admin-
 wave: W15
 branch: prp-44-platform-config
 allow_parallel: true
-issues: [238, 209]
+issues: [238]
 ---
 
 # PRP-44: Platform configuration (domains, budgets, price sheets, review policy)
@@ -251,3 +251,4 @@ Budget evaluation, alerts or notifications; fetching or scraping prices; a price
 - Env vars for the operator: none new (the existing `NS_LEDGER_PRICE_TABLE_FILE` is still honoured and merged with stored snapshots).
 - Follow-up issues: reviewer follow-ups, not yet filed as issues: (1) worker `ledger_price_table` (`services/workers/neurosphere_workers/admin_platform/prices.py`) falls back silently to the file table when the snapshot store read fails, so on a hosted stack estimates go `price_unresolved` until restart; fail startup outside local or retry. (2) `DomainAdmin.create` registers the control domain before creating the requested domain; a 409 duplicate on the second create leaves the control domain registered and the registry non-empty, which enables enforcement. (3) `policies_from_document` resolves duplicate `(review_kind)` or `(review_kind, action_kind)` entries last-wins; enforce uniqueness in `validate_review_policy`. (4) A stored review policy that omits a review kind leaves it failing closed with `review_policy_missing`; the PUT route gives no warning, so require all default kinds or return a warning. (5) Whether the contract's maker_checker requirement is checked when the maker_checker kind is missing was not verified. Also: catalog-wide price coverage view (#209 item 2) and the dev seed stay with PRP-38.
 - Product check (can an operator use it without editing files): API only. Operators can configure domains, budgets, price sheets and the review policy through the admin platform routes without editing files, but there is no console page yet (console pages are in NOT building); gap tracked for the console PRPs.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #209.
