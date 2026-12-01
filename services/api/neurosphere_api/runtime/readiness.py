@@ -1,7 +1,8 @@
 """The ``composition`` readiness probe (PRP-29 wire contract "Readiness").
 
 ``/readyz`` keeps its body shape, ``{"status": ..., "dependencies": {name: reason_code}}`` with
-the health module's reason codes (``ok``/``timeout``/``connection_refused``/``unavailable``).
+the health module's reason codes (``ok``/``timeout``/``connection_refused``/``unavailable``/
+``probe_unconfigured``).
 The health router reads ``app.state.health_probes``; composition sets it to a live view of:
 
 * the environment probes (``probes_from_env``: ``cosmos``, ``eventhubs``, ``blob``);

@@ -25,7 +25,7 @@ trail. Reads need it too, because these settings act on the whole deployment.
 `GET /status` lists every component of the composition registry (the one `/readyz` reads) with
 `state` (`ok`, `failed`, `disabled`, `not_built`), `required`, the failure `reason` code and
 `blocks_readiness`, plus the `cosmos_containers` startup step, the environment probe codes
-(`cosmos`, `eventhubs`, `blob`: `ok`, `timeout`, `connection_refused`, `unavailable`) and the
+(`cosmos`, `eventhubs`, `blob`: `ok`, `timeout`, `connection_refused`, `unavailable`, `probe_unconfigured`) and the
 state of the stored-settings read. The body holds names and reason codes only: never a
 configuration value, a host or a secret.
 

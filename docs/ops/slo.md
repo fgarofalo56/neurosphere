@@ -41,7 +41,7 @@ unit or histogram suffixes on export; adjust the queries to the exporter in use.
 - `GET /healthz`: 200 while the process is up. It checks no dependency.
 - `GET /readyz`: 200 only when every dependency probe reports `ok`; otherwise 503 (fail
   closed). The body lists each dependency by name with an enumerated reason code
-  (`ok`, `timeout`, `connection_refused`, `unavailable`). It never contains connection
+  (`ok`, `timeout`, `connection_refused`, `unavailable`, `probe_unconfigured`). It never contains connection
   strings, keys, URLs or hostnames.
 
 Probe configuration (plain TCP/HTTP checks, no secrets; emulator defaults shown):
