@@ -20,13 +20,12 @@ are built in closures and FastAPI must see real annotation objects.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Final
+from typing import Annotated, Final, cast
 
 from fastapi import Depends, Path, Request, Response
 from neurosphere_core.audit import AuditRepository
 from neurosphere_core.auth.scope import Permission
 from neurosphere_core.catalog import CatalogEntity, CatalogRepository, GraphQuery
-from neurosphere_core.catalog.approval import RegistrationCheck
 from neurosphere_core.catalog.repo.documents import entity_domain
 from neurosphere_core.catalog.revisions import RevisionStore
 from neurosphere_core.errors import DependencyTransientError
@@ -72,12 +71,21 @@ def get_revision_store(request: Request) -> RevisionStore | None:
     return store if isinstance(store, RevisionStore) else None
 
 
+_REGISTRATION_FACTORY_ATTRIBUTE: Final = "catalog_registration_factory"
+
+
 def get_registration(request: Request) -> RegistrationRunner | None:
-    """The PRP-108 registration check over the installed governance plane, else ``None``."""
+    """The PRP-108 registration check over the installed governance plane, else ``None``.
+
+    The ``RegistrationCheck`` class arrives through ``app.state`` (installed by the
+    ``catalog_revisions`` builder) rather than an import: ``neurosphere_core.catalog.approval``
+    reaches the interaction-content modules, and this module is in the copilot tool graph.
+    """
     plane = getattr(request.app.state, STATE_ATTRIBUTE, None)
-    if not isinstance(plane, GovernancePolicyPlane):
+    factory = getattr(request.app.state, _REGISTRATION_FACTORY_ATTRIBUTE, None)
+    if not isinstance(plane, GovernancePolicyPlane) or not callable(factory):
         return None
-    return RegistrationCheck(plane.decider)
+    return cast(RegistrationRunner, factory(plane.decider))
 
 
 def get_service(

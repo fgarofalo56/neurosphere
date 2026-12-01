@@ -11,12 +11,18 @@ answer 503 ``revisions_unconfigured``.
 * Otherwise: ``disabled`` with a logged reason code (``cosmos_unconfigured``).
 
 Test fake: ``ctx.overrides.backend("catalog_revisions")`` (a ``RevisionStore``).
+
+It also publishes PRP-108's ``RegistrationCheck`` class as
+``app.state.catalog_registration_factory`` so ``catalog/dependencies.py`` never imports
+``neurosphere_core.catalog.approval``: that package reaches the platform-control and
+interaction-content modules, and the catalog dependencies are reachable from the copilot
+tool graph (``tests/security/interaction_access``).
 """
 
 from __future__ import annotations
 
 import logging
-from typing import Final
+from typing import Any, Final
 
 from neurosphere_core.catalog.revisions import (
     CosmosRevisionStore,
@@ -26,13 +32,28 @@ from neurosphere_core.catalog.revisions import (
 
 from neurosphere_api.runtime.builders import BuildContext, BuilderSpec, ComponentUnavailableError
 
-__all__ = ["BUILDER", "COMPONENTS", "STATE_ATTRIBUTE", "build"]
+__all__ = [
+    "BUILDER",
+    "COMPONENTS",
+    "REGISTRATION_FACTORY_ATTRIBUTE",
+    "STATE_ATTRIBUTE",
+    "build",
+    "install_registration_factory",
+]
 
 COMPONENTS: Final = ("catalog_revisions",)
 _COMPONENT: Final = "catalog_revisions"
 STATE_ATTRIBUTE: Final = "catalog_revisions"
+REGISTRATION_FACTORY_ATTRIBUTE: Final = "catalog_registration_factory"
 
 _log = logging.getLogger("neurosphere_api.runtime")
+
+
+def install_registration_factory(app: Any) -> None:
+    """Publish ``RegistrationCheck`` on ``app.state`` for ``get_registration`` to construct."""
+    from neurosphere_core.catalog.approval import RegistrationCheck
+
+    setattr(app.state, REGISTRATION_FACTORY_ATTRIBUTE, RegistrationCheck)
 
 
 def _store(ctx: BuildContext) -> RevisionStore:
@@ -51,6 +72,7 @@ def _store(ctx: BuildContext) -> RevisionStore:
 
 
 def build(ctx: BuildContext) -> None:
+    install_registration_factory(ctx.app)
     setattr(ctx.app.state, STATE_ATTRIBUTE, None)
     try:
         store = _store(ctx)

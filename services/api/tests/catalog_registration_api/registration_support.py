@@ -23,6 +23,7 @@ from neurosphere_api.governance.policy.deps import (
     STATE_ATTRIBUTE,
     GovernancePolicyPlane,
 )
+from neurosphere_api.runtime.builders.catalog_revisions import install_registration_factory
 from neurosphere_core.catalog.revisions import InMemoryRevisionStore, RevisionStore
 
 VERSIONS = f"{PREFIX}/versions"
@@ -110,6 +111,7 @@ def install_plane(api: Api, decider: FakeDecider) -> None:
     fields.update(decider=decider, backend="memory", exception_max_days=1)
     plane = GovernancePolicyPlane(**fields)  # pyright: ignore[reportArgumentType]
     setattr(api.h.app.state, STATE_ATTRIBUTE, plane)
+    install_registration_factory(api.h.app)
 
 
 def make_edge_api() -> Api:
