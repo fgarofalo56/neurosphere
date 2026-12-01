@@ -340,9 +340,13 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
     "/governance/violations": _SHELL,
     "/governance/violation": _SHELL,
     "/governance/exceptions": _SHELL,
+    # PRP-76: the explorer renders the completeness tile; the undeclared page lists telemetry
+    # drafts and shows the same tile. Both routes read the catalog repository only (the revision
+    # store is needed by the History tab, which loads on click), so neither may answer 503.
     "/catalog": (
         *_SHELL,
         ApiCall("/api/v1/catalog/domains/{domain}/entities", q(page_size=50)),
+        ApiCall("/api/v1/catalog/completeness"),
     ),
     # PRP-73: the data access page loads the asset picker and the region groups on render; the
     # query and dependents routes are POSTs issued on submit (covered by catalog_access_api).
@@ -370,6 +374,11 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall("/api/v1/catalog/curation/review-queue", q(limit=50)),
     ),
     "/catalog/stale-agents": _SHELL,
+    "/catalog/undeclared": (
+        *_SHELL,
+        ApiCall("/api/v1/catalog/undeclared-agents"),
+        ApiCall("/api/v1/catalog/completeness"),
+    ),
     "/deploy": _SHELL,
     "/deploy/capabilities": (
         *_SHELL,
@@ -404,5 +413,4 @@ NOT_COVERED_OVER_HTTP: Final[dict[str, str]] = {
     "/api/v1/realtime/ws": "WebSocket (map live deltas); covered by the realtime suites",
     "POST /api/v1/copilot/conversations": "a user action, not a render-time call",
     "POST /api/v1/recommendations/domains/{domain}/match": "a user action (the task is typed)",
-    "GET /api/v1/catalog/completeness": "PRP-76 endpoint, 404 until built",
 }

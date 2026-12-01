@@ -240,6 +240,7 @@ const ENTRIES: readonly Entry[] = [
   { route: "/catalog/recertifications" },
   { route: "/catalog/review-queue" },
   { route: "/catalog/stale-agents" },
+  { route: "/catalog/undeclared" },
   { route: "/dashboards/cost" },
   { route: "/dashboards/coverage" },
   { route: "/dashboards/latency" },
@@ -371,7 +372,7 @@ const ENTRIES: readonly Entry[] = [
       {
         status: 404,
         pathPrefix: "/api/v1/catalog/completeness",
-        why: "the completeness tile is optional; the page then shows 'Not available' (PRP-75)",
+        why: "PRP-76 serves GET /api/v1/catalog/completeness, so a 404 is not expected on a current stack; kept only so an older API image still renders the page with 'Not available' (PRP-75)",
       },
     ],
   },

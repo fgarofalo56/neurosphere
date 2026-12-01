@@ -229,7 +229,6 @@ const ALLOWED: Readonly<Record<string, { sources: readonly string[]; target: str
 };
 const KEYS = ["relation_type", "source_id", "target_id"];
 const edgeStore = new Map<string, unknown>();
-
 function typeOf(id: string): string {
   return id.split(":")[3] ?? "";
 }
@@ -430,7 +429,13 @@ export const handle: FeatureMockHandler = (ctx) => {
     (entityId === REG_HISTORY_AGENT ||
       entityId === REG_NO_HISTORY_AGENT ||
       undeclaredEntity(entityId) !== undefined);
-  if (route === undefined && !isFixtureEntity) return false;
+  // PRP-76 item 7: registering an undeclared draft saves it with PUT (the form's update path).
+  // The shared catalog mock does not hold these fixtures, so this module answers that one write:
+  // the saved body comes back one version newer and `active`. The list stays static so specs sharing this server never depend on each other.
+  const save = /^\/api\/v1\/catalog\/domains\/[^/]+\/entities\/([^/]+)$/.exec(url.pathname);
+  const savedId = save === null ? "" : decodeURIComponent(save[1] ?? "");
+  const isFixtureSave = method === "PUT" && undeclaredEntity(savedId) !== undefined;
+  if (route === undefined && !isFixtureEntity && !isFixtureSave) return false;
   if (!ctx.authorized) {
     ctx.problem(401, "unauthorized", undefined, "Missing or unrecognised token.");
     return true;
@@ -441,6 +446,30 @@ export const handle: FeatureMockHandler = (ctx) => {
   }
   if (isFixtureEntity) {
     send(ctx, 200, undeclaredEntity(entityId) ?? { ...historyAgentEntity(), id: entityId });
+    return true;
+  }
+  if (isFixtureSave) {
+    if (ctx.role !== "steward") {
+      ctx.forbidden();
+      return true;
+    }
+    void ctx.readBody().then((raw) => {
+      let body: Record<string, unknown>;
+      try {
+        body = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        ctx.problem(422, "invalid_schema", undefined, "The body is not valid JSON.");
+        return;
+      }
+      send(ctx, 200, {
+        ...body,
+        id: savedId,
+        version: 2,
+        etag: `etag-${savedId}-2`,
+        lifecycle_status: "active",
+        updated_at: NOW,
+      });
+    });
     return true;
   }
   if (route === "undeclared-agents" && method === "GET") {
