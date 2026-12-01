@@ -277,8 +277,8 @@ A user delete or hard purge of revisions; revision restore or rollback of an ent
 |---|---|---|---|
 | 1 | merged | worktree-agent-a05cd23f9b3baaa75 @ b1bfe4cc (sonnet), merge 1e824a0e | review APPROVE 2026-11-30 (follow-ups: domain-move key note, corrupt-row page policy, different-body replay test); verified 2026-11-30: ruff/format/pyright clean, pytest 325 passed (catalog_revisions, catalog, stores_registry, hosted_demo), stores --check up to date. Bicep loads the compose JSON, so no bicep edit; also bumped tests/unit/hosted_demo/test_cosmos_container_drift.py count 39 to 40 (pinned list) |
 | 2 | merged | worktree-agent-aefa8dc5bb3e74c15 @ 3fe8b7f5 (sonnet), merge be8c140d | orchestrator gate run 2026-11-30: ruff/format/pyright clean, pytest 4129 passed (item-2 gate set + tests/unit), validate_planning PASS; | implementer report 2026-11-30: warning via X-NeuroSphere-Warning header from get_service (router.py untouched); guard on create/import; audit_id null (run_audited_mutation hides the id); review APPROVE 2026-11-30 (follow-ups: decider exception turns create into 500 even in audit/off; enforce blocks without an approval rule, as the PRP text says; diff 404 on reconstructed version; page-spanning gap unreported); orchestrator full gate run in flight |
-| 3 | todo | | |
-| 4 | todo | | |
+| 3 | in-progress | implementer worktree (sonnet) | dispatched 2026-11-30 |
+| 4 | merged | worktree-agent-a3f79c26a9615d38b @ 677bb1ea (sonnet) | verified 2026-11-30: ruff/format/pyright clean, pytest 416 passed (registration, catalog, catalog_api, read_audit, path_aliases, runtime_routes, openapi drift, reference coverage); review APPROVE (follow-ups: per-agent edge fan-out, private _docs in tests); two routers (registry prefix holds one), MAX_ROWS 500, owner = owned_by out-edge in validity |
 | 5 | todo | | |
 | 6 | todo | | |
 | 7 | todo | | |
