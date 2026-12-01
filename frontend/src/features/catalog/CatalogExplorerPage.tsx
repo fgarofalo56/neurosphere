@@ -25,6 +25,7 @@ import { fetchExportPage, useEntityList, useEntitySearch } from "./explorerHooks
 import { EntityLink, LifecyclePill, QueryProblem, downloadJson } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import { entityHref } from "./paths";
+import { CompletenessTile } from "./undeclared/CompletenessTile";
 import {
   ENTITY_TYPES,
   LIFECYCLES,
@@ -303,6 +304,7 @@ export function CatalogExplorerPage(): ReactElement {
       }
     >
       <div className={styles.stack}>
+        <CompletenessTile />
         <Panel compact>
           <div className={styles.row}>
             <Field label={S.searchLabel}>

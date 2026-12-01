@@ -3,7 +3,10 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 /**
  * PRP-76 mocks: version history, version diff and edge assertion. Shapes and reason codes follow
  * services/api/neurosphere_api/catalog/revisions/ and catalog/edges/ exactly. Synthetic
- * internal-state fixtures only. Item 6 appends the undeclared/completeness handlers here.
+ * internal-state fixtures only. Item 6 adds `GET /catalog/undeclared-agents` (two draft agents,
+ * `undeclared-alpha` and `undeclared-beta`, also served by the entity GET so Register can open the
+ * edit form) and `GET /catalog/completeness` (8 agents; owner 75%, version 63%, tags 88%, all
+ * three 50%, top-level `ratio` 0.5).
  *
  * Fixture entities (ids under `commercial:e2e:catalog:`):
  * - `agent:history-agent`: revisions 4, 2 and 1 stored, version 3 is a gap.
@@ -332,18 +335,101 @@ function historyAgentEntity() {
   };
 }
 
+// ---- Item 6: undeclared agents and completeness. Shapes follow catalog/undeclared/models.py.
+export const REG_UNDECLARED_ALPHA = `${PREFIX}agent:undeclared-alpha`;
+export const REG_UNDECLARED_BETA = `${PREFIX}agent:undeclared-beta`;
+
+const UNDECLARED_ROWS = [
+  {
+    entity_id: REG_UNDECLARED_ALPHA,
+    display_name: "Undeclared alpha",
+    domain_id: REG_DOMAIN,
+    discovery_rule: "foundry-agent-trace",
+    first_seen: "2026-11-01T08:00:00Z",
+    last_seen: "2026-11-29T17:30:00Z",
+    etag: "etag-undeclared-alpha-1",
+    version: 1,
+  },
+  {
+    entity_id: REG_UNDECLARED_BETA,
+    display_name: "Undeclared beta",
+    domain_id: REG_DOMAIN,
+    discovery_rule: null,
+    first_seen: null,
+    last_seen: null,
+    etag: "etag-undeclared-beta-1",
+    version: 1,
+  },
+] as const;
+
+function undeclaredEntity(id: string) {
+  const row = UNDECLARED_ROWS.find((r) => r.entity_id === id);
+  if (row === undefined) return undefined;
+  return {
+    id: row.entity_id,
+    entity_type: "agent",
+    domain_id: row.domain_id,
+    display_name: row.display_name,
+    version: row.version,
+    etag: row.etag,
+    lifecycle_status: "draft",
+    updated_at: NOW,
+  };
+}
+
+const BASIS = {
+  owner: "The agent has at least one owned_by edge that is in force (not ended).",
+  version_label:
+    "The agent has at least one AgentVersion linked by agent_id with a non-null semver. The Agent entity itself carries no version field.",
+  capability_tags: "The agent declares at least one capability.",
+  all_three: "The agent satisfies the owner, version label and capability tags metrics.",
+} as const;
+
+function metric(basis: string, count: number, total: number) {
+  return {
+    status: "available",
+    count,
+    ratio: Math.round((count / total) * 10000) / 10000,
+    basis,
+    reason: null,
+  };
+}
+
+function completenessBody() {
+  const total = 8;
+  const allThree = metric(BASIS.all_three, 4, total);
+  return {
+    total,
+    metrics: {
+      owner: metric(BASIS.owner, 6, total),
+      version_label: metric(BASIS.version_label, 5, total),
+      capability_tags: metric(BASIS.capability_tags, 7, total),
+      all_three: allThree,
+    },
+    // Top-level mirror of all_three.ratio: PRP-72's find-an-agent tile reads it.
+    ratio: allThree.ratio,
+    truncated: false,
+    scanned: total,
+    max_scan_pages: 20,
+  };
+}
+
 export const handle: FeatureMockHandler = (ctx) => {
   // The registry test calls every handler with an empty object: nothing to answer then.
   const url = (ctx as { url?: URL }).url;
   if (url === undefined) return false;
   const method = ctx.req.method ?? "GET";
-  const route = /^\/api\/v1\/catalog\/(versions\/diff|versions|edge-assertions)$/.exec(
-    url.pathname,
-  )?.[1];
+  const route =
+    /^\/api\/v1\/catalog\/(versions\/diff|versions|edge-assertions|undeclared-agents|completeness)$/.exec(
+      url.pathname,
+    )?.[1];
   const entity = /^\/api\/v1\/catalog\/entities\/([^/]+)$/.exec(url.pathname);
   const entityId = entity === null ? "" : decodeURIComponent(entity[1] ?? "");
   const isFixtureEntity =
-    method === "GET" && (entityId === REG_HISTORY_AGENT || entityId === REG_NO_HISTORY_AGENT);
+    method === "GET" &&
+    (entityId === REG_HISTORY_AGENT ||
+      entityId === REG_NO_HISTORY_AGENT ||
+      undeclaredEntity(entityId) !== undefined);
   if (route === undefined && !isFixtureEntity) return false;
   if (!ctx.authorized) {
     ctx.problem(401, "unauthorized", undefined, "Missing or unrecognised token.");
@@ -354,7 +440,21 @@ export const handle: FeatureMockHandler = (ctx) => {
     return true;
   }
   if (isFixtureEntity) {
-    send(ctx, 200, { ...historyAgentEntity(), id: entityId });
+    send(ctx, 200, undeclaredEntity(entityId) ?? { ...historyAgentEntity(), id: entityId });
+    return true;
+  }
+  if (route === "undeclared-agents" && method === "GET") {
+    send(ctx, 200, {
+      items: UNDECLARED_ROWS,
+      total: UNDECLARED_ROWS.length,
+      truncated: false,
+      scanned: UNDECLARED_ROWS.length,
+      max_scan_pages: 20,
+    });
+    return true;
+  }
+  if (route === "completeness" && method === "GET") {
+    send(ctx, 200, completenessBody());
     return true;
   }
   if (route === "versions" && method === "GET") listVersions(ctx, url);

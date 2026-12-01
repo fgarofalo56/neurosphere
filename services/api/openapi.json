@@ -4991,6 +4991,18 @@
           "metrics": {
             "$ref": "#/components/schemas/CompletenessMetrics"
           },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of scanned active agents with owner, version label and capability tags (same value as metrics.all_three.ratio); null when that metric is unavailable or there are no agents.",
+            "title": "Ratio"
+          },
           "scanned": {
             "description": "Active agents examined.",
             "title": "Scanned",
