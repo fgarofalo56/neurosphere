@@ -118,7 +118,7 @@ def _seed_args(tmp_path: Path) -> list[str]:
 
 def _use_fake_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("azure.identity.DefaultAzureCredential", FakeCredential)
-    monkeypatch.setattr(seed, "new_credential", lambda: FakeCredential())
+    monkeypatch.setattr(seed, "new_credential", FakeCredential)
 
 
 # -- 1. NeuroSphereError after the Key Vault stage -----------------------------------------------

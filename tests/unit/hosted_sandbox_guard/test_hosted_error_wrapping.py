@@ -242,7 +242,7 @@ def test_seed_hosted_bad_vault_body_is_refused(
     capsys: pytest.CaptureFixture[str],
     body: bytes,
 ) -> None:
-    monkeypatch.setattr(seed, "new_credential", lambda: FakeCredential())
+    monkeypatch.setattr(seed, "new_credential", FakeCredential)
     _patch_vault(monkeypatch, lambda _request: httpx.Response(200, content=body))
     code = seed.main(_seed_args(tmp_path), env=_env())
     assert code == seed.EXIT_REFUSED
@@ -255,7 +255,7 @@ def test_seed_hosted_failure_prints_the_type_only(
     async def boom(*_a: Any, **_k: Any) -> Any:
         raise OSError(SENTINEL)
 
-    monkeypatch.setattr(seed, "new_credential", lambda: FakeCredential())
+    monkeypatch.setattr(seed, "new_credential", FakeCredential)
     monkeypatch.setattr(grant, "hosted_pseudonym_env", lambda *_a, **_k: {})
     monkeypatch.setattr(seed, "_seed_hosted", boom)
     code = seed.main(_seed_args(tmp_path), env=_env())

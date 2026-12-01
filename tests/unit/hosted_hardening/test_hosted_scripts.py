@@ -620,7 +620,8 @@ def _book(backend: Any, tmp_path: Path, *ids: str) -> Any:
 def test_register_remove_deletes_local_and_backend_rows(tmp_path: Path) -> None:
     backend = RecordingBackend()
     book = _book(backend, tmp_path, "/subscriptions/s/A", "/subscriptions/s/B")
-    assert book.remove(["/SUBSCRIPTIONS/S/a"]) == 1
+    removed = book.remove(["/SUBSCRIPTIONS/S/a"])
+    assert removed == 1
     assert [r.resource_id for r in book.rows] == ["/subscriptions/s/B"]
     assert backend.removed == [("dep-1", ["/subscriptions/s/a"])]
 
@@ -628,13 +629,15 @@ def test_register_remove_deletes_local_and_backend_rows(tmp_path: Path) -> None:
 def test_register_remove_with_nothing_to_remove_does_not_call_the_backend(tmp_path: Path) -> None:
     backend = RecordingBackend()
     book = _book(backend, tmp_path, "/subscriptions/s/A")
-    assert book.remove([]) == 0
+    removed = book.remove([])
+    assert removed == 0
     assert backend.removed == []
 
 
 def test_register_remove_backend_failure_is_reported_by_save_not_hidden(tmp_path: Path) -> None:
     book = _book(RecordingBackend(fail=True), tmp_path, "/subscriptions/s/A")
-    assert book.remove(["/subscriptions/s/A"]) == 1
+    removed = book.remove(["/subscriptions/s/A"])
+    assert removed == 1
     problems = book.save()
     assert any("Cosmos register row delete failed (RuntimeError)" in p for p in problems)
     assert not any("secret-looking" in p for p in problems)
@@ -647,13 +650,15 @@ def test_register_remove_tolerates_a_backend_without_remove_rows(tmp_path: Path)
             _ = rows
 
     book = _book(Legacy(), tmp_path, "/subscriptions/s/A")
-    assert book.remove(["/subscriptions/s/A"]) == 1
+    removed = book.remove(["/subscriptions/s/A"])
+    assert removed == 1
     assert book.save() == []
 
 
 def test_register_remove_without_a_backend_only_drops_local_rows(tmp_path: Path) -> None:
     book = _book(None, tmp_path, "/subscriptions/s/A")
-    assert book.remove(["/subscriptions/s/A"]) == 1
+    removed = book.remove(["/subscriptions/s/A"])
+    assert removed == 1
 
 
 # --------------------------------------------------------------------------- Cosmos remove_rows
