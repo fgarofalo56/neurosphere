@@ -249,7 +249,9 @@ async def _run_hosted(env: Mapping[str, str], endpoint: str, database: str, **gr
 def _main_hosted(args: argparse.Namespace, environ: dict[str, str]) -> int:
     from azure.core.exceptions import AzureError
     from azure.identity import DefaultAzureCredential
-    from httpx import HTTPError
+    from httpx import HTTPError, InvalidURL
+    from neurosphere_core.errors import NeuroSphereError
+    from pydantic import ValidationError
 
     try:
         if environ.get("NS_ENV", "local") == "local":
@@ -310,7 +312,14 @@ def _main_hosted(args: argparse.Namespace, environ: dict[str, str]) -> int:
     except GuardError as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return EXIT_REFUSED
-    except (AzureError, HTTPError, OSError) as exc:
+    except (
+        AzureError,
+        HTTPError,
+        InvalidURL,
+        NeuroSphereError,
+        ValidationError,
+        OSError,
+    ) as exc:
         print(f"FAILED: {type(exc).__name__}", file=sys.stderr)
         return EXIT_FAILED
     except (ValueError, KeyError) as exc:
