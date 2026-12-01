@@ -14,11 +14,12 @@ import {
   ForbiddenError,
   InvalidSchemaError,
   StaleVersionError,
+  useApiClient,
   type ApiError,
 } from "../../api/index.js";
 import { Panel } from "../../design-system";
 import { ChangeConfirmDialog } from "../governed-change";
-import { useCreateEntity, useReloadEntity, useUpdateEntity } from "./explorerHooks";
+import { useReloadEntity } from "./explorerHooks";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { CatalogEntityView } from "./explorerTypes";
 import {
@@ -33,6 +34,20 @@ import {
   type FormType,
   type FormValues,
 } from "./entityFormModel";
+import { assertEdges, edgeRequests, useSaveEntity, type EdgeResult } from "./registration/api";
+import {
+  NO_EXTRAS,
+  supportsOwner,
+  supportsScopes,
+  type RegistrationExtras,
+} from "./registration/fields";
+import { OwnerPicker, ScopePicker } from "./registration/pickers";
+import {
+  RegistrationResultPanel,
+  registrationDiffRows,
+} from "./registration/RegistrationResultPanel";
+import { RunAsIdentitySlot } from "./registration/RunAsIdentitySlot";
+import { REGISTRATION_STRINGS, problemMessage } from "./registration/strings";
 
 const S = EXPLORER_STRINGS.form;
 
@@ -47,7 +62,7 @@ const useStyles = makeStyles({
 });
 
 function label(key: string): string {
-  return S.fields[key] ?? key;
+  return REGISTRATION_STRINGS.fieldLabels[key] ?? S.fields[key] ?? key;
 }
 
 function FieldInput(props: {
@@ -65,7 +80,9 @@ function FieldInput(props: {
         ? S.token
         : problem === "url"
           ? S.url
-          : S.required;
+          : problem === "required"
+            ? S.required
+            : problemMessage(problem);
   if (def.kind === "switch") {
     return (
       <Switch
@@ -80,6 +97,7 @@ function FieldInput(props: {
     <Field
       label={label(def.key)}
       required={def.required}
+      hint={REGISTRATION_STRINGS.hints[def.key]}
       validationState={message === undefined ? "none" : "error"}
       validationMessage={message}
     >
@@ -117,6 +135,10 @@ function FieldInput(props: {
 
 function errorText(error: ApiError | null): string | null {
   if (error === null) return null;
+  const reason = error.problem?.reason;
+  if (typeof reason === "string" && REGISTRATION_STRINGS.errors[reason] !== undefined) {
+    return REGISTRATION_STRINGS.errors[reason];
+  }
   if (error instanceof StaleVersionError) return S.stale;
   if (error instanceof ForbiddenError) return S.forbidden;
   if (error instanceof InvalidSchemaError) return S.invalid;
@@ -141,8 +163,8 @@ export interface EntityFormPanelProps {
 export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
   const { domain, entity, onCancel, onSaved, triggerRef } = props;
   const styles = useStyles();
-  const create = useCreateEntity();
-  const update = useUpdateEntity();
+  const client = useApiClient();
+  const save = useSaveEntity();
   const reload = useReloadEntity();
   const editing = entity !== undefined;
   const entityType = entity?.entity_type;
@@ -155,7 +177,15 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
   const [attempted, setAttempted] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const nowRef = useRef(new Date().toISOString().replace(/\.\d+Z$/, "Z"));
-  const mutation = editing ? update : create;
+  const mutation = save;
+  const supportsEdges = supportsOwner(type);
+  const [extras, setExtras] = useState<RegistrationExtras>(NO_EXTRAS);
+  // Kept here (not in the dialog or the caller) so it survives until the person dismisses it.
+  const [outcome, setOutcome] = useState<{
+    readonly saved: CatalogEntityView;
+    readonly warnings: readonly string[];
+    readonly results: readonly EdgeResult[] | null;
+  } | null>(null);
   const problems = validate(type, values);
   const blocked = publishBlocked(values);
 
@@ -163,7 +193,11 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
     () => buildBody(type, values, { ...(entity !== undefined && { entity }), now: nowRef.current }),
     [type, values, entity],
   );
-  const diff = useMemo(() => diffRows(body, entity, S.none), [body, entity]);
+  const fieldDiff = useMemo(() => diffRows(body, entity, S.none), [body, entity]);
+  const diff = useMemo(
+    () => [...fieldDiff, ...registrationDiffRows(supportsEdges ? extras : NO_EXTRAS)],
+    [fieldDiff, extras, supportsEdges],
+  );
   const noChange = editing && diff.length === 0;
 
   const set = (key: string, value: string): void => setValues((v) => ({ ...v, [key]: value }));
@@ -174,28 +208,45 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
   };
   const closeConfirm = (): void => {
     setConfirming(false);
-    create.reset();
-    update.reset();
+    save.reset();
   };
   const send = (): void => {
-    const onSuccess = (saved: CatalogEntityView): void => {
-      setConfirming(false);
-      void reload();
-      onSaved(saved);
-    };
-    const onError = (): void => {
-      // 409 or any refusal: re-read so the dialog shows the version the server now holds.
-      void reload();
-    };
-    if (entity !== undefined) {
-      update.mutate(
-        { domain, entityId: entity.id, etag: entity.etag, body },
-        { onSuccess, onError },
-      );
-    } else {
-      create.mutate({ domain, body }, { onSuccess, onError });
-    }
+    const vars =
+      entity !== undefined
+        ? { domain, entityId: entity.id, etag: entity.etag, body }
+        : { domain, body };
+    // mutateAsync, not mutate(vars, {onSuccess}): per-call callbacks are lost if a parent remounts.
+    void save.mutateAsync(vars).then(
+      async ({ entity: saved, warnings }) => {
+        setConfirming(false);
+        void reload();
+        const requests = supportsEdges ? edgeRequests(extras) : [];
+        if (requests.length === 0 && warnings.length === 0) {
+          onSaved(saved);
+          return;
+        }
+        // Entity saved; report it on its own, then the relationship requests one by one.
+        setOutcome({ saved, warnings, results: null });
+        const results = await assertEdges(client, saved.id, requests);
+        setOutcome({ saved, warnings, results });
+      },
+      () => {
+        // 409 or any refusal: re-read so the dialog shows the version the server now holds.
+        void reload();
+      },
+    );
   };
+
+  if (outcome !== null) {
+    return (
+      <RegistrationResultPanel
+        entityId={outcome.saved.id}
+        warnings={outcome.warnings}
+        results={outcome.results}
+        onDone={() => onSaved(outcome.saved)}
+      />
+    );
+  }
 
   return (
     <Panel title={editing ? S.editHeading : S.createTitle} testId="entity-form">
@@ -209,6 +260,7 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
                 const next = (d.optionValue ?? type) as FormType;
                 setType(next);
                 setValues(initialValues(next));
+                setExtras(NO_EXTRAS);
                 setAttempted(false);
               }}
             >
@@ -230,6 +282,13 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
             onChange={(v) => set(def.key, v)}
           />
         ))}
+        {supportsOwner(type) ? (
+          <OwnerPicker domain={domain} extras={extras} onChange={setExtras} />
+        ) : null}
+        {supportsScopes(type) ? (
+          <ScopePicker domain={domain} extras={extras} onChange={setExtras} />
+        ) : null}
+        {type === "agent" ? <RunAsIdentitySlot entityType={type} /> : null}
         {type === "mcp_server" && blocked ? (
           <p data-testid="publish-blocked">{S.publishableBlocked}</p>
         ) : null}

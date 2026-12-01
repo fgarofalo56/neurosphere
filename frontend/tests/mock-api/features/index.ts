@@ -6,6 +6,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
 import { handle as deploy } from "./deploy.ts";
@@ -35,6 +36,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.
   catalogAccess,
   catalogApproval,
+  // PRP-76: `/catalog/versions*` and `/catalog/edge-assertions`; before catalog.
+  catalogRegistration,
   catalog,
   audit,
   finops,
