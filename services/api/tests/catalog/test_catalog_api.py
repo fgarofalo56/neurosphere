@@ -459,6 +459,8 @@ def test_all_catalog_routes_declare_permissions() -> None:
         # PRP-76 item 4: undeclared agents and completeness.
         (f"{PREFIX}/undeclared-agents", ("GET",)): read,
         (f"{PREFIX}/completeness", ("GET",)): read,
+        # PRP-76 item 3: declared edge assertions.
+        (f"{PREFIX}/edge-assertions", ("POST",)): curate,
         (f"{PREFIX}/import", ("POST",)): curate,
         (f"{PREFIX}/export", ("GET",)): ("data.export",),
         (f"{PREFIX}/recertifications", ("GET",)): read,

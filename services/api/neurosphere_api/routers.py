@@ -301,6 +301,12 @@ def _register_catalog_undeclared(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_catalog_edges(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.edges import register
+
+    register(registry)
+
+
 def _register_agent_identity(registry: RouterRegistry) -> None:
     from neurosphere_api.agent_identity import register
 
@@ -379,6 +385,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_catalog_access,
     _register_catalog_revisions,
     _register_catalog_undeclared,
+    _register_catalog_edges,
     _register_sources_status,
     _register_agent_identity,
     _register_admin_capture,

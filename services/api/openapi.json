@@ -7230,6 +7230,67 @@
         "title": "DurationSeconds",
         "type": "integer"
       },
+      "EdgeAssertionRequest": {
+        "additionalProperties": false,
+        "description": "One declared edge. ``relation_type`` is checked against the allowlist by the service so an\nunknown relation answers a reason-coded 422 (``relation_not_allowed``).",
+        "properties": {
+          "relation_type": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "source_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relation_type",
+          "source_id",
+          "target_id"
+        ],
+        "title": "EdgeAssertionRequest",
+        "type": "object"
+      },
+      "EdgeAssertionResponse": {
+        "additionalProperties": false,
+        "description": "The stored edge and whether this call created it (false on an idempotent replay).",
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "edge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnedByRelation"
+              },
+              {
+                "$ref": "#/components/schemas/ReadsRelation"
+              },
+              {
+                "$ref": "#/components/schemas/WritesRelation"
+              }
+            ],
+            "title": "Edge"
+          }
+        },
+        "required": [
+          "edge",
+          "created"
+        ],
+        "title": "EdgeAssertionResponse",
+        "type": "object"
+      },
       "EdgeFilter": {
         "additionalProperties": false,
         "description": "Allowlisted edge filters, combined with AND.",
@@ -14335,6 +14396,144 @@
         "title": "OverrideId",
         "type": "string"
       },
+      "OwnedByRelation": {
+        "additionalProperties": false,
+        "description": "OWNED_BY relation. Source is accountably owned by the target Owner. Every edge carries provenance, evidence_ids, confidence, first/last observation, validity interval, status and lock. Only curated edges may be locked; a curated edge carries its curation decision. Python validators: validate_canonical_id_fullmatch, validate_customer_segment_matches, validate_observation_order (first_observed <= last_observed), validate_validity_interval, validate_security_evidence_subset (security_evidence_ids is a subset of evidence_ids), validate_override_preserves_security_evidence (a new edge version keeps every prior security_evidence_ids entry), validate_lock_expiry_after_decision.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "curation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Curation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/Etag"
+          },
+          "evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "first_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:owned_by:[a-z0-9._/=-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "lock": {
+            "$ref": "#/components/schemas/Lock"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "relation_type": {
+            "const": "owned_by",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "security_evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Security Evidence Ids",
+            "type": "array"
+          },
+          "source_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|model_deployment|grounding_source|tool|service|domain|policy|recommendation):[a-z0-9._/=-]+$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RelationStatus"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:owner:[a-z0-9._/=-]+$",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/Validity"
+          },
+          "version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "relation_type",
+          "version",
+          "etag",
+          "source_id",
+          "target_id",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "provenance",
+          "evidence_ids",
+          "security_evidence_ids",
+          "confidence",
+          "first_observed",
+          "last_observed",
+          "validity",
+          "status",
+          "lock",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "OwnedByRelation",
+        "type": "object"
+      },
       "OwnerConsent": {
         "additionalProperties": false,
         "description": "Enterprise owner consent for using a (shared) resource. Always required for reuse.",
@@ -17305,6 +17504,144 @@
         "title": "Ranker",
         "type": "object"
       },
+      "ReadsRelation": {
+        "additionalProperties": false,
+        "description": "READS relation. Source reads data from the target data asset. Every edge carries provenance, evidence_ids, confidence, first/last observation, validity interval, status and lock. Only curated edges may be locked; a curated edge carries its curation decision. Python validators: validate_canonical_id_fullmatch, validate_customer_segment_matches, validate_observation_order (first_observed <= last_observed), validate_validity_interval, validate_security_evidence_subset (security_evidence_ids is a subset of evidence_ids), validate_override_preserves_security_evidence (a new edge version keeps every prior security_evidence_ids entry), validate_lock_expiry_after_decision.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "curation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Curation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/Etag"
+          },
+          "evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "first_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:reads:[a-z0-9._/=-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "lock": {
+            "$ref": "#/components/schemas/Lock"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "relation_type": {
+            "const": "reads",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "security_evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Security Evidence Ids",
+            "type": "array"
+          },
+          "source_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|tool|service):[a-z0-9._/=-]+$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RelationStatus"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(grounding_source|service):[a-z0-9._/=-]+$",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/Validity"
+          },
+          "version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "relation_type",
+          "version",
+          "etag",
+          "source_id",
+          "target_id",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "provenance",
+          "evidence_ids",
+          "security_evidence_ids",
+          "confidence",
+          "first_observed",
+          "last_observed",
+          "validity",
+          "status",
+          "lock",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReadsRelation",
+        "type": "object"
+      },
       "ReadyzResponse": {
         "additionalProperties": false,
         "properties": {
@@ -18174,6 +18511,15 @@
         ],
         "title": "Relation",
         "type": "object"
+      },
+      "RelationStatus": {
+        "enum": [
+          "asserted",
+          "inferred",
+          "curated"
+        ],
+        "title": "RelationStatus",
+        "type": "string"
       },
       "RelationType": {
         "enum": [
@@ -24129,6 +24475,144 @@
           "items"
         ],
         "title": "WorkspaceBody",
+        "type": "object"
+      },
+      "WritesRelation": {
+        "additionalProperties": false,
+        "description": "WRITES relation. Source writes data to the target data asset. Every edge carries provenance, evidence_ids, confidence, first/last observation, validity interval, status and lock. Only curated edges may be locked; a curated edge carries its curation decision. Python validators: validate_canonical_id_fullmatch, validate_customer_segment_matches, validate_observation_order (first_observed <= last_observed), validate_validity_interval, validate_security_evidence_subset (security_evidence_ids is a subset of evidence_ids), validate_override_preserves_security_evidence (a new edge version keeps every prior security_evidence_ids entry), validate_lock_expiry_after_decision.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "curation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Curation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/Etag"
+          },
+          "evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "first_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:writes:[a-z0-9._/=-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "lock": {
+            "$ref": "#/components/schemas/Lock"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "relation_type": {
+            "const": "writes",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "security_evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Security Evidence Ids",
+            "type": "array"
+          },
+          "source_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|tool|service):[a-z0-9._/=-]+$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RelationStatus"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(grounding_source|service):[a-z0-9._/=-]+$",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/Validity"
+          },
+          "version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "relation_type",
+          "version",
+          "etag",
+          "source_id",
+          "target_id",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "provenance",
+          "evidence_ids",
+          "security_evidence_ids",
+          "confidence",
+          "first_observed",
+          "last_observed",
+          "validity",
+          "status",
+          "lock",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WritesRelation",
         "type": "object"
       },
       "neurosphere_api__actions__models__DecisionBody": {
@@ -31427,6 +31911,48 @@
         "summary": "Search Domain",
         "tags": [
           "ui-adapters"
+        ]
+      }
+    },
+    "/api/v1/catalog/edge-assertions": {
+      "post": {
+        "description": "Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.",
+        "operationId": "assert_edge_api_v1_catalog_edge_assertions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeAssertionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeAssertionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assert a declared catalog edge",
+        "tags": [
+          "catalog"
         ]
       }
     },
@@ -39958,6 +40484,49 @@
         "summary": "Resolve Review Item",
         "tags": [
           "catalog-curation"
+        ]
+      }
+    },
+    "/catalog/edge-assertions": {
+      "post": {
+        "deprecated": true,
+        "description": "Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.",
+        "operationId": "assert_edge_catalog_edge_assertions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EdgeAssertionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EdgeAssertionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assert a declared catalog edge",
+        "tags": [
+          "catalog"
         ]
       }
     },

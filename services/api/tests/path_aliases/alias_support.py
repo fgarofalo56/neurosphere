@@ -60,8 +60,9 @@ MODULE_MOVES: Final = (
 #: 1 scan, 1 plan, plus the 2 PRP-43 review-queue routes; 34 over 32 distinct paths
 #: (``/entities`` and ``/entities/{id}`` carry two
 #: methods each). PRP-76 item 2 adds the 2 version-history routes (37 to 39).
-#: PRP-76 item 4 adds the undeclared-agents and completeness routes (39 to 41).
-EXPECTED_OPERATION_COUNT: Final = 41
+#: PRP-76 item 4 adds the undeclared-agents and completeness routes (39 to 41); item 3
+#: adds the edge-assertion route (41 to 42).
+EXPECTED_OPERATION_COUNT: Final = 42
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {

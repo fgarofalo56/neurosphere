@@ -17,6 +17,7 @@ from catalog_api_helpers import (  # pyright: ignore[reportMissingImports]
 )
 from neurosphere_api.catalog import build_router
 from neurosphere_api.catalog.dependencies import get_revision_store
+from neurosphere_api.catalog.edges import build_router as build_edges_router
 from neurosphere_api.catalog.revisions import build_router as build_revisions_router
 from neurosphere_api.governance.policy.deps import (
     STATE_ATTRIBUTE,
@@ -25,14 +26,17 @@ from neurosphere_api.governance.policy.deps import (
 from neurosphere_core.catalog.revisions import InMemoryRevisionStore, RevisionStore
 
 VERSIONS = f"{PREFIX}/versions"
+EDGE_ASSERTIONS = f"{PREFIX}/edge-assertions"
 
 __all__ = [
+    "EDGE_ASSERTIONS",
     "VERSIONS",
     "FakeDecider",
     "Registered",
     "agent_version_doc",
     "agent_version_id",
     "install_plane",
+    "make_edge_api",
     "make_registered_api",
 ]
 
@@ -106,3 +110,8 @@ def install_plane(api: Api, decider: FakeDecider) -> None:
     fields.update(decider=decider, backend="memory", exception_max_days=1)
     plane = GovernancePolicyPlane(**fields)  # pyright: ignore[reportArgumentType]
     setattr(api.h.app.state, STATE_ATTRIBUTE, plane)
+
+
+def make_edge_api() -> Api:
+    """The catalog API with the edge-assertion router mounted beside the entity routes."""
+    return make_api(routers={PREFIX: build_router(), EDGE_ASSERTIONS: build_edges_router()})
