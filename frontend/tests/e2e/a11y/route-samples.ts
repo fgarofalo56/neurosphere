@@ -229,7 +229,8 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     pattern: "/catalog",
     name: "catalog explorer",
     url: `/catalog?${q()}`,
-    ready: "main h1",
+    // PRP-76: wait for the completeness tile's numbers so axe covers the settled tile.
+    ready: "[data-testid='completeness-all_three-ratio']",
   },
   {
     pattern: "/catalog/entity",
@@ -273,6 +274,13 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "stale agents",
     url: `/catalog/stale-agents?${q()}`,
     ready: "main h1",
+  },
+  {
+    pattern: "/catalog/undeclared",
+    name: "undeclared agents",
+    url: `/catalog/undeclared?${q()}`,
+    ready: "[data-testid='undeclared-row']",
+    persona: "Steward",
   },
   {
     pattern: "/audit",
