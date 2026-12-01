@@ -225,12 +225,12 @@ The hosted data path and G04 (PRP-58); a user-assigned identity for the workers;
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
+| 1 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-01; also regenerates services/api/openapi.json (ReasonCode enum) |
+| 2 | todo | | runs with item 3 as one implementer after item 1 merges (owner-approved plan 2026-12-01) |
+| 3 | todo | | with item 2 |
+| 4 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-01; CosmosRegisterBackend gains remove_rows (did not exist) |
+| 5 | merged | worktree-agent-ae71e3762fcc37a41 @ 131d48f6 (sonnet), merge 9937d14a | all four bullets re-verified open (none dropped); orchestrator gate run 2026-12-01: ruff/format/pyright clean, pytest 399 passed (hosted_sandbox_guard, sandbox_stack, hosted_real_tenant, demo_profile); review APPROVE (follow-ups: grant hosted path does not catch bare NeuroSphereError; httpx.InvalidURL not an HTTPError; transport-error test stubs hosted_pseudonym_env so the real Key Vault HTTPError path is covered only indirectly) |
+| 6 | todo | | orchestrator close-out |
 
 ## Completion note (filled at ship)
 - Date and PR:

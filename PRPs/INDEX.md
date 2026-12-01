@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-67-hosted-environment-hardening](active/PRP-67-hosted-environment-hardening.md) | P0 | 0/6 (0%) | todo 6 | sonnet / sonnet | required |
+| [PRP-67-hosted-environment-hardening](active/PRP-67-hosted-environment-hardening.md) | P0 | 1/6 (16%) | todo 3, in-progress 2, merged 1 | sonnet / sonnet | required |
 
 ## Backlog
 
