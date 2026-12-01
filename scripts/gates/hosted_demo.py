@@ -32,7 +32,10 @@ copilotDeployment, entraRoleMappings (PRP-138, from ``--entra-role-mappings-file
 budgetAmount, budgetStartDate, budgetContactEmails, tagOwner, tagDeleteAfter,
 deploymentId, createdBy.
 
-Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed).
+Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed), 4 partial
+(``teardown`` only: everything it owns is removed but the resource group is left because a
+``platform_managed`` child, the Defender for Storage system topic, is still live; the evidence
+result is ``PARTIAL``; run ``teardown`` again once the platform has removed the topic).
 """
 
 from __future__ import annotations
@@ -66,6 +69,11 @@ if _HERE not in sys.path:
 import _hosted_demo_common as cm  # noqa: E402
 
 AZ_TIMEOUT_SECONDS = 3 * 60 * 60
+EXIT_OK = 0
+EXIT_FAILED = 1
+EXIT_REFUSED = 2
+#: Teardown removed what it owns but left the resource group (a platform-managed child lives).
+EXIT_PARTIAL = 4
 MUTATING = frozenset(
     {"plan", "deploy", "grant-model-access", "entra-redirect", "seed-access", "teardown"}
 )
@@ -411,6 +419,8 @@ class Ctx:
     errors: list[str] = field(default_factory=lambda: [])
     details: dict[str, Any] = field(default_factory=lambda: {})
     smoke_transport: httpx.BaseTransport | None = None
+    #: Set by a command that finished only part of its job without an error (teardown).
+    partial: bool = False
 
     @property
     def sub(self) -> str:
@@ -1960,6 +1970,12 @@ def cmd_smoke(ctx: Ctx) -> None:
         sites=sites,
         az_runner=az_runner,
         transport=ctx.smoke_transport,
+        known_names=(
+            ctx.rg,
+            ctx.sub,
+            ctx.deployment_id,
+            str(getattr(ctx.args, "entra_tenant_id", "") or ""),
+        ),
     )
     for check in result.checks:
         ctx.step(f"smoke:{check.name}", "ok" if check.passed else "failed", check.detail)
@@ -2205,6 +2221,11 @@ def cmd_teardown(ctx: Ctx) -> None:
             "skipped",
             f"{len(lingering)} platform-managed resource(s) still present, left to the platform",
         )
+        ctx.partial = True
+        ctx.details["teardown_incomplete"] = (
+            "resource group left because platform-managed child resource(s) are still live; "
+            "run teardown again once the platform has removed them"
+        )
     elif group_rows:
         asyncio.run(
             assert_resource_group_empty_of_foreign(
@@ -2378,7 +2399,7 @@ def run(
     except RefusedError as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         _emit_refusal(ctx, started, exc)
-        return 2
+        return EXIT_REFUSED
     except (AzError, ValueError, OSError, json.JSONDecodeError) as exc:
         ctx.errors.append(_az_text(str(exc), AZ_TEXT_LIMIT + 200))
         # The console names only the error type; the scrubbed text lands in the evidence.
@@ -2386,8 +2407,11 @@ def run(
     except Exception as exc:
         ctx.errors.append(f"{type(exc).__name__}: {_az_text(str(exc), AZ_TEXT_LIMIT + 200)}")
         ctx.step(args.command, "failed", type(exc).__name__)
-    result = "FAIL" if ctx.errors else "PASS"
-    return 0 if _emit(ctx, started, result) == "PASS" else 1
+    result = "FAIL" if ctx.errors else "PARTIAL" if ctx.partial else "PASS"
+    written = _emit(ctx, started, result)
+    if written == "PASS":
+        return EXIT_OK
+    return EXIT_PARTIAL if written == "PARTIAL" else EXIT_FAILED
 
 
 def main(

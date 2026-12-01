@@ -138,6 +138,26 @@ def test_warm_up_retry_then_green(tmp_path: Path) -> None:
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["attempts"] == 3
 
 
+class UnhealthyAz(FakeAz):
+    """The HealthCheckStatus metric never reports healthy, so the per-site retry runs."""
+
+    def __call__(self, args: Sequence[str]) -> object:
+        if args[:3] == ["monitor", "metrics", "list"]:
+            self.calls.append(list(args))
+            body = {"value": [{"timeseries": [{"data": [{"average": 0.0}]}]}]}
+            return sm.AzResult(0, json.dumps(body), "")
+        return super().__call__(args)
+
+
+def test_health_check_retry_uses_the_injected_sleep(tmp_path: Path) -> None:
+    # Without the pass-through the per-site waits would call the real time.sleep and never
+    # reach the recorder, so this also keeps the run instant.
+    code, sleeps = _run(tmp_path, Edge(), UnhealthyAz(), "--attempts", "1")
+    assert code == 1
+    # Three sites, each waits the metric backoff between its bounded attempts.
+    assert sleeps == list(sm.METRIC_BACKOFF_SECONDS) * 3
+
+
 def test_attempts_are_bounded(tmp_path: Path) -> None:
     code, sleeps = _run(tmp_path, Edge(root=500), None, "--attempts", "999")
     assert code == 1
