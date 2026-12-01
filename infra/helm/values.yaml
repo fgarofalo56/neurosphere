@@ -41,13 +41,16 @@ containerSecurityContext:
 # (secretProviderClass below), never from values.
 # env.NS_CLOUD is REQUIRED (commercial or government): the chart refuses to render without it so
 # a deployment never silently assumes a cloud. Example: `--set env.NS_CLOUD=commercial`.
+# env.NS_ENV is REQUIRED too (prod for a hosted install, local only for a dev cluster); the chart
+# does not default it. Example: `--set env.NS_ENV=prod`.
 env: {}
 
 # PRP-67: the API's /readyz DEPENDENCY targets (NS_PROBE_* on the api container only). These are
 # distinct from the per-component api.probes container readiness/liveness paths below. Outside
-# NS_ENV=local an unset target reports probe_unconfigured and the API stays not ready. A release that
-# does not set env.NS_ENV runs as local and keeps the emulator localhost defaults (the chart does not
-# default NS_ENV). required: true makes the chart fail when any of the three is empty or localhost.
+# NS_ENV=local an unset target reports probe_unconfigured and the API stays not ready. env.NS_ENV is
+# required, so a release always states whether it is local (emulator localhost defaults) or not.
+# required: true makes the chart fail when any of the three is empty or its host is localhost,
+# 127.0.0.1 or ::1.
 #   probes.cosmosUrl:         NS_PROBE_COSMOS_URL, the account's Cosmos URL with port 443
 #   probes.eventHubsHostPort: NS_PROBE_EVENTHUBS_HOSTPORT, host:port on AMQPS (5671)
 #   probes.blobHostPort:      NS_PROBE_BLOB_HOSTPORT, host:port (443)

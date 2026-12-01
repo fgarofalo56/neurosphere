@@ -111,3 +111,29 @@ def test_required_with_all_empty_fails() -> None:
     )
     assert proc.returncode != 0
     assert "probes.required is true but" in proc.stderr
+
+
+def test_required_matches_the_host_not_a_substring() -> None:
+    proc = _helm(
+        "--set",
+        "probes.blobHostPort=mylocalhost.example.invalid:443",
+        "--set",
+        "probes.cosmosUrl=https://localhost-cosmos.example.invalid:443/",
+    )
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_required_rejects_every_loopback_host_form() -> None:
+    cases = [
+        "LOCALHOST:10000",
+        "localhost",
+        "127.0.0.1:10000",
+        "[::1]:10000",
+        "::1",
+        "http://user@Localhost:8081/",
+        "https://127.0.0.1:8081/path",
+    ]
+    for value in cases:
+        proc = _helm("--set", f"probes.blobHostPort={value}")
+        assert proc.returncode != 0, value
+        assert "probes.blobHostPort points at localhost" in proc.stderr, value

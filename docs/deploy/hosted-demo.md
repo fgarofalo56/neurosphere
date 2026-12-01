@@ -664,7 +664,7 @@ Exit 2 refused, 3 open, 1 failed, 0 only after a real run. Evidence goes to `doc
 
 ## 9. Probe settings (PRP-67)
 
-The API's `/readyz` checks its dependencies at three targets. Outside `NS_ENV=local` an unset target reports the reason `probe_unconfigured` (no connection to localhost is attempted) and the API stays not ready; under `NS_ENV=local` (or `NS_ENV` unset) the emulator localhost defaults apply.
+The API's `/readyz` checks its dependencies at three targets. Outside `NS_ENV=local` an unset target reports the reason `probe_unconfigured` (no connection to localhost is attempted) and the API stays not ready; under `NS_ENV=local` (or `NS_ENV` unset outside Helm) the emulator localhost defaults apply.
 
 | Target | App Service parameter (`infra/appservice/main.bicep`) | Helm value | API setting |
 |---|---|---|---|
@@ -674,7 +674,9 @@ The API's `/readyz` checks its dependencies at three targets. Outside `NS_ENV=lo
 
 - App Service: each parameter defaults to empty and renders its setting on the API site only, and only when non-empty. `infra/demo/main.bicep` fills them from the module outputs on the second site pass only (the bootstrap pass carries none), so a key is never emitted twice. Do not also set a `NS_PROBE_*` key in `apiAppSettings`.
 - Helm: the values are the API's `/readyz` dependency targets, distinct from the per-component `api.probes` container readiness and liveness paths. They render on the API container only. With `probes.required: true` the chart fails when any value is empty or contains `localhost`, naming the value. The CI values set placeholder `.invalid` hosts and `probes.required: true`.
-- A Helm install that does not set `env.NS_ENV` runs as local and keeps the emulator defaults; the chart does not default `NS_ENV`. Set `env.NS_ENV` and the three probe values together for a hosted install.
+- `env.NS_ENV` is required by the chart, like `env.NS_CLOUD`: a Helm install that does not set it fails to render with a clear message. Use `prod` for a hosted install and `local` only for a dev cluster (emulator defaults). Set `env.NS_ENV` and the three probe values together for a hosted install.
+- `probes.required` rejects a value whose host is `localhost`, `127.0.0.1` or `::1` (case-insensitive); a host that merely contains the text, such as `mylocalhost.example.invalid`, is accepted.
+- App Service site settings are unique by name by construction: the sources are folded in order into one object, so a later source overrides an earlier one (extra settings such as `apiAppSettings` last) and each name is emitted exactly once.
 - OPEN: the live redeploy that proves the probes on a hosted environment (PRP-66).
 
 ## 10. Accepted exceptions (PRP-67)

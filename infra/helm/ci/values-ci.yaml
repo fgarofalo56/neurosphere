@@ -5,6 +5,7 @@ image:
   tag: 0.1.0
 env:
   NS_CLOUD: commercial
+  NS_ENV: prod
 serviceAccount:
   workloadIdentity:
     clientId: 00000000-0000-0000-0000-000000000000

@@ -42,6 +42,8 @@ spec:
         - name: {{ $name }}
           image: {{ include "neurosphere.image" (list $ $c) | quote }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          {{- /* NS_ENV is never defaulted (like NS_CLOUD). Checked after the image so a missing registry still reports first. */}}
+          {{- $_ := required "env.NS_ENV is required (prod for a hosted install, local only for a dev cluster); set it in your values file" $.Values.env.NS_ENV }}
           ports:
             - name: http
               containerPort: {{ $c.port }}
@@ -81,7 +83,7 @@ spec:
           {{- if not $val }}
           {{- fail (printf "probes.required is true but %s is empty; set it to the dependency host the API /readyz must probe" $key) }}
           {{- end }}
-          {{- if contains "localhost" ($val | lower) }}
+          {{- if regexMatch `^([a-z][a-z0-9+.-]*://)?([^/@]*@)?(localhost|127[.]0[.]0[.]1|\[::1\]|::1)(:[0-9]+)?([/?#].*)?$` ($val | lower) }}
           {{- fail (printf "probes.required is true but %s points at localhost; use the real dependency host" $key) }}
           {{- end }}
           {{- end }}

@@ -243,22 +243,32 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
       healthCheckPath: '/readyz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
-      // Precedence: the arrays are concatenated in this order, so a later entry follows an earlier one
-      // and the extra settings (apiAppSettings) come last. Last wins by design; never repeat a name.
-      appSettings: concat(
-        [
-          { name: 'WEBSITES_PORT', value: '8000' }
-          { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
-        ],
-        plainSettings,
-        kvSettings,
-        scanSettings,
-        deployApplySettings,
-        searchSettings,
-        ingestStoreSettings,
-        dataModeSettings,
-        probeSettings,
-        apiExtraSettings
+      // Precedence: the sources are listed in this order and a LATER one overrides an EARLIER one;
+      // the extra settings (apiAppSettings) come last. They are folded into one object keyed by
+      // setting name, so every name is emitted exactly once and last-wins holds by construction,
+      // not by App Service behaviour for duplicate names. Values (Key Vault references included)
+      // pass through unchanged. items() orders the result by name.
+      appSettings: map(
+        items(reduce(
+          concat(
+            [
+              { name: 'WEBSITES_PORT', value: '8000' }
+              { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
+            ],
+            plainSettings,
+            kvSettings,
+            scanSettings,
+            deployApplySettings,
+            searchSettings,
+            ingestStoreSettings,
+            dataModeSettings,
+            probeSettings,
+            apiExtraSettings
+          ),
+          {},
+          (acc, setting) => union(acc, { '${setting.name}': setting.value })
+        )),
+        entry => { name: entry.key, value: entry.value }
       )
     }
   }
@@ -286,18 +296,26 @@ resource workers 'Microsoft.Web/sites@2023-12-01' = {
       healthCheckPath: '/healthz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
-      appSettings: concat(
-        [
-          { name: 'WEBSITES_PORT', value: '8090' }
-          { name: 'NS_WORKER_HEALTH_HOST', value: '0.0.0.0' }
-          { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
-        ],
-        plainSettings,
-        kvSettings,
-        deployApplySettings,
-        dataModeSettings,
-        workerDataPathSettings,
-        workersExtraSettings
+      // Same fold and precedence as the API site; workersAppSettings comes last.
+      appSettings: map(
+        items(reduce(
+          concat(
+            [
+              { name: 'WEBSITES_PORT', value: '8090' }
+              { name: 'NS_WORKER_HEALTH_HOST', value: '0.0.0.0' }
+              { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
+            ],
+            plainSettings,
+            kvSettings,
+            deployApplySettings,
+            dataModeSettings,
+            workerDataPathSettings,
+            workersExtraSettings
+          ),
+          {},
+          (acc, setting) => union(acc, { '${setting.name}': setting.value })
+        )),
+        entry => { name: entry.key, value: entry.value }
       )
     }
   }
@@ -325,12 +343,20 @@ resource frontend 'Microsoft.Web/sites@2023-12-01' = if (deployFrontend) {
       healthCheckPath: '/'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
-      appSettings: concat(
-        [
-          { name: 'WEBSITES_PORT', value: '8080' }
-          { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
-        ],
-        frontendExtraSettings
+      // Same fold and precedence as the API site; frontendAppSettings comes last.
+      appSettings: map(
+        items(reduce(
+          concat(
+            [
+              { name: 'WEBSITES_PORT', value: '8080' }
+              { name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE', value: 'false' }
+            ],
+            frontendExtraSettings
+          ),
+          {},
+          (acc, setting) => union(acc, { '${setting.name}': setting.value })
+        )),
+        entry => { name: entry.key, value: entry.value }
       )
     }
   }
