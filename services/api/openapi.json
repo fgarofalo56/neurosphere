@@ -17663,7 +17663,8 @@
                 "ok",
                 "timeout",
                 "connection_refused",
-                "unavailable"
+                "unavailable",
+                "probe_unconfigured"
               ],
               "type": "string"
             },
