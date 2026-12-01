@@ -225,9 +225,9 @@ The hosted data path and G04 (PRP-58); a user-assigned identity for the workers;
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-01; also regenerates services/api/openapi.json (ReasonCode enum) |
-| 2 | todo | | runs with item 3 as one implementer after item 1 merges (owner-approved plan 2026-12-01) |
-| 3 | todo | | with item 2 |
+| 1 | merged | worktree-agent-a2a301d5c1741a58f @ 81254c69 (sonnet), merge af53ccc1 | unset NS_ENV = local (matches Settings.env default), blank = non-local; orchestrator gate run 2026-12-01: ruff/pyright clean, pytest 221 passed (health_probe_config, health, integration/health, runtime_api, admin_system_api) + 52 openapi; post-merge 196 passed (health + sandbox suites); review APPROVE (follow-ups: a Commercial Helm install never sets NS_ENV so it runs as local with localhost probes - documented in item 2, chart NS_ENV default is a follow-up issue; slo.md default-probe list lacks the NS_ENV caveat); comment/doc edits outside the owned list: docs/ops/slo.md, docs/runbooks/system-settings.md, runtime/readiness.py and admin/system/models.py docstrings, openapi.json regenerated |
+| 2 | in-progress | implementer worktree (sonnet), with item 3 | dispatched 2026-12-01 after item 1 merged (owner-approved plan: items 2+3 one implementer) |
+| 3 | in-progress | with item 2 | dispatched 2026-12-01 |
 | 4 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-01; CosmosRegisterBackend gains remove_rows (did not exist) |
 | 5 | merged | worktree-agent-ae71e3762fcc37a41 @ 131d48f6 (sonnet), merge 9937d14a | all four bullets re-verified open (none dropped); orchestrator gate run 2026-12-01: ruff/format/pyright clean, pytest 399 passed (hosted_sandbox_guard, sandbox_stack, hosted_real_tenant, demo_profile); review APPROVE (follow-ups: grant hosted path does not catch bare NeuroSphereError; httpx.InvalidURL not an HTTPError; transport-error test stubs hosted_pseudonym_env so the real Key Vault HTTPError path is covered only indirectly) |
 | 6 | todo | | orchestrator close-out |
