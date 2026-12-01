@@ -171,7 +171,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | wrapt | 2.5.0 | BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 
-## npm (pnpm-lock.yaml) - 456 packages
+## npm (pnpm-lock.yaml) - 458 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
@@ -179,14 +179,14 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @apidevtools/json-schema-ref-parser | 11.9.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @asamuzakjp/css-color | 7.1.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @asamuzakjp/dom-selector | 10.0.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @axe-core/playwright | 4.14.0 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
-| @azure/msal-browser | 5.29.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @azure/msal-common | 16.16.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| @azure/msal-browser | 5.30.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @azure/msal-common | 16.17.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @azure/msal-react | 5.8.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @babel/code-frame | 7.29.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.10 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @babel/runtime | 7.29.15 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @babel/runtime | 7.29.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @bramus/specificity | 2.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @cacheable/memory | 2.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @cacheable/utils | 2.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -202,6 +202,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @emotion/hash | 0.9.2 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @eslint-community/regexpp | 4.12.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @eslint-community/regexpp | 4.12.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @eslint/config-array | 0.23.6 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | @eslint/config-helpers | 0.7.0 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | @eslint/core | 1.2.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -213,74 +214,74 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @floating-ui/devtools | 0.2.3 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | @floating-ui/dom | 1.8.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @floating-ui/utils | 0.2.12 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
-| @fluentui/keyboard-keys | 9.0.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/priority-overflow | 9.4.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-accordion | 9.12.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/keyboard-keys | 9.0.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/priority-overflow | 9.4.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-accordion | 9.12.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @fluentui/react-alert | 9.0.2-beta.1 | MIT | runtime | pre-release version; no support window recorded |
-| @fluentui/react-aria | 9.17.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-avatar | 9.11.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-badge | 9.5.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-breadcrumb | 9.4.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-button | 9.11.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-card | 9.7.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-carousel | 9.9.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-checkbox | 9.6.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-color-picker | 9.3.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-combobox | 9.17.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-components | 9.75.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-context-selector | 9.2.21 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-dialog | 9.18.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-divider | 9.7.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-drawer | 9.13.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-field | 9.5.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-aria | 9.17.17 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-avatar | 9.11.11 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-badge | 9.5.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-breadcrumb | 9.4.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-button | 9.11.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-card | 9.7.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-carousel | 9.9.17 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-checkbox | 9.6.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-color-picker | 9.3.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-combobox | 9.17.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-components | 9.75.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-context-selector | 9.2.22 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-dialog | 9.18.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-divider | 9.7.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-drawer | 9.13.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-field | 9.5.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @fluentui/react-icons | 2.0.347 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-image | 9.4.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-image | 9.4.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @fluentui/react-infobutton | 9.0.1-beta.1 | MIT | runtime | pre-release version; no support window recorded |
-| @fluentui/react-infolabel | 9.4.28 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-input | 9.8.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-jsx-runtime | 9.4.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-label | 9.4.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-link | 9.8.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-list | 9.7.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-menu | 9.25.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-message-bar | 9.7.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-motion | 9.16.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-motion-components-preview | 0.15.10 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
-| @fluentui/react-nav | 9.4.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-overflow | 9.9.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-persona | 9.7.12 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-popover | 9.14.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-portal | 9.8.17 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-positioning | 9.23.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-progress | 9.5.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-provider | 9.22.23 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-radio | 9.6.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-rating | 9.4.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-search | 9.4.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-select | 9.5.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-shared-contexts | 9.26.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-skeleton | 9.7.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-slider | 9.6.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-spinbutton | 9.6.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-spinner | 9.8.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-swatch-picker | 9.6.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-switch | 9.7.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-table | 9.19.24 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tabs | 9.12.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tabster | 9.26.19 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tag-picker | 9.10.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tags | 9.9.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-teaching-popover | 9.7.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-text | 9.6.21 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-textarea | 9.7.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-theme | 9.2.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-toast | 9.8.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-toolbar | 9.8.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tooltip | 9.10.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-tree | 9.17.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @fluentui/react-utilities | 9.27.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-infolabel | 9.4.29 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-input | 9.8.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-jsx-runtime | 9.4.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-label | 9.4.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-link | 9.8.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-list | 9.7.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-menu | 9.25.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-message-bar | 9.7.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-motion | 9.16.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-motion-components-preview | 0.15.11 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
+| @fluentui/react-nav | 9.4.11 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-overflow | 9.9.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-persona | 9.7.13 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-popover | 9.14.11 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-portal | 9.8.18 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-positioning | 9.23.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-progress | 9.5.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-provider | 9.22.24 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-radio | 9.6.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-rating | 9.4.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-search | 9.4.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-select | 9.5.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-shared-contexts | 9.26.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-skeleton | 9.7.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-slider | 9.6.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-spinbutton | 9.6.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-spinner | 9.8.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-swatch-picker | 9.6.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-switch | 9.7.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-table | 9.20.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tabs | 9.12.7 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tabster | 9.26.20 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tag-picker | 9.11.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tags | 9.9.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-teaching-popover | 9.7.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-text | 9.6.22 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-textarea | 9.7.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-theme | 9.2.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-toast | 9.8.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-toolbar | 9.8.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tooltip | 9.10.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-tree | 9.17.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @fluentui/react-utilities | 9.27.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @fluentui/react-virtualizer | 9.0.0-alpha.116 | MIT | runtime | pre-release version; no support window recorded |
-| @fluentui/tokens | 1.0.0-alpha.24 | MIT | runtime | pre-release version; no support window recorded |
+| @fluentui/tokens | 1.0.0-alpha.25 | MIT | runtime | pre-release version; no support window recorded |
 | @griffel/core | 1.21.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @griffel/react | 1.7.8 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @griffel/style-types | 1.4.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -326,8 +327,8 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @rolldown/pluginutils | 1.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @swc/helpers | 0.5.24 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
-| @tanstack/query-core | 5.107.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @tanstack/react-query | 5.107.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @tanstack/query-core | 5.108.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @tanstack/react-query | 5.108.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @testing-library/dom | 10.4.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @testing-library/jest-dom | 7.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @testing-library/react | 16.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -339,27 +340,28 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @types/deep-eql | 4.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/esrecurse | 4.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/estree | 1.0.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @types/estree | 1.0.11 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/geojson | 7946.0.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/json-schema | 7.0.15 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/lodash | 4.17.26 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/ms | 2.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/node | 26.6.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/react | 19.3.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @types/node | 26.6.11 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @types/react | 19.3.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/react-dom | 19.3.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/set-cookie-parser | 2.4.10 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/eslint-plugin | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/parser | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/project-service | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/scope-manager | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/tsconfig-utils | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/type-utils | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/types | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/typescript-estree | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/utils | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/visitor-keys | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/eslint-plugin | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/parser | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/project-service | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/scope-manager | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/type-utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/types | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/typescript-estree | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/visitor-keys | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @vitejs/plugin-react | 6.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @vitest/mocker | 5.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @vitest/spy | 5.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @vitest/mocker | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @vitest/spy | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | acorn | 8.19.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | acorn-jsx | 5.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ajv | 6.15.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -373,6 +375,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | aria-query | 5.3.2 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | assertion-error | 2.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | axe-core | 4.14.0 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| axe-core | 4.14.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | balanced-match | 4.0.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | bidi-js | 1.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | brace-expansion | 5.0.13 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -388,7 +391,6 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | cross-spawn | 7.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css-tree | 3.2.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| csstype | 3.2.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | d3-array | 3.2.4 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
 | d3-color | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
@@ -466,7 +468,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | html-encoding-sniffer | 7.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | iconv-lite | 0.6.3 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | ignore | 5.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| ignore | 7.0.16 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| ignore | 7.0.17 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | imurmurhash | 0.1.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | indent-string | 4.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | internmap | 2.0.3 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
@@ -510,7 +512,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | minimatch | 11.0.9 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | minimist | 1.2.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ms | 2.1.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| msw | 3.0.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| msw | 3.0.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | mute-stream | 3.0.0 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | nanoid | 3.3.20 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | natural-compare | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -535,7 +537,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | react | 19.3.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | react-dom | 19.3.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | react-is | 17.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| react-router | 8.5.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| react-router | 8.5.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | redent | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | require-from-string | 2.0.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | rettime | 0.11.12 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
@@ -561,8 +563,8 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | stylis | 4.4.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | tabster | 8.8.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | tagged-tag | 1.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| tinybench | 6.2.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| tinyexec | 1.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| tinybench | 6.2.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| tinyexec | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | tinyglobby | 0.2.17 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | tldts | 7.4.18 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | tldts-core | 7.4.18 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -575,7 +577,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | type-check | 0.4.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | dev-only | no EOL published locally; Dependabot tracks releases |
 | typescript | 6.0.3 | Apache-2.0 | dev-only | pinned 6.0.x; TS 7 incompatible with typescript-eslint (ADR-0002) |
-| typescript-eslint | 8.73.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| typescript-eslint | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | undici | 8.12.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | undici-types | 8.9.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | until-async | 3.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -614,7 +616,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | vega-voronoi | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-wordcloud | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vite | 8.3.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| vitest | 5.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| vitest | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | vitest-axe | 0.1.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | w3c-xmlserializer | 6.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | webidl-conversions | 8.0.1 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
