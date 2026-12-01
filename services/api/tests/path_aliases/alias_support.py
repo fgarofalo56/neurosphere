@@ -59,8 +59,9 @@ MODULE_MOVES: Final = (
 #: item 5 and the 4 MCP server publication routes of item 6), 4 curation, 2 audit, 3 ingest,
 #: 1 scan, 1 plan, plus the 2 PRP-43 review-queue routes; 34 over 32 distinct paths
 #: (``/entities`` and ``/entities/{id}`` carry two
-#: methods each). PRP-76 item 2 adds the 2 version-history routes (37 to 39).
-EXPECTED_OPERATION_COUNT: Final = 39
+#: methods each). PRP-76 item 2 adds the 2 version-history routes (37 to 39); item 3 adds
+#: the edge-assertion route (39 to 40).
+EXPECTED_OPERATION_COUNT: Final = 40
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {

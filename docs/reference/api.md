@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `a4f54d6b0041cf7c0cda3909e861cfad04c5c62b`. Generated: 2026-11-30.
+> Source commit: `3fe8b7f5a7441b0d34a7cbe8994a2b218307783f`. Generated: 2026-11-30.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 267 operations on 225 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 269 operations on 227 paths.
 
 ## Status and verification
 
@@ -117,6 +117,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/api/v1/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/api/v1/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | POST | `/api/v1/catalog/edge-assertions` | Assert a declared catalog edge |
 | catalog | GET | `/api/v1/catalog/entities` | List Entities |
 | catalog | POST | `/api/v1/catalog/entities` | Create Entity |
 | catalog | GET | `/api/v1/catalog/entities/{entity_id}` | Get Entity |
@@ -143,6 +144,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | POST | `/catalog/edge-assertions` | Assert a declared catalog edge |
 | catalog | GET | `/catalog/entities` | List Entities |
 | catalog | POST | `/catalog/entities` | Create Entity |
 | catalog | GET | `/catalog/entities/{entity_id}` | Get Entity |
@@ -929,6 +931,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
 
+#### POST `/api/v1/catalog/edge-assertions`
+
+- Operation id: `assert_edge_api_v1_catalog_edge_assertions_post`
+- Summary: Assert a declared catalog edge
+- Description: Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.
+- Request body: application/json: `EdgeAssertionRequest` (required)
+- Responses: `201` `EdgeAssertionResponse`; `422` `HTTPValidationError`
+
 #### GET `/api/v1/catalog/entities`
 
 - Operation id: `list_entities_api_v1_catalog_entities_get`
@@ -1133,6 +1143,16 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Region groups available to the access query
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
+
+#### POST `/catalog/edge-assertions`
+
+**Deprecated**
+
+- Operation id: `assert_edge_catalog_edge_assertions_post`
+- Summary: Assert a declared catalog edge
+- Description: Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.
+- Request body: application/json: `EdgeAssertionRequest` (required)
+- Responses: `201` `EdgeAssertionResponse`; `422` `HTTPValidationError`
 
 #### GET `/catalog/entities`
 
