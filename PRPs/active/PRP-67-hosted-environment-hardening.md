@@ -1,6 +1,9 @@
 ---
 name: PRP-67-hosted-environment-hardening
-status: backlog
+status: active
+started: 2026-12-01
+execution: session
+max_lanes: 3
 priority: P0
 order: 55
 review: required
@@ -217,7 +220,7 @@ The hosted data path and G04 (PRP-58); a user-assigned identity for the workers;
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2, 5 and 7 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 2, 5 and 7 confirmed by the owner at plan approval 2026-12-01)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
