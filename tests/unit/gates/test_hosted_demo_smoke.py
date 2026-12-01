@@ -53,6 +53,8 @@ class Edge:
         self.root = 200
         self.me = 401
         self.readyz = 404
+        self.readyz_slash = 404
+        self.ingest = 401
         self.api_direct: int | None = 403  # None = connection failure
 
     def handler(self, request: httpx.Request) -> httpx.Response:
@@ -72,6 +74,10 @@ class Edge:
             return httpx.Response(self.me)
         if path == "/readyz":
             return httpx.Response(self.readyz)
+        if path == "/readyz/":
+            return httpx.Response(self.readyz_slash)
+        if path == "/api/v1/ingest/otlp/traces" and request.method == "POST":
+            return httpx.Response(self.ingest)
         return httpx.Response(404)
 
 
@@ -104,6 +110,7 @@ def _run(edge: Edge, az: FakeAz | None = None):
         sites=SITES,
         az_runner=az or FakeAz(),
         transport=httpx.MockTransport(edge.handler),
+        sleep=lambda _seconds: None,
     )
 
 
@@ -114,7 +121,7 @@ def _failed(result) -> set[str]:
 def test_all_checks_pass_on_the_expected_responses() -> None:
     result = _run(Edge())
     assert result.ok, result.failures
-    assert len(result.checks) == 5 + 2 * len(SITES)
+    assert len(result.checks) == 6 + 2 * len(SITES)
 
 
 def test_api_host_connection_failure_counts_as_refused() -> None:
