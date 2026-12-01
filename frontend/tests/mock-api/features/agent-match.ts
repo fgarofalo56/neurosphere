@@ -10,7 +10,6 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  *   per principal and domain, a later decision for the same match and entity replaces the earlier.
  * - `GET .../match/metrics` answers `MatchMetricsView` computed from that memory. No route reads a
  *   decision back, so the accept count is how a spec observes "accept, reload, still accepted".
- * - `GET /api/v1/catalog/completeness` answers 404: PRP-76 is not built.
  *
  * Persona gate (a stand-in for the API's `data.read` check): the `viewer` and `nodomain` personas
  * and any domain the stub caller cannot read answer 403 with a reason code. Every id is SYNTHETIC.
@@ -18,7 +17,6 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  */
 
 const MATCH_PATH = /^\/api\/v1\/recommendations\/domains\/([^/]+)\/match(\/feedback|\/metrics)?$/;
-const COMPLETENESS_PATH = "/api/v1/catalog/completeness";
 
 export const MATCH_TASK_TEXT = "Summarize the quarterly invoice documents for the finance team";
 /** Answers a partial result: two candidates, `truncated` true, `partial_reason` "limit". */
@@ -426,11 +424,6 @@ export const handle: FeatureMockHandler = (ctx) => {
   // The registry test passes an empty context; a handler must pass on anything it cannot read.
   if ((ctx as { url?: URL }).url === undefined) return false;
   const method = ctx.req.method ?? "GET";
-  if (ctx.url.pathname === COMPLETENESS_PATH) {
-    if (method !== "GET") return false;
-    problem(ctx, 404, "not_found", "catalog_completeness_not_available");
-    return true;
-  }
   const hit = MATCH_PATH.exec(ctx.url.pathname);
   if (hit === null) return false;
   const sub = hit[2] ?? "";

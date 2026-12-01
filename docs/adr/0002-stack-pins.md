@@ -485,7 +485,7 @@ only when the package is dev-only (hypothesis, for example).
 | commander | 7.2.0 | MIT | https://www.npmjs.com/package/commander | runtime; no EOL published locally; Dependabot tracks releases |
 | cookie | 2.0.1 | MIT | https://www.npmjs.com/package/cookie | dev-only; no EOL published locally; Dependabot tracks releases |
 | cookie-es | 3.1.1 | MIT | https://www.npmjs.com/package/cookie-es | runtime; no EOL published locally; Dependabot tracks releases |
-| cross-spawn | 7.0.6 | MIT | https://www.npmjs.com/package/cross-spawn | dev-only; no EOL published locally; Dependabot tracks releases |
+| cross-spawn | 7.1.2 | MIT | https://www.npmjs.com/package/cross-spawn | dev-only; no EOL published locally; Dependabot tracks releases |
 | css-tree | 3.2.1 | MIT | https://www.npmjs.com/package/css-tree | dev-only; no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | https://www.npmjs.com/package/css.escape | dev-only; no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.4 | MIT | https://www.npmjs.com/package/csstype | runtime; no EOL published locally; Dependabot tracks releases |

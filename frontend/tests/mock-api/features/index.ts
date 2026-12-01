@@ -6,6 +6,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
 import { handle as deploy } from "./deploy.ts";
@@ -29,12 +30,14 @@ export type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  * Lanes edit their own module, never this list.
  */
 export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
-  // First: owns `/recommendations/domains/{d}/match*` and `/catalog/completeness` (404 until PRP-76).
+  // First: owns `/recommendations/domains/{d}/match*`.
   agentMatch,
   curation,
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.
   catalogAccess,
   catalogApproval,
+  // PRP-76: `/catalog/versions*` and `/catalog/edge-assertions`; before catalog.
+  catalogRegistration,
   catalog,
   audit,
   finops,

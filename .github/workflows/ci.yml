@@ -130,7 +130,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 40, not 30: the "tests" shard needs about 22-23 min on a normal runner and went past 30
+    # on slow runners three times in PR #444 with no failing test. Owner decision 2026-12-01;
+    # rebalancing the shards is the durable fix (tracked separately).
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

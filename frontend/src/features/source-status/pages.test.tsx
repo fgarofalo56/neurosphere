@@ -190,6 +190,18 @@ function pageAnswer(url: URL): Response {
       drift_alerts: [],
     });
   }
+  if (p.endsWith("/catalog/completeness")) {
+    // The explorer's completeness tile (PRP-76) loads beside the list: no registered agents yet.
+    const none = { status: "available", count: 0, ratio: null, basis: "b", reason: null };
+    return json({
+      total: 0,
+      metrics: { owner: none, version_label: none, capability_tags: none, all_three: none },
+      ratio: null,
+      truncated: false,
+      scanned: 0,
+      max_scan_pages: 20,
+    });
+  }
   if (p.includes("/viewport") || p.includes("/map")) return json(VIEWPORT);
   if (p.endsWith("/audit/domains")) {
     return json({
