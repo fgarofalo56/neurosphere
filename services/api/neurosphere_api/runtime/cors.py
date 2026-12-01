@@ -38,6 +38,9 @@ EXPOSED_HEADERS: Final = (
     "Deprecation",
     "Sunset",
     "Link",
+    # PRP-76: reason-coded non-blocking warnings, e.g. a catalog save whose revision
+    # write failed (catalog/dependencies.py WARNING_HEADER). The registration form reads it.
+    "X-NeuroSphere-Warning",
 )
 PREFLIGHT_MAX_AGE_SECONDS: Final = 600
 

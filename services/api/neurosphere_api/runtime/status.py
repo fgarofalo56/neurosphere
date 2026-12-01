@@ -70,6 +70,7 @@ OPTIONAL_COMPONENTS: Final = (
     "admin_system",
     "agent_matcher",
     "sources_status",
+    "catalog_revisions",
     "agent_identity",
     "interaction_capture",
     "interaction_explorer",

@@ -6,6 +6,7 @@ import { CatalogExplorerPage } from "./CatalogExplorerPage";
 import { RecertificationsPage } from "./RecertificationsPage";
 import { StaleAgentsPage } from "./StaleAgentsPage";
 import { AccessPage } from "./access/AccessPage";
+import { UndeclaredAgentsPage } from "./undeclared/UndeclaredAgentsPage";
 import {
   CATALOG_ACCESS_ROUTE,
   CATALOG_ENTITY_ROUTE,
@@ -13,6 +14,7 @@ import {
   CATALOG_PUBLICATION_ROUTE,
   CATALOG_RECERTIFICATIONS_ROUTE,
   CATALOG_STALE_AGENTS_ROUTE,
+  CATALOG_UNDECLARED_ROUTE,
 } from "./paths";
 
 /** PRP-31 explorer routes . */
@@ -22,6 +24,7 @@ export const catalogExplorerRoutes: RouteObject[] = [
   { path: CATALOG_RECERTIFICATIONS_ROUTE, element: <RecertificationsPage /> },
   { path: CATALOG_STALE_AGENTS_ROUTE, element: <StaleAgentsPage /> },
   { path: CATALOG_ACCESS_ROUTE, element: <AccessPage /> },
+  { path: CATALOG_UNDECLARED_ROUTE, element: <UndeclaredAgentsPage /> },
 ];
 
 export const catalogRoutes: RouteObject[] = [
@@ -47,5 +50,10 @@ export function catalogGovernanceNavItems(): NavItem[] {
       permission: "catalog.curate",
     },
     { to: `/${CATALOG_STALE_AGENTS_ROUTE}`, label: "Stale agents", permission: "catalog.curate" },
+    {
+      to: `/${CATALOG_UNDECLARED_ROUTE}`,
+      label: "Undeclared agents",
+      permission: "catalog.curate",
+    },
   ];
 }

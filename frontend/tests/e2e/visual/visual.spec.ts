@@ -51,6 +51,8 @@ const PAGES = [
   { slug: "admin-review-policy", pattern: "/admin/review-policy" },
   // PRP-104 item 6: the interaction explorer, one record open (Viewer: metadata only, no reveal).
   { slug: "interactions", pattern: "/interactions" },
+  // PRP-76 item 7: the undeclared-agents triage page (two telemetry drafts, completeness not shown).
+  { slug: "catalog-undeclared", pattern: "/catalog/undeclared" },
 ] as const;
 
 function sampleFor(pattern: string) {

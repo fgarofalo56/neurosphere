@@ -7,6 +7,9 @@ allowBuilds:
 overrides:
   # GHSA-xjj6-f33q-929c (high): jsdom 30.1.2 resolves undici 8.11.2 (test-only path).
   "undici@<8.12.2": "^8.12.2"
+  # CVE-2026-137199 (critical): cross-spawn <7.1.0 command injection on Windows. Dev tooling
+  # only (eslint and friends, 13 paths); owner approved the override in PR #444 on 2026-12-01.
+  "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
 auditConfig:
   ignoreGhsas:
     # Accepted until 2026-12-17 (owner decision 2026-11-17): picomatch <= 4.0.7 ReDoS, no fixed

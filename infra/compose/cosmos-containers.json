@@ -103,6 +103,18 @@
       }
     },
     {
+      "default_ttl": null,
+      "name": "catalog_revisions",
+      "owner": "neurosphere_core.catalog.revisions.cosmos",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
       "default_ttl": -1,
       "name": "copilot_conversations",
       "owner": "neurosphere_api.copilot.cosmos_store",

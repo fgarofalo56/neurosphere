@@ -28,6 +28,7 @@
     "/catalog/recertifications",
     "/catalog/review-queue",
     "/catalog/stale-agents",
+    "/catalog/undeclared",
     "/compliance",
     "/compliance/control",
     "/dashboards/cost",

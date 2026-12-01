@@ -385,7 +385,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | commander | 7.2.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | cookie | 2.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | cookie-es | 3.1.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| cross-spawn | 7.0.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| cross-spawn | 7.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css-tree | 3.2.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
