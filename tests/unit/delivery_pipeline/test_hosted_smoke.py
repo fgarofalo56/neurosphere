@@ -90,6 +90,8 @@ class Edge:
             return httpx.Response(200, json=cfg, headers={"Cache-Control": "no-store"})
         if path == "/api/v1/me/domains":
             return httpx.Response(401, text=SECRET_BODY)
+        if path == "/api/v1/ingest/otlp/traces" and request.method == "POST":
+            return httpx.Response(401, text=SECRET_BODY)  # PRP-67 ingest-401 check
         return httpx.Response(404, text=SECRET_BODY)
 
 

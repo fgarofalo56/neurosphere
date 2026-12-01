@@ -154,8 +154,27 @@ def default_delete_after(today: date | None = None) -> str:
     return ((today or utcnow().date()) + timedelta(days=30)).isoformat()
 
 
+#: Azure Consumption budgets accept a start date only as the first of a month at midnight UTC.
+BUDGET_START_RE: Final = re.compile(r"(\d{4})-(0[1-9]|1[0-2])-01T00:00:00Z")
+_BUDGET_START_DATE_ONLY: Final = re.compile(r"\d{4}-(?:0[1-9]|1[0-2])-01")
+
+
 def default_budget_start(today: date | None = None) -> str:
-    return (today or utcnow().date()).replace(day=1).isoformat()
+    return (today or utcnow().date()).replace(day=1).isoformat() + "T00:00:00Z"
+
+
+def normalize_budget_start(value: str) -> str:
+    """The budget ``startDate`` as ARM wants it: ``yyyy-MM-01T00:00:00Z``.
+
+    A bare ``yyyy-MM-01`` (what the deploy workflow passes) is completed to midnight UTC.
+    Anything else raises ``ValueError`` (no day other than the 1st, no other time or zone).
+    """
+    text = value.strip()
+    if _BUDGET_START_DATE_ONLY.fullmatch(text):
+        text += "T00:00:00Z"
+    if not BUDGET_START_RE.fullmatch(text):
+        raise ValueError("budget start date must be yyyy-MM-01T00:00:00Z")
+    return text
 
 
 def normalize_changes(what_if: Any) -> list[dict[str, str]]:
@@ -318,6 +337,7 @@ class RegisterBook:
         self.state_dir = state_dir
         self.backend = backend
         self.rows: list[Any] = []
+        self._pending_problems: list[str] = []
 
     @property
     def path(self) -> Path:
@@ -353,13 +373,23 @@ class RegisterBook:
         kept = [r for r in self.rows if r.resource_id.lower() not in gone]
         dropped = len(self.rows) - len(kept)
         self.rows = kept
+        remove_rows = getattr(self.backend, "remove_rows", None)
+        if gone and remove_rows is not None:
+            try:
+                remove_rows(self.deployment_id, sorted(gone))
+            except Exception as exc:
+                # Reported by the next ``save()``, never hidden (same style as a failed write).
+                self._pending_problems.append(
+                    f"Cosmos register row delete failed ({type(exc).__name__})"
+                )
         return dropped
 
     def save(self) -> list[str]:
         """Write both copies; returns problems (a Cosmos failure is reported, never hidden)."""
         from neurosphere_core.deploy.register import RegisterExport
 
-        problems: list[str] = []
+        problems: list[str] = list(self._pending_problems)
+        self._pending_problems.clear()
         self.state_dir.mkdir(parents=True, exist_ok=True)
         export = RegisterExport(deployment_id=self.deployment_id, rows=tuple(self.rows))
         self.path.write_text(export.model_dump_json(indent=2), encoding="utf-8")
