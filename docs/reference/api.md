@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `a4f54d6b0041cf7c0cda3909e861cfad04c5c62b`. Generated: 2026-11-30.
+> Source commit: `3fe8b7f5a7441b0d34a7cbe8994a2b218307783f`. Generated: 2026-11-30.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 267 operations on 225 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 271 operations on 229 paths.
 
 ## Status and verification
 
@@ -117,6 +117,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/api/v1/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/api/v1/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | GET | `/api/v1/catalog/completeness` | Registration metadata completeness of active agents |
 | catalog | GET | `/api/v1/catalog/entities` | List Entities |
 | catalog | POST | `/api/v1/catalog/entities` | Create Entity |
 | catalog | GET | `/api/v1/catalog/entities/{entity_id}` | Get Entity |
@@ -138,11 +139,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/api/v1/catalog/search` | Search |
+| catalog | GET | `/api/v1/catalog/undeclared-agents` | Telemetry-discovered agents awaiting registration |
 | catalog | GET | `/api/v1/catalog/versions` | Revisions of a catalog entity |
 | catalog | GET | `/api/v1/catalog/versions/diff` | Diff between two revisions of a catalog entity |
 | catalog | POST | `/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | GET | `/catalog/completeness` | Registration metadata completeness of active agents |
 | catalog | GET | `/catalog/entities` | List Entities |
 | catalog | POST | `/catalog/entities` | Create Entity |
 | catalog | GET | `/catalog/entities/{entity_id}` | Get Entity |
@@ -164,6 +167,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/catalog/search` | Search |
+| catalog | GET | `/catalog/undeclared-agents` | Telemetry-discovered agents awaiting registration |
 | catalog | GET | `/catalog/versions` | Revisions of a catalog entity |
 | catalog | GET | `/catalog/versions/diff` | Diff between two revisions of a catalog entity |
 | catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}` | Status |
@@ -929,6 +933,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
 
+#### GET `/api/v1/catalog/completeness`
+
+- Operation id: `completeness_api_v1_catalog_completeness_get`
+- Summary: Registration metadata completeness of active agents
+- Description: Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.
+- Responses: `200` `CompletenessResponse`
+
 #### GET `/api/v1/catalog/entities`
 
 - Operation id: `list_entities_api_v1_catalog_entities_get`
@@ -1089,6 +1100,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
 
+#### GET `/api/v1/catalog/undeclared-agents`
+
+- Operation id: `undeclared_agents_api_v1_catalog_undeclared_agents_get`
+- Summary: Telemetry-discovered agents awaiting registration
+- Description: Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.
+- Parameters: `domain_id` (query)
+- Responses: `200` `UndeclaredAgentsResponse`; `422` `HTTPValidationError`
+
 #### GET `/api/v1/catalog/versions`
 
 - Operation id: `list_versions_api_v1_catalog_versions_get`
@@ -1133,6 +1152,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Region groups available to the access query
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
+
+#### GET `/catalog/completeness`
+
+**Deprecated**
+
+- Operation id: `completeness_catalog_completeness_get`
+- Summary: Registration metadata completeness of active agents
+- Description: Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.
+- Responses: `200` `CompletenessResponse`
 
 #### GET `/catalog/entities`
 
@@ -1335,6 +1363,16 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Search
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
+
+#### GET `/catalog/undeclared-agents`
+
+**Deprecated**
+
+- Operation id: `undeclared_agents_catalog_undeclared_agents_get`
+- Summary: Telemetry-discovered agents awaiting registration
+- Description: Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.
+- Parameters: `domain_id` (query)
+- Responses: `200` `UndeclaredAgentsResponse`; `422` `HTTPValidationError`
 
 #### GET `/catalog/versions`
 
