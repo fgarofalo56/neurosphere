@@ -503,7 +503,8 @@ month, run `status`, decide whether the demo is still wanted, and if so extend t
 - The API's `/readyz` probes (`NS_PROBE_COSMOS_URL`, `NS_PROBE_EVENTHUBS_HOSTPORT`,
   `NS_PROBE_BLOB_HOSTPORT`) default to the local emulators on `localhost`. The template sets them
   to the deployment's private Cosmos, Event Hubs (AMQPS 5671) and blob hosts from the module
-  outputs. Without them `/readyz` stays 503 and the HealthCheckStatus metric reads 0.
+  outputs (through the `probe*` appservice parameters, see section 9). Without them `/readyz`
+  stays 503 and the HealthCheckStatus metric reads 0.
 - Log Analytics ingestion and query are public (no private link scope). This is deliberate so
   diagnostic settings work; the workspace holds site logs only.
 - A short workers restart during deploy is expected. The app-service module is deployed twice (the
@@ -604,3 +605,27 @@ MSYS_NO_PATHCONV=1 NS_LIVE_APPROVED=1 uv run python scripts/gates/g04_connectors
 ```
 
 Exit 2 refused, 3 open, 1 failed, 0 only after a real run. Evidence goes to `docs/evidence/G04/`.
+
+## 9. Probe settings (PRP-67)
+
+The API's `/readyz` checks its dependencies at three targets. Outside `NS_ENV=local` an unset target reports the reason `probe_unconfigured` (no connection to localhost is attempted) and the API stays not ready; under `NS_ENV=local` (or `NS_ENV` unset) the emulator localhost defaults apply.
+
+| Target | App Service parameter (`infra/appservice/main.bicep`) | Helm value | API setting |
+|---|---|---|---|
+| Cosmos DB URL | `probeCosmosUrl` | `probes.cosmosUrl` | `NS_PROBE_COSMOS_URL` |
+| Event Hubs host:port (AMQPS) | `probeEventHubsHostPort` | `probes.eventHubsHostPort` | `NS_PROBE_EVENTHUBS_HOSTPORT` |
+| Blob host:port | `probeBlobHostPort` | `probes.blobHostPort` | `NS_PROBE_BLOB_HOSTPORT` |
+
+- App Service: each parameter defaults to empty and renders its setting on the API site only, and only when non-empty. `infra/demo/main.bicep` fills them from the module outputs on the second site pass only (the bootstrap pass carries none), so a key is never emitted twice. Do not also set a `NS_PROBE_*` key in `apiAppSettings`.
+- Helm: the values are the API's `/readyz` dependency targets, distinct from the per-component `api.probes` container readiness and liveness paths. They render on the API container only. With `probes.required: true` the chart fails when any value is empty or contains `localhost`, naming the value. The CI values set placeholder `.invalid` hosts and `probes.required: true`.
+- A Helm install that does not set `env.NS_ENV` runs as local and keeps the emulator defaults; the chart does not default `NS_ENV`. Set `env.NS_ENV` and the three probe values together for a hosted install.
+- OPEN: the live redeploy that proves the probes on a hosted environment (PRP-66).
+
+## 10. Accepted exceptions (PRP-67)
+
+- `dailyQuotaGb: 1` on the Log Analytics workspace. The module takes an int, so the 0.1 GB per day target of the plan cannot be expressed; 1 GB per day is the smallest positive cap.
+- Public Log Analytics ingestion and query endpoints. There is no Azure Monitor Private Link Scope (AMPLS) in the demo, and the module's single switch applies to ingestion and query alike. Diagnostic settings need ingestion reachable.
+- The two-pass identity flip. The bootstrap pass creates the sites with system-assigned identities and the second pass reads their principals, so the sites restart once on the second pass. This is a known restart, not a fault.
+- `publicNetworkAccess` is emitted explicitly (including `Enabled`) at the API, workers and frontend sites, so a redeploy resets a site someone set to `Disabled`. App settings are concatenated in a fixed order with the extra settings (`apiAppSettings` and the like) last; the last entry wins, and a name must never appear twice.
+
+The live redeploy that applies these template changes is OPEN (PRP-66).

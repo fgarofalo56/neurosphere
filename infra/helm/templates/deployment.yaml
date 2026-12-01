@@ -75,11 +75,37 @@ spec:
           {{- $evalWorker := and (eq $name "workers") (or $.Values.workers.roles $.Values.evaluation.dataDir) }}
           {{- $producerStore := and (eq $name "api") $.Values.ingest.producerStore }}
           {{- $workerData := and (eq $name "workers") (or $.Values.workers.connectorConfigSource $.Values.workers.apiBaseUrl $.Values.workers.recommendations.source) }}
-          {{- if or $.Values.env $apimFront $ingestFile $admissionFile $scan $deployApply $search $evalApi $evalWorker $producerStore $workerData }}
+          {{- $probeApi := and (eq $name "api") (or $.Values.probes.cosmosUrl $.Values.probes.eventHubsHostPort $.Values.probes.blobHostPort) }}
+          {{- if and (eq $name "api") $.Values.probes.required }}
+          {{- range $key, $val := dict "probes.cosmosUrl" $.Values.probes.cosmosUrl "probes.eventHubsHostPort" $.Values.probes.eventHubsHostPort "probes.blobHostPort" $.Values.probes.blobHostPort }}
+          {{- if not $val }}
+          {{- fail (printf "probes.required is true but %s is empty; set it to the dependency host the API /readyz must probe" $key) }}
+          {{- end }}
+          {{- if contains "localhost" ($val | lower) }}
+          {{- fail (printf "probes.required is true but %s points at localhost; use the real dependency host" $key) }}
+          {{- end }}
+          {{- end }}
+          {{- end }}
+          {{- if or $.Values.env $apimFront $ingestFile $admissionFile $scan $deployApply $search $evalApi $evalWorker $producerStore $workerData $probeApi }}
           env:
             {{- range $k, $v := $.Values.env }}
             - name: {{ $k }}
               value: {{ $v | quote }}
+            {{- end }}
+            {{- if $probeApi }}
+            # PRP-67: /readyz dependency targets. Outside NS_ENV=local an unset one reports probe_unconfigured.
+            {{- with $.Values.probes.cosmosUrl }}
+            - name: NS_PROBE_COSMOS_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.probes.eventHubsHostPort }}
+            - name: NS_PROBE_EVENTHUBS_HOSTPORT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.probes.blobHostPort }}
+            - name: NS_PROBE_BLOB_HOSTPORT
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- if $ingestFile }}
             # Producer registry (digests only). Unset: ingest stays 503 ingest_not_configured.

@@ -43,6 +43,21 @@ containerSecurityContext:
 # a deployment never silently assumes a cloud. Example: `--set env.NS_CLOUD=commercial`.
 env: {}
 
+# PRP-67: the API's /readyz DEPENDENCY targets (NS_PROBE_* on the api container only). These are
+# distinct from the per-component api.probes container readiness/liveness paths below. Outside
+# NS_ENV=local an unset target reports probe_unconfigured and the API stays not ready. A release that
+# does not set env.NS_ENV runs as local and keeps the emulator localhost defaults (the chart does not
+# default NS_ENV). required: true makes the chart fail when any of the three is empty or localhost.
+#   probes.cosmosUrl:         NS_PROBE_COSMOS_URL, the account's Cosmos URL with port 443
+#   probes.eventHubsHostPort: NS_PROBE_EVENTHUBS_HOSTPORT, host:port on AMQPS (5671)
+#   probes.blobHostPort:      NS_PROBE_BLOB_HOSTPORT, host:port (443)
+# Same meaning as probeCosmosUrl, probeEventHubsHostPort and probeBlobHostPort in the App Service template.
+probes:
+  cosmosUrl: ""
+  eventHubsHostPort: ""
+  blobHostPort: ""
+  required: false
+
 # Ingest producer registry (sha256 digests only, never plaintext secrets). Off by default: ingest
 # routes answer 503 ingest_not_configured and /readyz reports composition.ingest.disabled.
 # Set exactly one source (see docs/runbooks/ingest.md):
