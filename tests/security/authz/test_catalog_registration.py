@@ -355,8 +355,10 @@ def test_steward_of_another_domain_cannot_assert(rworld: RegistrationWorld, rout
     dep = rworld.world["contoso"]
     audited = audit_count(dep)
     response = call(dep, route, dep.bearer(STEWARD_OPS))
-    assert response.status_code in (403, 404), response.text
-    assert response.json()["reason"] in ("source_not_found", "domain_not_curatable")
+    # The source is loaded with the caller's scope first, so an unreadable source is the same
+    # 404 as a missing one (no existence leak), never a 403 that confirms it exists.
+    assert response.status_code == 404, response.text
+    assert response.json()["reason"] == "source_not_found", response.text
     assert audit_count(dep) == audited + 1, "the refusal wrote no denial record"
     assert stored_edge(rworld, "reads", FIN_AGENT, FIN_GS) is None
     assert_nothing_from(response.json(), FIN_GS, "Asset fin-ledger")
@@ -593,7 +595,9 @@ def test_list_routes_wrong_customer(rworld: RegistrationWorld, route: Route) -> 
         assert payload["items"] == []
     else:
         assert payload["total"] == 0
-        assert payload["owner"]["ratio"] is None if "owner" in payload else True
+        assert payload["ratio"] is None
+        for metric in payload["metrics"].values():
+            assert metric["ratio"] is None, payload
 
 
 @pytest.mark.parametrize("route", LIST_VARIANTS)
