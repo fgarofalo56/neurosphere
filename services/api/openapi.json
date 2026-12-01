@@ -4896,6 +4896,127 @@
         "title": "Completeness",
         "type": "object"
       },
+      "CompletenessMetric": {
+        "additionalProperties": false,
+        "description": "One metric. ``unavailable`` (with ``reason``) when the contract lacks the field.",
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Count"
+          },
+          "ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "count / total; null when total is 0 or unavailable.",
+            "title": "Ratio"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reason code when unavailable.",
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "available",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "basis"
+        ],
+        "title": "CompletenessMetric",
+        "type": "object"
+      },
+      "CompletenessMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "all_three": {
+            "$ref": "#/components/schemas/CompletenessMetric"
+          },
+          "capability_tags": {
+            "$ref": "#/components/schemas/CompletenessMetric"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/CompletenessMetric"
+          },
+          "version_label": {
+            "$ref": "#/components/schemas/CompletenessMetric"
+          }
+        },
+        "required": [
+          "owner",
+          "version_label",
+          "capability_tags",
+          "all_three"
+        ],
+        "title": "CompletenessMetrics",
+        "type": "object"
+      },
+      "CompletenessResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "max_scan_pages": {
+            "description": "Page bound of every scan in this request.",
+            "title": "Max Scan Pages",
+            "type": "integer"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/CompletenessMetrics"
+          },
+          "scanned": {
+            "description": "Active agents examined.",
+            "title": "Scanned",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Active agents in the caller's scope that were scanned.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Any scan stopped at its bound: counts are partial.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "total",
+          "metrics",
+          "truncated",
+          "scanned",
+          "max_scan_pages"
+        ],
+        "title": "CompletenessResponse",
+        "type": "object"
+      },
       "ComponentView": {
         "additionalProperties": false,
         "properties": {
@@ -23264,6 +23385,119 @@
         "title": "TurnView",
         "type": "object"
       },
+      "UndeclaredAgentView": {
+        "additionalProperties": false,
+        "description": "One telemetry-discovered draft agent a steward has not registered yet.",
+        "properties": {
+          "discovery_rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The telemetry mapping rule that created the draft.",
+            "title": "Discovery Rule"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "etag": {
+            "description": "The agent's ETag, for the edit form's If-Match.",
+            "title": "Etag",
+            "type": "string"
+          },
+          "first_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Oldest first_observed over the agent's edges; null with none.",
+            "title": "First Seen"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newest last_observed over the agent's edges; null with none.",
+            "title": "Last Seen"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "display_name",
+          "domain_id",
+          "etag",
+          "version"
+        ],
+        "title": "UndeclaredAgentView",
+        "type": "object"
+      },
+      "UndeclaredAgentsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UndeclaredAgentView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_scan_pages": {
+            "description": "Page bound of every scan in this request.",
+            "title": "Max Scan Pages",
+            "type": "integer"
+          },
+          "scanned": {
+            "description": "Draft agents examined.",
+            "title": "Scanned",
+            "type": "integer"
+          },
+          "total": {
+            "description": "Rows returned.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "The entity scan, the row cap or any edge scan stopped at its bound: partial.",
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "truncated",
+          "scanned",
+          "max_scan_pages"
+        ],
+        "title": "UndeclaredAgentsResponse",
+        "type": "object"
+      },
       "UninstallEntry": {
         "additionalProperties": false,
         "properties": {
@@ -30204,6 +30438,28 @@
         ]
       }
     },
+    "/api/v1/catalog/completeness": {
+      "get": {
+        "description": "Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.",
+        "operationId": "completeness_api_v1_catalog_completeness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletenessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registration metadata completeness of active agents",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/curation/edges/{edge_id}": {
       "get": {
         "operationId": "presented_api_v1_catalog_curation_edges__edge_id__get",
@@ -32752,6 +33008,57 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/undeclared-agents": {
+      "get": {
+        "description": "Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.",
+        "operationId": "undeclared_agents_api_v1_catalog_undeclared_agents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndeclaredAgentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Telemetry-discovered agents awaiting registration",
         "tags": [
           "catalog"
         ]
@@ -39315,6 +39622,29 @@
         ]
       }
     },
+    "/catalog/completeness": {
+      "get": {
+        "deprecated": true,
+        "description": "Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.",
+        "operationId": "completeness_catalog_completeness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompletenessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registration metadata completeness of active agents",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/catalog/curation/edges/{edge_id}": {
       "get": {
         "deprecated": true,
@@ -41230,6 +41560,58 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/undeclared-agents": {
+      "get": {
+        "deprecated": true,
+        "description": "Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.",
+        "operationId": "undeclared_agents_catalog_undeclared_agents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "domain_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndeclaredAgentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Telemetry-discovered agents awaiting registration",
         "tags": [
           "catalog"
         ]
