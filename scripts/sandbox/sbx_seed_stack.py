@@ -1948,7 +1948,7 @@ def _main_hosted(args: argparse.Namespace, environ: dict[str, str]) -> int:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return EXIT_REFUSED
     except (SeedError, NeuroSphereError, ValidationError, AzureError, HTTPError, OSError) as exc:
-        print(f"FAILED: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"FAILED: {type(exc).__name__}", file=sys.stderr)
         return EXIT_FAILED
     print(json.dumps(summary, sort_keys=True))
     return 0
