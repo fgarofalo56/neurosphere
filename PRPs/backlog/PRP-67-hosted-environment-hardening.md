@@ -1,7 +1,7 @@
 ---
 name: PRP-67-hosted-environment-hardening
 status: backlog
-priority: P2
+priority: P0
 order: 55
 review: required
 created: 2026-11-14
