@@ -39,14 +39,15 @@ from .test_catalog_registration import (
     run,
     seed_principal,  # pyright: ignore[reportPrivateUsage]
 )
-from .world import World
+from .world import build_world
 
 BOTH_OID = "a1b2c3d4-0000-4000-8000-00000000f077"
 
 
-@pytest.fixture
-def rworld(world: World) -> RegistrationWorld:
-    installed = install(world)
+@pytest.fixture(scope="module")
+def rworld() -> RegistrationWorld:
+    """One shared world: every case here only reads (and appends audit records)."""
+    installed = install(build_world())
     seed_principal(
         installed.world["contoso"],
         BOTH_OID,

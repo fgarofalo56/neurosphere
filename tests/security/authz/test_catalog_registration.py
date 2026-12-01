@@ -70,7 +70,7 @@ from .test_catalog_access import (
     example,
 )
 from .test_catalog_access import _seed_principal as seed_principal  # pyright: ignore[reportPrivateUsage]
-from .world import Deployment, Who, World, at, run
+from .world import Deployment, Who, World, at, build_world, run
 
 STEWARD_FIN = Who("contoso", "finance", Role.DOMAIN_STEWARD)
 STEWARD_OPS = Who("contoso", "operations", Role.DOMAIN_STEWARD)
@@ -255,8 +255,18 @@ def install(world: World) -> RegistrationWorld:
     return RegistrationWorld(world=world, repo=repo, revisions=revisions)
 
 
+@pytest.fixture(scope="module")
+def rworld() -> RegistrationWorld:
+    """One shared world for the read-only and refusal cases (the suite's ``ro_world`` pattern):
+    they only append audit records, which every test reads as a before/after diff, and assert
+    that a refused write stored nothing. Building a world costs about 2.4 s, so a fresh one per
+    case pushed the CI ``python tests (tests)`` shard past its 30-minute limit."""
+    return install(build_world())
+
+
 @pytest.fixture
-def rworld(world: World) -> RegistrationWorld:
+def fresh_rworld(world: World) -> RegistrationWorld:
+    """A private world for the cases that mutate it (clock, a seeded principal, a stored edge)."""
     return install(world)
 
 
@@ -332,7 +342,8 @@ def test_no_token_is_unauthorized(rworld: RegistrationWorld, route: Route) -> No
 
 
 @pytest.mark.parametrize("route", VARIANTS)
-def test_expired_assignment(rworld: RegistrationWorld, route: Route) -> None:
+def test_expired_assignment(fresh_rworld: RegistrationWorld, route: Route) -> None:
+    rworld = fresh_rworld  # advances the clock
     dep = rworld.world["contoso"]
     rworld.world.clock.advance(11)  # the viewer assignment lapsed
     response = assert_denied(dep, route, bearer_for(dep, EXPIRED_OID))
@@ -366,9 +377,10 @@ def test_steward_of_another_domain_cannot_assert(rworld: RegistrationWorld, rout
 
 @pytest.mark.parametrize("route", EDGE_VARIANTS)
 def test_steward_cannot_assert_from_a_readable_but_uncuratable_domain(
-    rworld: RegistrationWorld, route: Route
+    fresh_rworld: RegistrationWorld, route: Route
 ) -> None:
     """A steward of finance who only READS operations cannot curate the operations source."""
+    rworld = fresh_rworld  # seeds a principal
     dep = rworld.world["contoso"]
     seed_principal(
         dep,
@@ -479,10 +491,11 @@ def test_edge_assert_allowlist_is_enforced(
 
 @pytest.mark.parametrize("route", EDGE_VARIANTS)
 def test_edge_assert_control_is_served_and_idempotent(
-    rworld: RegistrationWorld, route: Route
+    fresh_rworld: RegistrationWorld, route: Route
 ) -> None:
     """The in-scope steward IS served (so the refusals above are real) and a repeat is the same
     edge."""
+    rworld = fresh_rworld  # stores an edge
     dep = rworld.world["contoso"]
     first = call(dep, route, dep.bearer(STEWARD_FIN))
     assert first.status_code in (200, 201), first.text
