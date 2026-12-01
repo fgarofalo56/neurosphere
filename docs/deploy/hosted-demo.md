@@ -107,7 +107,9 @@ Common rules for every command below:
 - Prefix `MSYS_NO_PATHCONV=1` on any command with a `/subscriptions/...` argument, or Git Bash
   rewrites it into a Windows path.
 - Redirect long runs to a log and read the exit code with `echo $?`. A pipe into `tail` hides it.
-- Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed).
+- Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed), 4 partial
+  (`teardown` only: the resource group was left because a platform-managed child is still live;
+  re-run `teardown` later, see section 7).
 - Pass `--operator <your-handle>` on every mutating command. It is a name or handle, not an email.
 - Agents cannot run `az deployment`. Deploys run only through this script, started by you.
 
@@ -579,7 +581,11 @@ refuses on it; it deletes the storage account and records the topic in the evide
 source that is not an owned storage account, or any other unregistered resource still refuses.
 The resource group is deleted only when no platform-managed child is still present (a group delete
 would remove it too); otherwise that step is `skipped`, and a later `teardown` run removes the group
-once the platform has removed the topic with its source. Separately, when a run drops register rows
+once the platform has removed the topic with its source. That run is `PARTIAL`, not `PASS`: the
+evidence `result` is `PARTIAL`, `details.teardown_incomplete` says why, and the process exits with
+code 4 (`EXIT_PARTIAL`), so a pipeline cannot read it as fully clean. Re-run the same `teardown`
+command once the platform has removed the topic; that run deletes the group and ends `PASS`, exit
+0. A full teardown stays `PASS` (0); a refusal stays 2. Separately, when a run drops register rows
 (the seed-access revoke), it now deletes the Cosmos copy of those rows too, tolerating a row already
 gone; a failed Cosmos delete is reported with the save problems, never hidden. Assumption: the platform removes the topic with its
 source storage account. Live proof of the topic teardown: OPEN (PRP-66).

@@ -481,7 +481,7 @@ def _teardown(env: Any) -> int:
 
 def test_no_delete_call_is_ever_issued_for_a_system_topic(env: Any) -> None:
     _deploy_with_topic(env, TopicAz())
-    assert _teardown(env) == 0
+    assert _teardown(env) == 4  # PARTIAL: the group stays while the topic lives
     for call in env.fake.calls:
         if any(w in call[:5] for w in ("delete", "remove")):
             assert not any("systemtopics" in arg.lower() for arg in call), call
@@ -493,11 +493,11 @@ def test_teardown_deletes_the_storage_account_and_reports_the_child_left_to_the_
     env: Any,
 ) -> None:
     _deploy_with_topic(env, TopicAz())
-    assert _teardown(env) == 0
+    assert _teardown(env) == 4
     storage_deletes = [c for c in _deletes(env.fake) if STORAGE_ID in c]
     assert len(storage_deletes) == 1
     evidence = env.evidence("teardown")
-    assert evidence["result"] == "PASS"
+    assert evidence["result"] == "PARTIAL"
     managed = [s for s in evidence["steps"] if s["step"] == "platform-managed"]
     assert len(managed) == 1
     assert "left to the platform" in managed[0]["detail"]
@@ -507,7 +507,7 @@ def test_teardown_deletes_the_storage_account_and_reports_the_child_left_to_the_
 
 def test_group_is_not_deleted_while_the_platform_child_is_still_present(env: Any) -> None:
     _deploy_with_topic(env, TopicAz())
-    assert _teardown(env) == 0
+    assert _teardown(env) == 4
     assert env.fake.index("group", "delete") == -1
     step = next(
         s for s in env.evidence("teardown")["steps"] if s["step"] == "remove:resource-group"
@@ -524,7 +524,7 @@ def test_group_is_deleted_once_the_platform_has_removed_the_child(env: Any) -> N
 
 def test_source_match_is_case_insensitive(env: Any) -> None:
     _deploy_with_topic(env, TopicAz(source=STORAGE_ID.upper()))
-    assert _teardown(env) == 0
+    assert _teardown(env) == 4
     assert len([c for c in _deletes(env.fake) if STORAGE_ID in c]) == 1
 
 

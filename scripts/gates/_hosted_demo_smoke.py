@@ -12,7 +12,7 @@ import json
 import re
 import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, Protocol
 from urllib.parse import urlsplit
@@ -272,13 +272,27 @@ SAFE_ERROR_WORDS: frozenset[str] = frozenset(
 _EDGE_PUNCT = "()[]{}'\"`<>,;:.!?"
 
 
-def _az_error_line(stderr: str) -> str:
+def _replace_known(text: str, known: Iterable[str]) -> str:
+    """Replace every known identifier (whole token, case-insensitive), longest first.
+
+    This runs before the allowlist pass, so a resource group or site whose name is itself an
+    allowlisted word (for example ``monitor``) is still removed.
+    """
+    for value in sorted({v for v in known if v}, key=len, reverse=True):
+        pattern = rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])"
+        text = re.sub(pattern, "<redacted>", text, flags=re.IGNORECASE)
+    return text
+
+
+def _az_error_line(stderr: str, known: Iterable[str] = ()) -> str:
     """First non-empty line of an az error, allowlist-scrubbed and length bounded.
 
-    URLs, resource ids and GUIDs go first; every remaining word that is not in
+    Identifiers the caller knows (``known``: resource group, site names, ...) are replaced
+    first; then URLs, resource ids and GUIDs; every remaining word that is not in
     ``SAFE_ERROR_WORDS`` is replaced, so no resource-group, site or tenant name survives.
     """
     first = next((ln.strip() for ln in stderr.splitlines() if ln.strip()), "no error text")
+    first = _replace_known(first, known)
     first = _URL_OR_ID.sub("<redacted>", first)
     first = _GUID.sub("<guid>", first)
     kept: list[str] = []
@@ -307,7 +321,9 @@ def _check_site(
     site: SiteTarget,
     out: SmokeResult,
     sleep: Callable[[float], None] = time.sleep,
+    known_names: Sequence[str] = (),
 ) -> None:
+    known = (site.name, site.resource_group, *known_names)
     state_name = f"site-running:{site.name}"
     health_name = f"site-health:{site.name}"
     shown = _json(
@@ -340,14 +356,16 @@ def _check_site(
     for attempt in range(METRIC_ATTEMPTS):
         if attempt:
             sleep(METRIC_BACKOFF_SECONDS[min(attempt - 1, len(METRIC_BACKOFF_SECONDS) - 1)])
-        passed, detail = _read_health(az_runner, resource_id)
+        passed, detail = _read_health(az_runner, resource_id, known)
         if passed:
             break
     suffix = f" (after {METRIC_ATTEMPTS} attempts)" if not passed and METRIC_ATTEMPTS > 1 else ""
     out._add(health_name, passed, detail + suffix)
 
 
-def _read_health(az_runner: AzRunner, resource_id: str) -> tuple[bool, str]:
+def _read_health(
+    az_runner: AzRunner, resource_id: str, known: Iterable[str] = ()
+) -> tuple[bool, str]:
     """One HealthCheckStatus read: (healthy, short reason). Never raises."""
     metrics_result = az_runner(
         [
@@ -369,7 +387,10 @@ def _read_health(az_runner: AzRunner, resource_id: str) -> tuple[bool, str]:
         ]
     )
     if metrics_result.rc != 0:
-        return False, f"az monitor metrics list failed: {_az_error_line(metrics_result.stderr)}"
+        return (
+            False,
+            f"az monitor metrics list failed: {_az_error_line(metrics_result.stderr, known)}",
+        )
     value = _latest_average(_json(metrics_result))
     if value is None:
         return False, "no HealthCheckStatus datapoints"
@@ -384,8 +405,12 @@ def run_smoke(
     az_runner: AzRunner,
     transport: httpx.BaseTransport | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    known_names: Sequence[str] = (),
 ) -> SmokeResult:
-    """Run every unauthenticated and control-plane check; never raises on a failed check."""
+    """Run every unauthenticated and control-plane check; never raises on a failed check.
+
+    ``known_names`` (resource group, deployment id, ...) are replaced in az error text before
+    the word allowlist runs; each site's own name and resource group are always included."""
     origin = _origin(frontend_url)
     api = _hostname(api_host)
     out = SmokeResult()
@@ -410,5 +435,5 @@ def run_smoke(
         _check_ingest_unauthenticated(client, origin, out)
         _check_api_refused(client, api, out)
     for site in sites:
-        _check_site(az_runner, site, out, sleep)
+        _check_site(az_runner, site, out, sleep, known_names)
     return out
