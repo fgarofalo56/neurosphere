@@ -4,8 +4,15 @@
  * request body NEVER carries a server-owned key: the server mints the id and derives scope.
  */
 import type { CatalogEntityView } from "./explorerTypes";
+import { ENVIRONMENTS, isSemver, listProblem, parseList } from "./registration/fields";
 
-export const FORM_TYPES = ["agent", "tool", "model_deployment", "mcp_server"] as const;
+export const FORM_TYPES = [
+  "agent",
+  "tool",
+  "model_deployment",
+  "mcp_server",
+  "agent_version",
+] as const;
 export type FormType = (typeof FORM_TYPES)[number];
 
 export function isFormType(value: string): value is FormType {
@@ -32,8 +39,8 @@ export const TOKEN_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 export const MCP_URL_PATTERN =
   /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:[0-9]{1,5})?(\/[A-Za-z0-9._~%!$&'()*+,;=:@-]+)*\/mcp$/;
 
-export type FieldKind = "text" | "textarea" | "select" | "switch";
-export type FieldCheck = "token" | "url" | "none";
+export type FieldKind = "text" | "textarea" | "select" | "switch" | "list";
+export type FieldCheck = "token" | "url" | "semver" | "tags" | "capabilities" | "none";
 
 export interface FieldDef {
   readonly key: string;
@@ -43,6 +50,8 @@ export interface FieldDef {
   readonly options?: readonly string[];
   readonly check?: FieldCheck;
   readonly initial: string;
+  /** Left out of the body while it holds its initial value and the stored entity lacks it. */
+  readonly optional?: boolean;
 }
 
 const CLASSIFICATIONS = ["unknown", "public", "internal", "confidential", "restricted"] as const;
@@ -68,6 +77,30 @@ const select = (key: string, options: readonly string[], initial: string): Field
   initial,
 });
 
+/** PRP-76 registration fields (PRP-70 contract: tags, capabilities, environment, semver). */
+const tagsField: FieldDef = {
+  key: "tags",
+  kind: "list",
+  required: false,
+  check: "tags",
+  initial: "",
+};
+const capabilitiesField: FieldDef = {
+  key: "capabilities",
+  kind: "list",
+  required: false,
+  check: "capabilities",
+  initial: "",
+};
+const environmentField: FieldDef = {
+  key: "environment",
+  kind: "select",
+  required: false,
+  options: ENVIRONMENTS,
+  initial: "unknown",
+  optional: true,
+};
+
 export const FIELD_DEFS: Readonly<Record<FormType, readonly FieldDef[]>> = {
   agent: [
     text("display_name", true),
@@ -80,6 +113,9 @@ export const FIELD_DEFS: Readonly<Record<FormType, readonly FieldDef[]>> = {
       "unknown",
     ),
     classification,
+    tagsField,
+    capabilitiesField,
+    environmentField,
   ],
   tool: [
     text("display_name", true),
@@ -91,6 +127,9 @@ export const FIELD_DEFS: Readonly<Record<FormType, readonly FieldDef[]>> = {
     ),
     select("side_effects", ["unknown", "read_only", "writes"], "unknown"),
     classification,
+    tagsField,
+    capabilitiesField,
+    environmentField,
   ],
   model_deployment: [
     text("provider", true, "token", 128),
@@ -98,6 +137,8 @@ export const FIELD_DEFS: Readonly<Record<FormType, readonly FieldDef[]>> = {
     text("deployment_name", true),
     text("model_version", false, "none", 128),
     classification,
+    tagsField,
+    environmentField,
   ],
   mcp_server: [
     text("display_name", true),
@@ -106,6 +147,18 @@ export const FIELD_DEFS: Readonly<Record<FormType, readonly FieldDef[]>> = {
     select("auth_kind", ["entra", "managed_identity", "none", "api_key"], "entra"),
     text("auth_audience", false, "none", 512),
     { key: "publishable", kind: "switch", required: true, initial: "false" },
+    classification,
+    tagsField,
+    environmentField,
+  ],
+  // Decision row 10: the semver-checked field lives on the AgentVersion form only; the free-text
+  // version_label is unchanged.
+  agent_version: [
+    text("agent_id", true, "none", 512),
+    text("version_label", true, "none", 128),
+    { key: "semver", kind: "text", required: false, check: "semver", maxLength: 128, initial: "" },
+    tagsField,
+    capabilitiesField,
     classification,
   ],
 };
@@ -132,7 +185,10 @@ export function initialValues(type: FormType, entity?: CatalogEntityView): FormV
     let current: string;
     if (def.key === "auth_kind") current = asText(auth?.kind);
     else if (def.key === "auth_audience") current = asText(auth?.audience);
-    else current = asText(doc[def.key]);
+    else if (def.kind === "list") {
+      const stored = doc[def.key];
+      current = Array.isArray(stored) ? stored.filter((v) => typeof v === "string").join(", ") : "";
+    } else current = asText(doc[def.key]);
     out[def.key] = current === "" ? def.initial : current;
   }
   return out;
@@ -148,6 +204,11 @@ export function validate(type: FormType, values: FormValues): Readonly<Record<st
       problems[def.key] = "token";
     } else if (value !== "" && def.check === "url" && !MCP_URL_PATTERN.test(value)) {
       problems[def.key] = "url";
+    } else if (value !== "" && def.check === "semver" && !isSemver(value)) {
+      problems[def.key] = "semver";
+    } else if (def.check === "tags" || def.check === "capabilities") {
+      const problem = listProblem(def.check, value);
+      if (problem !== undefined) problems[def.key] = problem;
     }
   }
   return problems;
@@ -181,6 +242,11 @@ export function buildBody(
     const raw = (values[def.key] ?? "").trim();
     if (def.kind === "switch")
       body[def.key] = values[def.key] === "true" && !publishBlocked(values);
+    else if (def.kind === "list") {
+      const items = parseList(raw);
+      if (items.length > 0) body[def.key] = items;
+      else if (editing && def.key in body) body[def.key] = [];
+    } else if (def.optional === true && raw === def.initial && !(def.key in body)) continue;
     else if (raw !== "") body[def.key] = raw;
     else if (editing && def.key in body) body[def.key] = null;
   }
