@@ -184,6 +184,8 @@ def deprecated_alias(router: APIRouter, *, alias_prefix: str, successor_prefix: 
             openapi_extra=route.openapi_extra,
             generate_unique_id_function=route.generate_unique_id_function,
             strict_content_type=route.strict_content_type,
+            max_body_size=route.max_body_size,
+            form_limits=route.form_limits,
         )
     return alias
 
