@@ -12,6 +12,18 @@
   identity restart).
 
 ### Changed
+- **Helm upgrade note:** the chart now requires `env.NS_ENV` (like `env.NS_CLOUD`); a release
+  whose values do not set it fails to render. Set `prod` for a hosted install, `local` only for a
+  dev cluster. Before this, an install without it ran as local and probed the emulators on
+  localhost (#452).
+- App Service sites build their app settings with unique names, so a key repeated in
+  `apiAppSettings` (or the workers and frontend equivalents) overrides the generated value
+  instead of appearing twice (#454). The Helm `probes.required` localhost check matches the
+  host exactly (`localhost`, `127.0.0.1`, `::1`).
+- A hosted teardown that leaves the resource group for the platform (the Defender system topic
+  is still live) now reports `PARTIAL` and exits 4; run teardown again later to finish (#453).
+  Hosted smoke and az error output also withhold the known resource group, site, subscription,
+  deployment and tenant names.
 - Outside `NS_ENV=local`, `/readyz` reports `probe_unconfigured` for an unset
   `NS_PROBE_*` setting instead of probing the emulator on localhost. Local behaviour is
   unchanged.
