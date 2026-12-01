@@ -58,21 +58,21 @@ param virtualNetworkSubnetId string = ''
 @description('Route all outbound traffic through the integration VNet. Applied only when virtualNetworkSubnetId is set; Linux apps need it to reach private endpoints.')
 param vnetRouteAllEnabled bool = false
 
-@description('Public network access for the API site. Enabled (default) leaves the property unset, matching earlier behaviour.')
+@description('Public network access for the API site. Enabled (default) is emitted explicitly, so a redeploy resets a manually disabled site.')
 @allowed([
   'Enabled'
   'Disabled'
 ])
 param apiPublicNetworkAccess string = 'Enabled'
 
-@description('Public network access for the workers site. Enabled (default) leaves the property unset.')
+@description('Public network access for the workers site. Enabled (default) is emitted explicitly.')
 @allowed([
   'Enabled'
   'Disabled'
 ])
 param workersPublicNetworkAccess string = 'Enabled'
 
-@description('Public network access for the frontend site. Enabled (default) leaves the property unset.')
+@description('Public network access for the frontend site. Enabled (default) is emitted explicitly.')
 @allowed([
   'Enabled'
   'Disabled'
@@ -132,6 +132,15 @@ param dataMode string = 'demo'
 @description('PRP-139: customer id (NS_AUTH_CUSTOMER_ID on the API and workers sites). Empty (default) leaves the key to commonAppSettings, which is where infra/demo/main.bicep sets it; do not set both.')
 param customerId string = ''
 
+@description('PRP-67: /readyz Cosmos dependency target (NS_PROBE_COSMOS_URL on the API site), the Cosmos account URL with port 443. Empty (default) leaves the key unset; outside NS_ENV=local an unset probe reports probe_unconfigured. Same meaning as probes.cosmosUrl in the Helm chart. Do not also set the key in apiAppSettings.')
+param probeCosmosUrl string = ''
+
+@description('PRP-67: /readyz Event Hubs dependency target (NS_PROBE_EVENTHUBS_HOSTPORT on the API site), host:port on AMQPS. Empty (default) leaves the key unset. Same meaning as probes.eventHubsHostPort in the Helm chart. Do not also set the key in apiAppSettings.')
+param probeEventHubsHostPort string = ''
+
+@description('PRP-67: /readyz Blob dependency target (NS_PROBE_BLOB_HOSTPORT on the API site), host:port. Empty (default) leaves the key unset. Same meaning as probes.blobHostPort in the Helm chart. Do not also set the key in apiAppSettings.')
+param probeBlobHostPort string = ''
+
 @description('Resource tags.')
 param tags object = {}
 
@@ -189,6 +198,11 @@ var workerDataPathSettings = concat(
   empty(workerApiBaseUrl) ? [] : [{ name: 'NS_API_BASE_URL', value: workerApiBaseUrl }],
   empty(recommendationsSource) ? [] : [{ name: 'NS_WORKER_REC_SOURCE', value: recommendationsSource }]
 )
+var probeSettings = concat(
+  empty(probeCosmosUrl) ? [] : [{ name: 'NS_PROBE_COSMOS_URL', value: probeCosmosUrl }],
+  empty(probeEventHubsHostPort) ? [] : [{ name: 'NS_PROBE_EVENTHUBS_HOSTPORT', value: probeEventHubsHostPort }],
+  empty(probeBlobHostPort) ? [] : [{ name: 'NS_PROBE_BLOB_HOSTPORT', value: probeBlobHostPort }]
+)
 var apiExtraSettings = [for item in items(apiAppSettings): { name: item.key, value: string(item.value) }]
 var workersExtraSettings = [for item in items(workersAppSettings): { name: item.key, value: string(item.value) }]
 var frontendExtraSettings = [for item in items(frontendAppSettings): { name: item.key, value: string(item.value) }]
@@ -219,7 +233,8 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
     keyVaultReferenceIdentity: useUserAssigned ? userAssignedIdentityId : null
     virtualNetworkSubnetId: useVnet ? virtualNetworkSubnetId : null
     vnetRouteAllEnabled: useVnet ? vnetRouteAllEnabled : null
-    publicNetworkAccess: apiPublicNetworkAccess == 'Enabled' ? null : apiPublicNetworkAccess
+    // Emitted explicitly (also 'Enabled'): a null would leave a manually Disabled site Disabled on redeploy.
+    publicNetworkAccess: apiPublicNetworkAccess
     siteConfig: {
       linuxFxVersion: 'DOCKER|${apiImage}'
       minTlsVersion: '1.2'
@@ -228,6 +243,8 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
       healthCheckPath: '/readyz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
+      // Precedence: the arrays are concatenated in this order, so a later entry follows an earlier one
+      // and the extra settings (apiAppSettings) come last. Last wins by design; never repeat a name.
       appSettings: concat(
         [
           { name: 'WEBSITES_PORT', value: '8000' }
@@ -240,6 +257,7 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
         searchSettings,
         ingestStoreSettings,
         dataModeSettings,
+        probeSettings,
         apiExtraSettings
       )
     }
@@ -258,7 +276,8 @@ resource workers 'Microsoft.Web/sites@2023-12-01' = {
     keyVaultReferenceIdentity: useUserAssigned ? userAssignedIdentityId : null
     virtualNetworkSubnetId: useVnet ? virtualNetworkSubnetId : null
     vnetRouteAllEnabled: useVnet ? vnetRouteAllEnabled : null
-    publicNetworkAccess: workersPublicNetworkAccess == 'Enabled' ? null : workersPublicNetworkAccess
+    // Explicit for the same reason as the API site.
+    publicNetworkAccess: workersPublicNetworkAccess
     siteConfig: {
       linuxFxVersion: 'DOCKER|${workersImage}'
       minTlsVersion: '1.2'
@@ -296,7 +315,8 @@ resource frontend 'Microsoft.Web/sites@2023-12-01' = if (deployFrontend) {
     keyVaultReferenceIdentity: useUserAssigned ? userAssignedIdentityId : null
     virtualNetworkSubnetId: useVnet ? virtualNetworkSubnetId : null
     vnetRouteAllEnabled: useVnet ? vnetRouteAllEnabled : null
-    publicNetworkAccess: frontendPublicNetworkAccess == 'Enabled' ? null : frontendPublicNetworkAccess
+    // Explicit for the same reason as the API site.
+    publicNetworkAccess: frontendPublicNetworkAccess
     siteConfig: {
       linuxFxVersion: 'DOCKER|${frontendImage}'
       minTlsVersion: '1.2'

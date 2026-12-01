@@ -15,3 +15,9 @@ networkPolicy:
       ports:
         - port: 443
           protocol: TCP
+probes:
+  # API /readyz dependency targets (PRP-67). Placeholder hosts on the reserved .invalid TLD.
+  cosmosUrl: https://cosmos.example.invalid:443/
+  eventHubsHostPort: eventhubs.example.invalid:5671
+  blobHostPort: blob.example.invalid:443
+  required: true
