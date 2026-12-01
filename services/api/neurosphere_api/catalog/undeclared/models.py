@@ -81,6 +81,14 @@ class CompletenessResponse(BaseModel):
 
     total: StrictInt = Field(description="Active agents in the caller's scope that were scanned.")
     metrics: CompletenessMetrics
+    ratio: float | None = Field(
+        default=None,
+        description=(
+            "Share of scanned active agents with owner, version label and capability tags "
+            "(same value as metrics.all_three.ratio); null when that metric is unavailable "
+            "or there are no agents."
+        ),
+    )
     truncated: StrictBool = Field(description="Any scan stopped at its bound: counts are partial.")
     scanned: StrictInt = Field(description="Active agents examined.")
     max_scan_pages: StrictInt = Field(description="Page bound of every scan in this request.")

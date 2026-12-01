@@ -173,12 +173,10 @@ test("the viewer persona gets the forbidden state with its reason code", async (
   await expect(page.getByTestId("match-candidate")).toHaveCount(0);
 });
 
-test("the completeness tile says not available when the API has no completeness", async ({
-  page,
-}) => {
+test("the completeness tile shows the catalog completeness percentage", async ({ page }) => {
   await actAs(page, "Matcherg");
   await page.goto(PAGE_URL);
-  await expect(page.getByTestId("match-completeness")).toContainText("Not available");
+  await expect(page.getByTestId("match-completeness")).toContainText("50%");
   await expect(page.getByTestId("match-outcome-note")).toContainText("not a target");
 });
 

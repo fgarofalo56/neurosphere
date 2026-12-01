@@ -64,6 +64,7 @@ def test_counts_and_ratios_for_a_mixed_set_exclude_drafts() -> None:
     assert (metrics["capability_tags"]["count"], metrics["capability_tags"]["ratio"]) == (2, 0.4)
     assert (metrics["all_three"]["count"], metrics["all_three"]["ratio"]) == (1, 0.2)
     assert all(m["status"] == "available" for m in metrics.values())
+    assert body["ratio"] == metrics["all_three"]["ratio"] == 0.2
 
 
 def test_version_metric_uses_agent_version_semver_and_says_so() -> None:
@@ -89,6 +90,7 @@ def test_null_ratios_when_there_are_no_agents() -> None:
     api.seed(draft_doc("only-draft"))
     body = _get(api, STEWARD_FINANCE).json()
     assert body["total"] == 0
+    assert body["ratio"] is None
     for metric in body["metrics"].values():
         assert metric["status"] == "available"
         assert metric["count"] == 0
@@ -127,6 +129,7 @@ def test_missing_capabilities_field_is_unavailable(monkeypatch: pytest.MonkeyPat
     assert tags["ratio"] is None
     assert metrics["all_three"]["status"] == "unavailable"
     assert metrics["owner"]["status"] == "available"
+    assert _get(api, STEWARD_FINANCE).json()["ratio"] is None
 
 
 def test_missing_semver_field_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:

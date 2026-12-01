@@ -30,7 +30,7 @@ export type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  * Lanes edit their own module, never this list.
  */
 export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
-  // First: owns `/recommendations/domains/{d}/match*` and `/catalog/completeness` (404 until PRP-76).
+  // First: owns `/recommendations/domains/{d}/match*`.
   agentMatch,
   curation,
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.

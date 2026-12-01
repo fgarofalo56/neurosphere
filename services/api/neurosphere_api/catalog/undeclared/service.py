@@ -266,6 +266,7 @@ class UndeclaredService:
             metrics=CompletenessMetrics(
                 owner=owner, version_label=version, capability_tags=tags, all_three=everything
             ),
+            ratio=everything.ratio,
             truncated=truncated,
             scanned=total,
             max_scan_pages=MAX_SCAN_PAGES,
