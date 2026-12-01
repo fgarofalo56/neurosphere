@@ -53,5 +53,6 @@ Probe configuration (plain TCP/HTTP checks, no secrets; emulator defaults shown)
 | `NS_PROBE_BLOB_HOSTPORT` | `localhost:10000` | Blob (Azurite) TCP connect |
 | `NS_PROBE_TIMEOUT_SECONDS` | `2.0` | Per-probe timeout; probes run concurrently |
 
-The localhost defaults apply only with `NS_ENV=local` (unset counts as local). In any other
-environment an unset probe target reports `probe_unconfigured` and the API stays not ready.
+The localhost defaults apply only with `NS_ENV=local` (unset counts as local; set but blank does
+not, so it fails closed). In any other environment an unset probe target reports
+`probe_unconfigured` and the API stays not ready.
