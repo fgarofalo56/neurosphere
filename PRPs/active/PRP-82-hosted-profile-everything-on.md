@@ -235,21 +235,37 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-a888a8dc22c409460 -> 38bf4859 | 2026-12-01: 197 passed on branch; review APPROVED (guards reached via module params; bicep snapshot tests); bicepparam spacing nit fixed 2fbad3fc |
-| 1b | review | worktree-agent-a7cdb09a92e9d5b32 @ 7cb2e0ad | verified 2026-12-01: 30 CLI tests; orchestrator probe: main() exits 2 for everything-on+demo, synthco, azure search w/o service, host as service name, with a fake az runner never called; review APPROVED; merged a953b036 (after fix-forward 90e27dfd for the 2/4b fixture clash); 838 passed across importer suites |
+| 1b | merged | worktree-agent-a7cdb09a92e9d5b32 -> a953b036 | verified 2026-12-01: 30 CLI tests; orchestrator probe: main() exits 2 for everything-on+demo, synthco, azure search w/o service, host as service name, with a fake az runner never called; review APPROVED; merged a953b036 (after fix-forward 90e27dfd for the 2/4b fixture clash); 838 passed across importer suites |
 | 1c | merged | worktree-agent-ae015e69860c1c660 -> af922f4e | 2026-12-01: 37 passed, actionlint clean; review APPROVED; hosted_profile + delivery_pipeline 163 passed after merge |
 | 2 | merged | worktree-agent-adc5f763e226cccb8 -> 453b253a | 2026-12-01: 7 passed, no skips (bicep snapshot ran); review APPROVED |
 | 3 | merged | worktree-agent-a4a5ab9f29d5d05de -> b1d5bab6 | 2026-12-01: review blockers (domain loop dropped failures; rows-never-rendered passed) fixed in rework dafeae91, confirmed in judge/mergeDomainResults/enforceReason; 50 hosted_profile passed, --list 72, lint + typecheck clean after merge |
 | 4 | merged | worktree-agent-a00c422548b5d9c81 -> d25c5b3b | 2026-12-01: review blocker (bare hosts) fixed in rework a9dbfc8a, confirmed on the reviewer's failing inputs; 33 validator tests, hosted_profile + gates 482 passed after merge |
 | 4b | merged | worktree-agent-a8a05d1a15f52ab4a -> ed194b15 | 2026-12-01: 42 validator tests, typecheck + lint exit 0, docker path checked; review APPROVED; after merge hosted_profile + gates + docs 661 passed, --list 72; after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
-| 5 | in-progress | implementer worktree | dispatched 2026-12-01 |
-| 6 | todo | | |
+| 5 | merged | worktree-agent-a11eea14bf8e36c6d -> 5f8f1b07 | 2026-12-01: 14 runbook tests; review blocker (reserved Mermaid node id `end`) fixed in the merge with the image-tag note and the mkdocs nav line; hosted_profile + docs 279 passed, strict mkdocs build exit 0 |
+| 6 | merged | prp-82-hosted-everything-on (orchestrator) | 2026-12-01: changelog fragment, completion note, follow-ups #459 #460 #461 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Scope note: "everything on" here excludes the governance-core features that did not exist at this PRP's wave (capture, policy, notifications, approval); PRP-109 turns them on in hosted.
+- Date and PR: 2026-12-01, PR #458 (integration branch `prp-82-hosted-everything-on`).
+- Scope note: "everything on" here does not include the governance-core features, because they did not exist at this PRP's wave: capture, policy, notifications and approval. PRP-109 turns them on in hosted.
 - Deviations:
-- Descoped items:
-- OPEN gates:
+  - Approved 2026-12-01: the profile guards are Bicep `fail()` calls. They fire at what-if, which is the pipeline plan step, and at deploy. They cannot fire at `az bicep build`. A fourth guard refuses `copilotMode = disabled` under `everything-on`.
+  - Scope delta 1b/1c was owner-approved. `hosted_demo.py` gained `--hosted-profile`, `--search-provider` and `--search-service`, with matching static refusals. `deploy-hosted.yml` passes `NS_HOSTED_PROFILE`, `NS_HOSTED_SEARCH_PROVIDER` and `NS_HOSTED_SEARCH_SERVICE`, but only when they are set.
+  - Item 4b was added under Clarification 7, because `/config.json` carries no build id. The served-build check compares the served entry-asset hash with the hash in the deployed frontend image (`image-build` subcommand, `image-build.json`) and does not compare a tag. The evidence layout gains `image-build.json`.
+  - MCP is set to the API site host. The web host does not proxy `/mcp`.
+  - Test file names: `test_hosted_profile_runbook.py` instead of `test_runbook_commands.py`, which avoids a basename clash.
+- Descoped items: none.
+- OPEN gates: nothing below was run by this PRP. Each one needs `NS_LIVE_APPROVED=1`, operator approval and the P2S VPN, and the commands are in `docs/deploy/hosted-everything-on.md`.
+  1. Deploy with `everything-on` on real-tenant through `deploy-hosted.yml`: plan, then hash review, then apply in the `hosted-demo` environment.
+  2. `grant-model-access` for an approved Foundry deployment.
+  3. `hosted_real_tenant.py verify`, giving `sources.json`.
+  4. The signed-in nav walk (Entra MFA).
+  5. One live copilot turn; the first live turn is also tracked by PRP-64.
+  6. Azure AI Search against the real index.
+  7. The served-build check against the deployed tag (`image-build` from the published frontend image).
+  8. `hosted_profile_evidence.py validate` on a real evidence directory.
 - Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  - Repository variables: `NS_HOSTED_PROFILE=everything-on`, `NS_HOSTED_DATA_MODE=real-tenant`, `NS_HOSTED_CUSTOMER_ID=<org slug>`, `NS_HOSTED_COPILOT_MODE=approved_endpoint`, `NS_HOSTED_COPILOT_DEPLOYMENT`, `NS_HOSTED_SEARCH_PROVIDER`, `NS_HOSTED_SEARCH_SERVICE`.
+  - Secret: `NS_COPILOT_ENDPOINT`.
+  - Local: `NS_LIVE_APPROVED=1`, `NS_HOSTED_URL`, `NS_HOSTED_IMAGE_TAG`, `NS_HOSTED_EVIDENCE_DIR`.
+- Follow-up issue numbers: #459 (nav walk tightening), #460 (evidence validator hardening), #461 (App Service guards, MCP audience parameter, public `/mcp` decision, hard-coded image owner).
+- Product check (can an operator use it without editing files): an operator sets seven repository variables and one secret, then runs the documented commands, and no file needs editing. Whether the owner can open the deployed app and click every navigation entry with data is still NOT known. That answer comes from the first operator run of the signed-in walk (OPEN gate 4). The walk fails on empty, erroring or stale pages, so the first run will name each page that needs work.
