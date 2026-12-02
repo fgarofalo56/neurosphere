@@ -14,6 +14,12 @@ export interface Allowed {
   readonly owner: string;
   /** The page may show a "not configured" or "not available in this deployment" message. */
   readonly not_configured?: boolean;
+  /**
+   * The page may show no row and no empty marker at all (a rows test id that never renders).
+   * Honoured only when none of the entry's sources is `connected` or `failing`; recorded in
+   * `allowed_reason`.
+   */
+  readonly no_rows_reason?: string;
 }
 
 /** An API answer (4xx/5xx) the page may cause. */

@@ -96,6 +96,60 @@ def test_detail_routes_name_a_list_route_in_the_manifest() -> None:
     assert bad == [], f"via.list is not a manifest route: {bad}"
 
 
+def _rows_without_a_way_to_pass(entry: dict[str, Any]) -> bool:
+    """True when a rows entry could never record a reason for showing no row and no marker.
+
+    The walk fails a page with a rows test id, zero rows and no empty marker unless the entry
+    carries ``allowed.no_rows_reason`` (honoured only while no source is connected or failing).
+    An entry with ``rows`` and ``allowed`` that has neither that reason nor any source is
+    a page that can only ever pass by rendering rows or an empty marker, which is the intent;
+    but it must say so explicitly instead of leaving the fallback implicit.
+    """
+    if not entry.get("rows") or not entry.get("allowed"):
+        return False
+    has_reason = bool(str(entry["allowed"].get("no_rows_reason", "")).strip())
+    return not has_reason and not entry.get("sources")
+
+
+def test_rows_entries_state_a_no_rows_reason_or_name_their_sources() -> None:
+    bad = sorted(
+        route for route, entry in _expectations().items() if _rows_without_a_way_to_pass(entry)
+    )
+    assert bad == [], f"rows entries with neither allowed.no_rows_reason nor sources: {bad}"
+
+
+def test_no_rows_reason_is_never_set_without_rows_and_is_not_blank() -> None:
+    bad = sorted(
+        route
+        for route, entry in _expectations().items()
+        if "no_rows_reason" in entry.get("allowed", {})
+        and (not entry.get("rows") or not str(entry["allowed"]["no_rows_reason"]).strip())
+    )
+    assert bad == [], f"no_rows_reason without rows, or blank: {bad}"
+
+
+@pytest.mark.parametrize(
+    ("entry", "flagged"),
+    [
+        ({"rows": "x", "allowed": {"reason": "r", "owner": "PRP-1"}}, True),
+        ({"rows": "x", "allowed": {"reason": "r", "owner": "PRP-1", "no_rows_reason": " "}}, True),
+        (
+            {"rows": "x", "allowed": {"reason": "r", "owner": "PRP-1", "no_rows_reason": "why"}},
+            False,
+        ),
+        (
+            {"rows": "x", "sources": ["foundry"], "allowed": {"reason": "r", "owner": "PRP-1"}},
+            False,
+        ),
+        ({"allowed": {"reason": "r", "owner": "PRP-1"}}, False),
+    ],
+)
+def test_the_checker_flags_a_rows_entry_with_neither_reason_nor_sources(
+    entry: dict[str, Any], flagged: bool
+) -> None:
+    assert _rows_without_a_way_to_pass(entry) is flagged
+
+
 @pytest.mark.parametrize(
     "entry",
     [

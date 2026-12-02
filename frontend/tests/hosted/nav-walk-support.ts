@@ -62,9 +62,34 @@ export function redactPath(path: string): string {
     .join("/");
 }
 
-/** Collects every `/api/` answer the page sees; `take()` returns and clears them. */
-export function collectAnswers(page: Page): { take: () => ApiAnswer[] } {
+export interface FailedRequest {
+  readonly method: string;
+  readonly path: string;
+  /** The network error class only (for example `net::ERR_CONNECTION_RESET`). */
+  readonly error: string;
+}
+
+/**
+ * Collects every `/api/` answer and failed request the page sees; `take()` returns and clears the
+ * answers, `takeFailed()` the failed requests, `reset()` drops both (call it before a navigation
+ * so an in-flight answer of the previous page is not attributed to the next one).
+ */
+export function collectAnswers(page: Page): {
+  take: () => ApiAnswer[];
+  takeFailed: () => FailedRequest[];
+  reset: () => void;
+} {
   let seen: ApiAnswer[] = [];
+  let failed: FailedRequest[] = [];
+  page.on("requestfailed", (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/")) return;
+    failed.push({
+      method: request.method(),
+      path: url.pathname,
+      error: request.failure()?.errorText ?? "unknown",
+    });
+  });
   page.on("response", (response: Response) => {
     const url = new URL(response.url());
     if (!url.pathname.startsWith("/api/")) return;
@@ -79,6 +104,15 @@ export function collectAnswers(page: Page): { take: () => ApiAnswer[] } {
       const out = seen;
       seen = [];
       return out;
+    },
+    takeFailed: () => {
+      const out = failed;
+      failed = [];
+      return out;
+    },
+    reset: () => {
+      seen = [];
+      failed = [];
     },
   };
 }
@@ -212,10 +246,16 @@ export function judge(
   probe: PageProbe,
   answers: readonly ApiAnswer[],
   states: SourceStates | undefined,
+  failedRequests: readonly FailedRequest[] = [],
 ): WalkResult {
   const failures: string[] = [];
   const reasons: string[] = [];
   const allowed = expectation.allowed;
+
+  // A request the browser aborted itself (navigation or unmount) is noise; anything else is not.
+  for (const failed of failedRequests.filter((f) => !f.error.includes("ERR_ABORTED"))) {
+    failures.push(`API ${failed.method} ${redactPath(failed.path)} failed (${failed.error})`);
+  }
 
   if (!probe.hasHeading) failures.push("no page heading rendered");
   if (probe.errorBoundary) failures.push("error boundary or error state shown");
@@ -233,7 +273,9 @@ export function judge(
       (e) => e.status === answer.status && answer.path.startsWith(e.path_prefix),
     );
     if (match === undefined) {
-      failures.push(`API ${answer.method} ${redactPath(answer.path)} answered ${String(answer.status)}`);
+      failures.push(
+        `API ${answer.method} ${redactPath(answer.path)} answered ${String(answer.status)}`,
+      );
     } else {
       reasons.push(`API ${String(answer.status)} allowed (${match.owner}): ${match.reason}`);
     }
@@ -268,17 +310,80 @@ export function judge(
     } else {
       reasons.push(`empty allowed (${allowed.owner}): ${allowed.reason}`);
     }
-  } else if (expectation.rows !== undefined && probe.rows === 0 && allowed === undefined) {
-    failures.push(`no ${expectation.rows} rows and no empty state`);
+  } else if (expectation.rows !== undefined && probe.rows === 0) {
+    // Rows expected, none seen and no empty marker: a wrong test id, or a blank or loading page.
+    const noRows = allowed?.no_rows_reason?.trim() ?? "";
+    if (allowed === undefined || noRows === "") {
+      failures.push(`no ${expectation.rows} rows, no empty state and no no_rows_reason recorded`);
+    } else {
+      const bad = sources.filter((s) => states?.[s] === "connected" || states?.[s] === "failing");
+      if (sources.length > 0 && states === undefined) {
+        failures.push(`no ${expectation.rows} rows and the source status could not be read`);
+      } else if (bad.length > 0) {
+        failures.push(
+          `no ${expectation.rows} rows and no empty state on a page whose source is ${bad.map((s) => `${s}=${String(states?.[s])}`).join(", ")}`,
+        );
+      } else {
+        reasons.push(`no rows, no empty marker (${allowed.owner}): ${noRows}`);
+      }
+    }
+  } else if (expectation.rows === undefined && probe.rows === 0 && allowed !== undefined) {
+    reasons.push(`no data rows expected (${allowed.owner}): ${allowed.reason}`);
   }
 
-  return {
+  return enforceReason({
     route,
     status: failures.length === 0 ? "pass" : "fail",
     rows_seen: probe.rows,
     allowed_reason: reasons.length === 0 ? null : reasons.join("; "),
     ...(failures.length === 0 ? {} : { failures }),
-  };
+  });
+}
+
+/** A pass with no row seen must carry a recorded reason; anything else is turned into a failure. */
+export function enforceReason(result: WalkResult): WalkResult {
+  if (result.status === "pass" && result.rows_seen === 0 && result.allowed_reason === null) {
+    return {
+      ...result,
+      status: "fail",
+      failures: ["pass with no rows seen and no allowed reason recorded"],
+    };
+  }
+  return result;
+}
+
+/**
+ * Folds the per-domain results of one route into one: any failing domain fails the route, and each
+ * failure keeps its domain position (never the id). Pure.
+ */
+export function mergeDomainResults(route: string, perDomain: readonly WalkResult[]): WalkResult {
+  if (perDomain.length === 0) {
+    return {
+      route,
+      status: "fail",
+      rows_seen: 0,
+      allowed_reason: null,
+      failures: ["page was not opened"],
+    };
+  }
+  const failures = perDomain.flatMap((r, index) =>
+    (r.failures ?? []).map((f) => `domain[${String(index)}]: ${f}`),
+  );
+  const rowsSeen = Math.max(...perDomain.map((r) => r.rows_seen));
+  const best = [...perDomain]
+    .reverse()
+    .find((r) => r.status === "pass" && r.rows_seen === rowsSeen);
+  const reason =
+    best?.allowed_reason ??
+    perDomain.find((r) => r.allowed_reason !== null)?.allowed_reason ??
+    null;
+  return enforceReason({
+    route,
+    status: failures.length === 0 ? "pass" : "fail",
+    rows_seen: rowsSeen,
+    allowed_reason: reason,
+    ...(failures.length === 0 ? {} : { failures }),
+  });
 }
 
 /** `?domain_id=` for the app's domain scope. */
@@ -374,8 +479,7 @@ export async function readBuild(page: Page): Promise<BuildRecord> {
     entry_asset: asset?.[1] ?? null,
     entry_hash: asset?.[2] ?? null,
     config_keys: keys,
-    config_build:
-      typeof buildValue === "string" && SAFE_VALUE.test(buildValue) ? buildValue : null,
+    config_build: typeof buildValue === "string" && SAFE_VALUE.test(buildValue) ? buildValue : null,
     image_tag: tag !== undefined && SAFE_VALUE.test(tag) ? tag : null,
   };
 }
@@ -420,7 +524,12 @@ export async function askCopilot(page: Page, domain: string): Promise<CopilotRec
   const length = (await answer.count()) === 0 ? 0 : (await answer.innerText()).length;
   const citations = await page.getByTestId("citations").first().locator("li").count();
   if (length > 0) {
-    return { outcome: "answered", reason: status, answer_length: length, citation_count: citations };
+    return {
+      outcome: "answered",
+      reason: status,
+      answer_length: length,
+      citation_count: citations,
+    };
   }
   const typed = (await page.getByTestId("turn-error").count()) > 0 ? "error" : "no_answer";
   return { outcome: typed, reason: status, answer_length: 0, citation_count: citations };

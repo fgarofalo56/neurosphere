@@ -5,8 +5,10 @@ import { NAV_EXPECTATIONS, type NavExpectation } from "./nav-expectations";
 import {
   askCopilot,
   collectAnswers,
+  enforceReason,
   followVia,
   judge,
+  mergeDomainResults,
   navLinkPaths,
   probePage,
   readBuild,
@@ -86,14 +88,18 @@ async function walkRoute(page: Page, route: string): Promise<WalkResult> {
     };
   }
   const effective = withListAnswers(expectation);
-  let result: WalkResult | undefined;
+  // Every domain's result is kept: a failure on one domain fails the route even when another
+  // domain renders an allowed empty state.
+  const perDomain: WalkResult[] = [];
   for (const domain of domains.slice(0, 4)) {
-    answers.take();
+    // Drop the previous page's in-flight answers before navigating.
+    await page.goto("about:blank");
+    answers.reset();
     if (expectation.via !== undefined) {
       const { list, link, then } = expectation.via;
       const followed = await followVia(page, list, link, then, domain);
       if (!followed) {
-        result =
+        perDomain.push(
           expectation.allowed === undefined
             ? {
                 route,
@@ -107,32 +113,27 @@ async function walkRoute(page: Page, route: string): Promise<WalkResult> {
                 status: "pass",
                 rows_seen: 0,
                 allowed_reason: `no link to follow from ${list} (${expectation.allowed.owner}): ${expectation.allowed.reason}`,
-              };
+              },
+        );
         continue;
       }
     } else {
       await page.goto(withDomain(route, domain));
     }
     const probe = await probePage(page, effective);
-    result = judge(route, effective, probe, answers.take(), states);
-    if (result.rows_seen > 0 || expectation.rows === undefined) break;
+    const result = judge(route, effective, probe, answers.take(), states, answers.takeFailed());
+    perDomain.push(result);
+    if ((result.status === "pass" && result.rows_seen > 0) || expectation.rows === undefined) break;
   }
-  return (
-    result ?? {
-      route,
-      status: "fail",
-      rows_seen: 0,
-      allowed_reason: null,
-      failures: ["page was not opened"],
-    }
-  );
+  return mergeDomainResults(route, perDomain);
 }
 
 test.describe("hosted navigation walk", () => {
   test.afterAll(() => {
     // A route whose test died before recording (timeout, crash) is a failure, never a gap.
-    const all = manifest.routes.map(
-      (route): WalkResult =>
+    // A pass with no rows seen and no recorded reason is turned into a failure here as well.
+    const all = manifest.routes.map((route): WalkResult =>
+      enforceReason(
         results.get(route) ?? {
           route,
           status: "fail",
@@ -140,6 +141,7 @@ test.describe("hosted navigation walk", () => {
           allowed_reason: null,
           failures: ["walk did not finish this route"],
         },
+      ),
     );
     writeJson("nav-walk.json", all);
   });
@@ -170,7 +172,10 @@ test.describe("hosted navigation walk", () => {
   test("build identifier", async ({ page }) => {
     const build = await readBuild(page);
     writeJson("build.json", build);
-    expect(build.entry_hash, "the entry asset hash was not found in the served index").not.toBeNull();
+    expect(
+      build.entry_hash,
+      "the entry asset hash was not found in the served index",
+    ).not.toBeNull();
   });
 
   test("copilot answers one catalog question or says why not", async ({ page }) => {
