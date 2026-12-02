@@ -235,12 +235,12 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-a888a8dc22c409460 -> 38bf4859 | 2026-12-01: 197 passed on branch; review APPROVED (guards reached via module params; bicep snapshot tests); bicepparam spacing nit fixed 2fbad3fc |
-| 1b | in-progress | implementer worktree | dispatched 2026-12-01: hosted_demo.py flags + GENERATED_PARAMS + static refusals |
-| 1c | todo | | serial after 1b: deploy-hosted.yml repo vars |
-| 2 | review | worktree-agent-adc5f763e226cccb8 @ 8f196bce | verified 2026-12-01: 7 passed, no skips (bicep snapshot ran); in review |
+| 1b | review | worktree-agent-a7cdb09a92e9d5b32 @ 7cb2e0ad | verified 2026-12-01: 30 CLI tests; orchestrator probe: main() exits 2 for everything-on+demo, synthco, azure search w/o service, host as service name, with a fake az runner never called; in review |
+| 1c | in-progress | implementer worktree (on top of 1b) | dispatched 2026-12-01: deploy-hosted.yml repo vars |
+| 2 | merged | worktree-agent-adc5f763e226cccb8 -> 453b253a | 2026-12-01: 7 passed, no skips (bicep snapshot ran); review APPROVED |
 | 3 | merged | worktree-agent-a4a5ab9f29d5d05de -> b1d5bab6 | 2026-12-01: review blockers (domain loop dropped failures; rows-never-rendered passed) fixed in rework dafeae91, confirmed in judge/mergeDomainResults/enforceReason; 50 hosted_profile passed, --list 72, lint + typecheck clean after merge |
 | 4 | merged | worktree-agent-a00c422548b5d9c81 -> d25c5b3b | 2026-12-01: review blocker (bare hosts) fixed in rework a9dbfc8a, confirmed on the reviewer's failing inputs; 33 validator tests, hosted_profile + gates 482 passed after merge |
-| 4b | review | worktree-agent-a8a05d1a15f52ab4a @ eefdfa3e | verified 2026-12-01: 42 validator tests, typecheck + lint exit 0, docker path checked against frontend/Dockerfile; in review; after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
+| 4b | merged | worktree-agent-a8a05d1a15f52ab4a -> ed194b15 | 2026-12-01: 42 validator tests, typecheck + lint exit 0, docker path checked; review APPROVED; after merge hosted_profile + gates + docs 661 passed, --list 72; after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
 | 5 | todo | | |
 | 6 | todo | | |
 
