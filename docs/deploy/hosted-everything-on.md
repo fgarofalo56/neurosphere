@@ -322,8 +322,8 @@ capability row the copilot builder fails and blocks `/readyz`; see the
 [copilot runbook](../runbooks/copilot.md) for the variables and reason codes. A live turn is OPEN
 (PRP-64 also tracks it).
 
-MCP. The profile sets `NS_MCP_RESOURCE_SERVER_URL` to the API site host plus `/mcp` and sets
-`NS_MCP_AUDIENCES` to that same URL. That template default is the resource URL. A real Entra token
+MCP. The profile sets `NS_MCP_RESOURCE_SERVER_URL` to the API site host plus `/mcp` and leaves
+`NS_MCP_AUDIENCES` unset, so the server accepts that same URL as the audience. A real Entra token
 carries the application ID URI as its audience, so an MCP client signing in through Entra needs that
 value accepted instead: the template has no parameter for it today, so this is an OPEN follow-up and
 not a step in this runbook. `/mcp` is only reachable on the private API host, never through the web

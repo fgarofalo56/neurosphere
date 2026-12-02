@@ -302,7 +302,9 @@ var profileApiSettings = everythingOn
       NS_SCAN_ENABLED: profileChecks == 'everything-on' ? 'true' : 'false'
       NS_LIFECYCLE_MODE: 'dry_run'
       NS_MCP_RESOURCE_SERVER_URL: apiMcpUrl
-      NS_MCP_AUDIENCES: string([apiMcpUrl])
+      // NS_MCP_AUDIENCES is deliberately unset: the server defaults it to the resource URL, and a
+      // JSON-list value starting with '[' is re-evaluated as an ARM expression inside the nested
+      // app service module (InvalidTemplate at deploy, 2026-12-02).
     }
   : {}
 var profileWorkerSettings = everythingOn ? { NS_LIFECYCLE_MODE: 'dry_run' } : {}

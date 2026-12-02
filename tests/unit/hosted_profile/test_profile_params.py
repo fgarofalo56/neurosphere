@@ -140,7 +140,6 @@ def test_everything_on_settings_are_in_the_template(demo: dict[str, Any]) -> Non
         "NS_SCAN_ENABLED",
         "NS_LIFECYCLE_MODE",
         "NS_MCP_RESOURCE_SERVER_URL",
-        "NS_MCP_AUDIENCES",
     }
     assert "'NS_LIFECYCLE_MODE', 'dry_run'" in api
     assert "variables('apiMcpUrl')" in api
@@ -231,8 +230,8 @@ def test_everything_on_renders_the_profile_settings(scratch_dir: Path) -> None:
     mcp_url = api["NS_MCP_RESOURCE_SERVER_URL"]
     assert mcp_url == "https://nsdemo-api.sites.example/mcp"  # the API host, never the web host
     assert "-web" not in mcp_url
-    assert json.loads(api["NS_MCP_AUDIENCES"]) == [mcp_url]
-    assert api["NS_MCP_AUDIENCES"] != json.dumps(["client-x"])  # never the REST audience
+    # Unset on purpose: the server defaults the MCP audience to the resource URL (never REST's).
+    assert "NS_MCP_AUDIENCES" not in api
     assert api["NS_AUTH_AUDIENCES"] == "client-x"
     assert api["NS_INGEST_PRODUCER_STORE"] == "true"
     assert api["NS_SCAN_ENABLED"] == "true"
@@ -254,6 +253,35 @@ def test_everything_on_renders_the_profile_settings(scratch_dir: Path) -> None:
     assert "NS_WRITE_TARGETS_FROM_STORE" not in workers
     for value in (*api.values(), *workers.values()):
         assert not SECRET_VALUE.search(value)
+
+
+@requires_snapshot
+@pytest.mark.parametrize(
+    ("label", "overrides"),
+    [("baseline", {}), ("everything_on", EVERYTHING_ON)],
+)
+def test_no_app_setting_value_starts_with_a_bracket(
+    scratch_dir: Path, label: str, overrides: dict[str, Any]
+) -> None:
+    """A runtime string starting with '[' is re-read as an ARM expression in the nested app-service
+    module and fails the deployment (InvalidTemplate, 2026-12-02: NS_MCP_AUDIENCES as a JSON list).
+    ``bicep snapshot`` does not model that re-evaluation, so the rendered values are checked here.
+    Expressions the snapshot cannot resolve (``reference()``, ``environment()``) stay as
+    ``[fn(...)]`` text and are fine; a resolved value that is a JSON array literal is the trap."""
+    resources = snapshot(scratch_dir, DEMO_MAIN, {**DEMO_BASE, **overrides}, f"bracket_{label}")
+    for site in ("api", "workers", "web"):
+        settings = site_settings(resources, site)
+        bad = sorted(name for name, value in settings.items() if _is_json_array(value))
+        assert not bad, f"{site}: {bad}"
+
+
+def _is_json_array(value: str) -> bool:
+    if not value.lstrip().startswith("["):
+        return False
+    try:
+        return isinstance(json.loads(value), list)
+    except ValueError:
+        return False
 
 
 @requires_snapshot

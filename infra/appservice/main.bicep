@@ -139,7 +139,7 @@ param customerId string = ''
 ])
 param hostedProfile string = 'baseline'
 
-@description('PRP-82: MCP resource URL (NS_MCP_RESOURCE_SERVER_URL on the API site), https://<api site host>/mcp. The web host does not proxy /mcp, so use the API site host. Used only when hostedProfile is everything-on; empty (default) leaves MCP off. NS_MCP_AUDIENCES is set to this one URL (it must never equal the REST audience).')
+@description('PRP-82: MCP resource URL (NS_MCP_RESOURCE_SERVER_URL on the API site), https://<api site host>/mcp. The web host does not proxy /mcp, so use the API site host. Used only when hostedProfile is everything-on; empty (default) leaves MCP off. NS_MCP_AUDIENCES is left unset; the server then accepts this URL as the audience.')
 param mcpResourceServerUrl string = ''
 
 @description('PRP-67: /readyz Cosmos dependency target (NS_PROBE_COSMOS_URL on the API site), the Cosmos account URL with port 443. Empty (default) leaves the key unset; outside NS_ENV=local an unset probe reports probe_unconfigured. Same meaning as probes.cosmosUrl in the Helm chart. Do not also set the key in apiAppSettings.')
@@ -232,7 +232,6 @@ var profileApiSettings = everythingOn
         ? []
         : [
             { name: 'NS_MCP_RESOURCE_SERVER_URL', value: mcpResourceServerUrl }
-            { name: 'NS_MCP_AUDIENCES', value: string([mcpResourceServerUrl]) }
           ]
     )
   : []
