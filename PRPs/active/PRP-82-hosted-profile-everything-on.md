@@ -1,10 +1,13 @@
 ---
 name: PRP-82-hosted-profile-everything-on
-status: backlog
+status: active
 priority: P0
 order: 72
 review: required
 created: 2026-11-16
+started: 2026-12-01
+execution: session
+max_lanes: 3
 model: sonnet
 orchestrator_model: sonnet
 implementer_model: sonnet
@@ -116,17 +119,19 @@ tier1:
   - infra/appservice/main.bicep
 tier2_appends:
   - mkdocs.yml
+serial_after_item_1:
+  - scripts/gates/hosted_demo.py
+  - scripts/gates/_hosted_demo_common.py
+  - .github/workflows/deploy-hosted.yml
 must_not_touch:
   - infra/bicep/modules/**
   - infra/helm/**
-  - scripts/gates/hosted_demo.py
-  - scripts/gates/_hosted_demo_common.py
   - scripts/gates/_hosted_demo_smoke.py
   - scripts/gates/hosted_smoke.py
   - scripts/gates/hosted_demo_seed.py
   - scripts/gates/hosted_purge_synthetic.py
   - scripts/gates/hosted_real_tenant.py
-  - .github/workflows/**
+  - .github/workflows/** (except deploy-hosted.yml, item 1c)
   - docs/deploy/hosted-demo.md
   - docs/deploy/delivery.md
   - packages/contracts/**
@@ -148,6 +153,12 @@ Parallelization: items 1, 3 and 4 [P] after reading (Bicep, the browser walk and
 - Acceptance criteria: the first three criteria above; the baseline render equals the existing golden.
 - Tests: `tests/unit/hosted_profile`, `tests/unit/hosted_demo`, `tests/unit/infra` (read only, must still pass); `az bicep build` runs where `az` exists (CI has it) and skips otherwise per the existing rules.
 - Pattern references: `infra/demo/main.bicep:249-306`, `tests/unit/hosted_demo/test_demo_composition.py`.
+
+### Items 1b and 1c - Pipeline wiring for the profile (scope delta, owner sign-off 2026-12-01)
+Found at resume: `hosted_demo.py` had no `--hosted-profile`, `--search-provider` or `--search-service` flag and `deploy-hosted.yml` passed no matching repository variable, so the profile could not reach a deployment through the pipeline (Clarification 2). The owner approved widening the scope, serially after item 1 (PRP-63 and PRP-67 are merged, so nothing is edited in parallel).
+- 1b deliverable: the three flags on `plan` and `deploy` in `scripts/gates/hosted_demo.py`, mapped to `hostedProfile`, `searchProvider` and `searchService`; the names in `GENERATED_PARAMS` (`scripts/gates/_hosted_demo_common.py`); defaults keep today's behaviour (`baseline`, `fixture`, empty); tests in `tests/unit/hosted_profile/test_profile_cli.py`.
+- 1c deliverable: `deploy-hosted.yml` passes `vars.NS_HOSTED_PROFILE`, `vars.NS_HOSTED_SEARCH_PROVIDER` and `vars.NS_HOSTED_SEARCH_SERVICE` to plan and deploy only when set (an unset variable keeps today's arguments); an offline test pins the wiring (`tests/unit/hosted_profile/test_workflow_wiring.py`).
+- Deviation (approved 2026-12-01): Bicep cannot evaluate parameter values at `az bicep build`, so the `everything-on` guards (empty `copilotEndpoint`; `dataMode = 'demo'` or customer id `synthco`) fail at what-if, which is the pipeline plan step; offline tests assert the guard is present in the compiled ARM.
 
 ### Item 2 - Real-tenant guard for the profile (no hosted seed)
 - Deliverable: offline tests that pin the D20 rule for this profile: `everything-on` is refused with `dataMode = 'demo'` or the customer id `synthco`; the hosted seed driver gains no profile and still refuses a real-tenant registration; the evidence layout takes `sources.json` (copied from the PRP-139 verify output, counts and states only) and rejects a `seed.json`. No script is edited here.
@@ -218,24 +229,43 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 6 and 7 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 6 and 7 ASSUMPTIONS approved by the owner at plan approval, 2026-12-01)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | 1b serial-after PRP-67 |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
+| 1 | merged | worktree-agent-a888a8dc22c409460 -> 38bf4859 | 2026-12-01: 197 passed on branch; review APPROVED (guards reached via module params; bicep snapshot tests); bicepparam spacing nit fixed 2fbad3fc |
+| 1b | merged | worktree-agent-a7cdb09a92e9d5b32 -> a953b036 | verified 2026-12-01: 30 CLI tests; orchestrator probe: main() exits 2 for everything-on+demo, synthco, azure search w/o service, host as service name, with a fake az runner never called; review APPROVED; merged a953b036 (after fix-forward 90e27dfd for the 2/4b fixture clash); 838 passed across importer suites |
+| 1c | merged | worktree-agent-ae015e69860c1c660 -> af922f4e | 2026-12-01: 37 passed, actionlint clean; review APPROVED; hosted_profile + delivery_pipeline 163 passed after merge |
+| 2 | merged | worktree-agent-adc5f763e226cccb8 -> 453b253a | 2026-12-01: 7 passed, no skips (bicep snapshot ran); review APPROVED |
+| 3 | merged | worktree-agent-a4a5ab9f29d5d05de -> b1d5bab6 | 2026-12-01: review blockers (domain loop dropped failures; rows-never-rendered passed) fixed in rework dafeae91, confirmed in judge/mergeDomainResults/enforceReason; 50 hosted_profile passed, --list 72, lint + typecheck clean after merge |
+| 4 | merged | worktree-agent-a00c422548b5d9c81 -> d25c5b3b | 2026-12-01: review blocker (bare hosts) fixed in rework a9dbfc8a, confirmed on the reviewer's failing inputs; 33 validator tests, hosted_profile + gates 482 passed after merge |
+| 4b | merged | worktree-agent-a8a05d1a15f52ab4a -> ed194b15 | 2026-12-01: 42 validator tests, typecheck + lint exit 0, docker path checked; review APPROVED; after merge hosted_profile + gates + docs 661 passed, --list 72; after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
+| 5 | merged | worktree-agent-a11eea14bf8e36c6d -> 5f8f1b07 | 2026-12-01: 14 runbook tests; review blocker (reserved Mermaid node id `end`) fixed in the merge with the image-tag note and the mkdocs nav line; hosted_profile + docs 279 passed, strict mkdocs build exit 0 |
+| 6 | merged | prp-82-hosted-everything-on (orchestrator) | 2026-12-01: changelog fragment, completion note, follow-ups #459 #460 #461 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Scope note: "everything on" here excludes the governance-core features that did not exist at this PRP's wave (capture, policy, notifications, approval); PRP-109 turns them on in hosted.
+- Date and PR: 2026-12-01, PR #458 (integration branch `prp-82-hosted-everything-on`).
+- Scope note: "everything on" here does not include the governance-core features, because they did not exist at this PRP's wave: capture, policy, notifications and approval. PRP-109 turns them on in hosted.
 - Deviations:
-- Descoped items:
-- OPEN gates:
+  - Approved 2026-12-01: the profile guards are Bicep `fail()` calls. They fire at what-if, which is the pipeline plan step, and at deploy. They cannot fire at `az bicep build`. A fourth guard refuses `copilotMode = disabled` under `everything-on`.
+  - Scope delta 1b/1c was owner-approved. `hosted_demo.py` gained `--hosted-profile`, `--search-provider` and `--search-service`, with matching static refusals. `deploy-hosted.yml` passes `NS_HOSTED_PROFILE`, `NS_HOSTED_SEARCH_PROVIDER` and `NS_HOSTED_SEARCH_SERVICE`, but only when they are set.
+  - Item 4b was added under Clarification 7, because `/config.json` carries no build id. The served-build check compares the served entry-asset hash with the hash in the deployed frontend image (`image-build` subcommand, `image-build.json`) and does not compare a tag. The evidence layout gains `image-build.json`.
+  - MCP is set to the API site host. The web host does not proxy `/mcp`.
+  - Test file names: `test_hosted_profile_runbook.py` instead of `test_runbook_commands.py`, which avoids a basename clash.
+- Descoped items: none.
+- OPEN gates: nothing below was run by this PRP. Each one needs `NS_LIVE_APPROVED=1`, operator approval and the P2S VPN, and the commands are in `docs/deploy/hosted-everything-on.md`.
+  1. Deploy with `everything-on` on real-tenant through `deploy-hosted.yml`: plan, then hash review, then apply in the `hosted-demo` environment.
+  2. `grant-model-access` for an approved Foundry deployment.
+  3. `hosted_real_tenant.py verify`, giving `sources.json`.
+  4. The signed-in nav walk (Entra MFA).
+  5. One live copilot turn; the first live turn is also tracked by PRP-64.
+  6. Azure AI Search against the real index.
+  7. The served-build check against the deployed tag (`image-build` from the published frontend image).
+  8. `hosted_profile_evidence.py validate` on a real evidence directory.
 - Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  - Repository variables: `NS_HOSTED_PROFILE=everything-on`, `NS_HOSTED_DATA_MODE=real-tenant`, `NS_HOSTED_CUSTOMER_ID=<org slug>`, `NS_HOSTED_COPILOT_MODE=approved_endpoint`, `NS_HOSTED_COPILOT_DEPLOYMENT`, `NS_HOSTED_SEARCH_PROVIDER`, `NS_HOSTED_SEARCH_SERVICE`.
+  - Secret: `NS_COPILOT_ENDPOINT`.
+  - Local: `NS_LIVE_APPROVED=1`, `NS_HOSTED_URL`, `NS_HOSTED_IMAGE_TAG`, `NS_HOSTED_EVIDENCE_DIR`.
+- Follow-up issue numbers: #459 (nav walk tightening), #460 (evidence validator hardening), #461 (App Service guards, MCP audience parameter, public `/mcp` decision, hard-coded image owner).
+- Product check (can an operator use it without editing files): an operator sets seven repository variables and one secret, then runs the documented commands, and no file needs editing. Whether the owner can open the deployed app and click every navigation entry with data is still NOT known. That answer comes from the first operator run of the signed-in walk (OPEN gate 4). The walk fails on empty, erroring or stale pages, so the first run will name each page that needs work.

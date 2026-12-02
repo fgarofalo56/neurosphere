@@ -125,6 +125,13 @@ param searchProvider string = 'fixture'
 @description('Existing Azure AI Search service name (NS_SEARCH_SERVICE); name only. Used when searchProvider is azure; the region is the deployment location.')
 param searchService string = ''
 
+@description('PRP-82: hosted profile. baseline (default) renders exactly what the other parameters ask for, so an existing deployment does not change. everything-on composes those parameters into one switch: the producer store, the recommendations worker on the archive source, the connector roles and foundry_discovery, Azure AI Search when searchService is set (empty falls back to the fixture provider), the MCP resource URL and audiences for the deployed API site host (the web host does not proxy /mcp, so MCP clients must use the API site host), the deployment scan, lifecycle dry-run, and the copilot mode from copilotMode. Write targets and deploy apply stay off. Guards: everything-on fails at what-if or deploy (Bicep cannot evaluate parameter values at build) when copilotEndpoint is empty, when copilotMode is disabled, when dataMode is not real-tenant, or when customerId is synthco.')
+@allowed([
+  'baseline'
+  'everything-on'
+])
+param hostedProfile string = 'baseline'
+
 @description('Monthly budget amount for the resource group, in the billing currency.')
 @minValue(1)
 param budgetAmount int = 200
@@ -269,6 +276,41 @@ var commonSettings = union(
   keyVaultPlainSettings
 )
 
+// PRP-82: the everything-on hosted profile. It composes the existing parameters (dataMode,
+// customerId, connectorRoles, recommendationsEnabled, searchProvider, searchService, copilotMode,
+// writeTargetsFromStore) and defines no second copy of them. Bicep cannot evaluate parameter
+// values at 'az bicep build', so the guards are fail() calls that surface at what-if/deploy.
+var everythingOn = hostedProfile == 'everything-on'
+var profileChecks = !everythingOn
+  ? 'baseline'
+  : empty(copilotEndpoint)
+      ? fail('hostedProfile everything-on needs a non-empty copilotEndpoint: the copilot is never silently disabled.')
+      : copilotMode == 'disabled'
+          ? fail('hostedProfile everything-on needs copilotMode approved_endpoint or foundry_agent, not disabled.')
+          : dataMode != 'real-tenant'
+              ? fail('hostedProfile everything-on exists only on dataMode real-tenant (PRP-139); demo data is never hosted.')
+              : customerId == 'synthco'
+                  ? fail('hostedProfile everything-on needs the deployment own customerId, never the synthetic synthco.')
+                  : 'everything-on'
+var profileConnectorRoles = everythingOn
+  ? ['foundry_discovery', 'gateway_poll', 'billing_export', 'azure_monitor_ai']
+  : []
+var apiMcpUrl = '${apiUpstream}/mcp'
+// NS_SCAN_ENABLED reads profileChecks so the guards are evaluated whenever the profile is on.
+var profileApiSettings = everythingOn
+  ? {
+      NS_SCAN_ENABLED: profileChecks == 'everything-on' ? 'true' : 'false'
+      NS_LIFECYCLE_MODE: 'dry_run'
+      NS_MCP_RESOURCE_SERVER_URL: apiMcpUrl
+      NS_MCP_AUDIENCES: string([apiMcpUrl])
+    }
+  : {}
+var profileWorkerSettings = everythingOn ? { NS_LIFECYCLE_MODE: 'dry_run' } : {}
+// Azure AI Search when a service is named, else the fixture provider (visible in NS_SEARCH_PROVIDER).
+var profileSearchSettings = everythingOn
+  ? { NS_SEARCH_PROVIDER: empty(searchService) ? 'fixture' : 'azure' }
+  : {}
+
 // PRP-58: the hosted data path. IaC only starts roles and points them at the API; what each
 // connector polls lives in stored connector configuration (PRP-42), never in app settings.
 // PRP-139: real-tenant always runs the four connector roles; demo runs what connectorRoles names.
@@ -276,12 +318,15 @@ var commonSettings = union(
 var effectiveConnectorRoles = dataMode == 'real-tenant'
   ? union(connectorRoles, ['foundry_discovery', 'gateway_poll', 'billing_export', 'azure_monitor_ai'])
   : connectorRoles
-var workerRoles = concat(
-  ['ingestion', 'projections', 'aggregates', 'actions', 'hitl_timers', 'lifecycle', 'evaluation'],
-  recommendationsEnabled ? ['recommendations'] : [],
-  effectiveConnectorRoles
+var workerRoles = union(
+  concat(
+    ['ingestion', 'projections', 'aggregates', 'actions', 'hitl_timers', 'lifecycle', 'evaluation'],
+    (recommendationsEnabled || everythingOn) ? ['recommendations'] : [],
+    effectiveConnectorRoles
+  ),
+  profileConnectorRoles
 )
-var recommendationsSettings = recommendationsEnabled ? { NS_WORKER_REC_SOURCE: 'archive' } : {}
+var recommendationsSettings = (recommendationsEnabled || everythingOn) ? { NS_WORKER_REC_SOURCE: 'archive' } : {}
 var connectorSettings = empty(effectiveConnectorRoles) ? {} : { NS_API_BASE_URL: apiUpstream }
 
 var writeTargetSettings = writeTargetsFromStore ? { NS_WRITE_TARGETS_FROM_STORE: 'true' } : {}
@@ -308,7 +353,9 @@ var roleMappingSettings = empty(entraRoleMappings)
 
 var apiSettingsWithWriteTargets = union(
   union(apiSettings, writeTargetSettings),
-  roleMappingSettings
+  roleMappingSettings,
+  profileApiSettings,
+  profileSearchSettings
 )
 
 
@@ -348,7 +395,8 @@ var workersBaseSettings = union(
   recommendationsSettings,
   connectorSettings,
   evaluationPilotSettings,
-  writeTargetSettings
+  writeTargetSettings,
+  profileWorkerSettings
 )
 
 var frontendSettings = {
@@ -388,6 +436,8 @@ module appServiceBootstrap '../appservice/main.bicep' = {
     searchService: searchService
     searchRegion: location
     dataMode: dataMode
+    hostedProfile: hostedProfile
+    mcpResourceServerUrl: everythingOn ? apiMcpUrl : ''
     workersAppSettings: workersBaseSettings
     frontendAppSettings: frontendSettings
     virtualNetworkSubnetId: integrationSubnetId
@@ -422,6 +472,8 @@ module appService '../appservice/main.bicep' = {
     searchService: searchService
     searchRegion: location
     dataMode: dataMode
+    hostedProfile: hostedProfile
+    mcpResourceServerUrl: everythingOn ? apiMcpUrl : ''
     workersAppSettings: union(workersBaseSettings, {
       NS_WORKER_OBJECT_ID: appServiceBootstrap.outputs.workersPrincipalId
     })

@@ -120,6 +120,7 @@ nav:
       - runbooks/seeding.md
       - deploy/hosted-demo.md
       - deploy/hosted-real-tenant.md
+      - deploy/hosted-everything-on.md
       - deploy/delivery.md
   - Runbooks:
       - runbooks/operations.md

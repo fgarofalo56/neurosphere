@@ -7,3 +7,6 @@ param imageRegistry = 'registry.example.invalid'
 param imageTag = '0.1.0'
 param apiRepository = 'neurosphere/api'
 param workersRepository = 'neurosphere/workers'
+
+// PRP-82: baseline keeps today's settings; everything-on is selected at deploy time.
+param hostedProfile = 'baseline'

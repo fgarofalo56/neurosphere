@@ -53,6 +53,7 @@ PARAMETERS = [
     "apimServiceIds",
     "searchProvider",
     "searchService",
+    "hostedProfile",
     "budgetAmount",
     "budgetStartDate",
     "budgetContactEmails",
