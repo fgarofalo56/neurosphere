@@ -132,6 +132,16 @@ param dataMode string = 'demo'
 @description('PRP-139: customer id (NS_AUTH_CUSTOMER_ID on the API and workers sites). Empty (default) leaves the key to commonAppSettings, which is where infra/demo/main.bicep sets it; do not set both.')
 param customerId string = ''
 
+@description('PRP-82: hosted profile. baseline (default) renders exactly the settings the other parameters ask for. everything-on switches on the producer store, the deployment scan, lifecycle dry-run (NS_LIFECYCLE_MODE), the recommendations worker on the archive source, the connector worker roles and, when searchService is set, Azure AI Search (an empty searchService falls back to the fixture provider); with mcpResourceServerUrl it also sets the MCP resource URL and audiences. The infra/demo template adds the real-tenant and copilot guards. Same name and meaning as hostedProfile in infra/demo/main.bicep.')
+@allowed([
+  'baseline'
+  'everything-on'
+])
+param hostedProfile string = 'baseline'
+
+@description('PRP-82: MCP resource URL (NS_MCP_RESOURCE_SERVER_URL on the API site), https://<api site host>/mcp. The web host does not proxy /mcp, so use the API site host. Used only when hostedProfile is everything-on; empty (default) leaves MCP off. NS_MCP_AUDIENCES is set to this one URL (it must never equal the REST audience).')
+param mcpResourceServerUrl string = ''
+
 @description('PRP-67: /readyz Cosmos dependency target (NS_PROBE_COSMOS_URL on the API site), the Cosmos account URL with port 443. Empty (default) leaves the key unset; outside NS_ENV=local an unset probe reports probe_unconfigured. Same meaning as probes.cosmosUrl in the Helm chart. Do not also set the key in apiAppSettings.')
 param probeCosmosUrl string = ''
 
@@ -176,6 +186,7 @@ var kvRefSettings = reduce(
 var plainSettings = [for item in items(commonAppSettings): { name: item.key, value: string(item.value) }]
 var kvSettings = [for item in items(kvRefSettings): { name: item.key, value: string(item.value) }]
 
+var everythingOn = hostedProfile == 'everything-on'
 var scanSettings = scanEnabled ? [{ name: 'NS_SCAN_ENABLED', value: 'true' }] : []
 var deployApplySettings = deployApplyEnabled ? [{ name: 'NS_DEPLOY_APPLY_ENABLED', value: 'true' }] : []
 var searchSettings = concat(
@@ -190,13 +201,50 @@ var dataModeSettings = concat(
   [{ name: 'NS_HOSTED_DATA_MODE', value: dataMode }],
   empty(customerId) ? [] : [{ name: 'NS_AUTH_CUSTOMER_ID', value: customerId }]
 )
+// PRP-82: everything-on adds the base roles, recommendations and every connector role.
+var everythingOnWorkerRoles = [
+  'ingestion'
+  'projections'
+  'aggregates'
+  'actions'
+  'hitl_timers'
+  'lifecycle'
+  'evaluation'
+  'recommendations'
+  'gateway_poll'
+  'foundry_discovery'
+  'billing_export'
+  'azure_monitor_ai'
+]
+var profileWorkerRoles = everythingOn ? union(effectiveWorkerRoles, everythingOnWorkerRoles) : effectiveWorkerRoles
+var effectiveRecommendationsSource = everythingOn ? 'archive' : recommendationsSource
+var lifecycleSettings = everythingOn ? [{ name: 'NS_LIFECYCLE_MODE', value: 'dry_run' }] : []
+// PRP-82: API-site settings of the profile, merged after the individual switches. Search falls
+// back to the fixture provider when no service is named (visible in NS_SEARCH_PROVIDER).
+var profileApiSettings = everythingOn
+  ? concat(
+      [
+        { name: 'NS_SCAN_ENABLED', value: 'true' }
+        { name: 'NS_INGEST_PRODUCER_STORE', value: 'true' }
+        { name: 'NS_SEARCH_PROVIDER', value: empty(searchService) ? 'fixture' : 'azure' }
+      ],
+      empty(mcpResourceServerUrl)
+        ? []
+        : [
+            { name: 'NS_MCP_RESOURCE_SERVER_URL', value: mcpResourceServerUrl }
+            { name: 'NS_MCP_AUDIENCES', value: string([mcpResourceServerUrl]) }
+          ]
+    )
+  : []
 var workerDataPathSettings = concat(
-  empty(workerRoles) ? [] : [{ name: 'NS_WORKER_ROLES', value: join(effectiveWorkerRoles, ',') }],
+  (empty(workerRoles) && !everythingOn) ? [] : [{ name: 'NS_WORKER_ROLES', value: join(profileWorkerRoles, ',') }],
   empty(workerConnectorConfigSource)
     ? []
     : [{ name: 'NS_WORKER_CONNECTOR_CONFIG_SOURCE', value: workerConnectorConfigSource }],
   empty(workerApiBaseUrl) ? [] : [{ name: 'NS_API_BASE_URL', value: workerApiBaseUrl }],
-  empty(recommendationsSource) ? [] : [{ name: 'NS_WORKER_REC_SOURCE', value: recommendationsSource }]
+  empty(effectiveRecommendationsSource)
+    ? []
+    : [{ name: 'NS_WORKER_REC_SOURCE', value: effectiveRecommendationsSource }]
 )
 var probeSettings = concat(
   empty(probeCosmosUrl) ? [] : [{ name: 'NS_PROBE_COSMOS_URL', value: probeCosmosUrl }],
@@ -261,6 +309,8 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
             deployApplySettings,
             searchSettings,
             ingestStoreSettings,
+            lifecycleSettings,
+            profileApiSettings,
             dataModeSettings,
             probeSettings,
             apiExtraSettings
@@ -308,6 +358,7 @@ resource workers 'Microsoft.Web/sites@2023-12-01' = {
             plainSettings,
             kvSettings,
             deployApplySettings,
+            lifecycleSettings,
             dataModeSettings,
             workerDataPathSettings,
             workersExtraSettings

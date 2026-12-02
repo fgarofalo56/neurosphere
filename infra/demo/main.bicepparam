@@ -26,7 +26,13 @@ param customerId = 'synthco'
 param logAnalyticsWorkspaceIds = []
 param apimServiceIds = []
 
-param integrationSubnetId = 'REPLACED-AT-DEPLOY'
+// PRP-82: hosted profile. baseline renders exactly today's settings. everything-on needs
+// dataMode real-tenant, the deployment's own customerId, a copilotEndpoint, copilotMode
+// approved_endpoint or foundry_agent, and (for Azure AI Search) searchService; the guards fail at
+// what-if. docs/deploy/hosted-everything-on.md has the operator commands.
+param hostedProfile = 'baseline'
+
+param integrationSubnetId ='REPLACED-AT-DEPLOY'
 param privateEndpointSubnetId = 'REPLACED-AT-DEPLOY'
 param cosmosDnsZoneId = 'REPLACED-AT-DEPLOY'
 param eventHubsDnsZoneId = 'REPLACED-AT-DEPLOY'
