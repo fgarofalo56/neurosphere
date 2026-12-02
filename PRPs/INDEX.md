@@ -4,17 +4,15 @@
 
 ## Active
 
-| PRP | Priority | Progress | Items | Models | Review |
-|---|---|---|---|---|---|
-| [PRP-82-hosted-profile-everything-on](active/PRP-82-hosted-profile-everything-on.md) | P0 | 9/9 (100%) | merged 9 | sonnet / sonnet | required |
+_none_
 
 ## Backlog
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-109-north-star-scenario-acceptance](backlog/PRP-109-north-star-scenario-acceptance.md) | P0 | 109 | PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-101-sensitive-information-detectors-and-redaction, PRP-102-encrypted-interaction-store-and-retention, PRP-103-interaction-capture-policy-and-edge, PRP-104-interaction-explorer-and-export, PRP-105-policy-engine-core, PRP-106-policy-violations-and-exceptions-ui, PRP-107-notification-channels-and-subscriptions, PRP-108-agent-approval-gate-and-platform-control-actions, PRP-82-hosted-profile-everything-on, PRP-63-delivery-pipeline-to-hosted, PRP-71-realistic-seeded-world-and-demo-profile | PRP-82-hosted-profile-everything-on (active) | opus / sonnet | required |
+| [PRP-109-north-star-scenario-acceptance](backlog/PRP-109-north-star-scenario-acceptance.md) | P0 | 109 | PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-101-sensitive-information-detectors-and-redaction, PRP-102-encrypted-interaction-store-and-retention, PRP-103-interaction-capture-policy-and-edge, PRP-104-interaction-explorer-and-export, PRP-105-policy-engine-core, PRP-106-policy-violations-and-exceptions-ui, PRP-107-notification-channels-and-subscriptions, PRP-108-agent-approval-gate-and-platform-control-actions, PRP-82-hosted-profile-everything-on, PRP-63-delivery-pipeline-to-hosted, PRP-71-realistic-seeded-world-and-demo-profile | - | opus / sonnet | required |
 | [PRP-64-live-gates-campaign](backlog/PRP-64-live-gates-campaign.md) | P1 | 52 | PRP-11-analytics-adapters, PRP-40-audit-search-export-and-siem-sink, PRP-58-hosted-data-path-and-environment-hardening, PRP-62-aws-bedrock-reference-connector, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-80-copilot-docs-retrieval-and-groundedness | PRP-80-copilot-docs-retrieval-and-groundedness (backlog) | sonnet / sonnet | required |
-| [PRP-66-operations-and-sign-off-gates](backlog/PRP-66-operations-and-sign-off-gates.md) | P1 | 54 | PRP-21-scale-federation-finops-and-dr, PRP-49-per-agent-aggregates-and-map-metrics, PRP-55-real-deploy-apply, PRP-58-hosted-data-path-and-environment-hardening, PRP-63-delivery-pipeline-to-hosted, PRP-67-hosted-environment-hardening, PRP-84-ingest-throughput-and-autoscaling, PRP-82-hosted-profile-everything-on, PRP-77-live-map-filters-search-and-incident-view, PRP-109-north-star-scenario-acceptance | PRP-84-ingest-throughput-and-autoscaling (backlog); PRP-82-hosted-profile-everything-on (active); PRP-109-north-star-scenario-acceptance (backlog) | sonnet / sonnet | required |
+| [PRP-66-operations-and-sign-off-gates](backlog/PRP-66-operations-and-sign-off-gates.md) | P1 | 54 | PRP-21-scale-federation-finops-and-dr, PRP-49-per-agent-aggregates-and-map-metrics, PRP-55-real-deploy-apply, PRP-58-hosted-data-path-and-environment-hardening, PRP-63-delivery-pipeline-to-hosted, PRP-67-hosted-environment-hardening, PRP-84-ingest-throughput-and-autoscaling, PRP-82-hosted-profile-everything-on, PRP-77-live-map-filters-search-and-incident-view, PRP-109-north-star-scenario-acceptance | PRP-84-ingest-throughput-and-autoscaling (backlog); PRP-109-north-star-scenario-acceptance (backlog) | sonnet / sonnet | required |
 | [PRP-79-agent-sdk-and-telemetry-onboarding](backlog/PRP-79-agent-sdk-and-telemetry-onboarding.md) | P1 | 70 | PRP-58-hosted-data-path-and-environment-hardening | - | sonnet / sonnet | required |
 | [PRP-80-copilot-docs-retrieval-and-groundedness](backlog/PRP-80-copilot-docs-retrieval-and-groundedness.md) | P1 | 73 | PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-60-search-indexing-hardening | - | opus / sonnet | required |
 | [PRP-84-ingest-throughput-and-autoscaling](backlog/PRP-84-ingest-throughput-and-autoscaling.md) | P1 | 75 | PRP-58-hosted-data-path-and-environment-hardening, PRP-67-hosted-environment-hardening, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-103-interaction-capture-policy-and-edge | PRP-79-agent-sdk-and-telemetry-onboarding (backlog) | sonnet / sonnet | required |
@@ -74,6 +72,7 @@ _none_
 |---|---|---|
 | [PRP-67-hosted-environment-hardening](shipped/PRP-67-hosted-environment-hardening.md) | 2026-12-01 | #451 |
 | [PRP-76-catalog-registration-completeness](shipped/PRP-76-catalog-registration-completeness.md) | 2026-12-01 | #444 |
+| [PRP-82-hosted-profile-everything-on](shipped/PRP-82-hosted-profile-everything-on.md) | 2026-12-01 | #458 |
 | [PRP-108-agent-approval-gate-and-platform-control-actions](shipped/PRP-108-agent-approval-gate-and-platform-control-actions.md) | 2026-11-29 | #433 |
 | [PRP-104-interaction-explorer-and-export](shipped/PRP-104-interaction-explorer-and-export.md) | 2026-11-28 | #423 |
 | [PRP-106-policy-violations-and-exceptions-ui](shipped/PRP-106-policy-violations-and-exceptions-ui.md) | 2026-11-28 | #429 |
