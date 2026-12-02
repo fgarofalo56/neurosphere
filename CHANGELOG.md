@@ -6,6 +6,590 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.6] - 2026-12-01
+
+Governance core and the hosted real-tenant path. This release adds the following:
+- interaction capture with typed redaction, an encrypted store, retention and legal hold;
+- the interaction explorer;
+- the governance policy engine and its pages;
+- notification channels;
+- the agent approval gate;
+- catalog registration completeness;
+- live map filters;
+- hosted environment hardening;
+- the real-tenant hosted mode;
+- the hosted `everything-on` profile.
+
+Contract schemas shipped: actions v1, admin v1, audit v1, catalog v1, chart v1, compliance v1, connectors v1, cost v1, deployment v1, errors v1, evaluation v1, interactions v1, map v1, notifications v1, policy v1, query v1, recommendations v1, scope v1, telemetry v1. Changes since 0.1.0-rc.5 are additive (new schema files and optional fields); no area moves to v2.
+
+Migration ids per target: no migration was added since 0.1.0-rc.5.
+
+### Added
+- Tool, service and MCP server identity on OTLP spans (PRP-100). The OTLP edge reads
+  `gen_ai.tool.name` on tool spans, the called service (`server.service.name`, then the
+  deprecated `service.peer.name` and `peer.service`, then the resource `service.name`) and, on MCP
+  client spans, `server.address`, into the telemetry `tool`, `service` and `mcp_server_ref` fields.
+  Values are length-capped and validated; an invalid value is dropped and counted in the 202
+  body's `dropped_fields` (attribute and reason only, never the value), and the span is still
+  accepted. Events that carry this identity are stamped `schema_version` 1.1.0. Attribute names,
+  sources and stability are recorded in `docs/connectors/verification/otel-genai-tool-service.md`.
+- Per-tool and per-service aggregate series. The aggregates worker rolls up calls, errors,
+  unknown outcomes and p50/p95 latency for each tool (`tool_call` spans) and each service (any
+  span that names one) under the subject kinds `tool` and `service`, readable through the
+  existing `SubjectMetricsReader` with the same health thresholds as agents. Canonical tool and
+  service ids are derived from the event scope and the external id; an id outside the canonical
+  alphabet gets no series.
+- `neurosphere_core.classification` (PRP-101, PR #407): a pure, dependency-free library that
+  finds structured sensitive identifiers and credentials in text and replaces them with typed
+  PRP-99 placeholders (`[[ns-redacted:<category>]]`), carrying no hash, length or partial value.
+  Detectors: private keys, JWTs, bearer tokens, cloud access keys, verified vendor key formats,
+  Azure Storage / Event Hubs / Service Bus connection strings and SAS signatures, URLs with
+  userinfo, credential assignments (including chained labels, `:=`/`=>` style operators, CLI flags
+  and JSON-escaped text), long opaque runs, payment cards (Luhn), IBAN (mod 97), US SSN
+  (structure rules), email, phone, IPv4/IPv6, MAC and GUID, plus customer dictionaries and
+  bounded customer regex patterns (static safety check, refused shapes reported as
+  `pattern_unsafe`). Credentials are always replaced; other categories follow a per-category
+  redact/keep configuration (default redact).
+- `redact(...)` engine: NFKC and default-ignorable-character normalization, credential-first
+  overlap resolution, findings with placeholder offsets and the PRP-70 `sensitivity_category`,
+  a time and size budget, a post-redaction self-check, and a fail-closed `RedactionFailed`
+  result (`detector_error`, `budget_exhausted`, `pattern_unsafe`, `input_too_large`) that never
+  returns input text. Versioned detector set (`ns-detectors-1.0.0`) with a configuration digest.
+- A seeded synthetic corpus with per-detector precision and recall; CI gates the eight credential
+  categories and Luhn-valid payment cards at recall 1.0. Runbook:
+  `docs/runbooks/content-classification.md` (coverage: structured identifiers only). No caller
+  yet: PRP-103 wires it into opt-in interaction capture.
+- Encrypted interaction content store (PRP-102): AES-256-GCM envelope encryption with a fresh
+  data key per interaction, wrapped by an Azure Key Vault key over REST (`RSA-OAEP-256`, vault
+  host checked against the deployment cloud) or, under `NS_ENV=local` only, a local file key.
+  Nothing calls the store yet: content capture arrives with PRP-103 and stays off by default.
+- The store accepts only redacted, secret-free content validated against the `RedactedContent`
+  JSON Schema, and refuses every write unless the customer retention policy sets
+  `retain_prompt_response_bodies` and has an `interaction_content` rule.
+- Lifecycle data class `interaction_content`: legal holds keep content, expiry purges the blob
+  and the index document together, an interrupted purge completes on the next run, export is
+  metadata only and pseudonymize deletes the content.
+- Cosmos containers `interaction_index`, `interaction_capture_policies`, `policy_definitions`,
+  `policy_violations`, `policy_exceptions` and `notification_outbox`.
+- Runbook `docs/runbooks/interaction-audit.md` with the verified Key Vault and `cryptography`
+  facts.
+- Opt-in interaction capture at the ingest edge (PRP-103). Off by default at four levels: the
+  `interaction_capture` stored setting, the retention opt-in, an approved active capture policy,
+  and a match on the producer's registered source and the event's domain. When all hold, the
+  body fields the guard drops are detected and redacted (credentials always, payment cards
+  unless kept), encrypted and stored; the event carries only a metadata `payload_ref`. Failures
+  store nothing and mark the event `redaction_failed`; capture is shed before telemetry under
+  load.
+- Capture policy store and matcher with distinct off reasons, and the
+  `apply_capture_policy_change` and `read_back_capture_policy` functions for PRP-108's executor.
+  No API route creates or changes a policy.
+- Read-only admin routes `GET /api/v1/admin/interactions/capture-policies`,
+  `GET /api/v1/admin/interactions/capture-policies/{policy_id}` and
+  `GET /api/v1/admin/interactions/capture-status` (`config.manage`), the `Admin > Capture`
+  page and the optional readiness component `interaction_capture`.
+- The worker registers the `interaction_content` lifecycle target when the interaction index
+  and content container are configured.
+- A negative test per metadata-only guard with capture on.
+- Settings `NS_INTERACTION_CAPTURE_QUEUE_CAPACITY` (default 64) and
+  `NS_INTERACTION_CAPTURE_MAX_ITEMS_PER_REQUEST` (default 100) on the API, and
+  `NS_INTERACTION_CONTENT_CONTAINER` and `NS_INTERACTION_CONTENT_STORAGE_ACCOUNT` on the worker
+  (must match the `interaction_capture` stored setting).
+- Interaction explorer (PRP-104, closes #388): the only path by which a person sees captured
+  interaction content. New permissions `interaction.read` and `interaction.export`, held only by
+  the privileged, time-bound role `interaction_investigator` (admin holds neither, GD-2); an
+  assignment longer than 7 days is refused with `role_assignment_too_long`.
+- Metadata explorer routes `GET /api/v1/domains/{domain_id}/interactions` and
+  `.../interactions/{interaction_id}` (`data.read`; filters by agent, principal, time, tool,
+  data asset and detected category; bounded pages; allowed-read records
+  `interaction.search` and `interaction.metadata_read`). No content field.
+- Audited content read `POST .../interactions/{interaction_id}/content-reads`: a PRP-99 purpose
+  code (optional case record id) is required, and one fail-closed `interaction.read` audit
+  record, with the purpose bound into `state_digest`, is appended before anything is decrypted.
+  The stored redacted content is returned with `Cache-Control: no-store`.
+- Bounded export `POST .../interaction-exports` with manifest and bundle routes: at most 500
+  interactions from one domain (`excluded_count` for the rest), at most 5 open exports per
+  investigator (429 `interaction_export_limit_reached` with `Retry-After`), 24-hour expiry,
+  creator-only access, the bundle sealed with the content envelope under `exports/` in the
+  content container, and fail-closed `interaction.export` and `interaction.export_download`
+  records.
+- Replay payloads for investigators: `include_payload=true` with `purpose_code` (and optional
+  `case_ref`) attaches span bodies through one audited batch read per trace; more than 100
+  interactions is 422 `interaction_batch_too_large`. Everyone else keeps the payload-free
+  detail.
+- Optional readiness component `interaction_explorer` (503 `interaction_explorer_unconfigured`
+  while off, with the off reason logged).
+- PRP-105's `content_rule` policy kind is now available where interaction storage is
+  configured: an index-only finding reader (category counts and interaction ids, never content)
+  is bound in the API and the policy evaluation worker.
+- The page `/interactions` (Governance, Interactions): list and filters, findings with the
+  "structured identifiers only" coverage label, a purpose dialog before revealing content, and
+  the export flow with its manifest.
+- Runbook section "Interaction explorer, audited content reads and export" in
+  `docs/runbooks/interaction-audit.md`.
+- Governance policy engine core (PRP-105), detective only. Policies are versioned documents of
+  typed rules from a closed list (no expression language); drafts with an unknown kind or bad
+  parameters are refused with `invalid_schema`, and a published version is immutable.
+- Seven rule evaluators (`model_allow_list`, `data_sensitivity_access`, `residency`,
+  `required_owner`, `required_approval`, `registration_required`, `content_rule`) and a plugin
+  extension point (`neurosphere_core.governance.policy.rule_plugins`) for later kinds. A kind
+  without an evaluator is reported `evaluator_unavailable` and refused at publish with
+  `rule_kind_unavailable`.
+- Worker role `policy_eval`: de-duplicated violations with evidence ids and no content, resolved
+  only after a complete, untruncated run of the rule. Settings
+  `NS_POLICY_EVAL_INTERVAL_SECONDS` (300), `NS_POLICY_EVAL_SUBJECT_BUDGET` (5000) and
+  `NS_POLICY_EVAL_TIME_BUDGET_SECONDS` (120).
+- Time-boxed policy exceptions through the HITL `policy_exception` review kind; the requester
+  can never approve their own request.
+- Enforcement bindings (`admin_kind: enforcement_binding`), created at `audit` (or `off`);
+  `enforce` is only reachable through an approved `enforcement_mode_change` action.
+- `PolicyDecider.decide` for later enforcement points: `deny` only under an `enforce` binding
+  with no active exception, never from a failure.
+- Routes under `/api/v1/governance/policy` (policies, versions, draft, publish, retire,
+  violations, exception requests, exceptions, bindings, status), the permissions
+  `govpolicy.read` and `govpolicy.manage`, the optional readiness component
+  `governance_policy` and settings `NS_GOVPOLICY_ENABLED`, `NS_GOVPOLICY_BACKEND`,
+  `NS_GOVPOLICY_EXCEPTION_MAX_DAYS` and `NS_GOVPOLICY_LOCAL_SEED_FILE` (local only).
+- Each published policy is projected to the catalog `Policy` entity.
+- Runbook `docs/runbooks/governance-policy.md`.
+- Governance policy pages (PRP-106) under the Governance navigation group: Policies
+  (`/governance/policies`), the policy page (rules, versions, a version diff and bindings with
+  each point's capability statement; `sdk` always reads "cooperative, not a control"), a typed
+  draft editor with one bounded form per rule kind and no free-text rule field, Violations and the
+  violation page (evidence links to the catalog, the interaction explorer metadata view and audit;
+  no interaction content is fetched), and Policy exceptions.
+- Publish and retire from the policy page draft executor intents through the PRP-105 routes and
+  show the returned intent; the policy keeps the status the server reports (advisory until
+  PRP-108).
+- Exception requests from an open violation open a `policy_exception` review item; decisions stay
+  in the review queue (`catalog.curate`, no self-review).
+- Draft saves use `If-Match`; a concurrent save shows "changed by someone else, reload" on 409
+  `stale_version` and never overwrites.
+- Mock API module `governance-policy` with stable fixture ids for later specs, axe samples and
+  real-stack route entries for the six routes.
+- Notification channels and subscriptions (PRP-107): a notification now leaves the system.
+  Channels (`admin_kind: notification_channel`) are group-addressed and hold only Key Vault
+  secret references for the endpoint and the signing key; subscriptions
+  (`admin_kind: notification_subscription`) pick a channel, a domain, event classes, audience
+  roles and a minimum severity.
+- Durable outbox (`notification_outbox`) with de-duplication, bounded exponential retry (the
+  `notifications` system setting: `max_attempts` 8, `retry_base_seconds` 30, capped at 15
+  minutes) and states `pending`, `sending`, `delivered`, `failed`, `dead_lettered`,
+  `suppressed`. Rows hold ids, a short title and a link, never a body or content.
+- Recipient scope: a subscription is delivered only when its domain covers the event and its
+  owner holds `data.read` there, checked at publish and again at delivery (`suppressed` with
+  reason `scope` otherwise).
+- Egress guard for every send: allowed host by DNS label, private and metadata address refusal,
+  connection pinned to the vetted address, no redirects, body, response and time caps, the
+  Government cloud boundary, and a local-sink exception for `NS_ENV=local` only.
+- Generic webhook sender with `X-NeuroSphere-Signature` (HMAC-SHA256 over timestamp and body)
+  and a Teams Workflows webhook sender (Adaptive Card; Commercial and GCC tenants only). Email is
+  `not_built`: every verified transport needs a paid, operator-provisioned Azure Communication
+  Services resource.
+- Worker role `notifications` (opt-in through `NS_WORKER_ROLES`) with counters
+  `ns.notifications.delivered`, `.suppressed`, `.failed`, `.tick_skipped`, `.audit_failed`.
+- HITL assignment, escalation and expiry events and policy violation and exception events are
+  published to the outbox; the audit-only notifier stubs are unchanged.
+- Admin routes under `/api/v1/admin/notifications` (customer-level `config.manage`) and the page
+  `/admin/notifications` with delivery status counts and a test-send button; the optional
+  readiness component `notifications`.
+- Runbook `docs/runbooks/notifications.md` and verification notes
+  `docs/connectors/verification/notifications-teams.md` and `notifications-email.md`.
+- Five approved platform-control action kinds for NeuroSphere state, with audited apply/read-back verification and bounded rollback snapshots; AgentVersion submit/status/suspend routes and approval panel (PRP-108, PR #433).
+- Platform-control operator runbook covering canonical targets, second-steward approval, REST-only capture/binding drafting, process disable and hosted container prerequisites; refreshed API reference.
+- Telemetry agent identity resolution (PRP-137): OTLP spans that carry only an external agent id
+  now count for the catalog agent that sent them. The workers resolve the id at read time through
+  `external_id` alias documents, so the archive is not rewritten. An id with no alias gets a
+  deterministic derived id and a draft agent marked `discovered_from = "telemetry"`; the event is
+  never dropped.
+- `PUT` and `GET /api/v1/agent-identity/domains/{domain}/aliases` to declare, repoint and look up
+  an alias (`catalog.curate` to write, `data.read` to read, audited, with a `reresolve_needed`
+  hint and the exact job arguments).
+- Operator job `python -m neurosphere_workers.agent_identity reresolve` that re-applies an alias to
+  archived events in the aggregates window, idempotently, and prints a JSON report.
+- Domain attribution for OTLP events at read time, with the operator setting
+  `NS_AGENT_IDENTITY_DISCOVERY_DOMAIN`; settings `NS_AGENT_IDENTITY_POSITIVE_TTL_SECONDS`,
+  `NS_AGENT_IDENTITY_NEGATIVE_TTL_SECONDS` and `NS_AGENT_IDENTITY_RESCAN_MAX_EVENTS`.
+- The Foundry discovery poller writes an alias for each discovered agent that has an external id.
+- Runbook `docs/runbooks/agent-identity-resolution.md`.
+- Hosted "real tenant" data mode (PRP-139): `infra/demo/main.bicep` and `infra/appservice/main.bicep`
+  take `dataMode` (`demo` default, `real-tenant`) and `customerId`. Real-tenant mode sets the
+  customer id on both sites, turns the `foundry_discovery`, `gateway_poll` and `billing_export`
+  worker roles on and sets `NS_HOSTED_DATA_MODE`. Commercial only; Government is refused.
+- Per-resource read access for the gateway path in `connector-rbac.bicep`: Log Analytics Data
+  Reader for the workers identity on one workspace and API Management Service Reader for the API
+  identity on one service, through the new `logAnalyticsWorkspaceIds` and `apimServiceIds`
+  parameters. No assignment at resource-group or subscription scope.
+- `scripts/gates/hosted_real_tenant.py` with `access-plan` (read-only plan of role assignments),
+  `access-apply` (applies only assignments approved one by one), `bootstrap-worker` and `verify`
+  (PASS, FAIL or OPEN per source; a source that is not connected is OPEN, never PASS).
+- `scripts/gates/hosted_purge_synthetic.py` with `plan` and `apply`: a dry-run-first, confirmed
+  removal of the synthetic estate, scoped to the retired synthetic customer, with counts-only
+  evidence.
+- Connector run status: each connector role stores the state, reason code, last success time and
+  counts of its last run. `GET /api/v1/sources/status` gives any domain reader the state of the
+  four first sources; `GET /api/v1/admin/sources/status` adds reason codes and counts for
+  customer-level administrators.
+- Connectors admin page: a "First sources" panel with a Connect action per source, a run status
+  column with the reason in words, and a note on the access each source needs.
+- Empty pages now say what is missing and link administrators to the Connectors page (others are
+  told to ask an administrator), instead of a bare "no data" text or a placeholder.
+- Runbook `docs/deploy/hosted-real-tenant.md` and the operator gate definition in
+  `docs/evidence/PRP-139/README.md`. The gate is OPEN: nothing was run against Azure.
+- Azure Monitor AI call telemetry reader (PRP-141): a new worker role `azure_monitor_ai` reads
+  GenAI spans (model calls, tool calls, agent runs) from the Log Analytics workspace behind a
+  workspace-based Application Insights resource, with the deployment's managed identity, through
+  two fixed queries (`AppDependencies`, `AppRequests`). Each row becomes a metadata-only
+  `TelemetryEvent` (ids, span kind, provider, model, outcome, duration, tokens, sampling,
+  external agent id) and is posted to the ingest edge as a registered producer, so authorization,
+  dedupe, the archive and PRP-137's agent identity resolution are the ones every source uses.
+  Prompt, response and tool-call content and personal data are never selected (tested allowlist
+  and denylist).
+- Watermark per workspace and span table, a re-read overlap, and per-tick query and event budgets
+  with run status reasons `query_budget_exhausted`, `event_budget_exhausted`, `rate_limited`,
+  `stalled`, `ingest_failed`, `cloud_mismatch`, `refused_government_unverified`,
+  `source_unreachable` and `partial_results`.
+- Stored connector kind `azure_monitor_ai` (additive `connector_kind` enum value) configured from
+  the admin Connectors page, with a Key Vault producer secret reference; the role idles until it
+  is configured.
+- The sources status summary now computes the Azure Monitor source from the role's run status
+  instead of reporting it as not available in this release.
+- Real-tenant mode starts the role with the other three connector roles; `hosted_real_tenant.py
+  verify` checks row 4 (Azure Monitor) and `access-plan` names the Application Insights
+  workspace.
+- Runbook `docs/runbooks/azure-monitor-ai-telemetry.md`; operator live gate in
+  `docs/evidence/PRP-141/README.md` (OPEN).
+- App Service parameters `probeCosmosUrl`, `probeEventHubsHostPort` and `probeBlobHostPort`
+  and Helm values `probes.cosmosUrl`, `probes.eventHubsHostPort`, `probes.blobHostPort` and
+  `probes.required` set the API's `/readyz` dependency targets (`NS_PROBE_*`). With
+  `probes.required: true` the chart refuses to render when a value is empty or names
+  localhost (PRP-67, PR #451).
+- Hosted smoke checks that an unauthenticated POST to the ingest edge answers 401.
+- A refused `hosted_demo.py` run writes a `<date>-<command>-refused` evidence file (exit
+  code still 2, nothing changed, identifiers withheld).
+- `docs/deploy/hosted-demo.md` sections on probe settings and accepted exceptions
+  (Log Analytics 1 GB daily quota floor, public Log Analytics endpoints, the two-pass
+  identity restart).
+- Contracts for the restored original scope (PRP-70), all additive inside `v1`: capability
+  tags, capabilities and environment on catalog entities, `semver` on agent versions, and
+  sensitivity categories and a residency geography on grounding sources.
+- `EntityRevision` and `EntityRevisionDiff` contracts for version history and diff.
+- Agent-match request, response and feedback contracts for the task-to-agent recommender.
+- `map/v1` contract area with node facets and a topology-change marker.
+- Framework ids `soc2_tsc`, `iso_27001_annex_a`, `gdpr`, `nist_800_53_r5`, `eu_ai_act` and
+  `iso_42001` as mapping targets on compliance controls.
+- Optional tool, service and MCP-server identity on the telemetry event (`schema_version`
+  1.1.0).
+- Structured-query filters on tag, capability, sensitivity category, residency region,
+  residency geography and `contains_personal_data`.
+- A curated, deterministic demo world for local development and CI (PRP-71): 32 named agents
+  in four business domains with descriptions, tags, capabilities, owners and versions, plus
+  services, tools, model deployments, an MCP server and data assets with classification,
+  sensitivity categories and EU or US residency, connected by ownership, access, dependency
+  and delegation edges. Generator profile `--profile demo-world`; ids and names are listed in
+  `sandbox/demo/README.md`.
+- Demo telemetry with tool, service and MCP-server identity on spans, delegation traces, four
+  agents that exist only in telemetry, and one scripted incident (a failing service that
+  degrades exactly its downstream agents), described by `incident-manifest.json`.
+- `make demo-up`, `make demo-down` and `make demo-check`: the local real stack with the demo
+  world and `infra/dev/demo-profile.env`, which turns on the producer store, the MCP server,
+  the deployment scan, lifecycle in dry-run and archive-sourced recommendations against local
+  backends, and a check that fails on an unexplained empty page.
+- Stored feature settings are seeded for the demo profile through the same validation and
+  audit as the settings route.
+- Agent and tool matching (PRP-72): `POST /api/v1/recommendations/domains/{domain}/match` takes a
+  task description and returns a ranked list of candidate agents and tools from the caller's
+  scope. Each candidate carries a relative 0-1 score, a confidence value that is not a
+  probability, and the contribution of every signal: capability and tag match, lexical
+  relevance, graph proximity to named context entities, and historical success, latency and
+  usage from the per-agent aggregates. Candidates without telemetry are flagged as cold start
+  and their confidence is capped.
+- Match feedback: `POST .../match/feedback` records an accept or reject per principal, match
+  and candidate. Feedback from at least three distinct principals moves later rankings for
+  similar tasks by a bounded amount (default 0.15 of score) that is shown in the explanation.
+- `GET .../match/metrics` returns match, feedback, accept and reject counts and the acceptance
+  rate for a window. The rate is null when there is no feedback.
+- Container `recommendation_feedback` with a per-item TTL. It stores normalized task tokens and
+  the principal pseudonym, never the task text.
+- Settings `NS_MATCH_WEIGHTS`, `NS_MATCH_CANDIDATE_CAP`, `NS_MATCH_FEEDBACK_BOUND`,
+  `NS_MATCH_MIN_PRINCIPALS` and `NS_MATCH_FEEDBACK_TTL_DAYS`, the optional `agent_matcher`
+  readiness component, and the runbook `docs/runbooks/agent-match.md`.
+- A 10,000-agent in-memory latency profile under `tests/load/agent_match_latency`. It measures and
+  records; it is not a claim about Azure AI Search or Cosmos.
+- Data access questions (PRP-73): `POST /api/v1/catalog/access/query` lists the in-scope agents
+  with a `reads` or `writes` edge to named data assets, or to the assets matching a filter on
+  sensitivity category, the personal-data flag, classification, residency region or region
+  group. Each row carries the mode, edge status (asserted, inferred, curated), confidence,
+  provenance, evidence ids and last-observed time. Rows are observed access, not entitlements.
+- `POST /api/v1/catalog/access/dependents` lists the entities that depend on a failing service
+  or tool, grouped by depth 1 to 5 with the relation path.
+- `GET /api/v1/catalog/access/region-groups` returns the region groups for the caller's cloud.
+  The groups `eu` (locations in EU member states) and `europe` (the Azure Europe geography
+  list) are a point-in-time copy from Microsoft Learn in `region_groups.yaml`, empty for the
+  Government cloud. They are location lists, not a legal determination.
+- All three routes require `data.read`, derive scope only from the server identity and are also
+  served under the `/catalog/access` alias. The query and dependents routes write one
+  allowed-read audit record holding the domains read and the result count only.
+- Page `/catalog/access` ("Data access") with the three questions, a dependents panel, a result
+  table and a partial-result banner; a nav entry gated on `data.read`; the runbook
+  `docs/runbooks/catalog-access.md`.
+- The catalog projection infers `reads` and `writes` edges from telemetry `data_source_refs`
+  that name a canonical `grounding_source` of the event's own cloud and customer (rule
+  `data_source_ref`). Refs with unknown access, a foreign owner, a non-canonical id or another
+  entity type are counted and skipped. An asset that is not in the catalog is quarantined with
+  reason `asset_unresolved`; no asset entity is created. Setting
+  `NS_WORKER_CATALOG_DATA_ACCESS_EDGES` (default true) turns the rule off.
+- Core `neurosphere_core.catalog.graph.access` (`AccessEngine`, `AccessQuery`, `AccessResult`)
+  for later map and copilot work to reuse.
+- Live map topology backend (PRP-74). The viewport now returns `service`, `tool` and `mcp_server`
+  nodes, and every node carries `facets` (entity type, environment, cloud, tags, lifecycle,
+  health, error rate and count, request count, sensitivity, residency). The viewport takes
+  repeatable `node_type`, `tag`, `environment`, `cloud` and `health` filters; an unknown value is
+  422 `invalid_filter`.
+- `GET /api/v1/map/domains/{domain_id}/search` scans the whole in-scope domain on the server and
+  returns a bounded list with per-kind, health, environment and cloud counts, and a truncation
+  reason when the scan cap or time limit stopped it. `GET .../neighborhood/{node_id}` returns a
+  node and its direct neighbours. `POST .../impact` lists what depends on a node, grouped by
+  depth 1 to 5. All three need `data.read` on the path domain.
+- The realtime socket pushes a `topology` message (changed ids, change kinds, `refetch`) when the
+  catalog adds, removes or changes a node or edge in a subscribed domain. Settings:
+  `NS_MAP_TOPOLOGY_ENABLED`, `NS_MAP_TOPOLOGY_POLL_SECONDS`, `NS_MAP_TOPOLOGY_SCAN_PAGES`,
+  `NS_MAP_SEARCH_SCAN_PAGES`, `NS_MAP_SEARCH_TIMEOUT_MS`, `NS_MAP_DERIVED_FAILING_RATIO` and
+  `NS_MAP_DERIVED_DEGRADED_RATIO`.
+- Runbook `docs/runbooks/live-map.md`.
+- Page `/recommendations/find` ("Find an agent", Quality navigation, PRP-75): type a task and get
+  the ranked agents and tools of the selected domain from the PRP-72 matcher, each with its score,
+  relative confidence, cold-start label and a per-signal explanation table (observed or "no
+  telemetry yet", weight, contribution), the related entities behind graph proximity, and links to
+  the catalog entity and the map.
+- Accept and Reject on every candidate post to the match feedback route; the decision shows only
+  after the API confirms it, can be changed, and a failure keeps the previous decision.
+- A metrics strip with matches, accepts, rejects and the acceptance rate ("no feedback yet" when
+  there is none, never 0 percent), stated as an outcome to observe rather than a target met, and a
+  metadata-completeness tile that shows "not available" until PRP-76's endpoint exists.
+- Partial, cold-start, empty and error states; result count and partial state are announced in a
+  live region. The task text stays in page memory only.
+- Runbook `docs/runbooks/agent-match-ui.md`; mock API module
+  `frontend/tests/mock-api/features/agent-match.ts`.
+- Catalog version history (PRP-76): every catalog create, import, update, deprecate and
+  recertify now records an immutable revision in a new optional `catalog_revisions` store.
+  `GET /api/v1/catalog/versions` lists revisions newest first with gaps marked, and
+  `GET /api/v1/catalog/versions/diff` compares two versions, calling out added and removed
+  capabilities and tags. Entities written before this release show one `reconstructed`
+  revision; no earlier version is invented.
+- `POST /api/v1/catalog/edge-assertions` declares an owner (`owned_by`) or a data scope
+  (`reads`, `writes`) as an audited edge with provenance `declared`. Only those relations
+  are accepted, and a repeated assertion returns the same edge.
+- `GET /api/v1/catalog/undeclared-agents` lists draft agents that telemetry discovered and
+  nobody registered. `GET /api/v1/catalog/completeness` reports, for registered agents in
+  the caller's scope, the share with an owner, a semantic version and capability tags.
+  Ratios are `null` when there are no agents, and the numbers say nothing about quality or
+  compliance.
+- The registration form takes owner, tags, capabilities, environment, a semantic version
+  (AgentVersion only, checked client-side and server-side) and data scopes, and reports
+  each declared edge's result. Entity pages gain a History tab with a two-version diff.
+  The new `/catalog/undeclared` page offers Register for each draft, and the catalog
+  explorer shows a completeness tile. The find-an-agent page now shows the completeness
+  percentage.
+- Runbook `docs/runbooks/catalog-registration.md`.
+- Live map filter bar for node type, tag, environment, cloud and health, kept in the URL and shared with the table view (PRP-77, PR #405).
+- Live map search box that jumps to any node: server search, neighbourhood merge under the 2000-node client cap, camera centring (PRP-77, PR #405).
+- Incident view: "Show impact" (shortcut `i`) highlights every dependent of the selected node with a ring and a text list by depth (1 to 5), recomputes live when health or topology changes, and starts by itself when the selected node turns failing (PRP-77, PR #405).
+- Map table parity: the same filters, search and impact toggle, plus kind, environment, cloud, health, error-rate and depth columns (PRP-77, PR #405).
+- Own shapes and labels for service, tool and MCP server nodes, and an error-rate size option (PRP-77, PR #405).
+- Interaction-latency measurement `frontend/tests/e2e/map-latency.spec.ts` and evidence file `docs/evidence/G07/map/interaction-latency.json` for the supported 2000-node view (PRP-77, PR #405).
+- Copilot tools (PRP-78): `graph_query` (bounded structured graph read: depth 3, 100 nodes, 300
+  edges, 50 start ids, `grants_access_to` excluded), `get_timeline` (changes, metric shifts and
+  recommendations over 5 to 1440 minutes, 100 entries, `sections_omitted` for sections the caller
+  cannot read) and `recommend_agent` (at most 5 domains). Each rechecks the caller's scope per
+  call and writes one `copilot.tool_call` audit record (outcome allowed, refused or failed;
+  arguments and rows never recorded).
+- A `progress` SSE event on the message stream and a progress line in the copilot dock.
+- Recorded demo model: `NS_COPILOT_MODE=recorded` (local only, `misconfigured` elsewhere) replays
+  five scripted demo questions and answers extractively from real tool results, labelled
+  synthetic in `GET /api/v1/copilot/status` and in the dock ("Recorded demo model, not AI").
+  The demo profile turns it on (`NS_DEMO_COPILOT_MODE=recorded`); the demo check requires a ready,
+  synthetic status and one cited answer. Runbook: `docs/runbooks/copilot.md`; the first real-model
+  turn with the new tools is OPEN (PRP-64).
+- Hosted profile `everything-on` (PRP-82). It is a new `hostedProfile` parameter on
+  `infra/demo/main.bicep` and `infra/appservice/main.bicep`. The default `baseline` renders
+  exactly as before. `everything-on` switches on the following on top of the real-tenant mode:
+  - the recommendations worker on the archive source;
+  - the connector roles;
+  - Azure AI Search, when a search service is named;
+  - the MCP server on the API host;
+  - deployment scan and lifecycle dry-run;
+  - the copilot on an approved endpoint.
+- The template refuses `everything-on` at what-if if any of these hold: an empty copilot
+  endpoint, copilot mode `disabled`, demo data mode, or the synthetic `synthco` customer.
+  Nothing is seeded into a hosted environment.
+- `hosted_demo.py plan` and `deploy` take `--hosted-profile`, `--search-provider` and
+  `--search-service`. They refuse the same combinations before any Azure call.
+  `deploy-hosted.yml` passes the repository variables `NS_HOSTED_PROFILE`,
+  `NS_HOSTED_SEARCH_PROVIDER` and `NS_HOSTED_SEARCH_SERVICE` only when they are set.
+- A signed-in navigation walk, `frontend/tests/hosted/hosted-nav-walk.spec.ts`, which an
+  operator runs; it does not run in CI. It opens every navigation entry and every manifest
+  route, and records `nav-walk.json`, `build.json` and `copilot.json`. It fails a page in any
+  of these cases:
+  - it shows an error;
+  - it shows a "not configured" message;
+  - an API call answers with an unexplained 4xx/5xx;
+  - it shows an empty state while its source is connected;
+  - it shows no rows and no recorded reason.
+
+  An offline test fails when a manifest route has no expectation.
+- `scripts/gates/hosted_profile_evidence.py`, an offline validator for
+  `docs/evidence/hosted/<date>-<image-tag>/`. It fails when:
+  - a file holds a token, key, host name, GUID or resource id;
+  - the walk is incomplete;
+  - a `seed.json` is present;
+  - the served entry-asset hash differs from the hash in the deployed frontend image, so a
+    stale site cannot pass. Its `image-build` subcommand extracts that hash.
+- Operator runbook `docs/deploy/hosted-everything-on.md`. No step in it was run by this
+  change; the deploy, the signed-in walk and the live copilot turn stay open until an
+  operator runs them.
+- Governance contracts (PRP-99), all additive inside `v1`. These are wire contracts only:
+  nothing stores, routes or enforces them until PRP-100 to PRP-109 ship, and content
+  capture stays off by default.
+- Opt-in content channel: a transient `ContentEnvelope` and a secret-free `RedactedContent`
+  whose text is rejected when it contains a known credential format; the telemetry
+  `payload_ref` gains metadata-only capture fields (`schema_version` 1.2.0).
+- `interactions/v1` contract area: detection findings, the metadata-only interaction record,
+  capture policies (redact by default, 90-day retention by default), access purpose and
+  export manifest.
+- `policy/v1` contract area: policy definitions with nine typed rule kinds and no expression
+  language, violations, exceptions, the policy decision request and response, and
+  enforcement bindings (audit mode by default).
+- `notifications/v1` contract area: channels (endpoints held only as Key Vault secret
+  references), subscriptions and delivery records with no recipient address or body.
+- Agent-version approval state, the `approval_state` query field, six governance write
+  actions on connector manifests, eleven estate connector kinds, three admin config kinds,
+  three system settings and the privileged, time-bound `interaction_investigator` role (no
+  permissions until PRP-104).
+
+### Changed
+- Agent, model and domain latency and error series still count `model_call` spans only; the
+  realtime map delta still shows agent and model nodes only until the map gains tool and service
+  node kinds (PRP-74, PRP-77).
+- The lifecycle engine honours a per-record `expires_at` when it is earlier than the class
+  rule's maximum retention; minimum retention and legal holds still win.
+- `cryptography` and `jsonschema` are direct dependencies of `packages/core`.
+- The ingest router passes the request correlation id to the traces and events ingest paths.
+- The viewer, analyst, domain steward, admin and security auditor roles hold `govpolicy.read`;
+  domain steward and admin hold `govpolicy.manage`.
+- Publish and retire draft a `governance_policy_publish` action intent; it stays advisory ("no
+  supported write connector") until the PRP-108 platform-control target exists.
+- `scripts/gates/hosted_demo.py plan` and `deploy` now require `--data-mode`, and `--customer-id`
+  reaches both the generated parameters and the registration. The `deploy-hosted.yml` pipeline
+  reads the mode from the repository variable `NS_HOSTED_DATA_MODE` and fails when it is unset.
+- `scripts/gates/hosted_demo_seed.py` requires `--demo-environment <deployment id>` and refuses a
+  real-tenant registration, so a real environment cannot be re-seeded with synthetic data.
+- **Helm upgrade note:** the chart now requires `env.NS_ENV` (like `env.NS_CLOUD`); a release
+  whose values do not set it fails to render. Set `prod` for a hosted install, `local` only for a
+  dev cluster. Before this, an install without it ran as local and probed the emulators on
+  localhost (#452).
+- App Service sites build their app settings with unique names, so a key repeated in
+  `apiAppSettings` (or the workers and frontend equivalents) overrides the generated value
+  instead of appearing twice (#454). The Helm `probes.required` localhost check matches the
+  host exactly (`localhost`, `127.0.0.1`, `::1`).
+- A hosted teardown that leaves the resource group for the platform (the Defender system topic
+  is still live) now reports `PARTIAL` and exits 4; run teardown again later to finish (#453).
+  Hosted smoke and az error output also withhold the known resource group, site, subscription,
+  deployment and tenant names.
+- Outside `NS_ENV=local`, `/readyz` reports `probe_unconfigured` for an unset
+  `NS_PROBE_*` setting instead of probing the emulator on localhost. Local behaviour is
+  unchanged.
+- App Service sites emit `publicNetworkAccess: Enabled` explicitly, so a redeploy resets
+  a site someone set to `Disabled`.
+- Hosted teardown classifies the Defender for Storage Event Grid system topic of the demo
+  storage account as `platform_managed`: it is never deleted by the script, the storage
+  account is deleted, and the resource group is left until the platform removes the topic.
+  Unknown foreign resources still refuse.
+- `hosted_demo.py plan` and `deploy` refuse a budget start date that is not the first of a
+  month (`yyyy-MM-01T00:00:00Z`; a bare `yyyy-MM-01` is completed).
+- Hosted smoke: the `/readyz` not-proxied check needs exactly 404 on `/readyz` and
+  `/readyz/`, the `HealthCheckStatus` read retries up to three times, and az error text is
+  scrubbed with a word allowlist.
+- Removing hosted register rows also deletes them from the Cosmos register.
+- The additive-only contract baseline was refreshed and its exception list is empty.
+- `docker-compose.yml` forwards the demo profile's settings when they are exported and lets
+  the evaluation pilot domain be overridden. Defaults are unchanged, so `make stack-up` and a
+  plain `docker compose up` behave as before.
+- In the demo world only, the seed grants the signed-in operator each persona role over the
+  demo domains so one sign-in opens the role-gated pages.
+- Not part of the demo profile: the copilot stays off until PRP-78 ships the recorded mode,
+  write-target apply stays advisory locally (the management host cannot be pointed at a
+  loopback fake), and the demo world is never loaded into a hosted environment.
+- Matching is a recommendation only. It is lexical, uses untuned default weights, and never
+  invokes or changes an agent. Tools without a domain are not candidates.
+- Every access answer is bounded and says so: fixed server ceilings on assets scanned,
+  accessors, depth and time that a request can only lower, and `truncated`, `truncated_reason`
+  and `assets_scanned` on every response.
+- An asset with no recorded sensitivity, classification, region or personal-data value is
+  reported as not assessed, and only when asked for. It is never counted as a match or as a
+  non-match.
+- A `residency_regions` filter value that is not a known region of the caller's cloud is a 422
+  `unknown_region`. A request body that carries customer, cloud or domain scope fields is
+  refused with 422.
+- Known limits of this release follow.
+- Telemetry that names assets with a `data_asset` type segment produces no inferred edges;
+  only `grounding_source` ids do.
+- Evidence ids are shown as text; there is no evidence link target yet.
+- Asset filtering is an application-side bounded scan. Its Cosmos request-unit cost is not
+  measured, and visual baselines for the new page are not captured.
+- A service, tool or MCP server with no measured subject point gets an inferred health from its
+  failing dependents, flagged `health_inferred` and never `ok`. The `health` filter matches
+  measured health only.
+- Model deltas on the realtime socket now carry the viewport's deployment ids; with the topology
+  switch off they are dropped.
+- Known limits: topology changes beyond `NS_MAP_TOPOLOGY_SCAN_PAGES` pages are not notified. The
+  viewport stays bounded at 2000 nodes and 5000 edges; the map is not claimed to meet the
+  50k-node or 200 ms criterion.
+- A catalog save whose revision write fails still succeeds and returns
+  `X-NeuroSphere-Warning: revision_write_failed`; the header is now exposed through CORS.
+- Under an `enforce` registration policy, creating or importing an AgentVersion as `active`
+  without approval is refused with `registration_blocked`. `audit` and `off` modes are
+  unchanged.
+- A semantic version that does not parse is refused with `invalid_version_label`.
+- The demo settings seed no longer stores the placeholder `copilot` row when the demo copilot mode
+  is `recorded`, and the demo check reports `switched_off` instead of `pending_prp_78` when an
+  operator disables the demo copilot.
+- The additive-only contract baseline was refreshed and its exception list is empty.
+
+### Fixed
+- The scripted demo incident now shows in the dashboards: a failed call to the outage service
+  abandons the model call that was waiting on it, which is the span kind the aggregates count.
+  Before, every domain showed an hourly error rate of zero.
+- The recommendations worker role no longer restarts on every tick when an archived cost
+  record carries an unreported token count.
+- `make demo-up` no longer leaves the workers unhealthy a few minutes after it finishes: the
+  closing catalog seed container seeds the same profile as the rest of the stack.
+- The seed publish waits and retries when the Event Hubs emulator throttles it, and
+  `make demo-check --wait-seconds` waits for a domain whose error series is still draining.
+- The map now refetches when the server pushes a topology change, so new agents and edges appear without a reload (PRP-77, PR #405).
+- A live delta that omits a metric no longer blanks the last known value, and model nodes now update live (PRP-77, PR #405).
+
+### Security
+- The frontend edge image moves to `nginxinc/nginx-unprivileged:mainline-alpine` (nginx 1.31.7),
+  which fixes six High nginx advisories present in the stable 1.30.6 base; the time-boxed scanner
+  exceptions for them are removed (PR #410).
+- Security suite `tests/security/content_redaction` proves no matched text reaches logs,
+  exceptions, `repr` or output (including hashes, encodings and length hints) and that every
+  injected fault fails closed.
+- Captured content never reaches the copilot or MCP (GD-3): structural import and tool-list
+  tests, and canary tests over logs, audit records, SIEM events and the OpenAPI examples.
+- Every content read and export is refused with a denial record for admin, security auditor,
+  steward, analyst, viewer, an expired investigator and an investigator of another domain,
+  customer or cloud.
+- A replay span body comes only from the record the trace assembly shows for that span (same
+  trace, first record per span id), never from another interaction's pointer.
+- Pin self-approval prohibition for all five governance kinds regardless of stored review-policy overrides.
+- Clear forged AgentVersion approval on ordinary create/import and preserve stored approval on PUT. Registration enforcement on ordinary lifecycle activation remains deferred to PRP-76; no universal activation enforcement or external-system effect is claimed.
+- The hosted sandbox seed and grant scripts end Azure, httpx and OS errors with a one-line
+  `REFUSED` or `FAILED` message naming only the exception type, never a traceback or the
+  error text. A malformed Key Vault response is refused cleanly.
+- The hosted sandbox credential guard refuses when `AZURE_CLIENT_SECRET` is set; hosted
+  access is Entra only (use `az login`).
+
 ## [0.1.0-rc.5] - 2026-11-18
 
 Entra-based administrators (PRP-138, decision D20). Contracts are unchanged; no migration.
