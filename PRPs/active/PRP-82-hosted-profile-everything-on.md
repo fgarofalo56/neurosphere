@@ -234,13 +234,13 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | lane A (implementer worktree) | plan approved 2026-12-01 (session mode, 3 lanes); dispatched 2026-12-01 |
+| 1 | review | worktree-agent-a888a8dc22c409460 @ 7f1f678d | verified 2026-12-01: 197 passed (hosted_profile, hosted_demo, infra, hosted_data_path), ruff clean; guards are Bicep fail(); in review |
 | 1b | todo | | serial after 1: hosted_demo.py flags + GENERATED_PARAMS |
 | 1c | todo | | serial after 1b: deploy-hosted.yml repo vars |
 | 2 | todo | | after 1 |
-| 3 | in-progress | worktree-agent-af198435d250a9c67 @ f69c2029 | verified 2026-12-01 (10 passed, --list 72, lint/typecheck clean); review CHANGES REQUIRED (domain loop drops failures; rows-never-rendered passes on any allowed entry); rework round 1 dispatched |
+| 3 | merged | worktree-agent-a4a5ab9f29d5d05de -> b1d5bab6 | 2026-12-01: review blockers (domain loop dropped failures; rows-never-rendered passed) fixed in rework dafeae91, confirmed in judge/mergeDomainResults/enforceReason; 50 hosted_profile passed, --list 72, lint + typecheck clean after merge |
 | 4 | merged | worktree-agent-a00c422548b5d9c81 -> d25c5b3b | 2026-12-01: review blocker (bare hosts) fixed in rework a9dbfc8a, confirmed on the reviewer's failing inputs; 33 validator tests, hosted_profile + gates 482 passed after merge |
-| 4b | todo | | after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
+| 4b | in-progress | implementer worktree | dispatched 2026-12-01; after 3: align build.json contract (walk records served entry-asset hash; validator compares it to the hash expected from the deployed image tag, clarification 7) |
 | 5 | todo | | |
 | 6 | todo | | |
 
