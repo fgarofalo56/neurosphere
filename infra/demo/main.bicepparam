@@ -32,7 +32,7 @@ param apimServiceIds = []
 // what-if. docs/deploy/hosted-everything-on.md has the operator commands.
 param hostedProfile = 'baseline'
 
-param integrationSubnetId ='REPLACED-AT-DEPLOY'
+param integrationSubnetId = 'REPLACED-AT-DEPLOY'
 param privateEndpointSubnetId = 'REPLACED-AT-DEPLOY'
 param cosmosDnsZoneId = 'REPLACED-AT-DEPLOY'
 param eventHubsDnsZoneId = 'REPLACED-AT-DEPLOY'
