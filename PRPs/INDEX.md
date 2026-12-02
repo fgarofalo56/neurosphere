@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-82-hosted-profile-everything-on](active/PRP-82-hosted-profile-everything-on.md) | P0 | 2/9 (22%) | todo 5, in-progress 1, review 1, merged 2 | sonnet / sonnet | required |
+| [PRP-82-hosted-profile-everything-on](active/PRP-82-hosted-profile-everything-on.md) | P0 | 3/9 (33%) | todo 3, in-progress 1, review 2, merged 3 | sonnet / sonnet | required |
 
 ## Backlog
 
