@@ -47,6 +47,18 @@ FORBIDDEN_FILES = ("seed.json",)
 DIR_NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
 SOURCE_RESULTS = frozenset({"PASS", "OPEN", "FAIL"})
 
+_AZURE_HOST = re.compile(
+    r"\b(?:[a-z0-9-]+\.)+(?:azure\.(?:com|net|us)|azurewebsites\.(?:net|us)"
+    r"|windows\.(?:net|us)|microsoftonline\.(?:com|us)|azure-api\.net|azurecr\.io"
+    r"|azurefd\.net|azureedge\.net)(?![a-z0-9-])",
+    re.IGNORECASE,
+)
+# Any dotted host ending in a common TLD; a trailing ".json"-style extension is not a host.
+_GENERIC_HOST = re.compile(
+    r"\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|us|gov)(?![a-z0-9-]|\.[a-z0-9])",
+    re.IGNORECASE,
+)
+
 # (label, pattern) pairs; the label is reported, never the matched text.
 _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
@@ -56,6 +68,8 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         ),
     ),
     ("a URL host", re.compile(r"\bhttps?://", re.IGNORECASE)),
+    ("an Azure host name", _AZURE_HOST),
+    ("a host name", _GENERIC_HOST),
     ("a JWT-like token", re.compile(r"\beyJ[A-Za-z0-9_-]{5,}")),
     ("a bearer credential", re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE)),
     (
@@ -71,7 +85,7 @@ _REDACTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 _LONG_BASE64 = re.compile(r"[A-Za-z0-9+/_-]{40,}={0,2}")
-_HEX_ONLY = re.compile(r"^[0-9a-fA-F]+$")
+_HEX_ONLY = re.compile(r"^(?:sha256[:-])?[0-9a-fA-F]+$")
 
 
 def scan_text(text: str) -> list[str]:
@@ -87,6 +101,34 @@ def scan_text(text: str) -> list[str]:
         ):
             found.append("a key-shaped value")
             break
+    return found
+
+
+def _json_strings(node: Any) -> list[str]:
+    """Every decoded string value and key in a parsed JSON document."""
+    if isinstance(node, str):
+        return [node]
+    if isinstance(node, Mapping):
+        out: list[str] = []
+        for key, value in node.items():
+            out.append(str(key))
+            out.extend(_json_strings(value))
+        return out
+    if isinstance(node, list):
+        return [text for item in node for text in _json_strings(item)]
+    return []
+
+
+def _scan_file(path: Path, text: str) -> list[str]:
+    """Scan raw text, plus every decoded string for JSON (defeats unicode-escape bypass)."""
+    found = scan_text(text)
+    if path.suffix.lower() == ".json":
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            return found
+        for decoded in _json_strings(doc):
+            found.extend(label for label in scan_text(decoded) if label not in found)
     return found
 
 
@@ -215,7 +257,7 @@ def validate(directory: Path) -> list[str]:
         except (OSError, UnicodeDecodeError):
             problems.append(f"{rel}: not readable as UTF-8 text")
             continue
-        for label in scan_text(text):
+        for label in _scan_file(path, text):
             problems.append(f"{rel}: contains {label} (counts and names only)")
 
     def load(name: str) -> Any:

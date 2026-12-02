@@ -25,6 +25,10 @@ GUID = "1234abcd" + "-" + "12ab" + "-" + "34cd" + "-" + "56ef" + "-" + "12345678
 HOST = "http" + "s://" + "example.invalid/path"
 JWT_LIKE = "ey" + "J" + "hbGciOiJub25lIn0"
 RESOURCE_ID = "/" + "subscriptions" + "/" + "fake-sub"
+AZURE_HOST = "myacct" + "." + "blob.core" + "." + "windows.net"
+VAULT_HOST = "foo" + "." + "vault" + "." + "azure.net"
+OPENAI_HOST = "myacct" + "." + "openai" + "." + "azure.com"
+COM_HOST = "api" + "." + "example" + "." + "com"
 
 
 def load() -> ModuleType:
@@ -187,3 +191,49 @@ def test_sources_need_a_known_result(evidence: Path) -> None:
 
 def test_not_a_directory_is_refused(tmp_path: Path) -> None:
     assert load().main(["validate", str(tmp_path / "missing")]) == 2
+
+
+@pytest.mark.parametrize("host", [AZURE_HOST, VAULT_HOST, OPENAI_HOST, COM_HOST])
+def test_bare_host_fails(evidence: Path, host: str) -> None:
+    write_json(evidence / "extra.json", {"endpoint": host})
+    found = problems(evidence)
+    assert any("extra.json" in p and "host name" in p for p in found), found
+
+
+def test_unicode_escaped_guid_in_json_fails(evidence: Path) -> None:
+    escaped = "".join("\\u" + format(ord(c), "04x") for c in GUID)
+    (evidence / "extra.json").write_text('{"id": "' + escaped + '"}\n', encoding="utf-8")
+    found = problems(evidence)
+    assert any("extra.json" in p and "GUID" in p for p in found), found
+
+
+def test_sha256_prefixed_plan_hash_passes(evidence: Path) -> None:
+    for prefix in ("sha256-", "sha256:"):
+        write_json(
+            evidence / "plan.json",
+            {"plan_hash": prefix + "0f" * 32, "image_tag": TAG, "date": DATE},
+        )
+        assert problems(evidence) == []
+
+
+def test_secret_in_nested_non_seed_file_fails(evidence: Path) -> None:
+    (evidence / "logs").mkdir()
+    (evidence / "logs" / "run.txt").write_text("note " + GUID + "\n", encoding="utf-8")
+    assert any("logs/run.txt" in p and "GUID" in p for p in problems(evidence))
+
+
+def test_non_utf8_file_is_flagged(evidence: Path) -> None:
+    (evidence / "blob.bin").write_bytes(b"\xff\xfe\x00bad")
+    assert any("blob.bin" in p and "UTF-8" in p for p in problems(evidence))
+
+
+def test_image_tag_and_file_names_are_not_hosts(evidence: Path) -> None:
+    tag = "0.1.0-rc.6"
+    root = evidence.rename(evidence.parent / f"{DATE}-{tag}")
+    write_json(root / "plan.json", {"plan_hash": "ab" * 32, "image_tag": tag, "date": DATE})
+    write_json(root / "build.json", {"served_build": tag})
+    (root / "README.md").write_text(
+        "See nav-walk.json, build.json and README.md; routes /map and /billing.\n",
+        encoding="utf-8",
+    )
+    assert problems(root) == []
