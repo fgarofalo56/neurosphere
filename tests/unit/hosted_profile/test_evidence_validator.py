@@ -20,6 +20,7 @@ SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "gates" / "hosted_pro
 TAG = "rc7"
 DATE = "2026-12-01"
 DIRNAME = f"{DATE}-{TAG}"
+HASH = "Dk3_x-9Q"  # the shape Vite emits: 8 characters of base64url
 
 GUID = "1234abcd" + "-" + "12ab" + "-" + "34cd" + "-" + "56ef" + "-" + "123456789abc"
 HOST = "http" + "s://" + "example.invalid/path"
@@ -80,7 +81,8 @@ def evidence(tmp_path: Path) -> Path:
     write_json(
         root / "copilot.json", {"copilot": "answered", "answer_length": 240, "citation_count": 3}
     )
-    write_json(root / "build.json", {"served_build": TAG})
+    write_json(root / "build.json", {"image_tag": TAG, "served_asset_hash": HASH})
+    write_json(root / "image-build.json", {"image_tag": TAG, "asset_hash": HASH})
     (root / "README.md").write_text("Operator run: counts and names only.\n", encoding="utf-8")
     return root
 
@@ -166,8 +168,72 @@ def test_nested_seed_json_fails(evidence: Path) -> None:
 
 
 def test_stale_build_fails(evidence: Path) -> None:
-    write_json(evidence / "build.json", {"served_build": "rc1"})
+    write_json(evidence / "build.json", {"image_tag": TAG, "served_asset_hash": "OldHash1"})
     assert any("stale" in p for p in problems(evidence))
+
+
+def test_walk_tag_mismatch_fails(evidence: Path) -> None:
+    write_json(evidence / "build.json", {"image_tag": "rc1", "served_asset_hash": HASH})
+    found = problems(evidence)
+    assert any("build.json: image_tag does not equal" in p for p in found), found
+
+
+def test_image_build_tag_mismatch_fails(evidence: Path) -> None:
+    write_json(evidence / "image-build.json", {"image_tag": "rc1", "asset_hash": HASH})
+    found = problems(evidence)
+    assert any("image-build.json: image_tag does not equal" in p for p in found), found
+
+
+def test_old_served_build_shape_fails(evidence: Path) -> None:
+    write_json(evidence / "build.json", {"served_build": TAG})
+    found = problems(evidence)
+    assert any("served_asset_hash is required" in p for p in found), found
+
+
+SAMPLE_INDEX = (
+    '<!doctype html><html><head><link rel="stylesheet" href="/assets/index-B3xQ_9aZ.css">'
+    '<script type="module" crossorigin src="/assets/index-Dk3_x-9Q.js"></script>'
+    '<link rel="modulepreload" href="/assets/vendor-AbCdEf12.js"></head><body></body></html>'
+)
+
+
+def test_extract_asset_hash_from_vite_index() -> None:
+    assert load().extract_asset_hash(SAMPLE_INDEX) == HASH
+    assert load().extract_asset_hash("<html></html>") is None
+
+
+def test_image_build_writes_record(tmp_path: Path) -> None:
+    index = tmp_path / "index.html"
+    index.write_text(SAMPLE_INDEX, encoding="utf-8")
+    out = tmp_path / "ev" / "image-build.json"
+    argv = ["image-build", "--image-tag", TAG, "--index-html", str(index), "--out", str(out)]
+    assert load().main(argv) == 0
+    assert json.loads(out.read_text(encoding="utf-8")) == {"image_tag": TAG, "asset_hash": HASH}
+
+
+def test_image_build_without_entry_asset_fails(tmp_path: Path) -> None:
+    index = tmp_path / "index.html"
+    index.write_text("<html></html>", encoding="utf-8")
+    out = tmp_path / "image-build.json"
+    argv = ["image-build", "--image-tag", TAG, "--index-html", str(index), "--out", str(out)]
+    assert load().main(argv) == 1
+    assert not out.exists()
+
+
+def test_image_build_help_carries_docker_command(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        load().main(["image-build", "--help"])
+    out = capsys.readouterr().out
+    assert "docker run --rm --entrypoint cat" in out
+    assert "/frontend:<tag> /usr/share/nginx/html/index.html" in out
+
+
+def test_ts_and_python_entry_regex_agree() -> None:
+    root = Path(__file__).resolve().parents[3]
+    ts = (root / "frontend" / "tests" / "hosted" / "nav-walk-support.ts").read_text(
+        encoding="utf-8"
+    )
+    assert load().ENTRY_ASSET_RE.pattern.replace("/", "\\/") in ts
 
 
 def test_directory_name_must_match_plan(evidence: Path) -> None:
@@ -177,7 +243,15 @@ def test_directory_name_must_match_plan(evidence: Path) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ["plan.json", "sources.json", "nav-walk.json", "copilot.json", "build.json", "README.md"],
+    [
+        "plan.json",
+        "sources.json",
+        "nav-walk.json",
+        "copilot.json",
+        "build.json",
+        "image-build.json",
+        "README.md",
+    ],
 )
 def test_missing_file_fails(evidence: Path, name: str) -> None:
     (evidence / name).unlink()
@@ -231,7 +305,8 @@ def test_image_tag_and_file_names_are_not_hosts(evidence: Path) -> None:
     tag = "0.1.0-rc.6"
     root = evidence.rename(evidence.parent / f"{DATE}-{tag}")
     write_json(root / "plan.json", {"plan_hash": "ab" * 32, "image_tag": tag, "date": DATE})
-    write_json(root / "build.json", {"served_build": tag})
+    write_json(root / "build.json", {"image_tag": tag, "served_asset_hash": HASH})
+    write_json(root / "image-build.json", {"image_tag": tag, "asset_hash": HASH})
     (root / "README.md").write_text(
         "See nav-walk.json, build.json and README.md; routes /map and /billing.\n",
         encoding="utf-8",

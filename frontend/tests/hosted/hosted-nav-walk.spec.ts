@@ -30,7 +30,7 @@ import {
  *
  * Output (names and counts only), into NS_HOSTED_EVIDENCE_DIR or temp/hosted-demo/evidence:
  *   nav-walk.json  [{route, status, rows_seen, allowed_reason, failures?}]
- *   build.json     the build identifier the frontend serves (entry asset hash)
+ *   build.json     {image_tag, served_asset_hash}: deployed image tag + served entry asset hash
  *   copilot.json   one catalog question: outcome, answer length, citation count
  */
 
@@ -173,8 +173,12 @@ test.describe("hosted navigation walk", () => {
     const build = await readBuild(page);
     writeJson("build.json", build);
     expect(
-      build.entry_hash,
+      build.served_asset_hash,
       "the entry asset hash was not found in the served index",
+    ).not.toBeNull();
+    expect(
+      build.image_tag,
+      "set NS_HOSTED_IMAGE_TAG to the deployed image tag (letters, digits, . _ -)",
     ).not.toBeNull();
   });
 
