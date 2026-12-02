@@ -234,12 +234,12 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | plan approved 2026-12-01 (session mode, 3 lanes) |
+| 1 | in-progress | lane A (implementer worktree) | plan approved 2026-12-01 (session mode, 3 lanes); dispatched 2026-12-01 |
 | 1b | todo | | serial after 1: hosted_demo.py flags + GENERATED_PARAMS |
 | 1c | todo | | serial after 1b: deploy-hosted.yml repo vars |
 | 2 | todo | | after 1 |
-| 3 | todo | | |
-| 4 | todo | | |
+| 3 | in-progress | lane B (implementer worktree) | dispatched 2026-12-01 |
+| 4 | in-progress | lane C (implementer worktree) | dispatched 2026-12-01 |
 | 5 | todo | | |
 | 6 | todo | | |
 
