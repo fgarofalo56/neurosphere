@@ -1,7 +1,9 @@
 ---
 name: PRP-67-hosted-environment-hardening
-status: active
+status: shipped
 started: 2026-12-01
+shipped: 2026-12-01
+pr: 451
 execution: session
 max_lanes: 3
 priority: P0
@@ -236,7 +238,7 @@ The hosted data path and G04 (PRP-58); a user-assigned identity for the workers;
 | 6 | merged | prp-67-hosted-hardening (orchestrator) | close-out 2026-12-01: post-merge gates on 2884b98d: ruff check . clean, ruff format --check . clean, pyright 0 errors, pytest 1098 passed (all PRP validation suites + delivery_pipeline, hosted_data_path, hosted_real_tenant), validate_planning PASS, changelog fragment OK; follow-ups #452-#455; scripts/ci_parity.py absent in this repo (not run) |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-01, PR #451 (integration branch `prp-67-hosted-hardening`, session mode, 3 lanes).
+- Date and PR: 2026-12-01, PR #451 (integration branch `prp-67-hosted-hardening`, session mode, 3 lanes). Merges: item 5 9937d14a, item 1 af53ccc1, item 4 2b12fde7, items 2+3 2884b98d, item 9 34ddd39a, item 8 f50ff05f, item 7 ff9db0bb; reference regen 62239896; CodeQL test fixes 6482535 (side-effect-in-assert, unnecessary-lambda). CI green on 6482535 (42 check runs success, 3 skipped) after re-running jobs that failed on flakes unrelated to this PR: frontend e2e axe color-contrast on the actions dialog (no frontend change in this PR), real-stack `test_copilot_loop` Cosmos emulator throttling (passed on the same code before), and g01 `test_scrubber_fails_the_run_on_secret_in_whitelisted_field` (random fake key containing `//`, filed #457).
 - Deviations: items 2 and 3 ran as one implementer (owner-approved at plan approval: same `infra/appservice/main.bicep`). No golden regeneration was needed: the core golden does not cover the appservice module and `appservice_default_profile.json` already allows the changed keys; instead `tests/unit/hosted_demo/test_appservice_profile.py` and `test_demo_composition.py` were updated to the new behaviour. Edits outside the declared file lists (all reviewed): comment/doc lines in `docs/ops/slo.md`, `docs/runbooks/system-settings.md`, `runtime/readiness.py`, `admin/system/models.py` and the regenerated `services/api/openapi.json` (the `ReasonCode` enum is published there); fake-edge fixtures in `tests/unit/gates/test_hosted_demo_flow.py` and `tests/unit/delivery_pipeline/test_hosted_smoke.py` (now answer 401 for the ingest POST). Teardown leaves the resource group in place while the `platform_managed` topic is still live (deleting the group would delete the topic); a re-run deletes it once the platform removed the topic. A bare `yyyy-MM-01` budget start is completed to the full form because `deploy-hosted.yml` passes date-only. Unset `NS_ENV` means local (matches `Settings.env`). Clarification 4 re-verification: every #136/#144/#143 bullet named in Why was still open on 2026-12-01; none dropped.
 - Descoped items: none. Round 2 (same day, owner request "do whatever is still open"): the review follow-ups #452-#455 were built in this PR as items 7-9 with owner decisions (#452 chart requires `env.NS_ENV`, no default; #453 PARTIAL teardown exits 4).
 - OPEN gates (PRP-66, operator, each needs `NS_LIVE_APPROVED=1`): hosted redeploy with the probe and public-access changes; Defender-topic teardown proof (platform removes the system topic with its storage account); App Service logs in Log Analytics; viewer-only 403 test user; S6 `seed-access` rerun; copilot approved-endpoint row and `NS_COPILOT_MODEL_FEATURE` / `NS_COPILOT_SKU` confirmation; drift confirmation; Defender cost note; Entra redirect and Foundry role leftover check. The smoke ingest-401 check needs a deployment with `ingestProducerStore` on (PRP-41), otherwise the edge answers 503 by design. Not run here: `verify-gates.ps1 -Mode full` (about 1 h; CI runs the full suite), `scripts/ci_parity.py` (absent in this repo).
