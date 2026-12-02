@@ -93,6 +93,8 @@ _ARM_ID_ARGS = (
 )
 CONNECTOR_ROLES = ("gateway_poll", "foundry_discovery", "billing_export", "azure_monitor_ai")
 DATA_MODES = ("demo", "real-tenant")
+HOSTED_PROFILES = ("baseline", "everything-on")
+SEARCH_PROVIDERS = ("fixture", "azure")
 SYNTHETIC_CUSTOMER_ID = "synthco"
 #: One canonical id segment (the rule of ``neurosphere_core.auth.scope.pseudonym``).
 _CUSTOMER_ID_RE = re.compile(r"[a-z0-9._-]{1,128}")
@@ -352,6 +354,28 @@ def build_parser() -> argparse.ArgumentParser:
             help="customerId for the parameter file and the registration; real-tenant needs a "
             "lowercase slug of the organisation, never synthco",
         )
+        # PRP-82: the everything-on profile. Defaults equal the template defaults.
+        p.add_argument(
+            "--hosted-profile",
+            dest="hosted_profile",
+            choices=HOSTED_PROFILES,
+            default="baseline",
+            help="hostedProfile: baseline, or everything-on (needs real-tenant data, a customer "
+            "other than synthco, a copilot endpoint and a copilot mode other than disabled)",
+        )
+        p.add_argument(
+            "--search-provider",
+            dest="search_provider",
+            choices=SEARCH_PROVIDERS,
+            default="fixture",
+            help="searchProvider: fixture, or azure (needs --search-service)",
+        )
+        p.add_argument(
+            "--search-service",
+            dest="search_service",
+            default="",
+            help="existing Azure AI Search service name (a name only, no host or path)",
+        )
         p.add_argument(
             "--log-analytics-workspace-ids",
             default="",
@@ -512,8 +536,38 @@ def validate_static(args: argparse.Namespace) -> None:
                 )
     budget_start_value(args)  # refuses a malformed --budget-start-date before any az call
     _validate_data_mode(args)
+    _validate_hosted_profile(args)
     # PRP-138: a defective mapping file is refused here, before any az call.
     role_mappings_value(args)
+
+
+def _validate_hosted_profile(args: argparse.Namespace) -> None:
+    """PRP-82: mirror the template guards so the operator learns before what-if."""
+    service = str(getattr(args, "search_service", "") or "")
+    if service and any(ch in service for ch in "./:"):
+        raise RefusedError(
+            "--search-service is a service name only (no '.', '/' or ':'; not a host or URL). "
+            "No changes made."
+        )
+    if str(getattr(args, "search_provider", "fixture") or "fixture") == "azure" and not service:
+        raise RefusedError("--search-provider azure requires --search-service. No changes made.")
+    if str(getattr(args, "hosted_profile", "baseline") or "baseline") != "everything-on":
+        return
+    if args.command not in ("plan", "deploy"):
+        return
+    problems: list[str] = []
+    if str(getattr(args, "data_mode", "") or "") != "real-tenant":
+        problems.append("--data-mode real-tenant")
+    if str(getattr(args, "customer_id", SYNTHETIC_CUSTOMER_ID) or "") == SYNTHETIC_CUSTOMER_ID:
+        problems.append("--customer-id other than synthco")
+    if not str(getattr(args, "copilot_endpoint", "") or "").strip():
+        problems.append("a non-empty --copilot-endpoint")
+    if str(getattr(args, "copilot_mode", "disabled") or "disabled") == "disabled":
+        problems.append("--copilot-mode other than disabled")
+    if problems:
+        raise RefusedError(
+            "--hosted-profile everything-on requires " + "; ".join(problems) + ". No changes made."
+        )
 
 
 def _validate_data_mode(args: argparse.Namespace) -> None:
@@ -688,6 +742,9 @@ def infra_values(ctx: Ctx) -> dict[str, Any]:
         "tagDeleteAfter": a.tag_delete_after or cm.default_delete_after(),
         "deploymentId": ctx.deployment_id,
         "createdBy": a.created_by,
+        "hostedProfile": a.hosted_profile,
+        "searchProvider": a.search_provider,
+        "searchService": a.search_service,
     }
 
 
