@@ -70,7 +70,7 @@ Gate before the next wave: The owner signs in to the hosted environment with Ent
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-82: Hosted Azure profile with everything on, against real tenant data, and checked](backlog/PRP-82-hosted-profile-everything-on.md) | sonnet | required | none | PRP-67 | - | `prp-82-hosted-everything-on` |
+| 1 | [PRP-82: Hosted Azure profile with everything on, against real tenant data, and checked](active/PRP-82-hosted-profile-everything-on.md) | sonnet | required | none | PRP-67 | - | `prp-82-hosted-everything-on` |
 
 Gate before the next wave: The hosted profile renders with everything on (offline build); detectors are measured on the synthetic corpus; the content store round-trips encrypted; a policy flags a graph violation locally.
 
@@ -482,7 +482,7 @@ Context for this run: wave W18b of PRPs/EXECUTION-PLAN.md, branch prp-140-naviga
 ### PRP-82 (W21)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-82-hosted-profile-everything-on.md
+/prp:prp-execute PRPs/active/PRP-82-hosted-profile-everything-on.md
 
 Context for this run: wave W21 of PRPs/EXECUTION-PLAN.md, branch prp-82-hosted-everything-on cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

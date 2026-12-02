@@ -1,10 +1,13 @@
 ---
 name: PRP-82-hosted-profile-everything-on
-status: backlog
+status: active
 priority: P0
 order: 72
 review: required
 created: 2026-11-16
+started: 2026-12-01
+execution: session
+max_lanes: 3
 model: sonnet
 orchestrator_model: sonnet
 implementer_model: sonnet
@@ -116,17 +119,19 @@ tier1:
   - infra/appservice/main.bicep
 tier2_appends:
   - mkdocs.yml
+serial_after_item_1:
+  - scripts/gates/hosted_demo.py
+  - scripts/gates/_hosted_demo_common.py
+  - .github/workflows/deploy-hosted.yml
 must_not_touch:
   - infra/bicep/modules/**
   - infra/helm/**
-  - scripts/gates/hosted_demo.py
-  - scripts/gates/_hosted_demo_common.py
   - scripts/gates/_hosted_demo_smoke.py
   - scripts/gates/hosted_smoke.py
   - scripts/gates/hosted_demo_seed.py
   - scripts/gates/hosted_purge_synthetic.py
   - scripts/gates/hosted_real_tenant.py
-  - .github/workflows/**
+  - .github/workflows/** (except deploy-hosted.yml, item 1c)
   - docs/deploy/hosted-demo.md
   - docs/deploy/delivery.md
   - packages/contracts/**
@@ -148,6 +153,12 @@ Parallelization: items 1, 3 and 4 [P] after reading (Bicep, the browser walk and
 - Acceptance criteria: the first three criteria above; the baseline render equals the existing golden.
 - Tests: `tests/unit/hosted_profile`, `tests/unit/hosted_demo`, `tests/unit/infra` (read only, must still pass); `az bicep build` runs where `az` exists (CI has it) and skips otherwise per the existing rules.
 - Pattern references: `infra/demo/main.bicep:249-306`, `tests/unit/hosted_demo/test_demo_composition.py`.
+
+### Items 1b and 1c - Pipeline wiring for the profile (scope delta, owner sign-off 2026-12-01)
+Found at resume: `hosted_demo.py` had no `--hosted-profile`, `--search-provider` or `--search-service` flag and `deploy-hosted.yml` passed no matching repository variable, so the profile could not reach a deployment through the pipeline (Clarification 2). The owner approved widening the scope, serially after item 1 (PRP-63 and PRP-67 are merged, so nothing is edited in parallel).
+- 1b deliverable: the three flags on `plan` and `deploy` in `scripts/gates/hosted_demo.py`, mapped to `hostedProfile`, `searchProvider` and `searchService`; the names in `GENERATED_PARAMS` (`scripts/gates/_hosted_demo_common.py`); defaults keep today's behaviour (`baseline`, `fixture`, empty); tests in `tests/unit/hosted_profile/test_profile_cli.py`.
+- 1c deliverable: `deploy-hosted.yml` passes `vars.NS_HOSTED_PROFILE`, `vars.NS_HOSTED_SEARCH_PROVIDER` and `vars.NS_HOSTED_SEARCH_SERVICE` to plan and deploy only when set (an unset variable keeps today's arguments); an offline test pins the wiring (`tests/unit/hosted_profile/test_workflow_wiring.py`).
+- Deviation (approved 2026-12-01): Bicep cannot evaluate parameter values at `az bicep build`, so the `everything-on` guards (empty `copilotEndpoint`; `dataMode = 'demo'` or customer id `synthco`) fail at what-if, which is the pipeline plan step; offline tests assert the guard is present in the compiled ARM.
 
 ### Item 2 - Real-tenant guard for the profile (no hosted seed)
 - Deliverable: offline tests that pin the D20 rule for this profile: `everything-on` is refused with `dataMode = 'demo'` or the customer id `synthco`; the hosted seed driver gains no profile and still refuses a real-tenant registration; the evidence layout takes `sources.json` (copied from the PRP-139 verify output, counts and states only) and rejects a `seed.json`. No script is edited here.
@@ -218,13 +229,15 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 6 and 7 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 6 and 7 ASSUMPTIONS approved by the owner at plan approval, 2026-12-01)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | 1b serial-after PRP-67 |
-| 2 | todo | | |
+| 1 | todo | | plan approved 2026-12-01 (session mode, 3 lanes) |
+| 1b | todo | | serial after 1: hosted_demo.py flags + GENERATED_PARAMS |
+| 1c | todo | | serial after 1b: deploy-hosted.yml repo vars |
+| 2 | todo | | after 1 |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
