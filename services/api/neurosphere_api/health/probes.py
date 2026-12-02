@@ -3,12 +3,21 @@
 Probes are plain async TCP/HTTP checks; they never construct Azure SDK clients and carry no
 credentials. The PRP-05 item 6 clients can later be swapped in behind :class:`DependencyProbe`.
 
-Environment variables (all optional, emulator defaults shown; no secrets belong here):
+Environment variables (no secrets belong here):
 
-* ``NS_PROBE_COSMOS_URL``          default ``http://localhost:8081/``
-* ``NS_PROBE_EVENTHUBS_HOSTPORT``  default ``localhost:5672`` (AMQP)
-* ``NS_PROBE_BLOB_HOSTPORT``       default ``localhost:10000`` (Azurite blob)
+* ``NS_ENV``                       ``local`` (or unset) selects the emulator defaults below
+* ``NS_PROBE_COSMOS_URL``          local default ``http://localhost:8081/``
+* ``NS_PROBE_EVENTHUBS_HOSTPORT``  local default ``localhost:5672`` (AMQP)
+* ``NS_PROBE_BLOB_HOSTPORT``       local default ``localhost:10000`` (Azurite blob)
 * ``NS_PROBE_TIMEOUT_SECONDS``     default ``2.0``
+
+Emulator defaults apply only when ``NS_ENV`` (stripped, lower-cased) is ``local``. An UNSET
+``NS_ENV`` is treated as local (a set-but-blank value is not, fail closed): the rest of the API
+treats a missing ``NS_ENV`` as the developer/test environment and the existing suites call
+``probes_from_env({})``. Hosted
+deployments always set ``NS_ENV`` to something else, so a hosted probe whose variable is unset
+or blank never falls back to localhost: it reports ``probe_unconfigured`` without opening a
+connection, and ``/readyz`` stays not ready (503).
 
 Reason codes are an enumerated set. Nothing about the failing exception (message, host, URL)
 ever leaves this module, so response bodies cannot leak connection details.
@@ -22,7 +31,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 import httpx
 
-ReasonCode = Literal["ok", "timeout", "connection_refused", "unavailable"]
+ReasonCode = Literal["ok", "timeout", "connection_refused", "unavailable", "probe_unconfigured"]
 
 DEFAULT_PROBE_TIMEOUT_SECONDS = 2.0
 DEFAULT_COSMOS_URL = "http://localhost:8081/"
@@ -104,16 +113,38 @@ def timeout_from_env(environ: Mapping[str, str]) -> float:
     return value if 0 < value <= 60 else DEFAULT_PROBE_TIMEOUT_SECONDS
 
 
+class UnconfiguredProbe:
+    """A hosted probe with no target; reports ``probe_unconfigured`` and connects nowhere."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    async def check(self) -> ReasonCode:
+        return "probe_unconfigured"
+
+
+def _is_local(environ: Mapping[str, str]) -> bool:
+    value = environ.get("NS_ENV")
+    return value is None or value.strip().lower() == "local"
+
+
 def probes_from_env(environ: Mapping[str, str]) -> tuple[DependencyProbe, ...]:
     timeout = timeout_from_env(environ)
+    local = _is_local(environ)
+
+    def value(key: str, default: str) -> str | None:
+        raw = environ.get(key)
+        if local:
+            return raw if raw is not None else default
+        return raw if raw is not None and raw.strip() else None
+
+    cosmos = value("NS_PROBE_COSMOS_URL", DEFAULT_COSMOS_URL)
+    eventhubs = value("NS_PROBE_EVENTHUBS_HOSTPORT", DEFAULT_EVENTHUBS_HOSTPORT)
+    blob = value("NS_PROBE_BLOB_HOSTPORT", DEFAULT_BLOB_HOSTPORT)
     return (
-        HttpProbe(
-            "cosmos", environ.get("NS_PROBE_COSMOS_URL", DEFAULT_COSMOS_URL), timeout=timeout
-        ),
-        TcpProbe(
-            "eventhubs", environ.get("NS_PROBE_EVENTHUBS_HOSTPORT", DEFAULT_EVENTHUBS_HOSTPORT)
-        ),
-        TcpProbe("blob", environ.get("NS_PROBE_BLOB_HOSTPORT", DEFAULT_BLOB_HOSTPORT)),
+        HttpProbe("cosmos", cosmos, timeout=timeout) if cosmos else UnconfiguredProbe("cosmos"),
+        TcpProbe("eventhubs", eventhubs) if eventhubs else UnconfiguredProbe("eventhubs"),
+        TcpProbe("blob", blob) if blob else UnconfiguredProbe("blob"),
     )
 
 
@@ -123,8 +154,11 @@ async def _run_one(probe: DependencyProbe, limit_seconds: float) -> tuple[str, R
             result = await probe.check()
     except Exception as exc:
         return probe.name, classify(exc)
-    # Fail closed: anything that is not exactly "ok" counts as unavailable.
-    return probe.name, "ok" if result == "ok" else "unavailable"
+    # Fail closed: only "ok" and the explicit "probe_unconfigured" survive; anything else is
+    # unavailable. "probe_unconfigured" still counts as not ready (readiness requires all "ok").
+    if result in ("ok", "probe_unconfigured"):
+        return probe.name, result
+    return probe.name, "unavailable"
 
 
 async def run_probes(

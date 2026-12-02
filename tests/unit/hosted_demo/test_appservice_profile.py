@@ -167,7 +167,7 @@ def test_default_values_evaluate_to_todays_site_properties(arm: dict[str, Any]) 
         assert cfg["acrUserManagedIdentityID"] is None
         assert site["virtualNetworkSubnetId"] is None
         assert site["vnetRouteAllEnabled"] is None
-        assert site["publicNetworkAccess"] is None  # Enabled leaves the property unset
+        assert site["publicNetworkAccess"] == "Enabled"  # explicit (PRP-67): redeploy resets it
 
 
 def test_user_assigned_identity_keeps_acr_identity_and_kv_reference(arm: dict[str, Any]) -> None:
@@ -257,7 +257,7 @@ def test_public_network_access_follows_each_param(arm: dict[str, Any]) -> None:
     }
     sites = _sites(arm, params)
     assert sites["api"]["publicNetworkAccess"] == "Disabled"
-    assert sites["workers"]["publicNetworkAccess"] is None
+    assert sites["workers"]["publicNetworkAccess"] == "Enabled"
     assert sites["web"]["publicNetworkAccess"] == "Disabled"
 
 

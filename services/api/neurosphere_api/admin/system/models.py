@@ -50,7 +50,8 @@ class SystemStatus(BaseModel):
 
     ready: bool
     components: list[ComponentView]
-    #: Environment probe name -> reason code (``ok``, ``timeout``, ``connection_refused``...).
+    #: Environment probe name -> reason code (``ok``, ``timeout``, ``connection_refused``,
+    #: ``probe_unconfigured``...).
     probes: dict[str, str]
     stored_settings: StoredSettingsState
 

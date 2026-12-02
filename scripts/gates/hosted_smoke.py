@@ -148,6 +148,8 @@ def run_with_retries(
             sites=targets.sites,
             az_runner=az,
             transport=transport,
+            sleep=sleep,
+            known_names=(targets.frontend_host, targets.api_host),
         )
         if result.ok:
             break

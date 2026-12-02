@@ -41,7 +41,7 @@ unit or histogram suffixes on export; adjust the queries to the exporter in use.
 - `GET /healthz`: 200 while the process is up. It checks no dependency.
 - `GET /readyz`: 200 only when every dependency probe reports `ok`; otherwise 503 (fail
   closed). The body lists each dependency by name with an enumerated reason code
-  (`ok`, `timeout`, `connection_refused`, `unavailable`). It never contains connection
+  (`ok`, `timeout`, `connection_refused`, `unavailable`, `probe_unconfigured`). It never contains connection
   strings, keys, URLs or hostnames.
 
 Probe configuration (plain TCP/HTTP checks, no secrets; emulator defaults shown):
@@ -52,3 +52,7 @@ Probe configuration (plain TCP/HTTP checks, no secrets; emulator defaults shown)
 | `NS_PROBE_EVENTHUBS_HOSTPORT` | `localhost:5672` | Event Hubs AMQP TCP connect |
 | `NS_PROBE_BLOB_HOSTPORT` | `localhost:10000` | Blob (Azurite) TCP connect |
 | `NS_PROBE_TIMEOUT_SECONDS` | `2.0` | Per-probe timeout; probes run concurrently |
+
+The localhost defaults apply only with `NS_ENV=local` (unset counts as local; set but blank does
+not, so it fails closed). In any other environment an unset probe target reports
+`probe_unconfigured` and the API stays not ready.

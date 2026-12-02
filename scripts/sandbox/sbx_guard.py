@@ -119,6 +119,7 @@ CREDENTIAL_ENV_NAMES: Final = (
     "NS_EVENTHUBS_CONNECTION_STRING",
     "NS_BLOB_CONNECTION_STRING",
     "NS_AUTH_PSEUDONYM_KEY",
+    "AZURE_CLIENT_SECRET",
 )
 #: kind -> registration field holding the bare host.
 _REGISTRATION_HOST_FIELD: Final = {

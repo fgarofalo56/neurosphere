@@ -32,7 +32,10 @@ copilotDeployment, entraRoleMappings (PRP-138, from ``--entra-role-mappings-file
 budgetAmount, budgetStartDate, budgetContactEmails, tagOwner, tagDeleteAfter,
 deploymentId, createdBy.
 
-Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed).
+Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed), 4 partial
+(``teardown`` only: everything it owns is removed but the resource group is left because a
+``platform_managed`` child, the Defender for Storage system topic, is still live; the evidence
+result is ``PARTIAL``; run ``teardown`` again once the platform has removed the topic).
 """
 
 from __future__ import annotations
@@ -47,7 +50,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -66,6 +69,11 @@ if _HERE not in sys.path:
 import _hosted_demo_common as cm  # noqa: E402
 
 AZ_TIMEOUT_SECONDS = 3 * 60 * 60
+EXIT_OK = 0
+EXIT_FAILED = 1
+EXIT_REFUSED = 2
+#: Teardown removed what it owns but left the resource group (a platform-managed child lives).
+EXIT_PARTIAL = 4
 MUTATING = frozenset(
     {"plan", "deploy", "grant-model-access", "entra-redirect", "seed-access", "teardown"}
 )
@@ -178,6 +186,33 @@ class CosmosRegisterBackend:
         )
         return store, client, cred
 
+    def remove_rows(self, deployment_id: str, resource_ids: Sequence[str]) -> None:
+        """Delete the Cosmos copy of these register rows; a row already gone (404) is fine."""
+        asyncio.run(self._remove(deployment_id, resource_ids))
+
+    async def _remove(self, deployment_id: str, resource_ids: Sequence[str]) -> None:
+        from azure.cosmos.aio import CosmosClient
+        from azure.cosmos.exceptions import CosmosResourceNotFoundError
+        from azure.identity.aio import DefaultAzureCredential
+        from neurosphere_core.deploy.register.cosmos_store import row_document_id
+
+        cred = DefaultAzureCredential()
+        client = CosmosClient(self._endpoint, credential=cred)
+        try:
+            container = client.get_database_client(self._database).get_container_client(
+                cm.REGISTER_CONTAINER
+            )
+            for resource_id in resource_ids:
+                try:
+                    await container.delete_item(
+                        item=row_document_id(resource_id), partition_key=deployment_id
+                    )
+                except CosmosResourceNotFoundError:
+                    continue
+        finally:
+            await client.close()
+            await cred.close()
+
     async def _put(self, rows: Sequence[Any]) -> None:
         store, client, cred = await self._store()
         try:
@@ -223,7 +258,7 @@ INFRA_ARGS: tuple[tuple[str, str, str, str], ...] = (
     ("--copilot-endpoint", "copilot_endpoint", "", "Foundry endpoint URL"),
     ("--copilot-deployment", "copilot_deployment", "mini", "Foundry deployment name"),
     ("--budget-amount", "budget_amount", "200", "monthly budget in USD"),
-    ("--budget-start-date", "budget_start_date", "", "first of month, default this month"),
+    ("--budget-start-date", "budget_start_date", "", "yyyy-MM-01T00:00:00Z, default this month"),
     ("--budget-contact-emails", "budget_emails", "", "comma-separated alert emails"),
     ("--tag-owner", "tag_owner", "", "value of the owner tag"),
     ("--tag-delete-after", "tag_delete_after", "", "delete-after date, default today+30d"),
@@ -384,6 +419,8 @@ class Ctx:
     errors: list[str] = field(default_factory=lambda: [])
     details: dict[str, Any] = field(default_factory=lambda: {})
     smoke_transport: httpx.BaseTransport | None = None
+    #: Set by a command that finished only part of its job without an error (teardown).
+    partial: bool = False
 
     @property
     def sub(self) -> str:
@@ -473,6 +510,7 @@ def validate_static(args: argparse.Namespace) -> None:
                     f"--{attr.replace('_', '-')} entries must be /subscriptions/... resource ids. "
                     "No changes made."
                 )
+    budget_start_value(args)  # refuses a malformed --budget-start-date before any az call
     _validate_data_mode(args)
     # PRP-138: a defective mapping file is refused here, before any az call.
     role_mappings_value(args)
@@ -571,6 +609,20 @@ def role_mappings_value(args: argparse.Namespace) -> dict[str, Any]:
     return cast("dict[str, Any]", value)
 
 
+def budget_start_value(args: argparse.Namespace) -> str:
+    """The effective budget ``startDate`` (``yyyy-MM-01T00:00:00Z``) or a refusal."""
+    given = str(getattr(args, "budget_start_date", "") or "").strip()
+    if not given:
+        return cm.default_budget_start()
+    try:
+        return cm.normalize_budget_start(given)
+    except ValueError:
+        raise RefusedError(
+            "--budget-start-date must be the first of a month at midnight UTC, "
+            "yyyy-MM-01T00:00:00Z (or yyyy-MM-01). No changes made."
+        ) from None
+
+
 def infra_values(ctx: Ctx) -> dict[str, Any]:
     a = ctx.args
     _need(a, _DEPLOY_REQUIRED)
@@ -630,7 +682,7 @@ def infra_values(ctx: Ctx) -> dict[str, Any]:
         "logAnalyticsWorkspaceIds": workspace_ids,
         "apimServiceIds": apim_ids,
         "budgetAmount": amount,
-        "budgetStartDate": a.budget_start_date or cm.default_budget_start(),
+        "budgetStartDate": budget_start_value(a),
         "budgetContactEmails": emails,
         "tagOwner": a.tag_owner,
         "tagDeleteAfter": a.tag_delete_after or cm.default_delete_after(),
@@ -1918,6 +1970,12 @@ def cmd_smoke(ctx: Ctx) -> None:
         sites=sites,
         az_runner=az_runner,
         transport=ctx.smoke_transport,
+        known_names=(
+            ctx.rg,
+            ctx.sub,
+            ctx.deployment_id,
+            str(getattr(ctx.args, "entra_tenant_id", "") or ""),
+        ),
     )
     for check in result.checks:
         ctx.step(f"smoke:{check.name}", "ok" if check.passed else "failed", check.detail)
@@ -1930,13 +1988,56 @@ def cmd_smoke(ctx: Ctx) -> None:
 # --------------------------------------------------------------------------- teardown
 
 
+#: Resource types the platform (not this script) owns. Defender for Storage creates an Event Grid
+#: system topic on the storage account; it is security tooling, so the script never issues a
+#: delete for it, in a dry run or otherwise. The platform removes it with its source resource.
+PLATFORM_MANAGED_TYPES = frozenset({"microsoft.eventgrid/systemtopics"})
+_STORAGE_TYPE = "microsoft.storage/storageaccounts"
+
+
 class _LiveInventory:
-    def __init__(self, ctx: Ctx) -> None:
+    def __init__(self, ctx: Ctx, exclude: frozenset[str] = frozenset()) -> None:
         self._ctx = ctx
+        self._exclude = exclude
 
     async def list_resource_group(self, rg_id: str) -> list[str]:
         _ = rg_id
-        return [r["id"] for r in list_rg_resources(self._ctx)]
+        return [
+            r["id"] for r in list_rg_resources(self._ctx) if r["id"].lower() not in self._exclude
+        ]
+
+
+def platform_managed_ids(
+    candidates: Mapping[str, str | None], owned_storage_ids: Collection[str]
+) -> set[str]:
+    """Ids (lower-cased) of platform-managed children of an owned storage account.
+
+    ``candidates`` maps a live resource id to the ``source`` it reports (None if unreadable).
+    The match is on the resource type plus the source being an owned storage account id,
+    case-insensitively; a name pattern never qualifies. Anything else stays "not ours".
+    """
+    owned = {s.lower().rstrip("/") for s in owned_storage_ids}
+    managed: set[str] = set()
+    for rid, source in candidates.items():
+        if cm.resource_type(rid) not in PLATFORM_MANAGED_TYPES:
+            continue
+        if isinstance(source, str) and source.lower().rstrip("/") in owned:
+            managed.add(rid.lower().rstrip("/"))
+    return managed
+
+
+def _read_source(ctx: Ctx, resource_id: str) -> str | None:
+    """The ``properties.source`` of a resource (read only); None when it cannot be read."""
+    res = ctx.run_az(
+        ["resource", "show", "--ids", resource_id, "--query", "properties.source", "-o", "json"]
+    )
+    if res.rc != 0:
+        return None
+    try:
+        value = json.loads(res.stdout)
+    except ValueError:
+        return None
+    return value if isinstance(value, str) else None
 
 
 def _tolerant(ctx: Ctx, *args: str) -> None:
@@ -1965,6 +2066,21 @@ def cmd_teardown(ctx: Ctx) -> None:
     rows = book.rows
     live = list_rg_resources(ctx)
     foreign = foreign_live_ids([r["id"] for r in live], rows)
+    # Platform-managed children of an owned storage account (Defender for Storage system topic)
+    # are neither ours nor foreign: never deleted by this script, never a reason to refuse.
+    owned_storage = [
+        r.resource_id
+        for r in rows
+        if cm.resource_type(r.resource_id) == _STORAGE_TYPE
+        and not foreign_live_ids([r.resource_id], rows)  # a created, NeuroSphere-owned row
+    ]
+    sources = {
+        rid: _read_source(ctx, rid)
+        for rid in foreign
+        if cm.resource_type(rid) in PLATFORM_MANAGED_TYPES
+    }
+    managed = platform_managed_ids(sources, owned_storage)
+    foreign = [f for f in foreign if f.lower().rstrip("/") not in managed]
     if foreign:
         raise RefusedError(
             f"resource group holds {len(foreign)} resource(s) the register does not own; "
@@ -1973,6 +2089,14 @@ def cmd_teardown(ctx: Ctx) -> None:
     plan = plan_removal(ctx.deployment_id, rows, unregistered_ids=[r["id"] for r in live])
     removable = {normalize_id(e.resource_id) for e in plan.removable}
     by_id = {normalize_id(r.resource_id): r for r in rows}
+    ctx.details["platform_managed"] = sorted(managed)
+    if managed:
+        ctx.step(
+            "platform-managed",
+            "ok",
+            f"{len(managed)} Defender for Storage system topic(s) left to the platform; "
+            "no delete issued",
+        )
 
     def rows_where(pred: Callable[[Any], bool]) -> list[Any]:
         return [r for k, r in by_id.items() if k in removable and pred(r)]
@@ -2055,6 +2179,7 @@ def cmd_teardown(ctx: Ctx) -> None:
         "microsoft.network/privateendpoints",
         "microsoft.network/networkinterfaces",
         "microsoft.consumption/budgets",
+        *PLATFORM_MANAGED_TYPES,  # never a delete call for platform-managed security tooling
     }
     for row in rows_where(lambda r: r.service not in ("foundry-role", "seed-access")):
         rid = safe(row)
@@ -2084,8 +2209,29 @@ def cmd_teardown(ctx: Ctx) -> None:
     ctx.step("remove:budget", "ok")
     # 9. Resource group, only after a fresh check that nothing foreign lives in it.
     group_rows = rows_where(lambda r: is_resource_group(r.resource_id))
-    if group_rows:
-        asyncio.run(assert_resource_group_empty_of_foreign(ctx.rg_id, rows, _LiveInventory(ctx)))
+    still_live = (
+        {r["id"].lower().rstrip("/") for r in list_rg_resources(ctx)} if managed else set[str]()
+    )
+    lingering = sorted(managed & still_live)
+    if group_rows and lingering:
+        # Deleting the group would delete the platform's child with it: leave the group and let
+        # the platform remove the child with its source, then remove the group in a later run.
+        ctx.step(
+            "remove:resource-group",
+            "skipped",
+            f"{len(lingering)} platform-managed resource(s) still present, left to the platform",
+        )
+        ctx.partial = True
+        ctx.details["teardown_incomplete"] = (
+            "resource group left because platform-managed child resource(s) are still live; "
+            "run teardown again once the platform has removed them"
+        )
+    elif group_rows:
+        asyncio.run(
+            assert_resource_group_empty_of_foreign(
+                ctx.rg_id, rows, _LiveInventory(ctx, frozenset(managed))
+            )
+        )
         _tolerant(ctx, "group", "delete", "--name", ctx.rg, "--subscription", ctx.sub, "--yes")
         ctx.step("remove:resource-group", "ok", ctx.rg)
     else:
@@ -2152,6 +2298,74 @@ def _emit(ctx: Ctx, started: str, result: str) -> str:
     return str(final["result"])
 
 
+REFUSAL_TEXT_LIMIT = 500
+_REDACTED = "<redacted>"
+
+
+def _refusal_text(ctx: Ctx, exc: BaseException) -> str:
+    """The refusal message with every identifier of this run replaced.
+
+    A refusal may quote the deployment id, resource group, subscription or an argument value;
+    none of those belong in evidence. Longest values go first so a deployment id that contains
+    the resource-group name is replaced whole.
+    """
+    a = ctx.args
+    known = {
+        ctx.deployment_id,
+        ctx.rg,
+        ctx.sub,
+        *(
+            str(getattr(a, attr, "") or "")
+            for attr in (
+                "operator",
+                "tag_owner",
+                "prefix",
+                "entra_tenant_id",
+                "entra_client_id",
+                "confirm",
+                "deployment_id",
+                "customer_id",
+            )
+        ),
+    }
+    text = str(exc)
+    for value in sorted((v for v in known if len(v) >= 3), key=len, reverse=True):
+        text = re.sub(re.escape(value), _REDACTED, text, flags=re.IGNORECASE)
+    return str(cm.g01().safe_text(text, REFUSAL_TEXT_LIMIT))
+
+
+def _emit_refusal(ctx: Ctx, started: str, exc: BaseException) -> None:
+    """Record a refused attempt: command, times, message, exit 2. Nothing else, nothing changed.
+
+    No subscription, resource group, site, tenant, operator or deployment id is written. A write
+    failure is reported on stderr and never changes the exit code.
+    """
+    a = ctx.args
+    evidence: dict[str, Any] = {
+        "gate": cm.GATE,
+        "command": a.command,
+        "result": "REFUSED",
+        "exit_code": 2,
+        "script_version": cm.SCRIPT_VERSION,
+        "started_utc": started,
+        "finished_utc": cm.iso(cm.utcnow()),
+        "operator": "withheld",
+        "resource_group": "withheld",
+        "location": "withheld",
+        "refusal": _refusal_text(ctx, exc),
+        "changes_made": False,
+        "steps": [],
+        "errors": [],
+    }
+    try:
+        final = cm.finalize_evidence(evidence, ctx.sub)
+        path = cm.write_evidence(final, Path(a.evidence_dir), f"{a.command}-refused")
+    except (cm.g01().ScrubError, OSError) as err:
+        print(f"WARNING: refusal evidence not written ({type(err).__name__})", file=sys.stderr)
+        return
+    print(f"REFUSED: wrote {path.name}", file=sys.stderr)
+
+
 def run(
     args: argparse.Namespace,
     runner: AzRunner,
@@ -2184,7 +2398,8 @@ def run(
             COMMANDS[args.command](ctx)
     except RefusedError as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
-        return 2
+        _emit_refusal(ctx, started, exc)
+        return EXIT_REFUSED
     except (AzError, ValueError, OSError, json.JSONDecodeError) as exc:
         ctx.errors.append(_az_text(str(exc), AZ_TEXT_LIMIT + 200))
         # The console names only the error type; the scrubbed text lands in the evidence.
@@ -2192,8 +2407,11 @@ def run(
     except Exception as exc:
         ctx.errors.append(f"{type(exc).__name__}: {_az_text(str(exc), AZ_TEXT_LIMIT + 200)}")
         ctx.step(args.command, "failed", type(exc).__name__)
-    result = "FAIL" if ctx.errors else "PASS"
-    return 0 if _emit(ctx, started, result) == "PASS" else 1
+    result = "FAIL" if ctx.errors else "PARTIAL" if ctx.partial else "PASS"
+    written = _emit(ctx, started, result)
+    if written == "PASS":
+        return EXIT_OK
+    return EXIT_PARTIAL if written == "PARTIAL" else EXIT_FAILED
 
 
 def main(
