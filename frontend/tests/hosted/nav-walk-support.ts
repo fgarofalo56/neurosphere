@@ -450,37 +450,36 @@ export async function followVia(
   return false;
 }
 
+/** Matches the Python validator's `ENTRY_ASSET_RE` (scripts/gates/hosted_profile_evidence.py). */
+export const ENTRY_ASSET_RE = /\/assets\/index-([A-Za-z0-9_-]+)\.js/;
+
+/** The entry asset content hash from a served `index.html`, or null when none is referenced. */
+export function extractEntryHash(html: string): string | null {
+  return ENTRY_ASSET_RE.exec(html)?.[1] ?? null;
+}
+
+/** The `build.json` evidence record: names and hashes only. */
 export interface BuildRecord {
-  readonly source: "entry_asset_hash";
-  readonly entry_asset: string | null;
-  readonly entry_hash: string | null;
-  readonly config_keys: readonly string[];
-  /** A build-like value found in `/config.json`, when one exists (none is rendered today). */
-  readonly config_build: string | null;
-  /** The deployed image tag the operator passed in `NS_HOSTED_IMAGE_TAG`, when given. */
+  /** The deployed image tag the operator passed in `NS_HOSTED_IMAGE_TAG` (required). */
   readonly image_tag: string | null;
+  /** The entry asset content hash the served site references. */
+  readonly served_asset_hash: string | null;
+  readonly config_keys: readonly string[];
 }
 
 const SAFE_VALUE = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** Reads the build identifier the frontend serves: the entry asset's content hash. */
+/** Reads the build the frontend serves (its entry asset hash) next to the deployed image tag. */
 export async function readBuild(page: Page): Promise<BuildRecord> {
   const index = await page.request.get("/");
   const html = await index.text();
-  const asset = /\/assets\/(index-([A-Za-z0-9_-]+)\.js)/.exec(html);
   const cfg = await page.request.get("/config.json");
   const config = cfg.ok() ? ((await cfg.json()) as Record<string, unknown>) : {};
-  const keys = Object.keys(config).sort();
-  const buildKey = keys.find((k) => /^(build|version|imageTag|commit)/i.test(k));
-  const buildValue = buildKey === undefined ? undefined : config[buildKey];
   const tag = process.env["NS_HOSTED_IMAGE_TAG"];
   return {
-    source: "entry_asset_hash",
-    entry_asset: asset?.[1] ?? null,
-    entry_hash: asset?.[2] ?? null,
-    config_keys: keys,
-    config_build: typeof buildValue === "string" && SAFE_VALUE.test(buildValue) ? buildValue : null,
     image_tag: tag !== undefined && SAFE_VALUE.test(tag) ? tag : null,
+    served_asset_hash: extractEntryHash(html),
+    config_keys: Object.keys(config).sort(),
   };
 }
 
