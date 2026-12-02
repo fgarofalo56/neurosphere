@@ -31,13 +31,21 @@ def _load(path: Path, name: str) -> ModuleType:
     return module
 
 
+def _looks_like_path(value: object) -> bool:
+    return isinstance(value, str) and ("/" in value or "\\" in value)
+
+
 def test_seed_script_has_no_hosted_profile_option() -> None:
     gate = _load(SEED, "hosted_demo_seed_no_profile_pin")
     actions = gate.build_parser()._actions  # pyright: ignore[reportPrivateUsage]
     options = {opt for action in actions for opt in action.option_strings}
     assert not {o for o in options if "everything" in o or "hosted" in o}
     for action in actions:
-        values = [str(c) for c in (action.choices or ())] + [str(action.default)]
+        values = [str(c) for c in (action.choices or ())]
+        # A path default embeds the checkout directory name (worktrees are named after the PRP),
+        # so only non-path defaults are scanned.
+        if not isinstance(action.default, Path) and not _looks_like_path(action.default):
+            values.append(str(action.default))
         assert not any("everything" in v for v in values), action.option_strings
     # The one --profile option sizes the synthetic world; it never names a hosted profile.
     profile = next(a for a in actions if "--profile" in a.option_strings)
@@ -103,7 +111,8 @@ def _evidence_dir(tmp_path: Path) -> Path:
     _write_json(
         root / "copilot.json", {"copilot": "answered", "answer_length": 9, "citation_count": 1}
     )
-    _write_json(root / "build.json", {"served_build": "rcx"})
+    _write_json(root / "build.json", {"image_tag": "rcx", "served_asset_hash": "a1b2c3d4"})
+    _write_json(root / "image-build.json", {"image_tag": "rcx", "asset_hash": "a1b2c3d4"})
     (root / "README.md").write_text("Operator run: counts and names only.\n", encoding="utf-8")
     return root
 
