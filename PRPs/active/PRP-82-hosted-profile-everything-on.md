@@ -236,7 +236,7 @@ New workflows or edits to the delivery pipeline (PRP-63); a CI browser run of th
 |---|---|---|---|
 | 1 | merged | worktree-agent-a888a8dc22c409460 -> 38bf4859 | 2026-12-01: 197 passed on branch; review APPROVED (guards reached via module params; bicep snapshot tests); bicepparam spacing nit fixed 2fbad3fc |
 | 1b | review | worktree-agent-a7cdb09a92e9d5b32 @ 7cb2e0ad | verified 2026-12-01: 30 CLI tests; orchestrator probe: main() exits 2 for everything-on+demo, synthco, azure search w/o service, host as service name, with a fake az runner never called; review APPROVED; merged a953b036 (after fix-forward 90e27dfd for the 2/4b fixture clash); 838 passed across importer suites |
-| 1c | review | worktree-agent-ae015e69860c1c660 @ 8ee5f790 | verified 2026-12-01: 37 passed (wiring + delivery_pipeline workflow test), actionlint clean; in review |
+| 1c | merged | worktree-agent-ae015e69860c1c660 -> af922f4e | 2026-12-01: 37 passed, actionlint clean; review APPROVED; hosted_profile + delivery_pipeline 163 passed after merge |
 | 2 | merged | worktree-agent-adc5f763e226cccb8 -> 453b253a | 2026-12-01: 7 passed, no skips (bicep snapshot ran); review APPROVED |
 | 3 | merged | worktree-agent-a4a5ab9f29d5d05de -> b1d5bab6 | 2026-12-01: review blockers (domain loop dropped failures; rows-never-rendered passed) fixed in rework dafeae91, confirmed in judge/mergeDomainResults/enforceReason; 50 hosted_profile passed, --list 72, lint + typecheck clean after merge |
 | 4 | merged | worktree-agent-a00c422548b5d9c81 -> d25c5b3b | 2026-12-01: review blocker (bare hosts) fixed in rework a9dbfc8a, confirmed on the reviewer's failing inputs; 33 validator tests, hosted_profile + gates 482 passed after merge |
