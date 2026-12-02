@@ -1,0 +1,187 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { NAV_EXPECTATIONS, type NavExpectation } from "./nav-expectations";
+import {
+  askCopilot,
+  collectAnswers,
+  followVia,
+  judge,
+  navLinkPaths,
+  probePage,
+  readBuild,
+  readableDomains,
+  readSourceStatus,
+  restoreSession,
+  withDomain,
+  writeJson,
+  type SourceStates,
+  type WalkResult,
+} from "./nav-walk-support";
+
+/**
+ * PRP-82 item 3, MANUAL gate (see playwright.hosted.config.ts): one signed-in walk over the
+ * deployed app. It opens every link of the rendered primary navigation and every route of
+ * `src/app/route-manifest.json` (detail routes through their list page) and fails a page that
+ * shows a "not configured" message, an error boundary, an API answer outside the page's allowed
+ * answers, or an empty state on a page whose source PRP-139 reports as connected.
+ *
+ * Output (names and counts only), into NS_HOSTED_EVIDENCE_DIR or temp/hosted-demo/evidence:
+ *   nav-walk.json  [{route, status, rows_seen, allowed_reason, failures?}]
+ *   build.json     the build identifier the frontend serves (entry asset hash)
+ *   copilot.json   one catalog question: outcome, answer length, citation count
+ */
+
+const manifest = JSON.parse(
+  readFileSync(resolve(process.cwd(), "src/app/route-manifest.json"), "utf8"),
+) as { routes: string[] };
+
+interface Prepared {
+  readonly domains: readonly string[];
+  readonly states: SourceStates | undefined;
+}
+
+const results = new Map<string, WalkResult>();
+let prepared: Promise<Prepared> | undefined;
+
+/** Reads the readable domains and the source status once for the whole run. */
+function prepare(page: Page): Promise<Prepared> {
+  prepared ??= (async () => {
+    const domains = await readableDomains(page);
+    const states = await readSourceStatus(page);
+    return { domains, states };
+  })();
+  return prepared;
+}
+
+/** Answers allowed on a detail route include the ones its list page may cause on the way. */
+function withListAnswers(expectation: NavExpectation): NavExpectation {
+  const list = expectation.via?.list;
+  if (list === undefined) return expectation;
+  const listAnswers = NAV_EXPECTATIONS.routes[list]?.answers ?? [];
+  return { ...expectation, answers: [...(expectation.answers ?? []), ...listAnswers] };
+}
+
+async function walkRoute(page: Page, route: string): Promise<WalkResult> {
+  const expectation = NAV_EXPECTATIONS.routes[route];
+  if (expectation === undefined) {
+    return {
+      route,
+      status: "fail",
+      rows_seen: 0,
+      allowed_reason: null,
+      failures: ["no expectation for this route in nav-expectations.json"],
+    };
+  }
+  await restoreSession(page);
+  const answers = collectAnswers(page);
+  const { domains, states } = await prepare(page);
+  if (domains.length === 0) {
+    return {
+      route,
+      status: "fail",
+      rows_seen: 0,
+      allowed_reason: null,
+      failures: ["the signed-in user can read no domain"],
+    };
+  }
+  const effective = withListAnswers(expectation);
+  let result: WalkResult | undefined;
+  for (const domain of domains.slice(0, 4)) {
+    answers.take();
+    if (expectation.via !== undefined) {
+      const { list, link, then } = expectation.via;
+      const followed = await followVia(page, list, link, then, domain);
+      if (!followed) {
+        result =
+          expectation.allowed === undefined
+            ? {
+                route,
+                status: "fail",
+                rows_seen: 0,
+                allowed_reason: null,
+                failures: [`no link to follow from ${list}`],
+              }
+            : {
+                route,
+                status: "pass",
+                rows_seen: 0,
+                allowed_reason: `no link to follow from ${list} (${expectation.allowed.owner}): ${expectation.allowed.reason}`,
+              };
+        continue;
+      }
+    } else {
+      await page.goto(withDomain(route, domain));
+    }
+    const probe = await probePage(page, effective);
+    result = judge(route, effective, probe, answers.take(), states);
+    if (result.rows_seen > 0 || expectation.rows === undefined) break;
+  }
+  return (
+    result ?? {
+      route,
+      status: "fail",
+      rows_seen: 0,
+      allowed_reason: null,
+      failures: ["page was not opened"],
+    }
+  );
+}
+
+test.describe("hosted navigation walk", () => {
+  test.afterAll(() => {
+    // A route whose test died before recording (timeout, crash) is a failure, never a gap.
+    const all = manifest.routes.map(
+      (route): WalkResult =>
+        results.get(route) ?? {
+          route,
+          status: "fail",
+          rows_seen: 0,
+          allowed_reason: null,
+          failures: ["walk did not finish this route"],
+        },
+    );
+    writeJson("nav-walk.json", all);
+  });
+
+  test("every link in the rendered navigation has an expectation", async ({ page }) => {
+    await restoreSession(page);
+    await prepare(page);
+    await page.goto("/");
+    await page.locator("[data-slot='navigation'] a[href]").first().waitFor({ timeout: 30_000 });
+    const paths = await navLinkPaths(page);
+    expect(paths.length).toBeGreaterThan(0);
+    // A link outside the manifest or the expectations would escape the walk.
+    const unknown = paths.filter(
+      (p) => !manifest.routes.includes(p) || NAV_EXPECTATIONS.routes[p] === undefined,
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  for (const route of manifest.routes) {
+    test(`route ${route} renders with data or an allowed reason`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const result = await walkRoute(page, route);
+      results.set(route, result);
+      expect(result.failures ?? []).toEqual([]);
+    });
+  }
+
+  test("build identifier", async ({ page }) => {
+    const build = await readBuild(page);
+    writeJson("build.json", build);
+    expect(build.entry_hash, "the entry asset hash was not found in the served index").not.toBeNull();
+  });
+
+  test("copilot answers one catalog question or says why not", async ({ page }) => {
+    test.setTimeout(240_000);
+    await restoreSession(page);
+    const { domains } = await prepare(page);
+    const domain = domains[0];
+    expect(domain, "the signed-in user can read no domain").toBeDefined();
+    const record = await askCopilot(page, domain ?? "");
+    writeJson("copilot.json", record);
+    // A disabled assistant is recorded with its typed reason; the evidence validator decides.
+    expect(["answered", "disabled", "error", "no_answer"]).toContain(record.outcome);
+  });
+});
