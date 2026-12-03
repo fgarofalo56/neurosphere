@@ -336,6 +336,9 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-109 item 3: the page reads `?violation_id=`; without one it shows its empty state and
+  // calls nothing, so there is no 403 to expect. The north-star run seeds a real trail.
+  { route: "/governance/trail" },
   {
     route: "/governance/violation",
     expected: [
@@ -420,6 +423,7 @@ const NO_DATA: Readonly<Record<string, string>> = {
   "/governance/policies": "no published policy until PRP-109 seeds one",
   "/governance/policy": "no published policy until PRP-109 seeds one",
   "/governance/policy/edit": "no draft policy until PRP-109 seeds one",
+  "/governance/trail": "no violation id in the URL until the north-star run seeds one",
   "/governance/violation": "no violation until PRP-109 seeds one",
   "/governance/violations": "no violation until PRP-109 seeds one",
 };

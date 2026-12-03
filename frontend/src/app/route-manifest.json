@@ -45,6 +45,7 @@
     "/governance/policies",
     "/governance/policy",
     "/governance/policy/edit",
+    "/governance/trail",
     "/governance/violation",
     "/governance/violations",
     "/interactions",

@@ -78,6 +78,8 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
   "/admin/sources/connectors",
   "/admin/sources/producers",
   "/audit",
+  // PRP-109: the governance trail needs audit.read on the violation's domain.
+  "/governance/trail",
   // PRP-56: compliance evidence needs evidence.read, held by the Security Auditor only.
   "/compliance",
   "/compliance/control",
@@ -91,6 +93,7 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
 
 /** The detail page needs an id in the URL; the denied list page has no link to follow. */
 const FORBIDDEN_DIRECT_URL: Readonly<Record<string, string>> = {
+  "/governance/trail": "/governance/trail?violation_id=11111111-1111-4111-8111-111111111111",
   "/compliance/control":
     "/compliance/control?compliance_domain=finance&framework=nist_ai_rmf&control=govern-1",
   "/admin/identity/principal": "/admin/identity/principal?principal_id=p-demo",

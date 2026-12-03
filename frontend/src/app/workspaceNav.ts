@@ -22,6 +22,7 @@ import { complianceNavItems } from "../features/compliance/routes";
 import { gatewaysNavItems } from "../features/gateways/routes";
 import { interactionsNavItems } from "../features/interactions/routes";
 import { governancePolicyNavItems } from "../features/governance/policy/routes";
+import { governanceTrailNavItems } from "../features/governance/trail/routes";
 import { MAP_PATH } from "../features/map/paths";
 import { MAP_TABLE_PATH } from "../features/map-table/paths";
 import { mcpAdminNavItems } from "../features/mcp-admin/routes";
@@ -83,6 +84,7 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...auditNavItems(),
       ...interactionsNavItems(),
       ...governancePolicyNavItems(),
+      ...governanceTrailNavItems(),
       ...complianceNavItems(),
       ...deployNavItems(),
       ...executionControlNavItems(),

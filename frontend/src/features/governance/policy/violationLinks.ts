@@ -1,3 +1,5 @@
+import { trailHref } from "../trail/paths";
+
 /** Context handed to each related-link provider on the violation page. */
 export interface ViolationLinkContext {
   readonly domainId: string;
@@ -16,4 +18,6 @@ export type ViolationLinkProvider = (ctx: ViolationLinkContext) => ViolationLink
  * "Governance trail" (`/governance/trail?violation_id=`) here; the page renders whatever this
  * array holds, in order. Keep entries free of interaction content.
  */
-export const VIOLATION_LINKS: readonly ViolationLinkProvider[] = [];
+export const VIOLATION_LINKS: readonly ViolationLinkProvider[] = [
+  ({ violationId }) => ({ label: "Governance trail", href: trailHref(violationId) }),
+];
