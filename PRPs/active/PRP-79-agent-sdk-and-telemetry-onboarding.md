@@ -259,7 +259,7 @@ OTLP protobuf; the TypeScript or any non-Python SDK; a published package; a quar
 | 3 | merged | worktree-agent-a09edb4e73579081c | sonnet; commit a34b44ed, merged be360c26; review APPROVE (follow-ups: bound the listing walk for deep cursors, batch is_replayed, skipped_unreadable count); post-merge repo-wide ruff/pyright clean, touched suites 245 passed; Snyk clean; orchestrator verify PASS 2026-12-03 (ruff, format, pyright services/api clean; quarantine + runtime_* + authz + path_aliases + admin_system + openapi drift + tests/docs 799 passed; implementer also ran tests/unit, 2429 total); gitleaks clean; test basenames prefixed `test_quarantine_*`; openapi + docs/reference regenerated; manifest_calls/real-stack rows are page-level (item 4) |
 | 4 | in-progress | (agent worktree) | sonnet; dispatched 2026-12-03 after item 3 merged; carries every page inventory line + Docker visual baselines |
 | 5 | merged | worktree-agent-aeda5142e8ce71093 | sonnet; commit eba0dba8, merged into integration 2026-12-03; orchestrator verify PASS (ruff, format, pyright clean; tests/docs + agent_onboarding + compose + hosted_profile 299 passed; mkdocs --strict OK; gitleaks clean); review APPROVE; malformed event published straight to the hub (`invalid_wire`), since the edge validates the same contracts; compose api adds `NS_QUARANTINE_CONTAINER`; local-stack integration tests: pending orchestrator run |
-| 6 | todo | | |
+| 6 | in-progress | orchestrator + (agent worktree for authz suite) | authz suite `tests/security/authz/test_admin_quarantine*.py` dispatched to sonnet 2026-12-03; remaining Tier-3 regen, changelog and close-out by the orchestrator |
 
 ## Completion note (filled at ship)
 - Date and PR:
