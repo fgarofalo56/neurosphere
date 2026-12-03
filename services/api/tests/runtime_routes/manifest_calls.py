@@ -340,6 +340,11 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
     "/governance/violations": _SHELL,
     "/governance/violation": _SHELL,
     "/governance/exceptions": _SHELL,
+    # PRP-109 item 3: the trail page reads GET /api/v1/governance/trail?violation_id=<uuid> only
+    # when the URL carries an id; the manifest sample has none, so the page makes no call. The
+    # route is covered by its own route tests (services/api/tests/governance_trail) and the page,
+    # mock-API and browser tests.
+    "/governance/trail": _SHELL,
     # PRP-76: the explorer renders the completeness tile; the undeclared page lists telemetry
     # drafts and shows the same tile. Both routes read the catalog repository only (the revision
     # store is needed by the History tab, which loads on click), so neither may answer 503.

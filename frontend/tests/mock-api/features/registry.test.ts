@@ -17,6 +17,7 @@ import { handle as federation } from "./federation.ts";
 import { handle as finops } from "./finops.ts";
 import { handle as interactions } from "./interactions.ts";
 import { handle as governancePolicy } from "./governance-policy.ts";
+import { handle as governanceTrail } from "./governance-trail.ts";
 import { handle as compliance } from "./compliance.ts";
 import { handle as mapTopology } from "./map-topology.ts";
 import { handle as notifications } from "./notifications.ts";
@@ -50,6 +51,7 @@ describe("feature mock registry", () => {
       notifications,
       interactions,
       governancePolicy,
+      governanceTrail,
       adminCore,
       mapTopology,
     ]);
