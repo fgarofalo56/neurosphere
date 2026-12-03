@@ -134,7 +134,8 @@ async def test_stream_compressed_cap() -> None:
 
 async def test_stream_roundtrip() -> None:
     packed = gzip.compress(b"abc" * 10)
-    assert await read_gzip_limited(_stream(packed[:5], packed[5:]), CAP) == b"abc" * 10
+    result = await read_gzip_limited(_stream(packed[:5], packed[5:]), CAP)
+    assert result == b"abc" * 10
 
 
 @pytest.mark.parametrize(
