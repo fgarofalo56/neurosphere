@@ -1,6 +1,7 @@
 ---
 name: PRP-109-north-star-scenario-acceptance
-status: backlog
+status: active
+started: 2026-12-02
 priority: P0
 order: 109
 review: required
@@ -14,6 +15,8 @@ depends_on: [PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-101-sen
 wave: W24
 branch: prp-109-north-star-acceptance
 allow_parallel: true
+execution: session
+max_lanes: 2
 issues: []
 ---
 
@@ -251,7 +254,7 @@ Any step of the chain (owners: PRP-100 to PRP-108). A pipeline that signs in as 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | in-progress | prp-109-item-1 (sonnet) | Plan approved by owner 2026-12-02 (s-5612a1, claim adopted from stale s-f024d1): session mode, max 2 lanes, blueprint order 1 -> {2,5} -> 3 -> 4 -> {6,7} -> 8, review per item; clarification rows 2/3/5/6 adopted as written. Dispatched 2026-12-02 |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
