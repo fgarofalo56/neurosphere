@@ -20,7 +20,9 @@ from __future__ import annotations
 import asyncio
 import random
 import re
+import threading
 import uuid
+import weakref
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -87,33 +89,54 @@ class _ChainLock:
         self.users = 0
 
 
-class _ChainLocks:
-    """One ``asyncio.Lock`` per chain id, present only while some task holds or awaits it.
+class ChainLocks:
+    """One ``asyncio.Lock`` per (event loop, chain id), present while a task holds or awaits it.
 
     The map is bounded by the number of chains with an append in flight: the last user out
     removes the entry. Cancellation is safe: ``asyncio.Lock.acquire`` hands the lock on (or
     never takes it) when the waiter is cancelled, and the ``finally`` always drops the count.
+
+    Locks are never shared across event loops (an ``asyncio.Lock`` is bound to the loop that
+    first contends on it): entries live in a per-loop map held weakly, so a finished loop's
+    map is collected with it. Within one loop everything runs on one thread, so the entry
+    bookkeeping needs no mutex; the loop-to-map lookup is guarded for loops on other threads.
     """
 
     def __init__(self) -> None:
-        self._entries: dict[str, _ChainLock] = {}
+        self._by_loop: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, _ChainLock]]
+        self._by_loop = weakref.WeakKeyDictionary()
+        self._guard = threading.Lock()
 
     def __len__(self) -> int:
-        return len(self._entries)
+        with self._guard:
+            return sum(len(entries) for entries in self._by_loop.values())
+
+    def _entries_for(self, loop: asyncio.AbstractEventLoop) -> dict[str, _ChainLock]:
+        with self._guard:
+            entries = self._by_loop.get(loop)
+            if entries is None:
+                entries = self._by_loop[loop] = {}
+            return entries
 
     @asynccontextmanager
     async def hold(self, chain_id: str) -> AsyncIterator[None]:
-        entry = self._entries.get(chain_id)
+        entries = self._entries_for(asyncio.get_running_loop())
+        entry = entries.get(chain_id)
         if entry is None:
-            entry = self._entries[chain_id] = _ChainLock()
+            entry = entries[chain_id] = _ChainLock()
         entry.users += 1
         try:
             async with entry.lock:
                 yield
         finally:
             entry.users -= 1
-            if entry.users == 0 and self._entries.get(chain_id) is entry:
-                del self._entries[chain_id]
+            if entry.users == 0 and entries.get(chain_id) is entry:
+                del entries[chain_id]
+
+
+#: Shared by every ``AuditRepository`` in the process that is not given its own ``locks``, so
+#: the repositories built by the API and each worker role serialize appends to one chain together.
+PROCESS_CHAIN_LOCKS: Final = ChainLocks()
 
 
 def _write_failed(detail: str) -> DependencyTransientError:
@@ -145,6 +168,7 @@ class AuditRepository:
         backoff_cap: float = DEFAULT_BACKOFF_CAP_SECONDS,
         sleep: Sleep = asyncio.sleep,
         jitter: Jitter = _uniform_jitter,
+        locks: ChainLocks | None = None,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
@@ -159,14 +183,15 @@ class AuditRepository:
         self._backoff_cap = backoff_cap
         self._sleep = sleep
         self._jitter = jitter
-        self._chain_locks = _ChainLocks()
+        self._chain_locks = PROCESS_CHAIN_LOCKS if locks is None else locks
 
     # -- append ------------------------------------------------------------------------------
 
     async def append(self, chain_id: str, draft: AuditDraft) -> AuditRecord:
         """Seal ``draft`` as the next record of ``chain_id`` and write it durably, or raise.
 
-        Appends to one chain through this repository run one at a time; a collision with a
+        Appends to one chain within this process (all repositories sharing a lock registry,
+        by default every repository) run one at a time; a collision with a
         writer in another process backs off (jittered, exponential, capped) and retries on top
         of the winner, up to ``max_attempts``, then fails closed with ``audit_write_failed``.
         """

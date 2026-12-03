@@ -17,6 +17,7 @@ from neurosphere_core.audit import AuditRepository, InMemoryAuditStore
 from neurosphere_core.audit.repository import (
     DEFAULT_BACKOFF_CAP_SECONDS,
     DEFAULT_MAX_APPEND_ATTEMPTS,
+    ChainLocks,
 )
 from neurosphere_core.errors import DependencyTransientError
 
@@ -41,6 +42,9 @@ def _ceiling(high: float) -> float:
 
 def _repo(store: InMemoryAuditStore, sleep: _RecordingSleep, **kwargs: Any) -> AuditRepository:
     kwargs.setdefault("id_factory", sequential_ids())
+    # Each repository here stands for its own process, so it gets its own lock registry; the
+    # process-wide default is covered in test_append_process_wide_locks.py.
+    kwargs.setdefault("locks", ChainLocks())
     return AuditRepository(store, clock=StepClock(), sleep=sleep, **kwargs)
 
 
