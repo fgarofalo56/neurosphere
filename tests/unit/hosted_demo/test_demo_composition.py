@@ -54,6 +54,7 @@ PARAMETERS = [
     "searchProvider",
     "searchService",
     "hostedProfile",
+    "governanceProfile",
     "budgetAmount",
     "budgetStartDate",
     "budgetContactEmails",
@@ -98,6 +99,8 @@ OUTPUTS = [
     "storageAccountName",
     "archiveContainerName",
     "keyVaultName",
+    "interactionKekName",
+    "interactionContentContainerName",
     "pseudonymSecretName",
     "privateEndpointIds",
 ]

@@ -594,13 +594,9 @@ module keyVaultRbac 'modules/keyvault-rbac.bicep' = if (deployKeyVault) {
   }
 }
 
-// PRP-109: north-star governance resources, all conditional on governanceProfile. They sit inline
-// because the principal ids are module outputs: a role assignment name must be calculable at the
-// start of the deployment, so it is derived from the scope and a fixed identity label, not the
-// principal id. Scope is the key and the container, never the vault, the account or the group.
-// Built-in role definition ids (GUIDs, not hosts).
-var keyVaultCryptoUser = '12338af0-0e69-4776-bea7-57ae8d297424'
-var storageBlobDataContributor = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
+// PRP-109: north-star governance resources, all conditional on governanceProfile. The key and the
+// container are created here; their role assignments live in modules/governance-rbac.bicep, which
+// names them from the principal ids, so this file holds no role assignment resource.
 
 resource governanceVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (northStar && deployKeyVault) {
   name: keyVaultNameValue
@@ -642,43 +638,19 @@ resource interactionContent 'Microsoft.Storage/storageAccounts/blobServices/cont
   ]
 }
 
-resource apiKeyCryptoUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (northStar && deployKeyVault) {
-  scope: interactionKey
-  name: guid(interactionKey.id, 'api', keyVaultCryptoUser)
-  properties: {
-    principalId: appServiceBootstrap.outputs.apiPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultCryptoUser)
-  }
-}
-
-resource workersKeyCryptoUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (northStar && deployKeyVault) {
-  scope: interactionKey
-  name: guid(interactionKey.id, 'workers', keyVaultCryptoUser)
-  properties: {
-    principalId: appServiceBootstrap.outputs.workersPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultCryptoUser)
-  }
-}
-
-resource apiInteractionBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (northStar) {
-  scope: interactionContent
-  name: guid(interactionContent.id, 'api', storageBlobDataContributor)
-  properties: {
-    principalId: appServiceBootstrap.outputs.apiPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributor)
-  }
-}
-
-resource workersInteractionBlob 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (northStar) {
-  scope: interactionContent
-  name: guid(interactionContent.id, 'workers', storageBlobDataContributor)
-  properties: {
-    principalId: appServiceBootstrap.outputs.workersPrincipalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributor)
+module governanceRbac 'modules/governance-rbac.bicep' = if (northStar) {
+  name: '${prefix}-governance-rbac'
+  dependsOn: [
+    interactionContent
+    interactionKey
+  ]
+  params: {
+    apiPrincipalId: appServiceBootstrap.outputs.apiPrincipalId
+    workersPrincipalId: appServiceBootstrap.outputs.workersPrincipalId
+    vaultName: deployKeyVault ? keyVaultNameValue : ''
+    keyName: deployKeyVault ? interactionKeyName : ''
+    storageAccountName: storageName
+    containerName: interactionContentContainer
   }
 }
 
