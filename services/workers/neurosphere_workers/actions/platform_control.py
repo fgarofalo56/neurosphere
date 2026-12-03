@@ -347,7 +347,9 @@ class _ContextBinding:
         except Exception as exc:
             resolver.count("failed", _reason_code(exc))
             logger.warning(
-                "violation fix resolution failed; left for the evaluator",
+                "violation fix resolve failed (reason=%s, error=%s); evaluator decides",
+                _reason_code(exc),
+                type(exc).__name__,
                 extra={
                     "event": "action.platform_control_fix_resolve_failed",
                     "intent_id": key.intent_id,
@@ -650,7 +652,9 @@ class ViolationFixResolver:
         except Exception as exc:
             self.count("failed", "audit_after")
             logger.warning(
-                "violation fix audit record failed",
+                "violation fix audit record failed (reason=%s, error=%s)",
+                _reason_code(exc),
+                type(exc).__name__,
                 extra={
                     "event": "action.platform_control_fix_audit_failed",
                     "reason": _reason_code(exc),
@@ -660,7 +664,10 @@ class ViolationFixResolver:
     def _failed(self, stored: StoredIntent, step: str, exc: BaseException) -> str:
         self.count("failed", _reason_code(exc))
         logger.warning(
-            "violation fix resolution failed; left for the evaluator",
+            "violation fix resolve failed at step %s (reason=%s, error=%s); evaluator decides",
+            step,
+            _reason_code(exc),
+            type(exc).__name__,
             extra={
                 "event": "action.platform_control_fix_resolve_failed",
                 "intent_id": stored.intent_id,
