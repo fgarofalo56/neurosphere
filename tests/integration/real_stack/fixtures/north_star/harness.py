@@ -29,6 +29,8 @@ from neurosphere_api.ingest import IngestSettings
 from neurosphere_api.ingest.bootstrap import configure_ingest_from_settings
 from neurosphere_api.runtime import CompositionOverrides, compose_app
 from neurosphere_api.runtime.pseudonym import local_dev_pseudonym_key
+from neurosphere_core.admin import CosmosAdminConfigRepository
+from neurosphere_core.admin.runtime import load_stored_settings
 from neurosphere_core.auth.jwt import JwtValidator
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
 from neurosphere_core.auth.scope import (
@@ -171,9 +173,33 @@ class ApiHandle:
 
 
 @contextlib.asynccontextmanager
-async def running_api(validator: JwtValidator, producers_file: Path) -> AsyncIterator[ApiHandle]:
-    """A freshly composed API (stored settings are read at composition: A1)."""
+async def running_api(
+    validator: JwtValidator,
+    producers_file: Path,
+    *,
+    stored_from: tuple[Any, str] | None = None,
+) -> AsyncIterator[ApiHandle]:
+    """A freshly composed API. Stored settings are read at composition (A1); with test overrides
+    ``compose_app`` only takes a prebuilt snapshot, so ``stored_from=(cosmos, database)`` loads the
+    SAME snapshot ``load_from_settings`` would (``load_stored_settings`` over the Cosmos admin
+    repository) and hands it in as the ``stored_settings`` backend."""
     settings = Settings()
+    backends: dict[str, object] = {}
+    if stored_from is not None:
+        cosmos, database = stored_from
+        cloud = settings.cloud_profile.cloud.value  # the str the production loader passes too
+        repository = CosmosAdminConfigRepository.from_client(
+            cosmos,
+            database=database,
+            cloud=cloud,  # type: ignore[arg-type]
+        )
+        snapshot = await load_stored_settings(
+            repository,
+            CUSTOMER,
+            cloud=cloud,  # type: ignore[arg-type]
+        )
+        assert snapshot.status == "loaded", snapshot.status
+        backends["stored_settings"] = snapshot
     app = create_app(settings)
     configured = configure_ingest_from_settings(
         app,
@@ -183,7 +209,7 @@ async def running_api(validator: JwtValidator, producers_file: Path) -> AsyncIte
         ),
     )
     assert configured is True
-    compose_app(app, settings, CompositionOverrides(authenticator=validator))
+    compose_app(app, settings, CompositionOverrides(authenticator=validator, backends=backends))
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://api.invalid"

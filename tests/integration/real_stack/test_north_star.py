@@ -18,6 +18,7 @@ generated at run time (``sandbox.demo.governance``) and must appear nowhere (cri
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import logging
@@ -116,7 +117,28 @@ def stack_env(
     run = uuid.uuid4().hex[:8]
     key_file = tmp_path / "interaction.key"
     key_file.write_bytes(os.urandom(32))
+    # Gate 1 of capture (interaction-audit runbook): a retention policy that keeps bodies AND has an
+    # interaction_content rule; the API's retention reads it from NS_LIFECYCLE_POLICY_FILE.
+    policy_file = tmp_path / "retention.json"
+    policy_file.write_text(
+        json.dumps(
+            {
+                "policy_version": "north-star-1",
+                "retain_prompt_response_bodies": True,
+                "rules": [
+                    {"data_class": "telemetry", "min_retention_days": 0, "max_retention_days": 30},
+                    {
+                        "data_class": "interaction_content",
+                        "min_retention_days": 0,
+                        "max_retention_days": 90,
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     env = {
+        "NS_LIFECYCLE_POLICY_FILE": str(policy_file),
         "NS_COSMOS_ENDPOINT": ENDPOINT,
         "NS_EVENTHUBS_CONNECTION_STRING": EVENTHUBS_CONNECTION,
         "NS_BLOB_CONNECTION_STRING": azurite_connection_string(),
@@ -167,8 +189,11 @@ async def test_north_star_scenario(
         "steward_a": Who("steward-a", new_object_id(), ((Role.DOMAIN_STEWARD, (domain,)),)),
         "steward_b": Who("steward-b", new_object_id(), ((Role.DOMAIN_STEWARD, (domain,)),)),
         "admin": Who("admin", new_object_id(), ((Role.ADMIN, (domain, control)),)),
+        # Content is read only where the caller may also list it (data.read: clarification 6).
         "investigator": Who(
-            "investigator", new_object_id(), ((Role.INTERACTION_INVESTIGATOR, (domain,)),)
+            "investigator",
+            new_object_id(),
+            ((Role.INTERACTION_INVESTIGATOR, (domain,)), (Role.ANALYST, (domain,))),
         ),
         "auditor": Who("auditor", new_object_id(), ((Role.SECURITY_AUDITOR, (domain,)),)),
     }
@@ -195,7 +220,20 @@ async def test_north_star_scenario(
 
                 # Phase B: a fresh composition applies the stored settings (they apply at start).
                 roles = start_roles(cfg, ROLES)
-                async with running_api(stand_in_validator, producers_file) as api:
+                stored = (cosmos, cfg.store.database)
+                async with running_api(
+                    stand_in_validator, producers_file, stored_from=stored
+                ) as api:
+                    callers = {
+                        name: Caller(api.client, stand_in_token(who.object_id), name)
+                        for name, who in people.items()
+                    }
+                    await _switches(callers, world)
+
+                # Phase C: recomposed once more, so capture sees the now-active capture policy.
+                async with running_api(
+                    stand_in_validator, producers_file, stored_from=stored
+                ) as api:
                     callers = {
                         name: Caller(api.client, stand_in_token(who.object_id), name)
                         for name, who in people.items()
@@ -268,6 +306,44 @@ def _json(response: httpx.Response, *, status: int = 200, what: str = "") -> Any
     return response.json()
 
 
+async def _switches(callers: dict[str, Caller], world: NorthStarWorld) -> None:
+    """The governed switches, through the action executor: the capture policy (propose, activate)
+    and the governance policy publication. The API reads active capture policies at composition,
+    so the scenario runs on a recomposed API after this."""
+    a, b, domain = callers["steward_a"], callers["steward_b"], world.domain_id
+    capture_id = str(world.capture_policy["capture_policy_id"])
+    target = capture_change_target(CLOUD, CUSTOMER, capture_id)
+    stages: list[tuple[CapturePolicyStage, int, Doc | None]] = [
+        ("propose", 0, world.capture_policy),
+        ("activate", 1, None),
+    ]
+    for stage, base, policy in stages:
+        drafted = await a.post(
+            intents_path(domain),
+            {
+                "action_kind": "capture_policy_change",
+                "target": target.model_dump(mode="json"),
+                "target_version": capture_change_target_version(base),
+                "proposed_diff": capture_change_diff(stage, base, policy).model_dump(
+                    mode="json", by_alias=True, exclude_none=True
+                ),
+                "evidence": [],
+                "idempotency_key": idem(f"capture-{stage}"),
+            },
+        )
+        view = _json(drafted, status=201, what=f"draft capture {stage}")
+        await maker_checker(a, b, domain, view, what=f"capture_policy_change {stage}")
+    policies = f"/api/v1/governance/policy/domains/{_q(domain)}/policies"
+    published = await a.post(
+        f"{policies}/{world.ids['policy']}/publish", {"version": 1, "idempotency_key": idem("pub")}
+    )
+    view = _json(published, status=201, what="draft policy publish")
+    await maker_checker(a, b, domain, view, what="governance_policy_publish")
+    stored_policy = _json(await b.get(f"{policies}/{world.ids['policy']}"), what="policy")
+    assert stored_policy["policy"]["status"] == "published", stored_policy
+    print("STEP switches: capture policy active, governance policy published: PASS")
+
+
 async def _scenario(
     api: ApiHandle,
     callers: dict[str, Caller],
@@ -293,38 +369,8 @@ async def _scenario(
         steps.append(step)
         print(f"STEP {step}: PASS")
 
-    # -- the governed switches: capture policy (propose, activate) and policy publication
     capture_id = str(world.capture_policy["capture_policy_id"])
-    target = capture_change_target(CLOUD, CUSTOMER, capture_id)
-    stages: list[tuple[CapturePolicyStage, int, Doc | None]] = [
-        ("propose", 0, world.capture_policy),
-        ("activate", 1, None),
-    ]
-    for stage, base, policy in stages:
-        drafted = await a.post(
-            intents_path(domain),
-            {
-                "action_kind": "capture_policy_change",
-                "target": target.model_dump(mode="json"),
-                "target_version": capture_change_target_version(base),
-                "proposed_diff": capture_change_diff(stage, base, policy).model_dump(
-                    mode="json", by_alias=True, exclude_none=True
-                ),
-                "evidence": [],
-                "idempotency_key": idem(f"capture-{stage}"),
-            },
-        )
-        view = _json(drafted, status=201, what=f"draft capture {stage}")
-        await maker_checker(a, b, domain, view, what=f"capture_policy_change {stage}")
     gov = f"/api/v1/governance/policy/domains/{_q(domain)}"
-    policies = f"{gov}/policies"
-    published = await a.post(
-        f"{policies}/{world.ids['policy']}/publish", {"version": 1, "idempotency_key": idem("pub")}
-    )
-    view = _json(published, status=201, what="draft policy publish")
-    await maker_checker(a, b, domain, view, what="governance_policy_publish")
-    stored_policy = _json(await b.get(f"{policies}/{world.ids['policy']}"), what="policy")
-    assert stored_policy["policy"]["status"] == "published", stored_policy
 
     # -- S1: a draft AgentVersion of the synthetic agent is registered --
     registered = _json(await b.get(entity), what="S1 read the agent version")
@@ -370,7 +416,7 @@ async def _scenario(
     await scan_hub(scan)
     assert len(scan.mine) >= INTERACTION_COUNT, (len(scan.mine), scan.scanned)
     for message in scan.mine:
-        ref = message.get("payload_ref") or {}
+        ref = (message.get("data") or {}).get("payload_ref") or {}
         assert {"us_ssn", "email_address"} <= set(ref.get("detected_categories") or []), ref
         assert ref.get("interaction_id") in interaction_ids, ref
         assert ref.get("capture_policy_id") == capture_id, ref
@@ -402,6 +448,9 @@ async def _scenario(
     refs = {e["ref"] for e in violation["evidence"] if e["evidence_kind"] == "interaction_record"}
     assert set(interaction_ids) <= refs, (sorted(refs), interaction_ids)
     violation_id = str(violation["violation_id"])
+    subject = violation["subject"]
+    assert subject["entity_type"] == "agent", subject  # D2: the AGENT is the subject
+    assert subject["canonical_id"] == world.agent["id"], (subject, world.agent["id"])
     canonical = violation_canonical_id(CLOUD, CUSTOMER, violation_id)
     passed(f"S5 violation {violation_id} opened with the interaction ids as evidence")
 
@@ -440,16 +489,16 @@ async def _scenario(
     assert status["approval"]["state"] == "suspended", status
     passed("S9 executor applied and verified (verify_matched, read-back suspended)")
 
-    # -- S10: the violation is resolved (and by which path) --
-    resolved = await _await_resolved(cfg, b, domain, violation_id)
+    # -- S10: the actions worker resolved the violation with the suspend intent id (D3), and a
+    # further evaluator run does not reopen it --
+    violation_path = f"{gov}/violations/{violation_id}"
+    resolved = _json(await b.get(violation_path), what="S10 read the violation")["violation"]
     resolution = resolved.get("resolution") or {}
     print(f"S10 resolution document: {json.dumps(resolution, sort_keys=True)}")
     assert resolved["status"] == "resolved", resolved["status"]
-    assert resolution.get("intent_id") == fix["intent"]["intent_id"], (
-        "the violation is resolved but not linked to the suspend intent: "
-        f"resolution={json.dumps(resolution, sort_keys=True)}"
-    )
-    passed("S10 violation resolved with the suspend intent id")
+    assert resolution.get("intent_id") == fix["intent"]["intent_id"], resolution
+    await _evaluator_does_not_reopen(cfg, b, violation_path)
+    passed("S10 violation resolved with the suspend intent id; evaluator did not reopen it")
 
     # -- the trail --
     trail_path = "/api/v1/governance/trail"
@@ -498,7 +547,10 @@ async def _scenario(
         },
         snapshot_ref=interaction_pointer(target_id),
     )
-    assert any(r["subject"]["state_digest"] == expected.state_digest for r in reads), reads
+    digests = [r["subject"] for r in reads]
+    wanted = expected.state_digest.root if expected.state_digest else None
+    assert wanted is not None
+    assert any(d.get("state_digest") == wanted for d in digests), (wanted, digests)
     passed("trail (10/10 present, chain_verified), 403/404, audited content read")
 
     # -- GD-3: neither the copilot nor MCP can read captured content --
@@ -530,29 +582,12 @@ async def _scenario(
     print("NORTH STAR: " + "; ".join(steps))
 
 
-async def _await_resolved(
-    cfg: RuntimeConfig, caller: Caller, domain: str, violation_id: str
-) -> Doc:
-    """Run the evaluator again (a fresh role instance runs on its first tick) until the violation
-    is ``resolved`` or the bounded wait ends."""
-    path = f"/api/v1/governance/policy/domains/{_q(domain)}/violations/{violation_id}"
+async def _evaluator_does_not_reopen(cfg: RuntimeConfig, caller: Caller, path: str) -> None:
+    """Run a fresh evaluator (it ticks at once) and confirm the violation stays resolved."""
     roles = start_roles(cfg, ("policy_eval",))
     try:
-        latest: Doc = {}
-
-        async def resolved() -> Doc | None:
-            nonlocal latest
-            latest = _json(await caller.get(path), what="read the violation")["violation"]
-            return latest if latest["status"] == "resolved" else None
-
-        try:
-            return await wait_for(resolved, "the violation to resolve", limit_s=75.0)
-        except AssertionError:
-            raise AssertionError(
-                f"violation {violation_id} is still {latest.get('status')} after the suspension "
-                "was applied and verified and the evaluator ran again: nothing resolves a "
-                "violation when its fix executes (content_rule counts the findings of the last "
-                "window_minutes regardless of the version's approval state)"
-            ) from None
+        await asyncio.sleep(20.0)  # several ticks at the one-second poll
+        after = _json(await caller.get(path), what="S10 re-read the violation")["violation"]
+        assert after["status"] == "resolved", (after["status"], roles.states())
     finally:
         await roles.stop()
