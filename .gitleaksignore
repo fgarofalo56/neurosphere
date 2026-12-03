@@ -46,3 +46,6 @@ c2abc5be606063c3ed3969cdc9b9f8e653c5d39d:services/api/tests/governance_policy_ap
 # PRP-106 item 1: synthetic idempotency keys (idem-key-0123456789) in the governance policy data and mock tests, not a credential. The tree now builds them at runtime.
 c762d354a7995d55ed779b706c26ec0e597650d8:frontend/src/features/governance/policy/data.test.tsx:generic-api-key:310
 c762d354a7995d55ed779b706c26ec0e597650d8:frontend/tests/mock-api/features/governance-policy.test.ts:generic-api-key:91
+# PRP-109 item 5: built-in Key Vault Crypto User and Storage Blob Data Contributor role definition ids (public Azure constants), not credentials.
+6e3eaf1ea8d8598c4d271c52d580421a72bdacd0:infra/demo/main.bicep:generic-api-key:602
+04f45dcfa80d222d55cc869657c5d89ed91aaf01:infra/demo/modules/governance-rbac.bicep:generic-api-key:33
