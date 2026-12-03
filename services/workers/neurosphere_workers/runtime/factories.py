@@ -786,6 +786,7 @@ def _platform_control_stores(
     from neurosphere_core.governance.policy import (
         CosmosBindingStore,
         CosmosPolicyDefinitionStore,
+        CosmosViolationStore,
         PolicyLifecycle,
     )
     from neurosphere_core.governance.policy.rules import RuleBuildContext, build_rule_registry
@@ -833,6 +834,8 @@ def _platform_control_stores(
         audit=audit,
         scopes=scopes,
         deployment_cloud=cfg.cloud,
+        # PRP-109 item 4c: a verified agent_version_suspend resolves the violations it names.
+        violations=CosmosViolationStore.from_client(cosmos, database=database),
     )
 
 

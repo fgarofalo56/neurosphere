@@ -105,7 +105,9 @@ def _from_row(row: Mapping[str, Any], customer_id: str) -> AdminConfigDocument:
 
 
 def _to_row(document: AdminConfigDocument) -> dict[str, Any]:
-    body = document.model_dump(mode="json", exclude_none=True, exclude={"etag"})
+    # Keep explicit nulls: required-but-nullable contract fields (kek_uri, mcp_server.credential)
+    # must be present in the row or the stored document fails validation on read (PRP-109 4a).
+    body = document.model_dump(mode="json", exclude={"etag"})
     return {
         "id": cosmos_item_id(document.kind.root, document.id.root),
         "doc_type": ADMIN_CONFIG_DOC_TYPE,
