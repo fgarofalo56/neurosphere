@@ -2,8 +2,7 @@
 
 A PUT must store exactly the document the readers load: capture through the stored-settings
 snapshot (``system.interaction_capture``), notifications through ``ChannelRegistry`` (the bare
-``notifications`` id). The capture cases are strict xfails while core's ``_SETTING_MEMBERS`` does
-not list ``interaction_capture`` (a file outside the item's ownership) and run normally after.
+``notifications`` id).
 """
 
 from __future__ import annotations
@@ -47,24 +46,6 @@ def capture_body(enabled: bool = True) -> dict[str, Any]:
             "shed_capture_at_queue_percent": 80,
         },
     }
-
-
-def _core_accepts_capture() -> bool:
-    from neurosphere_core.admin import validate_admin_body
-    from neurosphere_core.errors import InvalidSchemaError
-
-    try:
-        validate_admin_body("system_setting", capture_body(), customer_id=CUSTOMER, cloud=None)
-    except InvalidSchemaError:
-        return False
-    return True
-
-
-CAPTURE_XFAIL = pytest.mark.xfail(
-    not _core_accepts_capture(),
-    strict=True,
-    reason="core _SETTING_MEMBERS does not list interaction_capture yet (PRP-109 item 1b)",
-)
 
 
 def notifications_body(host: str = "contoso.webhook.office.com") -> dict[str, Any]:
@@ -119,7 +100,6 @@ def test_notifications_member_mismatch_is_refused_and_nothing_stored() -> None:
     assert asyncio.run(ChannelRegistry(world.repository).settings(CUSTOMER)) is None
 
 
-@CAPTURE_XFAIL
 def test_capture_put_is_what_the_interactions_builder_reads() -> None:
     world = SystemWorld.build()
     created = world.put("interaction_capture", capture_body(), ABSENT_ETAG)

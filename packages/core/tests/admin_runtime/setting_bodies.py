@@ -104,21 +104,6 @@ def capture_body(enabled: bool = True) -> dict[str, Any]:
     }
 
 
-def core_accepts_capture() -> bool:
-    """False while ``neurosphere_core.admin.models._SETTING_MEMBERS`` lacks ``interaction_capture``.
-
-    PRP-109 item 1b: core refuses the member until that tuple names it (a file outside the item's
-    ownership); the capture tests are strict xfails until then and run normally afterwards."""
-    from neurosphere_core.admin import validate_admin_body
-    from neurosphere_core.errors import InvalidSchemaError
-
-    try:
-        validate_admin_body("system_setting", capture_body(), customer_id=CUSTOMER, cloud=None)
-    except InvalidSchemaError:
-        return False
-    return True
-
-
 BODIES: dict[str, dict[str, Any]] = {
     "copilot": model_body("copilot"),
     "judge": model_body("judge"),

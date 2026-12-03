@@ -114,6 +114,7 @@ _SETTING_MEMBERS: Final = (
     "mcp_server",
     "write_target",
     "notifications",
+    "interaction_capture",
 )
 _SECRET_LIKE: Final = re.compile(
     r"(secret|passw|pwd|token|key|sas|signature|credential|connection)"

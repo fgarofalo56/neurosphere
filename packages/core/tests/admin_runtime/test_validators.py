@@ -24,7 +24,6 @@ from .setting_bodies import (
     BODIES,
     CUSTOMER,
     GOV_MODEL,
-    core_accepts_capture,
     model_body,
     scan_body,
     search_body,
@@ -54,21 +53,7 @@ def test_eight_keys_in_display_order() -> None:
     )
 
 
-_CAPTURE_XFAIL = pytest.mark.xfail(
-    not core_accepts_capture(),
-    strict=True,
-    reason="core _SETTING_MEMBERS does not list interaction_capture yet (PRP-109 item 1b)",
-)
-
-
-def _key_params() -> list[Any]:
-    return [
-        pytest.param(k, marks=_CAPTURE_XFAIL) if k == "interaction_capture" else k
-        for k in SETTING_KEYS
-    ]
-
-
-@pytest.mark.parametrize("key", _key_params())
+@pytest.mark.parametrize("key", SETTING_KEYS)
 def test_each_key_round_trips(key: str) -> None:
     body = BODIES[key]
     model = _validate(key, body)

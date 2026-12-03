@@ -20,7 +20,7 @@ from neurosphere_core.admin.runtime import (
 )
 from neurosphere_core.errors import DependencyTransientError
 
-from .setting_bodies import ACTOR, BODIES, CUSTOMER, core_accepts_capture, write_target_body
+from .setting_bodies import ACTOR, BODIES, CUSTOMER, write_target_body
 
 
 async def _seed(repo: InMemoryAdminConfigRepository, key: Any, body: dict[str, Any]) -> Any:
@@ -42,15 +42,13 @@ async def _load(
 
 async def test_every_key_loads_with_its_revision() -> None:
     repo = InMemoryAdminConfigRepository(cloud="commercial")
-    # interaction_capture joins once core lists it (PRP-109 item 1b, see ``core_accepts_capture``).
-    keys = [k for k in BODIES if k != "interaction_capture" or core_accepts_capture()]
-    for key in keys:
+    for key in BODIES:
         await _seed(repo, key, BODIES[key])
     await _seed(repo, "write_targets", write_target_body("apim"))
     snapshot = await _load(repo)
     assert snapshot.status == "loaded" and snapshot.reason is None
     assert snapshot.get("notifications") is not None  # type: ignore[arg-type]
-    for key in (k for k in keys if k != "write_targets"):
+    for key in (k for k in BODIES if k != "write_targets"):
         assert snapshot.has(key)  # type: ignore[arg-type]
         assert snapshot.revision(key) == 1  # type: ignore[arg-type]
     assert [e.document_id for e in snapshot.write_targets] == [
