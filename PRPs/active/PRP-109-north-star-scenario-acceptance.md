@@ -121,6 +121,17 @@ owns:
   - tests/unit/gates/test_north_star_evidence.py
   - docs/demo/north-star.md
   - docs/evidence/north-star/**
+  # item 1b extension (owner decision 2026-12-02)
+  - packages/core/neurosphere_core/admin/runtime/keys.py
+  - packages/core/neurosphere_core/admin/runtime/validators.py
+  - packages/core/neurosphere_core/admin/runtime/snapshot.py
+  - packages/core/neurosphere_core/admin/runtime/__init__.py
+  - packages/core/tests/admin_runtime/**
+  - packages/core/tests/admin/test_config_store.py
+  - services/api/neurosphere_api/admin/system/settings_router.py
+  - services/api/neurosphere_api/admin/system/stored.py
+  - services/api/neurosphere_api/admin/system/models.py
+  - services/api/tests/admin_system_api/**
 tier1:
   - infra/demo/main.bicep
   - infra/appservice/main.bicep
@@ -161,6 +172,14 @@ Parallelization: item 1 first (seed and sink the others assert against). Items 2
 - Acceptance criteria: the world builds offline and deterministically; the seed writes only through APIs and only under `NS_ENV=local`; no committed identifier passes a detector.
 - Tests: `sandbox/tests/test_north_star_world.py`.
 - Pattern references: PRP-71's `sandbox/demo/` layout; `infra/compose/` profiles.
+
+### Item 1b - Store the capture and notifications settings through the settings route (added 2026-12-02)
+- Why: item 1 found that `PUT /api/v1/admin/system/settings/{key}` accepts only `copilot`, `judge`, `search`, `scan`, `mcp_server`, `write_targets` (`SettingKey`, `packages/core/neurosphere_core/admin/runtime/keys.py:26`). Core reads `system.interaction_capture` and `system.notifications`, but no public path writes them, so capture stays `setting_off` and channel create is 409 `notifications_not_configured`: S3 and S6 can never pass. Owner decided 2026-12-02 to fix it inside this PRP (ownership extension below) and file an issue against PRP-99/103/107 for the record.
+- Deliverable: keys `interaction_capture` and `notifications` accepted by the settings route, validated against the PRP-99 contract models (`InteractionCaptureSetting`, `NotificationsSetting`), stored as `system.<key>` admin-config documents with ETag/If-Match and audit like the existing keys; the readers (`runtime/builders/interactions.py`, the notifications service) pick them up; OpenAPI regenerated.
+- Owned files (extension): `packages/core/neurosphere_core/admin/runtime/{keys,validators,snapshot,__init__}.py`, `packages/core/tests/admin_runtime/**`, `packages/core/tests/admin/test_config_store.py`, `services/api/neurosphere_api/admin/system/{settings_router,stored,models}.py`, `services/api/tests/admin_system_api/**`, `services/api/openapi.json` (regen only).
+- Must NOT touch: contracts, the capture and notifications packages themselves, the frontend settings page (a UI for the two keys is a follow-up issue).
+- Depends on: item 1 (none of its files). Review: required.
+- Tests: `packages/core/tests/admin_runtime`, `services/api/tests/admin_system_api`, OpenAPI drift.
 
 ### Item 2 - Governance trail API  [P]
 - Deliverable: `services/api/neurosphere_api/governance/trail/{__init__,models,assembler,router}.py`: assemble the ten steps from the violation (PRP-105 store), the subject's approval and intents (action store), interaction metadata (PRP-102 index), deliveries (PRP-107 outbox) and audit search by the collected ids; `verify_chain` over the audit records gathered; bounded (at most 200 audit records, `truncated`); `audited_read` with operation `governance.trail_read`; router hook and route-inventory entry.
@@ -254,7 +273,8 @@ Any step of the chain (owners: PRP-100 to PRP-108). A pipeline that signs in as 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | prp-109-item-1 (sonnet) | Plan approved by owner 2026-12-02 (s-5612a1, claim adopted from stale s-f024d1): session mode, max 2 lanes, blueprint order 1 -> {2,5} -> 3 -> 4 -> {6,7} -> 8, review per item; clarification rows 2/3/5/6 adopted as written. Dispatched 2026-12-02 |
+| 1 | review | prp-109-item-1 ebe3fc7e (sonnet) | Plan approved by owner 2026-12-02 (s-5612a1, claim adopted from stale s-f024d1): session mode, max 2 lanes, blueprint order 1 -> {2,5} -> 3 -> 4 -> {6,7} -> 8, review per item; clarification rows 2/3/5/6 adopted as written. Verify PASS (ruff/format/pyright, sandbox 103, pins+docs+release 436, compose config, planning). Deviations: own deterministic generator (PRP-101 corpus is test-only); seed uses the operator token (as demo-check) and refuses unless NS_ENV=local + loopback http; capture policy and governance policy seeded only as proposed/draft; sink 127.0.0.1:8099 on default+isolated nets; workers get no key mount (test pins 3 mounts). Found the settings-route gap -> item 1b |
+| 1b | in-progress | prp-109-item-1b (sonnet) | Added 2026-12-02 by owner decision (ownership extension to the settings key list/route). Dispatched 2026-12-02 |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
