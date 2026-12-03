@@ -41,7 +41,7 @@ def _steps_text(job: dict[str, Any]) -> str:
 
 
 def test_jobs_exist(jobs: dict[str, Any]) -> None:
-    assert list(jobs) == ["resolve", "plan", "apply", "publish-release"]
+    assert list(jobs) == ["resolve", "plan", "apply", "north-star-readiness", "publish-release"]
 
 
 def test_no_pull_request_or_push_trigger(wf: dict[str, Any]) -> None:
@@ -78,7 +78,7 @@ def test_oidc_only(text: str, jobs: dict[str, Any]) -> None:
         for s in job["steps"]
         if str(s.get("uses", "")).startswith("azure/login@")
     ]
-    assert {n for n, _ in logins} == {"plan", "apply"}
+    assert {n for n, _ in logins} == {"plan", "apply", "north-star-readiness"}
     for _, step in logins:
         assert set(step["with"]) == {"client-id", "tenant-id", "subscription-id"}
         for value in step["with"].values():
@@ -91,14 +91,16 @@ def test_oidc_only(text: str, jobs: dict[str, Any]) -> None:
 def test_id_token_only_where_login_happens(wf: dict[str, Any], jobs: dict[str, Any]) -> None:
     assert wf["permissions"] == {}
     holders = {n for n, j in jobs.items() if "id-token" in j.get("permissions", {})}
-    assert holders == {"plan", "apply"}
+    assert holders == {"plan", "apply", "north-star-readiness"}
     for name in holders:
         assert jobs[name]["permissions"]["id-token"] == "write"
     assert jobs["publish-release"]["permissions"] == {"contents": "write"}
-    for name in ("resolve", "plan", "apply"):
+    for name in ("resolve", "plan", "apply", "north-star-readiness"):
         assert jobs[name]["permissions"].get("contents") == "read"
     writers = {n for n, j in jobs.items() if "write" in j["permissions"].values()}
-    assert writers == {"plan", "apply", "publish-release"}
+    assert writers == {"plan", "apply", "north-star-readiness", "publish-release"}
+    # PRP-109: the readiness job only reads Azure after the OIDC login; id-token is its one write.
+    assert jobs["north-star-readiness"]["permissions"] == {"id-token": "write", "contents": "read"}
     assert [n for n, j in jobs.items() if j["permissions"].get("contents") == "write"] == [
         "publish-release"
     ]

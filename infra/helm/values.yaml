@@ -257,3 +257,28 @@ mcp:
   apimFront:
     enabled: false
     gatewayHost: "" # required when enabled; host only, no scheme (the gateway host of the created APIM)
+
+# PRP-109: the north-star governance profile, mirrored from the Bicep parameter governanceProfile.
+# VALUES ONLY: no template reads this block yet, so enabling it changes nothing in the render. It
+# documents the settings and worker roles the profile needs (no secrets; the capture setting is
+# stored through the settings route and the capture policy is enabled only by an approved
+# capture_policy_change).
+governance:
+  enabled: false
+  # Appended to workers.roles when enabled (an empty workers.roles stays the worker default).
+  workerRoles:
+    - policy_eval
+    - notifications
+    - actions
+  # Environment values for the api and workers containers when enabled.
+  env:
+    NS_GOVPOLICY_ENABLED: "true"
+    NS_GOVPOLICY_BACKEND: cosmos
+    NS_PLATFORM_CONTROL_ENABLED: "true"
+  # Workers only (NS_INTERACTION_CONTENT_CONTAINER, NS_INTERACTION_CONTENT_STORAGE_ACCOUNT).
+  interactionContent:
+    container: ns-interaction-content
+    storageAccount: ""
+  # Key Vault key name for interaction content key wrap. Keep it stable: purge protection blocks
+  # re-creating a deleted name.
+  keyName: ns-interaction-kek

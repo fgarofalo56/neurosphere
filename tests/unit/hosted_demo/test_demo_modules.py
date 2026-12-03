@@ -23,6 +23,7 @@ EXPECTED_MODULES = {
     "connector-rbac",
     "cosmos-data",
     "cosmos-rbac",
+    "governance-rbac",
     "hub-private-endpoint",
     "keyvault-rbac",
     "messaging-data",
