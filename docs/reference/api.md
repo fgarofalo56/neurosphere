@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `81254c69b9e0cc34089f2d9be93a97951fbba4bd`. Generated: 2026-12-01.
+> Source commit: `cfd73990d7e0dbd63a900023e814557d479ad18e`. Generated: 2026-12-02.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 273 operations on 231 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 274 operations on 232 paths.
 
 ## Status and verification
 
@@ -231,6 +231,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}` | Get Violation |
 | governance-policy | POST | `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}/exception-requests` | Request Policy Exception |
 | governance-policy | GET | `/api/v1/governance/policy/status` | Governance Policy Status |
+| governance-trail | GET | `/api/v1/governance/trail` | Read Governance Trail |
 | health | GET | `/healthz` | Healthz |
 | health | GET | `/readyz` | Readyz |
 | ingest | POST | `/api/v1/ingest/events` | Events |
@@ -1882,6 +1883,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `governance_policy_status_api_v1_governance_policy_status_get`
 - Summary: Governance Policy Status
 - Responses: `200` `GovernanceStatusView`
+
+### Tag: governance-trail
+
+#### GET `/api/v1/governance/trail`
+
+- Operation id: `read_governance_trail_api_v1_governance_trail_get`
+- Summary: Read Governance Trail
+- Parameters: `violation_id` (query, required)
+- Responses: `200` `GovernanceTrail`; `422` `HTTPValidationError`
 
 ### Tag: health
 
