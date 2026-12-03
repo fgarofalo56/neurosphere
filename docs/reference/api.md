@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `cfd73990d7e0dbd63a900023e814557d479ad18e`. Generated: 2026-12-02.
+> Source commit: `b254eeb94830e73600238a744efc954b900f2116`. Generated: 2026-12-03.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 274 operations on 232 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 276 operations on 234 paths.
 
 ## Status and verification
 
@@ -99,6 +99,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/disable` | Disable Producer |
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/enable` | Enable Producer |
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/rotate` | Rotate Producer |
+| admin-quarantine | GET | `/api/v1/admin/quarantine` | List Quarantine |
+| admin-quarantine | GET | `/api/v1/admin/quarantine/{doc_id}` | Get Quarantine Record |
 | admin-system | GET | `/api/v1/admin/system/checklist` | System Checklist |
 | admin-system | GET | `/api/v1/admin/system/status` | System Status |
 | admin-system-settings | GET | `/api/v1/admin/system/settings` | List Settings |
@@ -794,6 +796,22 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Rotate Producer
 - Parameters: `producer_id` (path, required), `If-Match` (header)
 - Responses: `200` `ProducerSecretIssued`; `422` `HTTPValidationError`
+
+### Tag: admin-quarantine
+
+#### GET `/api/v1/admin/quarantine`
+
+- Operation id: `list_quarantine_api_v1_admin_quarantine_get`
+- Summary: List Quarantine
+- Parameters: `reason` (query), `date` (query), `limit` (query), `cursor` (query)
+- Responses: `200` `QuarantinePageView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/quarantine/{doc_id}`
+
+- Operation id: `get_quarantine_record_api_v1_admin_quarantine__doc_id__get`
+- Summary: Get Quarantine Record
+- Parameters: `doc_id` (path, required)
+- Responses: `200` `QuarantineRecordView`; `422` `HTTPValidationError`
 
 ### Tag: admin-system
 

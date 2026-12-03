@@ -87,6 +87,7 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.interaction_explorer.disabled": "ok",
         "composition.governance_policy.disabled": "ok",
         "composition.notifications.disabled": "ok",
+        "composition.quarantine_reader.disabled": "ok",
     }
     assert composed.registry.ready
 
@@ -207,6 +208,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
         "governance",
         "admin",
         "analytics",
+        "quarantine",
     ]
     assert copilot_builder.BUILDER in default_builders()
 
@@ -251,6 +253,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
         "governance",
         "admin",
         "analytics",
+        "quarantine",
     ]
     assert {spec.components for spec in builders_with_stubs()} == {
         spec.components for spec in default_builders()

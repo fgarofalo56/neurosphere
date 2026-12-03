@@ -259,6 +259,12 @@ def _register_admin_producers(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_admin_quarantine(registry: RouterRegistry) -> None:
+    from neurosphere_api.admin.quarantine import register
+
+    register(registry)
+
+
 def _register_admin_platform(registry: RouterRegistry) -> None:
     from neurosphere_api.admin.platform import register
 
@@ -384,6 +390,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_admin,
     _register_admin_connectors,
     _register_admin_producers,
+    _register_admin_quarantine,
     _register_admin_platform,
     _register_admin_system,
     _register_compliance,
