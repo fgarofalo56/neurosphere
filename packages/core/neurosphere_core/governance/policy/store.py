@@ -25,7 +25,11 @@ stores cannot drift:
 * queries carry fixed clause text and parameters only, ORDER BY one property (``sort_key``):
   Cosmos refuses a multi-property ORDER BY without a composite index (none is declared).
 
-Violations carry ids, counts and category names only, never content.
+Violations carry ids, counts and category names only, never content. A violation resolves in two
+ways: ``resolve_missing`` (a complete run no longer sees it, ``condition_cleared``, no intent) and
+``resolve_fixed`` (PRP-109 D3: the platform-control executor verified an ``agent_version_suspend``
+whose evidence named it, ``fix_verified`` with the intent id). A fix-resolved key is not re-opened
+by observations that only repeat the fixed record's event evidence.
 """
 
 from __future__ import annotations
@@ -90,6 +94,7 @@ __all__ = [
     "EXCEPTION_EXISTS",
     "EXCEPTION_MODIFIED",
     "EXCEPTION_NOT_FOUND",
+    "FIX_VERIFIED",
     "GOVPOLICY_RECORD_INVALID",
     "GOVPOLICY_STORE_UNAVAILABLE",
     "GOVPOLICY_THROTTLED",
@@ -126,6 +131,8 @@ __all__ = [
     "EvaluationStatusStore",
     "ExceptionFilters",
     "ExceptionStore",
+    "FixOutcomeName",
+    "FixResolution",
     "GovernancePolicyNotFoundError",
     "GovernancePolicyStaleError",
     "ObservedViolation",
@@ -166,6 +173,13 @@ DOC_KIND_EXCEPTION: Final = "policy_exception"
 EVALUATOR_VERSION: Final = "1.0.0"
 #: Resolution reason when a complete run no longer sees the condition.
 CONDITION_CLEARED: Final = "condition_cleared"
+#: Resolution reason when an executed platform-control fix (``agent_version_suspend``) was
+#: verified against the store: ``resolution.intent_id`` names that intent (PRP-109 D3).
+FIX_VERIFIED: Final = "fix_verified"
+#: Evidence kinds that name ONE event (an interaction or telemetry record). Only such evidence
+#: can tell a pre-fix observation from a new one; state evidence (catalog entities, relations)
+#: always re-opens, because a state condition that persists after a fix is a real breach.
+_EVENT_EVIDENCE: Final = frozenset({"interaction_record", "telemetry_event"})
 MAX_VERSIONS: Final = 1000
 MAX_DOMAIN_FILTER: Final = 500
 _MAX_GENERATIONS: Final = 1000
@@ -466,6 +480,28 @@ class ResolveReport:
     truncated: bool
 
 
+#: ``resolved``: this call resolved it; ``already_resolved``: it was resolved or superseded
+#: before (no write, idempotent); ``not_found``: no violation with that id in the given
+#: partition (a foreign domain or customer looks exactly like this); ``out_of_scope``: the stored
+#: record's cloud, customer or domain is not the fix's.
+FixOutcomeName = Literal["resolved", "already_resolved", "not_found", "out_of_scope"]
+
+
+@dataclass(frozen=True, slots=True)
+class FixResolution:
+    """Result of :meth:`ViolationStore.resolve_fixed`.
+
+    ``stored`` is the record after the call (``None`` for ``not_found`` and ``out_of_scope``).
+    ``was_excepted`` is True when an ``excepted`` violation was resolved: the fix removes the
+    condition the exception tolerated, so the record is resolved and KEEPS its
+    ``exception_id`` (the exception itself is not touched and expires on its own).
+    """
+
+    outcome: FixOutcomeName
+    stored: StoredViolation | None = None
+    was_excepted: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class ViolationFilters:
     """``domain_ids`` is required (the caller's in-scope domains); the rest narrow it."""
@@ -577,7 +613,34 @@ class ViolationStore(Protocol):
         self, dedup_key: str, observation: ViolationObservation, *, now: datetime
     ) -> ObservedViolation:
         """Create the open violation for ``dedup_key``, or bump ``last_seen_at`` and
-        ``occurrence_count`` of the open (or excepted) one. Never two active records."""
+        ``occurrence_count`` of the open (or excepted) one. Never two active records.
+
+        After a verified fix resolved the key's violation (:meth:`resolve_fixed`), an observation
+        whose evidence is only event references the fixed record already named is the pre-fix
+        breach seen again inside the rule's window: nothing is created (``created`` False,
+        ``stored`` the fixed record). Any new event reference opens a new violation."""
+        ...
+
+    async def resolve_fixed(
+        self,
+        *,
+        cloud: str,
+        customer_id: str,
+        domain_id: str,
+        violation_id: str,
+        intent_id: str,
+        audit_id: str | None,
+        now: datetime,
+    ) -> FixResolution:
+        """Resolve one violation because the executed, verified intent ``intent_id`` fixed it
+        (``resolution.reason_code`` :data:`FIX_VERIFIED`, ``resolution.intent_id``).
+
+        Reads the record from the (``customer_id``, ``domain_id``) partition and re-checks its
+        cloud, customer and domain (never trusts the caller's id). Idempotent: an already
+        resolved or superseded record is ``already_resolved`` and not written. ETag-safe: a
+        concurrent change is re-read and resolved on top of it; a record that keeps changing is
+        ``stale_version`` (``violation_modified``). An ``excepted`` record is resolved and keeps
+        its ``exception_id`` (``was_excepted``)."""
         ...
 
     async def resolve_missing(
@@ -1093,6 +1156,10 @@ class DocumentViolationStore:
                     return ObservedViolation(
                         stored=await self._bump(active[0], observation, seen_at), created=False
                     )
+                fixed = _fixed_before(rows, observation)
+                if fixed is not None:
+                    # The breach a verified fix resolved, seen again from pre-fix events only.
+                    return ObservedViolation(stored=self._load(fixed), created=False)
                 return ObservedViolation(
                     stored=await self._create(dedup_key, observation, seen_at, len(rows) + 1),
                     created=True,
@@ -1245,6 +1312,58 @@ class DocumentViolationStore:
             resolved.append(self._load(stored))
         return resolved
 
+    async def resolve_fixed(
+        self,
+        *,
+        cloud: str,
+        customer_id: str,
+        domain_id: str,
+        violation_id: str,
+        intent_id: str,
+        audit_id: str | None,
+        now: datetime,
+    ) -> FixResolution:
+        resolved_at = _timestamp(now)
+        for _ in range(_UPSERT_ATTEMPTS):
+            row = await self._backend.read(customer_id, domain_id, violation_id)
+            if row is None or row.get("doc_kind") != DOC_KIND_VIOLATION:
+                return FixResolution(outcome="not_found")
+            current = self._load(row)
+            violation = current.violation
+            if (
+                violation.cloud.root != cloud
+                or violation.customer_id.root != customer_id
+                or violation.domain_id.root != domain_id
+                or violation.violation_id.root != violation_id
+            ):
+                return FixResolution(outcome="out_of_scope")
+            if violation.status not in _ACTIVE_VIOLATION:
+                return FixResolution(outcome="already_resolved", stored=current)
+            updated = PolicyViolation.model_validate(
+                {
+                    **violation.model_dump(mode="json"),
+                    "status": "resolved",
+                    "resolution": {
+                        "resolved_at": resolved_at,
+                        "reason_code": FIX_VERIFIED,
+                        "intent_id": intent_id,
+                        "audit_id": audit_id,
+                    },
+                }
+            )
+            try:
+                stored = await self._backend.replace(
+                    self._document(updated, current.last_run_id), if_match=current.etag
+                )
+            except DocumentConflictError:
+                continue  # bumped or excepted under us: re-read and resolve on top of it
+            return FixResolution(
+                outcome="resolved",
+                stored=self._load(stored),
+                was_excepted=violation.status == "excepted",
+            )
+        raise GovernancePolicyStaleError(VIOLATION_MODIFIED, "violation kept changing")
+
     async def set_exception(
         self,
         customer_id: str,
@@ -1307,6 +1426,39 @@ class DocumentViolationStore:
             )
         )
         return _page([self._load(r) for r in rows], [r["sort_key"] for r in rows], page.page_size)
+
+
+def _fixed_before(
+    rows: Sequence[Mapping[str, Any]], observation: ViolationObservation
+) -> Mapping[str, Any] | None:
+    """The newest fix-resolved row of the key when ``observation`` holds only event evidence
+    those fixed rows already named (the pre-fix breach re-counted inside the rule's window).
+
+    ``None`` (open a new violation) when no generation was resolved by a fix, or when the
+    observation names any state evidence or any event the fixed records did not name.
+    """
+    fixed: builtins.list[Mapping[str, Any]] = []
+    named: set[tuple[str, str]] = set()
+    for row in rows:
+        resolution = row.get("resolution")
+        if (
+            row.get("status") != "resolved"
+            or not isinstance(resolution, Mapping)
+            or resolution.get("reason_code") != FIX_VERIFIED
+            or not resolution.get("intent_id")
+        ):
+            continue
+        fixed.append(row)
+        evidence = row.get("evidence")
+        for item in evidence if isinstance(evidence, builtins.list) else ():
+            if isinstance(item, Mapping):
+                named.add((str(item.get("evidence_kind")), str(item.get("ref"))))
+    if not fixed or not observation.evidence:
+        return None
+    for item in observation.evidence:
+        if item.evidence_kind not in _EVENT_EVIDENCE or (item.evidence_kind, item.ref) not in named:
+            return None
+    return max(fixed, key=lambda r: str(r.get("sort_key", "")))
 
 
 def _observation_key(observation: ViolationObservation) -> str:
