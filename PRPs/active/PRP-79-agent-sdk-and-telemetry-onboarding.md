@@ -1,6 +1,7 @@
 ---
 name: PRP-79-agent-sdk-and-telemetry-onboarding
-status: backlog
+status: active
+started: 2026-12-03
 priority: P1
 order: 70
 review: required
@@ -14,6 +15,8 @@ depends_on: [PRP-58-hosted-data-path-and-environment-hardening]
 wave: W25
 branch: prp-79-agent-sdk-onboarding
 allow_parallel: true
+execution: session
+max_lanes: 3
 issues: []
 ---
 
@@ -47,10 +50,10 @@ Out of scope: the platform and copilot dogfooding span exporter (a separate foll
 ## Clarifications (decided)
 | # | Question | Options offered | Decision |
 |---|----------|-----------------|----------|
-| 1 | SDK weight | Wrap the connector (vault broker); standalone thin package | Thin package `connectors/agent-sdk-python` depending on `httpx`, `opentelemetry-sdk` and `neurosphere-connector-otel-generic` for the shared conversion (`readable_spans_to_otlp`, `redact_outgoing`, one mapping). It does not use the vault broker: the credential is a bearer token read from `NS_AGENT_INGEST_TOKEN` or passed to `init`. ASSUMPTION: depending on the reference connector (and through it `neurosphere-core`) is acceptable inside this repo; a standalone wheel with a vendored mapping is a follow-up if the package is ever published. |
-| 2 | Protobuf | Add now; defer | ASSUMPTION: defer. `opentelemetry-proto` and `protobuf` are not in `uv.lock`; adding them is a dependency and licence decision for a later PRP. The SDK sends OTLP/JSON, which the edge already accepts; gzip is added because it is stdlib and the default of common exporters. |
+| 1 | SDK weight | Wrap the connector (vault broker); standalone thin package | Thin package `connectors/agent-sdk-python` depending on `httpx`, `opentelemetry-sdk` and `neurosphere-connector-otel-generic` for the shared conversion (`readable_spans_to_otlp`, `redact_outgoing`, one mapping). It does not use the vault broker: the credential is a bearer token read from `NS_AGENT_INGEST_TOKEN` or passed to `init`. Decided at plan approval 2026-12-03 (was an assumption): depending on the reference connector (and through it `neurosphere-core`) is acceptable inside this repo; a standalone wheel with a vendored mapping is a follow-up if the package is ever published. |
+| 2 | Protobuf | Add now; defer | Decided at plan approval 2026-12-03 (was an assumption): defer. `opentelemetry-proto` and `protobuf` are not in `uv.lock`; adding them is a dependency and licence decision for a later PRP. The SDK sends OTLP/JSON, which the edge already accepts; gzip is added because it is stdlib and the default of common exporters. |
 | 3 | Gzip safety | Trust `Content-Length`; bounded streaming decompress | Bounded streaming decompression capped at `max_body_bytes` of decompressed output and a compressed-size cap; anything else is refused with the existing reason codes. |
-| 4 | Quarantine visibility | Records with no customer id hidden; shown to customer admins | ASSUMPTION: the deployment is single customer, so a customer-level administrator sees records whose `customer_id` equals theirs or is null (unparseable events are the ones most worth seeing). Revisit if multi-customer hosting is ever introduced. |
+| 4 | Quarantine visibility | Records with no customer id hidden; shown to customer admins | Decided at plan approval 2026-12-03 (was an assumption): the deployment is single customer, so a customer-level administrator sees records whose `customer_id` equals theirs or is null (unparseable events are the ones most worth seeing). Revisit if multi-customer hosting is ever introduced. |
 | 5 | Replay | Button; CLI only | CLI only. A replay button is an action path and would need the action executor (PRP-17); read-only here. |
 | 6 | Permission | New permission; existing | Customer-level `config.manage` via `require_customer_control`, the same gate as producers (PRP-41), so no contracts change. |
 | 7 | Dogfooding and Entra authenticator | Include; split | Split into follow-up PRPs. Including both exceeds one session (gap analysis R9 sizing note). Reported to the orchestrator. |
@@ -163,6 +166,8 @@ must_not_touch:
 
 Parallelization: items 1, 2 and 3 [P] (SDK package, edge encoding and the quarantine API share no file). Item 4 needs 3; item 5 needs 1, 2 and 3; item 6 last.
 
+Plan approval 2026-12-03 (session mode, 3 lanes): a new route or page ships with ALL its inventory lines in the same item so CI stays green between merges. Item 3 therefore also owns its `routers.py` hook, its `runtime/builders/__init__.py` and `runtime/status.py` lines, `authz/test_route_inventory.py`, `authz/test_startup_route_check.py`, `runtime_routes/manifest_calls.py`, the `real_stack/test_manifest_routes.py` rows and the regenerated `services/api/openapi.json`; item 4 owns every frontend Tier-2 line for its page. Item 6 keeps the authz suite, the remaining Tier-3 regeneration and close-out.
+
 ### Item 1 - Agent SDK package and workspace wiring  [P]
 - Deliverable: `connectors/agent-sdk-python` with `pyproject.toml` (hatchling, dependencies `httpx`, `opentelemetry-sdk`, `neurosphere-connector-otel-generic`), module `neurosphere_agent` exposing `init`, `agent_span`, `emit_event`, `verify_connection`, `shutdown`; a span exporter on a dedicated loop thread that posts gzip-free OTLP/JSON with `Authorization: Bearer <token>`, bounded retry and `Retry-After`, redaction through `redact_outgoing`, failures logged by reason code only; workspace wiring in root `pyproject.toml` (member and source), `uv.lock`, `docs/licenses.md`, ADR-0002 table; Dockerfile closure check recorded in the item notes.
 - Owned files: `connectors/agent-sdk-python/**`, the Tier-1 files named in Ownership.
@@ -244,7 +249,7 @@ OTLP protobuf; the TypeScript or any non-Python SDK; a published package; a quar
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 1, 2 and 4 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 1, 2 and 4 accepted at plan approval 2026-12-03)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
