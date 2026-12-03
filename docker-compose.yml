@@ -188,8 +188,15 @@ services:
       NS_MCP_RESOURCE_SERVER_URL:
       NS_MCP_AUDIENCES:
       NS_MCP_ALLOWED_HOSTS:
+      # PRP-109 north-star profile (`make north-star-up`): forwarded only when exported. The key
+      # file path is the IN-CONTAINER path of the mount below (NS_ENV=local only, PRP-102).
+      NS_GOVPOLICY_ENABLED:
+      NS_PLATFORM_CONTROL_ENABLED:
+      NS_INTERACTION_LOCAL_KEY_FILE:
     volumes:
       - ./infra/dev/ingest-producers.dev.json:/etc/neurosphere/ingest-producers.json:ro
+      # Local interaction key directory (north-star only; `make north-star-up` creates the file).
+      - ${NS_NORTH_STAR_KEY_DIR:-./temp/north-star}:/run/ns-north-star:ro
       - ./infra/dev/admission-quotas.dev.json:/etc/neurosphere/admission-quotas.json:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
@@ -266,6 +273,9 @@ services:
       NS_WRITE_TARGETS_FROM_STORE: ${NS_WRITE_TARGETS_FROM_STORE:-false}
       # PRP-71 demo profile: forwarded only when exported in the host shell (see the api service).
       NS_LIFECYCLE_MODE:
+      # PRP-109 north-star profile: forwarded only when exported (both default ON in the code).
+      NS_GOVPOLICY_ENABLED:
+      NS_PLATFORM_CONTROL_ENABLED:
       # Ingestion role (PRP-07): names match infra/compose/eventhubs.config.json. Emulator
       # clients come from the bootstrap-built NS_EVENTHUBS_/NS_BLOB_ connection strings.
       NS_INGESTION_EVENTHUB_NAME: telemetry
@@ -317,6 +327,36 @@ services:
     depends_on:
       cosmos:
         condition: service_healthy
+
+  # --- profile `governance`: the north-star local notification sink (PRP-109 item 1) ---
+  # Stdlib-only receiver (sandbox/demo/governance/sink/server.py, mounted read-only) that writes
+  # each delivery as one JSON file to the `north-star-deliveries` volume. Notification channels
+  # reach it by this service name (`local_sink_url`, NS_ENV=local only), so it joins both networks
+  # like the api: the workers' `isolated` network is internal. The host binding is loopback only
+  # (never 0.0.0.0) and exists for `make north-star-check`. Synthetic demo only.
+  notification-sink:
+    profiles: [governance]
+    image: python:3.12-slim
+    command: ["python", "/opt/sink/server.py", "--dir", "/data", "--host", "0.0.0.0", "--port", "8099"]
+    ports:
+      - "127.0.0.1:8099:8099"
+    volumes:
+      - ./sandbox/demo/governance/sink:/opt/sink:ro
+      - north-star-deliveries:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8099/healthz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 3s
+    networks: [default, isolated]
 
   # Same-origin edge: nginx serves the SPA and proxies /api/ and /readyz to `api`. The full stack
   # seed still runs from the host after `up --wait` (`make stack-up`); the catalog alone is the
@@ -410,6 +450,9 @@ services:
       retries: 12
       start_period: 5s
     networks: [default]
+
+volumes:
+  north-star-deliveries: {}
 
 networks:
   default: {}
