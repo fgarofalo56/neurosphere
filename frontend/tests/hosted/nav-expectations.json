@@ -95,6 +95,7 @@
     "/governance/policies": { "rows": "policy-row", "allowed": { "no_rows_reason": "policy-row is absent while the list is empty and this page renders no empty marker", "reason": "no published policy yet", "owner": "PRP-106" } },
     "/governance/policy": { "allowed": { "reason": "policy detail needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
     "/governance/policy/edit": { "allowed": { "reason": "policy editor needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
+    "/governance/trail": { "allowed": { "reason": "the governance trail needs a violation_id; the bare route shows its empty state and makes no API call", "owner": "PRP-109" } },
     "/governance/violation": { "allowed": { "reason": "violation detail needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
     "/governance/violations": { "rows": "violation-row", "allowed": { "no_rows_reason": "violation-row is absent while the list is empty and this page renders no empty marker", "reason": "no violation recorded yet", "owner": "PRP-106" } },
     "/interactions": {
