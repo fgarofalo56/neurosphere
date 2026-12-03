@@ -65,6 +65,9 @@ ENV_PREFIXES: Final[Mapping[str, tuple[str, ...]]] = {
     "scan": ("NS_SCAN_",),
     "mcp_server": ("NS_MCP_",),
     "write_targets": ("NS_FOUNDRY_", "NS_APIM_"),
+    # No environment variable configures these two: only the stored document does (PRP-99).
+    "interaction_capture": (),
+    "notifications": (),
 }
 
 
@@ -151,6 +154,8 @@ def snapshot_for_composition(
 
 def env_configures(key: SettingKey, environ: Mapping[str, str]) -> bool:
     prefixes = ENV_PREFIXES[key]
+    if not prefixes:
+        return False
     return any(n.upper().startswith(prefixes) and v.strip() for n, v in environ.items())
 
 

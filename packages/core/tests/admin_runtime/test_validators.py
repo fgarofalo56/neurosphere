@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from neurosphere_core.admin.runtime import (
     SETTING_KEYS,
+    SYSTEM_SETTING_KIND,
     copilot_init_args,
     document_id,
     judge_init_args,
@@ -23,6 +24,7 @@ from .setting_bodies import (
     BODIES,
     CUSTOMER,
     GOV_MODEL,
+    core_accepts_capture,
     model_body,
     scan_body,
     search_body,
@@ -39,16 +41,52 @@ def _reason(key: str, body: dict[str, Any], cloud: Any = "commercial") -> str | 
     return caught.value.reason
 
 
-def test_six_keys_in_display_order() -> None:
-    assert SETTING_KEYS == ("copilot", "judge", "search", "scan", "mcp_server", "write_targets")
+def test_eight_keys_in_display_order() -> None:
+    assert SETTING_KEYS == (
+        "copilot",
+        "judge",
+        "search",
+        "scan",
+        "mcp_server",
+        "write_targets",
+        "interaction_capture",
+        "notifications",
+    )
 
 
-@pytest.mark.parametrize("key", SETTING_KEYS)
+_CAPTURE_XFAIL = pytest.mark.xfail(
+    not core_accepts_capture(),
+    strict=True,
+    reason="core _SETTING_MEMBERS does not list interaction_capture yet (PRP-109 item 1b)",
+)
+
+
+def _key_params() -> list[Any]:
+    return [
+        pytest.param(k, marks=_CAPTURE_XFAIL) if k == "interaction_capture" else k
+        for k in SETTING_KEYS
+    ]
+
+
+@pytest.mark.parametrize("key", _key_params())
 def test_each_key_round_trips(key: str) -> None:
     body = BODIES[key]
     model = _validate(key, body)
     again = _validate(key, model.model_dump(mode="json"))
     assert again == model
+
+
+def test_notifications_uses_the_bare_id_its_registry_reads() -> None:
+    from neurosphere_core.notifications.registry import SETTING_ID, SETTING_KIND
+
+    assert (document_id("notifications"), SYSTEM_SETTING_KIND) == (SETTING_ID, SETTING_KIND)
+    assert document_id("interaction_capture") == "system.interaction_capture"
+    assert key_of_document("system.notifications") is None
+
+
+def test_setting_key_must_match_the_member_for_the_new_keys() -> None:
+    assert _reason("notifications", BODIES["interaction_capture"]) == "setting_key_mismatch"
+    assert _reason("interaction_capture", BODIES["notifications"]) == "setting_key_mismatch"
 
 
 def test_document_ids_round_trip() -> None:
