@@ -7,13 +7,22 @@ fails at the call site instead of silently doing nothing. Corrections are new re
 Fail closed: :meth:`AuditRepository.append` raises when the record cannot be durably written
 (``dependency_transient``, reason ``audit_write_failed``), and :func:`run_audited_mutation`
 writes the ``before`` record first so a failed audit write aborts the mutation before it runs.
+
+Concurrency (PRP-109 D4): appends to one chain through one repository are serialized by a
+per-chain ``asyncio.Lock`` (so writers in one process never race each other for a sequence),
+and a collision with another process (another API or worker replica) is retried after a
+jittered exponential backoff instead of immediately. The optimistic create-only protocol of
+the store still decides who wins, so the chain stays gap-free and fork-free either way.
 """
 
 from __future__ import annotations
 
+import asyncio
+import random
 import re
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any, Final, NoReturn
 
@@ -37,7 +46,13 @@ from neurosphere_core.errors import (
     NeuroSphereError,
 )
 
+#: Attempts per append. In-process writers are serialized, so only other replicas collide; each
+#: collision round has a winner, and 64 jittered attempts cover dozens of contending replicas.
 DEFAULT_MAX_APPEND_ATTEMPTS: Final = 64
+#: Backoff after the n-th collision: uniform(0, min(cap, base * 2**n)) seconds ("full jitter").
+#: Worst case over the whole default budget is about 3 s; the expected wait is half that.
+DEFAULT_BACKOFF_BASE_SECONDS: Final = 0.002
+DEFAULT_BACKOFF_CAP_SECONDS: Final = 0.05
 MAX_RANGE: Final = 500
 #: Upper bound on records one verify pass will read; a tail claiming more is reported, not walked.
 MAX_VERIFY_RECORDS: Final = 1_000_000
@@ -45,6 +60,9 @@ CHAIN_ID_PATTERN: Final = re.compile(r"^[a-z0-9][a-z0-9._-]{0,127}$")
 
 Clock = Callable[[], datetime]
 IdFactory = Callable[[], str]
+Sleep = Callable[[float], Awaitable[object]]
+#: ``jitter(high)`` returns a delay in ``[0, high]``.
+Jitter = Callable[[float], float]
 
 
 def _utc_now() -> datetime:
@@ -53,6 +71,49 @@ def _utc_now() -> datetime:
 
 def _uuid4() -> str:
     return str(uuid.uuid4())
+
+
+def _uniform_jitter(high: float) -> float:
+    # Non-cryptographic on purpose: the jitter only spreads retry timing between replicas so
+    # they stop colliding. Nothing security-relevant depends on it being unpredictable.
+    return random.uniform(0.0, high)  # noqa: S311 - retry jitter, not a security use
+
+
+class _ChainLock:
+    __slots__ = ("lock", "users")
+
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.users = 0
+
+
+class _ChainLocks:
+    """One ``asyncio.Lock`` per chain id, present only while some task holds or awaits it.
+
+    The map is bounded by the number of chains with an append in flight: the last user out
+    removes the entry. Cancellation is safe: ``asyncio.Lock.acquire`` hands the lock on (or
+    never takes it) when the waiter is cancelled, and the ``finally`` always drops the count.
+    """
+
+    def __init__(self) -> None:
+        self._entries: dict[str, _ChainLock] = {}
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    @asynccontextmanager
+    async def hold(self, chain_id: str) -> AsyncIterator[None]:
+        entry = self._entries.get(chain_id)
+        if entry is None:
+            entry = self._entries[chain_id] = _ChainLock()
+        entry.users += 1
+        try:
+            async with entry.lock:
+                yield
+        finally:
+            entry.users -= 1
+            if entry.users == 0 and self._entries.get(chain_id) is entry:
+                del self._entries[chain_id]
 
 
 def _write_failed(detail: str) -> DependencyTransientError:
@@ -80,21 +141,52 @@ class AuditRepository:
         id_factory: IdFactory = _uuid4,
         exporter: SiemExporter | None = None,
         max_attempts: int = DEFAULT_MAX_APPEND_ATTEMPTS,
+        backoff_base: float = DEFAULT_BACKOFF_BASE_SECONDS,
+        backoff_cap: float = DEFAULT_BACKOFF_CAP_SECONDS,
+        sleep: Sleep = asyncio.sleep,
+        jitter: Jitter = _uniform_jitter,
     ) -> None:
         if max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
+        if backoff_base < 0 or backoff_cap < backoff_base:
+            raise ValueError("backoff requires 0 <= backoff_base <= backoff_cap")
         self._store = store
         self._clock = clock
         self._ids = id_factory
         self._exporter = exporter
         self._max_attempts = max_attempts
+        self._backoff_base = backoff_base
+        self._backoff_cap = backoff_cap
+        self._sleep = sleep
+        self._jitter = jitter
+        self._chain_locks = _ChainLocks()
 
     # -- append ------------------------------------------------------------------------------
 
     async def append(self, chain_id: str, draft: AuditDraft) -> AuditRecord:
-        """Seal ``draft`` as the next record of ``chain_id`` and write it durably, or raise."""
+        """Seal ``draft`` as the next record of ``chain_id`` and write it durably, or raise.
+
+        Appends to one chain through this repository run one at a time; a collision with a
+        writer in another process backs off (jittered, exponential, capped) and retries on top
+        of the winner, up to ``max_attempts``, then fails closed with ``audit_write_failed``.
+        """
         validate_chain_id(chain_id)
-        for _ in range(self._max_attempts):
+        async with self._chain_locks.hold(chain_id):
+            record = await self._append_serialized(chain_id, draft)
+        if self._exporter is not None:
+            await self._exporter.export(record)
+        return record
+
+    def _backoff_delay(self, collisions: int) -> float:
+        """Full-jitter delay after the ``collisions``-th collision (1-based)."""
+        exponent = min(collisions - 1, 32)  # bound 2**n; the cap applies long before this
+        ceiling = min(self._backoff_cap, self._backoff_base * (2**exponent))
+        return min(max(self._jitter(ceiling), 0.0), ceiling)
+
+    async def _append_serialized(self, chain_id: str, draft: AuditDraft) -> AuditRecord:
+        for attempt in range(self._max_attempts):
+            if attempt:
+                await self._sleep(self._backoff_delay(attempt))
             current = await self._guarded(self._store.read_tail(chain_id))
             sequence = 0 if current is None else current.tail.sequence + 1
             previous = None if current is None else current.tail.record_hash
@@ -114,8 +206,6 @@ class AuditRepository:
                 await self._repair_tail(chain_id, sequence, current)
                 continue
             await self._advance_tail(record, current)
-            if self._exporter is not None:
-                await self._exporter.export(record)
             return record
         raise DependencyTransientError(
             "audit append contention exceeded the retry budget", reason="audit_write_failed"

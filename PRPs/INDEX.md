@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-109-north-star-scenario-acceptance](active/PRP-109-north-star-scenario-acceptance.md) | P0 | 8/12 (66%) | todo 3, in-progress 1, merged 8 | opus / sonnet | required |
+| [PRP-109-north-star-scenario-acceptance](active/PRP-109-north-star-scenario-acceptance.md) | P0 | 10/13 (76%) | todo 1, in-progress 1, merged 10, blocked 1 | opus / sonnet | required |
 
 ## Backlog
 
