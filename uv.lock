@@ -4,6 +4,7 @@ requires-python = ">=3.12, <3.14"
 
 [manifest]
 members = [
+    "neurosphere-agent",
     "neurosphere-api",
     "neurosphere-connector",
     "neurosphere-connector-apim-gateway",
@@ -1209,6 +1210,23 @@ wheels = [
 ]
 
 [[package]]
+name = "neurosphere-agent"
+version = "0.0.0"
+source = { editable = "connectors/agent-sdk-python" }
+dependencies = [
+    { name = "httpx" },
+    { name = "neurosphere-connector-otel-generic" },
+    { name = "opentelemetry-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28,<0.29" },
+    { name = "neurosphere-connector-otel-generic", editable = "connectors/reference/otel-generic" },
+    { name = "opentelemetry-sdk", specifier = ">=1.45,<2" },
+]
+
+[[package]]
 name = "neurosphere-api"
 version = "0.0.0"
 source = { editable = "services/api" }
@@ -1507,6 +1525,7 @@ dev = [
     { name = "azure-identity" },
     { name = "httpx" },
     { name = "hypothesis" },
+    { name = "neurosphere-agent" },
     { name = "neurosphere-api" },
     { name = "neurosphere-connector" },
     { name = "neurosphere-connector-apim-gateway" },
@@ -1536,6 +1555,7 @@ dev = [
     { name = "azure-identity", specifier = ">=1.26,<2" },
     { name = "httpx", specifier = ">=0.28,<0.29" },
     { name = "hypothesis", specifier = ">=6.168,<7" },
+    { name = "neurosphere-agent", editable = "connectors/agent-sdk-python" },
     { name = "neurosphere-api", editable = "services/api" },
     { name = "neurosphere-connector", editable = "connectors/sdk-python" },
     { name = "neurosphere-connector-apim-gateway", editable = "connectors/reference/apim-gateway" },
