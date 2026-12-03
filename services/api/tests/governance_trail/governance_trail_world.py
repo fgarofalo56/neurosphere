@@ -18,9 +18,11 @@ from typing import Any, Final
 import pytest
 from govpolicy_api_harness import (  # pyright: ignore[reportMissingImports]
     FINANCE,
+    STEWARD,
     GovWorld,
 )
 from neurosphere_api.audit.search_store import RepositoryAuditSearchStore
+from neurosphere_contracts.catalog.v1.agent_version import AgentVersion
 from neurosphere_contracts.interactions.v1.interaction_record import InteractionRecord
 from neurosphere_contracts.notifications.v1.notification import NotificationDelivery
 from neurosphere_core.actions.models import ExecutionRecord, StoredIntent
@@ -33,6 +35,7 @@ from neurosphere_core.audit import (
 )
 from neurosphere_core.audit.chains import domain_audit_chain_id
 from neurosphere_core.audit.store import InMemoryAuditStore
+from neurosphere_core.catalog.repo.memory import InMemoryCatalogRepository
 from neurosphere_core.governance.policy import (
     ViolationObservation,
     dedup_key,
@@ -43,10 +46,12 @@ from neurosphere_core.governance.policy.models import PolicyViolationEvidence, T
 from neurosphere_core.hitl.decisions import ImmutableDecision
 from neurosphere_core.interactions import InMemoryInteractionIndex
 from neurosphere_core.notifications.outbox import InMemoryOutboxStore
+from neurosphere_core.scope import IdentityScope
 
 CUSTOMER: Final = "contoso"
 CLOUD: Final = "commercial"
 VERSION: Final = f"{CLOUD}:{CUSTOMER}:neurosphere:agent_version:support-bot-v1"
+AGENT: Final = f"{CLOUD}:{CUSTOMER}:neurosphere:agent:support-bot"
 POLICY_ID: Final = "pii-in-prompts"
 RULE_ID: Final = "pii-rule"
 MAKER: Final = "maker-pseudonym"
@@ -72,6 +77,9 @@ class Include:
     open_audit: bool = True
     capture_replays: int = 1
     interaction_count: int = 2
+    #: PRP-109 item 4b: the violation names the AGENT (as a content rule over real captures
+    #: does) and the interactions carry ``agent_id`` only, never ``agent_version_id``.
+    subject_agent: bool = False
 
 
 class FakeInteractionStore:
@@ -213,7 +221,9 @@ def _intent(
     )
 
 
-def _interaction(interaction_id: str, captured: datetime, *, findings: bool) -> InteractionRecord:
+def _interaction(
+    interaction_id: str, captured: datetime, *, findings: bool, agent_only: bool = False
+) -> InteractionRecord:
     return InteractionRecord.model_validate(
         {
             "schema_version": "1.2.0",
@@ -227,7 +237,8 @@ def _interaction(interaction_id: str, captured: datetime, *, findings: bool) -> 
             "capture_source": "edge_push",
             "occurred_at": _stamp(captured),
             "captured_at": _stamp(captured),
-            "agent_version_id": VERSION,
+            "agent_id": AGENT if agent_only else None,
+            "agent_version_id": None if agent_only else VERSION,
             "capture_policy_id": "demo-capture",
             "capture_policy_version": 1,
             "detector_set_version": "detectors-1.0",
@@ -288,7 +299,9 @@ async def populate(
     interaction_ids = [str(uuid.uuid4()) for _ in range(include.interaction_count)]
     if include.interactions:
         for interaction_id in interaction_ids:
-            record = _interaction(interaction_id, base, findings=include.findings)
+            record = _interaction(
+                interaction_id, base, findings=include.findings, agent_only=include.subject_agent
+            )
             await interactions.index.create(record)
             interactions.bodies[interaction_id] = SENTINEL
             await _noise(audit, domain_chain)
@@ -314,7 +327,9 @@ async def populate(
         rule_id=RULE_ID,
         rule_kind="content_rule",
         severity="high",
-        subject=TargetRef(canonical_id=VERSION, entity_type="agent_version"),
+        subject=TargetRef(canonical_id=AGENT, entity_type="agent")
+        if include.subject_agent
+        else TargetRef(canonical_id=VERSION, entity_type="agent_version"),
         evidence_class="content_findings",
         evidence=tuple(
             PolicyViolationEvidence.model_validate(
@@ -330,7 +345,9 @@ async def populate(
         correlation_id=open_correlation,
     )
     observed = await world.plane.violations.upsert_observed(
-        dedup_key(POLICY_ID, RULE_ID, VERSION, "content_findings"),
+        dedup_key(
+            POLICY_ID, RULE_ID, AGENT if include.subject_agent else VERSION, "content_findings"
+        ),
         observation,
         now=base + timedelta(minutes=10),
     )
@@ -503,6 +520,49 @@ async def populate(
     app.state.notifications = SimpleNamespace(store=outbox)
     app.state.interaction_explorer = SimpleNamespace(store=interactions)
     return seeded
+
+
+class ReadableCatalog(InMemoryCatalogRepository):
+    """The harness auditor's scope has no catalog domains (the catalog hides every entity from
+    it); this catalog reads with ``reader_scope`` instead, as for an auditor who may read it.
+    ``None`` keeps the caller's scope (the hidden case)."""
+
+    reader_scope: IdentityScope | None = None
+
+    async def get_entity(self, scope: IdentityScope, entity_id: str) -> Any:
+        return await super().get_entity(self.reader_scope or scope, entity_id)
+
+
+async def install_catalog(
+    world: GovWorld, versions: dict[str, tuple[str, str]], *, auditor_reads: bool = True
+) -> ReadableCatalog:
+    """A catalog holding ``{version_id: (agent_id, domain_id)}`` agent versions, installed where
+    the trail router reads it (``app.state.catalog_repository``)."""
+    catalog = ReadableCatalog()
+    scope = await world.scope_of(STEWARD)
+    if auditor_reads:
+        catalog.reader_scope = scope
+    for version_id, (agent_id, domain_id) in versions.items():
+        entity = AgentVersion.model_validate(
+            {
+                "schema_version": "1.0.0",
+                "id": version_id,
+                "entity_type": "agent_version",
+                "version": 1,
+                "etag": '"trail-' + uuid.uuid4().hex[:12] + '"',
+                "lifecycle_status": "active",
+                "created_at": "2026-10-01T08:00:00Z",
+                "updated_at": "2026-10-01T08:00:00Z",
+                "cloud": CLOUD,
+                "customer_id": CUSTOMER,
+                "domain_id": domain_id,
+                "agent_id": agent_id,
+                "version_label": "v1",
+            }
+        )
+        await catalog.create_entity(scope, entity)
+    world.composed.app.state.catalog_repository = catalog
+    return catalog
 
 
 def without(**flags: bool) -> Include:

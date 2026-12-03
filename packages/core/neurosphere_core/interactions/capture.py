@@ -28,6 +28,16 @@ redaction, key wrap, storage or the audit write keeps no content: an index-only 
 blob) is written instead, ``interaction.capture_dropped`` is audited and the ``payload_ref``
 says ``redaction_failed``.
 
+Agent identity (PRP-109 item 4b): :class:`CaptureEvent` carries the event's ``agent_id`` (the
+telemetry ``canonical_agent_id``) and an optional ``agent_version_id``; the record keeps each
+only when it is a canonical id of the right type (``agent`` / ``agent_version``) in the event's
+own cloud and customer. Anything else is stored as null and counted (``agent_id_rejected``):
+never a wrong id, and never a reason to fail or drop the capture. The canonical grammar has no
+domain segment, so the domain of the agent is not checked here (the trail and the suspend route
+check it against the catalog). The ingest edge does not resolve ``agent_version_id`` (telemetry
+carries no version and capture is a hot path with no catalog read); readers map agent to version
+through the catalog and the approval intents.
+
 Captured values are secret-grade: they never appear in an exception, a log record, a ``repr``,
 an audit event or a counter label. Only reason codes, ids and counts leave this module.
 """
@@ -41,7 +51,7 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, Protocol, runtime_checkable
 
@@ -101,6 +111,7 @@ __all__ = [
     "FailureReason",
     "extract_body_parts",
     "interaction_pointer",
+    "owned_canonical_id",
     "redaction_config_for",
 ]
 
@@ -125,6 +136,11 @@ CAPTURE_SOURCE_OTLP_ATTRIBUTES: Final = "otlp_attributes"
 AUDIT_OP_CAPTURE: Final = "interaction.capture"
 AUDIT_OP_CAPTURE_DROPPED: Final = "interaction.capture_dropped"
 POINTER_PREFIX: Final = "interaction:"
+#: PRP-99 catalog canonical-id grammar ``<cloud>:<customer>:<source>:<type>:<id>`` (max 512).
+_CANONICAL_ID: Final = re.compile(
+    r"(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._/=-]+"
+)
+_MAX_CANONICAL_ID: Final = 512
 
 _RECORD_SCHEMA_VERSION: Final = "1.2.0"
 _CONTENT_SCHEMA_VERSION: Final = "1.2.0"
@@ -520,6 +536,20 @@ class CaptureEvent:
     occurred_at: str
     trace_id: str | None = None
     span_id: str | None = None
+    #: The event's ``canonical_agent_id``; kept only when it is an owned ``agent`` id.
+    agent_id: str | None = None
+    #: An owned ``agent_version`` id when the caller knows it; the ingest edge never does.
+    agent_version_id: str | None = None
+
+
+def owned_canonical_id(value: object, cloud: str, customer_id: str, entity_type: str) -> bool:
+    """True for a catalog canonical id of ``entity_type`` in ``cloud`` and ``customer_id``."""
+    if not isinstance(value, str) or len(value) > _MAX_CANONICAL_ID:
+        return False
+    if not _CANONICAL_ID.fullmatch(value):
+        return False
+    value_cloud, value_customer, _source, kind, _ident = value.split(":", 4)
+    return value_cloud == cloud and value_customer == customer_id and kind == entity_type
 
 
 @dataclass(frozen=True, slots=True)
@@ -607,6 +637,8 @@ class CaptureStats:
     audit_write_failed: int = 0
     failure_record_failed: int = 0
     cleanup_failed: int = 0
+    #: Agent or agent-version ids dropped to null (wrong type, cloud or customer, or malformed).
+    agent_id_rejected: int = 0
 
     def skipped_no_policy(self, count: int = 1) -> None:
         self.capture_skipped_no_policy += count
@@ -627,6 +659,7 @@ class CaptureStats:
             "audit_write_failed": self.audit_write_failed,
             "failure_record_failed": self.failure_record_failed,
             "cleanup_failed": self.cleanup_failed,
+            "agent_id_rejected": self.agent_id_rejected,
         }
 
 
@@ -779,9 +812,31 @@ class CapturePipeline:
             return None
         self._in_flight += 1
         try:
-            return await self._capture(allowed, target, event, audit)
+            return await self._capture(allowed, target, self._vet_identity(event), audit)
         finally:
             self._in_flight -= 1
+
+    def _vet_identity(self, event: CaptureEvent) -> CaptureEvent:
+        """``event`` with any agent id that is not owned by its cloud and customer set to null.
+
+        Pure and in-process (no catalog read): a rejected id is counted, never raised, so it
+        can neither fail nor drop the capture.
+        """
+        agent_id = event.agent_id
+        version_id = event.agent_version_id
+        if agent_id is not None and not owned_canonical_id(
+            agent_id, event.cloud, event.customer_id, "agent"
+        ):
+            agent_id = None
+            self.stats.agent_id_rejected += 1
+        if version_id is not None and not owned_canonical_id(
+            version_id, event.cloud, event.customer_id, "agent_version"
+        ):
+            version_id = None
+            self.stats.agent_id_rejected += 1
+        if agent_id is event.agent_id and version_id is event.agent_version_id:
+            return event
+        return replace(event, agent_id=agent_id, agent_version_id=version_id)
 
     async def _capture(
         self,
@@ -906,6 +961,8 @@ class CapturePipeline:
                 "capture_source": CAPTURE_SOURCE_OTLP_ATTRIBUTES,
                 "occurred_at": event.occurred_at,
                 "captured_at": format_timestamp(captured_at),
+                "agent_id": event.agent_id,
+                "agent_version_id": event.agent_version_id,
                 "capture_policy_id": target.policy_id,
                 "capture_policy_version": target.policy_version,
                 "detector_set_version": target.detector_set_version,
