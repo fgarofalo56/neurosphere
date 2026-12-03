@@ -8,7 +8,12 @@ is not installed makes the steps that depend on it ``missing`` (status only):
 step                 source
 ==================== ==========================================================================
 ``registered``       the subject agent version (catalog, in the caller's scope) or, when the
-                     catalog hides it from an auditor, the approval submission that names it
+                     catalog hides it from an auditor, the approval submission that names it.
+                     A content-rule violation's subject is the AGENT (captures carry the
+                     agent, not the version); the version is then the target of the fix intent
+                     naming the violation, else the single version of that agent (per the
+                     catalog) targeted by an ``agent_version_approve`` intent of the domain
+                     (none or several: missing, never a guess)
 ``approved``         the ``agent_version_approve`` intent targeting that version (intent store);
                      ``succeeded`` with a matching read-back, else ``failed`` when it ended badly
 ``captured``         interaction METADATA (``get_metadata``) of the violation's evidence ids
@@ -47,6 +52,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from neurosphere_contracts.audit.v1.audit_record import AuditRecord
+from neurosphere_contracts.catalog.v1.agent_version import AgentVersion
 from neurosphere_contracts.interactions.v1.interaction_record import InteractionRecord
 from neurosphere_contracts.notifications.v1.notification import NotificationDelivery
 from neurosphere_core.actions.models import StoredIntent
@@ -104,6 +110,10 @@ _KIND_SUSPEND: Final = "agent_version_suspend"
 _EVENT_OPENED: Final = "policy_violation_opened"
 _BAD_INTENT_STATES: Final = frozenset({"failed", "rolled_back", "expired"})
 _MAX_VISIBLE_REFS: Final = 64
+_AGENT_TYPE: Final = "agent"
+_VERSION_TYPE: Final = "agent_version"
+#: Catalog reads when mapping an agent subject to a version through its approve intents.
+_MAX_VERSION_LOOKUPS: Final = 20
 
 _LOG = get_logger("neurosphere_api.governance.trail")
 
@@ -173,9 +183,15 @@ class TrailAssembler:
 
         interactions, cut = await self._interactions(stored)
         gathered.truncated |= cut
-        version_id = self._agent_version_id(stored, interactions)
-        approve, suspend, cut = await self._intents(customer, domain, version_id, canonical)
+        approvals, fixes, cut = await self._intents(customer, domain, canonical)
         gathered.truncated |= cut
+        suspend = _pick(fixes)
+        version_id = self._agent_version_id(stored, interactions)
+        if version_id is None:
+            version_id = await self._version_of_agent(stored, suspend, approvals)
+        approve = _pick(
+            [a for a in approvals if version_id is not None and _target(a) == version_id]
+        )
         approve_decisions = await self._decisions(approve)
         suspend_decisions = await self._decisions(suspend)
         deliveries, cut = await self._deliveries(customer, canonical)
@@ -253,20 +269,83 @@ class TrailAssembler:
     def _agent_version_id(
         stored: StoredViolation, interactions: Sequence[InteractionRecord]
     ) -> str | None:
+        """The version named by the violation itself, or carried on an evidence interaction of
+        the violation's agent (captures from the ingest edge carry only the agent)."""
         subject = stored.violation.subject
-        if subject.entity_type == "agent_version":
+        if subject.entity_type == _VERSION_TYPE:
             return subject.canonical_id
+        agent = subject.canonical_id if subject.entity_type == _AGENT_TYPE else None
         for record in interactions:
-            if record.agent_version_id is not None:
-                return str(record.agent_version_id.root)
+            version = _text(record.agent_version_id)
+            if version is None:
+                continue
+            if agent is not None and _text(record.agent_id) != agent:
+                continue
+            return version
         return None
 
+    async def _version_of_agent(
+        self,
+        stored: StoredViolation,
+        suspend: StoredIntent | None,
+        approvals: Sequence[StoredIntent],
+    ) -> str | None:
+        """Map a violation whose subject is an AGENT to one of its versions, never by guessing.
+
+        1. The fix: the ``agent_version_suspend`` intent whose evidence names this violation
+           targets the version a steward chose to suspend for it (an explicit link). It is
+           refused only when the catalog shows that version belongs to another agent or domain.
+        2. Otherwise the ``agent_version_approve`` intents of the violation's domain: their
+           distinct target versions (at most :data:`_MAX_VERSION_LOOKUPS` catalog reads) whose
+           catalog entity is a version of this agent in this domain. Exactly one is the answer;
+           none or several (ambiguous) is ``None``, so ``registered``/``approved`` stay missing.
+
+        A catalog failure never raises: the candidate is treated as unconfirmed.
+        """
+        violation = stored.violation
+        subject = violation.subject
+        if subject.entity_type != _AGENT_TYPE:
+            return None
+        agent = subject.canonical_id
+        domain = violation.domain_id.root
+        if suspend is not None and _type_of(_target(suspend)) == _VERSION_TYPE:
+            owner = await self._version_owner(_target(suspend))
+            if owner is None or owner == (agent, domain):
+                return _target(suspend)
+        candidates = list(
+            dict.fromkeys(_target(a) for a in approvals if _type_of(_target(a)) == _VERSION_TYPE)
+        )[:_MAX_VERSION_LOOKUPS]
+        matched = [
+            version
+            for version in candidates
+            if await self._version_owner(version) == (agent, domain)
+        ]
+        return matched[0] if len(matched) == 1 else None
+
+    async def _version_owner(self, version_id: str) -> tuple[str, str] | None:
+        """``(agent_id, domain_id)`` of a catalog agent version in the caller's scope, else
+        ``None`` (no catalog, not visible, not a version, or the read failed)."""
+        catalog = self._src.catalog
+        if catalog is None:
+            return None
+        try:
+            entity = await catalog.get_entity(self._src.scope, version_id)
+        except Exception as exc:
+            _LOG.warning("trail catalog read failed", extra={"error_type": type(exc).__name__})
+            return None
+        domain = _text(entity.domain_id) if isinstance(entity, AgentVersion) else None
+        if not isinstance(entity, AgentVersion) or domain is None:
+            return None
+        return entity.agent_id, domain
+
     async def _intents(
-        self, customer: str, domain: str, version_id: str | None, canonical: str
-    ) -> tuple[StoredIntent | None, StoredIntent | None, bool]:
+        self, customer: str, domain: str, canonical: str
+    ) -> tuple[list[StoredIntent], list[StoredIntent], bool]:
+        """Every ``agent_version_approve`` intent of the domain and the ``agent_version_suspend``
+        intents whose evidence names the violation (bounded pages)."""
         store = self._src.intents
         if store is None:
-            return None, None, False
+            return [], [], False
         approvals: list[StoredIntent] = []
         fixes: list[StoredIntent] = []
         cursor: str | None = None
@@ -276,11 +355,7 @@ class TrailAssembler:
                 page = await store.list(customer, domain, cursor=cursor, limit=_INTENT_PAGE)
                 for item in page.items:
                     kind = item.intent.action_kind
-                    if (
-                        kind == _KIND_APPROVE
-                        and version_id is not None
-                        and item.intent.target.canonical_id == version_id
-                    ):
+                    if kind == _KIND_APPROVE:
                         approvals.append(item)
                     elif kind == _KIND_SUSPEND and any(
                         canonical in (e.ref, e.evidence_id) for e in item.intent.evidence
@@ -292,8 +367,8 @@ class TrailAssembler:
                 cut = page_number + 1 == _INTENT_PAGES
         except Exception as exc:
             _LOG.warning("trail intent scan failed", extra={"error_type": type(exc).__name__})
-            return None, None, True
-        return _pick(approvals), _pick(fixes), cut
+            return [], [], True
+        return approvals, fixes, cut
 
     async def _decisions(self, intent: StoredIntent | None) -> list[ImmutableDecision]:
         if intent is None or intent.review_item_id is None or self._src.hitl is None:
@@ -700,6 +775,25 @@ class TrailAssembler:
 
 def _subject(record: AuditRecord) -> str:
     return record.subject.target.canonical_id if record.subject is not None else ""
+
+
+def _target(intent: StoredIntent) -> str:
+    return intent.intent.target.canonical_id
+
+
+def _type_of(canonical_id: str) -> str:
+    """The type segment of ``<cloud>:<customer>:<source>:<type>:<id>`` ('' when malformed)."""
+    segments = canonical_id.split(":", 4)
+    return segments[3] if len(segments) == 5 else ""
+
+
+def _text(value: object) -> str | None:
+    """The string inside a (possibly nested) contract id ``RootModel``, else ``None``."""
+    for _ in range(4):  # catalog ids nest RootModels a couple of levels deep
+        if isinstance(value, str) or value is None:
+            break
+        value = getattr(value, "root", None)
+    return value if isinstance(value, str) else None
 
 
 def _intent_predicate(intent_id: str, submit_target: str | None) -> Callable[[AuditRecord], bool]:
