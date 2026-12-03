@@ -10358,6 +10358,51 @@
         "title": "GovernanceStatusView",
         "type": "object"
       },
+      "GovernanceTrail": {
+        "additionalProperties": false,
+        "description": "The chain of one violation. ``complete`` is true only when all ten steps are present.",
+        "properties": {
+          "chain_verified": {
+            "title": "Chain Verified",
+            "type": "boolean"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TrailStep"
+            },
+            "maxItems": 10,
+            "minItems": 10,
+            "title": "Steps",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "violation_id": {
+            "title": "Violation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "violation_id",
+          "domain_id",
+          "steps",
+          "complete",
+          "chain_verified",
+          "truncated"
+        ],
+        "title": "GovernanceTrail",
+        "type": "object"
+      },
       "Grant": {
         "additionalProperties": false,
         "description": "Access grant of one Entra principal (user, application, agent or Entra group) to one target (a model API, a model deployment or an MCP server) with optional usage limits and a cost center. It is the unit a gateway enforces (PRP-34); this document is desired state only and records no enforcement. Cross-field rules enforced in this schema: target.ref carries the type segment of target.kind (model_api is a 'service' entity, model_deployment a 'model_deployment', mcp_server an 'mcp_server'); MCP grants are call-limited only (tokens_per_minute, token_quota, quota_period and requests_per_minute must be null) and model grants carry no mcp_calls_per_minute; token_quota and quota_period are set together; a user principal carries no display label (person names are never stored). The generated Pydantic model does not carry these conditionals (ADR-0004); JSON Schema is the source of truth. Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at), validate_grant_window (valid_from < valid_until when both are set).",
@@ -23486,6 +23531,85 @@
           "error_count"
         ],
         "title": "TraceSummary",
+        "type": "object"
+      },
+      "TrailStep": {
+        "additionalProperties": false,
+        "description": "One step: its status, when it happened, the audit records that prove it and its sources.",
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "audit_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Audit Ids",
+            "type": "array"
+          },
+          "refs": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "title": "Refs",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "present",
+              "missing",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "registered",
+              "approved",
+              "captured",
+              "classified",
+              "violation_opened",
+              "notified",
+              "fix_proposed",
+              "fix_approved",
+              "fix_verified",
+              "violation_resolved"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "status"
+        ],
+        "title": "TrailStep",
         "type": "object"
       },
       "Traversal": {
@@ -36769,6 +36893,51 @@
         "summary": "Governance Policy Status",
         "tags": [
           "governance-policy"
+        ]
+      }
+    },
+    "/api/v1/governance/trail": {
+      "get": {
+        "operationId": "read_governance_trail_api_v1_governance_trail_get",
+        "parameters": [
+          {
+            "description": "Policy violation id (UUID)",
+            "in": "query",
+            "name": "violation_id",
+            "required": true,
+            "schema": {
+              "description": "Policy violation id (UUID)",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "title": "Violation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceTrail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Governance Trail",
+        "tags": [
+          "governance-trail"
         ]
       }
     },
