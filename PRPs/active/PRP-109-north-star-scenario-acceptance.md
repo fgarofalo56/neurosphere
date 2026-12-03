@@ -55,6 +55,7 @@ Out of scope: building any step of the chain (PRP-100 to PRP-108 own them; a fai
 | 8 | Capture default and who approves a `capture_policy_change` | (a) a second steward approves; (b) the maker-checker approver rule is relaxed for the governance action kinds so an admin approves | Decided by the owner 2026-11-16 (GD-1): capture is off everywhere and turned on per domain and source only by an approved `capture_policy_change`, proposed by a domain steward and never self-approved. Core requires a maker-checker approver to hold `action.approve` (`packages/core/neurosphere_core/admin/platform/review_policy.py:88-93`), which admin does not hold; decided: a second steward approves; no change to who holds `action.approve`; admins do not approve these (option (b), relaxing the approver rule so an admin approves, was not chosen). Here: the demo capture policy is scoped to the synthetic demo domain and source only and enabled by the action in the scenario (the second steward identity approves), never by seed outside `NS_ENV=local` |
 | 9 | Content to the copilot or MCP | as design | Decided by the owner 2026-11-16 (GD-3): captured content is not shown to the copilot or MCP; tools see metadata and findings only; revisit after the north star. Here: the scenario asserts the copilot and MCP tool lists contain no content tool |
 | 10 | Slot conflict W21 to W24 | as design | Decided by the owner 2026-11-16 (GD-12): keep the north star at W24; PRP-75 and PRP-76 slip to W24. Here: wave W24 |
+| 11 | Where the hosted scenario runs now that hosted is real-tenant (`limitlessdata`, synthetic purge confirmed 2026-12-01) | dedicated test domain; defer hosted; a real tenant agent | Decided by the owner 2026-12-02: a dedicated, removable `north-star-acceptance` domain under the deployment's own customer id (never `synthco`), one labelled test agent and synthetic prompts only, seeded through public APIs; capture scoped to that domain and source; `scripts/gates/north_star_teardown.py` (added to item 5) removes the domain's objects after the operator run. Real agents are never mixed in |
 
 ## Context manifest
 
@@ -118,6 +119,8 @@ owns:
   - frontend/tests/hosted/north-star.spec.ts
   - scripts/gates/north_star_seed.py
   - scripts/gates/north_star_evidence.py
+  - scripts/gates/north_star_teardown.py
+  - tests/unit/gates/test_north_star_seed.py
   - tests/unit/gates/test_north_star_evidence.py
   - docs/demo/north-star.md
   - docs/evidence/north-star/**
@@ -208,7 +211,7 @@ Parallelization: item 1 first (seed and sink the others assert against). Items 2
 
 ### Item 5 - Hosted governance profile  [P]
 - Deliverable: `governanceProfile` parameter on both Bicep templates (Key Vault key with a stable name, blob container `ns-interaction-content`, Key Vault Crypto User and Storage Blob Data Contributor for the API and worker identities, worker roles appended, settings values only), Helm `governance` values block, `deploy-hosted.yml` dispatch input `governance_profile` and job `north-star-readiness` (readiness components, no sign-in), `scripts/gates/north_star_seed.py` (API-only seeding of the demo domain; the capture policy stays `proposed`).
-- Owned files: `infra/demo/main.bicep`, `infra/appservice/main.bicep`, `infra/helm/values.yaml`, `.github/workflows/deploy-hosted.yml`, `scripts/gates/north_star_seed.py`.
+- Owned files: `infra/demo/main.bicep`, `infra/appservice/main.bicep`, `infra/helm/values.yaml`, `.github/workflows/deploy-hosted.yml`, `scripts/gates/north_star_seed.py`, `scripts/gates/north_star_teardown.py` and `tests/unit/gates/test_north_star_seed.py` (clarification 11).
 - Must NOT touch: `infra/bicep/modules/**` (PRP-83 later), `scripts/gates/hosted_demo_seed.py` (PRP-82).
 - Depends on: item 1.
 - Acceptance criteria: `az bicep build` of both templates passes with `governanceProfile` `off` and `north-star`; `off` renders byte-identical resources to today; the what-if is attached to the PR, never applied by this session.
@@ -275,10 +278,10 @@ Any step of the chain (owners: PRP-100 to PRP-108). A pipeline that signs in as 
 |---|---|---|---|
 | 1 | merged | prp-109-item-1 ebe3fc7e, merge e9a7ab5d (sonnet) | Review APPROVE (no blockers); post-merge sandbox+compose pins 36 passed; Snyk 1 Low CWE-23 at keyfile.py:53 = false positive (resolve() + is_relative_to(temp) at :29-30). Follow-ups (non-blocking): api always mounts temp/north-star (creates empty dir on stack-up), key file 0600 may be unreadable by a non-root container on Linux hosts, seed `_ensure_setting` does not detect drift, sink GET /deliveries unauthenticated (loopback-only, note in README), re-test post-seed steps once 1b lands. | Plan approved by owner 2026-12-02 (s-5612a1, claim adopted from stale s-f024d1): session mode, max 2 lanes, blueprint order 1 -> {2,5} -> 3 -> 4 -> {6,7} -> 8, review per item; clarification rows 2/3/5/6 adopted as written. Verify PASS (ruff/format/pyright, sandbox 103, pins+docs+release 436, compose config, planning). Deviations: own deterministic generator (PRP-101 corpus is test-only); seed uses the operator token (as demo-check) and refuses unless NS_ENV=local + loopback http; capture policy and governance policy seeded only as proposed/draft; sink 127.0.0.1:8099 on default+isolated nets; workers get no key mount (test pins 3 mounts). Found the settings-route gap -> item 1b |
 | 1b | merged | prp-109-item-1b 910d685f + 39113b8b, merge f7632eeb (sonnet + orchestrator rework) | Review APPROVE (no blockers; nits: settings_router docstring table alignment, notifications shows restart_required though read live, cast vs type-ignore in keys.key_of_document). Post-merge 255 passed. Added 2026-12-02 by owner decision (ownership extension to the settings key list/route), issue #466. Implementer did notifications end to end; capture needed `_SETTING_MEMBERS` in core admin/models.py (settings key list, in the approved scope): orchestrator added it, removed the pending pin and the xfail scaffolding. Gates: ruff/format/pyright clean, admin+contracts+projection 291 passed, API setting/capture/notification 201 passed, Snyk 0. Notifications reader uses the bare id `notifications` (special-cased in keys). `enforcement` has the same gap (left pending, noted on #466). Frontend settingSpecs.ts still lists six keys (UI follow-up) |
-| 2 | in-progress | prp-109-item-2 (sonnet) | Dispatched 2026-12-02 |
+| 2 | verifying | prp-109-item-2 cfd73990 + 6ec82951 docs regen (sonnet) | Dispatched 2026-12-02. Implementer gates: ruff/format/pyright clean, trail+drift+runtime_api+interaction_access 165 passed, -k route/inventory/openapi/audit 982 passed; orchestrator regenerated docs/reference (6ec82951, reference coverage 7 passed); Snyk 0. Design: steps found by following ids (intent store, interaction_explorer metadata only, outbox newest 500 rows, HITL decisions); audit gathered by the objects' correlation ids over the domain chain and `<customer>.governance-policy`; verify_chain over contiguous runs with predecessor anchor; authz written out (require + ReadAudit `governance.trail_read`) instead of audited_read so a bad id is 422. Known limits for item 4: `violation_opened` can never be missing (pivot); PRP-105 `resolve_missing` writes `resolution.intent_id` null, so S10 "resolved with that intent id" needs a source |
 | 3 | todo | | |
 | 4 | todo | | |
-| 5 | todo | | |
+| 5 | in-progress | prp-109-item-5 (sonnet) | Dispatched 2026-12-02 with clarification 11 (dedicated `north-star-acceptance` domain + teardown) |
 | 6 | todo | | |
 | 7 | todo | | |
 | 8 | todo | | |
