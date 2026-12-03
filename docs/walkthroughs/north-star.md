@@ -23,20 +23,6 @@ One chain, ten steps, one violation, one audit trail:
 The governance trail then lists the ten steps with audit ids and says whether the audit hash
 chain over them verifies.
 
-```mermaid
-flowchart LR
-    S1[S1 register] --> S2[S2 approve]
-    S2 --> S3[S3 capture]
-    S3 --> S4[S4 classify]
-    S4 --> S5[S5 violation]
-    S5 --> S6[S6 notify]
-    S5 --> S7[S7 propose fix]
-    S7 --> S8[S8 approve fix]
-    S8 --> S9[S9 execute and verify]
-    S9 --> S10[S10 resolved]
-    S10 --> T[Governance trail]
-```
-
 ## Who acts, and why self-approval is refused
 
 | Actor | Role in the demo |
