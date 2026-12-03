@@ -492,7 +492,14 @@ async def _scenario(
     # -- S10: the actions worker resolved the violation with the suspend intent id (D3), and a
     # further evaluator run does not reopen it --
     violation_path = f"{gov}/violations/{violation_id}"
-    resolved = _json(await b.get(violation_path), what="S10 read the violation")["violation"]
+
+    # The resolver runs after the executor has stored `succeeded`, so the intent can read as
+    # done a moment before the violation flips: wait (bounded) for the worker's resolution.
+    async def settled() -> Doc | None:
+        current = _json(await b.get(violation_path), what="S10 read the violation")["violation"]
+        return current if current["status"] != "open" else None
+
+    resolved: Doc = await wait_for(settled, "the worker to resolve the violation", limit_s=60.0)
     resolution = resolved.get("resolution") or {}
     print(f"S10 resolution document: {json.dumps(resolution, sort_keys=True)}")
     assert resolved["status"] == "resolved", resolved["status"]
