@@ -8,13 +8,17 @@ name: deploy-hosted
 #   apply     waits for a reviewer in the protected environment `hosted-demo`, then
 #             `hosted_demo.py deploy --approve-plan <that hash>`, restarts the frontend and
 #             runs scripts/gates/hosted_smoke.py; a red smoke fails the job
+#   north-star-readiness  PRP-109, only for a dispatch with governance_profile north-star after a
+#             green apply: a non-interactive control-plane readiness check of the governance
+#             resources (no sign-in, no session tokens). The signed-in scenario is operator-run.
 #   publish-release  turns the draft release of the tag into a published one, only after a
 #             green apply (no Azure login, contents: write and nothing else)
 #
 # Triggers
 #   workflow_run       completion of `release` for a pushed v*.*.* tag (push events only; a pull
 #                      request run or a dry run of `release` never deploys)
-#   workflow_dispatch  main only; inputs image_tag and apply (default false = plan only)
+#   workflow_dispatch  main only; inputs image_tag, apply (default false = plan only) and
+#                      governance_profile (PRP-109, off or north-star, default off)
 #
 # Azure login is OpenID Connect only (federated credential, no stored secret). Every id
 # comes from environment secrets because the repository is public and subscription ids appear
@@ -35,6 +39,13 @@ on:
         description: "Also deploy after the plan (needs reviewer approval); false = plan only"
         type: boolean
         default: false
+      governance_profile:
+        description: "PRP-109 governanceProfile Bicep parameter: off (default, nothing changes) or north-star (Key Vault key, interaction content container, governance worker roles; capture stays off)"
+        type: choice
+        options:
+          - "off"
+          - north-star
+        default: "off"
 
 permissions: {}
 
@@ -175,6 +186,7 @@ jobs:
           HOSTED_PROFILE: ${{ vars.NS_HOSTED_PROFILE }}
           SEARCH_PROVIDER: ${{ vars.NS_HOSTED_SEARCH_PROVIDER }}
           SEARCH_SERVICE: ${{ vars.NS_HOSTED_SEARCH_SERVICE }}
+          GOVERNANCE_PROFILE: ${{ inputs.governance_profile }}
         run: |
           set -euo pipefail
           # PRP-139: the data mode is explicit. An unset variable must never deploy demo over a
@@ -235,6 +247,11 @@ jobs:
           fi
           if [ "$RECOMMENDATIONS" = "true" ]; then
             args+=(--recommendations)
+          fi
+          # PRP-109: the governance profile is passed only for north-star, so a run without the
+          # input (the workflow_run path, or off) builds exactly the arguments it always did.
+          if [ "$GOVERNANCE_PROFILE" = "north-star" ]; then
+            args+=(--governance-profile "$GOVERNANCE_PROFILE")
           fi
           printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/hosted-args.txt"
       - name: Plan
@@ -358,6 +375,7 @@ jobs:
           HOSTED_PROFILE: ${{ vars.NS_HOSTED_PROFILE }}
           SEARCH_PROVIDER: ${{ vars.NS_HOSTED_SEARCH_PROVIDER }}
           SEARCH_SERVICE: ${{ vars.NS_HOSTED_SEARCH_SERVICE }}
+          GOVERNANCE_PROFILE: ${{ inputs.governance_profile }}
         run: |
           set -euo pipefail
           # PRP-139: the data mode is explicit. An unset variable must never deploy demo over a
@@ -419,6 +437,11 @@ jobs:
           if [ "$RECOMMENDATIONS" = "true" ]; then
             args+=(--recommendations)
           fi
+          # PRP-109: the governance profile is passed only for north-star, so a run without the
+          # input (the workflow_run path, or off) builds exactly the arguments it always did.
+          if [ "$GOVERNANCE_PROFILE" = "north-star" ]; then
+            args+=(--governance-profile "$GOVERNANCE_PROFILE")
+          fi
           printf '%s\n' "${args[@]}" > "$RUNNER_TEMP/hosted-args.txt"
       - name: Deploy the approved plan
         env:
@@ -452,6 +475,145 @@ jobs:
           path: |
             ${{ runner.temp }}/evidence
             ${{ runner.temp }}/smoke
+          retention-days: 7
+          if-no-files-found: warn
+
+  north-star-readiness:
+    name: north-star readiness (non-interactive)
+    needs: [resolve, apply]
+    if: needs.apply.result == 'success' && inputs.governance_profile == 'north-star'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Unprotected environment with the read-only federated credential. The API is private and
+    # /readyz is not proxied (PRP-67), and no sign-in or session token is ever stored in CI, so this
+    # checks the control plane: the resources, role assignments and settings the capture, policy
+    # evaluation, notification and key-wrap components need. The runtime readiness of those
+    # components is read by the signed-in operator run (docs/demo/north-star.md).
+    environment: hosted-demo-plan
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AZ_SUBSCRIPTION: ${{ secrets.NS_AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: ${{ vars.NS_HOSTED_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Azure login (OIDC)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.NS_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.NS_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.NS_AZURE_SUBSCRIPTION_ID }}
+      - name: Check the governance components
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/north-star"
+          python - "$RUNNER_TEMP/north-star/readiness.json" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          sub = os.environ["AZ_SUBSCRIPTION"]
+          rg = os.environ.get("RESOURCE_GROUP") or "rg-neurosphere-demo"
+          out_path = sys.argv[1]
+          checks = []
+
+
+          def az(*args):
+              proc = subprocess.run(
+                  ["az", *args, "--subscription", sub, "--output", "json"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+                  stdin=subprocess.DEVNULL,
+                  timeout=300,
+              )
+              if proc.returncode != 0:
+                  return None
+              return json.loads(proc.stdout or "null")
+
+
+          def record(component, ok, detail):
+              checks.append({"component": component, "status": "ok" if ok else "FAIL", "detail": detail})
+
+
+          raw = az("deployment", "group", "show", "--resource-group", rg, "--name", "hosted-demo",
+                   "--query", "properties.outputs") or {}
+          outputs = {k: str((v or {}).get("value") or "") for k, v in raw.items()}
+          needed = ["apiSiteName", "workersSiteName", "keyVaultName", "storageAccountName",
+                    "interactionKekName", "interactionContentContainerName",
+                    "apiPrincipalId", "workersPrincipalId"]
+          missing = [n for n in needed if not outputs.get(n)]
+          if missing:
+              record("deployment-outputs", False, "missing outputs: " + ", ".join(missing))
+          else:
+              record("deployment-outputs", True, "all governance outputs present")
+              base = f"/subscriptions/{sub}/resourceGroups/{rg}/providers"
+              key_id = f"{base}/Microsoft.KeyVault/vaults/{outputs['keyVaultName']}/keys/{outputs['interactionKekName']}"
+              container_id = (
+                  f"{base}/Microsoft.Storage/storageAccounts/{outputs['storageAccountName']}"
+                  f"/blobServices/default/containers/{outputs['interactionContentContainerName']}"
+              )
+
+              def has_role(principal, scope, role):
+                  found = az("role", "assignment", "list", "--assignee", principal, "--scope", scope,
+                             "--query", "[].roleDefinitionName")
+                  return isinstance(found, list) and role in found
+
+              key = az("resource", "show", "--ids", key_id, "--api-version", "2023-07-01")
+              ops = ((key or {}).get("properties") or {}).get("keyOps") or []
+              key_ok = bool(key) and "wrapKey" in ops and "unwrapKey" in ops
+              crypto = all(has_role(outputs[p], key_id, "Key Vault Crypto User")
+                           for p in ("apiPrincipalId", "workersPrincipalId"))
+              record("key-wrap", key_ok and crypto,
+                     f"key present with wrap/unwrap ops: {key_ok}; Crypto User for api and workers: {crypto}")
+
+              container = az("resource", "show", "--ids", container_id, "--api-version", "2023-05-01")
+              blob = all(has_role(outputs[p], container_id, "Storage Blob Data Contributor")
+                         for p in ("apiPrincipalId", "workersPrincipalId"))
+              settings = {}
+              for site in ("apiSiteName", "workersSiteName"):
+                  rows = az("webapp", "config", "appsettings", "list", "--name", outputs[site],
+                            "--resource-group", rg) or []
+                  settings[site] = {r["name"]: r.get("value", "") for r in rows}
+              api, workers = settings["apiSiteName"], settings["workersSiteName"]
+              container_set = workers.get("NS_INTERACTION_CONTENT_CONTAINER") == outputs["interactionContentContainerName"]
+              record("capture", bool(container) and blob and container_set,
+                     f"content container present: {bool(container)}; Blob Data Contributor for api and workers: {blob}; "
+                     f"workers setting: {container_set}. Capture stays off until an operator stores the "
+                     "interaction_capture setting and a capture_policy_change is approved")
+              roles = [r.strip() for r in workers.get("NS_WORKER_ROLES", "").split(",")]
+              enabled = api.get("NS_GOVPOLICY_ENABLED") == "true" and workers.get("NS_GOVPOLICY_ENABLED") == "true"
+              record("policy-evaluation", enabled and "policy_eval" in roles and "actions" in roles
+                     and api.get("NS_PLATFORM_CONTROL_ENABLED") == "true",
+                     f"policy engine on api and workers: {enabled}; roles policy_eval/actions: "
+                     f"{'policy_eval' in roles and 'actions' in roles}")
+              record("notification", "notifications" in roles, f"worker role notifications: {'notifications' in roles}")
+              state = az("webapp", "show", "--name", outputs["workersSiteName"], "--resource-group", rg,
+                         "--query", "state")
+              record("workers-running", state == "Running", f"workers site state: {state}")
+
+          ok = all(c["status"] == "ok" for c in checks)
+          body = {"result": "PASS" if ok else "FAIL", "checks": checks}
+          with open(out_path, "w", encoding="utf-8") as handle:
+              json.dump(body, handle, indent=2, sort_keys=True)
+              handle.write("\n")
+          lines = ["## North-star readiness", "", "| component | result | detail |", "|---|---|---|"]
+          for c in checks:
+              lines.append(f"| {c['component']} | {c['status']} | {c['detail']} |")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          for c in checks:
+              print(f"{c['status']}: {c['component']}: {c['detail']}")
+          sys.exit(0 if ok else 1)
+          PY
+      - name: Upload readiness result (short retention)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: north-star-readiness
+          path: ${{ runner.temp }}/north-star
           retention-days: 7
           if-no-files-found: warn
 

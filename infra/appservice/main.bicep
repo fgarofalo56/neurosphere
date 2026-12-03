@@ -139,6 +139,13 @@ param customerId string = ''
 ])
 param hostedProfile string = 'baseline'
 
+@description('PRP-109: governance profile. off (default) changes nothing. north-star appends the worker roles policy_eval, notifications and actions to a non-empty worker role list and sets NS_GOVPOLICY_ENABLED and NS_PLATFORM_CONTROL_ENABLED on the API and workers sites (values only). The Key Vault key, the interaction content container, their role assignments and the content container and storage settings are created and set by infra/demo/main.bicep, which hands this parameter down. Same name and meaning as governanceProfile in infra/demo/main.bicep.')
+@allowed([
+  'off'
+  'north-star'
+])
+param governanceProfile string = 'off'
+
 @description('PRP-82: MCP resource URL (NS_MCP_RESOURCE_SERVER_URL on the API site), https://<api site host>/mcp. The web host does not proxy /mcp, so use the API site host. Used only when hostedProfile is everything-on; empty (default) leaves MCP off. NS_MCP_AUDIENCES is left unset; the server then accepts this URL as the audience.')
 param mcpResourceServerUrl string = ''
 
@@ -216,26 +223,44 @@ var everythingOnWorkerRoles = [
   'billing_export'
   'azure_monitor_ai'
 ]
-var profileWorkerRoles = everythingOn ? union(effectiveWorkerRoles, everythingOnWorkerRoles) : effectiveWorkerRoles
+var baseProfileWorkerRoles = everythingOn ? union(effectiveWorkerRoles, everythingOnWorkerRoles) : effectiveWorkerRoles
+// PRP-109: an empty list means the worker default, so the governance roles are appended only to a list.
+var northStar = governanceProfile == 'north-star'
+var governanceWorkerRoles = ['policy_eval', 'notifications', 'actions']
+var profileWorkerRoles = (northStar && !empty(baseProfileWorkerRoles))
+  ? union(baseProfileWorkerRoles, governanceWorkerRoles)
+  : baseProfileWorkerRoles
+var governanceSettings = northStar
+  ? [
+      { name: 'NS_GOVPOLICY_ENABLED', value: 'true' }
+      { name: 'NS_PLATFORM_CONTROL_ENABLED', value: 'true' }
+    ]
+  : []
 var effectiveRecommendationsSource = everythingOn ? 'archive' : recommendationsSource
 var lifecycleSettings = everythingOn ? [{ name: 'NS_LIFECYCLE_MODE', value: 'dry_run' }] : []
 // PRP-82: API-site settings of the profile, merged after the individual switches. Search falls
 // back to the fixture provider when no service is named (visible in NS_SEARCH_PROVIDER).
-var profileApiSettings = everythingOn
-  ? concat(
-      [
-        { name: 'NS_SCAN_ENABLED', value: 'true' }
-        { name: 'NS_INGEST_PRODUCER_STORE', value: 'true' }
-        { name: 'NS_SEARCH_PROVIDER', value: empty(searchService) ? 'fixture' : 'azure' }
-      ],
-      empty(mcpResourceServerUrl)
-        ? []
-        : [
-            { name: 'NS_MCP_RESOURCE_SERVER_URL', value: mcpResourceServerUrl }
-          ]
-    )
-  : []
+// PRP-109: the governance settings ride in the same variables as the profile settings, so the site
+// resources render exactly as before when governanceProfile is off.
+var profileApiSettings = concat(
+  everythingOn
+    ? concat(
+        [
+          { name: 'NS_SCAN_ENABLED', value: 'true' }
+          { name: 'NS_INGEST_PRODUCER_STORE', value: 'true' }
+          { name: 'NS_SEARCH_PROVIDER', value: empty(searchService) ? 'fixture' : 'azure' }
+        ],
+        empty(mcpResourceServerUrl)
+          ? []
+          : [
+              { name: 'NS_MCP_RESOURCE_SERVER_URL', value: mcpResourceServerUrl }
+            ]
+      )
+    : [],
+  governanceSettings
+)
 var workerDataPathSettings = concat(
+  governanceSettings,
   (empty(workerRoles) && !everythingOn) ? [] : [{ name: 'NS_WORKER_ROLES', value: join(profileWorkerRoles, ',') }],
   empty(workerConnectorConfigSource)
     ? []
