@@ -143,6 +143,9 @@ services:
       NS_STORE_DATABASE: neurosphere
       NS_COSMOS_ENDPOINT: http://cosmos:8081
       NS_ARCHIVE_CONTAINER: ns-archive
+      # Quarantine read API (PRP-79): the same container the workers write; the blob connection
+      # string comes from the emulator bootstrap above.
+      NS_QUARANTINE_CONTAINER: ns-quarantine
       NS_CORS_ALLOWED_ORIGINS: ""
       # Copilot is off by default. A containerized API has no az login: see docs/runbooks/copilot.md.
       NS_COPILOT_MODE: ${NS_COPILOT_MODE:-${NS_DEMO_COPILOT_MODE:-disabled}}
