@@ -254,8 +254,8 @@ OTLP protobuf; the TypeScript or any non-Python SDK; a published package; a quar
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | (agent worktree) | sonnet; dispatched 2026-12-03; test basenames prefixed `test_agent_*` (unique repo-wide) |
-| 2 | review | worktree-agent-a309b8ee2d20a0641 | sonnet; commit 88e0d13a; orchestrator verify PASS 2026-12-03 (ruff, format, pyright clean; ingest + ingest_encoding + openapi drift 110 passed); refusals: UNSUPPORTED_MEDIA_TYPE / BODY_TOO_LARGE / MALFORMED_JSON; limits.py unchanged |
+| 1 | merged | worktree-agent-a80bf92932f265944 | sonnet; commit 542afd80, merged 42c9c84f; orchestrator verify PASS 2026-12-03 (uv lock --check, ruff, pyright clean, 49 passed, licences PASS); review APPROVE (no blockers); closure check: not in any image closure, api builder image built; events route is `/api/v1/ingest/events` (cloudevents+json); gitleaks + Snyk clean |
+| 2 | merged | worktree-agent-a309b8ee2d20a0641 | sonnet; commit 88e0d13a + review fix dc8adcf4 (assert-await, orchestrator), merged 54174351; review CHANGES REQUIRED x1 (CodeQL side-effect-in-assert) fixed; post-merge repo-wide ruff/pyright clean, touched suites 159 passed; gitleaks + Snyk clean; orchestrator verify PASS 2026-12-03 (ruff, format, pyright clean; ingest + ingest_encoding + openapi drift 110 passed); refusals: UNSUPPORTED_MEDIA_TYPE / BODY_TOO_LARGE / MALFORMED_JSON; limits.py unchanged |
 | 3 | in-progress | (agent worktree) | sonnet; dispatched 2026-12-03; test basenames prefixed `test_quarantine_*`; carries route inventory + openapi regen |
 | 4 | todo | | |
 | 5 | todo | | |
