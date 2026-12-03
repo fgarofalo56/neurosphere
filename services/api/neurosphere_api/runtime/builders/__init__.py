@@ -400,6 +400,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         mcp,
         notifications,
         planes,
+        quarantine,
         sources_status,
     )
 
@@ -425,4 +426,5 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         governance.BUILDER,
         admin.BUILDER,
         analytics.BUILDER,
+        quarantine.BUILDER,  # PRP-79: optional blob quarantine reader
     )
