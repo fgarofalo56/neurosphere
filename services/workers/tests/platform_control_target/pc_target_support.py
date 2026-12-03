@@ -50,6 +50,7 @@ from neurosphere_core.catalog.repo import InMemoryCatalogRepository
 from neurosphere_core.governance.policy import (
     InMemoryBindingStore,
     InMemoryPolicyDefinitionStore,
+    InMemoryViolationStore,
     PolicyLifecycle,
     StoredBinding,
     StoredPolicy,
@@ -286,6 +287,7 @@ class World:
     policy: StoredPolicy
     binding: StoredBinding
     connector: PlatformControlConnector
+    violations: InMemoryViolationStore
 
     def stores(self) -> PlatformControlStores:
         return PlatformControlStores(
@@ -298,6 +300,7 @@ class World:
             audit=self.audit,
             scopes=self.scopes,
             deployment_cloud=CLOUD,
+            violations=self.violations,
         )
 
     def change(self, kind: str) -> Change:
@@ -339,7 +342,9 @@ class World:
         )
 
 
-async def make_world(scope: IdentityScope | None = None) -> World:
+async def make_world(
+    scope: IdentityScope | None = None, *, violations: InMemoryViolationStore | None = None
+) -> World:
     worker = scope or make_scope()
     seeding = make_scope((DOMAIN, OTHER_DOMAIN), char="d")
     clock = Clock()
@@ -363,6 +368,7 @@ async def make_world(scope: IdentityScope | None = None) -> World:
     await capture.create(parse_capture_policy(capture_doc()))
     snapshots = InMemoryPriorStateStore()
     scopes = FixedScopes(worker)
+    violation_store = violations if violations is not None else InMemoryViolationStore()
     connector = build_platform_control_target(
         policies=policies,
         bindings=bindings,
@@ -374,6 +380,7 @@ async def make_world(scope: IdentityScope | None = None) -> World:
         scopes=scopes,
         deployment_cloud=CLOUD,
         clock=clock,
+        violations=violation_store,
     )
     return World(
         scope=worker,
@@ -389,6 +396,7 @@ async def make_world(scope: IdentityScope | None = None) -> World:
         policy=stored_policy,
         binding=made[0],
         connector=connector,
+        violations=violation_store,
     )
 
 
@@ -516,7 +524,13 @@ class Harness:
         self.rechecker.grant(MAKER_ID, CUSTOMER, DOMAIN, "action.execute")
         self.rechecker.grant(APPROVER_ID, CUSTOMER, DOMAIN, "action.approve")
 
-    async def approved(self, change: Change, *, record: bool = True) -> IntentKey:
+    async def approved(
+        self,
+        change: Change,
+        *,
+        record: bool = True,
+        evidence: Sequence[str] = (),
+    ) -> IntentKey:
         """Draft -> validated -> confirmed (approval required) -> approved -> ``executing``."""
         maker = caller(MAKER_ID, "b")
         drafted = await self.service.draft(
@@ -529,7 +543,10 @@ class Harness:
                     "proposed_diff": change.diff.model_dump(
                         mode="json", by_alias=True, exclude_unset=True
                     ),
-                    "evidence": [],
+                    "evidence": [
+                        {"evidence_id": ref, "kind": "policy", "ref": ref, "observed_at": None}
+                        for ref in evidence
+                    ],
                     "idempotency_key": f"pc-test-key-{change.kind}-{next(_ids):04d}",
                     "channel": "rest",
                     "dry_run": False,

@@ -161,6 +161,12 @@ def capture_target_for(decision: CaptureDecision, *, source_id: str) -> CaptureT
     )
 
 
+def _agent_id_of(event: TelemetryEvent) -> str | None:
+    """The event's ``canonical_agent_id`` text (unvetted; the pipeline vets it), else ``None``."""
+    agent = event.canonical_agent_id
+    return agent.root if agent is not None else None
+
+
 def capture_audit_draft(entry: CaptureAuditEvent, *, cloud: str) -> AuditDraft:
     """``interaction.capture`` / ``interaction.capture_dropped`` as an ``after`` record.
 
@@ -383,6 +389,9 @@ class EdgeCapture:
             occurred_at=event.event_time.root,
             trace_id=event.trace_id.root if event.trace_id is not None else None,
             span_id=event.span_id.root if event.span_id is not None else None,
+            # The producer's resolved agent; the pipeline keeps it only when it is an agent id of
+            # this producer's cloud and customer. Telemetry has no version: never guessed here.
+            agent_id=_agent_id_of(event),
         )
         ref = await self._pipeline.capture(job.body, target, capture_event, audit=self._audit)
         if ref is None:

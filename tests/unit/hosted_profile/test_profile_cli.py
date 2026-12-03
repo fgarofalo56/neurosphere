@@ -115,6 +115,22 @@ def test_defaults_are_baseline_fixture_empty(command: str) -> None:
     assert args.search_service == ""
 
 
+@pytest.mark.parametrize("command", ["plan", "deploy"])
+def test_governance_profile_defaults_off_and_maps(command: str, tmp_path: Path) -> None:
+    assert _args(command).governance_profile == "off"
+    base = ("--data-mode", "demo", "--copilot-endpoint", "https://e.x")
+    assert _values(command, tmp_path, *base)["governanceProfile"] == "off"
+    on = _values(command, tmp_path, *base, "--governance-profile", "north-star")
+    assert on["governanceProfile"] == "north-star"
+    assert "governanceProfile" in mod.cm.GENERATED_PARAMS
+
+
+def test_unknown_governance_profile_is_rejected_by_the_parser() -> None:
+    with pytest.raises(SystemExit) as exc:
+        _args("plan", "--governance-profile", "on")
+    assert exc.value.code == 2
+
+
 def test_new_names_are_generated_params() -> None:
     for name in ("hostedProfile", "searchProvider", "searchService"):
         assert name in mod.cm.GENERATED_PARAMS

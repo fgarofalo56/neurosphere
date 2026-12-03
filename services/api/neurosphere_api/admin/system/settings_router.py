@@ -2,7 +2,7 @@
 
 | Method | Path        | Notes                                                                 |
 |--------|-------------|-----------------------------------------------------------------------|
-| GET    | ``""``      | the six keys: source, stored/applied revision, ``restart_required``  |
+| GET    | ``""``      | the eight keys: source, stored/applied revision, ``restart_required``  |
 | GET    | ``/{key}``  | one key with its stored entries (``ETag`` for a single-document key)  |
 | PUT    | ``/{key}``  | store a ``SystemSetting``; ``If-Match`` required; returns the diff    |
 

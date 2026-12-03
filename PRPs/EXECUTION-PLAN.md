@@ -70,7 +70,7 @@ Gate before the next wave: The owner signs in to the hosted environment with Ent
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-109: North-star scenario acceptance (the governance definition of done)](backlog/PRP-109-north-star-scenario-acceptance.md) | opus | required | none | - | - | `prp-109-north-star-acceptance` |
+| 1 | [PRP-109: North-star scenario acceptance (the governance definition of done)](active/PRP-109-north-star-scenario-acceptance.md) | opus | required | none | - | - | `prp-109-north-star-acceptance` |
 
 Gate before the next wave: The north-star scenario passes on the local stack (PRP-109); the hosted run is evidenced or recorded OPEN. Find an agent, catalog history and the map incident view work.
 
@@ -468,7 +468,7 @@ Context for this run: wave W18b of PRPs/EXECUTION-PLAN.md, branch prp-140-naviga
 ### PRP-109 (W24)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-109-north-star-scenario-acceptance.md
+/prp:prp-execute PRPs/active/PRP-109-north-star-scenario-acceptance.md
 
 Context for this run: wave W24 of PRPs/EXECUTION-PLAN.md, branch prp-109-north-star-acceptance cut from origin/main, implementer model opus, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

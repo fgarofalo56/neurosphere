@@ -1,6 +1,7 @@
 ---
 name: PRP-109-north-star-scenario-acceptance
-status: backlog
+status: active
+started: 2026-12-02
 priority: P0
 order: 109
 review: required
@@ -14,6 +15,8 @@ depends_on: [PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-101-sen
 wave: W24
 branch: prp-109-north-star-acceptance
 allow_parallel: true
+execution: session
+max_lanes: 2
 issues: []
 ---
 
@@ -52,6 +55,9 @@ Out of scope: building any step of the chain (PRP-100 to PRP-108 own them; a fai
 | 8 | Capture default and who approves a `capture_policy_change` | (a) a second steward approves; (b) the maker-checker approver rule is relaxed for the governance action kinds so an admin approves | Decided by the owner 2026-11-16 (GD-1): capture is off everywhere and turned on per domain and source only by an approved `capture_policy_change`, proposed by a domain steward and never self-approved. Core requires a maker-checker approver to hold `action.approve` (`packages/core/neurosphere_core/admin/platform/review_policy.py:88-93`), which admin does not hold; decided: a second steward approves; no change to who holds `action.approve`; admins do not approve these (option (b), relaxing the approver rule so an admin approves, was not chosen). Here: the demo capture policy is scoped to the synthetic demo domain and source only and enabled by the action in the scenario (the second steward identity approves), never by seed outside `NS_ENV=local` |
 | 9 | Content to the copilot or MCP | as design | Decided by the owner 2026-11-16 (GD-3): captured content is not shown to the copilot or MCP; tools see metadata and findings only; revisit after the north star. Here: the scenario asserts the copilot and MCP tool lists contain no content tool |
 | 10 | Slot conflict W21 to W24 | as design | Decided by the owner 2026-11-16 (GD-12): keep the north star at W24; PRP-75 and PRP-76 slip to W24. Here: wave W24 |
+| 11 | Where the hosted scenario runs now that hosted is real-tenant (`limitlessdata`, synthetic purge confirmed 2026-12-01) | dedicated test domain; defer hosted; a real tenant agent | Decided by the owner 2026-12-02: a dedicated, removable `north-star-acceptance` domain under the deployment's own customer id (never `synthco`), one labelled test agent and synthetic prompts only, seeded through public APIs; capture scoped to that domain and source; `scripts/gates/north_star_teardown.py` (added to item 5) removes the domain's objects after the operator run. Real agents are never mixed in |
+| 12 | Item 4 found three governance-core defects (D1 capture setting unreadable on Cosmos; D2 captured interactions carry no agent ids; D3 a verified fix never resolves its violation): fix here or file | fix all here; fix D1 only and xfail; pause for a separate PRP | Decided by the owner 2026-12-03: fix all three inside PRP-109 as items 4a (D1), 4b (D2), 4c (D3) with scoped ownership extensions, review required. D3 design: when the platform-control `agent_version_suspend` executes with `verify_matched`, every violation named in its `evidence` is resolved with `resolution.intent_id` = that intent and an audited `govpolicy.violation_resolve` (executor resolves on verify; the evaluator-skips-suspended option was not chosen) |
+| 13 | Item 4 rerun found D4: concurrent captures in one ingest batch race on the domain audit chain; `AuditRepository.append` retries tail collisions immediately with no backoff or coordination, so captures are dropped as `redaction_failed` and their drop audit fails | fix here as 4d; file and send sequentially; file and keep red | Decided by the owner 2026-12-03: fix inside PRP-109 as item 4d (in-process per-chain serialization plus jittered backoff for cross-process collisions), review required, then rerun item 4 with the batched send unchanged |
 
 ## Context manifest
 
@@ -109,15 +115,48 @@ owns:
   - frontend/src/features/governance/trail/**
   - frontend/tests/mock-api/features/governance-trail.ts
   - frontend/tests/e2e/governance-trail.spec.ts
-  - frontend/src/features/governance/policy/ViolationPage.tsx
+  - frontend/src/features/governance/policy/violationLinks.ts
   - tests/integration/real_stack/test_north_star.py
   - tests/integration/real_stack/fixtures/north_star/**
   - frontend/tests/hosted/north-star.spec.ts
   - scripts/gates/north_star_seed.py
   - scripts/gates/north_star_evidence.py
+  - scripts/gates/north_star_teardown.py
+  - tests/unit/gates/test_north_star_seed.py
   - tests/unit/gates/test_north_star_evidence.py
   - docs/demo/north-star.md
   - docs/evidence/north-star/**
+  # item 1b extension (owner decision 2026-12-02)
+  - packages/core/neurosphere_core/admin/runtime/keys.py
+  - packages/core/neurosphere_core/admin/runtime/validators.py
+  - packages/core/neurosphere_core/admin/runtime/snapshot.py
+  - packages/core/neurosphere_core/admin/runtime/__init__.py
+  - packages/core/tests/admin_runtime/**
+  - packages/core/tests/admin/test_config_store.py
+  - services/api/neurosphere_api/admin/system/settings_router.py
+  - services/api/neurosphere_api/admin/system/stored.py
+  - services/api/neurosphere_api/admin/system/models.py
+  - services/api/tests/admin_system_api/**
+  # items 4a-4c extension (owner decision 2026-12-03, clarification 12)
+  - packages/core/neurosphere_core/admin/cosmos_store.py
+  - packages/core/tests/admin/**
+  - packages/core/neurosphere_core/interactions/capture.py
+  - services/api/neurosphere_api/ingest/capture.py
+  - packages/core/tests/interaction_store/**
+  - services/api/tests/interaction_capture_edge/**
+  - packages/core/neurosphere_core/actions/platform_control/agent_version.py
+  - packages/core/neurosphere_core/actions/platform_control/_common.py
+  - services/workers/neurosphere_workers/actions/platform_control.py
+  - packages/core/neurosphere_core/governance/policy/store.py
+  - packages/core/neurosphere_core/governance/policy/cosmos_store.py
+  - packages/core/neurosphere_core/governance/policy/memory_store.py
+  - packages/core/tests/platform_control/**
+  - packages/core/tests/governance_policy/**
+  - services/workers/tests/platform_control_target/**
+  - services/workers/neurosphere_workers/runtime/factories.py
+  # item 4d extension (owner decision 2026-12-03, clarification 13)
+  - packages/core/neurosphere_core/audit/repository.py
+  - packages/core/tests/audit/**
 tier1:
   - infra/demo/main.bicep
   - infra/appservice/main.bicep
@@ -159,6 +198,14 @@ Parallelization: item 1 first (seed and sink the others assert against). Items 2
 - Tests: `sandbox/tests/test_north_star_world.py`.
 - Pattern references: PRP-71's `sandbox/demo/` layout; `infra/compose/` profiles.
 
+### Item 1b - Store the capture and notifications settings through the settings route (added 2026-12-02)
+- Why: item 1 found that `PUT /api/v1/admin/system/settings/{key}` accepts only `copilot`, `judge`, `search`, `scan`, `mcp_server`, `write_targets` (`SettingKey`, `packages/core/neurosphere_core/admin/runtime/keys.py:26`). Core reads `system.interaction_capture` and `system.notifications`, but no public path writes them, so capture stays `setting_off` and channel create is 409 `notifications_not_configured`: S3 and S6 can never pass. Owner decided 2026-12-02 to fix it inside this PRP (ownership extension below) and file an issue against PRP-99/103/107 for the record.
+- Deliverable: keys `interaction_capture` and `notifications` accepted by the settings route, validated against the PRP-99 contract models (`InteractionCaptureSetting`, `NotificationsSetting`), stored as `system.<key>` admin-config documents with ETag/If-Match and audit like the existing keys; the readers (`runtime/builders/interactions.py`, the notifications service) pick them up; OpenAPI regenerated.
+- Owned files (extension): `packages/core/neurosphere_core/admin/runtime/{keys,validators,snapshot,__init__}.py`, `packages/core/tests/admin_runtime/**`, `packages/core/tests/admin/test_config_store.py`, `services/api/neurosphere_api/admin/system/{settings_router,stored,models}.py`, `services/api/tests/admin_system_api/**`, `services/api/openapi.json` (regen only).
+- Must NOT touch: contracts, the capture and notifications packages themselves, the frontend settings page (a UI for the two keys is a follow-up issue).
+- Depends on: item 1 (none of its files). Review: required.
+- Tests: `packages/core/tests/admin_runtime`, `services/api/tests/admin_system_api`, OpenAPI drift.
+
 ### Item 2 - Governance trail API  [P]
 - Deliverable: `services/api/neurosphere_api/governance/trail/{__init__,models,assembler,router}.py`: assemble the ten steps from the violation (PRP-105 store), the subject's approval and intents (action store), interaction metadata (PRP-102 index), deliveries (PRP-107 outbox) and audit search by the collected ids; `verify_chain` over the audit records gathered; bounded (at most 200 audit records, `truncated`); `audited_read` with operation `governance.trail_read`; router hook and route-inventory entry.
 - Owned files: `services/api/neurosphere_api/governance/trail/**`, `services/api/tests/governance_trail/**`, Tier-2 `routers.py`, `authz/routes.py`.
@@ -184,9 +231,16 @@ Parallelization: item 1 first (seed and sink the others assert against). Items 2
 - Tests: the file itself.
 - Pattern references: `tests/integration/real_stack/test_operator_grant.py`, `test_copilot_loop.py`.
 
+### Items 4a, 4b, 4c - Governance-core defects found by item 4 (added 2026-12-03, clarification 12)
+- 4a (D1): `packages/core/neurosphere_core/admin/cosmos_store.py:108` writes admin bodies with `exclude_none=True`, dropping required-nullable fields (`InteractionCaptureSetting.kek_uri`), so the stored `interaction_capture` setting fails validation on read (502 `admin_config_document_invalid`). Fix so every admin kind round-trips on Cosmos; regression test against the emulator store. Owned: `packages/core/neurosphere_core/admin/cosmos_store.py`, `packages/core/tests/admin/**`. Review: required.
+- 4b (D2): captured `InteractionRecord`s carry no `agent_id`/`agent_version_id` (`services/api/neurosphere_api/ingest/capture.py:376` builds `CaptureEvent` without them; core `interactions/capture.py` never sets them), so `content_rule` has no subject and the trail cannot find the agent. Stamp `agent_id` from the event's `canonical_agent_id`; resolve `agent_version_id` without guessing (null when unresolvable). Owned: `packages/core/neurosphere_core/interactions/capture.py`, `services/api/neurosphere_api/ingest/capture.py`, `packages/core/tests/interaction_store/**`, `services/api/tests/interaction_capture_edge/**`, and the trail assembler (item 2 files) if the subject mapping changes. Review: required. Model: opus.
+- 4c (D3): a verified `agent_version_suspend` never resolves the violation it fixes. On `verify_matched`, resolve every violation named in the intent's `evidence` with `resolution.intent_id` and an audited `govpolicy.violation_resolve`; a later evaluator run must not reopen it from pre-fix findings. Owned: `packages/core/neurosphere_core/actions/platform_control/{agent_version,_common}.py`, `services/workers/neurosphere_workers/actions/platform_control.py`, `packages/core/neurosphere_core/governance/policy/{store,cosmos_store,memory_store}.py`, `packages/core/tests/{platform_control,governance_policy}/**`, `services/workers/tests/platform_control_target/**`. Review: required. Model: opus.
+- 4d (D4, clarification 13): concurrent appends to one audit chain exhaust `AuditRepository.append`'s retry budget (`packages/core/neurosphere_core/audit/repository.py:94-122`: immediate retry, no backoff, no coordination), so a batched ingest drops captures as `redaction_failed` and fails their drop audit. Serialize appends per chain within the process and add jittered backoff for cross-process collisions; chain integrity and fail-closed behaviour unchanged. Owned: `packages/core/neurosphere_core/audit/repository.py`, `packages/core/tests/audit/**`. Review: required. Model: opus.
+- Then item 4 is re-run on the integration branch.
+
 ### Item 5 - Hosted governance profile  [P]
 - Deliverable: `governanceProfile` parameter on both Bicep templates (Key Vault key with a stable name, blob container `ns-interaction-content`, Key Vault Crypto User and Storage Blob Data Contributor for the API and worker identities, worker roles appended, settings values only), Helm `governance` values block, `deploy-hosted.yml` dispatch input `governance_profile` and job `north-star-readiness` (readiness components, no sign-in), `scripts/gates/north_star_seed.py` (API-only seeding of the demo domain; the capture policy stays `proposed`).
-- Owned files: `infra/demo/main.bicep`, `infra/appservice/main.bicep`, `infra/helm/values.yaml`, `.github/workflows/deploy-hosted.yml`, `scripts/gates/north_star_seed.py`.
+- Owned files: `infra/demo/main.bicep`, `infra/appservice/main.bicep`, `infra/helm/values.yaml`, `.github/workflows/deploy-hosted.yml`, `scripts/gates/north_star_seed.py`, `scripts/gates/north_star_teardown.py` and `tests/unit/gates/test_north_star_seed.py` (clarification 11).
 - Must NOT touch: `infra/bicep/modules/**` (PRP-83 later), `scripts/gates/hosted_demo_seed.py` (PRP-82).
 - Depends on: item 1.
 - Acceptance criteria: `az bicep build` of both templates passes with `governanceProfile` `off` and `north-star`; `off` renders byte-identical resources to today; the what-if is attached to the PR, never applied by this session.
@@ -246,27 +300,33 @@ Any step of the chain (owners: PRP-100 to PRP-108). A pipeline that signs in as 
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2, 3, 5 and 6 are ASSUMPTIONS for plan approval; the GD rows were decided 2026-11-16)
+- [x] All clarification questions are decided, not guessed (rows 2, 3, 5 and 6 were ASSUMPTIONS adopted at plan approval by the owner 2026-12-02; rows 11-13 decided 2026-12-02/03; the GD rows were decided 2026-11-16)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | merged | prp-109-item-1 ebe3fc7e, merge e9a7ab5d (sonnet) | Review APPROVE (no blockers); post-merge sandbox+compose pins 36 passed; Snyk 1 Low CWE-23 at keyfile.py:53 = false positive (resolve() + is_relative_to(temp) at :29-30). Follow-ups (non-blocking): api always mounts temp/north-star (creates empty dir on stack-up), key file 0600 may be unreadable by a non-root container on Linux hosts, seed `_ensure_setting` does not detect drift, sink GET /deliveries unauthenticated (loopback-only, note in README), re-test post-seed steps once 1b lands. | Plan approved by owner 2026-12-02 (s-5612a1, claim adopted from stale s-f024d1): session mode, max 2 lanes, blueprint order 1 -> {2,5} -> 3 -> 4 -> {6,7} -> 8, review per item; clarification rows 2/3/5/6 adopted as written. Verify PASS (ruff/format/pyright, sandbox 103, pins+docs+release 436, compose config, planning). Deviations: own deterministic generator (PRP-101 corpus is test-only); seed uses the operator token (as demo-check) and refuses unless NS_ENV=local + loopback http; capture policy and governance policy seeded only as proposed/draft; sink 127.0.0.1:8099 on default+isolated nets; workers get no key mount (test pins 3 mounts). Found the settings-route gap -> item 1b |
+| 1b | merged | prp-109-item-1b 910d685f + 39113b8b, merge f7632eeb (sonnet + orchestrator rework) | Review APPROVE (no blockers; nits: settings_router docstring table alignment, notifications shows restart_required though read live, cast vs type-ignore in keys.key_of_document). Post-merge 255 passed. Added 2026-12-02 by owner decision (ownership extension to the settings key list/route), issue #466. Implementer did notifications end to end; capture needed `_SETTING_MEMBERS` in core admin/models.py (settings key list, in the approved scope): orchestrator added it, removed the pending pin and the xfail scaffolding. Gates: ruff/format/pyright clean, admin+contracts+projection 291 passed, API setting/capture/notification 201 passed, Snyk 0. Notifications reader uses the bare id `notifications` (special-cased in keys). `enforcement` has the same gap (left pending, noted on #466). Frontend settingSpecs.ts still lists six keys (UI follow-up) |
+| 2 | merged | prp-109-item-2 cfd73990 + 6ec82951 docs regen, merge 56678e5d (sonnet) | Orchestrator verify: ruff/format/pyright clean, trail+drift+runtime_api+interaction_access+reference 172 passed, authz+audit+tests/security 2875 passed; review APPROVE (nits: complete may be true while truncated, visible-domain cap 100 -> false 404 beyond, 404 path not audited, policy-chain fallback probe cost, verify reads whole span); post-merge 117 passed. Dispatched 2026-12-02. Implementer gates: ruff/format/pyright clean, trail+drift+runtime_api+interaction_access 165 passed, -k route/inventory/openapi/audit 982 passed; orchestrator regenerated docs/reference (6ec82951, reference coverage 7 passed); Snyk 0. Design: steps found by following ids (intent store, interaction_explorer metadata only, outbox newest 500 rows, HITL decisions); audit gathered by the objects' correlation ids over the domain chain and `<customer>.governance-policy`; verify_chain over contiguous runs with predecessor anchor; authz written out (require + ReadAudit `governance.trail_read`) instead of audited_read so a bad id is 422. Known limits for item 4: `violation_opened` can never be missing (pivot); PRP-105 `resolve_missing` writes `resolution.intent_id` null, so S10 "resolved with that intent id" needs a source |
+| 3 | merged | prp-109-item-3 4aff2aa6 + 31510423 slot pin, merge b7cb176f (sonnet) | Orchestrator verify: lint/typecheck clean; vitest 1719/1721 (curation + gateways-admin fail only under full-run load, 20/20 in isolation); playwright trail+a11y+keyboard+demo-audit+governance-policy+visual 845/847 (mcp-admin axe + reports iframe pass 8/8 in isolation); runtime_routes+demo_profile 121; Snyk 0; violations.test.tsx slot pin updated by orchestrator (mechanical). Review APPROVE (nits: duplicate-ref key, unused id param, nav shown without id, hard-coded link label, mock 403 ordering). Post-merge typecheck, vitest 340, trail e2e 6/6. Dispatched 2026-12-03 with the memory inventory list (manifest_calls, registry.test, demo-audit, nav Tab budget, visual baselines) as mechanical lines |
+| 4 | merged | prp-109-item-4-r1 b5dcf71f, merge a664055c (sonnet) | FINAL 2026-12-03: after 4a-4d, the batched test PASSES 3/3 consecutive runs (~2 min each) end to end; ruff/format/pyright clean, real-stack collection 98/99. Review APPROVE (follow-ups #469: sweep sources swallow errors and never assert a non-zero inspected count, S10 read without wait, fixed 20 s no-reopen sleep, forbidden read accepts 403 or 404). Earlier rerun 2026-12-03: RED at S4 with the batched send (12/12 runs): concurrent capture audit appends exhaust the retry budget, one capture dropped as redaction_failed (D4 -> item 4d). With the three events sent sequentially (diagnostic, not committed) the whole file PASSES: S1-S10 (S10 resolution intent_id = suspend intent, reason fix_verified, no reopen), trail 10/10 present + complete + chain_verified, 403/404, investigator content read, GD-3, secrecy sweep. Harness fixes: stored-settings snapshot backend, retention policy file, three compositions, investigator also ANALYST (content-reads need data.read), roles via role_factories, payload_ref under data. Rerun dispatched 2026-12-03 after 4a-4c merged (S5 subject = agent, S7 names the version explicitly, S10 expects intent id). Dispatched 2026-12-03. Test written (harness, flows, sweep fixtures); RED at setup, deterministic over 2 runs: PUT interaction_capture -> 502 admin_config_document_invalid (D1). Scratch runs without capture: setup, S1, S2 PASS. S3-S10, trail, content read, GD-3, sweep written but unexecuted. Orchestrator confirmed D1-D3 in code. Blocked on 4a-4c (clarification 12); rerun after they merge |
+| 4a | merged | prp-109-item-4a 98ecf84c, merge ae5fc093 (sonnet) | D1 fixed: `_to_row` keeps explicit nulls (also fixed mcp_server.credential). Verify: 248 passed; emulator round-trips pass; `test_same_id_in_two_kinds_does_not_collide` fails identically on the pre-fix code (local emulator 500, pre-existing). Snyk 0. Review APPROVE. Post-merge 248 passed |
+| 4b | merged | prp-109-item-4b bab8a388, merge 26d07c61 (opus) | Review APPROVE: cross-domain same-customer agent id yields only a violation in the producer's own domain naming the foreign id (spoof/noise, no disclosure, cannot suspend another domain's version); follow-ups: trail accepts the suspend target when the catalog is unavailable, resolve agent->domain at evaluation, deterministic `_pick`. Post-merge 414 passed. | D2: capture stamps `agent_id` from the event canonical_agent_id when same cloud+customer and well-formed (else null, `agent_id_rejected` counter); `agent_version_id` left null (design b: telemetry has no version, guessing refused, catalog lookup would need runtime/builders); trail maps agent-subject violations to the version via the suspend intent target (catalog-checked) else the single approved version. Residual: cross-domain same-customer agent id not rejectable at capture (no domain segment; needs builders injection); OTLP never sets canonical_agent_id. Orchestrator verify 450 passed, ruff clean, Snyk 0 |
+| 4c | merged | prp-109-item-4c 09b50ea1 + a92e5289 factory wiring, merge b5b833c9 (opus) | D3: `ViolationStore.resolve_fixed` (shared document store, memory+Cosmos parity) + `ViolationFixResolver` run once after a succeeded `agent_version_suspend` (re-reads intent: succeeded, verify_matched, not rolled back; only same-cloud/customer violation refs; catalog.curate in the intent's domain; audited `govpolicy.violation_resolve` before/after with intent id; failures never change the action outcome, no retry, evaluator resolve_missing is the fallback). No-reopen: a key with a fix_verified row does not reopen on evidence refs the fix already named (limit: 50 stored refs). Owner approved 2026-12-03 the factory wiring in services/workers/neurosphere_workers/runtime/factories.py (orchestrator added). Gates 944 + 930 passed, Snyk 0. Review APPROVE (follow-ups: subject-agent check in the resolver, sort_key monotonicity in `_fixed_before`, scopes outage test, fix path emits no policy_violation_resolved notification). Post-merge 1010 passed |
+| 5 | merged | prp-109-item-5 6e3eaf1e + r1 04f45dcf, merge f43d42c0 (sonnet) | Orchestrator verify: bicep builds 3/3, ruff clean, 778 passed; Snyk: 8 findings all pre-existing (blame Oct-Nov; High = built-in role GUID named SECRETS_USER, false positive), none in new files. Review APPROVE. OPERATOR PREREQS for the live run: add Key Vault Crypto User to the RBAC-administrator condition (docs/deploy/delivery.md:110) or apply is denied; confirm hosted-demo-plan credential has Contributor for the readiness job. Nits: readiness uses az role assignment --assignee (use --assignee-object-id), Helm governance block is values-only, teardown exits 0 with unknown rows. Post-merge 765 passed. Implementer built Bicep/Helm/workflow/seed/teardown (502 passed; 5 pins outside ownership red). Owner approved 2026-12-03 extending ownership for one rework: scripts/gates/hosted_demo.py + _hosted_demo_common.py (--governance-profile), new infra/demo/modules/governance-rbac.bicep (principal-id role-assignment names), pins in tests/unit/delivery_pipeline/test_deploy_hosted_workflow.py + tests/unit/hosted_demo/test_demo_composition.py. off-proof via bicep snapshot (resource sets identical). Readiness job checks the control plane (API private, no sign-in); /readyz stays an operator step. Dispatched 2026-12-02 with clarification 11 (dedicated `north-star-acceptance` domain + teardown) |
+| 4d | merged | prp-109-item-4d c8dfaa9b (merge 70baa194) + r1 82ab88ae (merge 771c67cd) (opus, sonnet r1) | Rework r1: process-wide `PROCESS_CHAIN_LOCKS` keyed per running loop (WeakKeyDictionary), `locks=` seam; Haiku confirm CONFIRMED (6/6), Snyk 0, post-merge 376 passed. Batched north-star test with r1: 3/3 consecutive PASS (~2 min each). D4 root cause on the emulator: concurrent same-partition writes return 500 (not budget exhaustion). 4d: per-instance per-chain asyncio lock + jittered backoff (2-50 ms, budget 64); SIEM export after lock release. Verify 372 passed, Snyk 0, Opus review APPROVE. Batched north-star test after 4d: 2 of 4 runs PASS end to end; failures = audit writes from different AuditRepository instances in one process (API + worker roles) colliding on one chain (policy publish 503; fix-resolver audit failed closed, violation left open). Rework r1: process-wide, loop-keyed lock map |
+| 6 | merged | prp-109-item-6 21bd779d (sonnet) | Spec (3 storage states, refuses when missing, in-memory bearer, S6 OPEN without webhook), validator (exit 0/1/2, --require-complete), README. Verify: gates+docs 157, hosted --list lists the spec offline, Snyk 0. Review APPROVE (nits: warn against --trace, delete stale trail.json at start, skip symlinks, decode escapes in .md, reject synthco ids). Product gaps found: no UI to propose capture_policy_change (spec uses API, B approves in UI), no hosted synthetic-prompt sender (operator pre-step), no "Propose suspension" button on the violation page (spec uses the agent approval panel). Selectors unproven until the operator run (OPEN) |
+| 7 | merged | prp-109-item-7 0eebf7a5 + b4a25a3e (sonnet + orchestrator relocation) | Deviation: published as `docs/walkthroughs/north-star.md` (+ Walkthroughs nav), not `docs/demo/` (folder absent and outside the docs publish allowlist); Mermaid dropped (no mermaid fence configured; it desynced test_runbook_commands). tests/docs 136, mkdocs --strict OK. Review APPROVE (nits: 15-min figure unrehearsed, confirm S2 read-back wording, add steward role-assignment pointer) |
+| 8 | merged | prp-109-north-star-acceptance (orchestrator) | Close-out 2026-12-03: no main drift; openapi drift + reference coverage current (10 passed); changelog fragment `changelog.d/PRP-109-north-star-scenario-acceptance.md` (check OK); follow-ups #469; completion note below; status table/INDEX/EXECUTION-PLAN regenerated |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Local north-star result (S1-S10, trail, secrecy sweep):
-- Hosted run: evidence path or OPEN with reason:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues (one per failing step, filed against its owning PRP):
-- Product check (can an operator use it without editing files):
+- Date and PR: 2026-12-03, PR #467 (draft until CI green; integration branch `prp-109-north-star-acceptance`).
+- Local north-star result (S1-S10, trail, secrecy sweep): PASS. `uv run pytest -q -m integration tests/integration/real_stack/test_north_star.py` passed 3/3 consecutive runs (about 2 minutes each) against the compose emulators with the batched ingest send: S1-S10 (S5 subject is the agent; S10 `resolution.intent_id` equals the suspend intent and a later evaluator run does not reopen), trail ten steps `present` with `complete` and `chain_verified` true, 403 without `audit.read`, 404 out of scope, investigator content read returns placeholders with a purpose-only audit record, GD-3 (no content tool for copilot or MCP), and the secrecy sweep over Event Hubs, archive, quarantine, audit, SIEM formatter, sink files, logs and `openapi.json`. Not yet run in the CI `real-stack` job at the time of writing.
+- What the test found: four governance-core defects the per-PRP suites missed, all fixed here by owner decision (clarifications 12 and 13): D1 capture setting unreadable on Cosmos (4a), D2 captured interactions carried no agent identity (4b), D3 a verified fix never resolved its violation (4c), D4 concurrent audit appends dropped captures (4d). Plus the settings-route gap (1b, #466). Record issue #468.
+- Hosted run: OPEN. Not run; needs an operator with `NS_LIVE_APPROVED=1`, a `deploy-hosted.yml` dispatch with `governance_profile=north-star`, the Key Vault Crypto User RBAC-administrator condition, two steward identities and an auditor, and optionally a webhook (S6 OPEN without one). Key Vault key wrap (U-1) is unproven in both clouds.
+- Deviations: own deterministic identifier generator instead of the test-only PRP-101 corpus (item 1); `agent_version_id` stays null at capture and the trail maps agent to version through the suspend intent (4b); demo page published as `docs/walkthroughs/north-star.md`, not `docs/demo/` (item 7); hosted scenario runs in a removable `north-star-acceptance` domain under the deployment's own customer (clarification 11); readiness job checks the control plane only, `/readyz` stays an operator step (item 5); hosted spec proposes `capture_policy_change` over the API because no UI exists (item 6).
+- Descoped items: none.
+- OPEN gates: hosted north-star run; Key Vault key wrap in Commercial and Government; `az deployment what-if` for `governanceProfile=north-star` (operator step, never run by this session); first CI `real-stack` run of the north-star test; demo rehearsal timing (15 minutes is an estimate).
+- Env vars for the operator: `NS_LIVE_APPROVED=1`; `NS_HOSTED_URL`, `NS_NORTH_STAR_CUSTOMER_ID`, `NS_NORTH_STAR_EVIDENCE_DIR` (optional `NS_NORTH_STAR_CLOUD`, `NS_NORTH_STAR_WEBHOOK_CONFIGURED=1`, `NS_NORTH_STAR_WAIT_MS`) for the hosted spec; storage states `temp/hosted-demo/north-star-steward-a.json`, `north-star-steward-b.json`, `north-star-auditor.json`. Locally `make north-star-up` needs the `make demo-up` Entra exports and `OPERATOR_OID`.
+- Follow-up issues: #469 (product gaps, hardening, test quality, hosted prerequisites); #466 and #468 record the defects fixed here.
+- Product check (can an operator use it without editing files): partly. Locally, yes: `make north-star-up`, the walkthrough and the trail page work without editing files. Gaps: no UI to propose a `capture_policy_change` or to store the `interaction_capture`/`notifications` settings (API only), no "Propose suspension" action on the violation page, no hosted synthetic-prompt sender (#469).

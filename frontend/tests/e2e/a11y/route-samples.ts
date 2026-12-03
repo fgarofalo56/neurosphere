@@ -14,6 +14,7 @@ import {
   POLICY_PII_ID,
   VIOLATION_OPEN_ID,
 } from "../../mock-api/features/governance-policy.ts";
+import { TRAIL_COMPLETE_ID } from "../../mock-api/features/governance-trail.ts";
 import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
 import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
@@ -114,6 +115,14 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "governance violation",
     url: `/governance/violation?${gq(`&violation_id=${VIOLATION_OPEN_ID}`)}`,
     ready: "[data-testid='violation-detail']",
+  },
+  {
+    // PRP-109 item 3: the complete trail; `audit.read` is an auditor-only stand-in in the mock.
+    pattern: "/governance/trail",
+    name: "governance trail",
+    url: `/governance/trail?violation_id=${TRAIL_COMPLETE_ID}`,
+    ready: "[data-testid='trail-steps']",
+    persona: "auditor",
   },
   {
     pattern: "/governance/exceptions",

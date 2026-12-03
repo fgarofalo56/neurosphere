@@ -90,6 +90,7 @@ GENERATED_PARAMS: Final = (
     "createdBy",
     # PRP-82: the hosted profile. Defaults equal the template defaults (baseline, fixture, empty).
     "hostedProfile",
+    "governanceProfile",
     "searchProvider",
     "searchService",
 )

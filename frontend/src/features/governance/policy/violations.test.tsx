@@ -321,8 +321,12 @@ describe("violation page", () => {
   });
 
   it("renders links injected into the slot, and hides the section when empty", async () => {
-    expect(VIOLATION_LINKS).toEqual([]);
-    setup(DETAIL("viol-a"), detailResponder(violation("viol-a")));
+    // PRP-109 fills the shipped slot with exactly one entry: the governance trail.
+    expect(VIOLATION_LINKS).toHaveLength(1);
+    expect(VIOLATION_LINKS[0]?.({ domainId: "d", violationId: "viol-a" }).href).toBe(
+      "/governance/trail?violation_id=viol-a",
+    );
+    setup(DETAIL("viol-a"), detailResponder(violation("viol-a")), { links: [] });
     await screen.findByTestId("violation-detail");
     expect(screen.queryByTestId("related-links")).not.toBeInTheDocument();
     cleanup();

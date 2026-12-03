@@ -22,6 +22,7 @@ from neurosphere_core.audit import (
     verify_chain,
 )
 from neurosphere_core.audit import canonical as canonical_module
+from neurosphere_core.audit.repository import ChainLocks
 from neurosphere_core.audit.store import StoredTail
 from neurosphere_core.errors import DependencyTransientError
 
@@ -271,7 +272,8 @@ def test_tail_pointer_for_other_chain_is_a_mismatch() -> None:
 
 async def test_parallel_writers_on_one_partition_never_fork() -> None:
     store = InMemoryAuditStore()
-    writers = [AuditRepository(store, clock=StepClock()) for _ in range(20)]
+    # Each writer stands for a separate process, so it gets its own lock registry.
+    writers = [AuditRepository(store, clock=StepClock(), locks=ChainLocks()) for _ in range(20)]
     per_writer = 5
 
     async def write(repo: AuditRepository) -> list[int]:

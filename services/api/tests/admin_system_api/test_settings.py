@@ -23,7 +23,7 @@ def _auth(monkeypatch: pytest.MonkeyPatch) -> None:
     configure_env(monkeypatch)
 
 
-def test_list_has_the_six_keys_with_source_and_revisions(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_list_has_every_key_with_source_and_revisions(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NS_SEARCH_PROVIDER", "fixture")
     repository = InMemoryAdminConfigRepository(cloud="commercial")
     seed(repository, "copilot", model_body())

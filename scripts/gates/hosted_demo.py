@@ -95,6 +95,7 @@ CONNECTOR_ROLES = ("gateway_poll", "foundry_discovery", "billing_export", "azure
 DATA_MODES = ("demo", "real-tenant")
 HOSTED_PROFILES = ("baseline", "everything-on")
 SEARCH_PROVIDERS = ("fixture", "azure")
+GOVERNANCE_PROFILES = ("off", "north-star")
 SYNTHETIC_CUSTOMER_ID = "synthco"
 #: One canonical id segment (the rule of ``neurosphere_core.auth.scope.pseudonym``).
 _CUSTOMER_ID_RE = re.compile(r"[a-z0-9._-]{1,128}")
@@ -362,6 +363,15 @@ def build_parser() -> argparse.ArgumentParser:
             default="baseline",
             help="hostedProfile: baseline, or everything-on (needs real-tenant data, a customer "
             "other than synthco, a copilot endpoint and a copilot mode other than disabled)",
+        )
+        # PRP-109: the north-star governance profile. Default equals the template default (off).
+        p.add_argument(
+            "--governance-profile",
+            dest="governance_profile",
+            choices=GOVERNANCE_PROFILES,
+            default="off",
+            help="governanceProfile: off, or north-star (needs deployKeyVault and a customer "
+            "other than synthco; capture stays off)",
         )
         p.add_argument(
             "--search-provider",
@@ -743,6 +753,7 @@ def infra_values(ctx: Ctx) -> dict[str, Any]:
         "deploymentId": ctx.deployment_id,
         "createdBy": a.created_by,
         "hostedProfile": a.hosted_profile,
+        "governanceProfile": a.governance_profile,
         "searchProvider": a.search_provider,
         "searchService": a.search_service,
     }
