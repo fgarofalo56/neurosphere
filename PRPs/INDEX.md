@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-80-copilot-docs-retrieval-and-groundedness](active/PRP-80-copilot-docs-retrieval-and-groundedness.md) | P1 | 0/8 (0%) | todo 6, in-progress 1, review 1 | opus / sonnet | required |
+| [PRP-80-copilot-docs-retrieval-and-groundedness](active/PRP-80-copilot-docs-retrieval-and-groundedness.md) | P1 | 2/8 (25%) | todo 5, in-progress 1, merged 2 | opus / sonnet | required |
 
 ## Backlog
 
