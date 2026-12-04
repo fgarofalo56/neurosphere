@@ -1,7 +1,9 @@
 ---
 name: PRP-80-copilot-docs-retrieval-and-groundedness
-status: active
+status: shipped
 started: 2026-12-03
+shipped: 2026-12-04
+pr: 481
 execution: session
 max_lanes: 2
 priority: P1
@@ -36,16 +38,16 @@ Out of scope: graph, timeline and recommender tools, tool-call audit and progres
 - `docs/PRD.md:50` keeps the "Copilot first token <=3s" target; groundedness evidence on a real model is what makes that number meaningful, and it is OPEN today (PRP-19 completion note: "The live copilot model run is OPEN").
 
 ## Acceptance criteria
-- [ ] Given `NS_COPILOT_DOCS_DIR` pointing at a built docs site (`mkdocs build --site-dir temp/site`), When the model calls `search_docs {term: "register a producer", sources: ["product_docs"]}`, Then the top passages come from the published runbook pages, each cited with kind `document`, a docs URL and the corpus build time; only `*.html` inside the directory are read (symlinks skipped), and the corpus is capped (5000 chunks, 20 MB).
-- [ ] Given no `NS_COPILOT_DOCS_DIR`, the `product_docs` source is reported unavailable (`sections_omitted` reason `docs_corpus_unconfigured`) and the tool still serves the other sources; `/readyz` is unaffected.
-- [ ] `catalog` source: hits come from `GraphQuery.search` under the caller's scope (descriptions, tags, capabilities of entities in readable domains only); an entity in another domain never influences results.
-- [ ] `telemetry_summaries` source: for each readable domain (at most 5, context-narrowed first) the tool builds plain-text summaries per agent from day and hour aggregates (requests, error rate, p95 latency, cost; unknown is "unknown", never 0), cached per customer and domain for 300 s, and cites the aggregate point ids; a caller without `data.read` in a domain gets no summary of it.
-- [ ] `search_docs` arguments are `{term (1-256 chars, tokenized only), sources, limit <= 20}`; scope-shaped keys and unknown keys are refused by the PRP-19 registry rules; it is registered in `build_copilot_registry` only, never in the five-tool default registry used by MCP and reports.
-- [ ] The groundedness set has exactly 100 questions in `tests/evals/copilot_groundedness/questions.yaml` across graph access, timeline, agent matching, cost and metrics, docs how-to, out-of-scope and injection categories, each with an expected outcome (`answer` with the record ids that must be cited, or `abstain`/`denied` with a reason) and a recorded stream; the offline run passes 100/100 on recorded streams, and a negative control (fabricated numbers, uncited sentences, foreign handles) fails every case.
-- [ ] The programmatic judge marks an answer grounded only if every sentence containing a number or an entity name carries a citation, every citation resolves to a record returned in that turn, and every required record id is cited; it reports the pass rate, never a "compliant" or "verified" wording.
-- [ ] The live runner (`pytest -m live`) refuses to start without `NS_LIVE_APPROVED=1` and a configured endpoint, and writes results to `docs/evidence/copilot-groundedness/<date>/` with the pass rate against the >90% target; when it did not run, the completion note says OPEN.
-- [ ] The dock renders `document` citations as links to the docs URL and `telemetry_summary` citations with their window.
-- [ ] Helm renders `NS_COPILOT_MODE`, `_ENDPOINT`, `_DEPLOYMENT`, `_API_VERSION`, `_REGION`, `_MODEL_FEATURE`, `_SKU`, `_OAUTH_SCOPE` and `NS_COPILOT_DOCS_DIR` from a `copilot:` values block (default mode `disabled`, never a credential value); `tests/unit/infra/test_helm_render.py` covers it.
+- [x] Given `NS_COPILOT_DOCS_DIR` pointing at a built docs site (`mkdocs build --site-dir temp/site`), When the model calls `search_docs {term: "register a producer", sources: ["product_docs"]}`, Then the top passages come from the published runbook pages, each cited with kind `document`, a docs URL and the corpus build time; only `*.html` inside the directory are read (symlinks skipped), and the corpus is capped (5000 chunks, 20 MB). Evidence: `services/api/tests/copilot_retrieval_api/test_retrieval_wiring.py:192` (citation kind/url/as_of), `packages/core/tests/copilot_retrieval/test_docs_corpus.py` (symlink, escape, caps), `docs.py:22-23`; measured on the real build 2026-12-04: 1340 passages, 7.3 MB, top hits `runbooks/ingest/#local-compose-dev-only`, `connectors/quickstart/#1-get-a-producer-credential`, `runbooks/ingest/#producer-registry-in-the-store-prp-41`.
+- [x] Given no `NS_COPILOT_DOCS_DIR`, the `product_docs` source is reported unavailable (`sections_omitted` reason `docs_corpus_unconfigured`) and the tool still serves the other sources; `/readyz` is unaffected. Evidence: `search_docs.py:265`, `test_retrieval_wiring.py:159,168,180,217`.
+- [x] `catalog` source: hits come from `GraphQuery.search` under the caller's scope (descriptions, tags, capabilities of entities in readable domains only); an entity in another domain never influences results. Evidence: `packages/core/tests/copilot_retrieval/test_search_docs.py` (spy sees readable domains and token-normalized term only; foreign node dropped).
+- [x] `telemetry_summaries` source: for each readable domain (at most 5, context-narrowed first) the tool builds plain-text summaries per agent from day and hour aggregates (requests, error rate, p95 latency, cost; unknown is "unknown", never 0), cached per customer and domain for 300 s, and cites the aggregate point ids; a caller without `data.read` in a domain gets no summary of it. Evidence: `summaries.py:37`, `packages/core/tests/copilot_retrieval/test_summaries.py` (10 tests), `test_search_docs.py` (preferred-first, cap 5, `data_read_not_held`). Cost is per domain (aggregates hold no per-agent cost); agent text says so.
+- [x] `search_docs` arguments are `{term (1-256 chars, tokenized only), sources, limit <= 20}`; scope-shaped keys and unknown keys are refused by the PRP-19 registry rules; it is registered in `build_copilot_registry` only, never in the five-tool default registry used by MCP and reports. Evidence: `test_search_docs.py` (registry refusals, default registry five tools), `test_retrieval_wiring.py:307`.
+- [x] The groundedness set has exactly 100 questions in `tests/evals/copilot_groundedness/questions.yaml` across graph access, timeline, agent matching, cost and metrics, docs how-to, out-of-scope and injection categories, each with an expected outcome (`answer` with the record ids that must be cited, or `abstain`/`denied` with a reason) and a recorded stream; the offline run passes 100/100 on recorded streams, and a negative control (fabricated numbers, uncited sentences, foreign handles) fails every case. Evidence: `test_offline_groundedness.py` (100/100, per category 14/12/12/18/18/13/13), `test_judge_negative_control.py`.
+- [x] The programmatic judge marks an answer grounded only if every sentence containing a number or an entity name carries a citation, every citation resolves to a record returned in that turn, and every required record id is cited; it reports the pass rate, never a "compliant" or "verified" wording. Evidence: `tests/evals/copilot_groundedness/groundedness_judge.py` and its unit tests.
+- [x] The live runner (`pytest -m live`) refuses to start without `NS_LIVE_APPROVED=1` and a configured endpoint, and writes results to `docs/evidence/copilot-groundedness/<date>/` with the pass rate against the >90% target; when it did not run, the completion note says OPEN. Evidence: `test_live_runner_guard.py` (8 tests), `-m live` run skips "OPEN: live run not approved"; the live run is OPEN (completion note).
+- [x] The dock renders `document` citations as links to the docs URL and `telemetry_summary` citations with their window. Evidence: `frontend/src/features/copilot/copilot.test.tsx:282,295,311`.
+- [x] Helm renders `NS_COPILOT_MODE`, `_ENDPOINT`, `_DEPLOYMENT`, `_API_VERSION`, `_REGION`, `_MODEL_FEATURE`, `_SKU`, `_OAUTH_SCOPE` and `NS_COPILOT_DOCS_DIR` from a `copilot:` values block (default mode `disabled`, never a credential value); `tests/unit/infra/test_helm_render.py` covers it. Evidence: `test_helm_render.py:260` (also `NS_COPILOT_DOCS_BASE_URL`).
 - PRP exit: touched suites, injection corpus, ruff, pyright, frontend lint/typecheck/test, helm render test and `validate_planning.py` pass; PR open with CI green; live run written OPEN unless evidenced.
 
 ## Clarifications (decided)
@@ -246,10 +248,36 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 | 8 | merged | worktree-agent-a8d690b28e4c1384c (sonnet) + orchestrator close-out | Helm ff42afd2 merged 094c6b6c; tests/unit/infra 87 passed on branch, render 18 passed on integration; review APPROVE. Close-out: changelog fragment, follow-ups #482-#485, planning regen; evidence README unpublished (docs/evidence not in mkdocs allowlist) so no nav line |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: `NS_COPILOT_DOCS_DIR`, `NS_COPILOT_DOCS_BASE_URL`.
-- Follow-up issues:
-- Product check (can an operator use it without editing files):
+- **Date and PR:** shipped 2026-12-04. The PRP shipped in two PRs from one integration branch:
+  - PR #479, items 1-2. The owner merged it early, at head 00766f9e (squash f7ba1f85).
+  - PR #481, items 3-8.
+  - Item merge commits are in the Execution state table. CI on PR #481's head was green: 41 passed and 3 skipped. `mermaid diagrams render` timed out launching Chrome on `docs/ARCHITECTURE.md`, a file this PR doesn't touch, and passed on rerun.
+- **Deviations:**
+  - `search_docs` is registered through the existing `build_copilot_registry(..., extra_specs=...)` seam. So `copilot_registry.py`, which the owner had granted, was not edited.
+  - `search_docs.py` imports `SummaryBatch` under TYPE_CHECKING and `MAX_SUMMARY_DOMAINS` inside the handler. This breaks a real import cycle (summaries → tools.ports → tools/__init__ → search_docs).
+  - Owner-approved delta for criterion 9: `CitationView` gained optional `url`, `window_start` and `window_end`. They are filled from the cited record only, and document urls are accepted only under the docs base URL. `openapi.json` and `docs/reference` were regenerated in item 4, not item 8.
+  - The judge is `groundedness_judge.py`, renamed from `judge.py` because `neurosphere_core/evaluation/judge.py` exists.
+  - Expected reason codes follow the engine.
+  - The restricted principal is a finance viewer without `evidence.read` or `audit.read`, because a caller with no `data.read` cannot start a turn.
+  - The evaluation world fakes only the aggregate reader, the change log and the agent matcher.
+  - The wiring test is named `test_retrieval_wiring.py`, because `test_wiring.py` is taken.
+  - Telemetry cost is summarised per domain, because the aggregates hold no per-agent cost.
+  - The evidence README is not added to the mkdocs nav, because `docs/evidence` is not in the publish allowlist.
+- **Descoped items:** none.
+- **OPEN gates:**
+  - The live groundedness run on a real model (100 questions, >90 % target) and the copilot first-token measurement on a provider. Both need an operator, `NS_LIVE_APPROVED=1` and an approved Foundry endpoint. Handed to PRP-64 (#485).
+  - Docs retrieval in the hosted environment, until the built site ships in the API image (#482). Hosted and cluster deployments report `docs_corpus_unconfigured` until then.
+- **Env vars for the operator:**
+  - `NS_COPILOT_DOCS_DIR`: a built docs site directory. Unset gives `docs_corpus_unconfigured`.
+  - `NS_COPILOT_DOCS_BASE_URL`: defaults to `https://fgarofalo56.github.io/neurosphere/`. It must be https, or http on localhost.
+  - Helm `copilot:` block: `mode` (default `disabled`), `endpoint`, `deployment`, `apiVersion`, `region`, `modelFeature`, `sku`, `oauthScope`, `docsDir`, `docsBaseUrl`.
+- **Follow-up issues:**
+  - #482: the docs site in the API image.
+  - #483: redaction mangles long docs URLs and point ids in the model-visible tool content.
+  - #484: retrieval hardening, including the parser end-tag scan, the term cap, the summaries cache clock and bound, the boundary-aware base-url prefix and a Helm null guard.
+  - #485: a PRP-64 row for the live run.
+  - Also fixed on the way: `main`'s jsdom manifest/lockfile mismatch from #399, in #480.
+- **Product check:**
+  - **Local and compose:** an operator can use docs retrieval without editing code. Run `mkdocs build --site-dir temp/site` and set `NS_COPILOT_DOCS_DIR`. The catalog and telemetry-summary sources work whenever the copilot is enabled.
+  - **Cluster:** set Helm `copilot.*`. Docs retrieval needs the site in the image (#482).
+  - **The copilot itself:** it still needs `NS_COPILOT_MODE=approved_endpoint` and an approved endpoint. The default is disabled.
