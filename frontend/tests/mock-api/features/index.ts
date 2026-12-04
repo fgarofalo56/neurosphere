@@ -1,4 +1,5 @@
 import { handle as adminCore } from "./admin-core.ts";
+import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
@@ -55,6 +56,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   capture,
   // PRP-107 item 7: `/admin/notifications/**` only; before adminCore.
   notifications,
+  // PRP-79 item 4: `/admin/quarantine**` only; before adminCore.
+  adminQuarantine,
   // PRP-104 item 6: `/api/v1/domains/{d}/interactions*` and `/interaction-exports*` only.
   interactions,
   // PRP-106 item 1: `/api/v1/governance/policy/**` only.

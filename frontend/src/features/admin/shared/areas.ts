@@ -16,6 +16,7 @@ import {
 } from "../sources/apiPaths";
 import { ADMIN_CAPTURE_ROUTE } from "../capture/paths";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "../notifications/paths";
+import { ADMIN_QUARANTINE_ROUTE } from "../quarantine/paths";
 
 export interface AdminArea {
   readonly id: string;
@@ -123,6 +124,15 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Notifications",
     to: `/${ADMIN_NOTIFICATIONS_ROUTE}`,
     description: "Channels, subscriptions and delivery status for governance alerts.",
+    roles: ["Admin"],
+  },
+  // PRP-79 item 4: read-only quarantine records; replay stays the operator CLI.
+  {
+    id: "quarantine",
+    label: "Quarantine",
+    to: `/${ADMIN_QUARANTINE_ROUTE}`,
+    description:
+      "Events the pipeline set aside, with the reason and the replay command (read-only).",
     roles: ["Admin"],
   },
 ];

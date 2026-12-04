@@ -74,6 +74,8 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
   // PRP-107: notification channels need customer-level config.manage.
   "/admin/notifications",
   "/admin/pricing",
+  // PRP-79: quarantine records need customer-level config.manage.
+  "/admin/quarantine",
   "/admin/review-policy",
   "/admin/sources/connectors",
   "/admin/sources/producers",
