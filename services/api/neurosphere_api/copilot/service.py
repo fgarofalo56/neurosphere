@@ -207,7 +207,7 @@ class ConversationService:
                 text=redact_for_storage(outcome.text, key=key, max_chars=cap),
                 status=outcome.status,
                 reason_code=outcome.reason_code,
-                citations=tuple(c.model_dump() for c in outcome.citations),
+                citations=tuple(c.stored() for c in outcome.citations),
                 context=None,
                 created_at=ended,
                 retention_class=conversation.retention_class,
