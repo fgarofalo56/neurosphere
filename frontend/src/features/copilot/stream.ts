@@ -143,12 +143,18 @@ function asCitation(d: Record<string, unknown>): CitationEvent | null {
   ) {
     return null;
   }
+  // The optional link and window fields are dropped (not fatal) when they are not strings.
+  const optional = (key: string): string | null =>
+    typeof d[key] === "string" ? (d[key] as string) : null;
   return {
     record_id: d["record_id"],
     kind: d["kind"],
     source: d["source"],
     as_of: d["as_of"],
     freshness,
+    url: optional("url"),
+    window_start: optional("window_start"),
+    window_end: optional("window_end"),
   };
 }
 

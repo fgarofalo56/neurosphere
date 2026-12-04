@@ -55,6 +55,11 @@ export interface CitationEvent {
   readonly source: string;
   readonly as_of: string | null;
   readonly freshness: Freshness;
+  /** Only for kind `document`; always under the server's docs base URL. */
+  readonly url?: string | null;
+  /** Only for kind `telemetry_summary`. */
+  readonly window_start?: string | null;
+  readonly window_end?: string | null;
 }
 
 export interface ActionSuggestionEvent {

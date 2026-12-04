@@ -1,4 +1,4 @@
-import { Button, Text, makeStyles, tokens } from "@fluentui/react-components";
+import { Button, Link, Text, makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { useNavigate } from "react-router";
 import { ChartFrame } from "../charts";
@@ -91,6 +91,20 @@ export function displayText(text: string): string {
   return text.replace(/\[cite:([A-Za-z0-9_.:-]+)\]/g, "[$1]");
 }
 
+/** The href to link, or null: only https (or http on localhost) URLs ever become links. */
+function safeDocUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string" || raw === "") return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  const local = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  if (parsed.protocol === "https:" || (parsed.protocol === "http:" && local)) return parsed.href;
+  return null;
+}
+
 export function CitationList({
   citations,
 }: {
@@ -108,8 +122,24 @@ export function CitationList({
         {citations.map((c) => (
           <li key={c.record_id} data-freshness={c.freshness}>
             <Text size={200}>
-              [{c.record_id}] {c.kind} from {c.source}. <strong>{C.freshness[c.freshness]}</strong>,{" "}
+              [{c.record_id}] {c.kind} from{" "}
+              {c.kind === "document" && safeDocUrl(c.url) !== null ? (
+                <Link
+                  href={safeDocUrl(c.url) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${c.source}, ${C.opensInNewTab}`}
+                >
+                  {c.source}
+                </Link>
+              ) : (
+                c.source
+              )}
+              . <strong>{C.freshness[c.freshness]}</strong>,{" "}
               {c.as_of === null ? C.asOfUnknown : `${C.asOf} ${c.as_of}`}
+              {c.kind === "telemetry_summary" && c.window_start && c.window_end
+                ? `, ${C.window(c.window_start, c.window_end)}`
+                : ""}
             </Text>
           </li>
         ))}

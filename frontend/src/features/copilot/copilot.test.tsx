@@ -267,6 +267,68 @@ describe("context chip", () => {
   });
 });
 
+describe("document and summary citations", () => {
+  const DOC_URL = "https://fgarofalo56.github.io/neurosphere/runbooks/register-producer/#steps";
+  function withCitations(extra: Record<string, unknown>[]): Ev[] {
+    return [
+      ["context", ECHO],
+      ["token", { text: "Answer." }],
+      ...extra.map((c): Ev => ["citation", c]),
+      ["done", { message_id: "m1", status: "answered" }],
+    ];
+  }
+  const base = { source: "docs", as_of: null, freshness: "unknown" };
+
+  it("renders a document url as a safe external link", async () => {
+    const { impl } = stubFetch(() =>
+      sse(withCitations([{ ...base, record_id: "d1", kind: "document", url: DOC_URL }])),
+    );
+    mount(impl);
+    await ask();
+    const link = await screen.findByRole("link", { name: /opens in a new tab/ });
+    expect(link).toHaveAttribute("href", DOC_URL);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")).toContain("noopener");
+    expect(link.getAttribute("rel")).toContain("noreferrer");
+  });
+
+  it("renders no link for a javascript: or data: url", async () => {
+    const { impl } = stubFetch(() =>
+      sse(
+        withCitations([
+          { ...base, record_id: "d1", kind: "document", url: "javascript:alert(1)" },
+          { ...base, record_id: "d2", kind: "document", url: "data:text/html,hi" },
+        ]),
+      ),
+    );
+    mount(impl);
+    await ask();
+    const list = await screen.findByTestId("citations");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(list).queryByRole("link")).toBeNull();
+  });
+
+  it("shows the window of a telemetry summary", async () => {
+    const { impl } = stubFetch(() =>
+      sse(
+        withCitations([
+          {
+            ...base,
+            record_id: "t1",
+            kind: "telemetry_summary",
+            window_start: "2026-12-03T14:00:00Z",
+            window_end: "2026-12-04T14:00:00Z",
+          },
+        ]),
+      ),
+    );
+    mount(impl);
+    await ask();
+    const item = await within(await screen.findByTestId("citations")).findByRole("listitem");
+    expect(item).toHaveTextContent("window 2026-12-03T14:00:00Z to 2026-12-04T14:00:00Z");
+  });
+});
+
 describe("answered stream", () => {
   it("renders tokens, citations with freshness in words, and the chart", async () => {
     const { impl } = stubFetch(() => sse(ANSWERED));
