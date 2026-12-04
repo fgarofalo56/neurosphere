@@ -243,7 +243,7 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 | 5 | merged | worktree-agent-af61e42ea2193ca88 (sonnet) | e8d3c683 merged 27e63c42; 100/100 grounded offline, negative control fails all, gitleaks clean; 233 passed with neighbouring copilot suites; judge renamed groundedness_judge.py; review APPROVE (follow-up: redaction mangles long docs URLs/point ids in model-visible tool content) |
 | 6 | merged | worktree-agent-a3e27ed71ce3bbef9 (sonnet) | cafdf785 merged da7951e4 (+f7c25334 placeholder date); 31 passed, `-m live` skips OPEN, tests/docs 151 passed; review APPROVE. Live run itself OPEN (operator, NS_LIVE_APPROVED=1) |
 | 7 | merged | worktree-agent-a595fed1f00c2fc37 (sonnet) | 3949932f merged aa43791f; lint/typecheck clean, copilot+static vitest 53 passed on branch (full-suite local timeouts were load-related, CI runs full suite); review APPROVE. Note: owner merged #479 at items 1-2; items 3+ continue on PR 481 |
-| 8 | in-progress | implementer worktree (sonnet) for Helm; close-out by orchestrator after item 6 | Helm part dispatched 2026-12-04 |
+| 8 | merged | worktree-agent-a8d690b28e4c1384c (sonnet) + orchestrator close-out | Helm ff42afd2 merged 094c6b6c; tests/unit/infra 87 passed on branch, render 18 passed on integration; review APPROVE. Close-out: changelog fragment, follow-ups #482-#485, planning regen; evidence README unpublished (docs/evidence not in mkdocs allowlist) so no nav line |
 
 ## Completion note (filled at ship)
 - Date and PR:
