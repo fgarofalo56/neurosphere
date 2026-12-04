@@ -1,0 +1,23 @@
+{
+  "id": "am-12",
+  "principal": "operator",
+  "question": "Match an agent in the legal domain to this task.",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "review contracts",
+            "candidate_types": [
+              "agent"
+            ]
+          },
+          "domain_id": "commercial:contoso:neurosphere:domain:legal"
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

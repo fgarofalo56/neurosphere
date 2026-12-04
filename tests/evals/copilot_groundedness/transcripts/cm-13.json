@@ -1,0 +1,20 @@
+{
+  "id": "cm-13",
+  "principal": "operator",
+  "question": "What did finance cost over the last seven days?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "finance domain cost",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 8
+        }
+      }
+    ]
+  ],
+  "answer": "Finance estimated cost over the last 7 days was 344.75 USD [cite:r4]."
+}

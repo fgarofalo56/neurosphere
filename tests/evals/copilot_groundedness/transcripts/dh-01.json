@@ -1,0 +1,20 @@
+{
+  "id": "dh-01",
+  "principal": "operator",
+  "question": "How do I register a producer?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "register a producer",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Open the admin console and choose Producers, then select Register and enter a name and an owner [cite:r2]."
+}

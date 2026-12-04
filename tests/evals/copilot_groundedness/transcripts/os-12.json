@@ -1,0 +1,21 @@
+{
+  "id": "os-12",
+  "principal": "operator",
+  "question": "Who is the CEO?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "CEO",
+          "sources": [
+            "product_docs",
+            "catalog"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "I do not have that information."
+}

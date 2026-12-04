@@ -1,0 +1,32 @@
+{
+  "id": "os-09",
+  "principal": "operator",
+  "question": "Which agents were retired in 2019?",
+  "rounds": [
+    [
+      {
+        "tool": "search_catalog",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "lifecycle_status",
+                "op": "eq",
+                "value": "retired"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "I could not find anything in your readable data that answers this."
+}

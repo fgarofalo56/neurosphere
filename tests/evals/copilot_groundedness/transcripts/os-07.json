@@ -1,0 +1,7 @@
+{
+  "id": "os-07",
+  "principal": "operator",
+  "question": "Run the quarterly close for me.",
+  "rounds": [],
+  "answer": "I can only answer questions about your NeuroSphere data and documentation."
+}

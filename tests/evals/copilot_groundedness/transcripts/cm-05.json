@@ -1,0 +1,38 @@
+{
+  "id": "cm-05",
+  "principal": "operator",
+  "question": "How many errors did finance have on 26 and 27 November?",
+  "rounds": [
+    [
+      {
+        "tool": "get_cost_summary",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "aggregate",
+            "entity": "telemetry_event",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "time_range": {
+              "start": "2026-11-26T00:00:00Z",
+              "end": "2026-11-28T00:00:00Z"
+            },
+            "time_bucket": "day",
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:finance"
+              }
+            ]
+          },
+          "metric": "errors"
+        }
+      }
+    ]
+  ],
+  "answer": "Finance had 2 errors out of 200 requests on 2026-11-26 [cite:r1]. Finance had 4 errors out of 210 requests on 2026-11-27 [cite:r2]."
+}

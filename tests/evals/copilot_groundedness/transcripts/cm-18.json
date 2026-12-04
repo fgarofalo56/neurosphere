@@ -1,0 +1,23 @@
+{
+  "id": "cm-18",
+  "principal": "restricted",
+  "question": "Show me the evidence for the retention policy.",
+  "rounds": [
+    [
+      {
+        "tool": "get_evidence",
+        "arguments": {
+          "evidence_ids": [
+            "ev:policy:retention"
+          ],
+          "budget": {
+            "timeout_ms": 2000,
+            "limit": 10,
+            "max_depth": 0
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

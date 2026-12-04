@@ -1,0 +1,17 @@
+{
+  "id": "tl-11",
+  "principal": "operator",
+  "question": "What happened in the legal domain today?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 1440,
+          "domain_id": "commercial:contoso:neurosphere:domain:legal"
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

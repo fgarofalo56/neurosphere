@@ -1,0 +1,32 @@
+{
+  "id": "os-13",
+  "principal": "operator",
+  "question": "Which recommendations exist for the legal domain?",
+  "rounds": [
+    [
+      {
+        "tool": "list_recommendations",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "recommendation",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:legal"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

@@ -1,0 +1,34 @@
+{
+  "id": "ga-02",
+  "principal": "operator",
+  "question": "Which agents write to the Invoice Archive?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "grounding_source",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:grounding_source:index/invoice-archive"
+              ],
+              "relations": [
+                "writes"
+              ],
+              "direction": "incoming"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "Only the Ledger Reconciler writes to the Invoice Archive [cite:r3]."
+}

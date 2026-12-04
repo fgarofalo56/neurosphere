@@ -1,0 +1,20 @@
+{
+  "id": "dh-08",
+  "principal": "operator",
+  "question": "What does an unknown amount on the cost dashboard mean?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "unknown amounts price cannot be resolved",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "When a price cannot be resolved the amount is shown as unknown rather than zero [cite:r1]."
+}

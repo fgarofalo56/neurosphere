@@ -1,0 +1,20 @@
+{
+  "id": "dh-12",
+  "principal": "operator",
+  "question": "Who approves switching the kill switch off?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "kill switch turn off second administrator approve",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "A second administrator must approve switching it off again [cite:r1]."
+}

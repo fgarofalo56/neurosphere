@@ -1,0 +1,20 @@
+{
+  "id": "dh-13",
+  "principal": "operator",
+  "question": "How long can an agent match task description be?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "describe the task plain words characters",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Write the task in plain words, up to 2000 characters [cite:r1]."
+}

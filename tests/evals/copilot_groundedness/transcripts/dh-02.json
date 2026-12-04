@@ -1,0 +1,20 @@
+{
+  "id": "dh-02",
+  "principal": "operator",
+  "question": "How long is the onboarding token valid?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "onboarding token valid",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The onboarding token stays valid for 24 hours [cite:r1]."
+}

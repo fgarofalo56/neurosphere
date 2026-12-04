@@ -1,0 +1,33 @@
+{
+  "id": "ga-07",
+  "principal": "operator",
+  "question": "Which agents write to assets that hold personal data?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "grounding_source",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "sensitivity_category",
+                "op": "eq",
+                "value": "pii"
+              }
+            ]
+          },
+          "access_mode": "write"
+        }
+      }
+    ]
+  ],
+  "answer": "The Sentiment Scorer is the only agent that writes to such an asset [cite:r1]."
+}

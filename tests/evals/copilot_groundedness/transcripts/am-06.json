@@ -1,0 +1,23 @@
+{
+  "id": "am-06",
+  "principal": "operator",
+  "question": "Which agent can draft replies to customer questions?",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "draft replies customer questions",
+            "candidate_types": [
+              "agent"
+            ],
+            "limit": 3
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The best match is the Answer Drafter, with a score of 1.0 [cite:r1]. It ranks first on the text_match signal [cite:r1]."
+}

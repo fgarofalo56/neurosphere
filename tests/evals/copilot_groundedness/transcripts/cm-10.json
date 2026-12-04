@@ -1,0 +1,20 @@
+{
+  "id": "cm-10",
+  "principal": "operator",
+  "question": "How is the Invoice Triage Agent doing?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "invoice triage",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 1
+        }
+      }
+    ]
+  ],
+  "answer": "The Invoice Triage Agent handled 360 requests in the last 24 hours with error rate 5.0% (18 errors) [cite:r1]. Its highest hourly p95 latency was 840 ms [cite:r1]."
+}

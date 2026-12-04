@@ -1,0 +1,16 @@
+{
+  "id": "tl-08",
+  "principal": "operator",
+  "question": "Anything new in the last 24 hours?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 1440
+        }
+      }
+    ]
+  ],
+  "answer": "A catalog.update touched the Ticket Search tool [cite:r9]. A cost_spike recommendation was created for operations [cite:r8]."
+}

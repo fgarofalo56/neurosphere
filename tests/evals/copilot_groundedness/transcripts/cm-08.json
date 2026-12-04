@@ -1,0 +1,38 @@
+{
+  "id": "cm-08",
+  "principal": "operator",
+  "question": "What was operations latency on 1 and 2 December?",
+  "rounds": [
+    [
+      {
+        "tool": "get_cost_summary",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "aggregate",
+            "entity": "telemetry_event",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "time_range": {
+              "start": "2026-12-01T00:00:00Z",
+              "end": "2026-12-03T00:00:00Z"
+            },
+            "time_bucket": "day",
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:operations"
+              }
+            ]
+          },
+          "metric": "latency"
+        }
+      }
+    ]
+  ],
+  "answer": "Operations p95 latency on 2026-12-01 was 1250 ms [cite:r1]. Operations p95 latency on 2026-12-02 was 1260 ms [cite:r2]."
+}

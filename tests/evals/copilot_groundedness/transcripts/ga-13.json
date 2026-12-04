@@ -1,0 +1,34 @@
+{
+  "id": "ga-13",
+  "principal": "operator",
+  "question": "What does the Invoice Triage Agent delegate to?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:agent:invoice-triage"
+              ],
+              "relations": [
+                "delegates_to"
+              ],
+              "direction": "outgoing"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "No readable delegation target was found for this agent."
+}

@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><title>Work the quarantine view - NeuroSphere</title></head>
+<body><nav>navchrome</nav>
+<article>
+<h1 id="work-the-quarantine-view">Work the quarantine view</h1>
+<p>Messages the ingestion worker cannot accept are quarantined with one reason code instead of being dropped.</p>
+<h2 id="find-rejected-events">Find rejected events</h2>
+<p>Open the Quarantine page in the admin console and filter by reason or date. A page lists 50 records by default and 200 at most.</p>
+<h2 id="understand-the-reasons">Understand the reasons</h2>
+<p>The reason invalid_schema means the data broke the telemetry contract. The reason body_field_present means a prompt or response field reached the edge.</p>
+<h2 id="replay">Replay</h2>
+<p>Replay runs from the command line. The Quarantine page has no replay button.</p>
+</article></body></html>

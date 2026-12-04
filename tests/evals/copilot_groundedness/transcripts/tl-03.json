@@ -1,0 +1,19 @@
+{
+  "id": "tl-03",
+  "principal": "operator",
+  "question": "Did anything fail in the last day?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 1440,
+          "sections": [
+            "changes"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "One change failed: action.execute on the Ledger Reconciler ended in failure [cite:r5]."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "am-07",
+  "principal": "operator",
+  "question": "Which agent can estimate compute capacity demand?",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "estimate compute capacity demand",
+            "candidate_types": [
+              "agent"
+            ],
+            "limit": 3
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The best match is the Capacity Planner, with a score of 0.85 [cite:r1]. It ranks first on the text_match signal [cite:r1]."
+}
