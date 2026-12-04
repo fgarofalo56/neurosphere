@@ -59,6 +59,8 @@ export const STRINGS = {
     freshness: { fresh: "Fresh", stale: "Stale", unknown: "Freshness unknown" },
     asOf: "as of",
     asOfUnknown: "date unknown",
+    opensInNewTab: "opens in a new tab",
+    window: (start: string, end: string) => `window ${start} to ${end}`,
   },
   chart: {
     title: "Chart from the assistant",
