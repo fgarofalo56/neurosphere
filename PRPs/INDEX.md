@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-79-agent-sdk-and-telemetry-onboarding](active/PRP-79-agent-sdk-and-telemetry-onboarding.md) | P1 | 5/6 (83%) | in-progress 1, merged 5 | sonnet / sonnet | required |
+| [PRP-79-agent-sdk-and-telemetry-onboarding](active/PRP-79-agent-sdk-and-telemetry-onboarding.md) | P1 | 6/6 (100%) | merged 6 | sonnet / sonnet | required |
 
 ## Backlog
 
