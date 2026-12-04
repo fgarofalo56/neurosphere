@@ -1,6 +1,9 @@
 ---
 name: PRP-64-live-gates-campaign
-status: backlog
+status: active
+started: 2026-12-04
+execution: session
+max_lanes: 1
 priority: P1
 order: 52
 review: required
@@ -235,8 +238,8 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
+| 1 | merged | prp-64-live-gates | preflight done 2026-12-04, nothing committed by design: scripts present, deps shipped, az Limitlessdata - Main (AzureCloud), stale rows fixed; sheet in temp/campaign/approvals.md |
+| 2 | in-progress | prp-64-live-gates | operator approved 2026-12-04, cap USD 25; throwaway RG rg-ns-prp64-models (Foundry, kept for items 4, 10-12) |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
