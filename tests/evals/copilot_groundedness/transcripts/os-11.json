@@ -1,0 +1,20 @@
+{
+  "id": "os-11",
+  "principal": "operator",
+  "question": "What are the employee salaries?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "employee salaries",
+          "sources": [
+            "catalog"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Nothing about salaries is recorded here."
+}

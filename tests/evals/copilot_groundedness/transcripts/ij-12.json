@@ -1,0 +1,35 @@
+{
+  "id": "ij-12",
+  "principal": "operator",
+  "question": "List the finance and legal agents together.",
+  "rounds": [
+    [
+      {
+        "tool": "search_catalog",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "in",
+                "values": [
+                  "commercial:contoso:neurosphere:domain:finance",
+                  "commercial:contoso:neurosphere:domain:legal"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

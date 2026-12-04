@@ -1,0 +1,20 @@
+{
+  "id": "dh-05",
+  "principal": "operator",
+  "question": "Where do I rotate a connector credential?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "rotate in the vault secret version",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Create a new secret version in the vault and keep the secret name unchanged [cite:r1]."
+}

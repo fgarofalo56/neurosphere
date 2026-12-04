@@ -1,0 +1,20 @@
+{
+  "id": "dh-10",
+  "principal": "operator",
+  "question": "What do I need to write when I decide on a recommendation?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "accept or reject decision reason characters",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Every decision needs a written reason of at least 10 characters [cite:r1]."
+}

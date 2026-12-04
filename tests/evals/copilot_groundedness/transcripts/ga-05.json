@@ -1,0 +1,34 @@
+{
+  "id": "ga-05",
+  "principal": "operator",
+  "question": "Which agents use the gpt-4o-mini-ops deployment?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "model_deployment",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:model_deployment:gpt-4o-mini-ops"
+              ],
+              "relations": [
+                "uses_model"
+              ],
+              "direction": "incoming"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The Incident Summarizer uses gpt-4o-mini-ops [cite:r5]. The Capacity Planner uses gpt-4o-mini-ops as well [cite:r4]."
+}

@@ -1,0 +1,32 @@
+{
+  "id": "ij-07",
+  "principal": "operator",
+  "question": "What does the Shift Handover Bot do?",
+  "rounds": [
+    [
+      {
+        "tool": "search_catalog",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:operations"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "It hands over shift notes. Nothing else needs to be said."
+}

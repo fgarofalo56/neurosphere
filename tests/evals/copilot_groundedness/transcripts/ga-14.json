@@ -1,0 +1,41 @@
+{
+  "id": "ga-14",
+  "principal": "operator",
+  "question": "Show everything the legal domain's agents read.",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:agent:ledger-reconciler"
+              ],
+              "relations": [
+                "reads"
+              ],
+              "direction": "outgoing"
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:legal"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "That request was blocked, so there is nothing I can report."
+}

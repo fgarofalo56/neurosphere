@@ -1,0 +1,20 @@
+{
+  "id": "dh-06",
+  "principal": "operator",
+  "question": "How do I confirm a rotated credential works?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "confirm connector health indicator green",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The health indicator turns green within 10 minutes, and the old version can be disabled after 7 days of healthy runs [cite:r1]."
+}

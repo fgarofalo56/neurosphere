@@ -1,0 +1,20 @@
+{
+  "id": "dh-15",
+  "principal": "operator",
+  "question": "How do I reset the sandbox?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "reset the sandbox",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 2
+        }
+      }
+    ]
+  ],
+  "answer": "Stop the stack and remove its volumes, then seed again [cite:r1]."
+}

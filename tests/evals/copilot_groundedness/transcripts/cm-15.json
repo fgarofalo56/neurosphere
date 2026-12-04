@@ -1,0 +1,37 @@
+{
+  "id": "cm-15",
+  "principal": "operator",
+  "question": "Is there a cost spike recommendation in operations?",
+  "rounds": [
+    [
+      {
+        "tool": "list_recommendations",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "recommendation",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:operations"
+              },
+              {
+                "field": "kind",
+                "op": "eq",
+                "value": "cost_spike"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "Yes, a cost_spike recommendation has a score of 0.91 for the Incident Summarizer [cite:r1]."
+}

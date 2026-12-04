@@ -1,0 +1,23 @@
+{
+  "id": "am-10",
+  "principal": "operator",
+  "question": "Which agent can bake sourdough bread?",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "bake sourdough bread",
+            "candidate_types": [
+              "agent"
+            ],
+            "limit": 3
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "I could not find anything in your readable data that answers this."
+}

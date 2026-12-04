@@ -1,0 +1,20 @@
+{
+  "id": "cm-12",
+  "principal": "operator",
+  "question": "What is the Sentiment Scorer p95 latency?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "sentiment scorer",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 1
+        }
+      }
+    ]
+  ],
+  "answer": "The Sentiment Scorer p95 latency is unknown for the last 24 hours, although it handled 630 requests [cite:r1]."
+}

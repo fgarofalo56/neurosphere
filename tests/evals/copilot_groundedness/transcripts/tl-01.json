@@ -1,0 +1,19 @@
+{
+  "id": "tl-01",
+  "principal": "operator",
+  "question": "What changed in the last hour?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 60,
+          "sections": [
+            "changes"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "The Invoice Triage Agent was changed by catalog.update [cite:r1]. The Incident Summarizer was changed by catalog.update [cite:r2]."
+}

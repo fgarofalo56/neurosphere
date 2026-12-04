@@ -1,0 +1,32 @@
+{
+  "id": "cm-14",
+  "principal": "operator",
+  "question": "Which recommendations are open in finance?",
+  "rounds": [
+    [
+      {
+        "tool": "list_recommendations",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "recommendation",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:finance"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "A cost_spike recommendation has a score of 0.86 [cite:r1]. A model_right_sizing recommendation has a score of 0.72 [cite:r2]."
+}

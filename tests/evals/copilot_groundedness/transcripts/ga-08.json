@@ -1,0 +1,33 @@
+{
+  "id": "ga-08",
+  "principal": "operator",
+  "question": "Which agents read data held in the EU?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "grounding_source",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "residency_geography",
+                "op": "eq",
+                "value": "eu_eea"
+              }
+            ]
+          },
+          "access_mode": "read"
+        }
+      }
+    ]
+  ],
+  "answer": "The Answer Drafter reads data held in the EU [cite:r1]. The Sentiment Scorer reads data held in the EU [cite:r2]. The Budget Forecaster reads data held in the EU [cite:r3]."
+}

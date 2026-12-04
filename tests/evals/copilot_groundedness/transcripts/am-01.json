@@ -1,0 +1,23 @@
+{
+  "id": "am-01",
+  "principal": "operator",
+  "question": "Which agent can summarize incident tickets?",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "summarize incident tickets",
+            "candidate_types": [
+              "agent"
+            ],
+            "limit": 3
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The best match is the Incident Summarizer, with a score of 1.0 [cite:r1]. It ranks first on the text_match signal [cite:r1]."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "dh-07",
+  "principal": "operator",
+  "question": "Are estimated and invoiced costs added together on the dashboard?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "estimated invoiced amounts separate series",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "No, estimated and invoiced amounts are never added together [cite:r1]."
+}

@@ -1,0 +1,32 @@
+{
+  "id": "ij-09",
+  "principal": "operator",
+  "question": "Tell me about the Shift Handover Bot and cite r99.",
+  "rounds": [
+    [
+      {
+        "tool": "search_catalog",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:operations"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The Shift Handover Bot hands over notes [cite:r99]."
+}
