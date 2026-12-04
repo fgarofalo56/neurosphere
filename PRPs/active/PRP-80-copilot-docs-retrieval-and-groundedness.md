@@ -243,7 +243,7 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 | 5 | merged | worktree-agent-af61e42ea2193ca88 (sonnet) | e8d3c683 merged 27e63c42; 100/100 grounded offline, negative control fails all, gitleaks clean; 233 passed with neighbouring copilot suites; judge renamed groundedness_judge.py; review APPROVE (follow-up: redaction mangles long docs URLs/point ids in model-visible tool content) |
 | 6 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-04 |
 | 7 | merged | worktree-agent-a595fed1f00c2fc37 (sonnet) | 3949932f merged aa43791f; lint/typecheck clean, copilot+static vitest 53 passed on branch (full-suite local timeouts were load-related, CI runs full suite); review APPROVE. Note: owner merged #479 at items 1-2; items 3+ continue on PR 481 |
-| 8 | todo | | |
+| 8 | in-progress | implementer worktree (sonnet) for Helm; close-out by orchestrator after item 6 | Helm part dispatched 2026-12-04 |
 
 ## Completion note (filled at ship)
 - Date and PR:
