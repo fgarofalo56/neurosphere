@@ -8,8 +8,8 @@ from typing import Any
 
 import httpx
 import neurosphere_agent as ns
+import neurosphere_agent._client as _client
 import pytest
-from neurosphere_agent import _client
 
 BASE = "https://edge.example.test"
 TOKEN = "ns-" + uuid.uuid4().hex
@@ -134,11 +134,16 @@ def test_cleartext_http_is_refused_except_loopback() -> None:
         _client.normalize_base_url("https://user:pw@edge.example.test")
 
 
+def _fail_with(message: str) -> None:
+    # A call, not a bare raise, so static analysis does not treat the rest of the test as dead.
+    raise RuntimeError(message)
+
+
 def test_exception_in_span_marks_error_without_message() -> None:
     edge = FakeEdge()
     ns.init(agent_id="a", ingest_url=BASE, token=TOKEN, transport=edge.transport)
     with pytest.raises(RuntimeError), ns.agent_span():
-        raise RuntimeError("customer secret text")
+        _fail_with("customer secret text")
     ns.shutdown()
     body = edge.requests[0].content.decode()
     assert "customer secret text" not in body

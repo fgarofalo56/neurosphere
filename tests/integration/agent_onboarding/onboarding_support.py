@@ -92,13 +92,20 @@ def require_stack(base: str) -> None:
         pytest.skip(f"the compose api is not reachable at {base} ({type(exc).__name__})")
 
 
+def _operator_token(demo: ModuleType) -> tuple[str | None, str]:
+    """The operator token, or ``None`` and the guard's refusal text."""
+    try:
+        return demo.resolve_token(None, dict(os.environ)), ""
+    except demo.GuardError as exc:
+        return None, str(exc)
+
+
 def admin_client(base: str) -> Any:
     """An operator-token client for the admin and catalog reads; skips when none can be had."""
     demo = load_demo_check()
-    try:
-        token = demo.resolve_token(None, dict(os.environ))
-    except demo.GuardError as exc:
-        pytest.skip(str(exc))
+    token, refusal = _operator_token(demo)
+    if token is None:
+        pytest.skip(refusal)
     http = demo.HttpClient(base, token)
     try:
         reply = http.get(demo.DOMAINS_PATH)
