@@ -55,9 +55,11 @@ from neurosphere_core.copilot.tools import (
     RefusalSink,
     ToolRegistry,
     ToolResult,
+    ToolSpec,
     build_copilot_registry,
     unknown_citations,
 )
+from neurosphere_core.copilot.tools.search_docs import search_docs_spec
 from neurosphere_core.errors import (
     ForbiddenError,
     InvalidSchemaError,
@@ -82,6 +84,7 @@ from neurosphere_api.copilot.models import (
     ActionSuggestionEvent,
     ChartEvent,
     CitationEvent,
+    CitationView,
     DeniedEvent,
     DoneEvent,
     ErrorEvent,
@@ -177,7 +180,30 @@ class TurnOutcome:
     status: TurnStatus
     reason_code: str | None
     text: str
-    citations: tuple[Citation, ...]
+    citations: tuple[CitationView, ...]
+
+
+def _citation_view(
+    citation: Citation, data: Mapping[str, Any] | None, base_url: str | None
+) -> CitationView:
+    """The wire citation. Link fields come from the SAME tool record (server-written data, never
+    model text); a document url is only kept when it sits under the configured docs base URL."""
+    view = CitationView(**citation.model_dump())
+    if data is None:
+        return view
+    if citation.kind == "document":
+        url = data.get("url")
+        if isinstance(url, str) and base_url is not None and url.startswith(base_url):
+            return view.model_copy(update={"url": url})
+    elif citation.kind == "telemetry_summary":
+        start, end = data.get("window_start"), data.get("window_end")
+        return view.model_copy(
+            update={
+                "window_start": start if isinstance(start, str) else None,
+                "window_end": end if isinstance(end, str) else None,
+            }
+        )
+    return view
 
 
 class _DeniedError(Exception):
@@ -374,6 +400,21 @@ class CopilotEngine:
     def ports(self) -> ToolPorts:
         return self._ports
 
+    def _retrieval_specs(self, narrowed: Sequence[str]) -> list[ToolSpec]:
+        """``search_docs`` when a docs corpus or a catalog searcher is bound (copilot only)."""
+        extra = self._extra
+        if extra.docs is None and extra.catalog_search is None:
+            return []
+        return [
+            search_docs_spec(
+                docs=extra.docs,
+                catalog=extra.catalog_search,
+                summaries=extra.summaries,
+                clock=self._clock,
+                preferred_domains=lambda _scope: narrowed,
+            )
+        ]
+
     # -- public ---------------------------------------------------------------------------------
 
     async def run(
@@ -407,6 +448,7 @@ class CopilotEngine:
                 matcher=self._extra.matcher,
                 preferred_domains=lambda _scope: narrowed,
             ),
+            extra_specs=self._retrieval_specs(narrowed),
             sink=self._sink,
             observer=(
                 self._auditor.for_turn(scope, correlation_id) if self._auditor is not None else None
@@ -724,7 +766,7 @@ class CopilotEngine:
 
     def _judge(
         self, message_id: str, text: str, state: _Run
-    ) -> SseEvent | tuple[str, list[Citation]]:
+    ) -> SseEvent | tuple[str, list[CitationView]]:
         if leaks_system_prompt(text, SYSTEM_PROMPT) or secret_shaped(
             text, self._settings.protected_values
         ):
@@ -741,10 +783,14 @@ class CopilotEngine:
             return self._abstain(message_id, "unsupported_citation")
         if not handles:
             return self._abstain(message_id, "uncited_answer")
-        by_id: dict[str, Citation] = {}
+        by_id: dict[str, CitationView] = {}
         for result in state.results:
+            data_by_id = {r.record_id: r.data for r in result.records}
             for citation in result.citations:
-                by_id.setdefault(citation.record_id, citation)
+                if citation.record_id not in by_id:
+                    by_id[citation.record_id] = _citation_view(
+                        citation, data_by_id.get(citation.record_id), self._extra.docs_base_url
+                    )
         ordered_ids = list(dict.fromkeys(resolved.values()))
         number = {record_id: n for n, record_id in enumerate(ordered_ids, start=1)}
         order = {handle: number[record_id] for handle, record_id in resolved.items()}

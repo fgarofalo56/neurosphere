@@ -4786,52 +4786,6 @@
         "title": "CircuitBreakerRule",
         "type": "object"
       },
-      "CitationView": {
-        "additionalProperties": false,
-        "properties": {
-          "as_of": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "As Of"
-          },
-          "freshness": {
-            "enum": [
-              "fresh",
-              "stale",
-              "unknown"
-            ],
-            "title": "Freshness",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "record_id": {
-            "title": "Record Id",
-            "type": "string"
-          },
-          "source": {
-            "title": "Source",
-            "type": "string"
-          }
-        },
-        "required": [
-          "record_id",
-          "kind",
-          "source",
-          "as_of",
-          "freshness"
-        ],
-        "title": "CitationView",
-        "type": "object"
-      },
       "Classification": {
         "default": "unknown",
         "enum": [
@@ -20720,7 +20674,7 @@
           },
           "citations": {
             "items": {
-              "$ref": "#/components/schemas/CitationView"
+              "$ref": "#/components/schemas/neurosphere_api__reports__models__CitationView"
             },
             "title": "Citations",
             "type": "array"
@@ -24029,7 +23983,7 @@
         "properties": {
           "citations": {
             "items": {
-              "$ref": "#/components/schemas/CitationView"
+              "$ref": "#/components/schemas/neurosphere_api__copilot__models__CitationView"
             },
             "title": "Citations",
             "type": "array"
@@ -25080,6 +25034,85 @@
         "title": "DomainView",
         "type": "object"
       },
+      "neurosphere_api__copilot__models__CitationView": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "enum": [
+              "fresh",
+              "stale",
+              "unknown"
+            ],
+            "title": "Freshness",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          }
+        },
+        "required": [
+          "record_id",
+          "kind",
+          "source",
+          "as_of",
+          "freshness"
+        ],
+        "title": "CitationView",
+        "type": "object"
+      },
       "neurosphere_api__copilot__models__TimeRange": {
         "additionalProperties": false,
         "properties": {
@@ -25532,6 +25565,52 @@
           "status"
         ],
         "title": "Span",
+        "type": "object"
+      },
+      "neurosphere_api__reports__models__CitationView": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "freshness": {
+            "enum": [
+              "fresh",
+              "stale",
+              "unknown"
+            ],
+            "title": "Freshness",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "record_id": {
+            "title": "Record Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "kind",
+          "source",
+          "as_of",
+          "freshness"
+        ],
+        "title": "CitationView",
         "type": "object"
       },
       "neurosphere_api__reports__models__DecisionBody": {

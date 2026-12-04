@@ -21,12 +21,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
-from typing import TYPE_CHECKING, Any, Final
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from neurosphere_contracts.audit.v1.audit_record import AuditRecord
 from neurosphere_core.audit import (
@@ -40,20 +41,29 @@ from neurosphere_core.audit import (
 from neurosphere_core.audit.builders import AuditDraft, DenialCode, build_after, is_allow_record
 from neurosphere_core.auth.scope import Permission, domains_with_permission
 from neurosphere_core.catalog.graph.access import AccessEngine
+from neurosphere_core.copilot.retrieval.docs import DocsCorpus, DocsCorpusError
+from neurosphere_core.copilot.retrieval.summaries import TelemetrySummaryBuilder
 from neurosphere_core.copilot.tools.ports import (
     AccessReader,
     AgentMatchReader,
     ChangeLogReader,
     ChangeRecord,
     GraphReader,
+    MetricsReader,
 )
 from neurosphere_core.copilot.tools.registry import RefusalEvent, ToolCallEvent
+from neurosphere_core.copilot.tools.search_docs import (
+    CatalogSearcher,
+    DocsSearcher,
+    SummarySource,
+)
 from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.observability import get_logger
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.audit.search_store import AuditSearchFilter, AuditSearchStore, position_of
 from neurosphere_api.authz.read_audit import ReadAuditStats, read_audit_chain_id, read_audit_stats
+from neurosphere_api.copilot.retrieval_settings import CopilotRetrievalSettings
 
 if TYPE_CHECKING:
     from neurosphere_api.runtime.builders import BuildContext
@@ -93,6 +103,11 @@ class CopilotExtraPorts:
     access: AccessReader | None = None
     changes: ChangeLogReader | None = None
     matcher: AgentMatchReader | None = None
+    docs: DocsSearcher | None = None
+    catalog_search: CatalogSearcher | None = None
+    summaries: SummarySource | None = None
+    docs_base_url: str | None = None
+    """The configured docs site root; the engine only emits document links under it."""
 
 
 # -- change log -----------------------------------------------------------------------------------
@@ -294,7 +309,11 @@ class _TurnAuditor:
 
 def build_tool_ports(ctx: BuildContext) -> CopilotExtraPorts:
     """Bind the optional tool ports from the composed ``app.state`` (absent -> ``None``)."""
-    from neurosphere_api.runtime.builders import AUDIT_REPOSITORY, AUDIT_SEARCH_STORE
+    from neurosphere_api.runtime.builders import (
+        AGGREGATE_READER,
+        AUDIT_REPOSITORY,
+        AUDIT_SEARCH_STORE,
+    )
 
     state = ctx.app.state
     graph = getattr(state, "catalog_graph", None)
@@ -305,9 +324,46 @@ def build_tool_ports(ctx: BuildContext) -> CopilotExtraPorts:
     search = ctx.maybe_shared(AUDIT_SEARCH_STORE)
     audit = ctx.maybe_shared(AUDIT_REPOSITORY)
     changes = AuditChangeLogReader(search) if search is not None and audit is not None else None
+    settings = CopilotRetrievalSettings.from_environs(
+        (os.environ, getattr(ctx, "environ", None) or {})
+    )
+    docs = _load_docs(settings)
+    catalog_search: CatalogSearcher | None = (
+        cast(CatalogSearcher, graph)
+        if graph is not None and callable(getattr(graph, "search", None))
+        else None
+    )
+    reader = ctx.maybe_shared(AGGREGATE_READER)
+    summaries = (
+        TelemetrySummaryBuilder(cast(MetricsReader, reader), clock=_utc_now)
+        if reader is not None
+        else None
+    )
     return CopilotExtraPorts(
         graph=graph,
         access=access,
         changes=changes,
         matcher=getattr(state, "agent_matcher", None),
+        docs=docs,
+        catalog_search=catalog_search,
+        summaries=summaries,
+        docs_base_url=settings.docs_base_url if docs is not None else None,
     )
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _load_docs(settings: CopilotRetrievalSettings) -> DocsCorpus | None:
+    """Load the docs corpus once. Never raises: a reason code is logged and the source is off."""
+    if settings.docs_dir is None:
+        _LOG.info("docs corpus not loaded", extra={"reason": "docs_corpus_unconfigured"})
+        return None
+    try:
+        return DocsCorpus.load(settings.docs_dir, settings.docs_base_url)
+    except DocsCorpusError as exc:
+        _LOG.warning("docs corpus not loaded", extra={"reason": exc.reason})
+    except OSError:
+        _LOG.warning("docs corpus not loaded", extra={"reason": "docs_corpus_unreadable"})
+    return None
