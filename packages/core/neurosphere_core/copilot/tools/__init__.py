@@ -69,6 +69,16 @@ from neurosphere_core.copilot.tools.registry import (
     ToolRegistry,
     ToolSpec,
 )
+from neurosphere_core.copilot.tools.search_docs import (
+    TOOL_NAME as SEARCH_DOCS_TOOL,
+)
+from neurosphere_core.copilot.tools.search_docs import (
+    CatalogSearcher,
+    DocsSearcher,
+    SearchDocsArgs,
+    SummarySource,
+    search_docs_spec,
+)
 from neurosphere_core.copilot.tools.timeline import (
     MAX_TIMELINE_ENTRIES,
     MAX_TIMELINE_WINDOW,
@@ -86,17 +96,20 @@ __all__ = [
     "MAX_TIMELINE_ENTRIES",
     "MAX_TIMELINE_WINDOW",
     "SCOPE_SHAPED_KEYS",
+    "SEARCH_DOCS_TOOL",
     "TOOL_NAMES",
     "AccessReader",
     "ActionDrafter",
     "AgentMatchReader",
     "ArgumentNotAllowedError",
     "CatalogReader",
+    "CatalogSearcher",
     "ChangeLogReader",
     "ChangeRecord",
     "Citation",
     "CopilotToolDependencies",
     "CostSummaryArgs",
+    "DocsSearcher",
     "EvidenceArgs",
     "EvidenceReader",
     "EvidenceRecord",
@@ -113,6 +126,8 @@ __all__ = [
     "RefusalSink",
     "ScopeArgumentRefusedError",
     "SearchCatalogArgs",
+    "SearchDocsArgs",
+    "SummarySource",
     "TimelineArgs",
     "ToolArgs",
     "ToolBudgetError",
@@ -128,5 +143,6 @@ __all__ = [
     "ToolTimeoutError",
     "build_copilot_registry",
     "build_default_registry",
+    "search_docs_spec",
     "unknown_citations",
 ]
