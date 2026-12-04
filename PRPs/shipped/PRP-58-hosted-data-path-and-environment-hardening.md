@@ -16,7 +16,7 @@ depends_on: [PRP-41-producer-registry, PRP-42-connector-configuration-and-creden
 wave: W18
 branch: prp-58-hosted-data-path
 allow_parallel: true
-issues: [252, 220]
+issues: [252]
 ---
 
 # PRP-58: Hosted data path
@@ -219,3 +219,4 @@ A deploy workflow (PRP-63); connector or producer logic; Key Vault secret creati
 - Env vars for the operator: new pass-through names in compose, Helm and Bicep (all default inert): `NS_INGEST_PRODUCER_STORE`, `NS_WORKER_REC_SOURCE`, `NS_WORKER_CONNECTOR_CONFIG_SOURCE`, `NS_API_BASE_URL`; `NS_WORKER_ROLES` is now composed from `connectorRoles`. `.env.example` is not edited (agent-blocked). Hosted parameters: `connectorRoles`, `recommendationsEnabled`, `foundryAccountIds`, `billingExportStorageAccountId`, `evaluationPilotDomainId`, `evaluationPilotSubjectId`, `evaluationPilotDatasetIds`. The G04 script needs `NS_LIVE_APPROVED=1`, a budget cap and per-connector `--approve-step`.
 - Follow-up issues: reviewer follow-ups, not yet filed. (1) `infra/demo/main.bicep` `connectorRoles` has no `@allowed`; the CLI validates role names but a direct `az deployment` call could pass any name, so add `@allowed` on the array items or a template-level check. (2) `g04_connectors_live.py`: `--operator` is not covered by GUID or URL scrubbing (its regex already rejects emails) and `--billing-basis` is written unscrubbed (harmless enum). (3) PRP-64 should confirm a connector role with no stored config idles and does not crash-loop (roles start through `NS_WORKER_ROLES`; PRP-42 stored config decides what they poll). #220 stays open for the G04 run.
 - Product check (can an operator use it without editing files): partly. Producers and connector config are created through the admin API (PRP-41, 42); enabling the roles in a hosted environment still needs a redeploy with the new parameters, which is OPEN (PRP-64).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #220.

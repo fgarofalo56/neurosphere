@@ -70,7 +70,13 @@ OPTIONAL_COMPONENTS: Final = (
     "admin_system",
     "agent_matcher",
     "sources_status",
+    "catalog_revisions",
     "agent_identity",
+    "interaction_capture",
+    "interaction_explorer",
+    "governance_policy",
+    "notifications",
+    "quarantine_reader",
 )
 #: Startup steps that are not components but still gate readiness when they fail.
 STARTUP_STEPS: Final = ("cosmos_containers",)

@@ -52,6 +52,7 @@ from sbx_guard import (  # noqa: E402
 
 GUID_RE: Final = re.compile(r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")
 EXIT_REFUSED: Final = 2
+EXIT_FAILED: Final = 3
 PRIVILEGED_TTL: Final = timedelta(days=30)
 RENEW_WITHIN: Final = timedelta(days=7)
 DEFAULT_LOCAL_ENDPOINT: Final = "http://127.0.0.1:8081"
@@ -208,7 +209,11 @@ def fetch_pseudonym_secret(
         )
     if response.status_code != 200:
         raise GuardError(f"Key Vault answered HTTP {response.status_code} for the pseudonym secret")
-    value = response.json().get("value")
+    try:
+        body = response.json()
+    except ValueError:
+        raise GuardError("Key Vault returned a response that is not JSON") from None
+    value = body.get("value") if isinstance(body, dict) else None
     if not isinstance(value, str) or not value:
         raise GuardError("Key Vault returned no pseudonym secret value")
     return value
@@ -242,7 +247,11 @@ async def _run_hosted(env: Mapping[str, str], endpoint: str, database: str, **gr
 
 
 def _main_hosted(args: argparse.Namespace, environ: dict[str, str]) -> int:
+    from azure.core.exceptions import AzureError
     from azure.identity import DefaultAzureCredential
+    from httpx import HTTPError, InvalidURL
+    from neurosphere_core.errors import NeuroSphereError
+    from pydantic import ValidationError
 
     try:
         if environ.get("NS_ENV", "local") == "local":
@@ -303,6 +312,16 @@ def _main_hosted(args: argparse.Namespace, environ: dict[str, str]) -> int:
     except GuardError as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return EXIT_REFUSED
+    except (
+        AzureError,
+        HTTPError,
+        InvalidURL,
+        NeuroSphereError,
+        ValidationError,
+        OSError,
+    ) as exc:
+        print(f"FAILED: {type(exc).__name__}", file=sys.stderr)
+        return EXIT_FAILED
     except (ValueError, KeyError) as exc:
         print(f"ERROR: {type(exc).__name__}: invalid role, profile or identifier.", file=sys.stderr)
         return EXIT_REFUSED

@@ -361,10 +361,8 @@ describe("agent-match mock", () => {
     expect(reply.body["reason"]).toBe(MATCH_REASON_DOMAIN);
   });
 
-  it("answers 404 for the catalog completeness path", async () => {
+  it("leaves the catalog completeness path to the catalog-registration mock", async () => {
     const reply = await call("GET", "/api/v1/catalog/completeness");
-    expect(reply.handled).toBe(true);
-    expect(reply.status).toBe(404);
-    expect(reply.body["code"]).toBe("not_found");
+    expect(reply.handled).toBe(false);
   });
 });

@@ -10,6 +10,7 @@ HITL. It never calls a connector's ``apply`` or ``rollback``; the executor worke
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Final
 
@@ -29,7 +30,7 @@ from neurosphere_core.actions.errors import (
     ActionValidationError,
     InvalidTransitionError,
 )
-from neurosphere_core.actions.models import format_timestamp
+from neurosphere_core.actions.models import format_timestamp, parse_timestamp
 from neurosphere_core.auth.scope import Permission
 from neurosphere_core.errors import (
     DependencyTransientError,
@@ -118,13 +119,19 @@ class ActionApi:
     # -- draft -----------------------------------------------------------------------------
 
     async def draft(
-        self, scope: IdentityScope, domain: str, body: DraftIntentBody, correlation_id: str
+        self,
+        scope: IdentityScope,
+        domain: str,
+        body: DraftIntentBody,
+        correlation_id: str,
+        *,
+        prerequisite_results: Sequence[PrerequisiteResult] = (),
     ) -> tuple[ActionView, bool]:
         """Draft (or replay) an intent. Returns the view and whether it was created now."""
         caller = caller_for(scope, correlation_id, body.channel)
         outcome = await self._plane.actions.draft(
             caller,
-            body.to_draft_request(),
+            body.to_draft_request(prerequisite_results=prerequisite_results),
             customer_id=scope.customer_id,
             domain_id=domain,
             now=self._plane.now(),
@@ -152,6 +159,7 @@ class ActionApi:
         connector = plane.connector_for(stored.intent.action_kind, stored.domain_id)
         advisory = connector is None
         results = [
+            *self._server_prerequisites(stored, at),
             await self._permission_check(stored, advisory, at),
             self._policy_check(stored, at),
             self._diff_check(stored, at),
@@ -162,6 +170,24 @@ class ActionApi:
             key, caller, results, advisory=advisory, now=at
         )
         return action_view(plane, saved)
+
+    @staticmethod
+    def _server_prerequisites(stored: StoredIntent, at: datetime) -> list[PrerequisiteResult]:
+        results = list(stored.intent.prerequisite_results)
+        if any(
+            result.check_id.startswith("registration_")
+            and (at - parse_timestamp(result.evaluated_at.root)).total_seconds() > 60
+            for result in results
+        ):
+            results.append(
+                _check(
+                    "registration_checks_stale",
+                    "failed",
+                    "resubmit for current registration checks",
+                    at,
+                )
+            )
+        return results
 
     async def _permission_check(
         self, stored: StoredIntent, advisory: bool, at: datetime

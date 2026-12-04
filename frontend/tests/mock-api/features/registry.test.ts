@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { handle as adminCore } from "./admin-core.ts";
+import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
+import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
+import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
 import { handle as deploy } from "./deploy.ts";
@@ -12,7 +16,12 @@ import { handle as evaluations } from "./evaluations.ts";
 import { handle as executionControl } from "./execution-control.ts";
 import { handle as federation } from "./federation.ts";
 import { handle as finops } from "./finops.ts";
+import { handle as interactions } from "./interactions.ts";
+import { handle as governancePolicy } from "./governance-policy.ts";
+import { handle as governanceTrail } from "./governance-trail.ts";
 import { handle as compliance } from "./compliance.ts";
+import { handle as mapTopology } from "./map-topology.ts";
+import { handle as notifications } from "./notifications.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 import { FEATURE_HANDLERS, dispatchFeatureMocks } from "./index.ts";
@@ -26,6 +35,8 @@ describe("feature mock registry", () => {
       agentMatch,
       curation,
       catalogAccess,
+      catalogApproval,
+      catalogRegistration,
       catalog,
       audit,
       finops,
@@ -37,7 +48,14 @@ describe("feature mock registry", () => {
       roleMapping,
       adminSources,
       sourceStatus,
+      capture,
+      notifications,
+      adminQuarantine,
+      interactions,
+      governancePolicy,
+      governanceTrail,
       adminCore,
+      mapTopology,
     ]);
     expect(new Set(FEATURE_HANDLERS).size).toBe(FEATURE_HANDLERS.length);
     expect(FEATURE_HANDLERS.indexOf(curation)).toBeLessThan(FEATURE_HANDLERS.indexOf(catalog));

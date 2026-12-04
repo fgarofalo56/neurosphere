@@ -20,13 +20,14 @@ are built in closures and FastAPI must see real annotation objects.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Final
+from typing import Annotated, Final, cast
 
-from fastapi import Depends, Path, Request
+from fastapi import Depends, Path, Request, Response
 from neurosphere_core.audit import AuditRepository
 from neurosphere_core.auth.scope import Permission
 from neurosphere_core.catalog import CatalogEntity, CatalogRepository, GraphQuery
 from neurosphere_core.catalog.repo.documents import entity_domain
+from neurosphere_core.catalog.revisions import RevisionStore
 from neurosphere_core.errors import DependencyTransientError
 from neurosphere_core.scope import IdentityScope
 
@@ -34,19 +35,25 @@ from neurosphere_api.audit.router import get_audit_repository
 from neurosphere_api.authz import AuthzTarget, current_scope, require
 from neurosphere_api.catalog.curation.dependencies import get_clock, get_repository
 from neurosphere_api.catalog.curation.service import Clock
-from neurosphere_api.catalog.service import CatalogService
+from neurosphere_api.catalog.service import CatalogService, RegistrationRunner
+from neurosphere_api.governance.policy.deps import STATE_ATTRIBUTE, GovernancePolicyPlane
 
 __all__ = [
     "EntityAccess",
     "entity_access",
     "get_clock",
     "get_graph",
+    "get_registration",
     "get_repository",
+    "get_revision_store",
     "get_service",
 ]
 
 _STATE_KEY: Final = "catalog_entity"
 _MAX_ENTITY_ID_LENGTH: Final = 512
+_REVISIONS_ATTRIBUTE: Final = "catalog_revisions"
+#: Response header carrying reason-coded service warnings (``revision_write_failed``).
+WARNING_HEADER: Final = "X-NeuroSphere-Warning"
 
 
 def get_graph(request: Request) -> GraphQuery:
@@ -58,12 +65,54 @@ def get_graph(request: Request) -> GraphQuery:
     return graph
 
 
+def get_revision_store(request: Request) -> RevisionStore | None:
+    """``app.state.catalog_revisions`` (PRP-76), or ``None`` when revisions are not configured."""
+    store = getattr(request.app.state, _REVISIONS_ATTRIBUTE, None)
+    return store if isinstance(store, RevisionStore) else None
+
+
+_REGISTRATION_FACTORY_ATTRIBUTE: Final = "catalog_registration_factory"
+
+
+def get_registration(request: Request) -> RegistrationRunner | None:
+    """The PRP-108 registration check over the installed governance plane, else ``None``.
+
+    The ``RegistrationCheck`` class arrives through ``app.state`` (installed by the
+    ``catalog_revisions`` builder) rather than an import: ``neurosphere_core.catalog.approval``
+    reaches the interaction-content modules, and this module is in the copilot tool graph.
+    """
+    plane = getattr(request.app.state, STATE_ATTRIBUTE, None)
+    factory = getattr(request.app.state, _REGISTRATION_FACTORY_ATTRIBUTE, None)
+    if not isinstance(plane, GovernancePolicyPlane) or not callable(factory):
+        return None
+    return cast(RegistrationRunner, factory(plane.decider))
+
+
 def get_service(
+    response: Response,
     repository: Annotated[CatalogRepository, Depends(get_repository)],
     clock: Annotated[Clock, Depends(get_clock)],
     audit: Annotated[AuditRepository, Depends(get_audit_repository)],
+    revisions: Annotated[RevisionStore | None, Depends(get_revision_store)],
+    registration: Annotated[RegistrationRunner | None, Depends(get_registration)],
 ) -> CatalogService:
-    return CatalogService(repository, audit, clock)
+    def warn(reason: str) -> None:
+        # The route's own ``Response`` is the one handed here, so the header reaches the client
+        # without the route (catalog/router.py) knowing about warnings.
+        existing = response.headers.get(WARNING_HEADER)
+        if existing is None:
+            response.headers[WARNING_HEADER] = reason
+        elif reason not in existing.split(","):
+            response.headers[WARNING_HEADER] = f"{existing},{reason}"
+
+    return CatalogService(
+        repository,
+        audit,
+        clock,
+        revisions=revisions,
+        registration=registration,
+        warning_sink=warn,
+    )
 
 
 @dataclass(frozen=True, slots=True)

@@ -119,7 +119,7 @@ export function writePrecheckAggregate(): void {
       try {
         return [JSON.parse(readFileSync(join(RECORD_DIR, f), "utf8")) as CheckRecord];
       } catch {
-        return []; // another worker is mid-write; its own afterAll writes the full aggregate
+        return []; // a partial record; global-teardown.ts runs after every worker has finished
       }
     })
     .sort((a, b) =>

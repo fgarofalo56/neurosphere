@@ -16,11 +16,11 @@ async function seriousOrCritical(page: Page): Promise<unknown[]> {
 
 /** Tab until `done` holds for the focused element; bounded so a regression cannot hang. */
 async function tabUntil(page: Page, done: () => Promise<boolean>): Promise<void> {
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     await page.keyboard.press("Tab");
     if (await done()) return;
   }
-  throw new Error("focus never reached the expected element within 40 Tab presses");
+  throw new Error("focus never reached the expected element within 60 Tab presses");
 }
 
 const focusedRowLabel = (page: Page) =>

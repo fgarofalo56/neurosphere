@@ -25,7 +25,7 @@ trail. Reads need it too, because these settings act on the whole deployment.
 `GET /status` lists every component of the composition registry (the one `/readyz` reads) with
 `state` (`ok`, `failed`, `disabled`, `not_built`), `required`, the failure `reason` code and
 `blocks_readiness`, plus the `cosmos_containers` startup step, the environment probe codes
-(`cosmos`, `eventhubs`, `blob`: `ok`, `timeout`, `connection_refused`, `unavailable`) and the
+(`cosmos`, `eventhubs`, `blob`: `ok`, `timeout`, `connection_refused`, `unavailable`, `probe_unconfigured`) and the
 state of the stored-settings read. The body holds names and reason codes only: never a
 configuration value, a host or a secret.
 
@@ -52,7 +52,13 @@ carries a reason code. The item ids are stable:
 | `optional.admin_system` | `admin_system` | as above | as above |
 | `optional.agent_matcher` | `agent_matcher` | as above | as above |
 | `optional.sources_status` | `sources_status` | as above | as above |
+| `optional.catalog_revisions` | `catalog_revisions` | as above | as above |
 | `optional.agent_identity` | `agent_identity` | as above | as above |
+| `optional.interaction_capture` | `interaction_capture` | as above | as above |
+| `optional.interaction_explorer` | `interaction_explorer` | as above | as above |
+| `optional.governance_policy` | `governance_policy` | as above | as above |
+| `optional.notifications` | `notifications` | as above | as above |
+| `optional.quarantine_reader` | `quarantine_reader` | as above | as above |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |
 | `stored_settings.store` | `admin_config` | the stored-settings read at startup succeeded | `stored_settings_unavailable`, `stored_settings_unconfigured` |

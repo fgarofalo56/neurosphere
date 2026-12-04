@@ -53,6 +53,8 @@ PARAMETERS = [
     "apimServiceIds",
     "searchProvider",
     "searchService",
+    "hostedProfile",
+    "governanceProfile",
     "budgetAmount",
     "budgetStartDate",
     "budgetContactEmails",
@@ -97,6 +99,8 @@ OUTPUTS = [
     "storageAccountName",
     "archiveContainerName",
     "keyVaultName",
+    "interactionKekName",
+    "interactionContentContainerName",
     "pseudonymSecretName",
     "privateEndpointIds",
 ]
@@ -322,13 +326,19 @@ def test_app_settings_follow_the_wire_contract(arm: dict[str, Any]) -> None:
         for d in _by_type(arm, "Microsoft.Web/sites")
         if not _is_bootstrap(d) and "apiAppSettings" in d["properties"]["parameters"]
     )
-    api_settings = str(_param(final, "apiAppSettings"))
-    for key in ("NS_PROBE_COSMOS_URL", "NS_PROBE_EVENTHUBS_HOSTPORT", "NS_PROBE_BLOB_HOSTPORT"):
-        assert key in api_settings, key
-    assert "localhost" not in api_settings
-    assert "documentEndpoint" in api_settings
-    assert "serviceBusEndpoint" in api_settings
-    assert ":5671" in api_settings
+    # PRP-67: the probes travel as the appservice parameters (the module renders NS_PROBE_*), so
+    # the key is never also in apiAppSettings.
+    assert "NS_PROBE_" not in str(_param(final, "apiAppSettings"))
+    probe_params = str(
+        [
+            _param(final, name)
+            for name in ("probeCosmosUrl", "probeEventHubsHostPort", "probeBlobHostPort")
+        ]
+    )
+    assert "localhost" not in probe_params
+    assert "documentEndpoint" in probe_params
+    assert "serviceBusEndpoint" in probe_params
+    assert ":5671" in probe_params
     assert variables["apiSettings"]["NS_AUTH_AUDIENCES"] == "[parameters('entraClientId')]"
     common = variables["commonSettings"]
     assert "'NS_ENV', 'prod'" in common

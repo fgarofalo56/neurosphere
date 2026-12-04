@@ -16,7 +16,7 @@ depends_on: []
 wave: W16
 branch: prp-52-ci-infra-hardening
 allow_parallel: true
-issues: [245, 66, 67, 68, 69, 171, 215]
+issues: [245, 66, 67, 68, 171, 215]
 ---
 
 # PRP-52: CI and infrastructure hardening
@@ -272,3 +272,4 @@ No `NS_LIVE_APPROVED=1` item and no paid call. OPEN and operator-only: a live Bi
 - Env vars for the operator: none new. `NS_CLOUD` is now required in the Helm values for every environment; `uiApiRateLimitCalls` is a Bicep parameter, default 0 (off).
 - Follow-up issues: reviewer follow-ups handled at close-out: the `fsevents` carry-forward citation now names its actual dependent (vite optionalDependencies in `pnpm-lock.yaml`); the bare `"is not running"` egress marker is kept on purpose and documented (docker daemon messages carry a variable container id); the compose log dump service names `egress-probe` and `azurite` match `docker-compose.yml`. Remaining: PRP-58 App Service `NS_CLOUD`; PRP-48 owner threat-model row.
 - Product check: CI and infrastructure work with no operator-facing UI; operator actions are listed under OPEN gates.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #69.

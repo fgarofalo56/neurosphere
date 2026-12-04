@@ -38,6 +38,12 @@ const DETAIL_VIA: Readonly<Record<string, { list: string; link: string }>> = {
   "/mcp-admin/server": { list: "/mcp-admin", link: 'a[href*="/mcp-admin/server"]' },
   "/catalog/entity": { list: "/catalog", link: 'a[href*="/catalog/entity"]' },
   "/gateways/detail": { list: "/gateways", link: 'a[href*="/gateways/detail"]' },
+  // PRP-106: the policy and violation lists link to their detail pages.
+  "/governance/policy": { list: "/governance/policies", link: 'a[href*="/governance/policy?"]' },
+  "/governance/violation": {
+    list: "/governance/violations",
+    link: 'a[href*="/governance/violation?"]',
+  },
 };
 
 /** A detail route whose id arrives in the URL and that no list page links to. */
@@ -57,17 +63,25 @@ const POPULATED_DIRECT_URL: Readonly<Record<string, string>> = {
 const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
   // PRP-53: the admin console needs the deployment-admin scope (audit search: audit.read).
   "/admin/audit",
+  // PRP-103: interaction capture policies and status need config.manage.
+  "/admin/capture",
   "/admin/domains",
   "/admin/identity",
   "/admin/identity/principal",
   "/admin/system",
   // PRP-57: sources, pricing, features and review policy need config.manage / deployment admin.
   "/admin/features",
+  // PRP-107: notification channels need customer-level config.manage.
+  "/admin/notifications",
   "/admin/pricing",
+  // PRP-79: quarantine records need customer-level config.manage.
+  "/admin/quarantine",
   "/admin/review-policy",
   "/admin/sources/connectors",
   "/admin/sources/producers",
   "/audit",
+  // PRP-109: the governance trail needs audit.read on the violation's domain.
+  "/governance/trail",
   // PRP-56: compliance evidence needs evidence.read, held by the Security Auditor only.
   "/compliance",
   "/compliance/control",
@@ -81,6 +95,7 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
 
 /** The detail page needs an id in the URL; the denied list page has no link to follow. */
 const FORBIDDEN_DIRECT_URL: Readonly<Record<string, string>> = {
+  "/governance/trail": "/governance/trail?violation_id=11111111-1111-4111-8111-111111111111",
   "/compliance/control":
     "/compliance/control?compliance_domain=finance&framework=nist_ai_rmf&control=govern-1",
   "/admin/identity/principal": "/admin/identity/principal?principal_id=p-demo",

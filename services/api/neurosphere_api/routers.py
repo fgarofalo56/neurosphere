@@ -103,6 +103,12 @@ def _register_catalog(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_catalog_approval(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.approval import register
+
+    register(registry)
+
+
 def _register_catalog_curation(registry: RouterRegistry) -> None:
     from neurosphere_api.catalog.curation import register
 
@@ -253,6 +259,12 @@ def _register_admin_producers(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_admin_quarantine(registry: RouterRegistry) -> None:
+    from neurosphere_api.admin.quarantine import register
+
+    register(registry)
+
+
 def _register_admin_platform(registry: RouterRegistry) -> None:
     from neurosphere_api.admin.platform import register
 
@@ -283,6 +295,24 @@ def _register_catalog_access(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_catalog_revisions(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.revisions import register
+
+    register(registry)
+
+
+def _register_catalog_undeclared(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.undeclared import register
+
+    register(registry)
+
+
+def _register_catalog_edges(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.edges import register
+
+    register(registry)
+
+
 def _register_agent_identity(registry: RouterRegistry) -> None:
     from neurosphere_api.agent_identity import register
 
@@ -291,6 +321,36 @@ def _register_agent_identity(registry: RouterRegistry) -> None:
 
 def _register_sources_status(registry: RouterRegistry) -> None:
     from neurosphere_api.sources_status import register
+
+    register(registry)
+
+
+def _register_admin_capture(registry: RouterRegistry) -> None:
+    from neurosphere_api.admin.capture import register
+
+    register(registry)
+
+
+def _register_governance_policy(registry: RouterRegistry) -> None:
+    from neurosphere_api.governance.policy import register
+
+    register(registry)
+
+
+def _register_governance_trail(registry: RouterRegistry) -> None:
+    from neurosphere_api.governance.trail import register
+
+    register(registry)
+
+
+def _register_notifications_admin(registry: RouterRegistry) -> None:
+    from neurosphere_api.notifications import register
+
+    register(registry)
+
+
+def _register_interactions(registry: RouterRegistry) -> None:
+    from neurosphere_api.interactions import register
 
     register(registry)
 
@@ -305,6 +365,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_deploy_apply,
     _register_catalog,
     _register_catalog_curation,
+    _register_catalog_approval,
     _register_dashboards,
     _register_reconciliation,
     _register_recommendations,
@@ -329,13 +390,22 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_admin,
     _register_admin_connectors,
     _register_admin_producers,
+    _register_admin_quarantine,
     _register_admin_platform,
     _register_admin_system,
     _register_compliance,
     _register_agent_match,
     _register_catalog_access,
+    _register_catalog_revisions,
+    _register_catalog_undeclared,
+    _register_catalog_edges,
     _register_sources_status,
     _register_agent_identity,
+    _register_admin_capture,
+    _register_governance_policy,
+    _register_governance_trail,
+    _register_notifications_admin,
+    _register_interactions,
 )
 
 

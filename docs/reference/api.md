@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `38c144fca6928972588cbc56d208702740a05520`. Generated: 2026-11-23.
+> Source commit: `b254eeb94830e73600238a744efc954b900f2116`. Generated: 2026-12-03.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 224 operations on 189 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 276 operations on 234 paths.
 
 ## Status and verification
 
@@ -43,6 +43,9 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | actions | POST | `/api/v1/actions/domains/{domain}/intents/{intent_id}/validate` | Validate Intent |
 | actions | GET | `/api/v1/actions/emergency-disable` | Read Emergency Disable |
 | actions | PUT | `/api/v1/actions/emergency-disable` | Set Emergency Disable |
+| admin-capture | GET | `/api/v1/admin/interactions/capture-policies` | List Capture Policies |
+| admin-capture | GET | `/api/v1/admin/interactions/capture-policies/{policy_id}` | Get Capture Policy |
+| admin-capture | GET | `/api/v1/admin/interactions/capture-status` | Capture Status |
 | admin-connectors | GET | `/api/v1/admin/sources/connectors` | List Connectors |
 | admin-connectors | POST | `/api/v1/admin/sources/connectors` | Create Connector |
 | admin-connectors | GET | `/api/v1/admin/sources/connectors/{config_id}` | Get Connector |
@@ -62,6 +65,19 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-identity | PUT | `/api/v1/admin/identity/principals/{principal_id}/role-assignments/{assignment_id}` | Put Role Assignment |
 | admin-identity | DELETE | `/api/v1/admin/identity/principals/{principal_id}/role-assignments/{assignment_id}` | Delete Role Assignment |
 | admin-identity | GET | `/api/v1/admin/identity/role-mapping` | Get Role Mapping |
+| admin-notifications | GET | `/api/v1/admin/notifications/channel-kinds` | Channel Kinds |
+| admin-notifications | GET | `/api/v1/admin/notifications/channels` | List Channels |
+| admin-notifications | POST | `/api/v1/admin/notifications/channels` | Create Channel |
+| admin-notifications | GET | `/api/v1/admin/notifications/channels/{channel_id}` | Get Channel |
+| admin-notifications | PUT | `/api/v1/admin/notifications/channels/{channel_id}` | Replace Channel |
+| admin-notifications | DELETE | `/api/v1/admin/notifications/channels/{channel_id}` | Delete Channel |
+| admin-notifications | POST | `/api/v1/admin/notifications/channels/{channel_id}/test` | Test Channel |
+| admin-notifications | GET | `/api/v1/admin/notifications/deliveries` | List Deliveries |
+| admin-notifications | GET | `/api/v1/admin/notifications/subscriptions` | List Subscriptions |
+| admin-notifications | POST | `/api/v1/admin/notifications/subscriptions` | Create Subscription |
+| admin-notifications | GET | `/api/v1/admin/notifications/subscriptions/{subscription_id}` | Get Subscription |
+| admin-notifications | PUT | `/api/v1/admin/notifications/subscriptions/{subscription_id}` | Replace Subscription |
+| admin-notifications | DELETE | `/api/v1/admin/notifications/subscriptions/{subscription_id}` | Delete Subscription |
 | admin-platform-budgets | GET | `/api/v1/admin/platform/budgets` | List Budgets |
 | admin-platform-budgets | POST | `/api/v1/admin/platform/budgets` | Create Budget |
 | admin-platform-budgets | GET | `/api/v1/admin/platform/budgets/{budget_id}` | Get Budget |
@@ -83,6 +99,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/disable` | Disable Producer |
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/enable` | Enable Producer |
 | admin-producers | POST | `/api/v1/admin/sources/producers/{producer_id}/rotate` | Rotate Producer |
+| admin-quarantine | GET | `/api/v1/admin/quarantine` | List Quarantine |
+| admin-quarantine | GET | `/api/v1/admin/quarantine/{doc_id}` | Get Quarantine Record |
 | admin-system | GET | `/api/v1/admin/system/checklist` | System Checklist |
 | admin-system | GET | `/api/v1/admin/system/status` | System Status |
 | admin-system-settings | GET | `/api/v1/admin/system/settings` | List Settings |
@@ -101,6 +119,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/api/v1/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/api/v1/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | GET | `/api/v1/catalog/completeness` | Registration metadata completeness of active agents |
+| catalog | POST | `/api/v1/catalog/edge-assertions` | Assert a declared catalog edge |
 | catalog | GET | `/api/v1/catalog/entities` | List Entities |
 | catalog | POST | `/api/v1/catalog/entities` | Create Entity |
 | catalog | GET | `/api/v1/catalog/entities/{entity_id}` | Get Entity |
@@ -122,9 +142,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/api/v1/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/api/v1/catalog/search` | Search |
+| catalog | GET | `/api/v1/catalog/undeclared-agents` | Telemetry-discovered agents awaiting registration |
+| catalog | GET | `/api/v1/catalog/versions` | Revisions of a catalog entity |
+| catalog | GET | `/api/v1/catalog/versions/diff` | Diff between two revisions of a catalog entity |
 | catalog | POST | `/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/catalog/access/region-groups` | Region groups available to the access query |
+| catalog | GET | `/catalog/completeness` | Registration metadata completeness of active agents |
+| catalog | POST | `/catalog/edge-assertions` | Assert a declared catalog edge |
 | catalog | GET | `/catalog/entities` | List Entities |
 | catalog | POST | `/catalog/entities` | Create Entity |
 | catalog | GET | `/catalog/entities/{entity_id}` | Get Entity |
@@ -146,6 +171,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/reconcile/stale-agents/confirm` | Stale Confirm |
 | catalog | POST | `/catalog/reconcile/stale-agents/dry-run` | Stale Dry Run |
 | catalog | POST | `/catalog/search` | Search |
+| catalog | GET | `/catalog/undeclared-agents` | Telemetry-discovered agents awaiting registration |
+| catalog | GET | `/catalog/versions` | Revisions of a catalog entity |
+| catalog | GET | `/catalog/versions/diff` | Diff between two revisions of a catalog entity |
+| catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}` | Status |
+| catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit` | Submit |
+| catalog-approvals | POST | `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend` | Suspend |
+| catalog-approvals | GET | `/api/v1/catalog/approvals/domains/{domain}/pending` | Pending |
 | catalog-curation | GET | `/api/v1/catalog/curation/edges/{edge_id}` | Presented |
 | catalog-curation | POST | `/api/v1/catalog/curation/edges/{edge_id}/decisions` | Decide |
 | catalog-curation | GET | `/api/v1/catalog/curation/edges/{edge_id}/observations` | Observations |
@@ -188,6 +220,20 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/inventory` | Get Inventory |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/mode` | Change Gateway Mode |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/sync` | Sync Gateway |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/bindings` | List Bindings |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/exceptions` | List Exceptions |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/policies` | List Policies |
+| governance-policy | POST | `/api/v1/governance/policy/domains/{domain}/policies` | Create Policy Draft |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}` | Get Policy |
+| governance-policy | PUT | `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/draft` | Replace Policy Draft |
+| governance-policy | POST | `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/publish` | Draft Policy Publish |
+| governance-policy | POST | `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/retire` | Draft Policy Retire |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/versions` | List Policy Versions |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/violations` | List Violations |
+| governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}` | Get Violation |
+| governance-policy | POST | `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}/exception-requests` | Request Policy Exception |
+| governance-policy | GET | `/api/v1/governance/policy/status` | Governance Policy Status |
+| governance-trail | GET | `/api/v1/governance/trail` | Read Governance Trail |
 | health | GET | `/healthz` | Healthz |
 | health | GET | `/readyz` | Readyz |
 | ingest | POST | `/api/v1/ingest/events` | Events |
@@ -196,6 +242,12 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | ingest | POST | `/v1/ingest/events` | Events |
 | ingest | POST | `/v1/ingest/otlp/metrics` | Metrics |
 | ingest | POST | `/v1/ingest/otlp/traces` | Traces |
+| interactions | POST | `/api/v1/domains/{domain_id}/interaction-exports` | Create Interaction Export |
+| interactions | GET | `/api/v1/domains/{domain_id}/interaction-exports/{export_id}` | Get Interaction Export |
+| interactions | GET | `/api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle` | Download Interaction Export |
+| interactions | GET | `/api/v1/domains/{domain_id}/interactions` | Search Interactions |
+| interactions | GET | `/api/v1/domains/{domain_id}/interactions/{interaction_id}` | Get Interaction |
+| interactions | POST | `/api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads` | Read Interaction Content |
 | lifecycle | GET | `/api/v1/lifecycle/holds` | List Holds |
 | lifecycle | POST | `/api/v1/lifecycle/holds` | Place Hold |
 | lifecycle | DELETE | `/api/v1/lifecycle/holds/{hold_id}` | Release Hold |
@@ -327,6 +379,32 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Set Emergency Disable
 - Request body: application/json: `EmergencyDisableBody` (required)
 - Responses: `200` `EmergencyDisableView`; `422` `HTTPValidationError`
+
+### Tag: admin-capture
+
+#### GET `/api/v1/admin/interactions/capture-policies`
+
+- Operation id: `list_capture_policies_api_v1_admin_interactions_capture_policies_get`
+- Summary: List Capture Policies
+- Description: Capture policies (metadata only): scope, sources, parts, redaction mode, kept categories, sampling, retention, state, version and the approval audit id. With `domain_id`, `config.manage` in that domain; without it, customer-level `config.manage`. Read-only: changes are `capture_policy_change` actions.
+- Parameters: `limit` (query), `domain_id` (query)
+- Responses: `200` `CapturePolicyPage`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/interactions/capture-policies/{policy_id}`
+
+- Operation id: `get_capture_policy_api_v1_admin_interactions_capture_policies__policy_id__get`
+- Summary: Get Capture Policy
+- Description: One capture policy (metadata only). `config.manage` on the policy's domain or customer-level; a policy the caller may not read is 404 like an unknown one.
+- Parameters: `policy_id` (path, required)
+- Responses: `200` `CapturePolicyView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/interactions/capture-status`
+
+- Operation id: `capture_status_api_v1_admin_interactions_capture_status_get`
+- Summary: Capture Status
+- Description: Whether interaction capture is on, the off reason code when it is off, policy counts per state and, for customer-level callers, the deployment-wide counters (captured, skipped, failed by reason, shed). Reason `capture_not_configured` when capture was not composed.
+- Parameters: `domain_id` (query)
+- Responses: `200` `CaptureStatusView`; `422` `HTTPValidationError`
 
 ### Tag: admin-connectors
 
@@ -469,6 +547,98 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Get Role Mapping
 - Description: The effective Entra claim to role mapping of this deployment, read only: the bound tenant, audience and cloud, and each entry's id, claim kind (`roles` or `groups`), claim value, role, domain mode (`all` or `explicit`) and customer control flag. `active` is false and `entries` empty when no mapping is configured. The mapping is deployment configuration (`NS_AUTH_ROLE_MAPPINGS`) and cannot be changed through the API. Needs `policy.manage` on the whole deployment (the customer control domain).
 - Responses: `200` `RoleMappingView`
+
+### Tag: admin-notifications
+
+#### GET `/api/v1/admin/notifications/channel-kinds`
+
+- Operation id: `channel_kinds_api_v1_admin_notifications_channel_kinds_get`
+- Summary: Channel Kinds
+- Responses: `200` `KindList`
+
+#### GET `/api/v1/admin/notifications/channels`
+
+- Operation id: `list_channels_api_v1_admin_notifications_channels_get`
+- Summary: List Channels
+- Responses: `200` `ChannelList`
+
+#### POST `/api/v1/admin/notifications/channels`
+
+- Operation id: `create_channel_api_v1_admin_notifications_channels_post`
+- Summary: Create Channel
+- Request body: application/json: `object` (required)
+- Responses: `201` `ChannelView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/notifications/channels/{channel_id}`
+
+- Operation id: `get_channel_api_v1_admin_notifications_channels__channel_id__get`
+- Summary: Get Channel
+- Parameters: `channel_id` (path, required)
+- Responses: `200` `ChannelView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/admin/notifications/channels/{channel_id}`
+
+- Operation id: `replace_channel_api_v1_admin_notifications_channels__channel_id__put`
+- Summary: Replace Channel
+- Parameters: `channel_id` (path, required), `If-Match` (header)
+- Request body: application/json: `object` (required)
+- Responses: `200` `ChannelView`; `422` `HTTPValidationError`
+
+#### DELETE `/api/v1/admin/notifications/channels/{channel_id}`
+
+- Operation id: `delete_channel_api_v1_admin_notifications_channels__channel_id__delete`
+- Summary: Delete Channel
+- Parameters: `channel_id` (path, required), `If-Match` (header)
+- Responses: `204` no body; `422` `HTTPValidationError`
+
+#### POST `/api/v1/admin/notifications/channels/{channel_id}/test`
+
+- Operation id: `test_channel_api_v1_admin_notifications_channels__channel_id__test_post`
+- Summary: Test Channel
+- Parameters: `channel_id` (path, required)
+- Responses: `200` `ChannelTestResult`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/notifications/deliveries`
+
+- Operation id: `list_deliveries_api_v1_admin_notifications_deliveries_get`
+- Summary: List Deliveries
+- Parameters: `status` (query), `channel_id` (query), `limit` (query)
+- Responses: `200` `DeliveryList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/notifications/subscriptions`
+
+- Operation id: `list_subscriptions_api_v1_admin_notifications_subscriptions_get`
+- Summary: List Subscriptions
+- Responses: `200` `SubscriptionList`
+
+#### POST `/api/v1/admin/notifications/subscriptions`
+
+- Operation id: `create_subscription_api_v1_admin_notifications_subscriptions_post`
+- Summary: Create Subscription
+- Request body: application/json: `object` (required)
+- Responses: `201` `SubscriptionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/notifications/subscriptions/{subscription_id}`
+
+- Operation id: `get_subscription_api_v1_admin_notifications_subscriptions__subscription_id__get`
+- Summary: Get Subscription
+- Parameters: `subscription_id` (path, required)
+- Responses: `200` `SubscriptionView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/admin/notifications/subscriptions/{subscription_id}`
+
+- Operation id: `replace_subscription_api_v1_admin_notifications_subscriptions__subscription_id__put`
+- Summary: Replace Subscription
+- Parameters: `subscription_id` (path, required), `If-Match` (header)
+- Request body: application/json: `object` (required)
+- Responses: `200` `SubscriptionView`; `422` `HTTPValidationError`
+
+#### DELETE `/api/v1/admin/notifications/subscriptions/{subscription_id}`
+
+- Operation id: `delete_subscription_api_v1_admin_notifications_subscriptions__subscription_id__delete`
+- Summary: Delete Subscription
+- Parameters: `subscription_id` (path, required), `If-Match` (header)
+- Responses: `204` no body; `422` `HTTPValidationError`
 
 ### Tag: admin-platform-budgets
 
@@ -627,6 +797,22 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `producer_id` (path, required), `If-Match` (header)
 - Responses: `200` `ProducerSecretIssued`; `422` `HTTPValidationError`
 
+### Tag: admin-quarantine
+
+#### GET `/api/v1/admin/quarantine`
+
+- Operation id: `list_quarantine_api_v1_admin_quarantine_get`
+- Summary: List Quarantine
+- Parameters: `reason` (query), `date` (query), `limit` (query), `cursor` (query)
+- Responses: `200` `QuarantinePageView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/quarantine/{doc_id}`
+
+- Operation id: `get_quarantine_record_api_v1_admin_quarantine__doc_id__get`
+- Summary: Get Quarantine Record
+- Parameters: `doc_id` (path, required)
+- Responses: `200` `QuarantineRecordView`; `422` `HTTPValidationError`
+
 ### Tag: admin-system
 
 #### GET `/api/v1/admin/system/checklist`
@@ -767,6 +953,21 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Region groups available to the access query
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
+
+#### GET `/api/v1/catalog/completeness`
+
+- Operation id: `completeness_api_v1_catalog_completeness_get`
+- Summary: Registration metadata completeness of active agents
+- Description: Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.
+- Responses: `200` `CompletenessResponse`
+
+#### POST `/api/v1/catalog/edge-assertions`
+
+- Operation id: `assert_edge_api_v1_catalog_edge_assertions_post`
+- Summary: Assert a declared catalog edge
+- Description: Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.
+- Request body: application/json: `EdgeAssertionRequest` (required)
+- Responses: `201` `EdgeAssertionResponse`; `422` `HTTPValidationError`
 
 #### GET `/api/v1/catalog/entities`
 
@@ -928,6 +1129,30 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
 
+#### GET `/api/v1/catalog/undeclared-agents`
+
+- Operation id: `undeclared_agents_api_v1_catalog_undeclared_agents_get`
+- Summary: Telemetry-discovered agents awaiting registration
+- Description: Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.
+- Parameters: `domain_id` (query)
+- Responses: `200` `UndeclaredAgentsResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/versions`
+
+- Operation id: `list_versions_api_v1_catalog_versions_get`
+- Summary: Revisions of a catalog entity
+- Description: Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.
+- Parameters: `entity_id` (query, required), `limit` (query), `cursor` (query)
+- Responses: `200` `RevisionListResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/versions/diff`
+
+- Operation id: `diff_versions_api_v1_catalog_versions_diff_get`
+- Summary: Diff between two revisions of a catalog entity
+- Description: Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.
+- Parameters: `entity_id` (query, required), `from` (query, required), `to` (query, required)
+- Responses: `200` `EntityRevisionDiff`; `422` `HTTPValidationError`
+
 #### POST `/catalog/access/dependents`
 
 **Deprecated**
@@ -956,6 +1181,25 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Region groups available to the access query
 - Description: Region group names and their member regions for the caller's cloud (the Government cloud has none). The eu group is a NeuroSphere classification of Azure region locations and implies nothing about compliance.
 - Responses: `200` `RegionGroupsResponse`
+
+#### GET `/catalog/completeness`
+
+**Deprecated**
+
+- Operation id: `completeness_catalog_completeness_get`
+- Summary: Registration metadata completeness of active agents
+- Description: Counts and ratios of registered (active) agents in the caller's readable domains that carry an owner, a version label and capability tags. A ratio is null when there are no agents. Each metric states its basis; a metric whose field the contract lacks is `unavailable` with a reason code. The numbers describe metadata presence inside a bounded scan and say nothing about quality or compliance; `truncated` marks a partial result.
+- Responses: `200` `CompletenessResponse`
+
+#### POST `/catalog/edge-assertions`
+
+**Deprecated**
+
+- Operation id: `assert_edge_catalog_edge_assertions_post`
+- Summary: Assert a declared catalog edge
+- Description: Assert one declared edge: `owned_by` (agent, tool, service, model deployment or grounding source to an owner), `reads` or `writes` (agent to grounding source). Any other relation or entity type is 422 with a reason code (`relation_not_allowed`, `source_type_not_allowed`, `target_type_not_allowed`, `invalid_entity_id`). An id naming another cloud or customer is 403 `scope_mismatch`. The caller needs `catalog.curate` on the source entity's domain (403 `domain_not_curatable`); a source or target that is missing or outside the caller's scope is 404 `source_not_found` or `target_not_found`. The edge id is deterministic, the provenance method is `declared`, the status `asserted`, and the evidence id `declared:<correlation>`. Asserting an edge that already exists returns it unchanged with `created` false (200); a new edge is 201. Every refusal appends a denial record and stores nothing.
+- Request body: application/json: `EdgeAssertionRequest` (required)
+- Responses: `201` `EdgeAssertionResponse`; `422` `HTTPValidationError`
 
 #### GET `/catalog/entities`
 
@@ -1158,6 +1402,68 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Search
 - Request body: application/json: `GraphSearchRequest` (required)
 - Responses: `200` `GraphResult`; `422` `HTTPValidationError`
+
+#### GET `/catalog/undeclared-agents`
+
+**Deprecated**
+
+- Operation id: `undeclared_agents_catalog_undeclared_agents_get`
+- Summary: Telemetry-discovered agents awaiting registration
+- Description: Draft agents the telemetry projection created that no steward has registered, with first and last seen taken from their edges. Registered (active), deprecated and non-telemetry drafts are absent. Candidates still in quarantine are not listed. Reads are bounded: `truncated` is true when the entity scan, the row cap or any edge scan hit its bound, so the list is partial. Scope comes only from the caller's identity; domain_id narrows within it.
+- Parameters: `domain_id` (query)
+- Responses: `200` `UndeclaredAgentsResponse`; `422` `HTTPValidationError`
+
+#### GET `/catalog/versions`
+
+**Deprecated**
+
+- Operation id: `list_versions_catalog_versions_get`
+- Summary: Revisions of a catalog entity
+- Description: Stored revisions of one entity, newest first, bounded and paged (limit 1 to 100). Each item wraps the immutable EntityRevision with `reconstructed`: true marks the single current-state revision synthesized for an entity written before revisions existed (never stored, no earlier version is invented). `gaps` lists entity versions with no stored revision, for example after a failed revision write. An entity outside the caller's scope is 404, the same answer as a missing one.
+- Parameters: `entity_id` (query, required), `limit` (query), `cursor` (query)
+- Responses: `200` `RevisionListResponse`; `422` `HTTPValidationError`
+
+#### GET `/catalog/versions/diff`
+
+**Deprecated**
+
+- Operation id: `diff_versions_catalog_versions_diff_get`
+- Summary: Diff between two revisions of a catalog entity
+- Description: Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.
+- Parameters: `entity_id` (query, required), `from` (query, required), `to` (query, required)
+- Responses: `200` `EntityRevisionDiff`; `422` `HTTPValidationError`
+
+### Tag: catalog-approvals
+
+#### GET `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}`
+
+- Operation id: `status_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__get`
+- Summary: Status
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Responses: `200` `ApprovalStatus`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/submit`
+
+- Operation id: `submit_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__submit_post`
+- Summary: Submit
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Request body: application/json: `SubmitBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id}/suspend`
+
+- Operation id: `suspend_api_v1_catalog_approvals_domains__domain__agent_versions__entity_id__suspend_post`
+- Summary: Suspend
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Request body: application/json: `SuspendBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/approvals/domains/{domain}/pending`
+
+- Operation id: `pending_api_v1_catalog_approvals_domains__domain__pending_get`
+- Summary: Pending
+- Parameters: `domain` (path, required), `cursor` (query), `limit` (query)
+- Responses: `200` `PendingApprovals`; `422` `HTTPValidationError`
 
 ### Tag: catalog-curation
 
@@ -1499,6 +1805,112 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `domain` (path, required), `gateway_id` (path, required)
 - Responses: `200` `GatewayDetail`; `422` `HTTPValidationError`
 
+### Tag: governance-policy
+
+#### GET `/api/v1/governance/policy/domains/{domain}/bindings`
+
+- Operation id: `list_bindings_api_v1_governance_policy_domains__domain__bindings_get`
+- Summary: List Bindings
+- Parameters: `domain` (path, required), `policy_id` (query), `point` (query)
+- Responses: `200` `BindingList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/exceptions`
+
+- Operation id: `list_exceptions_api_v1_governance_policy_domains__domain__exceptions_get`
+- Summary: List Exceptions
+- Parameters: `domain` (path, required), `status` (query), `policy_id` (query), `violation_id` (query), `cursor` (query), `limit` (query)
+- Responses: `200` `ExceptionList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/policies`
+
+- Operation id: `list_policies_api_v1_governance_policy_domains__domain__policies_get`
+- Summary: List Policies
+- Parameters: `domain` (path, required), `cursor` (query), `limit` (query)
+- Responses: `200` `PolicyList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/policy/domains/{domain}/policies`
+
+- Operation id: `create_policy_draft_api_v1_governance_policy_domains__domain__policies_post`
+- Summary: Create Policy Draft
+- Parameters: `domain` (path, required)
+- Request body: application/json: `PolicyCreateBody` (required)
+- Responses: `201` `PolicyView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}`
+
+- Operation id: `get_policy_api_v1_governance_policy_domains__domain__policies__policy_id__get`
+- Summary: Get Policy
+- Parameters: `domain` (path, required), `policy_id` (path, required), `version` (query)
+- Responses: `200` `PolicyView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/draft`
+
+- Operation id: `replace_policy_draft_api_v1_governance_policy_domains__domain__policies__policy_id__draft_put`
+- Summary: Replace Policy Draft
+- Parameters: `domain` (path, required), `policy_id` (path, required), `If-Match` (header, required)
+- Request body: application/json: `PolicyDraftBody` (required)
+- Responses: `200` `PolicyView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/publish`
+
+- Operation id: `draft_policy_publish_api_v1_governance_policy_domains__domain__policies__policy_id__publish_post`
+- Summary: Draft Policy Publish
+- Parameters: `domain` (path, required), `policy_id` (path, required)
+- Request body: application/json: `PolicyStageBody` (required)
+- Responses: `201` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/retire`
+
+- Operation id: `draft_policy_retire_api_v1_governance_policy_domains__domain__policies__policy_id__retire_post`
+- Summary: Draft Policy Retire
+- Parameters: `domain` (path, required), `policy_id` (path, required)
+- Request body: application/json: `PolicyStageBody` (required)
+- Responses: `201` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/policies/{policy_id}/versions`
+
+- Operation id: `list_policy_versions_api_v1_governance_policy_domains__domain__policies__policy_id__versions_get`
+- Summary: List Policy Versions
+- Parameters: `domain` (path, required), `policy_id` (path, required)
+- Responses: `200` `VersionList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/violations`
+
+- Operation id: `list_violations_api_v1_governance_policy_domains__domain__violations_get`
+- Summary: List Violations
+- Parameters: `domain` (path, required), `status` (query), `policy_id` (query), `rule_id` (query), `severity` (query), `cursor` (query), `limit` (query)
+- Responses: `200` `ViolationList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}`
+
+- Operation id: `get_violation_api_v1_governance_policy_domains__domain__violations__violation_id__get`
+- Summary: Get Violation
+- Parameters: `domain` (path, required), `violation_id` (path, required)
+- Responses: `200` `ViolationView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/policy/domains/{domain}/violations/{violation_id}/exception-requests`
+
+- Operation id: `request_policy_exception_api_v1_governance_policy_domains__domain__violations__violation_id__exception_requests_post`
+- Summary: Request Policy Exception
+- Parameters: `domain` (path, required), `violation_id` (path, required)
+- Request body: application/json: `ExceptionRequestBody` (required)
+- Responses: `201` `ExceptionRequestView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/policy/status`
+
+- Operation id: `governance_policy_status_api_v1_governance_policy_status_get`
+- Summary: Governance Policy Status
+- Responses: `200` `GovernanceStatusView`
+
+### Tag: governance-trail
+
+#### GET `/api/v1/governance/trail`
+
+- Operation id: `read_governance_trail_api_v1_governance_trail_get`
+- Summary: Read Governance Trail
+- Parameters: `violation_id` (query, required)
+- Responses: `200` `GovernanceTrail`; `422` `HTTPValidationError`
+
 ### Tag: health
 
 #### GET `/healthz`
@@ -1556,6 +1968,52 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `traces_v1_ingest_otlp_traces_post`
 - Summary: Traces
 - Responses: `202` `IngestResult`
+
+### Tag: interactions
+
+#### POST `/api/v1/domains/{domain_id}/interaction-exports`
+
+- Operation id: `create_interaction_export_api_v1_domains__domain_id__interaction_exports_post`
+- Summary: Create Interaction Export
+- Parameters: `domain_id` (path, required)
+- Request body: application/json: `InteractionExportRequest` (required)
+- Responses: `201` `InteractionExportManifest`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/domains/{domain_id}/interaction-exports/{export_id}`
+
+- Operation id: `get_interaction_export_api_v1_domains__domain_id__interaction_exports__export_id__get`
+- Summary: Get Interaction Export
+- Parameters: `domain_id` (path, required), `export_id` (path, required)
+- Responses: `200` `InteractionExportManifest`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle`
+
+- Operation id: `download_interaction_export_api_v1_domains__domain_id__interaction_exports__export_id__bundle_get`
+- Summary: Download Interaction Export
+- Parameters: `domain_id` (path, required), `export_id` (path, required)
+- Responses: `200` no body; `422` `HTTPValidationError`
+
+#### GET `/api/v1/domains/{domain_id}/interactions`
+
+- Operation id: `search_interactions_api_v1_domains__domain_id__interactions_get`
+- Summary: Search Interactions
+- Parameters: `domain_id` (path, required), `agent_id` (query), `principal_id` (query), `tool_id` (query), `data_asset_id` (query), `detected_category` (query), `from` (query), `to` (query), `page_size` (query), `continuation` (query)
+- Responses: `200` `InteractionPage`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/domains/{domain_id}/interactions/{interaction_id}`
+
+- Operation id: `get_interaction_api_v1_domains__domain_id__interactions__interaction_id__get`
+- Summary: Get Interaction
+- Parameters: `domain_id` (path, required), `interaction_id` (path, required)
+- Responses: `200` `InteractionRecord`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads`
+
+- Operation id: `read_interaction_content_api_v1_domains__domain_id__interactions__interaction_id__content_reads_post`
+- Summary: Read Interaction Content
+- Parameters: `domain_id` (path, required), `interaction_id` (path, required)
+- Request body: application/json: `InteractionAccessPurpose` (required)
+- Responses: `200` `RedactedContent`; `422` `HTTPValidationError`
 
 ### Tag: lifecycle
 
@@ -1789,7 +2247,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 
 - Operation id: `get_trace_api_v1_replay_domains__domain_id__traces__trace_id__get`
 - Summary: Get Trace
-- Parameters: `domain_id` (path, required), `trace_id` (path, required), `include_payload` (query)
+- Parameters: `domain_id` (path, required), `trace_id` (path, required), `include_payload` (query), `purpose_code` (query), `case_ref` (query)
 - Responses: `200` `TraceDetail`; `422` `HTTPValidationError`
 
 ### Tag: reports

@@ -19,11 +19,13 @@ from neurosphere_api.ingest.auth import (
     RegisteredCredentialAuthenticator,
     StaticProducerRegistry,
 )
+from neurosphere_api.ingest.encoding import GZIP, parse_content_encoding, read_gzip_limited
 from neurosphere_api.ingest.limits import TokenBucketLimiter, check_declared_length, read_limited
 from neurosphere_api.ingest.publisher import Publisher
 from neurosphere_api.ingest.reasons import ReasonCode
 from neurosphere_api.ingest.service import IngestResult, IngestService
 from neurosphere_api.ingest.settings import IngestSettings
+from neurosphere_api.middleware.correlation import correlation_id_of
 from neurosphere_api.routers import RouterRegistry
 
 ROUTE_PREFIX = "/api/v1/ingest"
@@ -72,15 +74,16 @@ async def _read(
     request: Request, service: IngestService, *, media_types: tuple[str, ...]
 ) -> tuple[ProducerRegistration, bytes]:
     producer = service.authorize(request.headers.get("authorization"))
-    if _media_type(request) not in media_types or request.headers.get(
-        "content-encoding", "identity"
-    ).lower() not in ("", "identity"):
+    encoding = parse_content_encoding(request.headers.get("content-encoding"))
+    if _media_type(request) not in media_types or encoding is None:
         raise InvalidSchemaError(
             "Unsupported media type or content encoding.",
             reason=ReasonCode.UNSUPPORTED_MEDIA_TYPE,
         )
     limit = service.settings.max_body_bytes
     check_declared_length(request.headers.get("content-length"), limit)
+    if encoding == GZIP:
+        return producer, await read_gzip_limited(request.stream(), limit)
     return producer, await read_limited(request.stream(), limit)
 
 
@@ -97,7 +100,13 @@ def build_router() -> APIRouter:
 
     @router.post("/otlp/traces", status_code=202, response_model=IngestResult)
     async def traces(request: Request) -> IngestResult:
-        return await otlp(request, IngestService.ingest_otlp_traces)
+        correlation_id = correlation_id_of(request.scope)
+        return await otlp(
+            request,
+            lambda svc, producer, raw: svc.ingest_otlp_traces(
+                producer, raw, correlation_id=correlation_id
+            ),
+        )
 
     @router.post("/otlp/metrics", status_code=202, response_model=IngestResult)
     async def metrics(request: Request) -> IngestResult:
@@ -111,7 +120,12 @@ def build_router() -> APIRouter:
             service,
             media_types=("application/cloudevents+json", "application/cloudevents-batch+json"),
         )
-        return await service.ingest_events(producer, raw, request.headers["content-type"])
+        return await service.ingest_events(
+            producer,
+            raw,
+            request.headers["content-type"],
+            correlation_id=correlation_id_of(request.scope),
+        )
 
     return router
 

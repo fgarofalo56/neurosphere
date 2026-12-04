@@ -42,12 +42,13 @@ async def _load(
 
 async def test_every_key_loads_with_its_revision() -> None:
     repo = InMemoryAdminConfigRepository(cloud="commercial")
-    for key, body in BODIES.items():
-        await _seed(repo, key, body)
+    for key in BODIES:
+        await _seed(repo, key, BODIES[key])
     await _seed(repo, "write_targets", write_target_body("apim"))
     snapshot = await _load(repo)
     assert snapshot.status == "loaded" and snapshot.reason is None
-    for key in ("copilot", "judge", "search", "scan", "mcp_server"):
+    assert snapshot.get("notifications") is not None  # type: ignore[arg-type]
+    for key in (k for k in BODIES if k != "write_targets"):
         assert snapshot.has(key)  # type: ignore[arg-type]
         assert snapshot.revision(key) == 1  # type: ignore[arg-type]
     assert [e.document_id for e in snapshot.write_targets] == [

@@ -104,3 +104,33 @@ demo-down: ## Stop the demo stack (same as stack-down)
 
 demo-check: ## Demo check: every page's backing API returns data or a documented empty
 	uv run python scripts/sandbox/sbx_demo_check.py
+
+# North-star governance demo (PRP-109 item 1): demo-up plus the `governance` compose profile (the
+# local notification sink), the governance switches and a local interaction key file, then the
+# governance seed through the API. Synthetic only; sandbox/demo/governance/README.md has the ids.
+# The worker roles policy_eval, notifications and actions are already part of NS_WORKER_ROLES=all
+# in docker-compose.yml. NS_INTERACTION_LOCAL_KEY_FILE is the IN-CONTAINER path of the key mount
+# (NORTH_STAR_DIR on the host, read-only). Needs the demo-up exports and OPERATOR_OID (the seed
+# signs in as that operator: `az login`). The seed exits 4 while no public route stores the
+# notifications / interaction_capture settings (see the README): up still completes, the target
+# then fails loudly instead of claiming a ready demo.
+NORTH_STAR_DIR ?= temp/north-star
+NORTH_STAR_ENV = NS_GOVPOLICY_ENABLED=true NS_PLATFORM_CONTROL_ENABLED=true NS_INTERACTION_LOCAL_KEY_FILE=/run/ns-north-star/interaction.key NS_NORTH_STAR_KEY_DIR=$(NORTH_STAR_DIR)
+
+.PHONY: north-star-up north-star-check north-star-down
+
+north-star-up: ## North-star demo: demo-up + local notification sink + governance seed (needs OPERATOR_OID)
+	@test -n "$(OPERATOR_OID)" || { echo "north-star-up: pass OPERATOR_OID=<your Entra object id> (the seed signs in as that operator; az login)" >&2; exit 1; }
+	uv run python -m sandbox.demo.governance.keyfile $(NORTH_STAR_DIR)/interaction.key
+	docker compose --profile governance up -d --wait notification-sink
+	$(NORTH_STAR_ENV) $(MAKE) demo-up
+	NS_ENV=local uv run python -m sandbox.demo.governance.seed seed
+	$(NORTH_STAR_ENV) docker compose --profile app restart api workers
+	$(NORTH_STAR_ENV) docker compose --profile governance --profile app up -d --wait
+
+north-star-check: ## North-star check: the sink answers and every seeded id is present through the API
+	NS_ENV=local uv run python -m sandbox.demo.governance.seed check
+
+north-star-down: ## Stop the north-star demo (app, sink, emulators' app profile) and drop the delivery volume
+	docker compose --profile governance --profile app down --remove-orphans
+	-docker volume rm neurosphere_north-star-deliveries

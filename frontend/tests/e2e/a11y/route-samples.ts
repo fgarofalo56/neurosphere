@@ -8,6 +8,16 @@ import {
 } from "../../mock-api/server.ts";
 import { AUDIT_DOMAIN_FINANCE } from "../../mock-api/features/audit.ts";
 import { ADMIN_PRINCIPAL_ID } from "../../mock-api/features/admin-core.ts";
+import {
+  GOVPOLICY_DOMAIN,
+  POLICY_DRAFT_ID,
+  POLICY_PII_ID,
+  VIOLATION_OPEN_ID,
+} from "../../mock-api/features/governance-policy.ts";
+import { TRAIL_COMPLETE_ID } from "../../mock-api/features/governance-trail.ts";
+import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
+import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
+import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 
 // PRP-24 item 3: one or more concrete URLs for EVERY pattern in src/app/route-manifest.json. The
 // spec fails when a manifest pattern has no sample here (or a sample names a pattern that is not
@@ -28,6 +38,7 @@ export interface RouteSample {
 
 const domain = encodeURIComponent(DOMAIN_OK);
 const q = (extra = ""): string => `domain_id=${domain}${extra}`;
+const gq = (extra = ""): string => `domain_id=${encodeURIComponent(GOVPOLICY_DOMAIN)}${extra}`;
 const REPORT_ID = "rpt-seed-own";
 const ENTITY_ID = "commercial:e2e:catalog:agent:sample-agent";
 const EDGE_ID = "commercial:e2e:edge:sample-agent/uses/sample-model";
@@ -73,6 +84,58 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "gateway detail",
     url: `/gateways/detail?${q(`&gateway_id=gw-${"1".repeat(32)}`)}`,
     ready: "[data-testid='inventory-apis']",
+  },
+  // PRP-106 item 6: governance policy pages on the policy fixture domain (Viewer persona reads).
+  {
+    pattern: "/governance/policies",
+    name: "governance policies",
+    url: `/governance/policies?${gq()}`,
+    ready: "[data-testid='policy-row']",
+  },
+  {
+    pattern: "/governance/policy",
+    name: "governance policy",
+    url: `/governance/policy?${gq(`&policy_id=${POLICY_PII_ID}`)}`,
+    ready: "[data-testid='version-diff']",
+  },
+  {
+    pattern: "/governance/policy/edit",
+    name: "governance policy editor",
+    url: `/governance/policy/edit?${gq(`&policy_id=${POLICY_DRAFT_ID}`)}`,
+    ready: "[data-testid='rule-card']",
+  },
+  {
+    pattern: "/governance/violations",
+    name: "governance violations",
+    url: `/governance/violations?${gq()}`,
+    ready: "[data-testid='violation-row']",
+  },
+  {
+    pattern: "/governance/violation",
+    name: "governance violation",
+    url: `/governance/violation?${gq(`&violation_id=${VIOLATION_OPEN_ID}`)}`,
+    ready: "[data-testid='violation-detail']",
+  },
+  {
+    // PRP-109 item 3: the complete trail; `audit.read` is an auditor-only stand-in in the mock.
+    pattern: "/governance/trail",
+    name: "governance trail",
+    url: `/governance/trail?violation_id=${TRAIL_COMPLETE_ID}`,
+    ready: "[data-testid='trail-steps']",
+    persona: "auditor",
+  },
+  {
+    pattern: "/governance/exceptions",
+    name: "governance exceptions",
+    url: `/governance/exceptions?${gq()}`,
+    ready: "[data-testid='exception-row']",
+  },
+  // PRP-104 item 6: the interaction explorer with one record open (Viewer persona: metadata only).
+  {
+    pattern: "/interactions",
+    name: "interaction explorer",
+    url: `/interactions?${q(`&interaction_id=${INTERACTION_ID}`)}`,
+    ready: "[data-testid='interaction-detail']",
   },
   {
     pattern: "/map",
@@ -175,13 +238,21 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     pattern: "/catalog",
     name: "catalog explorer",
     url: `/catalog?${q()}`,
-    ready: "main h1",
+    // PRP-76: wait for the completeness tile's numbers so axe covers the settled tile.
+    ready: "[data-testid='completeness-all_three-ratio']",
   },
   {
     pattern: "/catalog/entity",
     name: "catalog entity",
     url: `/catalog/entity?${q(`&entity_id=${encodeURIComponent(ENTITY_ID)}`)}`,
     ready: "main h1",
+  },
+  {
+    pattern: "/catalog/entity",
+    name: "agent approval",
+    url: `/catalog/entity?${q(`&entity_id=${encodeURIComponent(APPROVAL_ENTITY)}`)}`,
+    ready: "[data-testid='agent-approval-panel'] table",
+    persona: "Steward",
   },
   {
     pattern: "/catalog/edge",
@@ -212,6 +283,13 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "stale agents",
     url: `/catalog/stale-agents?${q()}`,
     ready: "main h1",
+  },
+  {
+    pattern: "/catalog/undeclared",
+    name: "undeclared agents",
+    url: `/catalog/undeclared?${q()}`,
+    ready: "[data-testid='undeclared-row']",
+    persona: "Steward",
   },
   {
     pattern: "/audit",
@@ -355,6 +433,45 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "admin review policy",
     url: "/admin/review-policy",
     ready: "[data-testid='effective-policy']",
+    persona: "admin",
+  },
+  // PRP-77: the map and the table with the filter bar SET (the filters live in the URL). The
+  // impact view has no URL state, so axe runs on it in map-live/a11y.spec.ts. Appended after the
+  // first sample of each pattern, so `find` by pattern in the theme and visual specs is unchanged.
+  {
+    pattern: "/map",
+    name: "map filtered",
+    url: `/map?domain_id=${encodeURIComponent(DOMAIN_MAP_INCIDENT)}&environment=production&cloud=commercial`,
+    ready: "[data-testid='map-canvas'][data-node-count]:not([data-node-count='0'])",
+  },
+  {
+    pattern: "/map/table",
+    name: "map table filtered",
+    url: `/map/table?domain_id=${encodeURIComponent(DOMAIN_MAP_INCIDENT)}&environment=production&cloud=commercial`,
+    ready: "[role='treegrid']",
+  },
+  // PRP-103 item 5: read-only interaction capture (Admin persona; the mock gates on `admin`).
+  {
+    pattern: "/admin/capture",
+    name: "admin interaction capture",
+    url: "/admin/capture",
+    ready: "[data-testid='capture-policy-row']",
+    persona: "admin",
+  },
+  // PRP-107 item 7: notification channels (Admin persona; the mock gates on `admin`).
+  {
+    pattern: "/admin/notifications",
+    name: "admin notifications",
+    url: "/admin/notifications",
+    ready: "[data-testid='channel-row']",
+    persona: "admin",
+  },
+  // PRP-79 item 4: read-only quarantine records (Admin persona; the mock gates on `admin`).
+  {
+    pattern: "/admin/quarantine",
+    name: "admin quarantine",
+    url: "/admin/quarantine",
+    ready: "[data-testid='quarantine-row']",
     persona: "admin",
   },
 ];

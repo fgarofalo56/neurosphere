@@ -16,7 +16,7 @@ depends_on: [PRP-37-contracts-revision-admin-cost-and-permissions]
 wave: W15
 branch: prp-46-cost-center
 allow_parallel: true
-issues: [239, 190, 148, 179, 167, 168, 169]
+issues: [239, 190, 167, 168, 169]
 ---
 
 # PRP-46: Cost-center attribution and ingest follow-ups
@@ -261,3 +261,4 @@ Unpriced `CostRecord` posting (D2 reversal); dashboards or finops grouping by co
 - Reviewer follow-ups (open): confirm stale-intent guard semantics (`check_grant_not_superseded` compares intent apply time with `provenance.recorded_at`); `cost_center_mismatches` should be an OTel counter, not a plain count; test fixture files touched outside the Ownership list (above); add a mixed-attribution poller test (exact, subscription-only and unattributed rows in one poll).
 - Issue state: #239 closed by this PR; #190, #178, #167, #168, #169 closed as resolved; #148 and #179 stay open for the OPEN live items.
 - Product check: cost center is filterable in `LedgerFilters` and the gateway detail API shows `poll_attribution`; no dashboard or finops route groups by it yet, so operators cannot see spend by cost center in the UI (gap, follow-up).
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #148, #179.

@@ -1,0 +1,164 @@
+{
+  "_comment": "PRP-82 item 3: one entry per route in src/app/route-manifest.json. rows = data-testid of a data row; sources = source keys (PRP-139) the page reads; via = reach a detail route through its list; allowed = an empty or not-configured page is acceptable, with a reason and an owning PRP; answers = API 4xx/5xx the page may cause. A source reported connected never excuses an empty page.",
+  "routes": {
+    "/": {
+      "rows": "cost-row",
+      "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"],
+      "allowed": { "reason": "overview tiles may be empty until the first successful read of each source", "owner": "PRP-139" }
+    },
+    "/actions": {
+      "rows": "action-row",
+      "allowed": { "no_rows_reason": "action-row is absent while the list is empty and this page renders no empty marker", "reason": "no action has been proposed in a fresh tenant", "owner": "PRP-17" }
+    },
+    "/actions/detail": {
+      "via": { "list": "/actions", "link": "a[href^='/actions/detail']" },
+      "allowed": { "reason": "no action row to open while the action list is empty", "owner": "PRP-17" }
+    },
+    "/actions/propose": {
+      "via": { "list": "/actions", "link": "a[href^='/actions/propose']" },
+      "allowed": { "reason": "form page reached from the action list; no data of its own", "owner": "PRP-17" }
+    },
+    "/admin/audit": { "rows": "audit-row", "allowed": { "no_rows_reason": "audit-row is absent while the list is empty and this page renders no empty marker", "reason": "no audit event matches the default window", "owner": "PRP-53" } },
+    "/admin/capture": { "rows": "policy-row", "allowed": { "no_rows_reason": "policy-row is absent while the list is empty and this page renders no empty marker", "reason": "content capture is opt-in; no capture policy until an administrator adds one", "owner": "PRP-104", "not_configured": true } },
+    "/admin/catalog-import": { "allowed": { "reason": "import form; nothing to list until an import runs", "owner": "PRP-53" } },
+    "/admin/domains": { "rows": "domain-row", "allowed": { "no_rows_reason": "domain-row is absent while the list is empty and this page renders no empty marker", "reason": "domain registry is empty until an administrator registers a domain", "owner": "PRP-53" } },
+    "/admin/execution-control": { "allowed": { "reason": "switch panel with no list", "owner": "PRP-17" } },
+    "/admin/features": { "rows": "setting-row", "allowed": { "no_rows_reason": "setting-row is absent while the list is empty and this page renders no empty marker", "reason": "no stored setting override in a fresh deployment", "owner": "PRP-53" } },
+    "/admin/gateways": { "allowed": { "reason": "registration form with no source behind it", "owner": "PRP-139" } },
+    "/admin/identity": { "rows": "principal-row", "allowed": { "no_rows_reason": "principal-row is absent while the list is empty and this page renders no empty marker", "reason": "no principal registered yet", "owner": "PRP-53" } },
+    "/admin/identity/principal": {
+      "via": { "list": "/admin/identity", "link": "a[href^='/admin/identity/principal']" },
+      "allowed": { "reason": "no principal row to open while the list is empty", "owner": "PRP-53" }
+    },
+    "/admin/notifications": { "rows": "channel-row", "allowed": { "no_rows_reason": "channel-row is absent while the list is empty and this page renders no empty marker", "reason": "no notification channel configured", "owner": "PRP-107" } },
+    "/admin/pricing": { "rows": "price-sheet-row", "allowed": { "no_rows_reason": "price-sheet-row is absent while the list is empty and this page renders no empty marker", "reason": "no price sheet loaded until the billing source delivers one", "owner": "PRP-53" } },
+    "/admin/quarantine": { "rows": "quarantine-row", "allowed": { "no_rows_reason": "quarantine-row is absent while the list is empty and this page renders an empty marker instead", "reason": "nothing is quarantined until an event is rejected, and the store may be unconfigured", "owner": "PRP-79", "not_configured": true } },
+    "/admin/review-policy": { "allowed": { "reason": "single policy form", "owner": "PRP-53" } },
+    "/admin/sources/connectors": { "rows": "connector-row", "allowed": { "no_rows_reason": "connector-row is absent while the list is empty and this page renders no empty marker", "reason": "no connector configured until an administrator connects a source", "owner": "PRP-139" } },
+    "/admin/sources/producers": {
+      "rows": "producer-row",
+      "allowed": { "no_rows_reason": "producer-row is absent while the list is empty and this page renders no empty marker", "reason": "no ingest producer registered yet", "owner": "PRP-58" },
+      "answers": [
+        { "status": 503, "path_prefix": "/api/v1/admin/sources/", "reason": "producer registry answers 503 while the producer store is not wired", "owner": "PRP-58" }
+      ]
+    },
+    "/admin/system": { "allowed": { "reason": "status panel with no list", "owner": "PRP-53" } },
+    "/audit": { "rows": "audit-row", "allowed": { "no_rows_reason": "audit-row is absent while the list is empty and this page renders no empty marker", "reason": "no audit event matches the default window", "owner": "PRP-53" } },
+    "/catalog": {
+      "rows": "entity-row",
+      "sources": ["foundry", "apim_gateway"],
+      "allowed": { "reason": "catalog stays empty until a source delivers entities", "owner": "PRP-139" }
+    },
+    "/catalog/access": { "allowed": { "reason": "own access summary; may be empty for a new principal", "owner": "PRP-6" } },
+    "/catalog/edge": {
+      "via": { "list": "/catalog", "link": "a[href^='/catalog/entity']", "then": "a[href^='/catalog/edge']" },
+      "allowed": { "reason": "no entity with a relationship to open yet", "owner": "PRP-139" }
+    },
+    "/catalog/entity": {
+      "via": { "list": "/catalog", "link": "a[href^='/catalog/entity']" },
+      "allowed": { "reason": "no catalog entity to open while the catalog is empty", "owner": "PRP-139" }
+    },
+    "/catalog/publication": { "allowed": { "reason": "no publication pending in a fresh tenant", "owner": "PRP-139" } },
+    "/catalog/recertifications": { "rows": "recert-row", "allowed": { "no_rows_reason": "recert-row is absent while the list is empty and this page renders no empty marker", "reason": "nothing due for recertification yet", "owner": "PRP-139" } },
+    "/catalog/review-queue": { "allowed": { "reason": "curation queue is empty until entities need review", "owner": "PRP-139" } },
+    "/catalog/stale-agents": { "sources": ["foundry"], "allowed": { "reason": "no stale agent before a first Foundry read", "owner": "PRP-139" } },
+    "/catalog/undeclared": { "rows": "undeclared-row", "allowed": { "no_rows_reason": "undeclared-row is absent while the list is empty and this page renders no empty marker", "reason": "no undeclared agent observed yet", "owner": "PRP-139" } },
+    "/compliance": { "allowed": { "reason": "evidence summary; empty until evidence is collected", "owner": "PRP-139" } },
+    "/compliance/control": { "allowed": { "reason": "control page needs an id; the bare route shows its id-required state", "owner": "PRP-139" } },
+    "/dashboards/cost": { "sources": ["apim_gateway", "billing"], "allowed": { "reason": "no cost series before the first billing read", "owner": "PRP-139" } },
+    "/dashboards/coverage": { "sources": ["apim_gateway", "billing"], "allowed": { "reason": "no coverage series before the first read", "owner": "PRP-139" } },
+    "/dashboards/latency": { "sources": ["apim_gateway", "billing"], "allowed": { "reason": "no latency series before the first gateway read", "owner": "PRP-139" } },
+    "/deploy": { "allowed": { "reason": "scan form; no API call until a scan is submitted", "owner": "PRP-8" } },
+    "/deploy/capabilities": { "allowed": { "reason": "capability matrix with no list rows", "owner": "PRP-8" } },
+    "/evaluations": {
+      "rows": "evaluation-row",
+      "empty": "evaluations-empty",
+      "sources": ["foundry"],
+      "allowed": { "reason": "no evaluation before a first Foundry read", "owner": "PRP-139" }
+    },
+    "/federation": { "allowed": { "reason": "federation summary; empty with a single customer", "owner": "PRP-139" } },
+    "/finops/forecast": {
+      "sources": ["billing"],
+      "allowed": { "reason": "forecast needs billing history", "owner": "PRP-139" },
+      "answers": [
+        { "status": 409, "path_prefix": "/api/v1/finops/domains/", "reason": "a forecast the API cannot price is a stated state (forecast-unavailable), not an error", "owner": "PRP-139" }
+      ]
+    },
+    "/gateways": { "sources": ["apim_gateway"], "allowed": { "reason": "no gateway before the API Management source is connected", "owner": "PRP-139" } },
+    "/gateways/detail": {
+      "via": { "list": "/gateways", "link": "a[href^='/gateways/detail']" },
+      "allowed": { "reason": "no gateway row to open while the list is empty", "owner": "PRP-139" },
+      "answers": [
+        { "status": 404, "path_prefix": "/api/v1/gateways/domains/", "reason": "a gateway removed since the list was read answers 404 and the page says so", "owner": "PRP-139" }
+      ]
+    },
+    "/governance/exceptions": { "rows": "exception-row", "allowed": { "no_rows_reason": "exception-row is absent while the list is empty and this page renders no empty marker", "reason": "no policy exception granted yet", "owner": "PRP-106" } },
+    "/governance/policies": { "rows": "policy-row", "allowed": { "no_rows_reason": "policy-row is absent while the list is empty and this page renders no empty marker", "reason": "no published policy yet", "owner": "PRP-106" } },
+    "/governance/policy": { "allowed": { "reason": "policy detail needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
+    "/governance/policy/edit": { "allowed": { "reason": "policy editor needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
+    "/governance/trail": { "allowed": { "reason": "the governance trail needs a violation_id; the bare route shows its empty state and makes no API call", "owner": "PRP-109" } },
+    "/governance/violation": { "allowed": { "reason": "violation detail needs an id; the bare route shows its id-required state", "owner": "PRP-106" } },
+    "/governance/violations": { "rows": "violation-row", "allowed": { "no_rows_reason": "violation-row is absent while the list is empty and this page renders no empty marker", "reason": "no violation recorded yet", "owner": "PRP-106" } },
+    "/interactions": {
+      "rows": "interaction-row",
+      "allowed": { "no_rows_reason": "interaction-row is absent while the list is empty and this page renders no empty marker", "reason": "content capture and the interaction explorer are opt-in", "owner": "PRP-104", "not_configured": true },
+      "answers": [
+        { "status": 503, "path_prefix": "/api/v1/domains/", "reason": "the explorer answers 503 until capture is enabled", "owner": "PRP-104" }
+      ]
+    },
+    "/map": {
+      "rows": "map-canvas",
+      "sources": ["foundry", "apim_gateway"],
+      "allowed": { "reason": "empty graph before the first Foundry or gateway read", "owner": "PRP-139" }
+    },
+    "/map/table": {
+      "rows": "node-row",
+      "sources": ["foundry", "apim_gateway"],
+      "allowed": { "reason": "empty table before the first Foundry or gateway read", "owner": "PRP-139" }
+    },
+    "/mcp-admin": { "rows": "server-row", "allowed": { "no_rows_reason": "server-row is absent while the list is empty and this page renders no empty marker", "reason": "no MCP server registered", "owner": "PRP-22" } },
+    "/mcp-admin/server": {
+      "via": { "list": "/mcp-admin", "link": "a[href^='/mcp-admin/server']" },
+      "allowed": { "reason": "no MCP server row to open while the list is empty", "owner": "PRP-22" }
+    },
+    "/quality": { "sources": ["foundry", "apim_gateway"], "allowed": { "reason": "no quality trend before the first read", "owner": "PRP-139" } },
+    "/recommendations": {
+      "rows": "recommendation-row",
+      "sources": ["foundry", "apim_gateway", "billing"],
+      "allowed": { "reason": "no recommendation before the engine has data", "owner": "PRP-139" }
+    },
+    "/recommendations/detail": {
+      "via": { "list": "/recommendations", "link": "a[href^='/recommendations/detail']" },
+      "allowed": { "reason": "no recommendation row to open while the list is empty", "owner": "PRP-139" }
+    },
+    "/recommendations/find": {
+      "allowed": { "reason": "task form; candidates appear only after a task is submitted", "owner": "PRP-75" },
+      "answers": [
+        { "status": 404, "path_prefix": "/api/v1/catalog/completeness", "reason": "no completeness record for a domain without agents; the page renders without it", "owner": "PRP-75" }
+      ]
+    },
+    "/reconciliation": { "sources": ["billing", "apim_gateway"], "allowed": { "reason": "nothing to reconcile before both sources have data", "owner": "PRP-139" } },
+    "/replay/traces": { "sources": ["apim_gateway"], "allowed": { "reason": "no trace before the gateway source delivers one", "owner": "PRP-139" } },
+    "/reports": { "rows": "report-row", "allowed": { "no_rows_reason": "report-row is absent while the list is empty and this page renders no empty marker", "reason": "no saved report in a fresh tenant", "owner": "PRP-19" } },
+    "/reports/view": {
+      "via": { "list": "/reports", "link": "a[href^='/reports/view']" },
+      "allowed": { "reason": "no report row to open while the list is empty", "owner": "PRP-19" }
+    },
+    "/review": { "rows": "review-row", "allowed": { "no_rows_reason": "review-row is absent while the list is empty and this page renders no empty marker", "reason": "no item awaits review in a fresh tenant", "owner": "PRP-16" } },
+    "/review/item": {
+      "via": { "list": "/review", "link": "a[href^='/review/item']" },
+      "allowed": { "reason": "no review row to open while the queue is empty", "owner": "PRP-16" }
+    },
+    "/sandbox": {
+      "allowed": { "reason": "the isolated sandbox is off in a hosted environment", "owner": "PRP-29", "not_configured": true },
+      "answers": [
+        { "status": 503, "path_prefix": "/api/v1/sandbox/status", "reason": "sandbox mode reads the isolated sandbox store, which a hosted environment does not have", "owner": "PRP-29" }
+      ]
+    },
+    "/workspaces/admin": { "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"], "allowed": { "reason": "workspace tiles are empty until sources deliver", "owner": "PRP-139" } },
+    "/workspaces/analyst": { "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"], "allowed": { "reason": "workspace tiles are empty until sources deliver", "owner": "PRP-139" } },
+    "/workspaces/auditor": { "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"], "allowed": { "reason": "workspace tiles are empty until sources deliver", "owner": "PRP-139" } },
+    "/workspaces/steward": { "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"], "allowed": { "reason": "workspace tiles are empty until sources deliver", "owner": "PRP-139" } },
+    "/workspaces/viewer": { "sources": ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"], "allowed": { "reason": "workspace tiles are empty until sources deliver", "owner": "PRP-139" } }
+  }
+}

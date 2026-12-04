@@ -4,6 +4,8 @@ import {
   Field,
   Input,
   Option,
+  Tab,
+  TabList,
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
@@ -29,7 +31,10 @@ import {
   useRecertify,
   useReloadEntity,
 } from "./explorerHooks";
+import { AgentApprovalPanel } from "./approval/AgentApprovalPanel";
 import { EntityFormPanel } from "./EntityForm";
+import { HistoryTab } from "./history/HistoryTab";
+import { HISTORY_STRINGS } from "./history/strings";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
 import { isFormType } from "./entityFormModel";
 import { REASON_CODES, type ReasonCode } from "./reasonCodes";
@@ -494,6 +499,7 @@ function Detail({ entity }: { readonly entity: CatalogEntityView }): ReactElemen
 function EntityBody({ entityId }: { readonly entityId: string }): ReactElement {
   const styles = useStyles();
   const entity = useEntity({ entityId });
+  const [tab, setTab] = useState<"details" | "history">("details");
   if (entity.isError) {
     if (entity.error.status === 404)
       return <EmptyState title={S.notFound} testId="entity-not-found" />;
@@ -510,9 +516,28 @@ function EntityBody({ entityId }: { readonly entityId: string }): ReactElement {
   }
   return (
     <div className={styles.stack}>
-      <Detail entity={entity.data} />
-      <Actions entity={entity.data} />
-      <LineageSection entity={entity.data} />
+      <TabList
+        selectedValue={tab}
+        onTabSelect={(_e, d) => setTab(d.value === "history" ? "history" : "details")}
+        aria-label={HISTORY_STRINGS.tabsLabel}
+      >
+        <Tab value="details">{HISTORY_STRINGS.tabDetails}</Tab>
+        <Tab value="history" data-testid="entity-tab-history">
+          {HISTORY_STRINGS.tabHistory}
+        </Tab>
+      </TabList>
+      {tab === "history" ? (
+        <HistoryTab entity={entity.data} />
+      ) : (
+        <>
+          <Detail entity={entity.data} />
+          <Actions entity={entity.data} />
+          {entity.data.entity_type === "agent_version" ? (
+            <AgentApprovalPanel entity={entity.data} />
+          ) : null}
+          <LineageSection entity={entity.data} />
+        </>
+      )}
     </div>
   );
 }

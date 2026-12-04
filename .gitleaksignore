@@ -37,3 +37,17 @@ aa7296602d18359fd446938e0f4b80e48793b361:connectors/reference/otel-generic/colle
 # PRP-139 item 1: built-in API Management Service Reader role definition id (public Azure constant), not a credential. The names were changed afterwards so the rule no longer fires on the tree.
 bc59a6a004303007cfc6061e6a5d534dd485b2ed:infra/demo/modules/connector-rbac.bicep:generic-api-key:41
 bc59a6a004303007cfc6061e6a5d534dd485b2ed:tests/unit/hosted_real_tenant/test_mode_params.py:generic-api-key:27
+# PRP-105 item 6: synthetic action idempotency keys (govpolicy-publish-0001, -again1, -retire-00001) in a publish-draft API test, not a credential. The tree now builds them at runtime.
+c2abc5be606063c3ed3969cdc9b9f8e653c5d39d:services/api/tests/governance_policy_api/test_publish_draft.py:generic-api-key:29
+c2abc5be606063c3ed3969cdc9b9f8e653c5d39d:services/api/tests/governance_policy_api/test_publish_draft.py:generic-api-key:140
+c2abc5be606063c3ed3969cdc9b9f8e653c5d39d:services/api/tests/governance_policy_api/test_publish_draft.py:generic-api-key:144
+# PRP-107 item 7a: synthetic HMAC test material (synthetic-signing-material-0001) returned by a fake secret reader in the notifications admin API tests, not a credential. The tree now builds it at runtime.
+63c799fecfd72092f7b117a0c3a41b11151a8c6a:services/api/tests/notifications_api/admin_harness.py:generic-api-key:79
+# PRP-106 item 1: synthetic idempotency keys (idem-key-0123456789) in the governance policy data and mock tests, not a credential. The tree now builds them at runtime.
+c762d354a7995d55ed779b706c26ec0e597650d8:frontend/src/features/governance/policy/data.test.tsx:generic-api-key:310
+c762d354a7995d55ed779b706c26ec0e597650d8:frontend/tests/mock-api/features/governance-policy.test.ts:generic-api-key:91
+# PRP-109 item 5: built-in Key Vault Crypto User and Storage Blob Data Contributor role definition ids (public Azure constants), not credentials.
+6e3eaf1ea8d8598c4d271c52d580421a72bdacd0:infra/demo/main.bicep:generic-api-key:602
+04f45dcfa80d222d55cc869657c5d89ed91aaf01:infra/demo/modules/governance-rbac.bicep:generic-api-key:33
+# PRP-109 squash merge (PR 467): the same built-in Key Vault Crypto User role definition id, new commit.
+b254eeb94830e73600238a744efc954b900f2116:infra/demo/modules/governance-rbac.bicep:generic-api-key:33

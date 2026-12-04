@@ -125,6 +125,20 @@ param searchProvider string = 'fixture'
 @description('Existing Azure AI Search service name (NS_SEARCH_SERVICE); name only. Used when searchProvider is azure; the region is the deployment location.')
 param searchService string = ''
 
+@description('PRP-82: hosted profile. baseline (default) renders exactly what the other parameters ask for, so an existing deployment does not change. everything-on composes those parameters into one switch: the producer store, the recommendations worker on the archive source, the connector roles and foundry_discovery, Azure AI Search when searchService is set (empty falls back to the fixture provider), the MCP resource URL and audiences for the deployed API site host (the web host does not proxy /mcp, so MCP clients must use the API site host), the deployment scan, lifecycle dry-run, and the copilot mode from copilotMode. Write targets and deploy apply stay off. Guards: everything-on fails at what-if or deploy (Bicep cannot evaluate parameter values at build) when copilotEndpoint is empty, when copilotMode is disabled, when dataMode is not real-tenant, or when customerId is synthco.')
+@allowed([
+  'baseline'
+  'everything-on'
+])
+param hostedProfile string = 'baseline'
+
+@description('PRP-109: governance profile. off (default) renders exactly what the other parameters ask for, so an existing deployment does not change. north-star adds the governance core resources: a Key Vault key with a stable name for interaction content key wrap, the blob container ns-interaction-content, Key Vault Crypto User on that key and Storage Blob Data Contributor on that container for the API and workers identities, the worker roles policy_eval, notifications and actions, and the settings values the governance stores read. Capture stays off: the interaction_capture setting is stored later by an operator and the capture policy is enabled only by an approved capture_policy_change. Same name and meaning as governanceProfile in infra/appservice/main.bicep. Guards (surfaced at what-if or deploy): north-star needs deployKeyVault true and the deployment own customerId, never the synthetic synthco.')
+@allowed([
+  'off'
+  'north-star'
+])
+param governanceProfile string = 'off'
+
 @description('Monthly budget amount for the resource group, in the billing currency.')
 @minValue(1)
 param budgetAmount int = 200
@@ -269,6 +283,75 @@ var commonSettings = union(
   keyVaultPlainSettings
 )
 
+// PRP-82: the everything-on hosted profile. It composes the existing parameters (dataMode,
+// customerId, connectorRoles, recommendationsEnabled, searchProvider, searchService, copilotMode,
+// writeTargetsFromStore) and defines no second copy of them. Bicep cannot evaluate parameter
+// values at 'az bicep build', so the guards are fail() calls that surface at what-if/deploy.
+var everythingOn = hostedProfile == 'everything-on'
+var profileChecks = !everythingOn
+  ? 'baseline'
+  : empty(copilotEndpoint)
+      ? fail('hostedProfile everything-on needs a non-empty copilotEndpoint: the copilot is never silently disabled.')
+      : copilotMode == 'disabled'
+          ? fail('hostedProfile everything-on needs copilotMode approved_endpoint or foundry_agent, not disabled.')
+          : dataMode != 'real-tenant'
+              ? fail('hostedProfile everything-on exists only on dataMode real-tenant (PRP-139); demo data is never hosted.')
+              : customerId == 'synthco'
+                  ? fail('hostedProfile everything-on needs the deployment own customerId, never the synthetic synthco.')
+                  : 'everything-on'
+var profileConnectorRoles = everythingOn
+  ? ['foundry_discovery', 'gateway_poll', 'billing_export', 'azure_monitor_ai']
+  : []
+var apiMcpUrl = '${apiUpstream}/mcp'
+// NS_SCAN_ENABLED reads profileChecks so the guards are evaluated whenever the profile is on.
+var profileApiSettings = everythingOn
+  ? {
+      NS_SCAN_ENABLED: profileChecks == 'everything-on' ? 'true' : 'false'
+      NS_LIFECYCLE_MODE: 'dry_run'
+      NS_MCP_RESOURCE_SERVER_URL: apiMcpUrl
+      // NS_MCP_AUDIENCES is deliberately unset: the server defaults it to the resource URL, and a
+      // JSON-list value starting with '[' is re-evaluated as an ARM expression inside the nested
+      // app service module (InvalidTemplate at deploy, 2026-12-02).
+    }
+  : {}
+var profileWorkerSettings = everythingOn ? { NS_LIFECYCLE_MODE: 'dry_run' } : {}
+// Azure AI Search when a service is named, else the fixture provider (visible in NS_SEARCH_PROVIDER).
+var profileSearchSettings = everythingOn
+  ? { NS_SEARCH_PROVIDER: empty(searchService) ? 'fixture' : 'azure' }
+  : {}
+
+// PRP-109: the north-star governance profile. Names are stable on purpose: Key Vault purge
+// protection blocks re-creating a deleted key name, so the key name never derives from a parameter.
+// Bicep cannot evaluate parameter values at 'az bicep build', so the guards are fail() calls that
+// surface at what-if/deploy; NS_GOVPOLICY_ENABLED reads governanceChecks so they always evaluate.
+var northStar = governanceProfile == 'north-star'
+var interactionContentContainer = 'ns-interaction-content'
+var interactionKeyName = 'ns-interaction-kek'
+var governanceChecks = !northStar
+  ? 'off'
+  : !deployKeyVault
+      ? fail('governanceProfile north-star needs deployKeyVault true: the interaction content key lives in the Key Vault.')
+      : customerId == 'synthco'
+          ? fail('governanceProfile north-star needs the deployment own customerId, never the synthetic synthco.')
+          : 'north-star'
+var governanceRoles = northStar ? ['policy_eval', 'notifications', 'actions'] : []
+var governanceApiSettings = northStar
+  ? {
+      NS_GOVPOLICY_ENABLED: governanceChecks == 'north-star' ? 'true' : 'false'
+      NS_GOVPOLICY_BACKEND: 'cosmos'
+      NS_PLATFORM_CONTROL_ENABLED: 'true'
+    }
+  : {}
+var governanceWorkerSettings = northStar
+  ? {
+      NS_GOVPOLICY_ENABLED: governanceChecks == 'north-star' ? 'true' : 'false'
+      NS_GOVPOLICY_BACKEND: 'cosmos'
+      NS_PLATFORM_CONTROL_ENABLED: 'true'
+      NS_INTERACTION_CONTENT_CONTAINER: interactionContentContainer
+      NS_INTERACTION_CONTENT_STORAGE_ACCOUNT: storageName
+    }
+  : {}
+
 // PRP-58: the hosted data path. IaC only starts roles and points them at the API; what each
 // connector polls lives in stored connector configuration (PRP-42), never in app settings.
 // PRP-139: real-tenant always runs the four connector roles; demo runs what connectorRoles names.
@@ -276,12 +359,16 @@ var commonSettings = union(
 var effectiveConnectorRoles = dataMode == 'real-tenant'
   ? union(connectorRoles, ['foundry_discovery', 'gateway_poll', 'billing_export', 'azure_monitor_ai'])
   : connectorRoles
-var workerRoles = concat(
-  ['ingestion', 'projections', 'aggregates', 'actions', 'hitl_timers', 'lifecycle', 'evaluation'],
-  recommendationsEnabled ? ['recommendations'] : [],
-  effectiveConnectorRoles
+var workerRoles = union(
+  concat(
+    ['ingestion', 'projections', 'aggregates', 'actions', 'hitl_timers', 'lifecycle', 'evaluation'],
+    (recommendationsEnabled || everythingOn) ? ['recommendations'] : [],
+    effectiveConnectorRoles
+  ),
+  profileConnectorRoles,
+  governanceRoles
 )
-var recommendationsSettings = recommendationsEnabled ? { NS_WORKER_REC_SOURCE: 'archive' } : {}
+var recommendationsSettings = (recommendationsEnabled || everythingOn) ? { NS_WORKER_REC_SOURCE: 'archive' } : {}
 var connectorSettings = empty(effectiveConnectorRoles) ? {} : { NS_API_BASE_URL: apiUpstream }
 
 var writeTargetSettings = writeTargetsFromStore ? { NS_WRITE_TARGETS_FROM_STORE: 'true' } : {}
@@ -308,7 +395,10 @@ var roleMappingSettings = empty(entraRoleMappings)
 
 var apiSettingsWithWriteTargets = union(
   union(apiSettings, writeTargetSettings),
-  roleMappingSettings
+  roleMappingSettings,
+  profileApiSettings,
+  profileSearchSettings,
+  governanceApiSettings
 )
 
 
@@ -348,7 +438,9 @@ var workersBaseSettings = union(
   recommendationsSettings,
   connectorSettings,
   evaluationPilotSettings,
-  writeTargetSettings
+  writeTargetSettings,
+  profileWorkerSettings,
+  governanceWorkerSettings
 )
 
 var frontendSettings = {
@@ -364,11 +456,9 @@ var frontendSettings = {
 // hosts, read from the module outputs so the template stays cloud-agnostic. Cosmos answers an
 // unauthenticated GET with 401 (< 500, reachable); Event Hubs on AMQPS. Only the second site pass
 // carries them (it replaces the bootstrap pass's settings), so the bootstrap ordering is unchanged.
-var apiProbeSettings = {
-  NS_PROBE_COSMOS_URL: cosmos.outputs.documentEndpoint
-  NS_PROBE_EVENTHUBS_HOSTPORT: '${replace(replace(replace(eventHubs.outputs.serviceBusEndpoint, 'https://', ''), ':443', ''), '/', '')}:5671'
-  NS_PROBE_BLOB_HOSTPORT: '${storageName}.blob.${environment().suffixes.storage}:443'
-}
+var probeCosmosUrl = cosmos.outputs.documentEndpoint
+var probeEventHubsHostPort = '${replace(replace(replace(eventHubs.outputs.serviceBusEndpoint, 'https://', ''), ':443', ''), '/', '')}:5671'
+var probeBlobHostPort = '${storageName}.blob.${environment().suffixes.storage}:443'
 
 module appServiceBootstrap '../appservice/main.bicep' = {
   name: '${prefix}-appservice-bootstrap'
@@ -390,6 +480,9 @@ module appServiceBootstrap '../appservice/main.bicep' = {
     searchService: searchService
     searchRegion: location
     dataMode: dataMode
+    hostedProfile: hostedProfile
+    governanceProfile: governanceProfile
+    mcpResourceServerUrl: everythingOn ? apiMcpUrl : ''
     workersAppSettings: workersBaseSettings
     frontendAppSettings: frontendSettings
     virtualNetworkSubnetId: integrationSubnetId
@@ -416,11 +509,17 @@ module appService '../appservice/main.bicep' = {
     capacity: 1
     commonAppSettings: commonSettings
     keyVaultSecretUris: keyVaultReferences
-    apiAppSettings: union(apiSettingsWithWriteTargets, apiProbeSettings)
+    apiAppSettings: apiSettingsWithWriteTargets
+    probeCosmosUrl: probeCosmosUrl
+    probeEventHubsHostPort: probeEventHubsHostPort
+    probeBlobHostPort: probeBlobHostPort
     searchProvider: searchProvider
     searchService: searchService
     searchRegion: location
     dataMode: dataMode
+    hostedProfile: hostedProfile
+    governanceProfile: governanceProfile
+    mcpResourceServerUrl: everythingOn ? apiMcpUrl : ''
     workersAppSettings: union(workersBaseSettings, {
       NS_WORKER_OBJECT_ID: appServiceBootstrap.outputs.workersPrincipalId
     })
@@ -492,6 +591,66 @@ module keyVaultRbac 'modules/keyvault-rbac.bicep' = if (deployKeyVault) {
       appServiceBootstrap.outputs.apiPrincipalId
       appServiceBootstrap.outputs.workersPrincipalId
     ]
+  }
+}
+
+// PRP-109: north-star governance resources, all conditional on governanceProfile. The key and the
+// container are created here; their role assignments live in modules/governance-rbac.bicep, which
+// names them from the principal ids, so this file holds no role assignment resource.
+
+resource governanceVault 'Microsoft.KeyVault/vaults@2023-07-01' existing = if (northStar && deployKeyVault) {
+  name: keyVaultNameValue
+}
+
+// RSA key for RSA-OAEP-256 wrap of the per-interaction data keys; ARM returns the existing key
+// unchanged when the name exists, so a re-deploy never rotates it.
+resource interactionKey 'Microsoft.KeyVault/vaults/keys@2023-07-01' = if (northStar && deployKeyVault) {
+  parent: governanceVault
+  name: interactionKeyName
+  tags: tags
+  dependsOn: [
+    keyVault
+  ]
+  properties: {
+    kty: 'RSA'
+    keySize: 3072
+    keyOps: [
+      'wrapKey'
+      'unwrapKey'
+    ]
+  }
+}
+
+resource governanceStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = if (northStar) {
+  name: storageName
+}
+
+resource governanceBlobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' existing = if (northStar) {
+  parent: governanceStorage
+  name: 'default'
+}
+
+resource interactionContent 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (northStar) {
+  parent: governanceBlobService
+  name: interactionContentContainer
+  dependsOn: [
+    storage
+  ]
+}
+
+module governanceRbac 'modules/governance-rbac.bicep' = if (northStar) {
+  name: '${prefix}-governance-rbac'
+  dependsOn: [
+    interactionContent
+    interactionKey
+  ]
+  params: {
+    apiPrincipalId: appServiceBootstrap.outputs.apiPrincipalId
+    workersPrincipalId: appServiceBootstrap.outputs.workersPrincipalId
+    vaultName: deployKeyVault ? keyVaultNameValue : ''
+    keyName: deployKeyVault ? interactionKeyName : ''
+    storageAccountName: storageName
+    containerName: interactionContentContainer
   }
 }
 
@@ -746,6 +905,12 @@ output archiveContainerName string = messaging.outputs.archiveContainerName
 
 @description('Key Vault name; empty when no vault is deployed.')
 output keyVaultName string = deployKeyVault ? keyVaultNameValue : ''
+
+@description('PRP-109: name of the interaction content key (not its value); empty unless governanceProfile is north-star.')
+output interactionKekName string = (northStar && deployKeyVault) ? interactionKeyName : ''
+
+@description('PRP-109: interaction content blob container name; empty unless governanceProfile is north-star.')
+output interactionContentContainerName string = northStar ? interactionContentContainer : ''
 
 @description('Name (not value) of the pseudonym key secret the deploy script creates once.')
 output pseudonymSecretName string = pseudonymSecret

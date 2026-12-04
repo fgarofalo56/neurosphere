@@ -279,6 +279,8 @@ def _smoke_transport(readyz_status: int = 404) -> httpx.MockTransport:
             return httpx.Response(401)
         if path == "/readyz":
             return httpx.Response(readyz_status)
+        if path == "/api/v1/ingest/otlp/traces" and request.method == "POST":
+            return httpx.Response(401)  # PRP-67: the ingest edge refuses an unauthenticated POST
         return httpx.Response(404)
 
     return httpx.MockTransport(handler)

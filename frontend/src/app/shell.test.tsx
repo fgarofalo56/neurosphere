@@ -80,7 +80,16 @@ describe("app shell", () => {
     ]);
     expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay"]);
     expect(names("Quality")).toEqual(["Quality", "Recommendations", "Find an agent"]);
-    expect(names("Governance")).toEqual(["Review", "Actions", "Gateways", "Publication"]);
+    expect(names("Governance")).toEqual([
+      "Review",
+      "Actions",
+      "Gateways",
+      "Publication",
+      "Interactions",
+      "Policies",
+      "Violations",
+      "Policy exceptions",
+    ]);
     expect(names("Reports")).toEqual(["Reports"]);
   });
 

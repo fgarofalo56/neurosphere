@@ -30,6 +30,7 @@ from authz.authz_helpers import (  # pyright: ignore[reportMissingImports]
 from neurosphere_api.runtime import CompositionOverrides
 from neurosphere_api.runtime.builders import default_builders
 from neurosphere_api.sandbox.repository import SandboxRepository
+from neurosphere_core.admin import InMemoryAdminConfigRepository
 from neurosphere_core.auth.scope import (
     InMemoryPolicyRepository,
     PolicyHead,
@@ -39,6 +40,7 @@ from neurosphere_core.auth.scope import (
     principal_document_id,
 )
 from neurosphere_core.gateway import InMemoryGatewayStore
+from neurosphere_core.notifications import InMemoryOutboxStore
 from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImports]
     ALICE,
     CUSTOMER,
@@ -109,6 +111,19 @@ def _operator_policy() -> InMemoryPolicyRepository:
     return repo
 
 
+class _EmptyQuarantineContainer:
+    """An empty blob container: the quarantine page (PRP-79 item 4) lists nothing, answers 200."""
+
+    def list_blobs(
+        self, name_starts_with: str | None = None, include: list[str] | None = None
+    ) -> Any:
+        async def gen() -> Any:
+            return
+            yield  # pragma: no cover - makes this an async generator
+
+        return gen()
+
+
 def _no_arm(profile: object) -> object:
     raise AssertionError("the manifest pages never call ARM")
 
@@ -127,6 +142,11 @@ def _composed(
         "gateway_store": InMemoryGatewayStore(),
         "gateway_arm_factory": _no_arm,
         "sandbox_repository": SandboxRepository(_EmptySandboxStore()),
+        # PRP-107 item 7: the notifications plane (admin config and outbox) over in-memory stores.
+        "admin_config_repository": InMemoryAdminConfigRepository(cloud="commercial"),
+        "notification_outbox_store": InMemoryOutboxStore(),
+        # PRP-79 item 4: the quarantine read API over an empty blob container.
+        "quarantine_container": _EmptyQuarantineContainer(),
     }
     overrides: CompositionOverrides = dataclasses.replace(
         base,
@@ -153,7 +173,7 @@ def _unconfigured(response: Any) -> str | None:
 
 def test_the_call_map_covers_exactly_the_manifest() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["routes"]
-    assert len(manifest) == 58
+    assert len(manifest) == 70
     assert sorted(MANIFEST_CALLS) == sorted(manifest)
     assert all(DOMAINS_CALL in calls for calls in MANIFEST_CALLS.values())
 

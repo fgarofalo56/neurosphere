@@ -189,6 +189,13 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
             non_empty="spans",
         ),
     ),
+    # PRP-104 item 6: the interaction explorer lists GET /api/v1/domains/{domain}/interactions
+    # (page_size=25) on render. It is not listed: content capture is opt-in, so the composed app
+    # and the compose stack have no explorer and the route answers 503
+    # interaction_explorer_unconfigured by design (not an unwired builder). The call is covered by
+    # services/api/tests/interaction_explorer_api and the page's mock-API tests; the real-stack
+    # browser suite expects the 503 (frontend/tests/real-stack/routes.spec.ts).
+    "/interactions": _SHELL,
     "/reports": (
         *_SHELL,
         ApiCall(_REPORTS, q(limit=25), non_empty="items", as_persona="analyst"),
@@ -289,6 +296,29 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ),
     ),
     "/admin/review-policy": (*_SHELL, ApiCall("/api/v1/admin/platform/review-policy")),
+    # PRP-103 item 5: read-only capture status and policies (customer-level config.manage). A
+    # fresh stack has capture off and no policy, so no row requires data. The policy detail is
+    # read when the user opens it, not on render.
+    "/admin/capture": (
+        *_SHELL,
+        ApiCall("/api/v1/admin/interactions/capture-status"),
+        ApiCall("/api/v1/admin/interactions/capture-policies", q(limit=200)),
+    ),
+    # PRP-107 item 7: notification channels, subscriptions and the delivery list (customer-level
+    # config.manage). A fresh stack has no channel, subscription or delivery, so no row needs data.
+    "/admin/notifications": (
+        *_SHELL,
+        ApiCall("/api/v1/admin/notifications/channel-kinds"),
+        ApiCall("/api/v1/admin/notifications/channels"),
+        ApiCall("/api/v1/admin/notifications/subscriptions"),
+        ApiCall("/api/v1/admin/notifications/deliveries", q(limit=100)),
+    ),
+    # PRP-79 item 4: the first page of quarantine records (customer-level config.manage). The record
+    # detail is read when the user opens a row, not on render.
+    "/admin/quarantine": (
+        *_SHELL,
+        ApiCall("/api/v1/admin/quarantine", q(limit=50)),
+    ),
     "/audit": (
         *_SHELL,
         ApiCall("/api/v1/audit/domains"),
@@ -304,9 +334,30 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ),
     ),
     "/compliance/control": _SHELL,
+    # PRP-106 item 5: the policy pages list GET /api/v1/governance/policy/domains/{domain}/
+    # {policies,violations,exceptions} (limit=25) and /status on render. They are not listed: the
+    # in-memory composed app has no Cosmos, so the engine is disabled there and every call answers
+    # 503 by design (same reason as /interactions). A stack with Cosmos answers 200 with empty
+    # lists; the calls are covered by the page and mock-API tests and the real-stack browser
+    # suite. The detail routes also need an id taken from a list row.
+    "/governance/policies": _SHELL,
+    "/governance/policy": _SHELL,
+    "/governance/policy/edit": _SHELL,
+    "/governance/violations": _SHELL,
+    "/governance/violation": _SHELL,
+    "/governance/exceptions": _SHELL,
+    # PRP-109 item 3: the trail page reads GET /api/v1/governance/trail?violation_id=<uuid> only
+    # when the URL carries an id; the manifest sample has none, so the page makes no call. The
+    # route is covered by its own route tests (services/api/tests/governance_trail) and the page,
+    # mock-API and browser tests.
+    "/governance/trail": _SHELL,
+    # PRP-76: the explorer renders the completeness tile; the undeclared page lists telemetry
+    # drafts and shows the same tile. Both routes read the catalog repository only (the revision
+    # store is needed by the History tab, which loads on click), so neither may answer 503.
     "/catalog": (
         *_SHELL,
         ApiCall("/api/v1/catalog/domains/{domain}/entities", q(page_size=50)),
+        ApiCall("/api/v1/catalog/completeness"),
     ),
     # PRP-73: the data access page loads the asset picker and the region groups on render; the
     # query and dependents routes are POSTs issued on submit (covered by catalog_access_api).
@@ -334,6 +385,11 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall("/api/v1/catalog/curation/review-queue", q(limit=50)),
     ),
     "/catalog/stale-agents": _SHELL,
+    "/catalog/undeclared": (
+        *_SHELL,
+        ApiCall("/api/v1/catalog/undeclared-agents"),
+        ApiCall("/api/v1/catalog/completeness"),
+    ),
     "/deploy": _SHELL,
     "/deploy/capabilities": (
         *_SHELL,
@@ -368,5 +424,4 @@ NOT_COVERED_OVER_HTTP: Final[dict[str, str]] = {
     "/api/v1/realtime/ws": "WebSocket (map live deltas); covered by the realtime suites",
     "POST /api/v1/copilot/conversations": "a user action, not a render-time call",
     "POST /api/v1/recommendations/domains/{domain}/match": "a user action (the task is typed)",
-    "GET /api/v1/catalog/completeness": "PRP-76 endpoint, 404 until built",
 }

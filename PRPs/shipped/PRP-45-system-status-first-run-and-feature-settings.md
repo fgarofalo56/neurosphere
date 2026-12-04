@@ -220,11 +220,11 @@ None run here. A stored copilot or judge endpoint pointing at a real model is on
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | verifying | prp-45-system-status-settings | core snapshot + validators; 30 tests |
-| 2 | verifying | prp-45-system-status-settings | status + checklist routes; contract checklist statuses |
-| 3 | verifying | prp-45-system-status-settings | settings GET/PUT, If-Match, diff, audit |
-| 4 | verifying | prp-45-system-status-settings | snapshot before builders; copilot, search, mcp, scan read it |
-| 5 | verifying | prp-45-system-status-settings | build_evaluation reads stored judge; cross-cloud keeps evaluation_judge_* reason |
+| 1 | merged | prp-45-system-status-settings | core snapshot + validators; 30 tests |
+| 2 | merged | prp-45-system-status-settings | status + checklist routes; contract checklist statuses |
+| 3 | merged | prp-45-system-status-settings | settings GET/PUT, If-Match, diff, audit |
+| 4 | merged | prp-45-system-status-settings | snapshot before builders; copilot, search, mcp, scan read it |
+| 5 | merged | prp-45-system-status-settings | build_evaluation reads stored judge; cross-cloud keeps evaluation_judge_* reason |
 | 6 | merged | prp-45-system-status-settings | Tier-2 appends, runbooks and mkdocs nav done on the branch; Tier-3 regeneration (openapi.json, docs/reference, status table, INDEX, EXECUTION-PLAN, changelog fragment) and the move to shipped/ are left for the merge step |
 
 ## Completion note (filled at ship)

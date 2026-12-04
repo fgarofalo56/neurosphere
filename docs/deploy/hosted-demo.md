@@ -107,7 +107,9 @@ Common rules for every command below:
 - Prefix `MSYS_NO_PATHCONV=1` on any command with a `/subscriptions/...` argument, or Git Bash
   rewrites it into a Windows path.
 - Redirect long runs to a log and read the exit code with `echo $?`. A pipe into `tail` hides it.
-- Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed).
+- Exit codes: 0 ok, 1 failed (evidence written), 2 refused (nothing changed), 4 partial
+  (`teardown` only: the resource group was left because a platform-managed child is still live;
+  re-run `teardown` later, see section 7).
 - Pass `--operator <your-handle>` on every mutating command. It is a name or handle, not an email.
 - Agents cannot run `az deployment`. Deploys run only through this script, started by you.
 
@@ -182,6 +184,15 @@ MSYS_NO_PATHCONV=1 NS_LIVE_APPROVED=1 uv run python scripts/gates/hosted_demo.py
 
 Read the change list. Copy the printed hash for S3. The hash binds the shared resource ids, so a
 different id at deploy time changes it. Evidence: `<date>-plan`.
+
+Budget start date (PRP-67). `--budget-start-date` must be the first of a month at midnight UTC,
+`yyyy-MM-01T00:00:00Z`; Azure rejects any other value. The bare form `yyyy-MM-01` (what the deploy
+workflow passes) is completed to `T00:00:00Z`; anything else, such as the 15th, another hour or a
+time zone offset, makes `plan` and `deploy` refuse with exit 2 before any `az` call, so nothing
+changes. Without the flag the default is the first of the current month in that format. A budget
+already deployed in an earlier month needs that month passed again on a redeploy (see the
+real-tenant runbook).
+Live proof of a redeploy with the validated value: OPEN (PRP-66).
 
 ### S3 Deploy
 
@@ -388,6 +399,25 @@ at the 5-minute grain (`PT5M`) over the last hour, because Azure Monitor does no
 for it. If `az monitor metrics list` itself fails, the check reports the first line of the az error
 (scrubbed) rather than "no datapoints". Evidence: `<date>-smoke`.
 
+PRP-67 tightened the smoke. Every item below is OPEN until PRP-66 runs it against the live
+environment; offline tests cover each one.
+
+- `readyz-not-proxied` asserts exactly 404 on both `/readyz` and `/readyz/`. The old rule (anything
+  but 200) let a 301, 500 or a changed edge pass, and nginx answers 200 on `/readyz/` through the
+  SPA fallback, which must now fail the check.
+- `HealthCheckStatus` is read up to 3 times, waiting 20 s and then 40 s between reads, for a fresh
+  deploy that has no or low datapoints yet. It fails after the third read, so the wait is bounded at
+  about one minute per site. The same bounds apply to a failed `az monitor metrics list`.
+- `ingest-unauthenticated-401` sends an unauthenticated `POST /api/v1/ingest/otlp/traces` through
+  the frontend and expects 401. A 503 fails the check and its message says the ingest edge needs the
+  producer store (PRP-41): an edge without it answers 503 to everything, so 401 proves the store is
+  wired and credentials are enforced.
+- The az error line in the smoke output is scrubbed by allowlist. URLs, resource ids and GUIDs go
+  first, then every word that is not a common English word or a known Azure error code (for example
+  `AuthorizationFailed`) is replaced with `<redacted>`, so no resource-group, site or tenant name
+  survives. Add a word to `SAFE_ERROR_WORDS` in `scripts/gates/_hosted_demo_smoke.py` only if it can
+  never be a customer-chosen name.
+
 Then the manual browser run, which needs your sign-in:
 
 1. Open `https://<prefix>-web.azurewebsites.net` in a Playwright-controlled browser, sign in, and
@@ -471,7 +501,7 @@ month, run `status`, decide whether the demo is still wanted, and if so extend t
 ## 6. Troubleshooting
 
 - `/readyz` is 404 at the frontend. By design (D3): the hosted frontend does not proxy `/readyz` or
-  `/healthz`. The smoke asserts it is not 200.
+  `/healthz`. The smoke asserts it is exactly 404 (also for `/readyz/`).
 - API calls through the frontend fail right after deploy. nginx resolves the API upstream once at
   start. Restart the web app after the API private endpoint exists:
   `az webapp restart --resource-group rg-neurosphere-demo --name <prefix>-web`.
@@ -503,7 +533,8 @@ month, run `status`, decide whether the demo is still wanted, and if so extend t
 - The API's `/readyz` probes (`NS_PROBE_COSMOS_URL`, `NS_PROBE_EVENTHUBS_HOSTPORT`,
   `NS_PROBE_BLOB_HOSTPORT`) default to the local emulators on `localhost`. The template sets them
   to the deployment's private Cosmos, Event Hubs (AMQPS 5671) and blob hosts from the module
-  outputs. Without them `/readyz` stays 503 and the HealthCheckStatus metric reads 0.
+  outputs (through the `probe*` appservice parameters, see section 9). Without them `/readyz`
+  stays 503 and the HealthCheckStatus metric reads 0.
 - Log Analytics ingestion and query are public (no private link scope). This is deliberate so
   diagnostic settings work; the workspace holds site logs only.
 - A short workers restart during deploy is expected. The app-service module is deployed twice (the
@@ -537,7 +568,33 @@ MSYS_NO_PATHCONV=1 NS_LIVE_APPROVED=1 uv run python scripts/gates/hosted_demo.py
   --confirm <deployment-id>
 ```
 
-Evidence: `<date>-teardown`. Afterwards restore your default `az` subscription and check for leftovers:
+Evidence: `<date>-teardown`.
+
+Platform-managed children (PRP-67). Defender for Storage creates an Event Grid system topic
+(`Microsoft.EventGrid/systemTopics`) on the demo storage account. It is security tooling the platform
+owns, so teardown classifies it `platform_managed` and never issues a delete for it, in any mode.
+The rule is: resource type `microsoft.eventgrid/systemtopics` and a `properties.source` (read only,
+`az resource show`) equal to a storage account the register owns, compared case-insensitively. A
+name pattern never qualifies. Such a topic is not counted as "not ours", so teardown no longer
+refuses on it; it deletes the storage account and records the topic in the evidence (step
+`platform-managed`, `details.platform_managed`) as left to the platform. An unreadable source, a
+source that is not an owned storage account, or any other unregistered resource still refuses.
+The resource group is deleted only when no platform-managed child is still present (a group delete
+would remove it too); otherwise that step is `skipped`, and a later `teardown` run removes the group
+once the platform has removed the topic with its source. That run is `PARTIAL`, not `PASS`: the
+evidence `result` is `PARTIAL`, `details.teardown_incomplete` says why, and the process exits with
+code 4 (`EXIT_PARTIAL`), so a pipeline cannot read it as fully clean. Re-run the same `teardown`
+command once the platform has removed the topic; that run deletes the group and ends `PASS`, exit
+0. A full teardown stays `PASS` (0); a refusal stays 2. Separately, when a run drops register rows
+(the seed-access revoke), it now deletes the Cosmos copy of those rows too, tolerating a row already
+gone; a failed Cosmos delete is reported with the save problems, never hidden. Assumption: the platform removes the topic with its
+source storage account. Live proof of the topic teardown: OPEN (PRP-66).
+
+A refused run (exit 2, nothing changed) now writes `<date>-<command>-refused` evidence: the command,
+UTC times, the refusal message and `exit_code` 2. The message has the deployment id, resource group,
+subscription, operator and tenant values replaced, and the file names no resource group or site.
+
+Afterwards restore your default `az` subscription and check for leftovers:
 
 - Resource groups: `az group list --query "[?starts_with(name, 'rg-ns-')].name" -o tsv` should list
   nothing from this work (a leftover `rg-ns-*` is a stranded smoke or demo group).
@@ -604,3 +661,29 @@ MSYS_NO_PATHCONV=1 NS_LIVE_APPROVED=1 uv run python scripts/gates/g04_connectors
 ```
 
 Exit 2 refused, 3 open, 1 failed, 0 only after a real run. Evidence goes to `docs/evidence/G04/`.
+
+## 9. Probe settings (PRP-67)
+
+The API's `/readyz` checks its dependencies at three targets. Outside `NS_ENV=local` an unset target reports the reason `probe_unconfigured` (no connection to localhost is attempted) and the API stays not ready; under `NS_ENV=local` (or `NS_ENV` unset outside Helm) the emulator localhost defaults apply.
+
+| Target | App Service parameter (`infra/appservice/main.bicep`) | Helm value | API setting |
+|---|---|---|---|
+| Cosmos DB URL | `probeCosmosUrl` | `probes.cosmosUrl` | `NS_PROBE_COSMOS_URL` |
+| Event Hubs host:port (AMQPS) | `probeEventHubsHostPort` | `probes.eventHubsHostPort` | `NS_PROBE_EVENTHUBS_HOSTPORT` |
+| Blob host:port | `probeBlobHostPort` | `probes.blobHostPort` | `NS_PROBE_BLOB_HOSTPORT` |
+
+- App Service: each parameter defaults to empty and renders its setting on the API site only, and only when non-empty. `infra/demo/main.bicep` fills them from the module outputs on the second site pass only (the bootstrap pass carries none), so a key is never emitted twice. Do not also set a `NS_PROBE_*` key in `apiAppSettings`.
+- Helm: the values are the API's `/readyz` dependency targets, distinct from the per-component `api.probes` container readiness and liveness paths. They render on the API container only. With `probes.required: true` the chart fails when any value is empty or contains `localhost`, naming the value. The CI values set placeholder `.invalid` hosts and `probes.required: true`.
+- `env.NS_ENV` is required by the chart, like `env.NS_CLOUD`: a Helm install that does not set it fails to render with a clear message. Use `prod` for a hosted install and `local` only for a dev cluster (emulator defaults). Set `env.NS_ENV` and the three probe values together for a hosted install.
+- `probes.required` rejects a value whose host is `localhost`, `127.0.0.1` or `::1` (case-insensitive); a host that merely contains the text, such as `mylocalhost.example.invalid`, is accepted.
+- App Service site settings are unique by name by construction: the sources are folded in order into one object, so a later source overrides an earlier one (extra settings such as `apiAppSettings` last) and each name is emitted exactly once.
+- OPEN: the live redeploy that proves the probes on a hosted environment (PRP-66).
+
+## 10. Accepted exceptions (PRP-67)
+
+- `dailyQuotaGb: 1` on the Log Analytics workspace. The module takes an int, so the 0.1 GB per day target of the plan cannot be expressed; 1 GB per day is the smallest positive cap.
+- Public Log Analytics ingestion and query endpoints. There is no Azure Monitor Private Link Scope (AMPLS) in the demo, and the module's single switch applies to ingestion and query alike. Diagnostic settings need ingestion reachable.
+- The two-pass identity flip. The bootstrap pass creates the sites with system-assigned identities and the second pass reads their principals, so the sites restart once on the second pass. This is a known restart, not a fault.
+- `publicNetworkAccess` is emitted explicitly (including `Enabled`) at the API, workers and frontend sites, so a redeploy resets a site someone set to `Disabled`. App settings are concatenated in a fixed order with the extra settings (`apiAppSettings` and the like) last; the last entry wins, and a name must never appear twice.
+
+The live redeploy that applies these template changes is OPEN (PRP-66).

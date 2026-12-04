@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, Protocol
 from urllib.parse import urlsplit
@@ -26,6 +27,10 @@ HEALTHY_MIN = 99.0
 # uses az's ``##d##h`` format.
 METRIC_INTERVAL = "PT5M"
 METRIC_WINDOW = "1h"
+# A fresh deploy reports no or low HealthCheckStatus for a few minutes: three reads, 20 s then
+# 40 s apart (bounded at about one minute of waiting per site), then the check fails.
+METRIC_ATTEMPTS = 3
+METRIC_BACKOFF_SECONDS = (20.0, 40.0)
 
 
 class AzResult(NamedTuple):
@@ -166,6 +171,46 @@ def _check_status(
     out._add(name, accept(status), f"{label} -> {status}, expected {expected}")
 
 
+def _check_readyz_not_proxied(client: httpx.Client, origin: str, out: SmokeResult) -> None:
+    """``/readyz`` and ``/readyz/`` must both answer exactly 404.
+
+    nginx serves the SPA fallback (200) for an unknown path, so a 200, a redirect or a 5xx on
+    either spelling means the edge does something other than refuse to proxy the probe.
+    """
+    name = "readyz-not-proxied"
+    seen: list[str] = []
+    passed = True
+    for path in ("/readyz", "/readyz/"):
+        try:
+            status = client.get(f"{origin}{path}").status_code
+        except httpx.HTTPError as exc:
+            seen.append(f"GET {path} -> request failed: {type(exc).__name__}")
+            passed = False
+            continue
+        seen.append(f"GET {path} -> {status}")
+        passed = passed and status == 404
+    out._add(name, passed, "; ".join(seen) + ", expected exactly 404")
+
+
+def _check_ingest_unauthenticated(client: httpx.Client, origin: str, out: SmokeResult) -> None:
+    """An unauthenticated POST to the ingest edge answers 401.
+
+    503 means the edge is not configured: it needs the producer store (PRP-41) before it can
+    tell a missing credential from an unknown one.
+    """
+    name = "ingest-unauthenticated-401"
+    path = "/api/v1/ingest/otlp/traces"
+    try:
+        status = client.post(f"{origin}{path}", content=b"{}").status_code
+    except httpx.HTTPError as exc:
+        out._add(name, False, f"request failed: {type(exc).__name__}")
+        return
+    detail = f"POST {path} -> {status}, expected 401"
+    if status == 503:
+        detail += " (503: the ingest edge needs the producer store, PRP-41)"
+    out._add(name, status == 401, detail)
+
+
 def _check_api_refused(client: httpx.Client, api_host: str, out: SmokeResult) -> None:
     name = "api-host-refuses-direct"
     try:
@@ -192,13 +237,74 @@ def _latest_average(metrics: object) -> float | None:
 _GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _URL_OR_ID = re.compile(r"https?://\S+|/subscriptions/\S+")
 
+#: Words an az error line may keep (compared case-insensitively). Everything else, such as a
+#: resource group, site, tenant or domain name, becomes ``<redacted>``: an allowlist, because a
+#: denylist cannot know the names of this deployment.
+SAFE_ERROR_WORDS: frozenset[str] = frozenset(
+    {
+        # az prefixes and common Azure error codes
+        "error", "warning", "code", "message", "badrequest", "forbidden", "unauthorized",
+        "notfound", "conflict", "throttled", "toomanyrequests", "internalservererror",
+        "serviceunavailable", "gatewaytimeout", "authorizationfailed", "authenticationfailed",
+        "resourcenotfound", "resourcegroupnotfound", "invalidauthenticationtoken",
+        "invalidresourcetype", "invalidrequestcontent", "invalidparameter", "invalidtemplate",
+        "missingsubscriptionregistration", "operationnotallowed", "linkedauthorizationfailed",
+        "requestdisallowedbypolicy", "subscriptionnotfound", "metricnotfound",
+        "parentresourcenotfound", "failed", "timeout",
+        # plain words
+        "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "from", "with",
+        "by", "is", "are", "was", "were", "not", "no", "does", "do", "did", "has", "have",
+        "been", "be", "cannot", "can", "could", "may", "must", "should", "would", "will",
+        "this", "that", "it", "its", "under", "over", "than", "as", "if", "when", "which",
+        "access", "account", "action", "allowed", "authorization", "authentication", "client",
+        "denied", "exist", "exists", "expired", "found", "group", "grain", "id",
+        "invalid", "interval", "login", "metric", "metrics", "monitor", "object", "operation",
+        "permission", "permissions", "policy", "provider", "request", "required", "resource",
+        "resources", "response", "scope", "service", "status", "subscription", "tenant",
+        "token", "unable", "unsupported", "webapp", "site", "sites", "az", "please",
+        "try", "again", "later", "run", "use", "see", "more", "details", "retry", "supported",
+        "unknown", "unavailable", "limit", "exceeded", "quota", "reached", "failure", "bad",
+        "check", "authorized", "perform", "none", "read", "write", "delete", "list",
+        "show", "get", "http", "https", "name", "type", "value", "missing", "empty", "too",
+        "many", "requests", "internal", "server", "gateway", "state", "unexpected",
+    }
+)  # fmt: skip
+_EDGE_PUNCT = "()[]{}'\"`<>,;:.!?"
 
-def _az_error_line(stderr: str) -> str:
-    """First non-empty line of an az error, with ids and URLs removed and length bounded."""
+
+def _replace_known(text: str, known: Iterable[str]) -> str:
+    """Replace every known identifier (whole token, case-insensitive), longest first.
+
+    This runs before the allowlist pass, so a resource group or site whose name is itself an
+    allowlisted word (for example ``monitor``) is still removed.
+    """
+    for value in sorted({v for v in known if v}, key=len, reverse=True):
+        pattern = rf"(?<![A-Za-z0-9]){re.escape(value)}(?![A-Za-z0-9])"
+        text = re.sub(pattern, "<redacted>", text, flags=re.IGNORECASE)
+    return text
+
+
+def _az_error_line(stderr: str, known: Iterable[str] = ()) -> str:
+    """First non-empty line of an az error, allowlist-scrubbed and length bounded.
+
+    Identifiers the caller knows (``known``: resource group, site names, ...) are replaced
+    first; then URLs, resource ids and GUIDs; every remaining word that is not in
+    ``SAFE_ERROR_WORDS`` is replaced, so no resource-group, site or tenant name survives.
+    """
     first = next((ln.strip() for ln in stderr.splitlines() if ln.strip()), "no error text")
+    first = _replace_known(first, known)
     first = _URL_OR_ID.sub("<redacted>", first)
     first = _GUID.sub("<guid>", first)
-    return first[:200]
+    kept: list[str] = []
+    for chunk in first.split():
+        core = chunk.strip(_EDGE_PUNCT)
+        if not core or core in {"redacted", "guid"} or core.lower() in SAFE_ERROR_WORDS:
+            kept.append(chunk)
+            continue
+        lead = chunk[: len(chunk) - len(chunk.lstrip(_EDGE_PUNCT))]
+        trail = chunk[len(chunk.rstrip(_EDGE_PUNCT)) :]
+        kept.append(f"{lead}<redacted>{trail}")
+    return " ".join(kept)[:200]
 
 
 def _json(result: AzResult) -> object | None:
@@ -210,7 +316,14 @@ def _json(result: AzResult) -> object | None:
         return None
 
 
-def _check_site(az_runner: AzRunner, site: SiteTarget, out: SmokeResult) -> None:
+def _check_site(
+    az_runner: AzRunner,
+    site: SiteTarget,
+    out: SmokeResult,
+    sleep: Callable[[float], None] = time.sleep,
+    known_names: Sequence[str] = (),
+) -> None:
+    known = (site.name, site.resource_group, *known_names)
     state_name = f"site-running:{site.name}"
     health_name = f"site-health:{site.name}"
     shown = _json(
@@ -239,6 +352,21 @@ def _check_site(az_runner: AzRunner, site: SiteTarget, out: SmokeResult) -> None
     if not isinstance(resource_id, str) or not resource_id:
         out._add(health_name, False, "site has no resource id")
         return
+    passed, detail = False, "no attempt made"
+    for attempt in range(METRIC_ATTEMPTS):
+        if attempt:
+            sleep(METRIC_BACKOFF_SECONDS[min(attempt - 1, len(METRIC_BACKOFF_SECONDS) - 1)])
+        passed, detail = _read_health(az_runner, resource_id, known)
+        if passed:
+            break
+    suffix = f" (after {METRIC_ATTEMPTS} attempts)" if not passed and METRIC_ATTEMPTS > 1 else ""
+    out._add(health_name, passed, detail + suffix)
+
+
+def _read_health(
+    az_runner: AzRunner, resource_id: str, known: Iterable[str] = ()
+) -> tuple[bool, str]:
+    """One HealthCheckStatus read: (healthy, short reason). Never raises."""
     metrics_result = az_runner(
         [
             "monitor",
@@ -259,17 +387,14 @@ def _check_site(az_runner: AzRunner, site: SiteTarget, out: SmokeResult) -> None
         ]
     )
     if metrics_result.rc != 0:
-        out._add(
-            health_name,
+        return (
             False,
-            f"az monitor metrics list failed: {_az_error_line(metrics_result.stderr)}",
+            f"az monitor metrics list failed: {_az_error_line(metrics_result.stderr, known)}",
         )
-        return
     value = _latest_average(_json(metrics_result))
     if value is None:
-        out._add(health_name, False, "no HealthCheckStatus datapoints")
-        return
-    out._add(health_name, value >= HEALTHY_MIN, f"latest HealthCheckStatus {value:g}")
+        return False, "no HealthCheckStatus datapoints"
+    return value >= HEALTHY_MIN, f"latest HealthCheckStatus {value:g}"
 
 
 def run_smoke(
@@ -279,8 +404,13 @@ def run_smoke(
     sites: Sequence[SiteTarget],
     az_runner: AzRunner,
     transport: httpx.BaseTransport | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+    known_names: Sequence[str] = (),
 ) -> SmokeResult:
-    """Run every unauthenticated and control-plane check; never raises on a failed check."""
+    """Run every unauthenticated and control-plane check; never raises on a failed check.
+
+    ``known_names`` (resource group, deployment id, ...) are replaced in az error text before
+    the word allowlist runs; each site's own name and resource group are always included."""
     origin = _origin(frontend_url)
     api = _hostname(api_host)
     out = SmokeResult()
@@ -301,16 +431,9 @@ def run_smoke(
             accept=lambda s: s == 401,
             expected="401",
         )
-        _check_status(
-            client,
-            out,
-            name="readyz-not-proxied",
-            url=f"{origin}/readyz",
-            label="GET /readyz",
-            accept=lambda s: s != 200,
-            expected="anything but 200",
-        )
+        _check_readyz_not_proxied(client, origin, out)
+        _check_ingest_unauthenticated(client, origin, out)
         _check_api_refused(client, api, out)
     for site in sites:
-        _check_site(az_runner, site, out)
+        _check_site(az_runner, site, out, sleep, known_names)
     return out

@@ -13,32 +13,10 @@
 # job again after that date. Re-check when picomatch publishes a fix, then delete both rules,
 # the .trivyignore line and the pnpm auditConfig entry.
 #
-# OpenSSL in the Alpine base images (libcrypto3 and libssl3 3.5.9-r0): CVE-2026-95692,
-# CVE-2026-107496, CVE-2026-95691 and CVE-2026-88823, accepted 2026-11-18 by the owner until
-# 2026-12-02. Grype began reporting them as High on 2026-11-18 with no fixed version; the image
-# builds already run `apk upgrade`, so there is nothing newer to install, and Trivy (which reads
-# Alpine's own security data) does not report them as High for the same images. Their
-# exploitability in these images has not been assessed. Scoped to the two packages so the same
-# CVE in any other package still fails. Grype has no expiry field and Trivy does not report these
-# findings, so .trivyignore cannot enforce the date: tests/unit/infra/test_scan_exception_expiry.py
-# reads the marker below and fails the python job after it. Re-check when Alpine publishes a
-# fixed openssl package (rebuild, then delete these eight rules and the marker), or on expiry.
-# CVE-2026-107493, CVE-2026-107494, CVE-2026-121482, CVE-2026-124709 and CVE-2026-84786 (same two
-# packages, now at 3.5.9-r1, still no fixed version) were added 2026-11-21 under the same marker,
-# accepted by the owner that day until the same date; Grype began reporting them as High on
-# 2026-11-21 (PR 366). Their exploitability in these images has not been assessed either. Delete
-# these ten rules with the first eight.
-# expires: 2026-12-02 openssl-alpine
-#
-# nginx 1.30.6-r1 in the frontend image: CVE-2026-113425, CVE-2026-121810, CVE-2026-123007,
-# CVE-2026-123633 and CVE-2026-123634 (fixed in nginx 1.30.7), accepted 2026-11-18 by the owner
-# until 2026-11-26. Reason, scope and re-check trigger are in .trivyignore, which enforces the
-# same date for Trivy (exp:); the marker below enforces it here. Whether Grype reports these at
-# all was not observed (the image job stopped at the Trivy step); the rules are scoped to the
-# nginx package and are harmless if it does not.
-# CVE-2026-118899 (same package and fix version) was added 2026-11-19 under the same marker; its
-# reason is in .trivyignore.
-# expires: 2026-11-26 nginx-base
+# The eighteen OpenSSL rules (libcrypto3 and libssl3 3.5.9, accepted 2026-11-18 and 2026-11-21,
+# marker openssl-alpine, expired 2026-12-02) were removed on 2026-12-03: Alpine v3.24 main now
+# ships openssl 3.5.10-r0, every image build runs `apk upgrade`, and a Grype scan of the upgraded
+# python:3.12-alpine base reports no libcrypto3 or libssl3 finding.
 ignore:
   - vulnerability: GHSA-fc5q-39xc-vjpf
     package:
@@ -46,75 +24,3 @@ ignore:
   - vulnerability: CVE-2026-112366
     package:
       name: picomatch
-  - vulnerability: CVE-2026-95692
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-95692
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-107496
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-107496
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-95691
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-95691
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-88823
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-88823
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-107493
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-107493
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-107494
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-107494
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-121482
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-121482
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-124709
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-124709
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-84786
-    package:
-      name: libcrypto3
-  - vulnerability: CVE-2026-84786
-    package:
-      name: libssl3
-  - vulnerability: CVE-2026-113425
-    package:
-      name: nginx
-  - vulnerability: CVE-2026-121810
-    package:
-      name: nginx
-  - vulnerability: CVE-2026-123007
-    package:
-      name: nginx
-  - vulnerability: CVE-2026-123633
-    package:
-      name: nginx
-  - vulnerability: CVE-2026-123634
-    package:
-      name: nginx
-  - vulnerability: CVE-2026-118899
-    package:
-      name: nginx

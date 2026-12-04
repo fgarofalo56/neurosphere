@@ -41,7 +41,25 @@ containerSecurityContext:
 # (secretProviderClass below), never from values.
 # env.NS_CLOUD is REQUIRED (commercial or government): the chart refuses to render without it so
 # a deployment never silently assumes a cloud. Example: `--set env.NS_CLOUD=commercial`.
+# env.NS_ENV is REQUIRED too (prod for a hosted install, local only for a dev cluster); the chart
+# does not default it. Example: `--set env.NS_ENV=prod`.
 env: {}
+
+# PRP-67: the API's /readyz DEPENDENCY targets (NS_PROBE_* on the api container only). These are
+# distinct from the per-component api.probes container readiness/liveness paths below. Outside
+# NS_ENV=local an unset target reports probe_unconfigured and the API stays not ready. env.NS_ENV is
+# required, so a release always states whether it is local (emulator localhost defaults) or not.
+# required: true makes the chart fail when any of the three is empty or its host is localhost,
+# 127.0.0.1 or ::1.
+#   probes.cosmosUrl:         NS_PROBE_COSMOS_URL, the account's Cosmos URL with port 443
+#   probes.eventHubsHostPort: NS_PROBE_EVENTHUBS_HOSTPORT, host:port on AMQPS (5671)
+#   probes.blobHostPort:      NS_PROBE_BLOB_HOSTPORT, host:port (443)
+# Same meaning as probeCosmosUrl, probeEventHubsHostPort and probeBlobHostPort in the App Service template.
+probes:
+  cosmosUrl: ""
+  eventHubsHostPort: ""
+  blobHostPort: ""
+  required: false
 
 # Ingest producer registry (sha256 digests only, never plaintext secrets). Off by default: ingest
 # routes answer 503 ingest_not_configured and /readyz reports composition.ingest.disabled.
@@ -239,3 +257,28 @@ mcp:
   apimFront:
     enabled: false
     gatewayHost: "" # required when enabled; host only, no scheme (the gateway host of the created APIM)
+
+# PRP-109: the north-star governance profile, mirrored from the Bicep parameter governanceProfile.
+# VALUES ONLY: no template reads this block yet, so enabling it changes nothing in the render. It
+# documents the settings and worker roles the profile needs (no secrets; the capture setting is
+# stored through the settings route and the capture policy is enabled only by an approved
+# capture_policy_change).
+governance:
+  enabled: false
+  # Appended to workers.roles when enabled (an empty workers.roles stays the worker default).
+  workerRoles:
+    - policy_eval
+    - notifications
+    - actions
+  # Environment values for the api and workers containers when enabled.
+  env:
+    NS_GOVPOLICY_ENABLED: "true"
+    NS_GOVPOLICY_BACKEND: cosmos
+    NS_PLATFORM_CONTROL_ENABLED: "true"
+  # Workers only (NS_INTERACTION_CONTENT_CONTAINER, NS_INTERACTION_CONTENT_STORAGE_ACCOUNT).
+  interactionContent:
+    container: ns-interaction-content
+    storageAccount: ""
+  # Key Vault key name for interaction content key wrap. Keep it stable: purge protection blocks
+  # re-creating a deleted name.
+  keyName: ns-interaction-kek

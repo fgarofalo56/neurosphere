@@ -1,9 +1,13 @@
 import { handle as adminCore } from "./admin-core.ts";
+import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
+import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
+import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
 import { handle as deploy } from "./deploy.ts";
@@ -11,7 +15,12 @@ import { handle as evaluations } from "./evaluations.ts";
 import { handle as executionControl } from "./execution-control.ts";
 import { handle as federation } from "./federation.ts";
 import { handle as finops } from "./finops.ts";
+import { handle as interactions } from "./interactions.ts";
+import { handle as governancePolicy } from "./governance-policy.ts";
+import { handle as governanceTrail } from "./governance-trail.ts";
 import { handle as compliance } from "./compliance.ts";
+import { handle as mapTopology } from "./map-topology.ts";
+import { handle as notifications } from "./notifications.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 
@@ -23,11 +32,14 @@ export type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
  * Lanes edit their own module, never this list.
  */
 export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
-  // First: owns `/recommendations/domains/{d}/match*` and `/catalog/completeness` (404 until PRP-76).
+  // First: owns `/recommendations/domains/{d}/match*`.
   agentMatch,
   curation,
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.
   catalogAccess,
+  catalogApproval,
+  // PRP-76: `/catalog/versions*` and `/catalog/edge-assertions`; before catalog.
+  catalogRegistration,
   catalog,
   audit,
   finops,
@@ -40,7 +52,21 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   // Before adminCore: it answers `/admin/system/**`, and this module owns `/settings/{key}`.
   adminSources,
   sourceStatus,
+  // PRP-103 item 5: `/admin/interactions/capture-*` only; before adminCore.
+  capture,
+  // PRP-107 item 7: `/admin/notifications/**` only; before adminCore.
+  notifications,
+  // PRP-79 item 4: `/admin/quarantine**` only; before adminCore.
+  adminQuarantine,
+  // PRP-104 item 6: `/api/v1/domains/{d}/interactions*` and `/interaction-exports*` only.
+  interactions,
+  // PRP-106 item 1: `/api/v1/governance/policy/**` only.
+  governancePolicy,
+  // PRP-109 item 3: `/api/v1/governance/trail` only.
+  governanceTrail,
   adminCore,
+  // PRP-77: answers only the map-incident fixture domain family; passes everything else.
+  mapTopology,
 ];
 
 /** Runs the handlers in order; true when one answered the request. */

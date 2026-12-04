@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { DOMAIN_OK, INTENT_EXPIRED } from "../../mock-api/server.ts";
 import { seedPreferences } from "./axe-support.ts";
-import { Recorder, focusedLabel, tabUntil, writePrecheckAggregate } from "./precheck-support.ts";
+import { Recorder, focusedLabel, tabUntil } from "./precheck-support.ts";
 
 // PRP-24 item 3b: one test per row of docs/accessibility/keyboard-checklist.md "Key flows", driven
 // with real keys (page.keyboard). This is an automated PRE-CHECK; a human tester still confirms and
@@ -11,9 +11,6 @@ import { Recorder, focusedLabel, tabUntil, writePrecheckAggregate } from "./prec
 const SCOPE = "keyboard-flow";
 const DOMAIN = encodeURIComponent(DOMAIN_OK);
 
-test.afterAll(() => {
-  writePrecheckAggregate();
-});
 
 /** True when the focused element is, or sits inside, the given selector. */
 const focusIn = (page: Page, selector: string): Promise<boolean> =>

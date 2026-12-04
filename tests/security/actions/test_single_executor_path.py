@@ -304,8 +304,63 @@ def test_api_never_writes_intents_directly() -> None:
     assert not offenders, offenders
 
 
+#: PRP-108 (Clarification 2, owner decision 2026-11-29): the ``platform-control`` write target's
+#: governed object IS NeuroSphere's own state (an AgentVersion's approval block, the catalog
+#: ``Policy`` projection read back on publish), labelled ``effect: neurosphere_state`` and never a
+#: stand-in for an external change. Only these modules may touch the catalog, and only with the
+#: writes listed (imports of the catalog port are allowed); everything else stays forbidden.
+PLATFORM_CONTROL_CATALOG_EXCEPTIONS: Final[dict[str, frozenset[str]]] = {
+    "packages/core/neurosphere_core/actions/platform_control/agent_version.py": frozenset(
+        {"update_entity"}
+    ),
+    "packages/core/neurosphere_core/actions/platform_control/policy_publish.py": frozenset(),
+    "services/workers/neurosphere_workers/actions/platform_control.py": frozenset(),
+}
+PLATFORM_CONTROL_EFFECT_MODULE: Final = (
+    REPO / "packages" / "core" / "neurosphere_core" / "actions" / "platform_control"
+)
+
+
+def _disallowed_catalog_hits(hits: list[str], allowed_writes: frozenset[str]) -> list[str]:
+    """Hits outside an exception: any catalog write method not in ``allowed_writes``."""
+    return [
+        hit
+        for hit in hits
+        if not hit.split(":", 1)[1].startswith("import ")
+        and hit.split(":", 1)[1].lstrip(".") not in allowed_writes
+    ]
+
+
 def test_no_action_plane_module_writes_catalog_metadata() -> None:
     files = _files(*ACTION_PLANE)
     assert len(files) > 10
-    offenders = {_rel(path): hits for path in files if (hits := catalog_writes(_tree(path)))}
+    offenders: dict[str, list[str]] = {}
+    for path in files:
+        hits = catalog_writes(_tree(path))
+        if not hits:
+            continue
+        rel = _rel(path)
+        allowed = PLATFORM_CONTROL_CATALOG_EXCEPTIONS.get(rel)
+        if allowed is None:
+            offenders[rel] = hits
+        elif extra := _disallowed_catalog_hits(hits, allowed):
+            offenders[rel] = extra
     assert not offenders, offenders
+
+
+def test_platform_control_catalog_exceptions_stay_narrow() -> None:
+    # Every exception names a real file (no stale allowlist entry) ...
+    for rel in PLATFORM_CONTROL_CATALOG_EXCEPTIONS:
+        assert (REPO / rel).is_file(), rel
+    # ... the effect label that makes these writes honest is declared by the package ...
+    package_text = "".join(
+        p.read_text(encoding="utf-8") for p in sorted(PLATFORM_CONTROL_EFFECT_MODULE.glob("*.py"))
+    )
+    assert 'EFFECT_NEUROSPHERE_STATE: Final = "neurosphere_state"' in package_text or (
+        'EFFECT_NEUROSPHERE_STATE = "neurosphere_state"' in package_text
+    )
+    # ... and the filter still flags a write outside the allowed set (negative control).
+    assert _disallowed_catalog_hits(
+        ["1:import neurosphere_core.catalog.protocol", "5:.put_edge", "6:.update_entity"],
+        frozenset({"update_entity"}),
+    ) == ["5:.put_edge"]

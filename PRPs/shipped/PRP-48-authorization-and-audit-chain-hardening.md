@@ -16,7 +16,7 @@ depends_on: [PRP-37-contracts-revision-admin-cost-and-permissions, PRP-65-admin-
 wave: W15
 branch: prp-48-authz-audit-hardening
 allow_parallel: true
-issues: [241, 91, 114, 69, 70, 206]
+issues: [241, 91, 114, 70, 206]
 ---
 
 # PRP-48: Authorization and audit-chain hardening
@@ -245,3 +245,4 @@ None. Live Entra sign-in with the new assignment is exercised by PRP-64's hosted
 - Env vars for the operator: none new.
 - Follow-up issues: check `domain.root in scope.allowed_domains` directly in `holds_role`; cap or count-only form for the `ReadAudit.allowed` subject digest on very large scopes; an operator holding the control-domain admin assignment sees the customer-control domain in `/me/domains`; PRP-44 domain creation must call `is_reserved_chain_name`. Issue #69 stays open for the PRP-52 Bicep bullet.
 - Product check: enforcement is on API routes. The deployment-scoped assignment is granted by `sbx_grant_operator.py` (a script, not a UI) until the PRP-39 identity admin routes are used; documented in the kill-switch runbook.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #69.

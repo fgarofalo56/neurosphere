@@ -12,6 +12,7 @@ from typing import Any, Literal
 import pytest
 from azure.cosmos.exceptions import CosmosResourceExistsError
 from neurosphere_core.actions import cosmos_store as actions_store
+from neurosphere_core.actions.platform_control import cosmos_snapshots as snapshot_store
 from neurosphere_core.aggregates import cosmos as aggregates_store
 from neurosphere_core.audit import cosmos_store as audit_store
 from neurosphere_core.auth.revocation import cosmos_store as revocation_store
@@ -64,11 +65,21 @@ WIRE_CONTRACT: dict[str, tuple[str, ...]] = {
     "hitl_decisions": ("/review_item_id",),
     "catalog_review_queue": ("/customer_id", "/domain_id"),
     "catalog_quarantine": ("/customer_id", "/domain_id"),
+    "catalog_revisions": ("/customer_id", "/domain_id"),
     "lifecycle_requests": ("/customer_id",),
     "lifecycle_holds": ("/customer_id",),
     "lifecycle_mappings": ("/customer_id",),
     "gateways": ("/customer_id", "/domain_id"),
     "admin_config": ("/customer_id",),
+    # governance core (PRP-102); PRP-103/105/107 build the stores behind the last five
+    "interaction_index": ("/customer_id", "/domain_id"),
+    "interaction_capture_policies": ("/customer_id",),
+    "policy_definitions": ("/customer_id", "/domain_id"),
+    "policy_violations": ("/customer_id", "/domain_id"),
+    "policy_exceptions": ("/customer_id", "/domain_id"),
+    "notification_outbox": ("/customer_id",),
+    # platform-control rollback snapshots (PRP-108)
+    "platform_control_snapshots": ("/customer_id",),
 }
 
 
@@ -85,8 +96,16 @@ def test_kinds_and_ttls() -> None:
     for spec in CONTAINERS:
         assert spec.kind == ("MultiHash" if len(spec.partition_key_paths) > 1 else "Hash")
     ttl = {s.name for s in CONTAINERS if s.default_ttl is not None}
-    assert ttl == {"revocations", "copilot_conversations", "recommendation_feedback"}
+    assert ttl == {
+        "revocations",
+        "copilot_conversations",
+        "recommendation_feedback",
+        "notification_outbox",
+        "platform_control_snapshots",
+    }
     assert container_spec("revocations").default_ttl == TTL_PER_ITEM
+    assert container_spec("notification_outbox").default_ttl == TTL_PER_ITEM
+    assert container_spec("platform_control_snapshots").default_ttl == TTL_PER_ITEM
 
 
 def test_actions_store_constants() -> None:
@@ -113,6 +132,13 @@ def test_audit_mcp_aggregates_and_register_constants() -> None:
     assert _paths(approvals_store.DEFAULT_APPROVALS_CONTAINER) == (
         approvals_store.PARTITION_KEY_PATH,
     )
+
+
+def test_platform_control_snapshot_store_constants() -> None:
+    spec = container_spec(snapshot_store.DEFAULT_SNAPSHOT_CONTAINER)
+    assert spec.partition_key_paths == (snapshot_store.SNAPSHOT_PARTITION_KEY_PATH,)
+    assert spec.default_ttl == TTL_PER_ITEM
+    assert spec.owner == snapshot_store.__name__
 
 
 def test_catalog_uses_the_repository_default_shape() -> None:

@@ -9,16 +9,12 @@ import {
   record,
   seedPreferences,
   STYLES,
-  writeAggregate,
 } from "./axe-support.ts";
 import { ROUTE_SAMPLES, THEME_MATRIX_PATTERNS } from "./route-samples.ts";
 
 // PRP-24 item 3: every theme pack x light/dark/high-contrast on a representative route set, with
 // colour-contrast included (axe runs it in a real browser). Zero serious or critical.
 
-test.afterAll(() => {
-  writeAggregate();
-});
 
 // PRP-30 item 10: the matrix gains the UI style dimension (2 styles x 3 modes x 2 packs) and /map.
 const PATTERNS = [...THEME_MATRIX_PATTERNS, "/map"] as const;

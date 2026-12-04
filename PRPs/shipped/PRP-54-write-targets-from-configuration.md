@@ -16,7 +16,7 @@ depends_on: [PRP-45-system-status-first-run-and-feature-settings]
 wave: W17
 branch: prp-54-write-targets
 allow_parallel: true
-issues: [247, 132]
+issues: [247]
 ---
 
 # PRP-54: Write targets from stored configuration, more than one per connector kind
@@ -250,3 +250,4 @@ The settings API or UI for entries; the deploy connector and apply (PRP-55); rol
 - Env vars for the operator: `NS_WRITE_TARGETS_FROM_STORE` (default false) on the api and workers; passthrough of the existing `NS_FOUNDRY_*` and `NS_APIM_*` fallback names in compose and Helm (`writeTargets.fromStore`, `writeTargets.{foundry,apim}`); Bicep param `writeTargetsFromStore` (default false). `.env.example` was not edited (agent-blocked): add `NS_WRITE_TARGETS_FROM_STORE=false`.
 - Follow-up issues: #132 stays open (lifecycle `TargetRegistry` is PRP-23; judge and copilot rows are PRP-45 and PRP-16); log a reason when all stored entries are disabled; optional per-domain Foundry keying.
 - Product check (can an operator use it without editing files): partly. Entries are stored configuration and the switch is a profile value, but the switch is a deploy-time env/Helm/Bicep setting and the settings entries need the admin API (PRP-45) or console (PRP-57); the operator role assignments on the target account/gateway are manual.
+- Audit 2026-11-30: open follow-up issues unlinked from `issues:` (still open, tracked on GitHub): #132.

@@ -14,6 +14,9 @@ import {
   ADMIN_PRODUCERS_ROUTE,
   ADMIN_REVIEW_POLICY_ROUTE,
 } from "../sources/apiPaths";
+import { ADMIN_CAPTURE_ROUTE } from "../capture/paths";
+import { ADMIN_NOTIFICATIONS_ROUTE } from "../notifications/paths";
+import { ADMIN_QUARANTINE_ROUTE } from "../quarantine/paths";
 
 export interface AdminArea {
   readonly id: string;
@@ -105,6 +108,31 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Review policy",
     to: `/${ADMIN_REVIEW_POLICY_ROUTE}`,
     description: "Approval rules, SLAs and escalation for human review.",
+    roles: ["Admin"],
+  },
+  // PRP-103 item 5: read-only interaction capture policies and status.
+  {
+    id: "capture",
+    label: "Interaction capture",
+    to: `/${ADMIN_CAPTURE_ROUTE}`,
+    description: "Capture policies, capture status, off reasons and counters (read-only).",
+    roles: ["Admin"],
+  },
+  // PRP-107 item 7: notification channels, subscriptions and deliveries.
+  {
+    id: "notifications",
+    label: "Notifications",
+    to: `/${ADMIN_NOTIFICATIONS_ROUTE}`,
+    description: "Channels, subscriptions and delivery status for governance alerts.",
+    roles: ["Admin"],
+  },
+  // PRP-79 item 4: read-only quarantine records; replay stays the operator CLI.
+  {
+    id: "quarantine",
+    label: "Quarantine",
+    to: `/${ADMIN_QUARANTINE_ROUTE}`,
+    description:
+      "Events the pipeline set aside, with the reason and the replay command (read-only).",
     roles: ["Admin"],
   },
 ];

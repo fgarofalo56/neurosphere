@@ -92,6 +92,10 @@ function useApi(permissions: readonly string[], routes: Record<string, Handler |
         }),
       );
     }
+    if (url.pathname === "/api/v1/catalog/completeness") {
+      // The completeness tile (PRP-76) loads beside the list; it is covered in undeclared.test.tsx.
+      return Promise.resolve(json({ code: "not_found", status: 404, title: "n/a" }, 404));
+    }
     calls.push(call);
     const route = routes[`${method} ${url.pathname}`];
     if (route === undefined)
