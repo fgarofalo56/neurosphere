@@ -1,7 +1,9 @@
 ---
 name: PRP-79-agent-sdk-and-telemetry-onboarding
-status: active
+status: shipped
 started: 2026-12-03
+shipped: 2026-12-03
+pr: 473
 priority: P1
 order: 70
 review: required
@@ -35,17 +37,17 @@ Out of scope: the platform and copilot dogfooding span exporter (a separate foll
 - The edge mapping needs `gen_ai.agent.id` for the agent identity and fills the customer, source and cloud claims from the producer registration when omitted (`ingest/otlp_mapping.py:47-49,78`), so the SDK needs to send only the agent id and the credential.
 
 ## Acceptance criteria
-- [ ] Given a registered producer and its secret in an environment variable, When a developer calls `neurosphere_agent.init(agent_id=..., ingest_url=...)` and runs one span through `agent_span(...)`, Then the edge answers 202 and, on the local stack, the agent appears as a `draft` catalog entity within the projection interval.
-- [ ] Given `neurosphere_agent.verify_connection()`, Then it returns a result with a reason code for each failure class (`ingest_not_configured` 503, unauthorized 401, rate-limited 429, unreachable, unsupported media) and a plain-English next step; it never prints the credential or the response body.
-- [ ] Given a span carrying prompt or response attributes, Then they are dropped before send and counted (reuse of `redact_outgoing`); the package exposes no option to send bodies in this PRP (opt-in capture is PRP-111, a separate policy-gated source; the redaction guard here is unchanged).
-- [ ] Tool and service identity: given a tool call or a service-bound span, the SDK sets the attributes PRP-100's OTLP mapping turns into the PRP-70 fold F1 fields (`tool.tool_name`, `tool.external_tool_id`, `service.external_service_id`, `mcp_server_ref`; attribute names read from PRP-100 "Interfaces provided" at execution); a span without them sends none and still validates.
-- [ ] Given an exporter that sends `Content-Encoding: gzip`, When the body is within `max_body_bytes` after decompression, Then the edge accepts it; Given a decompressed size over the limit, a malformed gzip stream, a nested or non-gzip encoding, Then the edge answers the existing 4xx reason codes with a bounded amount of work (no unbounded decompression); `identity` bodies behave exactly as today.
-- [ ] Given a customer-level administrator, When they call `GET /api/v1/admin/quarantine`, Then they get a bounded page of quarantine records (doc id, reason, attempts, quarantined time, source id, event id, replayed flag) filterable by reason and date, and `GET /api/v1/admin/quarantine/{doc_id}` returns the record with its body-free payload or hash and size; callers without customer-level `config.manage` get 403 with a denial record; the list never scans more than a configured number of blobs and reports `truncated`.
-- [ ] Given the admin console, Then a Quarantine page lists and filters records, shows the reason with a one-line explanation per `QuarantineReason`, shows the replay command text for an operator, and states that replay is a CLI action; it passes axe and keyboard checks.
-- [ ] Given the local stack with the dev producer, Then an integration test runs the quickstart's code verbatim (extracted from `docs/connectors/quickstart.md` between marker comments) and sees 202 plus the entity; a second test posts a malformed event, waits for the worker, and finds it through the quarantine API.
-- [ ] The new workspace member is in `pyproject.toml` members, `uv.lock`, `docs/licenses.md` and the ADR-0002 table, every `uv sync --frozen` Dockerfile still builds its lock closure (verified per image with `grep` of the lock closure; copies added only where the closure demands), and the sharded CI python job still covers the new test root.
-- [ ] No credential appears in the package, the docs examples, test output or log lines; the quickstart reads the secret from an environment variable and names the dev-only compose secret as dev only.
-- PRP exit: touched suites, `tests/security/authz`, frontend gates for the page, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `services/api/openapi.json` regenerated.
+- [x] Given a registered producer and its secret in an environment variable, When a developer calls `neurosphere_agent.init(agent_id=..., ingest_url=...)` and runs one span through `agent_span(...)`, Then the edge answers 202 and, on the local stack, the agent appears as a `draft` catalog entity within the projection interval. Evidence: `connectors/agent-sdk-python/tests/test_agent_init_and_span.py` (fake edge); local stack 2026-12-03 `-m integration tests/integration/agent_onboarding/test_quickstart.py` passed, worker counter `agent_drafts_created: 2` (needs `NS_AGENT_IDENTITY_DISCOVERY_DOMAIN`, compose default added; hosted wiring #474).
+- [x] Given `neurosphere_agent.verify_connection()`, Then it returns a result with a reason code for each failure class (`ingest_not_configured` 503, unauthorized 401, rate-limited 429, unreachable, unsupported media) and a plain-English next step; it never prints the credential or the response body. Evidence: `connectors/agent-sdk-python/tests/test_agent_verify_connection.py`, `test_agent_secret_hygiene.py`.
+- [x] Given a span carrying prompt or response attributes, Then they are dropped before send and counted (reuse of `redact_outgoing`); the package exposes no option to send bodies in this PRP (opt-in capture is PRP-111, a separate policy-gated source; the redaction guard here is unchanged). Evidence: `connectors/agent-sdk-python/tests/test_agent_redaction.py`; review of item 1 confirmed the import, not a copy.
+- [x] Tool and service identity (evidence: `connectors/agent-sdk-python/tests/test_agent_tool_service_identity.py`; names from `otlp_mapping.py:85-97`): given a tool call or a service-bound span, the SDK sets the attributes PRP-100's OTLP mapping turns into the PRP-70 fold F1 fields (`tool.tool_name`, `tool.external_tool_id`, `service.external_service_id`, `mcp_server_ref`; attribute names read from PRP-100 "Interfaces provided" at execution); a span without them sends none and still validates.
+- [x] Given an exporter that sends `Content-Encoding: gzip`, When the body is within `max_body_bytes` after decompression, Then the edge accepts it; Given a decompressed size over the limit, a malformed gzip stream, a nested or non-gzip encoding, Then the edge answers the existing 4xx reason codes with a bounded amount of work (no unbounded decompression); `identity` bodies behave exactly as today. Evidence: `services/api/tests/ingest_encoding/test_gzip_accept.py`, `test_gzip_limits.py` (bomb test measures output); `services/api/tests/ingest` unchanged and passing.
+- [x] (Evidence: `services/api/tests/admin_quarantine_api/`, `tests/security/authz/test_admin_quarantine*.py` 68 cases; deep-cursor listing walk follow-up #475.) Given a customer-level administrator, When they call `GET /api/v1/admin/quarantine`, Then they get a bounded page of quarantine records (doc id, reason, attempts, quarantined time, source id, event id, replayed flag) filterable by reason and date, and `GET /api/v1/admin/quarantine/{doc_id}` returns the record with its body-free payload or hash and size; callers without customer-level `config.manage` get 403 with a denial record; the list never scans more than a configured number of blobs and reports `truncated`.
+- [x] (Evidence: `frontend/src/features/admin/quarantine/__tests__/quarantine.test.tsx`, `frontend/tests/e2e/admin-quarantine/quarantine.spec.ts`, a11y routes + keyboard specs in CI.) Given the admin console, Then a Quarantine page lists and filters records, shows the reason with a one-line explanation per `QuarantineReason`, shows the replay command text for an operator, and states that replay is a CLI action; it passes axe and keyboard checks.
+- [x] Given the local stack with the dev producer, Then an integration test runs the quickstart's code verbatim (extracted from `docs/connectors/quickstart.md` between marker comments) and sees 202 plus the entity; a second test posts a malformed event, waits for the worker, and finds it through the quarantine API. Evidence: local stack 2026-12-03 `uv run pytest -m integration tests/integration/agent_onboarding` 2 passed; the malformed event is published to the hub directly (the edge validates the same contracts, so it cannot accept one the worker quarantines); `test_quickstart_snippet.py` runs in CI.
+- [x] (Evidence: `uv lock --check`, `licenses_report.py --check` PASS, `docker build --target builder -f services/api/Dockerfile .` OK, CI image jobs green, `tests/test_ci_python_shards.py` passed.) The new workspace member is in `pyproject.toml` members, `uv.lock`, `docs/licenses.md` and the ADR-0002 table, every `uv sync --frozen` Dockerfile still builds its lock closure (verified per image with `grep` of the lock closure; copies added only where the closure demands), and the sharded CI python job still covers the new test root.
+- [x] No credential appears in the package, the docs examples, test output or log lines; the quickstart reads the secret from an environment variable and names the dev-only compose secret as dev only. Evidence: `test_agent_secret_hygiene.py`, `tests/integration/agent_onboarding/test_quickstart_snippet.py`, gitleaks over `origin/main..HEAD` clean, CI secret scan green.
+- [x] PRP exit (evidence: PR #473 check-runs 35 success / 4 skipped at a7a9ac2d; `validate_planning.py` PASS; `openapi.json` regenerated in item 3, no drift at close): touched suites, `tests/security/authz`, frontend gates for the page, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `services/api/openapi.json` regenerated.
 
 ## Clarifications (decided)
 | # | Question | Options offered | Decision |
@@ -262,10 +264,27 @@ OTLP protobuf; the TypeScript or any non-Python SDK; a published package; a quar
 | 6 | merged | worktree-agent-a6cc14ffd7d5537c3 + orchestrator | authz suite (sonnet, commit b80c9fc5): 68 cases, no authorization defect; orchestrator verify PASS (ruff, pyright, quarantine + producers authz 102 passed); review APPROVE; Tier-3 regen (openapi, docs/reference, status table) no drift; changelog fragment + CodeQL fixes c0616ee5 (4 alerts on items 1/5 code); follow-ups #474 (hosted discovery domain), #475 (quarantine reader/review follow-ups), #476 dogfooding exporter, #477 Entra producer authenticator, #478 OTLP protobuf |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-03, PR #473 (head a7a9ac2d; CI 35 success / 4 skipped). Item merges: 54174351 (2), 42c9c84f (1), be360c26 (3), 0a8ae99f (5), 35dd0f39 (4), 1999f036 (6); fix-forwards: onboarding discovery domain + keep-alive retry, CodeQL fixes c0616ee5, builder order a7a9ac2d.
 - Deviations:
-- Descoped items:
+  - Session mode, 3 lanes. Items 3 and 4 carried their own route and inventory lines (plan approval), so CI stayed green between merges.
+  - Test basenames were prefixed (`test_agent_*`, `test_quarantine_*`) because the planned names clash repo-wide.
+  - The events route is `POST /api/v1/ingest/events` (`application/cloudevents+json`), not `/otlp/events`.
+  - Gzip refusals reuse `MALFORMED_JSON` (malformed, truncated, multi-member, trailing bytes) and `BODY_TOO_LARGE`. `limits.py` is unchanged.
+  - The quarantine builder follows `sources_status` instead of being appended last. Three existing order pins require governance, admin and analytics to stay last; caught in CI.
+  - The replay command is `scripts/replay/replay.py` (there is no `python -m neurosphere_workers.quarantine`). The page's date filter is a validated text input, because a native date input trapped the keyboard sweep.
+  - The malformed-event integration test publishes to the hub directly. The edge validates the same contracts, so it cannot accept an event the worker would quarantine.
+  - Compose now defaults `NS_AGENT_IDENTITY_DISCOVERY_DOMAIN` to `commercial:synthco:sandbox:domain:dom-001` (owner decision 2026-12-03). Without it, quickstart agents never become drafts.
+  - Item 6 has no separate implementer for regeneration: openapi and `docs/reference` were regenerated in item 3, with no drift at close.
+- Descoped items: none.
 - OPEN gates:
+  - A hosted ingest + quarantine run with a real producer (PRP-82 deploy, evidence in PRP-64). Hosted drafts also need #474.
+  - Gzip throughput at 1k/10k events/s (PRP-84, PRP-66).
+  - SDK publication to a package index (operator approval).
+  - The draft agent's node on the live map is documented but not covered by an automated check.
 - Env vars for the operator:
-- Follow-up issues:
-- Product check (can a person use it): follow the quickstart on a clean checkout and watch the agent appear:
+  - SDK side: `NS_AGENT_ID`, `NS_AGENT_INGEST_URL`, `NS_AGENT_INGEST_TOKEN`.
+  - API: `NS_QUARANTINE_CONTAINER`, `NS_QUARANTINE_STORAGE_ACCOUNT` (hosted, managed identity), `NS_QUARANTINE_LIST_MAX_BLOBS` (default 5000).
+  - Workers: `NS_AGENT_IDENTITY_DISCOVERY_DOMAIN`. Required for draft agents; hosted wiring is #474.
+- Follow-up issues: #474 hosted discovery domain (Helm/Bicep); #475 quarantine reader and review follow-ups; #476 dogfooding exporter; #477 Entra producer authenticator; #478 OTLP protobuf.
+- Product check (can a person use it): on the local stack (`make stack-up`), the quickstart snippet taken verbatim from `docs/connectors/quickstart.md` got 202 from the edge and the worker created the draft agent. A malformed event was then listed by `GET /api/v1/admin/quarantine`. Hosted: not yet. It needs a producer registered by an administrator, plus #474.
+- Local-stack note: after the Event Hubs emulator was recreated, stale ingestion checkpoints in Azurite stopped consumption. Clearing the checkpoint blobs fixed it (a local artifact).
