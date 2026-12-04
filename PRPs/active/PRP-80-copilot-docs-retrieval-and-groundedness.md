@@ -240,8 +240,8 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 | 2 | merged | worktree-agent-af50bd349c5684805 (sonnet) | 5f1100ef merged b76a3ab6 (+4ca30bf2 import sort); 38 passed together; review APPROVE (follow-ups: negative clock delta, unbounded cache) |
 | 3 | merged | worktree-agent-a43fb96c7d78a5d7e (sonnet) | a2a2c24c merged 4ff9a17a; 482 passed on integration; review APPROVE (registered via extra_specs seam, copilot_registry.py untouched; import cycle broken with TYPE_CHECKING + lazy constant) |
 | 4 | merged | worktree-agent-a898e3fa8485cba06 (sonnet) | 14a37cc7 merged; 3422 passed on branch (only docs/reference drift, regenerated on integration 40d20f90); review APPROVE (follow-up: boundary-aware docs base-url prefix) |
-| 5 | review | worktree-agent-af61e42ea2193ca88 (sonnet) | e8d3c683; verified 2026-12-04: ruff/pyright clean, 23 passed, 100/100 grounded offline, negative control fails all, gitleaks clean; judge renamed groundedness_judge.py; reviewer dispatched |
-| 6 | todo | | |
+| 5 | merged | worktree-agent-af61e42ea2193ca88 (sonnet) | e8d3c683 merged 27e63c42; 100/100 grounded offline, negative control fails all, gitleaks clean; 233 passed with neighbouring copilot suites; judge renamed groundedness_judge.py; review APPROVE (follow-up: redaction mangles long docs URLs/point ids in model-visible tool content) |
+| 6 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-04 |
 | 7 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-04 (after #480 fixed main's jsdom lockfile). Note: owner merged #479 at items 1-2; items 3+ continue on PR 481 |
 | 8 | todo | | |
 
