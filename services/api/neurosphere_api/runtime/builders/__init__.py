@@ -419,6 +419,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         admin_platform.BUILDER,
         admin_system.BUILDER,
         sources_status.BUILDER,
+        quarantine.BUILDER,  # PRP-79: optional blob quarantine reader
         catalog_revisions.BUILDER,  # PRP-76: optional revision store
         agent_identity.BUILDER,
         interactions.BUILDER,
@@ -426,5 +427,4 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         governance.BUILDER,
         admin.BUILDER,
         analytics.BUILDER,
-        quarantine.BUILDER,  # PRP-79: optional blob quarantine reader
     )
