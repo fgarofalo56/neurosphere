@@ -108,4 +108,30 @@ def admin_client(base: str) -> Any:
     if reply.status != 200:
         http.close()
         pytest.skip(f"the API refused the operator token ({reply.status})")
-    return http
+    return _ReconnectingClient(http, demo.CheckError)
+
+
+class _ReconnectingClient:
+    """Retry a GET once after a dropped keep-alive connection.
+
+    uvicorn closes an idle keep-alive connection after 5 s. The tests poll on a slower
+    cadence (and wait on the snippet subprocess), so the first GET after a pause can land
+    on a socket the server already closed (``RemoteProtocolError``). The pool drops that
+    connection, so one retry opens a fresh one; a second failure is a real outage.
+    """
+
+    def __init__(self, http: Any, check_error: type[Exception]) -> None:
+        self._http = http
+        self._check_error = check_error
+
+    def __repr__(self) -> str:
+        return repr(self._http)
+
+    def get(self, path: str, query: Any = ()) -> Any:
+        try:
+            return self._http.get(path, query)
+        except self._check_error:
+            return self._http.get(path, query)
+
+    def close(self) -> None:
+        self._http.close()

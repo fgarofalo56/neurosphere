@@ -70,6 +70,8 @@ if not check.ok:
 
 An agent the catalog has not seen becomes a `draft` entity with `discovered_from=telemetry` once the worker has processed the span (within the projection interval, usually seconds locally).
 
+A draft needs a domain. The quickstart span carries none, so the worker stamps the domain named by the worker setting `NS_AGENT_IDENTITY_DISCOVERY_DOMAIN` (a domain id of the same cloud and customer). The local compose stack sets it to the seeded sandbox domain `commercial:synthco:sandbox:domain:dom-001`. In a hosted environment an administrator sets it; while it is unset the edge still accepts your spans, but no draft is created and the worker counts `agent_undiscoverable_no_domain` (see `docs/runbooks/agent-identity-resolution.md`).
+
 - Catalog: open the Catalog page and filter by lifecycle `draft`, or call `GET /api/v1/catalog/entities?entity_type=agent&lifecycle=draft`.
 - Map: open the live map for the agent's domain; the draft agent appears as a node.
 

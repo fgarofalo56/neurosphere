@@ -262,6 +262,11 @@ services:
       # PRP-71: the demo profile points the evaluation pilot at a demo-world domain.
       NS_WORKER_EVAL_PILOT_DOMAIN_ID: ${NS_WORKER_EVAL_PILOT_DOMAIN_ID:-commercial:synthco:sandbox:domain:dom-001}
       NS_WORKER_EVAL_PILOT_SUBJECT_ID: commercial:synthco:sandbox:agent:a-000000
+      # PRP-79: domain stamped on events of agents the catalog does not know yet (derived), so
+      # an agent connected through the quickstart becomes a draft entity. Same seeded domain as
+      # the evaluation pilot; events that carry their own domain are unaffected. Hosted
+      # deployments set this per environment.
+      NS_AGENT_IDENTITY_DISCOVERY_DOMAIN: ${NS_AGENT_IDENTITY_DISCOVERY_DOMAIN:-commercial:synthco:sandbox:domain:dom-001}
       NS_WORKER_EVAL_OFFLINE_INTERVAL_SECONDS: "300"
       # Write targets (PRP-35): same names as the api; OFF by default (empty registry).
       NS_FOUNDRY_ENABLED: ${NS_FOUNDRY_ENABLED:-false}
