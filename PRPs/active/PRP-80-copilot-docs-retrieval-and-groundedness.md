@@ -236,8 +236,8 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
+| 1 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-03 |
+| 2 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-03 |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
