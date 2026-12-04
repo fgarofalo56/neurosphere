@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+from pydantic import BaseModel, ConfigDict
+
 from neurosphere_core.aggregates.models import (
     AggregateWindow,
     CostPoint,
@@ -31,7 +33,6 @@ from neurosphere_core.aggregates.models import (
     parse_time,
 )
 from neurosphere_core.copilot.tools.ports import MetricsReader
-from pydantic import BaseModel, ConfigDict
 
 SUMMARY_CACHE_SECONDS = 300
 MAX_SUMMARY_DOMAINS = 5
