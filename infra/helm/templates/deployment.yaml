@@ -73,6 +73,7 @@ spec:
           {{- $scan := and (eq $name "api") $.Values.scan.enabled }}
           {{- $deployApply := and (or (eq $name "api") (eq $name "workers")) $.Values.deployApply.enabled }}
           {{- $search := and (eq $name "api") $.Values.search.provider }}
+          {{- $copilot := and (eq $name "api") $.Values.copilot.mode }}
           {{- $evalApi := and (eq $name "api") $.Values.evaluation.pilotDatasetIds }}
           {{- $evalWorker := and (eq $name "workers") (or $.Values.workers.roles $.Values.evaluation.dataDir) }}
           {{- $producerStore := and (eq $name "api") $.Values.ingest.producerStore }}
@@ -88,7 +89,7 @@ spec:
           {{- end }}
           {{- end }}
           {{- end }}
-          {{- if or $.Values.env $apimFront $ingestFile $admissionFile $scan $deployApply $search $evalApi $evalWorker $producerStore $workerData $probeApi }}
+          {{- if or $.Values.env $apimFront $ingestFile $admissionFile $scan $deployApply $search $copilot $evalApi $evalWorker $producerStore $workerData $probeApi }}
           env:
             {{- range $k, $v := $.Values.env }}
             - name: {{ $k }}
@@ -208,6 +209,47 @@ spec:
             {{- end }}
             {{- with $.Values.search.region }}
             - name: NS_SEARCH_REGION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if $copilot }}
+            # Governed copilot (PRP-80 item 8); names only, identity is managed identity. Unset keeps it disabled.
+            - name: NS_COPILOT_MODE
+              value: {{ $.Values.copilot.mode | quote }}
+            {{- with $.Values.copilot.endpoint }}
+            - name: NS_COPILOT_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.deployment }}
+            - name: NS_COPILOT_DEPLOYMENT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.apiVersion }}
+            - name: NS_COPILOT_API_VERSION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.region }}
+            - name: NS_COPILOT_REGION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.modelFeature }}
+            - name: NS_COPILOT_MODEL_FEATURE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.sku }}
+            - name: NS_COPILOT_SKU
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.oauthScope }}
+            - name: NS_COPILOT_OAUTH_SCOPE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.docsDir }}
+            - name: NS_COPILOT_DOCS_DIR
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $.Values.copilot.docsBaseUrl }}
+            - name: NS_COPILOT_DOCS_BASE_URL
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
