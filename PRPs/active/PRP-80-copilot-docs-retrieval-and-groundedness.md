@@ -1,6 +1,9 @@
 ---
 name: PRP-80-copilot-docs-retrieval-and-groundedness
-status: backlog
+status: active
+started: 2026-12-03
+execution: session
+max_lanes: 2
 priority: P1
 order: 73
 review: required
@@ -104,6 +107,7 @@ owns:
   - packages/core/neurosphere_core/copilot/retrieval/**
   - packages/core/neurosphere_core/copilot/tools/search_docs.py
   - packages/core/neurosphere_core/copilot/tools/registry.py
+  - packages/core/neurosphere_core/copilot/tools/copilot_registry.py
   - packages/core/neurosphere_core/copilot/tools/__init__.py
   - packages/core/tests/copilot_retrieval/**
   - services/api/neurosphere_api/copilot/**
@@ -113,7 +117,10 @@ owns:
   - frontend/src/features/copilot/**
   - frontend/tests/mock-api/copilot.ts
   - docs/runbooks/copilot.md
-tier1: []
+tier1:
+  - infra/helm/values.yaml
+  - infra/helm/templates/deployment.yaml
+  - tests/unit/infra/test_helm_render.py
 tier2_appends:
   - mkdocs.yml
 must_not_touch:
@@ -224,14 +231,14 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2, 3 and 4 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 2, 3 and 4 accepted by the owner at plan approval, 2026-12-03; the owner also granted `copilot_registry.py` to item 3, where `build_copilot_registry` actually lives, and the Helm Tier-1 edit to item 8)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
+| 1 | merged | worktree-agent-a774b048b8ca7264e (sonnet) | c1ecfd61 merged 96fb2c18; 28 passed, ruff/pyright clean; review APPROVE (follow-ups: end-tag scan cost, term length cap) |
+| 2 | merged | worktree-agent-af50bd349c5684805 (sonnet) | 5f1100ef merged b76a3ab6 (+4ca30bf2 import sort); 38 passed together; review APPROVE (follow-ups: negative clock delta, unbounded cache) |
+| 3 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-03 |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
