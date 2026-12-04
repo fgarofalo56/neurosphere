@@ -242,7 +242,7 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 | 4 | merged | worktree-agent-a898e3fa8485cba06 (sonnet) | 14a37cc7 merged; 3422 passed on branch (only docs/reference drift, regenerated on integration 40d20f90); review APPROVE (follow-up: boundary-aware docs base-url prefix) |
 | 5 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-03 |
 | 6 | todo | | |
-| 7 | todo | | |
+| 7 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-04 (after #480 fixed main's jsdom lockfile). Note: owner merged #479 at items 1-2; items 3+ continue on PR 481 |
 | 8 | todo | | |
 
 ## Completion note (filled at ship)
