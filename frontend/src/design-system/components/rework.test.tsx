@@ -77,7 +77,11 @@ describe("KpiCard", () => {
     );
     const card = container.querySelector<HTMLElement>("[data-slot='kpi-card']");
     expect(card?.getAttribute("data-accent")).toBe("failing");
-    expect(card?.style.boxShadow).toContain("inset 3px 0 0");
+    // jsdom 31 serializes the shorthand in canonical order ("<color> 3px 0px inset"), older
+    // versions kept the authored order ("inset 3px 0 0 <color>"): assert the parts, not the order.
+    const edge = card?.style.boxShadow ?? "";
+    expect(edge).toMatch(/\binset\b/);
+    expect(edge).toMatch(/(^|\s)3px\s+0(px)?(\s|$)/);
     const value = container.querySelector("[data-slot='kpi-value']");
     expect(computed(value, "font-variant-numeric")).toContain("tabular-nums");
     expect(screen.queryByText("Failing")).toBeNull();

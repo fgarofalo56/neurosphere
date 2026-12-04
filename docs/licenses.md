@@ -172,14 +172,12 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | wrapt | 2.5.0 | BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 
-## npm (pnpm-lock.yaml) - 458 packages
+## npm (pnpm-lock.yaml) - 452 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
 | @adobe/css-tools | 4.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @apidevtools/json-schema-ref-parser | 11.9.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @asamuzakjp/css-color | 7.1.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @asamuzakjp/dom-selector | 10.0.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | @azure/msal-browser | 5.30.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @azure/msal-common | 16.17.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -188,7 +186,6 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @babel/helper-validator-identifier | 7.29.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.10 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @bramus/specificity | 2.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @cacheable/memory | 2.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @cacheable/utils | 2.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @emnapi/core | 2.0.0-beta.2 | MIT | dev-only | pre-release version; no support window recorded |
@@ -385,7 +382,6 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | cookie | 2.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | cookie-es | 3.1.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | cross-spawn | 7.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| css-tree | 3.2.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | d3-array | 3.2.4 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
