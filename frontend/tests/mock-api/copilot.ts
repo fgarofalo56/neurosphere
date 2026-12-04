@@ -29,6 +29,7 @@ export const FIXTURE_NAMES = [
   "action_suggestion",
   "error",
   "chart_saveable",
+  "docs_citations",
 ] as const;
 export type FixtureName = (typeof FIXTURE_NAMES)[number];
 
@@ -435,7 +436,30 @@ async function streamFixture(
     },
     { record_id: "r3", kind: "cost_record", source: "billing", as_of: null, freshness: "unknown" },
   ];
-  for (const c of citations) sse(res, "citation", c);
+  // PRP-80: the `docs_citations` fixture adds a document link and a telemetry-summary window.
+  const docsCitations =
+    fixture === "docs_citations"
+      ? [
+          {
+            record_id: "r4",
+            kind: "document",
+            source: "register-producer runbook",
+            as_of: NOW,
+            freshness: "fresh",
+            url: "https://fgarofalo56.github.io/neurosphere/runbooks/register-producer/#steps",
+          },
+          {
+            record_id: "r5",
+            kind: "telemetry_summary",
+            source: "telemetry summaries",
+            as_of: NOW,
+            freshness: "fresh",
+            window_start: "2026-12-03T14:00:00Z",
+            window_end: "2026-12-04T14:00:00Z",
+          },
+        ]
+      : [];
+  for (const c of [...citations, ...docsCitations]) sse(res, "citation", c);
   sse(
     res,
     "chart",

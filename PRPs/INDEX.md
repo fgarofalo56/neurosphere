@@ -4,15 +4,13 @@
 
 ## Active
 
-| PRP | Priority | Progress | Items | Models | Review |
-|---|---|---|---|---|---|
-| [PRP-80-copilot-docs-retrieval-and-groundedness](active/PRP-80-copilot-docs-retrieval-and-groundedness.md) | P1 | 2/8 (25%) | todo 5, in-progress 1, merged 2 | opus / sonnet | required |
+_none_
 
 ## Backlog
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-64-live-gates-campaign](backlog/PRP-64-live-gates-campaign.md) | P1 | 52 | PRP-11-analytics-adapters, PRP-40-audit-search-export-and-siem-sink, PRP-58-hosted-data-path-and-environment-hardening, PRP-62-aws-bedrock-reference-connector, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-80-copilot-docs-retrieval-and-groundedness | PRP-80-copilot-docs-retrieval-and-groundedness (active) | sonnet / sonnet | required |
+| [PRP-64-live-gates-campaign](backlog/PRP-64-live-gates-campaign.md) | P1 | 52 | PRP-11-analytics-adapters, PRP-40-audit-search-export-and-siem-sink, PRP-58-hosted-data-path-and-environment-hardening, PRP-62-aws-bedrock-reference-connector, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-80-copilot-docs-retrieval-and-groundedness | - | sonnet / sonnet | required |
 | [PRP-66-operations-and-sign-off-gates](backlog/PRP-66-operations-and-sign-off-gates.md) | P1 | 54 | PRP-21-scale-federation-finops-and-dr, PRP-49-per-agent-aggregates-and-map-metrics, PRP-55-real-deploy-apply, PRP-58-hosted-data-path-and-environment-hardening, PRP-63-delivery-pipeline-to-hosted, PRP-67-hosted-environment-hardening, PRP-84-ingest-throughput-and-autoscaling, PRP-82-hosted-profile-everything-on, PRP-77-live-map-filters-search-and-incident-view, PRP-109-north-star-scenario-acceptance | PRP-84-ingest-throughput-and-autoscaling (backlog) | sonnet / sonnet | required |
 | [PRP-84-ingest-throughput-and-autoscaling](backlog/PRP-84-ingest-throughput-and-autoscaling.md) | P1 | 75 | PRP-58-hosted-data-path-and-environment-hardening, PRP-67-hosted-environment-hardening, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-103-interaction-capture-policy-and-edge | - | sonnet / sonnet | required |
 | [PRP-85-deployment-target-ports-and-adapter-boundary](backlog/PRP-85-deployment-target-ports-and-adapter-boundary.md) | P1 | 76 | - | - | opus / sonnet | required |
@@ -57,7 +55,7 @@
 | [PRP-132-alert-rules-and-incidents](backlog/PRP-132-alert-rules-and-incidents.md) | P2 | 132 | PRP-107-notification-channels-and-subscriptions, PRP-105-policy-engine-core, PRP-115-budget-evaluation-alerts-and-enforcement, PRP-110-governance-contracts-b | PRP-115-budget-evaluation-alerts-and-enforcement (backlog); PRP-110-governance-contracts-b (backlog) | sonnet / sonnet | required |
 | [PRP-133-ticketing-integration](backlog/PRP-133-ticketing-integration.md) | P2 | 133 | PRP-132-alert-rules-and-incidents, PRP-117-connector-runner-and-estate-foundation, PRP-101-sensitive-information-detectors-and-redaction | PRP-132-alert-rules-and-incidents (backlog); PRP-117-connector-runner-and-estate-foundation (backlog) | opus / sonnet | required |
 | [PRP-134-chargeback-showback-and-success-metrics](backlog/PRP-134-chargeback-showback-and-success-metrics.md) | P2 | 134 | PRP-75-find-an-agent-ui-and-recommendation-metrics, PRP-76-catalog-registration-completeness, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-115-budget-evaluation-alerts-and-enforcement, PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-137-telemetry-agent-identity-resolution | PRP-115-budget-evaluation-alerts-and-enforcement (backlog) | sonnet / sonnet | required |
-| [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | P2 | 135 | PRP-72-agent-and-tool-recommender-backend, PRP-80-copilot-docs-retrieval-and-groundedness, PRP-60-search-indexing-hardening | PRP-80-copilot-docs-retrieval-and-groundedness (active) | sonnet / sonnet | required |
+| [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | P2 | 135 | PRP-72-agent-and-tool-recommender-backend, PRP-80-copilot-docs-retrieval-and-groundedness, PRP-60-search-indexing-hardening | - | sonnet / sonnet | required |
 | [PRP-136-governance-live-gates-campaign](backlog/PRP-136-governance-live-gates-campaign.md) | P2 | 136 | PRP-102-encrypted-interaction-store-and-retention, PRP-107-notification-channels-and-subscriptions, PRP-109-north-star-scenario-acceptance, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-112-gateway-policy-enforcement-apim, PRP-118-agent-identity-and-entra-entitlements, PRP-120-purview-labels-classifications-and-lineage, PRP-121-unity-catalog-connector-and-lineage-push-back, PRP-122-m365-copilot-and-copilot-studio-connector, PRP-123-github-copilot-and-cursor-connectors, PRP-124-openai-chatgpt-enterprise-connector, PRP-125-anthropic-claude-connector, PRP-126-shadow-ai-discovery-identity-and-cloud-apps, PRP-129-cicd-registration-and-policy-gate, PRP-133-ticketing-integration | PRP-111-interaction-capture-sources-sdk-and-gateway (backlog); PRP-112-gateway-policy-enforcement-apim (backlog); PRP-118-agent-identity-and-entra-entitlements (backlog); PRP-120-purview-labels-classifications-and-lineage (backlog); PRP-121-unity-catalog-connector-and-lineage-push-back (backlog); PRP-122-m365-copilot-and-copilot-studio-connector (backlog); PRP-123-github-copilot-and-cursor-connectors (backlog); PRP-124-openai-chatgpt-enterprise-connector (backlog); PRP-125-anthropic-claude-connector (backlog); PRP-126-shadow-ai-discovery-identity-and-cloud-apps (backlog); PRP-129-cicd-registration-and-policy-gate (backlog); PRP-133-ticketing-integration (backlog) | sonnet / sonnet | required |
 | [PRP-69-mcp-private-network-servers](backlog/PRP-69-mcp-private-network-servers.md) | P3 | 57 | - | - | opus / sonnet | required |
 
@@ -69,6 +67,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-80-copilot-docs-retrieval-and-groundedness](shipped/PRP-80-copilot-docs-retrieval-and-groundedness.md) | 2026-12-04 | #481 |
 | [PRP-109-north-star-scenario-acceptance](shipped/PRP-109-north-star-scenario-acceptance.md) | 2026-12-03 | #467 |
 | [PRP-79-agent-sdk-and-telemetry-onboarding](shipped/PRP-79-agent-sdk-and-telemetry-onboarding.md) | 2026-12-03 | #473 |
 | [PRP-67-hosted-environment-hardening](shipped/PRP-67-hosted-environment-hardening.md) | 2026-12-01 | #451 |

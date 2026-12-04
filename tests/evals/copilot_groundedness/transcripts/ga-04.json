@@ -1,0 +1,34 @@
+{
+  "id": "ga-04",
+  "principal": "operator",
+  "question": "Which model deployment does the Invoice Triage Agent use?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:agent:invoice-triage"
+              ],
+              "relations": [
+                "uses_model"
+              ],
+              "direction": "outgoing"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The Invoice Triage Agent uses the gpt-4o-finance deployment [cite:r3]."
+}

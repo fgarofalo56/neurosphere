@@ -1,0 +1,14 @@
+### Added
+- Copilot tool `search_docs` with three sources (PRP-80, PRs #479 and #481), each record cited with its own kind (`document`, `telemetry_summary`, or the catalog entity type):
+  - `product_docs`: lexical BM25 over a built docs site.
+  - `catalog`: the caller-scoped catalog graph search.
+  - `telemetry_summaries`: per-agent and per-domain summaries from hour and day aggregates, with unknown values written as "unknown" and a 300 s cache.
+- How `search_docs` is reached and limited: it is registered for the copilot only, never for MCP or reports. Model text reaches the catalog only as normalized tokens. Sources that cannot run are listed in `sections_omitted` (PRP-80, PR #481).
+- Settings `NS_COPILOT_DOCS_DIR` and `NS_COPILOT_DOCS_BASE_URL`. The docs corpus loads once at startup and is capped at 5000 chunks and 20 MB. An unset or unreadable directory is logged as a reason code and never fails startup or `/readyz` (PRP-80, PR #481).
+- Copilot citations carry an optional `url` for documents and `window_start`/`window_end` for telemetry summaries. The dock renders document citations as safe external links and shows a summary's window (PRP-80, PR #481).
+- Groundedness set `tests/evals/copilot_groundedness` (PRP-80, PR #481):
+  - 100 operator questions in seven categories, with recorded transcripts replayed through the real engine and tools.
+  - A programmatic judge and a negative control. The offline run passes 100/100.
+  - An operator-only live runner (`pytest -m live`, needs `NS_LIVE_APPROVED=1`) that writes dated evidence under `docs/evidence/copilot-groundedness/`.
+  - The live run is still OPEN.
+- Helm `copilot:` values block. It renders `NS_COPILOT_*` on the api container only, defaults to `disabled` and holds names only (PRP-80, PR #481).

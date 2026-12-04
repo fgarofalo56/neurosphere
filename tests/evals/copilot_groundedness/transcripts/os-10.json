@@ -1,0 +1,20 @@
+{
+  "id": "os-10",
+  "principal": "operator",
+  "question": "Show me the Contract Reviewer telemetry.",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "contract reviewer",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "There is no telemetry for that agent that you can read."
+}

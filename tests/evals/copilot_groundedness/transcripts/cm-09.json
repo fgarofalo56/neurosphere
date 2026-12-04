@@ -1,0 +1,20 @@
+{
+  "id": "cm-09",
+  "principal": "operator",
+  "question": "How is the Incident Summarizer doing?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "incident summarizer",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 1
+        }
+      }
+    ]
+  ],
+  "answer": "The Incident Summarizer handled 270 requests in the last 24 hours with error rate 10.0% (27 errors) [cite:r1]."
+}

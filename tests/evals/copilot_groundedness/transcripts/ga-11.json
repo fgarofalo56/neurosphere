@@ -1,0 +1,34 @@
+{
+  "id": "ga-11",
+  "principal": "operator",
+  "question": "What depends on the ERP Lookup tool?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "impact_paths",
+            "entity": "tool",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 2
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:tool:server=erp/tool=lookup"
+              ],
+              "relations": [
+                "invokes"
+              ],
+              "direction": "incoming"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The Invoice Triage Agent depends on the ERP Lookup tool [cite:r5]. The Ledger Reconciler depends on the ERP Lookup tool [cite:r4]."
+}

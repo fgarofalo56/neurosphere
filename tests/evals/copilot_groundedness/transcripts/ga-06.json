@@ -1,0 +1,33 @@
+{
+  "id": "ga-06",
+  "principal": "operator",
+  "question": "Which agents read personal data?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "list",
+            "entity": "grounding_source",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "filters": [
+              {
+                "field": "sensitivity_category",
+                "op": "eq",
+                "value": "pii"
+              }
+            ]
+          },
+          "access_mode": "read"
+        }
+      }
+    ]
+  ],
+  "answer": "The Answer Drafter reads personal data [cite:r1]. The Sentiment Scorer reads personal data [cite:r2]. The Budget Forecaster reads personal data [cite:r3]."
+}

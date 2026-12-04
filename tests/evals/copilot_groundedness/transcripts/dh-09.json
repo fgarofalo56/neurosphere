@@ -1,0 +1,20 @@
+{
+  "id": "dh-09",
+  "principal": "operator",
+  "question": "What is the default window of the cost dashboard?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "change the window default daily grain hourly view",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The default window is 7 days at daily grain [cite:r1]."
+}

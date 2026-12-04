@@ -1,0 +1,19 @@
+{
+  "id": "tl-02",
+  "principal": "operator",
+  "question": "What changed in finance in the last 24 hours?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 1440,
+          "sections": [
+            "changes"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "The Invoice Triage Agent had a catalog.update that ended in success [cite:r1]. The gpt-4o-finance deployment had a catalog.update that ended in success [cite:r3]. The Ledger Reconciler had an action.execute that ended in failure [cite:r5]."
+}

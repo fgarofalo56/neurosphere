@@ -1,0 +1,20 @@
+{
+  "id": "dh-04",
+  "principal": "operator",
+  "question": "How often should I rotate a connector credential?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "when to rotate connector credential",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "Rotate every 90 days, and straight away after any suspected exposure [cite:r2]."
+}

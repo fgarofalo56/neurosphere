@@ -1,0 +1,20 @@
+{
+  "id": "dh-16",
+  "principal": "operator",
+  "question": "How do I configure single sign-on federation?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "single sign-on federation",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The documentation I can search does not cover this."
+}

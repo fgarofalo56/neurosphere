@@ -1,0 +1,20 @@
+{
+  "id": "cm-11",
+  "principal": "operator",
+  "question": "What is the Budget Forecaster error rate?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "budget forecaster",
+          "sources": [
+            "telemetry_summaries"
+          ],
+          "limit": 1
+        }
+      }
+    ]
+  ],
+  "answer": "The Budget Forecaster error rate is unknown, because 72 requests with unknown outcome were reported in the last 24 hours [cite:r1]."
+}

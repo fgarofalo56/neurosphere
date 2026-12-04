@@ -1,0 +1,19 @@
+{
+  "id": "tl-05",
+  "principal": "operator",
+  "question": "Did the error count in operations change in the last hour?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 60,
+          "sections": [
+            "metric_shifts"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "Yes, errors in operations moved from 16.0 to 14.0, a change of -2.0 [cite:r5]."
+}

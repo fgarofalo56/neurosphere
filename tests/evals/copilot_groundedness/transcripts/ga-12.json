@@ -1,0 +1,34 @@
+{
+  "id": "ga-12",
+  "principal": "operator",
+  "question": "What does the Contract Reviewer read?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:agent:contract-reviewer"
+              ],
+              "relations": [
+                "reads"
+              ],
+              "direction": "outgoing"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "I could not find anything in your readable data that answers this."
+}

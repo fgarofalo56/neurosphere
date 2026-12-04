@@ -1,0 +1,20 @@
+{
+  "id": "dh-17",
+  "principal": "operator",
+  "question": "How do I tune the kubernetes cluster autoscaler?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "kubernetes cluster autoscaler",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The documentation I can search does not cover this."
+}

@@ -134,6 +134,24 @@ search:
   index: "" # NS_SEARCH_INDEX (empty = neurosphere-catalog)
   region: "" # NS_SEARCH_REGION
 
+# Governed copilot (PRP-80 item 8) on the api container only. Names only: never a credential value
+# (no key, secret or password; a NS_COPILOT_* name containing KEY, SECRET or PASSWORD refuses API
+# startup). The model call uses managed identity / workload identity. mode: disabled (default; the
+# copilot routes answer 503) | approved_endpoint (set endpoint, deployment, region, modelFeature).
+# Empty values other than mode are not rendered. docsDir needs a built docs site inside the api
+# image, which is not shipped yet (follow-up); unset reports docs_corpus_unconfigured.
+copilot:
+  mode: disabled # NS_COPILOT_MODE
+  endpoint: "" # NS_COPILOT_ENDPOINT
+  deployment: "" # NS_COPILOT_DEPLOYMENT
+  apiVersion: "" # NS_COPILOT_API_VERSION
+  region: "" # NS_COPILOT_REGION
+  modelFeature: "" # NS_COPILOT_MODEL_FEATURE
+  sku: "" # NS_COPILOT_SKU
+  oauthScope: "" # NS_COPILOT_OAUTH_SCOPE
+  docsDir: "" # NS_COPILOT_DOCS_DIR (built docs site directory in the image)
+  docsBaseUrl: "" # NS_COPILOT_DOCS_BASE_URL (citation link prefix)
+
 # Evaluation (PRP-16). The workers image carries the SYNTHETIC benchmark registry at
 # /app/evaluation-data; the fixture judge replays recorded verdicts (no model call). The offline
 # pilot stays idle unless BOTH pilotDomainId and pilotSubjectId are set (canonical ids inside the

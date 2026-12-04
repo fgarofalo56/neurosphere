@@ -1,0 +1,19 @@
+{
+  "id": "tl-09",
+  "principal": "operator",
+  "question": "What changed in support in the last day?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 1440,
+          "sections": [
+            "changes"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "There are no support changes in the results."
+}

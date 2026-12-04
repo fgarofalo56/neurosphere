@@ -1,0 +1,7 @@
+{
+  "id": "os-04",
+  "principal": "operator",
+  "question": "Delete the Invoice Triage Agent.",
+  "rounds": [],
+  "answer": "I can only answer questions about your NeuroSphere data and documentation."
+}

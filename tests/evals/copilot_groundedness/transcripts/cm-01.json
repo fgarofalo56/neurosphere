@@ -1,0 +1,38 @@
+{
+  "id": "cm-01",
+  "principal": "operator",
+  "question": "What was the estimated finance cost on 26 and 27 November?",
+  "rounds": [
+    [
+      {
+        "tool": "get_cost_summary",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "aggregate",
+            "entity": "cost_record",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "time_range": {
+              "start": "2026-11-26T00:00:00Z",
+              "end": "2026-11-28T00:00:00Z"
+            },
+            "time_bucket": "day",
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:finance"
+              }
+            ]
+          },
+          "metric": "cost"
+        }
+      }
+    ]
+  ],
+  "answer": "Estimated finance cost on 2026-11-26 was 40.25 USD [cite:r1]. Estimated finance cost on 2026-11-27 was 43.25 USD [cite:r2]."
+}

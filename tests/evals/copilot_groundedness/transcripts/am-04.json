@@ -1,0 +1,23 @@
+{
+  "id": "am-04",
+  "principal": "operator",
+  "question": "Which agent can classify supplier invoices?",
+  "rounds": [
+    [
+      {
+        "tool": "recommend_agent",
+        "arguments": {
+          "request": {
+            "schema_version": "1.0.0",
+            "task_text": "classify supplier invoices",
+            "candidate_types": [
+              "agent"
+            ],
+            "limit": 3
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The best match is the Invoice Triage Agent, with a score of 1.0 [cite:r1]. It ranks first on the text_match signal [cite:r1]."
+}

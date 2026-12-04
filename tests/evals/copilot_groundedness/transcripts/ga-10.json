@@ -1,0 +1,35 @@
+{
+  "id": "ga-10",
+  "principal": "operator",
+  "question": "What does the Answer Drafter read and invoke?",
+  "rounds": [
+    [
+      {
+        "tool": "graph_query",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "neighbors",
+            "entity": "agent",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 1
+            },
+            "traversal": {
+              "start_ids": [
+                "commercial:contoso:foundry:agent:answer-drafter"
+              ],
+              "relations": [
+                "reads",
+                "invokes"
+              ],
+              "direction": "outgoing"
+            }
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The Answer Drafter reads the Customer Chat Archive [cite:r5]. The Answer Drafter invokes the Knowledge Base Search tool [cite:r4]."
+}

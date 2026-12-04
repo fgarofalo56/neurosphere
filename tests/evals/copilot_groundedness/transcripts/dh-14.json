@@ -1,0 +1,32 @@
+{
+  "id": "dh-14",
+  "principal": "operator",
+  "question": "How do I register an agent, and which agent handles invoices?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "register an agent catalog required fields",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 2
+        }
+      }
+    ],
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "invoices",
+          "sources": [
+            "catalog"
+          ],
+          "limit": 2
+        }
+      }
+    ]
+  ],
+  "answer": "A new agent needs a display name, a domain and a platform [cite:r1]. The Invoice Triage Agent handles invoices [cite:r5]."
+}

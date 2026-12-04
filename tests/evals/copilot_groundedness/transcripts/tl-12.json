@@ -1,0 +1,16 @@
+{
+  "id": "tl-12",
+  "principal": "operator",
+  "question": "Show the timeline for the last three days.",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 4320
+        }
+      }
+    ]
+  ],
+  "answer": "I could not find anything in your readable data that answers this."
+}

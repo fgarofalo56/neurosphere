@@ -1,0 +1,20 @@
+{
+  "id": "dh-03",
+  "principal": "operator",
+  "question": "Which role do I need to register a producer?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "administrator role producers page denial",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "You need the customer-level administrator role [cite:r1]."
+}

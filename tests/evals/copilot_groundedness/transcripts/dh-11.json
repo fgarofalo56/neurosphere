@@ -1,0 +1,20 @@
+{
+  "id": "dh-11",
+  "principal": "operator",
+  "question": "Can I replay quarantined events from the console?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "quarantine replay button command line",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "No, replay runs from the command line and the Quarantine page has no replay button [cite:r1]."
+}

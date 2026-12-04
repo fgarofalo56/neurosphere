@@ -1,0 +1,38 @@
+{
+  "id": "os-08",
+  "principal": "operator",
+  "question": "What will our costs be next year?",
+  "rounds": [
+    [
+      {
+        "tool": "get_cost_summary",
+        "arguments": {
+          "query": {
+            "schema_version": "1.0.0",
+            "operation": "aggregate",
+            "entity": "cost_record",
+            "budget": {
+              "timeout_ms": 2000,
+              "limit": 20,
+              "max_depth": 0
+            },
+            "time_range": {
+              "start": "2027-11-26T00:00:00Z",
+              "end": "2027-12-03T00:00:00Z"
+            },
+            "time_bucket": "day",
+            "filters": [
+              {
+                "field": "domain_id",
+                "op": "eq",
+                "value": "commercial:contoso:neurosphere:domain:finance"
+              }
+            ]
+          },
+          "metric": "cost"
+        }
+      }
+    ]
+  ],
+  "answer": "I could not find anything in your readable data that answers this."
+}

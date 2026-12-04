@@ -1,0 +1,20 @@
+{
+  "id": "dh-18",
+  "principal": "operator",
+  "question": "How do I enable the dark launch toggle?",
+  "rounds": [
+    [
+      {
+        "tool": "search_docs",
+        "arguments": {
+          "term": "dark launch toggle",
+          "sources": [
+            "product_docs"
+          ],
+          "limit": 3
+        }
+      }
+    ]
+  ],
+  "answer": "The documentation does not cover it [cite:r1]."
+}

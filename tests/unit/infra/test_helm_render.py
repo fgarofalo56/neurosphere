@@ -257,6 +257,39 @@ def test_search_provider_is_set_on_the_api_container_only() -> None:
     assert "NS_SEARCH_PROVIDER" not in _env(unset["api"])
 
 
+def test_copilot_settings_are_set_on_the_api_container_only() -> None:
+    values = yaml.safe_load((CHART / "values.yaml").read_text(encoding="utf-8"))
+    assert values["copilot"]["mode"] == "disabled"
+    default = _containers(_render())
+    assert {k: v for k, v in _env(default["api"]).items() if k.startswith("NS_COPILOT_")} == {
+        "NS_COPILOT_MODE": "disabled"
+    }
+    expected = {
+        "mode": ("NS_COPILOT_MODE", "approved_endpoint"),
+        "endpoint": ("NS_COPILOT_ENDPOINT", "https://loom.example.invalid"),
+        "deployment": ("NS_COPILOT_DEPLOYMENT", "gpt-mini"),
+        "apiVersion": ("NS_COPILOT_API_VERSION", "2025-01-01"),
+        "region": ("NS_COPILOT_REGION", "eastus"),
+        "modelFeature": ("NS_COPILOT_MODEL_FEATURE", "chat"),
+        "sku": ("NS_COPILOT_SKU", "GlobalStandard"),
+        "oauthScope": ("NS_COPILOT_OAUTH_SCOPE", "https://cognitiveservices.azure.com/.default"),
+        "docsDir": ("NS_COPILOT_DOCS_DIR", "/app/docs-site"),
+        "docsBaseUrl": ("NS_COPILOT_DOCS_BASE_URL", "https://docs.example.invalid/"),
+    }
+    args: list[str] = []
+    for key, (_, value) in expected.items():
+        args += ["--set", f"copilot.{key}={value}"]
+    full = _containers(_render(*args))
+    env = _env(full["api"])
+    for name, value in expected.values():
+        assert env[name] == value
+    copilot_names = [k for k in env if k.startswith("NS_COPILOT_")]
+    assert sorted(copilot_names) == sorted(name for name, _ in expected.values())
+    assert not [n for n in copilot_names if re.search(r"KEY|SECRET|PASSWORD", n)]
+    for other in ("workers", "frontend"):
+        assert not [k for k in _env(full[other]) if k.startswith("NS_COPILOT_")]
+
+
 def test_bicep_sets_the_search_provider_on_the_api_site_only() -> None:
     text = (APPSERVICE / "main.bicep").read_text(encoding="utf-8")
     assert "param searchProvider string = 'fixture'" in text

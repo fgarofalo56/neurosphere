@@ -175,6 +175,62 @@ Commercial endpoint is refused with `endpoint_cloud_mismatch` and Government dat
 Commercial. Commercial matrix rows are never consulted for a Government deployment. The Foundry
 Agent adapter stays disabled in Government until `foundry.agent_function_calling` is verified.
 
+## Groundedness evaluation
+
+A fixed set of 100 operator questions (graph access, timeline, agent matching, cost and metrics,
+docs how-to, out of scope, injection) measures whether answers are cited and whether the copilot
+stops where it must. The set, the seeded synthetic world and the programmatic judge live in
+`tests/evals/copilot_groundedness`.
+
+**Offline check** (scripted model, no network, runs in CI). It proves the pipeline: tools, citation
+handles, abstention and denial all behave, and every one of the 100 turns passes the judge.
+
+```bash
+uv run pytest -q tests/evals/copilot_groundedness
+```
+
+**Live run** (operator only, paid model calls). It replays the same 100 questions through the same
+engine, tools and judge, but with the real `approved_endpoint` adapter built from the variables in
+"Variables" above and your `az login` identity (no key). It refuses, and is reported OPEN, unless
+`NS_LIVE_APPROVED=1` and `NS_COPILOT_MODE=approved_endpoint` with `NS_COPILOT_ENDPOINT`,
+`NS_COPILOT_DEPLOYMENT`, `NS_COPILOT_REGION` and `NS_COPILOT_MODEL_FEATURE` set, and the capability
+matrix enables that region and model.
+
+```bash
+az login
+export NS_COPILOT_MODE=approved_endpoint
+export NS_COPILOT_ENDPOINT=https://<account>.openai.azure.com
+export NS_COPILOT_DEPLOYMENT=<deployment-name>
+export NS_COPILOT_REGION=centralus
+export NS_COPILOT_MODEL_FEATURE=model_gpt_4_1_mini
+export NS_COPILOT_SKU="Global Standard"
+NS_LIVE_APPROVED=1 uv run pytest -q -m live tests/evals/copilot_groundedness/test_live_groundedness.py
+```
+
+Evidence lands in `docs/evidence/copilot-groundedness/<YYYY-MM-DD>/` as `results.json` and
+`README.md`. The README states the pass rate against the target of more than 90 percent, a
+per-category table and the failed questions with the judge's reasons; `results.json` also holds the
+deployment, region, API version and first-token latency. The run records the rate and does not
+assert it: it fails only when the harness itself breaks. A rate at or below the target is a result
+to act on (read the failures list, fix the tool or prompt, run again), not a defect in the runner.
+The endpoint URL is never written to the evidence. Until a dated folder exists the live run is
+**OPEN**.
+
+### Product docs retrieval
+
+The `search_docs` tool reads a built docs site. Build it and point the API at it:
+
+```bash
+mkdocs build --site-dir temp/site
+export NS_COPILOT_DOCS_DIR=temp/site
+export NS_COPILOT_DOCS_BASE_URL=https://<docs-host>/neurosphere/
+```
+
+`NS_COPILOT_DOCS_DIR` unset or blank leaves the source unconfigured: the tool answers
+`docs_corpus_unconfigured` and the copilot abstains instead of guessing. `NS_COPILOT_DOCS_BASE_URL`
+is the public site root the citation links point at (https only); it defaults to the project docs
+site.
+
 ## Open gate
 
 A live answer from a real model has **not** been run: it needs an operator-approved environment and

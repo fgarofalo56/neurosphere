@@ -1,0 +1,23 @@
+{
+  "id": "cm-16",
+  "principal": "operator",
+  "question": "What evidence backs the finance cost record?",
+  "rounds": [
+    [
+      {
+        "tool": "get_evidence",
+        "arguments": {
+          "evidence_ids": [
+            "ev:cost:2026-11"
+          ],
+          "budget": {
+            "timeout_ms": 2000,
+            "limit": 10,
+            "max_depth": 0
+          }
+        }
+      }
+    ]
+  ],
+  "answer": "The evidence is a cost_record pointer to ledger/finance/2026-11 [cite:r1]."
+}

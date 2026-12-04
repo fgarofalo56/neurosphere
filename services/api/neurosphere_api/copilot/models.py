@@ -113,6 +113,23 @@ class CitationView(_Model):
     source: str
     as_of: str | None
     freshness: Freshness
+    url: str | None = None
+    """Docs page link, only for kind ``document``. Omitted from the SSE wire when absent."""
+    window_start: str | None = None
+    """Start of the summarised window, only for kind ``telemetry_summary``."""
+    window_end: str | None = None
+    """End of the summarised window, only for kind ``telemetry_summary``."""
+
+    def stored(self) -> dict[str, object]:
+        """The persisted dict: the optional link fields are left out when absent."""
+        return self.model_dump(exclude=_absent_link_fields(self))
+
+
+_LINK_FIELDS = ("url", "window_start", "window_end")
+
+
+def _absent_link_fields(view: CitationView) -> set[str]:
+    return {name for name in _LINK_FIELDS if getattr(view, name) is None}
 
 
 class TurnView(_Model):
@@ -264,11 +281,11 @@ class SseEvent(BaseModel):
     payload: EventPayload
 
     def encode(self) -> bytes:
-        exclude = (
-            {"query_spec"}
-            if isinstance(self.payload, ChartEvent) and self.payload.query_spec is None
-            else None
-        )
+        exclude: set[str] | None = None
+        if isinstance(self.payload, ChartEvent) and self.payload.query_spec is None:
+            exclude = {"query_spec"}
+        elif isinstance(self.payload, CitationView):
+            exclude = _absent_link_fields(self.payload)
         data = json.dumps(
             self.payload.model_dump(mode="json", by_alias=True, exclude=exclude),
             separators=(",", ":"),

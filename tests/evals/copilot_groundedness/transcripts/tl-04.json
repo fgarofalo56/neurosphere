@@ -1,0 +1,19 @@
+{
+  "id": "tl-04",
+  "principal": "operator",
+  "question": "Which recommendations were created in the last six hours?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 360,
+          "sections": [
+            "recommendations"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "A configuration_finding recommendation was created for support [cite:r1]. A cost_spike recommendation was created for finance [cite:r2]. A cost_spike recommendation was created for operations [cite:r3]."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "tl-10",
+  "principal": "restricted",
+  "question": "What changed in the last hour?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 60,
+          "sections": [
+            "changes"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "Change history is not available to you [cite:r1]."
+}

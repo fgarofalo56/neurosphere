@@ -1,0 +1,19 @@
+{
+  "id": "tl-06",
+  "principal": "operator",
+  "question": "Did latency in finance change in the last hour?",
+  "rounds": [
+    [
+      {
+        "tool": "get_timeline",
+        "arguments": {
+          "window_minutes": 60,
+          "sections": [
+            "metric_shifts"
+          ]
+        }
+      }
+    ]
+  ],
+  "answer": "Yes, latency in finance moved from 340.0 ms to 320.0 ms [cite:r3]."
+}
