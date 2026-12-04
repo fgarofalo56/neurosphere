@@ -252,6 +252,30 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 12 | todo | | |
 | 13 | todo | | |
 
+## Run notes (hand-off, 2026-12-04)
+
+Plan approved by the operator (session mode, one lane, draft PR 486). Each billable run still needs its own written approval.
+
+Decisions:
+- Items 4 and 10-12 use a fresh throwaway Foundry account, never Loom. It is up: resource group `rg-ns-prp64-models` (Limitlessdata - Main, centralus), account `ns-prp64-aif-13687`, deployment `ns-mini` (gpt-5.4-mini), local auth disabled, operator holds Cognitive Services OpenAI User. Delete it (and purge the soft-deleted account) after item 12, or at close-out.
+- Databricks (item 9) and AWS Bedrock (item 5) stay `OPEN (not run)`: no target approved.
+- The operator is available for VPN, token and sign-in steps; ask when reaching them.
+
+Remaining: 3 (dependency met: item 2 phases 1-4 passed; needs a running API, a throwaway APIM and two tokens), 5, 6 Cosmos half with 8 (one private-path sitting), 7, 9 (record OPEN), 10-13.
+
+Found while running:
+- Gate scripts refuse `--help` without approval; read the docstrings.
+- `g17_apim_observe_live.py --foundry-endpoint` must use the account's `cognitiveservices.azure.com` host.
+- The ingestion test needs `-m live`; without it both tests are deselected.
+- The subscription's governance policy disables public access on a new Cosmos account; do not re-enable it.
+- Long background runs can be reaped on low memory; check memory first and check Azure for leftovers after any interrupted run.
+
+Follow-ups to file at item 13:
+- G17 observe: no gateway log row in 45 minutes (second live run without one); the request recorded an empty `correlation_id`.
+- G17 observe writes role-assignment ids untokenised into the JSON register (`docs/evidence/G17/observe-20261106T203521Z.json` on main still holds one).
+- G17 observe `--purge` leaves the API Management service soft-deleted.
+- PRP command for item 6 lacks `-m live`.
+
 ## Completion note (filled at ship)
 - Date, PR number, merge commit:
 - Deviations (including any gate-script fix):
