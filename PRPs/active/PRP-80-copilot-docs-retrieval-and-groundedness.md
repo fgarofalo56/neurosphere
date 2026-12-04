@@ -238,7 +238,7 @@ Vector embeddings or a vector store (PRP-135); an indexing worker for summaries;
 |---|---|---|---|
 | 1 | merged | worktree-agent-a774b048b8ca7264e (sonnet) | c1ecfd61 merged 96fb2c18; 28 passed, ruff/pyright clean; review APPROVE (follow-ups: end-tag scan cost, term length cap) |
 | 2 | merged | worktree-agent-af50bd349c5684805 (sonnet) | 5f1100ef merged b76a3ab6 (+4ca30bf2 import sort); 38 passed together; review APPROVE (follow-ups: negative clock delta, unbounded cache) |
-| 3 | in-progress | implementer worktree (sonnet) | dispatched 2026-12-03 |
+| 3 | review | worktree-agent-a43fb96c7d78a5d7e (sonnet) | a2a2c24c; verified 2026-12-03: ruff/format/pyright clean, 482 passed (copilot, graph tools, retrieval, injection); reviewer dispatched |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
