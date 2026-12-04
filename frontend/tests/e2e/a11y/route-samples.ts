@@ -466,6 +466,14 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     ready: "[data-testid='channel-row']",
     persona: "admin",
   },
+  // PRP-79 item 4: read-only quarantine records (Admin persona; the mock gates on `admin`).
+  {
+    pattern: "/admin/quarantine",
+    name: "admin quarantine",
+    url: "/admin/quarantine",
+    ready: "[data-testid='quarantine-row']",
+    persona: "admin",
+  },
 ];
 
 /** Representative routes for the theme pack matrix (home, a dashboard, map table, reports view, sandbox). */

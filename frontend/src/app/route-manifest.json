@@ -15,6 +15,7 @@
     "/admin/identity/principal",
     "/admin/notifications",
     "/admin/pricing",
+    "/admin/quarantine",
     "/admin/review-policy",
     "/admin/sources/connectors",
     "/admin/sources/producers",
