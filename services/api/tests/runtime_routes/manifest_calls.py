@@ -313,6 +313,12 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall("/api/v1/admin/notifications/subscriptions"),
         ApiCall("/api/v1/admin/notifications/deliveries", q(limit=100)),
     ),
+    # PRP-79 item 4: the first page of quarantine records (customer-level config.manage). The record
+    # detail is read when the user opens a row, not on render.
+    "/admin/quarantine": (
+        *_SHELL,
+        ApiCall("/api/v1/admin/quarantine", q(limit=50)),
+    ),
     "/audit": (
         *_SHELL,
         ApiCall("/api/v1/audit/domains"),

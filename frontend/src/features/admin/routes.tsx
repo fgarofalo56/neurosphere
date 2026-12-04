@@ -6,6 +6,8 @@ import { ADMIN_CAPTURE_ROUTE } from "./capture/paths";
 import { DomainsPage } from "./domains/DomainsPage";
 import { NotificationsPage } from "./notifications/NotificationsPage";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "./notifications/paths";
+import { ADMIN_QUARANTINE_ROUTE } from "./quarantine/paths";
+import { QuarantinePage } from "./quarantine/QuarantinePage";
 import { PrincipalDetailPage } from "./identity/PrincipalDetailPage";
 import { PrincipalsPage } from "./identity/PrincipalsPage";
 import {
@@ -29,6 +31,8 @@ export const adminCoreRoutes: RouteObject[] = [
   { path: ADMIN_CAPTURE_ROUTE, element: <CapturePage /> },
   // PRP-107 item 7: notification channels, subscriptions and deliveries.
   { path: ADMIN_NOTIFICATIONS_ROUTE, element: <NotificationsPage /> },
+  // PRP-79 item 4: read-only quarantine records.
+  { path: ADMIN_QUARANTINE_ROUTE, element: <QuarantinePage /> },
 ];
 
 /**

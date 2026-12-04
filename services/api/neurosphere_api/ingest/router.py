@@ -19,6 +19,7 @@ from neurosphere_api.ingest.auth import (
     RegisteredCredentialAuthenticator,
     StaticProducerRegistry,
 )
+from neurosphere_api.ingest.encoding import GZIP, parse_content_encoding, read_gzip_limited
 from neurosphere_api.ingest.limits import TokenBucketLimiter, check_declared_length, read_limited
 from neurosphere_api.ingest.publisher import Publisher
 from neurosphere_api.ingest.reasons import ReasonCode
@@ -73,15 +74,16 @@ async def _read(
     request: Request, service: IngestService, *, media_types: tuple[str, ...]
 ) -> tuple[ProducerRegistration, bytes]:
     producer = service.authorize(request.headers.get("authorization"))
-    if _media_type(request) not in media_types or request.headers.get(
-        "content-encoding", "identity"
-    ).lower() not in ("", "identity"):
+    encoding = parse_content_encoding(request.headers.get("content-encoding"))
+    if _media_type(request) not in media_types or encoding is None:
         raise InvalidSchemaError(
             "Unsupported media type or content encoding.",
             reason=ReasonCode.UNSUPPORTED_MEDIA_TYPE,
         )
     limit = service.settings.max_body_bytes
     check_declared_length(request.headers.get("content-length"), limit)
+    if encoding == GZIP:
+        return producer, await read_gzip_limited(request.stream(), limit)
     return producer, await read_limited(request.stream(), limit)
 
 

@@ -133,6 +133,17 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-79 item 4: quarantine records need customer-level config.manage.
+  {
+    route: "/admin/quarantine",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/admin/quarantine",
+        why: "quarantine records need config.manage (customer control for all domains), which the operator may not hold",
+      },
+    ],
+  },
   {
     route: "/admin/sources/producers",
     expected: [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { handle as adminCore } from "./admin-core.ts";
+import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
 import { handle as audit } from "./audit.ts";
@@ -49,6 +50,7 @@ describe("feature mock registry", () => {
       sourceStatus,
       capture,
       notifications,
+      adminQuarantine,
       interactions,
       governancePolicy,
       governanceTrail,

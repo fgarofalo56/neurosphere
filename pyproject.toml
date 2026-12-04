@@ -36,6 +36,7 @@ dev = [
   "neurosphere-connector-azure-billing",
   "neurosphere-connector-apim-gateway",
   "neurosphere-connector-aws-bedrock",
+  "neurosphere-agent",
 ]
 
 [tool.uv.sources]
@@ -51,6 +52,7 @@ neurosphere-connector-foundry-actions = { workspace = true }
 neurosphere-connector-azure-billing = { workspace = true }
 neurosphere-connector-apim-gateway = { workspace = true }
 neurosphere-connector-aws-bedrock = { workspace = true }
+neurosphere-agent = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -58,6 +60,7 @@ members = [
   "packages/contracts/python",
   "services/*",
   "connectors/sdk-python",
+  "connectors/agent-sdk-python",
   "connectors/reference/*",
 ]
 exclude = ["packages/contracts"]

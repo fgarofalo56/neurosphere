@@ -16,7 +16,7 @@ fail unless allowlisted with a reason (ADR-0002, PRP-00 Clarification 10).
 
 Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002)
 
-## Python (uv.lock) - 150 packages
+## Python (uv.lock) - 151 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
@@ -86,6 +86,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | msrest | 0.7.1 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | multidict | 7.1.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | mypy-extensions | 1.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| neurosphere-agent | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-api | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-apim-gateway | 0.0.0 | first-party | first-party | workspace member |

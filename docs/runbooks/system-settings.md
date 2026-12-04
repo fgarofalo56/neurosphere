@@ -58,6 +58,7 @@ carries a reason code. The item ids are stable:
 | `optional.interaction_explorer` | `interaction_explorer` | as above | as above |
 | `optional.governance_policy` | `governance_policy` | as above | as above |
 | `optional.notifications` | `notifications` | as above | as above |
+| `optional.quarantine_reader` | `quarantine_reader` | as above | as above |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |
 | `stored_settings.store` | `admin_config` | the stored-settings read at startup succeeded | `stored_settings_unavailable`, `stored_settings_unconfigured` |

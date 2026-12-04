@@ -32,6 +32,7 @@
     },
     "/admin/notifications": { "rows": "channel-row", "allowed": { "no_rows_reason": "channel-row is absent while the list is empty and this page renders no empty marker", "reason": "no notification channel configured", "owner": "PRP-107" } },
     "/admin/pricing": { "rows": "price-sheet-row", "allowed": { "no_rows_reason": "price-sheet-row is absent while the list is empty and this page renders no empty marker", "reason": "no price sheet loaded until the billing source delivers one", "owner": "PRP-53" } },
+    "/admin/quarantine": { "rows": "quarantine-row", "allowed": { "no_rows_reason": "quarantine-row is absent while the list is empty and this page renders an empty marker instead", "reason": "nothing is quarantined until an event is rejected, and the store may be unconfigured", "owner": "PRP-79", "not_configured": true } },
     "/admin/review-policy": { "allowed": { "reason": "single policy form", "owner": "PRP-53" } },
     "/admin/sources/connectors": { "rows": "connector-row", "allowed": { "no_rows_reason": "connector-row is absent while the list is empty and this page renders no empty marker", "reason": "no connector configured until an administrator connects a source", "owner": "PRP-139" } },
     "/admin/sources/producers": {
