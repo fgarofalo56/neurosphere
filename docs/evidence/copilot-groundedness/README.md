@@ -1,7 +1,7 @@
 # Copilot groundedness evidence
 
 This folder holds the dated results of the operator-run groundedness measurement of the governed
-copilot (PRP-80). Each run lives in a subfolder named for its date, for example `2026-12-04/`,
+copilot (PRP-80). Each run lives in a subfolder named for its date, for example `YYYY-MM-DD/`,
 with two files:
 
 - `results.json`: per question the id, category, expected outcome and reason, the outcome the
