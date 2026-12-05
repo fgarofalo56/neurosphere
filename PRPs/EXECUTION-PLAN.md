@@ -154,10 +154,9 @@ Gate before the next wave: Cards export from recorded facts; the chargeback view
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-64: Live gates campaign, Azure service gates (operator-attended)](backlog/PRP-64-live-gates-campaign.md) | sonnet | required | none | - | - | `prp-64-live-gates` |
-| 2 | [PRP-69: Private-network MCP servers (per-server SSRF override)](backlog/PRP-69-mcp-private-network-servers.md) | opus | required | none | PRP-67 | - | `prp-69-mcp-private-network` |
-| 3 | [PRP-135: Semantic matching and embedding port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | sonnet | required | none | - | - | `prp-135-semantic-matching` |
-| 4 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | PRP-111, PRP-112, PRP-118, PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
+| 1 | [PRP-69: Private-network MCP servers (per-server SSRF override)](backlog/PRP-69-mcp-private-network-servers.md) | opus | required | none | PRP-67 | - | `prp-69-mcp-private-network` |
+| 2 | [PRP-135: Semantic matching and embedding port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | sonnet | required | none | - | - | `prp-135-semantic-matching` |
+| 3 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | PRP-111, PRP-112, PRP-118, PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
 
 Gate before the next wave: Every Azure and governance live gate has evidence or is recorded OPEN with its reason.
 
@@ -214,7 +213,7 @@ Gate before the next wave: The chart renders for all four platforms and the Azur
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-98: Conformance matrix, DR and RPO/RTO per target, live-gate scripts, closing the ratchet](backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md) | sonnet | required | PRP-85, PRP-86, PRP-87, PRP-88, PRP-89, PRP-90, PRP-91, PRP-92, PRP-93, PRP-94, PRP-95, PRP-96, PRP-97, PRP-64, PRP-66 | - | - | `prp-98-conformance-matrix-dr-and-multicloud-live-gates` |
+| 1 | [PRP-98: Conformance matrix, DR and RPO/RTO per target, live-gate scripts, closing the ratchet](backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md) | sonnet | required | PRP-85, PRP-86, PRP-87, PRP-88, PRP-89, PRP-90, PRP-91, PRP-92, PRP-93, PRP-94, PRP-95, PRP-96, PRP-97, PRP-66 | - | - | `prp-98-conformance-matrix-dr-and-multicloud-live-gates` |
 
 Gate before the next wave: No Azure import remains outside adapter modules; the conformance matrix is published; per-target RPO/RTO are documented as unmeasured targets.
 
@@ -270,7 +269,6 @@ flowchart LR
     P134["PRP-134"]
   end
   subgraph W33
-    P64["PRP-64"]
     P69["PRP-69"]
     P135["PRP-135"]
     P136["PRP-136"]
@@ -353,7 +351,6 @@ flowchart LR
   P95 --> P98
   P96 --> P98
   P97 --> P98
-  P64 --> P98
   P66 --> P98
   P111 --> P114
   P110 --> P114
@@ -664,14 +661,6 @@ Context for this run: wave W32 of PRPs/EXECUTION-PLAN.md, branch prp-131-cards-s
 Context for this run: wave W32 of PRPs/EXECUTION-PLAN.md, branch prp-134-chargeback-success-metrics cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-115 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
-### PRP-64 (W33)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-64-live-gates-campaign.md
-
-Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-64-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
-
 ### PRP-69 (W33)
 
 ```text
@@ -813,7 +802,7 @@ Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-97-terrafor
 ```text
 /prp:prp-execute PRPs/backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md
 
-Context for this run: wave W39 of PRPs/EXECUTION-PLAN.md, branch prp-98-conformance-matrix-dr-and-multicloud-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-85, PRP-86, PRP-87, PRP-88, PRP-89, PRP-90, PRP-91, PRP-92, PRP-93, PRP-94, PRP-95, PRP-96, PRP-97, PRP-64, PRP-66 are in PRPs/shipped/ on origin/main; if not, stop and say so. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W39 of PRPs/EXECUTION-PLAN.md, branch prp-98-conformance-matrix-dr-and-multicloud-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-85, PRP-86, PRP-87, PRP-88, PRP-89, PRP-90, PRP-91, PRP-92, PRP-93, PRP-94, PRP-95, PRP-96, PRP-97, PRP-66 are in PRPs/shipped/ on origin/main; if not, stop and say so. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 <!-- execution-plan:end -->

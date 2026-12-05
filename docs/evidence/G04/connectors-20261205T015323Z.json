@@ -1,0 +1,25 @@
+{
+  "approved_steps": [
+    "azure-monitor"
+  ],
+  "budget_cap_usd": 10.0,
+  "cloud": "commercial",
+  "gate": "G04",
+  "note": "counts and codes only; targets are scrubbed",
+  "operator": "fgarofalo",
+  "result": "PASS",
+  "results": [
+    {
+      "connector": "azure-monitor",
+      "contract_violations": [],
+      "ok": true,
+      "read": {
+        "failed_sources": 0,
+        "partial": false,
+        "records": 0,
+        "requests_made": 4
+      }
+    }
+  ],
+  "utc": "2026-12-05T01:53:23Z"
+}
