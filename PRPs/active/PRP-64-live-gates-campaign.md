@@ -242,7 +242,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 2 | merged | prp-64-live-gates | OPEN: phases 1-4 PASS live, no gateway log row in 45 min; docs/evidence/G17/observe-20261204T204058Z.md (and the failed first run 194243Z); teardown finished by hand, verified; throwaway model RG rg-ns-prp64-models still up for items 10-12 (2026-12-04) |
 | 3 | todo | | |
 | 4 | merged | prp-64-live-gates | PASS (one synthetic judge call), docs/evidence/G16/live-20261204T195616Z.md, cap USD 5; register row at item 13 (2026-12-04) |
-| 5 | todo | | |
+| 5 | merged | prp-64-live-gates | PARTIAL: azure-monitor PASS (access and contract, 0 records), foundry-discovery, billing, bedrock OPEN; docs/evidence/G04/azure-monitor-20261205T015323Z.md, cap USD 10 (2026-12-05) |
 | 6 | in-progress | prp-64-live-gates | PARTIAL: Event Hubs PASS, Cosmos OPEN (policy forces public access off; do with item 8 over private path); deviation: `-m live` needed (2026-12-04) |
 | 7 | todo | | |
 | 8 | todo | | |
