@@ -248,7 +248,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 8 | todo | | |
 | 9 | todo | | |
 | 10 | todo | | |
-| 11 | todo | | |
+| 11 | in-progress | prp-64-live-gates | FAIL (invalid): 2/100, 85 failures model_throttled (deployment capacity 30); docs/evidence/copilot-groundedness/live-20261204/; rerun needs more quota and a new approval (2026-12-05) |
 | 12 | todo | | |
 | 13 | todo | | |
 
