@@ -1,7 +1,10 @@
 ---
 name: PRP-64-live-gates-campaign
-status: active
+status: shipped
 started: 2026-12-04
+shipped: 2026-12-05
+pr: 486
+ac_not_met: [AC3]
 execution: session
 max_lanes: 1
 priority: P1
@@ -35,13 +38,13 @@ Out of scope: building anything the gates exercise (the scripts and features com
 - The repo is public, so evidence must carry no subscription id, tenant id, key, token or private endpoint name (`PRPs/backlog/PRP-55-real-deploy-apply.md` gotcha; G01 evidence tokenises ids).
 
 ## Acceptance criteria
-- [ ] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file.
-- [ ] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over `docs/evidence/**` returns only tokenised or synthetic values before each commit.
+- [x] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file.
+- [x] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over `docs/evidence/**` returns only tokenised or synthetic values before each commit.
 - [ ] Each run is preceded by the operator's written approval in the session naming the item, the target, the spend cap and `NS_LIVE_APPROVED=1`; each run's evidence header records the cap and the spend row (planned versus actual, from the script or the portal, with the date).
-- [ ] Throwaway resource groups are torn down by the script or by an agent-run teardown the operator approves; orphans are listed in the evidence; nothing owned by another team is modified (Loom and other Foundry accounts are never touched; targets are Limitlessdata subscriptions only).
-- [ ] A gate that did not run stays OPEN and the register row says why (no AWS account, no namespace or warehouse approved, dependency PRP not shipped).
-- [ ] The register rows for G01 (analytics sentence), G03, G04, G12, G16, G17 and the G07 row's SIEM sentence are edited only for facts the evidence shows; "PASS" for one script never widens a claim (no production, SLA, Government or authorization claim).
-- [ ] Any gate-script fix made to finish a run is minimal, covered by the script's existing unit tests (`tests/unit/gates/`), and listed under Deviations.
+- [x] Throwaway resource groups are torn down by the script or by an agent-run teardown the operator approves; orphans are listed in the evidence; nothing owned by another team is modified (Loom and other Foundry accounts are never touched; targets are Limitlessdata subscriptions only).
+- [x] A gate that did not run stays OPEN and the register row says why (no AWS account, no namespace or warehouse approved, dependency PRP not shipped).
+- [x] The register rows for G01 (analytics sentence), G03, G04, G12, G16, G17 and the G07 row's SIEM sentence are edited only for facts the evidence shows; "PASS" for one script never widens a claim (no production, SLA, Government or authorization claim).
+- [x] Any gate-script fix made to finish a run is minimal, covered by the script's existing unit tests (`tests/unit/gates/`), and listed under Deviations.
 - PRP exit: the completion note holds a table of every item with outcome, evidence path, spend and register row, and a list of what stays OPEN and what is needed to close it.
 
 ## Clarifications (decided)
@@ -277,11 +280,31 @@ Follow-ups to file at item 13:
 - PRP command for item 6 lacks `-m live`.
 
 ## Completion note (filled at ship)
-- Date, PR number, merge commit:
-- Deviations (including any gate-script fix):
-- Descoped items:
-- OPEN gates (with reason and what closes each):
-- Outcome table (item, outcome, evidence path, spend cap versus actual, register row):
-- Env vars for the operator:
-- Follow-up issues filed:
-- Operator product check (can an operator run and read every gate without editing files?):
+- Date, PR number, merge commit: 2026-12-05, PR 486 (draft until merged), merge commit set by the merge. Branch `prp-64-live-gates`; no product code, no gate script changed.
+- Deviations (including any gate-script fix): no gate-script fix. Command and process deviations: (1) the item 6 command needs `-m live` (the default pytest options deselect it); (2) the endpoint for G17 observe must use the account's `cognitiveservices.azure.com` host (the first run failed on `openai.azure.com`); (3) the model deployment was `gpt-4.1-mini` Global Standard because the capability matrix has no row for the `gpt-5.4-mini` deployment first created; (4) items 10 and 12 ran on a host API through the test-only `serve_stand_in_api.py` launcher with a development token issuer and the demo-world seed, not a real steward sign-in and not hosted; (5) the groundedness test writes a dated folder, renamed to the owned `live-*` path; (6) the changelog fragment is `changelog.d/PRP-64-live-gates-campaign.md` because the repository check rejects `PRP-64.md`; (7) the G17 observe teardown failed on a low-memory host and was finished by hand and verified; (8) the G03 run was moved to Limitlessdata - DMLZ because the hub VNet is there, and needed a second attempt after the VPN dropped; (9) all runs used throwaway resources deleted afterwards.
+- Descoped items: none. Items that did not run are OPEN, not descoped.
+- OPEN gates (with reason and what closes each): G17 observe log row (no row in two live runs; #487), G17 manage (needs a hosted Entra API and a reachable echo backend; #491), SIEM sink live (needs a non-local API; #491), G04 Foundry discovery, billing export and Bedrock (no targets; #492), G01 analytics Databricks, Fabric and Synapse (no warehouse or TDS driver; #492), live groundedness pass rate (needs model quota; #490), copilot first token NOT MET at 12.6 s p50 and tool-argument refusals (#489), real steward sign-in and hosted copilot turns.
+- Outcome table (item, outcome, evidence path, spend cap versus actual, register row): actual spend was not measured for any run (#493).
+
+| Item | Outcome | Evidence under `docs/evidence/` | Cap USD | Register row |
+|---|---|---|---|---|
+| 1 Preflight | done (no evidence by design) | this note | none | none |
+| 2 G17 observe | OPEN: phases 1-4 PASS live, no log row in 45 min; first run FAIL (argument) | `G17/observe-20261204T194243Z.md`, `G17/observe-20261204T204058Z.md` | 25 | G17 |
+| 3 G17 manage | OPEN (not run) | `G17/manage-OPEN-20261205.md` | 40 | G17 |
+| 4 G16 judge | PASS (one synthetic call) | `G16/live-20261204T195616Z.md` | 5 | G16 |
+| 5 G04 connectors | PARTIAL: Azure Monitor PASS (0 records); others OPEN | `G04/azure-monitor-20261205T015323Z.md`, `G04/connectors-20261205T015323Z.json` | 10 | G04 |
+| 6 G12 ingestion | PASS (read-only, Event Hubs 2026-12-04, Cosmos 2026-12-05) | `G12/ingestion/live-20261204T195616Z.md`, `G12/ingestion/live-cosmos-20261205T1745Z.md` | 5 | G12 |
+| 7 SIEM sink | OPEN (not run) | `G07/siem/live-20261205T0500Z.md` | 5 | G07 |
+| 8 G03 in-region | PASS | `G03/live-2026-12-05.md` and `.json` | 10 | G03 |
+| 9 G01 analytics | OPEN (not run) | `G01/analytics/live-OPEN-20261205.md` | 10 | G01 |
+| 10 Copilot live turn | PARTIAL: 2 of 5 answered, 3 refused | `G07/copilot/live-turn-20261205T0400Z.md` | 5 | G07 |
+| 11 Groundedness | FAIL twice, invalid (429s) | `copilot-groundedness/live-20261204/`, `live-20261204-run2/` | 25 | G16 |
+| 12 First token | FAIL: NOT MET (p50 12.57 s, p95 15.08 s, n = 7) | `G07/copilot/first-token-live-20261205T0400Z.md` | 5 | G07 |
+| 13 Close-out | done: seven register rows, changelog fragment, issues | PR 486 | none | G01, G03, G04, G07, G12, G16, G17 |
+
+- Env vars for the operator: `NS_LIVE_APPROVED=1` per command; G17 `--foundry-endpoint` and `--foundry-deployment`; G16 `NS_CLOUD`, `NS_G16_JUDGE_ENDPOINT`, `NS_G16_JUDGE_DEPLOYMENT`, `NS_G16_JUDGE_API_VERSION`; G12 `NS_LIVE_EVENTHUBS_NAMESPACE`, `NS_LIVE_COSMOS_ACCOUNT`; G03 `NS_G03_COSMOS_ENDPOINT`, `NS_G03_RESOURCE_GROUP`, `NS_G03_SUBSCRIPTION`, `NS_G03_ACCOUNT_SKU`, `NS_G03_ACCOUNT_REGION`; groundedness and copilot `NS_COPILOT_MODE`, `NS_COPILOT_ENDPOINT`, `NS_COPILOT_DEPLOYMENT`, `NS_COPILOT_REGION`, `NS_COPILOT_MODEL_FEATURE`, `NS_COPILOT_SKU`, `NS_COPILOT_API_VERSION`. Names only; values stayed in the operator's shell.
+- Follow-up issues filed: #487 (G17 log row), #488 (G17 script teardown and evidence hygiene, `-m live`), #489 (copilot tool arguments, withheld answers, first token), #490 (model quota for groundedness; follows #485), #491 (hosted-only gates), #492 (G04 and G01 targets, coverage doc), #493 (actual spend). #57 (G03 in-region) can be closed by the operator: item 8 passed.
+- Operator product check (can an operator run and read every gate without editing files?): partly. The scripts refuse safely and print usable results, but a first-time operator would have hit four problems without this note: the missing `-m live`, the Foundry endpoint host, the capability-matrix model row, and the need for a non-local API for the SIEM and manage gates. Evidence for several gates also needed hand redaction or renaming.
+
+### Acceptance criteria not met
+- AC3 (each run's evidence records planned versus actual spend): measured value: the cap and date are recorded in every evidence file, actual cost is not (Cost Management lags and the runs finished first). Target: planned versus actual per run. Operator decision: none needed to ship; the operator approved each run's cap in the session (2026-12-04 and 2026-12-05). Follow-up: #493.
