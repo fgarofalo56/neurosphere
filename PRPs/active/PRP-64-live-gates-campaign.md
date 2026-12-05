@@ -240,13 +240,13 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 |---|---|---|---|
 | 1 | merged | prp-64-live-gates | preflight done 2026-12-04, nothing committed by design: scripts present, deps shipped, az Limitlessdata - Main (AzureCloud), stale rows fixed; sheet in temp/campaign/approvals.md |
 | 2 | merged | prp-64-live-gates | OPEN: phases 1-4 PASS live, no gateway log row in 45 min; docs/evidence/G17/observe-20261204T204058Z.md (and the failed first run 194243Z); teardown finished by hand, verified; throwaway model RG rg-ns-prp64-models still up for items 10-12 (2026-12-04) |
-| 3 | todo | | |
+| 3 | merged | prp-64-live-gates | OPEN (not run): needs a hosted Entra-authenticated API, internet-reachable echo backend and a log-row-producing observe; docs/evidence/G17/manage-OPEN-20261205.md (2026-12-05) |
 | 4 | merged | prp-64-live-gates | PASS (one synthetic judge call), docs/evidence/G16/live-20261204T195616Z.md, cap USD 5; register row at item 13 (2026-12-04) |
 | 5 | merged | prp-64-live-gates | PARTIAL: azure-monitor PASS (access and contract, 0 records), foundry-discovery, billing, bedrock OPEN; docs/evidence/G04/azure-monitor-20261205T015323Z.md, cap USD 10 (2026-12-05) |
 | 6 | in-progress | prp-64-live-gates | PARTIAL: Event Hubs PASS, Cosmos OPEN (policy forces public access off; do with item 8 over private path); deviation: `-m live` needed (2026-12-04) |
-| 7 | todo | | |
+| 7 | merged | prp-64-live-gates | OPEN (not run): a local API always uses the emulator connection string, only a non-local API can use Entra to a real namespace; docs/evidence/G07/siem/live-20261205T0500Z.md (2026-12-05) |
 | 8 | todo | | |
-| 9 | todo | | |
+| 9 | merged | prp-64-live-gates | OPEN (not run): no warehouse approved; Fabric and Synapse need an approved TDS driver; docs/evidence/G01/analytics/live-OPEN-20261205.md (2026-12-05) |
 | 10 | merged | prp-64-live-gates | PARTIAL: real model turns work (2 of 5 answered with citations, 3 denied: tool arguments refused); host API via stand-in launcher, dev issuer, not a real steward login; docs/evidence/G07/copilot/live-turn-20261205T0400Z.md (2026-12-05) |
 | 11 | merged | prp-64-live-gates | OPEN: two FAIL runs, both invalid (about 85 percent of questions hit real 429s; no GlobalStandard gpt-4.1-mini quota in centralus, stays at 30 rpm); docs/evidence/copilot-groundedness/live-20261204/ and live-20261204-run2/; needs a quota increase, then a rerun (2026-12-05) |
 | 12 | merged | prp-64-live-gates | FAIL (target NOT MET): first token p50 12.57 s, p95 15.08 s over 7 answered of 20 turns (12 abstained, 1 error) vs 3 s target; docs/evidence/G07/copilot/first-token-live-20261205T0400Z.md (2026-12-05) |
