@@ -248,7 +248,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 8 | todo | | |
 | 9 | todo | | |
 | 10 | todo | | |
-| 11 | in-progress | prp-64-live-gates | FAIL (invalid): 2/100, 85 failures model_throttled (deployment capacity 30); docs/evidence/copilot-groundedness/live-20261204/; rerun needs more quota and a new approval (2026-12-05) |
+| 11 | merged | prp-64-live-gates | OPEN: two FAIL runs, both invalid (about 85 percent of questions hit real 429s; no GlobalStandard gpt-4.1-mini quota in centralus, stays at 30 rpm); docs/evidence/copilot-groundedness/live-20261204/ and live-20261204-run2/; needs a quota increase, then a rerun (2026-12-05) |
 | 12 | todo | | |
 | 13 | todo | | |
 
