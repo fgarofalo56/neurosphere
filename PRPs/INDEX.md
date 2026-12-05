@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-64-live-gates-campaign](active/PRP-64-live-gates-campaign.md) | P1 | 12/13 (92%) | todo 1, merged 12 | sonnet / sonnet | required |
+| [PRP-64-live-gates-campaign](active/PRP-64-live-gates-campaign.md) | P1 | 13/13 (100%) | merged 13 | sonnet / sonnet | required |
 
 ## Backlog
 

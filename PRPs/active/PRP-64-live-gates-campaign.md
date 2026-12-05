@@ -250,7 +250,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 10 | merged | prp-64-live-gates | PARTIAL: real model turns work (2 of 5 answered with citations, 3 denied: tool arguments refused); host API via stand-in launcher, dev issuer, not a real steward login; docs/evidence/G07/copilot/live-turn-20261205T0400Z.md (2026-12-05) |
 | 11 | merged | prp-64-live-gates | OPEN: two FAIL runs, both invalid (about 85 percent of questions hit real 429s; no GlobalStandard gpt-4.1-mini quota in centralus, stays at 30 rpm); docs/evidence/copilot-groundedness/live-20261204/ and live-20261204-run2/; needs a quota increase, then a rerun (2026-12-05) |
 | 12 | merged | prp-64-live-gates | FAIL (target NOT MET): first token p50 12.57 s, p95 15.08 s over 7 answered of 20 turns (12 abstained, 1 error) vs 3 s target; docs/evidence/G07/copilot/first-token-live-20261205T0400Z.md (2026-12-05) |
-| 13 | todo | | |
+| 13 | merged | prp-64-live-gates | seven register rows edited, changelog fragment changelog.d/PRP-64-live-gates-campaign.md, follow-up issues #487-#492; GUID scan clean; tests/unit/gates + tests/docs 660 passed (2026-12-05) |
 
 ## Run notes (hand-off, 2026-12-04)
 
