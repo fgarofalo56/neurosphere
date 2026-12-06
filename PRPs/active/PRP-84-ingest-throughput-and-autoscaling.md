@@ -243,10 +243,10 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
 | 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
+| 3 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
+| 4 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
 | 5 | todo | | |
 | 6 | todo | | needs Docker |
 | 7 | todo | | 7b serial-after PRP-82 |
