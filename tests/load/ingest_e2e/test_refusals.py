@@ -26,7 +26,8 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "run_locust", _boom)
     monkeypatch.setattr(cli, "default_run_command", _boom)
     monkeypatch.setattr(cli, "run_harness", _boom)
-    for name in (cli.LIVE_APPROVED_ENV, *cli.TOKEN_ENV_VARS):
+    monkeypatch.setattr(cli, "run_preflight", _boom)
+    for name in (cli.LIVE_APPROVED_ENV, *cli.REQUIRED_ENV_NAMES):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -63,7 +64,7 @@ def test_dry_run_prints_the_plan_and_makes_no_call(capsys: pytest.CaptureFixture
     assert plan["loopback"] is True and plan["would_refuse"] == []
     assert [s["label"] for s in plan["stages"]] == ["warm", "half", "full"]
     assert plan["sampling"]["replicas_cmd"] == "not supplied"
-    assert plan["token_env_vars"] == list(cli.TOKEN_ENV_VARS)
+    assert plan["required_env_vars"] == list(cli.REQUIRED_ENV_NAMES)
 
 
 def test_dry_run_never_prints_a_secret(
@@ -123,7 +124,7 @@ def test_missing_tokens_exit_2_naming_variables_only(
     code = cli.main(["pilot-1k", "--host", LOOPBACK])
     assert code == 2
     err = capsys.readouterr().err
-    assert all(name in err for name in cli.TOKEN_ENV_VARS)
+    assert all(name in err for name in cli.REQUIRED_ENV_NAMES)
 
 
 def test_missing_websockets_package_fails_with_a_clear_message(

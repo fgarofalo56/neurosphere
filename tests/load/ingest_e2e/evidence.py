@@ -216,6 +216,12 @@ class ProbeRunDoc(_Model):
     rate_per_second: float = Field(gt=0)
     timeout_seconds: float = Field(gt=0)
     capture_on: bool = False
+    #: Catalog reads that failed transiently (network, 5xx), summed over probes.
+    catalog_errors: int = Field(default=0, ge=0)
+    #: Real catalog denials (401, or 403 other than target_unresolved) by reason, summed.
+    catalog_errors_by_reason: dict[str, int] = Field(default_factory=dict)
+    #: Probes that gave up on the catalog after consecutive real denials.
+    catalog_aborted_probes: int = Field(default=0, ge=0)
     capture_note: str = CAPTURE_SHED_NOTE
     agents_removed: Literal[0] = 0
     agent_cleanup_note: str = "probe agents are inert draft entities and are left in the catalog"
@@ -291,6 +297,14 @@ def _point_doc(latencies: Sequence[float | None], target_seconds: float) -> dict
     }
 
 
+def _sum_denials(samples: Sequence[ProbeSample]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for sample in samples:
+        for reason, count in sample.catalog_denials.items():
+            out[reason] = out.get(reason, 0) + count
+    return out
+
+
 def build_evidence(
     samples: Sequence[ProbeSample],
     *,
@@ -332,6 +346,9 @@ def build_evidence(
             "rate_per_second": rate_per_second,
             "timeout_seconds": timeout_seconds,
             "capture_on": capture_on,
+            "catalog_errors": sum(s.catalog_errors for s in samples),
+            "catalog_errors_by_reason": _sum_denials(samples),
+            "catalog_aborted_probes": sum(1 for s in samples if s.catalog_aborted),
         },
         "observation_points": {
             POINT_CATALOG: _point_doc([s.catalog_seconds for s in accepted], target_seconds),
