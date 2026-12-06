@@ -247,9 +247,9 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 | 2 | merged | worktree-agent-a566af152e09007e7 (sonnet) | 18d40812 merged e4b2e3d7; ruff/pyright clean, pytest 74 passed, full services/api/tests collection OK; uvicorn 0.54 honours WEB_CONCURRENCY; review APPROVE (real multi-process run is item 6; per-process table goes in item 7 runbook) 2026-12-06 |
 | 3 | merged | worktree-agent-ab106dbd7923b12a6 (sonnet) | 6f56cde0 merged 85dccc3c; helm lint x2 clean, pytest 97 passed; default render byte-identical; deviation: only ingestion scales (AC5 amended, #494); review APPROVE (runbook: no `<release>-workers` Deployment with pools, KEDA identityId check live) 2026-12-06 |
 | 4 | merged | worktree-agent-a7eb310784a2e6ba9 (sonnet) | 6309228d merged d702fd15; verified ruff/format/pyright clean, pytest 96 passed; review APPROVE (follow-ups: delta node cap can hide probes under load, document `uv run --with websockets`, surface WS failure in evidence) 2026-12-06 |
-| 5 | review | worktree-agent-a2278f32e9c698617 (sonnet) | f6723de0; ruff/format/pyright clean; review CHANGES REQUIRED (AC7: no content-bearing load, capture never shed) -> rework round 1 dispatched 2026-12-06 |
-| 6 | todo | | needs Docker |
-| 7 | todo | | 7b serial-after PRP-82 |
+| 5 | merged | worktree-agent-a39ea31a4cc77d67c (sonnet) | f6723de0 + rework 4b7c43b2 merged 519bbfeb; ruff/format/pyright clean, pytest tests/load 166 passed, dry-run exit 0, non-loopback refusal exit 2; review CHANGES REQUIRED (AC7) -> content-bearing capture locustfile; Haiku confirm FIXED 2026-12-06 |
+| 6 | in-progress | agent worktree (sonnet) | compose run dispatched 2026-12-06 |
+| 7 | in-progress | agent worktree (sonnet) | 7 + 7b (PRP-82 shipped) dispatched 2026-12-06 |
 | 8 | todo | | |
 
 ## Completion note (filled at ship)
