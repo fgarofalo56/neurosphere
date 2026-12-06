@@ -18,6 +18,7 @@ allow_parallel: true
 execution: session
 max_lanes: 3
 issues: [494]
+pr: 496
 ---
 
 # PRP-84: Ingest throughput, back-pressure, autoscaling and end-to-end latency measurement
