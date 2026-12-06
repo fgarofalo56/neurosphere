@@ -243,9 +243,9 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
-| 2 | todo | | |
-| 3 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
+| 1 | merged | worktree-agent-a4f0fb5442fc213e7 (sonnet) | 92e2565d merged d3ac95a4; verified ruff/format/pyright clean, pytest 73 passed (+109 post-merge); openapi.json adds `ingest_overloaded`; review APPROVE (follow-ups for item 8: surface `overloaded`/`published` counters in status, reasons.py comment) 2026-12-06 |
+| 2 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
+| 3 | merged | worktree-agent-ab106dbd7923b12a6 (sonnet) | 6f56cde0 merged 85dccc3c; helm lint x2 clean, pytest 97 passed; default render byte-identical; deviation: only ingestion scales (AC5 amended, #494); review APPROVE (runbook: no `<release>-workers` Deployment with pools, KEDA identityId check live) 2026-12-06 |
 | 4 | merged | worktree-agent-a7eb310784a2e6ba9 (sonnet) | 6309228d merged d702fd15; verified ruff/format/pyright clean, pytest 96 passed; review APPROVE (follow-ups: delta node cap can hide probes under load, document `uv run --with websockets`, surface WS failure in evidence) 2026-12-06 |
 | 5 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
 | 6 | todo | | needs Docker |
