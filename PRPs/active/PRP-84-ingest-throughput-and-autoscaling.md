@@ -1,6 +1,7 @@
 ---
 name: PRP-84-ingest-throughput-and-autoscaling
-status: backlog
+status: active
+started: 2026-12-06
 priority: P1
 order: 75
 review: required
@@ -14,6 +15,8 @@ depends_on: [PRP-58-hosted-data-path-and-environment-hardening, PRP-67-hosted-en
 wave: W32
 branch: prp-84-ingest-throughput
 allow_parallel: true
+execution: session
+max_lanes: 3
 issues: []
 ---
 
@@ -235,7 +238,7 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2 and 4 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 2 and 4 approved by the owner 2026-12-06; item 7b included)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
