@@ -30,6 +30,11 @@ class IngestSettings(BaseSettings):
     # Per-producer token bucket: sustained requests per second and burst capacity.
     rate_limit_rps: float = Field(default=20.0, gt=0)
     rate_limit_burst: int = Field(default=40, gt=0)
+    # In-flight request cap (PRP-84): None = unlimited (today's behaviour). When the cap is
+    # reached the edge answers 429 ``ingest_overloaded`` at once instead of queueing.
+    max_in_flight: int | None = Field(default=None, gt=0)
+    # Partition-key groups sent concurrently per publish; 1 = sequential (today's behaviour).
+    publish_concurrency: int = Field(default=1, gt=0)
     eventhub_name: str = DEFAULT_EVENTHUB_NAME
     # JSON file of producer registrations (hashes only); None means no producer can authenticate.
     producers_file: Path | None = None
