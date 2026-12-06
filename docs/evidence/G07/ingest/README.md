@@ -1,4 +1,133 @@
-# G07 ingest re-measurement on local compose, WEB_CONCURRENCY 1, 2 and 4 (PRP-84 item 6)
+# G07 ingest re-measurement on local compose (PRP-84 item 6): run 2, then run 1
+
+Two runs are kept, both 2026-12-06 and both on a shared Windows laptop with emulators. **Run 2** (next
+section) is the baseline-matched re-run with a reader token and a dedicated probe producer. **Run 1
+(no reader token)** follows it, unchanged. All data is synthetic. **G07 stays OPEN**, and so do the
+real-Azure 1k and 10k runs and the real-Azure e2e latency number (PRP-66).
+
+# Run 2: baseline-matched load (20 users) with end-to-end probe attempts
+
+Every number below comes from the JSON files named here (all `ingest-e2e-2026-12-06-pilot-1k-<label>.json`
+in this directory), except the 2026-11-15 baseline, which is cited from `docs/evidence/G07/pilot/`.
+
+## Headline
+
+- **The edge (POST accepted) path worked cleanly at 20 users**: 0 429s and 0 errors at WEB_CONCURRENCY
+  1, 2 and 4, at 101 to 117 events/s. That is below the 2026-11-15 baseline's 125.49 events/s
+  (one worker, same 20 users), so there is **no evidence the multi-process edge helped locally**,
+  and the 1,000 events/s pilot target was **not met** (`meets_target` false in every file).
+- **The end-to-end latency was NOT measured, again.** `samples` is 0 for both observation points in
+  all four files, so every e2e percentile and max is null. The reader token now authenticates (the
+  catalog route answers; see below), but the pipeline never produced a probe-visible result, and the
+  map WebSocket could not connect. Failed bars are failed, not passed; the e2e result is OPEN.
+- **The default profile (100 users) at WEB_CONCURRENCY 4 is worse than the 20-user runs** (74.87
+  events/s, 30 request errors, p50 20,000 ms), the same overload shape as run 1.
+
+## Results
+
+Edge latency is per POST request (a batch of 25 events) from locust, measured stage only. Probes sent
+is 30 in every run. A probe that was not sent (POST failed) is not counted as never arrived.
+
+| Metric | wc1, 20 users | wc2, 20 users | wc4, 20 users | wc4, default profile (100 users, 3 stages) |
+|---|---|---|---|---|
+| Label (file suffix) | `local-compose-wc1-u20` | `local-compose-wc2-u20` | `local-compose-wc4-u20` | `local-compose-wc4-default` |
+| Measured window | 59.271 s | 59.815 s | 59.496 s | 47.081 s (full stage) |
+| Events/s | 101.23 | 117.03 | 102.11 | 74.87 |
+| Events accepted | 6000 | 7000 | 6075 | 3525 |
+| Requests total / 429 / error | 240 / 0 / 0 | 280 / 0 / 0 | 243 / 0 / 0 | 171 / 0 / 30 |
+| Edge p50 / p95 / p99 | 770 / 12,000 / 12,000 ms | 770 / 13,000 / 13,000 ms | 450 / 12,000 / 12,000 ms | 20,000 / 30,000 / 30,000 ms |
+| e2e catalog p50 / p95 / p99 / max | not measured (0 samples) | not measured (0 samples) | not measured (0 samples) | not measured (0 samples) |
+| e2e map p50 / p95 / p99 / max | not measured (0 samples) | not measured (0 samples) | not measured (0 samples) | not measured (0 samples) |
+| Probes never arrived, catalog / map | 25 / 25 | 28 / 28 | 27 / 27 | 9 / 9 |
+| Probe POST failures | 5 | 2 | 3 | 21 |
+| Map feed connected | false (InvalidStatus) | false (InvalidStatus) | false (InvalidStatus) | false (InvalidStatus) |
+| Events/s target 1000 met | no | no | no | no |
+
+The default-profile run also has a warm stage (187.57 events/s, 1025 accepted) and a half stage (80.84
+events/s, 425 accepted); the throughput falls as the user count rises, as in run 1. Workers per run
+were confirmed from the `Started server process` lines in the `api` container log (1, 2 and 4) and
+`/readyz` returned `ready` before each run (those log lines are not committed).
+
+Baseline beside it, from `docs/evidence/G07/pilot/pilot-2026-11-15-users20.json` (`run_profile.py
+pilot --compose-api`, one worker, 20 users, 60 s, no e2e probe): 125.49 events/s, 7175 events
+accepted, no errors, edge p50 / p95 / p99 of 210 / 12,000 / 12,000 ms. Run 2 matches its user count,
+duration and spawn behaviour (`--users 20 --spawn-rate 20 --no-ramp`) but not its harness (a different
+runner, an added probe, a store-backed producer registry, see below), so the comparison is indicative.
+
+## Why there is no e2e latency (found by inspection, not in the JSON)
+
+1. **Map WebSocket cannot connect on the compose stack.** The `api` container has no WebSocket
+   library installed (uvicorn logs "No supported WebSocket library detected"), so
+   `/api/v1/realtime/ws` answers HTTP 404 to the upgrade. This is a compose image gap, not a probe
+   bug; it means the map observation point cannot be measured locally at all.
+2. **Catalog observation point returned nothing.** With the reader token the catalog route works (a
+   seeded sandbox agent read returned 200), but the workers did not create the probe agents. The
+   projection worker's readiness counters showed every draft-agent candidate as out of scope (the
+   load and probe events use a domain the workers have no grant over), and its log showed candidates
+   quarantined as out of scope. Re-seeding the sandbox catalog and restarting the workers did not
+   change that, and the probe was pointed at the seeded domain `commercial:synthco:sandbox:domain:dom-001`
+   (`--probe-domain`) in every run. I stopped after about four attempts, as instructed. These counters
+   are observations from the running stack and are not in the committed JSON.
+3. **Probe/server contract mismatch (probable runner or probe bug, reported not fixed).** For a
+   non-existent entity the catalog route answers **403** (`reason: target_unresolved`), not 404,
+   because authorization is resolved first. `CatalogEntityReader.entity_visible` in
+   `tests/load/ingest_e2e/probe.py` treats only 404 as "not yet visible" and calls
+   `raise_for_status()` otherwise, so even once the agent exists the poll would count 403s as errors
+   until the entity is readable. The 403s were seen repeatedly in the `api` log.
+4. The workers' `evaluation` role was unhealthy (`evaluation_pilot_domain_out_of_scope`), so the
+   `workers` container reported unhealthy and `docker compose up --wait` exited 1 after all other
+   services were healthy; the ingestion and projection roles still ran. Not in the JSON.
+
+## Honest reading
+
+- Emulators and a shared host: the Event Hubs, Cosmos and Azurite emulators plus about 20 unrelated
+  containers (the `atlas` and `claude-tools` stacks) shared the laptop CPU and memory with the API,
+  the load generator and the probe. The p95 and p99 of 12 to 13 s (and the 30 s cap in the 100-user
+  run) are the bimodal tail seen in the baseline too; local numbers are not product capacity and say
+  nothing about Azure.
+- WEB_CONCURRENCY 1, 2 and 4 at 20 users are within run-to-run noise of each other (101.23, 117.03,
+  102.11 events/s); single runs, no repeats, so no scaling claim is made in either direction.
+- Map-point delta caveat: delta frames carry only the newest `MAX_DELTA_SUBJECT_NODES` (50) agent and
+  model nodes, so `map_delta` would be a lower bound on arrivals under load. Moot here: the feed never
+  connected.
+- The `meets_target` flags for events/s and e2e are false in every file. Nothing was tuned.
+
+## What was set up locally (and what was granted)
+
+- Entra tenant and client ids came from the main checkout's gitignored env file and were exported only
+  so the compose API validates real tokens; they are not in any committed file. The reader/admin token
+  was minted with `az account get-access-token` straight to a gitignored file under `temp/` and was
+  never printed. No Azure or Entra change was made.
+- **Local policy grant:** `scripts/sandbox/sbx_grant_operator.py --role admin` for the signed-in
+  principal, against the loopback Cosmos emulator only (output: `operator grant created: role=admin
+  domains=4 customer=synthco`). Without it the token got 403 on the producers admin route. The
+  sandbox catalog seed (`docker compose --profile seed run --rm --build seed`) was also run once;
+  it adds entities, edges and role grants for the synthetic tenant (output: 127 edges, 119 entities,
+  6 grants) and deletes nothing.
+- **Config change needed for a dedicated probe producer:** the compose default has the producer store
+  off (`NS_INGEST_PRODUCER_STORE=false`), so the admin producers API returns 503. The `api` was
+  recreated with `NS_INGEST_PRODUCER_STORE=true` (an existing compose variable) in every run, and
+  `provision_probe_producer.py` registered producer `e2e-probe`, separate from the load's `dev-ingest`.
+  Run 1 had the store off, so the producer-store refresher is an extra difference from run 1.
+- The load producer is the documented throwaway `dev-ingest` (`docs/runbooks/ingest.md`).
+- Probe agents posted are inert drafts left in the emulator if any were created; no emulator data was
+  deleted and the stack was stopped with `docker compose --profile app down` (no `-v`).
+
+## Not run
+
+- **capture-on:** not run. Active capture needs the `interaction_capture` stored setting, a customer
+  retention policy that opts in to bodies, a key-wrapper (local key file mounted into the `api`
+  container, as the north-star profile does) and an approved capture policy, followed by an `api`
+  restart. The compose `/readyz` showed `interaction_capture` disabled. That is more setup than a
+  single `--capture-setup-cmd`, and I did not build it, so no capture shed-order number exists. OPEN.
+- Consumer lag and replica sampling: not sampled (no commands). Partition count 4 is recorded from the
+  emulator config.
+- **Real Azure:** nothing ran on real Azure. G07, the 1k and 10k profiles, the real e2e latency and
+  KEDA behaviour are OPEN (PRP-66).
+
+---
+
+# Run 1 (no reader token)
 
 Environment label: **local compose, emulators, shared Windows laptop**. Not capacity evidence. All
 data is synthetic. Targets are planning targets, measured and never guaranteed. **G07 stays OPEN.**

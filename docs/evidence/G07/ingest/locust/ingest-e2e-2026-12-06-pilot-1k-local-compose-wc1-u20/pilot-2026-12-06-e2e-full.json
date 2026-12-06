@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0",
+  "profile": "pilot",
+  "evidence_for": "pilot",
+  "not_evidence_for": [
+    "enterprise",
+    "stress"
+  ],
+  "environment_label": "local-compose-wc1-u20",
+  "date": "2026-12-06",
+  "started_at": "2026-12-06T22:49:29Z",
+  "git_sha": "f6356fbddcf080248761b346834f654b52d8f435",
+  "method": "locust headless in ramp stages (isolated uv env) beside the event-to-graph probe (tests/load/ingest_e2e); synthetic events only; edge latency is per POST (a batch)",
+  "target_host_name": "127.0.0.1",
+  "profile_definition": {
+    "source": "docs/PRD.md section 3 (scale profiles); PRP-21 item 1",
+    "note": "Provisional planning targets from the PRD, measured not guaranteed. The p95 bound has no ingest-specific PRD figure; it reuses the 2 s dashboard planning target as a placeholder.",
+    "agents": 1000,
+    "sustained_events_per_second": 1000.0,
+    "burst_events_per_second": null,
+    "entities": null,
+    "relationships": null,
+    "subject_to": null,
+    "catalog_scale_driven_by_this_suite": false
+  },
+  "run_parameters": {
+    "users": 20,
+    "duration_seconds_requested": 60,
+    "batch_size": 25,
+    "domains": 20,
+    "skew_multiple": 50.0,
+    "hot_domain_weight_over_median": 50.0,
+    "fan_out_width": 25,
+    "producers": 4,
+    "multi_domain_sources": 8,
+    "scenario_weights": {
+      "baseline_skew": 55,
+      "hot_key": 10,
+      "fan_out": 10,
+      "multi_domain": 10,
+      "otlp_traces": 10,
+      "otlp_metrics": 5
+    },
+    "overrides_of_profile_defaults": [
+      "users"
+    ]
+  },
+  "measured": {
+    "duration_seconds": 59.271,
+    "requests": 240,
+    "events_sent": 6000,
+    "events_accepted": 6000,
+    "events_rejected_by_edge": 0,
+    "events_in_failed_requests": 0,
+    "achieved_events_per_second": 101.23,
+    "offered_events_per_second": 101.23,
+    "achieved_requests_per_second": 4.05,
+    "error_ratio": 0.0,
+    "error_counts_by_type": {},
+    "latency_ms": {
+      "p50": 770.0,
+      "p95": 12000.0,
+      "p99": 12000.0,
+      "max": 12364.211999985855
+    },
+    "distinct_agents_emitted": 1001
+  },
+  "thresholds": [
+    {
+      "name": "achieved_events_per_second",
+      "operator": ">=",
+      "threshold": 1000.0,
+      "measured": 101.23,
+      "passed": false,
+      "provisional": true
+    },
+    {
+      "name": "error_ratio",
+      "operator": "<=",
+      "threshold": 0.01,
+      "measured": 0.0,
+      "passed": true,
+      "provisional": true
+    },
+    {
+      "name": "request_latency_p95_ms",
+      "operator": "<=",
+      "threshold": 2000.0,
+      "measured": 12000.0,
+      "passed": false,
+      "provisional": true
+    }
+  ],
+  "thresholds_all_passed": false,
+  "scenarios": {
+    "baseline_skew": {
+      "requests": 145,
+      "events_accepted": 3625,
+      "latency_ms": {
+        "p50": 750.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 12318.683599994984
+      }
+    },
+    "fan_out": {
+      "requests": 26,
+      "events_accepted": 650,
+      "latency_ms": {
+        "p50": 4000.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 11883.691900002304
+      }
+    },
+    "hot_key": {
+      "requests": 24,
+      "events_accepted": 600,
+      "latency_ms": {
+        "p50": 780.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 11902.698199992301
+      }
+    },
+    "multi_domain": {
+      "requests": 20,
+      "events_accepted": 500,
+      "latency_ms": {
+        "p50": 710.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 11674.303700012388
+      }
+    },
+    "otlp_metrics": {
+      "requests": 8,
+      "events_accepted": 200,
+      "latency_ms": {
+        "p50": 4700.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 11886.307800014038
+      }
+    },
+    "otlp_traces": {
+      "requests": 17,
+      "events_accepted": 425,
+      "latency_ms": {
+        "p50": 800.0,
+        "p95": 12000.0,
+        "p99": 12000.0,
+        "max": 12364.211999985855
+      }
+    }
+  },
+  "domains": {
+    "count": 20,
+    "unattributed_events": 625,
+    "median_events_per_domain": 93.5,
+    "hottest_domain": "dom-0000",
+    "hottest_domain_events": 3624,
+    "hottest_over_median": 38.76,
+    "hottest_domain_accepted": 3624,
+    "hottest_domain_failed": 0,
+    "events_failed_all_other_domains": 0,
+    "top_domains": [
+      {
+        "domain": "dom-0000",
+        "sent": 3624,
+        "accepted": 3624,
+        "failed": 0
+      },
+      {
+        "domain": "dom-0001",
+        "sent": 104,
+        "accepted": 104,
+        "failed": 0
+      },
+      {
+        "domain": "dom-0012",
+        "sent": 100,
+        "accepted": 100,
+        "failed": 0
+      },
+      {
+        "domain": "dom-0004",
+        "sent": 100,
+        "accepted": 100,
+        "failed": 0
+      },
+      {
+        "domain": "dom-0009",
+        "sent": 99,
+        "accepted": 99,
+        "failed": 0
+      }
+    ]
+  },
+  "environment_notes": {},
+  "emulator_limits": {
+    "documented": [
+      "Event Hubs emulator: one namespace, ten hubs, no persistence, SAS only (no Entra); partition and consumer-group scale cannot be inferred from it.",
+      "Cosmos DB vNext emulator: no RU accounting, so no request-unit capacity is measured."
+    ],
+    "observed_in_this_run": []
+  },
+  "open": [
+    "G07 stays OPEN: this run is bounded feasibility on emulators, not capacity evidence.",
+    "Enterprise and stress profiles are operator-run at a sized environment (not run)."
+  ]
+}
