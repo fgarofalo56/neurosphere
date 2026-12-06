@@ -57,11 +57,19 @@ CAPTURE_ORDER_CAVEAT: Final = (
     "Counter deltas show which of the three behaviours occurred, not their order in time; the "
     "ordering itself is the documented design (docs/runbooks/interaction-audit.md)."
 )
+CAPTURE_CONTENT_SHAPE: Final = (
+    "CloudEvents batch (application/cloudevents-batch+json) on /v1/ingest/events; every event's "
+    "data object carries a 'prompt' field ('synthetic load prompt NNNNNN') and a 'response' "
+    "field ('synthetic load response NNNNNN'), the fields the edge's capture extractor reads"
+)
 CAPTURE_CONTENT_CAVEAT: Final = (
-    "The load generator (tests/load/profiles scenarios) emits telemetry without prompt or "
-    "response bodies, so on its own it gives capture nothing to capture or shed. A capture-on "
-    "run only measures shedding when the operator's setup supplies synthetic content for the "
-    "load domain; the evidence records whichever counters were sampled and nothing more."
+    "The capture-on load is the content-bearing scenario tests/load/ingest_e2e/"
+    "locustfile_capture.py: " + CAPTURE_CONTENT_SHAPE + ". Three of four requests are the "
+    "hot-key scenario (every event in the load domain, the only one with a policy), the fourth "
+    "is the skewed scenario (other domains, no policy, nothing captured). All text is "
+    "synthetic. Capture only happens if a policy is enabled for the load domain: that is "
+    "--capture-setup-cmd (until PRP-108 only the local seed can enable one), and policy_setup "
+    "says whether it ran. The evidence records whichever counters were sampled and nothing more."
 )
 
 
@@ -361,6 +369,8 @@ def capture_section(
         "capture_policy_domain": profile.capture_domain,
         "capture_policy_scope": "the load domain only; no other domain has a policy",
         "synthetic_content_only": True,
+        "load_scenario": "tests/load/ingest_e2e/locustfile_capture.py (content-bearing)",
+        "content_shape": CAPTURE_CONTENT_SHAPE,
         "policy_setup": policy_setup,
         "expected_shed_order": list(CAPTURE_SHED_ORDER),
         "counter_deltas": deltas,

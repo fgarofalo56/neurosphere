@@ -151,3 +151,64 @@ def test_command_flags_split_into_argument_lists() -> None:
     args: Callable[[list[str]], Any] = cli.build_parser().parse_args
     ns = args(["pilot-1k", "--host", LOOPBACK, "--lag-cmd", "kubectl get hpa -o json"])
     assert ns.lag_cmd == ("kubectl", "get", "hpa", "-o", "json")
+
+
+def test_windows_backslash_paths_survive_in_command_flags() -> None:
+    path = "C:" + chr(92) + "tools" + chr(92) + "kubectl.exe"
+    assert cli.split_command(f"{path} get hpa", posix=False) == (path, "get", "hpa")
+    quoted = f'"{path}" get'
+    assert cli.split_command(quoted, posix=False) == (path, "get")
+    # posix mode treats a backslash as an escape: the reason non-POSIX is used on Windows
+    assert cli.split_command(f"{path} get", posix=True) != (path, "get")
+
+
+def test_json_list_command_is_taken_as_given() -> None:
+    path = "C:" + chr(92) + "Program Files" + chr(92) + "tool.exe"
+    assert cli.split_command(json.dumps([path, "get", "a b"])) == (path, "get", "a b")
+    # not a list of strings: falls back to a plain split
+    assert cli.split_command("[1, 2]", posix=True) == ("[1,", "2]")
+
+
+def test_importing_the_runner_does_not_change_sys_path() -> None:
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    before = list(sys.path)
+    spec = importlib.util.spec_from_file_location(
+        "run_ingest_e2e_isolated_import", Path(cli.__file__)
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert sys.path == before
+
+
+def test_capture_on_stages_use_the_content_bearing_locustfile(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    calls: list[str] = []
+
+    def fake_capture(*_a: Any, **_k: Any) -> tuple[int, None, str]:
+        calls.append("capture")
+        return 0, None, ""
+
+    def fake_base(*_a: Any, **_k: Any) -> tuple[int, None, str]:
+        calls.append("base")
+        return 0, None, ""
+
+    monkeypatch.setattr(cli, "run_capture_locust", fake_capture)
+    monkeypatch.setattr(cli, "run_locust", fake_base)
+    from profiles.definitions import resolve_run
+
+    plan = resolve_run("pilot", host=LOOPBACK, duration_seconds=10, users=1)
+    stage = cli.INGEST_PROFILES["capture-on"].stages(10, 1)[0]
+    for flag in (True, False):
+        cli.run_stages(
+            [(stage, plan)],
+            credentials_json="[]",
+            evidence_dir=tmp_path,
+            run_id="r",
+            capture_content=flag,
+        )
+    assert calls == ["capture", "base"]

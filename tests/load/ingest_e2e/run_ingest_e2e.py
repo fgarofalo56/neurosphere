@@ -37,15 +37,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-# Run as a script, sys.path[0] is this directory, whose profiles.py would shadow the
-# tests/load/profiles package. Drop it and put tests/load first (the run_profile.py pattern).
 _HERE = Path(__file__).resolve().parent
-sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]
-sys.path.insert(0, str(_HERE.parent))
+if __name__ == "__main__":
+    # Run as a script, sys.path[0] is this directory, whose profiles.py would shadow the
+    # tests/load/profiles package. Drop it and put tests/load first (the run_profile.py pattern).
+    # Only as a script: importing this module (pytest) never changes sys.path.
+    sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]
+    sys.path.insert(0, str(_HERE.parent))
 
 from profiles.definitions import RunPlan, TargetRequiredError, resolve_run  # noqa: E402
 from profiles.runner import run_locust  # noqa: E402
 
+from ingest_e2e.capture_runner import run_capture_locust  # noqa: E402
 from ingest_e2e.evidence import (  # noqa: E402
     DELTA_NODE_CAP_NOTE,
     build_evidence,
@@ -63,6 +66,7 @@ from ingest_e2e.probe import (  # noqa: E402
     WebSocketMapFeed,
 )
 from ingest_e2e.profiles import (  # noqa: E402
+    CAPTURE_CONTENT_SHAPE,
     CAPTURE_COUNTERS,
     INGEST_PROFILES,
     LOAD_DOMAIN,
@@ -115,8 +119,30 @@ def ws_base(host: str) -> str:
     return f"{scheme}://{parts.netloc}{parts.path.rstrip('/')}"
 
 
+def split_command(value: str, *, posix: bool | None = None) -> tuple[str, ...]:
+    """A ``--*-cmd`` value as an argument list.
+
+    A JSON list of strings is taken as given. Anything else is split like a shell would, in
+    non-POSIX mode on Windows so backslash paths survive (that mode keeps double quotes on a
+    part, which are stripped here).
+    """
+    text = value.strip()
+    if text.startswith("["):
+        try:
+            raw = json.loads(text)
+        except ValueError:
+            raw = None
+        if isinstance(raw, list) and all(isinstance(part, str) for part in raw):
+            return tuple(raw)
+    use_posix = os.name != "nt" if posix is None else posix
+    parts = shlex.split(text, posix=use_posix)
+    if not use_posix:
+        parts = [p[1:-1] if len(p) > 1 and p[0] == p[-1] == '"' else p for p in parts]
+    return tuple(parts)
+
+
 def _command(value: str) -> tuple[str, ...]:
-    argv = tuple(shlex.split(value))
+    argv = split_command(value)
     if not argv:
         raise argparse.ArgumentTypeError("command must not be empty")
     return argv
@@ -212,6 +238,8 @@ def build_plan(
             "policy_domain": profile.capture_domain,
             "setup_cmd": _executable(args.capture_setup_cmd),
             "stats_cmd": _executable(args.capture_stats_cmd),
+            "load_scenario": "content-bearing CloudEvents (locustfile_capture.py)",
+            "content_shape": CAPTURE_CONTENT_SHAPE,
         }
     return plan
 
@@ -290,11 +318,16 @@ def run_stages(
     credentials_json: str,
     evidence_dir: Path,
     run_id: str,
+    capture_content: bool = False,
 ) -> list[dict[str, Any]]:
-    """Run the ramp stages one after the other (blocking; used as the harness background load)."""
+    """Run the ramp stages one after the other (blocking; used as the harness background load).
+
+    ``capture_content`` runs the content-bearing locustfile (capture-on) instead of the base one.
+    """
     out: list[dict[str, Any]] = []
     for stage, plan in stage_plans:
-        code, path, _tail = run_locust(
+        locust_run = run_capture_locust if capture_content else run_locust
+        code, path, _tail = locust_run(
             plan,
             credentials_json=credentials_json,
             evidence_dir=evidence_dir,
@@ -389,6 +422,7 @@ async def _execute(
                 credentials_json=credentials,
                 evidence_dir=out_dir / "locust",
                 run_id=run_id,
+                capture_content=profile.capture_on,
             )
         )
         return stages
