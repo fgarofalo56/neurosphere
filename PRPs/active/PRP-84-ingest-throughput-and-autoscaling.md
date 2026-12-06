@@ -248,8 +248,8 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 | 3 | merged | worktree-agent-ab106dbd7923b12a6 (sonnet) | 6f56cde0 merged 85dccc3c; helm lint x2 clean, pytest 97 passed; default render byte-identical; deviation: only ingestion scales (AC5 amended, #494); review APPROVE (runbook: no `<release>-workers` Deployment with pools, KEDA identityId check live) 2026-12-06 |
 | 4 | merged | worktree-agent-a7eb310784a2e6ba9 (sonnet) | 6309228d merged d702fd15; verified ruff/format/pyright clean, pytest 96 passed; review APPROVE (follow-ups: delta node cap can hide probes under load, document `uv run --with websockets`, surface WS failure in evidence) 2026-12-06 |
 | 5 | merged | worktree-agent-a39ea31a4cc77d67c (sonnet) | f6723de0 + rework 4b7c43b2 merged 519bbfeb; ruff/format/pyright clean, pytest tests/load 166 passed, dry-run exit 0, non-loopback refusal exit 2; review CHANGES REQUIRED (AC7) -> content-bearing capture locustfile; Haiku confirm FIXED 2026-12-06 |
-| 6 | in-progress | agent worktree (sonnet) | compose run dispatched 2026-12-06 |
-| 7 | in-progress | agent worktree (sonnet) | 7 + 7b (PRP-82 shipped) dispatched 2026-12-06 |
+| 6 | in-progress | worktree-agent-a1bf50aa7eec30dcc (sonnet) | run 1 47bce9ec: edge-only (wc1/2/4 at 100 users, no reader token, probe shared dev-ingest); runner fixes 32ced541 (label-named evidence, per-run locust dirs, committed-evidence test, --users/--spawn-rate/--no-ramp, provision_probe_producer.py) in review; owner approved 2026-12-06: rerun with az-minted access_as_user token in gitignored temp + dedicated probe producer, wc1/2/4 + baseline-matched 20-user + capture-on |
+| 7 | in-progress | worktree-agent-acf91093e0876d912 (sonnet) | 5ab623ff: runbook + 7b in both templates (bicep build OK, ingest_scaling 35 passed); owner approved 2026-12-06: edit 3 out-of-ownership inventories (infra/scripts/uninstall.py API version, hosted_demo PARAMETERS, appservice profile filter) and pin workers site (plan perSiteScaling + workers numberOfWorkers=1 when autoscale on); fix round pending |
 | 8 | todo | | |
 
 ## Completion note (filled at ship)

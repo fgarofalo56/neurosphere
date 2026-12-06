@@ -464,12 +464,40 @@ def validate_document(doc: dict[str, Any]) -> IngestE2EEvidence:
     return IngestE2EEvidence.model_validate(doc)
 
 
-def write_evidence(directory: Path, doc: dict[str, Any], *, suffix: str = "") -> Path:
-    """Write ``ingest-e2e-<date><suffix>.json`` under ``directory`` (validated first)."""
+def slugify(text: str | None, *, max_length: int = 40) -> str:
+    """Lowercase ``a-z0-9`` words joined by single hyphens (empty when none are usable)."""
+    cleaned = "".join(c if c.isascii() and c.isalnum() else "-" for c in (text or "").lower())
+    return "-".join(part for part in cleaned.split("-") if part)[:max_length].strip("-")
+
+
+def reserve_path(directory: Path, stem: str) -> Path:
+    """Atomically create an empty ``<stem>.json`` (or ``<stem>-2.json`` ...) and return its path.
+
+    Never overwrites: exclusive creation fails when the name is taken, so the next number is tried.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    for number in range(1, 1000):
+        path = directory / (f"{stem}.json" if number == 1 else f"{stem}-{number}.json")
+        try:
+            with path.open("x", encoding="utf-8"):
+                pass
+        except FileExistsError:
+            continue
+        return path
+    raise FileExistsError(f"no free evidence file name for {stem} in {directory}")
+
+
+def write_evidence(
+    directory: Path, doc: dict[str, Any], *, suffix: str = "", path: Path | None = None
+) -> Path:
+    """Write ``ingest-e2e-<date><suffix>.json`` under ``directory`` (validated first).
+
+    ``path`` writes to a name reserved earlier with ``reserve_path`` instead.
+    """
     validate_document(doc)
     directory.mkdir(parents=True, exist_ok=True)
     date = str(doc["started_at"])[:10]
-    path = directory / f"ingest-e2e-{date}{suffix}.json"
+    path = path or directory / f"ingest-e2e-{date}{suffix}.json"
     path.write_text(json.dumps(doc, indent=2, sort_keys=False) + "\n", encoding="utf-8")
     return path
 
@@ -483,6 +511,8 @@ __all__ = [
     "ValidationError",
     "build_evidence",
     "locust_stage_summary",
+    "reserve_path",
+    "slugify",
     "targets_table",
     "throughput_and_latency",
     "validate_document",
