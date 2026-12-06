@@ -16,9 +16,9 @@ from .capture_content import (
     CAPTURE_SCENARIOS,
     PROMPT_FIELD,
     RESPONSE_FIELD,
-    SYNTHETIC_CONTENT,
     CaptureRequestPlanner,
     add_content,
+    is_synthetic_content,
     iter_content_strings,
 )
 from .capture_runner import CAPTURE_LOCUSTFILE, build_capture_command
@@ -63,7 +63,7 @@ def test_all_content_is_synthetic_and_unique(scenario: str) -> None:
     strings = iter_content_strings(planner.build(scenario).body)
     strings += iter_content_strings(planner.build(scenario).body)
     assert strings
-    assert all(SYNTHETIC_CONTENT.fullmatch(text) for text in strings)
+    assert all(is_synthetic_content(text) for text in strings)
     assert len(strings) == len(set(strings))
 
 

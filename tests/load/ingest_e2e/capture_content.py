@@ -99,6 +99,11 @@ class CaptureRequestPlanner:
         )
 
 
+def is_synthetic_content(text: str) -> bool:
+    """True when ``text`` is exactly a generated synthetic prompt or response."""
+    return SYNTHETIC_CONTENT.fullmatch(text) is not None
+
+
 def iter_content_strings(body: bytes) -> list[str]:
     """Every prompt and response string in a batch body (for tests and evidence checks)."""
     out: list[str] = []

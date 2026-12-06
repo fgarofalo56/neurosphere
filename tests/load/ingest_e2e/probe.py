@@ -52,6 +52,8 @@ REALTIME_WS_PATH: Final = "/api/v1/realtime/ws"
 BEARER_SUBPROTOCOL: Final = "ns.bearer"
 CLOUDEVENT_CONTENT_TYPE: Final = "application/cloudevents+json"
 CLOUDEVENT_TYPE_TELEMETRY: Final = "com.neurosphere.telemetry.v1"
+#: The 403 reason the API gives for an entity id it cannot resolve (yet): "not yet visible".
+REASON_TARGET_UNRESOLVED: Final = "target_unresolved"
 POINT_CATALOG: Final = "catalog_visible"
 POINT_MAP: Final = "map_delta"
 OBSERVATION_POINTS: Final = (POINT_CATALOG, POINT_MAP)
@@ -118,9 +120,24 @@ class EventPoster(Protocol):
         ...
 
 
+class CatalogDeniedError(Exception):
+    """The catalog refused the reader (401, or a 403 whose reason is not ``target_unresolved``).
+
+    A real permission problem, not "not yet visible". Carries the status and reason only.
+    """
+
+    def __init__(self, status: int, reason: str) -> None:
+        super().__init__(f"catalog read refused: {status} {reason}")
+        self.status = status
+        self.reason = reason
+
+
 class CatalogReader(Protocol):
     async def entity_visible(self, entity_id: str) -> bool:
-        """True once the catalog entity answers 200; False for 404. Other errors raise."""
+        """True once the catalog entity answers 200; False for 404 or a 403 ``target_unresolved``.
+
+        Any other refusal raises :class:`CatalogDeniedError`; other errors raise.
+        """
         ...
 
 
@@ -157,6 +174,8 @@ class ProbeConfig:
     timeout_seconds: float = 30.0
     catalog_poll_seconds: float = 0.25
     map_poll_seconds: float = 0.05
+    #: Stop reading the catalog for a probe after this many real denials in a row.
+    max_consecutive_denials: int = 3
 
 
 @dataclass(frozen=True)
@@ -169,6 +188,10 @@ class ProbeSample:
     catalog_seconds: float | None
     map_seconds: float | None
     catalog_errors: int = 0
+    #: Real catalog denials (not "not yet visible") by reason, e.g. ``{"permission_missing": 3}``.
+    catalog_denials: dict[str, int] = field(default_factory=dict)
+    #: Set when the probe gave up on the catalog after consecutive real denials.
+    catalog_aborted: bool = False
 
 
 def new_external_agent_id(run_id: str, ordinal: int) -> str:
@@ -235,6 +258,9 @@ async def run_probe(
     catalog_seconds: float | None = None
     map_seconds: float | None = None
     catalog_errors = 0
+    denials: dict[str, int] = {}
+    consecutive_denials = 0
+    aborted = False
     next_catalog = t0
     while True:
         now = clock.now()
@@ -242,13 +268,22 @@ async def run_probe(
             seen = feed.first_seen(agent_id)
             if seen is not None and seen - t0 <= config.timeout_seconds:
                 map_seconds = max(0.0, seen - t0)
-        if catalog_seconds is None and now >= next_catalog:
+        if catalog_seconds is None and not aborted and now >= next_catalog:
             try:
                 if await catalog.entity_visible(agent_id):
                     catalog_seconds = max(0.0, clock.now() - t0)
+                consecutive_denials = 0
+            except CatalogDeniedError as denied:
+                denials[denied.reason] = denials.get(denied.reason, 0) + 1
+                consecutive_denials += 1
+                # a real refusal will not clear by waiting: fail fast instead of polling on
+                aborted = consecutive_denials >= config.max_consecutive_denials
             except Exception:
                 catalog_errors += 1  # transient read failure: keep polling until the timeout
+                consecutive_denials = 0
             next_catalog = clock.now() + config.catalog_poll_seconds
+        if aborted and map_seconds is not None:
+            break
         if catalog_seconds is not None and map_seconds is not None:
             break
         if clock.now() - t0 >= config.timeout_seconds:
@@ -265,6 +300,8 @@ async def run_probe(
         catalog_seconds,
         map_seconds,
         catalog_errors,
+        denials,
+        aborted,
     )
 
 
@@ -291,9 +328,23 @@ class HttpxEventPoster:
         return response.status_code
 
 
+def _denial_reason(response: Any) -> str:
+    """The ``reason`` of an error body, or ``unknown`` when there is none."""
+    try:
+        body = response.json()
+    except ValueError:
+        return "unknown"
+    reason = body.get("reason") if isinstance(body, dict) else None
+    return reason if isinstance(reason, str) and reason else "unknown"
+
+
 @dataclass
 class HttpxCatalogReader:
-    """Read the catalog entity route with a reader token (``data.read``)."""
+    """Read the catalog entity route with a reader token (``data.read``).
+
+    404 and a 403 with reason ``target_unresolved`` mean "not yet visible"; any other 401/403 raises
+    :class:`CatalogDeniedError`.
+    """
 
     base_url: str
     bearer_token: str = field(repr=False)
@@ -309,6 +360,11 @@ class HttpxCatalogReader:
             )
         if response.status_code == 404:
             return False
+        reason = _denial_reason(response)
+        if response.status_code == 403 and reason == REASON_TARGET_UNRESOLVED:
+            return False  # the API answers 403 for an id it cannot resolve yet
+        if response.status_code in (401, 403):
+            raise CatalogDeniedError(response.status_code, reason)
         response.raise_for_status()
         return True
 

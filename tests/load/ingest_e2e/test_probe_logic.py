@@ -34,7 +34,7 @@ TARGET = ProbeTarget(
     cloud="commercial",
     customer_id="load-abc",
     source_id="probe-src",
-    domain_id="dom-0000",
+    domain_id="commercial:synthco:sandbox:domain:dom-001",
     producer_id="probe-producer",
 )
 
@@ -260,7 +260,7 @@ def test_marker_event_is_one_cloudevent_for_the_unique_agent() -> None:
     assert (data["customer_id"], data["source_id"], data["domain_id"]) == (
         "load-abc",
         "probe-src",
-        "dom-0000",
+        "commercial:synthco:sandbox:domain:dom-001",
     )
     assert data["environment"] == "sandbox"
 

@@ -32,6 +32,22 @@ existing file is never overwritten (a numeric suffix is added). Per-stage locust
 ``--spawn-rate`` override the full stage (ramp stages scale with them) and ``--no-ramp`` runs one
 full stage; the overrides are recorded in the evidence.
 
+Prerequisites of a real (non-dry) run:
+
+* The api must run with NS_INGEST_PRODUCER_STORE=true, or provision_probe_producer.py cannot
+  register the dedicated probe producer.
+* The worker principal needs domain grants for the probe domain (--probe-domain, default
+  commercial:synthco:sandbox:domain:dom-001). Run `make seed-stack SEED_ARGS=--grants-only` with
+  the same NS_ENTRA_TENANT_ID and worker object id the compose stack started with. Without them
+  the projection marks the probe agents out of scope
+  (services/workers/neurosphere_workers/projections/catalog/handler.py) and they never become
+  visible.
+* Preflight, before any load: GET /readyz and one catalog read with the reader token. A reader
+  token the catalog refuses (401, or a 403 other than target_unresolved) or a readiness answer
+  other than 200 stops the run with exit 2. During the run a 403 target_unresolved counts as "not
+  yet visible"; other denials are counted by reason (probe.catalog_errors_by_reason) and a probe
+  stops reading the catalog after 3 in a row.
+
 A host other than 127.0.0.1, ::1 or localhost is refused unless NS_LIVE_APPROVED=1 is set and
 --environment-label names the environment (exit 2). --dry-run prints the plan and makes no
 network call. Sampling of replicas, lag and partitions comes from --replicas-cmd, --lag-cmd and
@@ -49,11 +65,13 @@ import os
 import shlex
 import sys
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+
+from neurosphere_core.agent_identity.keys import derive_agent_id
 
 _HERE = Path(__file__).resolve().parent
 if __name__ == "__main__":
@@ -79,6 +97,8 @@ from ingest_e2e.evidence import (  # noqa: E402
 )
 from ingest_e2e.harness import HarnessConfig, run_harness  # noqa: E402
 from ingest_e2e.probe import (  # noqa: E402
+    CatalogDeniedError,
+    CatalogReader,
     HttpxCatalogReader,
     HttpxEventPoster,
     ProbeConfig,
@@ -89,8 +109,8 @@ from ingest_e2e.profiles import (  # noqa: E402
     CAPTURE_CONTENT_SHAPE,
     CAPTURE_COUNTERS,
     INGEST_PROFILES,
-    LOAD_DOMAIN,
     MEASURED_STAGE,
+    PROBE_DOMAIN,
     IngestProfile,
     Sampler,
     SamplerSpec,
@@ -106,12 +126,26 @@ ENV_LOAD_CREDENTIALS = "NS_LOAD_CREDENTIALS_JSON"
 ENV_PROBE_PRODUCER_ID = "NS_E2E_PROBE_PRODUCER_ID"
 ENV_PROBE_PRODUCER_SECRET = "NS_E2E_PROBE_PRODUCER_SECRET"
 ENV_READER_TOKEN = "NS_E2E_READER_TOKEN"
-TOKEN_ENV_VARS = (
-    ENV_LOAD_CREDENTIALS,
-    ENV_PROBE_PRODUCER_ID,
-    ENV_PROBE_PRODUCER_SECRET,
-    ENV_READER_TOKEN,
+#: Names of the environment variables a real run needs. Literals apart from the ENV_* lookups
+#: above: these are variable NAMES (safe to print), never values, and are what error output and
+#: the dry-run plan list.
+REQUIRED_ENV_NAMES = (
+    "NS_LOAD_CREDENTIALS_JSON",
+    "NS_E2E_PROBE_PRODUCER_ID",
+    "NS_E2E_PROBE_PRODUCER_SECRET",
+    "NS_E2E_READER_TOKEN",
 )
+STAGES_NOTE = (
+    "e2e probes ran across every ramp stage, not only the measured full-rate stage; "
+    "throughput and edge latency are from the full-rate stage only (locust percentiles "
+    "cannot be merged across stages)."
+)
+TARGETS_NOTE = (
+    "targets are planning targets, measured not guaranteed; meets_target is data and no "
+    "threshold was tuned to a result. G07 stays OPEN until an approved real-Azure run."
+)
+READINESS_PATH = "/readyz"
+PREFLIGHT_TIMEOUT_SECONDS = 10.0
 DEFAULT_OUT = "docs/evidence/G07/ingest"
 METHOD = (
     "locust headless in ramp stages (isolated uv env) beside the event-to-graph probe "
@@ -199,7 +233,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--probe-cloud", default="commercial")
     ap.add_argument("--probe-customer", default="synthco")
     ap.add_argument("--probe-source", default="dev-source")
-    ap.add_argument("--probe-domain", default=LOAD_DOMAIN)
+    ap.add_argument(
+        "--probe-domain",
+        default=PROBE_DOMAIN,
+        help="canonical domain id the probe agents are created in (default: the compose "
+        "NS_AGENT_IDENTITY_DISCOVERY_DOMAIN default; the worker principal needs grants for it)",
+    )
     ap.add_argument("--dry-run", action="store_true", help="print the plan only; no network call")
     return ap
 
@@ -328,7 +367,7 @@ def build_plan(
             "partitions_cmd": _executable(args.partitions_cmd),
             "interval_seconds": args.sample_interval,
         },
-        "token_env_vars": list(TOKEN_ENV_VARS),
+        "required_env_vars": list(REQUIRED_ENV_NAMES),
         "evidence_dir": args.out,
         "would_refuse": refusals(args.host, args.environment_label, env),
         "real_azure_status": profile.real_azure_status if profile.capture_on else "OPEN (PRP-66)",
@@ -363,14 +402,7 @@ def assemble_sections(
     """The item-5 evidence sections (everything beyond the probe's own points)."""
     throughput, edge_latency = throughput_and_latency(stages, MEASURED_STAGE)
     achieved = throughput.get("achieved_events_per_second")
-    notes = [
-        DELTA_NODE_CAP_NOTE,
-        "e2e probes ran across every ramp stage, not only the measured full-rate stage; "
-        "throughput and edge latency are from the full-rate stage only (locust percentiles "
-        "cannot be merged across stages).",
-        "targets are planning targets, measured not guaranteed; meets_target is data and no "
-        "threshold was tuned to a result. G07 stays OPEN until an approved real-Azure run.",
-    ]
+    notes = [DELTA_NODE_CAP_NOTE, STAGES_NOTE, TARGETS_NOTE]
     if is_loopback(host):
         notes.append(
             "loopback target: the client, the API and the emulators share one host, so numbers "
@@ -639,6 +671,55 @@ async def _run_reserved(
     return path, 0 if measured_ok else 1
 
 
+async def preflight(
+    ready: Callable[[], Awaitable[int]], catalog: CatalogReader, entity_id: str
+) -> list[str]:
+    """Why a real run must not start: readiness not 200, or the reader refused by the catalog.
+
+    One readiness GET and one catalog read. "Entity not visible" (404, or 403 target_unresolved) is
+    fine: the reader is accepted, the id simply does not exist. Empty list means go.
+    """
+    problems: list[str] = []
+    try:
+        status = await ready()
+    except Exception as exc:
+        problems.append(f"readiness check failed: {type(exc).__name__}")
+    else:
+        if status != 200:
+            problems.append(f"readiness endpoint answered {status}, not 200")
+    try:
+        await catalog.entity_visible(entity_id)
+    except CatalogDeniedError as denied:
+        problems.append(
+            f"the reader token was refused by the catalog ({denied.status} {denied.reason}); "
+            "it needs a role that can read the catalog and the realtime feed"
+        )
+    except Exception as exc:
+        problems.append(f"catalog read failed: {type(exc).__name__}")
+    return problems
+
+
+async def _http_status(url: str) -> int:
+    import httpx
+
+    async with httpx.AsyncClient(timeout=PREFLIGHT_TIMEOUT_SECONDS) as client:
+        return (await client.get(url)).status_code
+
+
+async def run_preflight(args: argparse.Namespace, reader_token: str) -> list[str]:
+    """The real preflight: network calls, so never reached from a dry run."""
+    url = args.host.rstrip("/") + READINESS_PATH
+    entity_id = derive_agent_id(
+        args.probe_cloud, args.probe_customer, args.probe_source, "preflight-nonexistent"
+    )
+
+    async def ready() -> int:
+        return await _http_status(url)
+
+    reader = HttpxCatalogReader(base_url=args.host, bearer_token=reader_token)
+    return await preflight(ready, reader, entity_id)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     profile = INGEST_PROFILES[args.profile]
@@ -658,7 +739,7 @@ def main(argv: list[str] | None = None) -> int:
         for reason in reasons:
             print(f"refused: {reason}", file=sys.stderr)
         return 2
-    missing = [name for name in TOKEN_ENV_VARS if not env.get(name)]
+    missing = [name for name in REQUIRED_ENV_NAMES if not env.get(name)]
     if missing:
         print("missing environment variables: " + ", ".join(missing), file=sys.stderr)
         return 2
@@ -666,6 +747,16 @@ def main(argv: list[str] | None = None) -> int:
         print(
             "the 'websockets' package is required for the map probe; run with "
             "`uv run --with websockets python tests/load/ingest_e2e/run_ingest_e2e.py ...`",
+            file=sys.stderr,
+        )
+        return 2
+
+    problems = asyncio.run(run_preflight(args, env[ENV_READER_TOKEN]))
+    if problems:
+        for problem in problems:
+            print(f"preflight failed: {problem}", file=sys.stderr)
+        print(
+            "see --help for the grants and api settings a real run needs; nothing was loaded",
             file=sys.stderr,
         )
         return 2

@@ -38,6 +38,10 @@ LOOPBACK_HOSTS: Final = frozenset({"127.0.0.1", "::1", "localhost"})
 #: The domain the capture policy is enabled for in the capture-on profile (the hot load domain,
 #: ``scenarios.RequestPlanner.domain_ids[0]``); every other domain stays without a policy.
 LOAD_DOMAIN: Final = "dom-0000"
+#: Default domain of the event-to-graph probe: the canonical id the compose stack's
+#: ``NS_AGENT_IDENTITY_DISCOVERY_DOMAIN`` defaults to (docker-compose.yml). Not ``LOAD_DOMAIN``,
+#: which is a short load-generator label and not a canonical domain id.
+PROBE_DOMAIN: Final = "commercial:synthco:sandbox:domain:dom-001"
 COMPOSE_HUB_CONFIG: Final = (
     Path(__file__).resolve().parents[3] / "infra" / "compose" / "eventhubs.config.json"
 )
@@ -232,8 +236,8 @@ class Sampler:
     """Samples replicas and lag at an interval while the run is live; partitions once."""
 
     spec: SamplerSpec
-    run_command: RunCommand = default_run_command
-    clock: Callable[[], float] = time.monotonic
+    run_command: RunCommand = field(default_factory=lambda: default_run_command)
+    clock: Callable[[], float] = field(default_factory=lambda: time.monotonic)
     replicas: list[dict[str, Any]] = field(default_factory=list)
     lag: list[dict[str, Any]] = field(default_factory=list)
     _t0: float | None = None
