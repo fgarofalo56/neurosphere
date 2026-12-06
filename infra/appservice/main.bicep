@@ -43,7 +43,7 @@ param skuName string = 'P1v3'
 @minValue(1)
 param capacity int = 2
 
-@description('PRP-84 item 7b: create an Azure Monitor autoscale setting on the plan (CPU scale-out and scale-in rules). Default false: nothing is emitted. Needs a Standard or higher plan SKU (Basic and Free do not support autoscale). The plan is shared by the api, workers and frontend sites, so every added instance runs ALL of them: the workers site then runs its roles once per instance. Only the ingestion role tolerates that (projections and aggregates are single-writer per customer, issue 494), so keep autoscaleMaxInstances at 1 unless workerRoles is exactly [ingestion]. See docs/runbooks/ingest-scaling.md.')
+@description('PRP-84 item 7b: create an Azure Monitor autoscale setting on the plan (CPU scale-out and scale-in rules). Default false: nothing is emitted. Needs a Standard or higher plan SKU (Basic and Free do not support autoscale). Autoscale scales the api and frontend sites; the workers site stays pinned to one instance (plan perSiteScaling true and workers numberOfWorkers 1) because projections and aggregates are single-writer per customer (issue 494). See docs/runbooks/ingest-scaling.md.')
 param enableAutoscale bool = false
 
 @description('Autoscale minimum instance count (used only when enableAutoscale).')
@@ -305,6 +305,9 @@ resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   }
   properties: {
     reserved: true
+    // PRP-84 item 7b: per-app scaling lets the workers site be capped at one instance while the plan
+    // (and so the api and frontend sites) scales. null omits the property when autoscale is off.
+    perSiteScaling: enableAutoscale ? true : null
   }
 }
 
@@ -443,6 +446,9 @@ resource workers 'Microsoft.Web/sites@2023-12-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: with plan autoscale on (perSiteScaling), the workers site stays on one plan
+      // instance so the single-writer roles (projections, aggregates) run once (issue 494).
+      numberOfWorkers: enableAutoscale ? 1 : null
       healthCheckPath: '/healthz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null

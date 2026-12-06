@@ -80,6 +80,26 @@ uv run --with websockets python tests/load/ingest_e2e/run_ingest_e2e.py pilot-1k
 
 `--dry-run` prints the plan and makes no network call. The run needs `NS_LOAD_CREDENTIALS_JSON`, `NS_E2E_PROBE_PRODUCER_ID`, `NS_E2E_PROBE_PRODUCER_SECRET` and `NS_E2E_READER_TOKEN` in the environment (never on the command line); the `websockets` package is not a repository dependency, hence `uv run --with websockets`. Use `127.0.0.1`, not `localhost`: the emulators misbehave over IPv6. Read the local results as emulator and shared-host limits, not capacity.
 
+### Local sequence: reader token, probe producer, baseline-matched run
+
+Compose registers one producer and the load uses it. The latency probe must NOT reuse the load producer: it would be rate limited by the load it is measuring. Give the probe its own producer first. Work in a scratch directory under `temp/` (gitignored); every file below holds a credential, so none of it is committed.
+
+1. Get a reader token with `data.read` and keep it in a file. The scope is the API application's default scope; the tenant and client id are yours.
+2. Get a second token for an account with `config.manage` and export it as `NS_E2E_ADMIN_TOKEN` (placeholder below).
+3. Provision the probe producer. It writes `NS_E2E_PROBE_PRODUCER_ID` and `NS_E2E_PROBE_PRODUCER_SECRET` to the env file; the secret is never printed. The env file must be under `temp/` and must not exist yet. A host other than loopback is refused unless `NS_LIVE_APPROVED=1`.
+4. Load the env file and the reader token into your shell (as `NS_E2E_READER_TOKEN`), then run the baseline-matched profile.
+
+```bash
+az account get-access-token --tenant <tenant> --scope api://<api-client-id>/.default --query accessToken -o tsv > temp/<dir>/reader.token
+export NS_E2E_ADMIN_TOKEN="<admin-token-with-config-manage>"
+uv run python tests/load/ingest_e2e/provision_probe_producer.py --host http://127.0.0.1:8000 --env-file temp/<dir>/probe.env
+uv run --with websockets python tests/load/ingest_e2e/run_ingest_e2e.py pilot-1k --host http://127.0.0.1:8000 --out docs/evidence/G07/ingest --users 20 --spawn-rate 20 --no-ramp --out-suffix baseline-matched
+```
+
+The runner flags: `--users` sets the locust users at full rate, `--spawn-rate` sets users started per second (ramp stages scale with it), `--no-ramp` runs one full stage instead of the profile's ramp, and `--out-suffix` appends a label to the evidence name. Users 20, spawn rate 20 and no ramp match how the 2026-11-15 baseline ran, so the numbers are comparable. Without `--spawn-rate` all of a stage's users start at once.
+
+Evidence is written as `ingest-e2e-<date>-<profile>-<label>.json` (the label is the environment label slug, then the suffix when given). The locust artifacts for that run go under `<out>/locust/<evidence stem>/` and are listed in the evidence. The probe producer is registered for one source (`--probe-source`); the producer API has no per-domain field.
+
 ## Render the Helm autoscaling locally
 
 ```bash
@@ -148,7 +168,7 @@ The hosted demo deploys App Service, not Helm. Both `infra/appservice/main.bicep
 - Demo parameters: `enableAppServiceAutoscale` (default false), `appServiceAutoscaleMinInstances` (1), `appServiceAutoscaleMaxInstances` (3), `appServiceAutoscaleDefaultInstances` (1). The App Service module takes the same four as `enableAutoscale` and `autoscale*Instances`.
 - Rules: scale out by one instance when average `CpuPercentage` is above 70 over 5 minutes, scale in by one below 30, 5 minute cooldown. The resource is `Microsoft.Insights/autoscalesettings`.
 - The plan SKU must be Standard or higher. The demo default `B2` is Basic and does not support autoscale.
-- Caution: the api, workers and frontend sites share one plan, so each added instance runs the workers site too, with all its roles. Only ingestion tolerates that. Keep the maximum at 1 unless the workers site runs only the ingestion role, or split the workers onto their own plan first.
+- What scales: the api and frontend sites. The api, workers and frontend sites share one plan, and a plan scale-out would replicate the workers site, whose single-writer roles (projections, aggregates) must run once (issue 494). So when the switch is true the template also sets the plan's `perSiteScaling` to true and the workers site's `numberOfWorkers` to 1: the workers site stays on one instance while the plan grows. With the switch false neither property is emitted and the build is unchanged. Per-app scaling needs a Standard, Premium or Isolated plan, and per-app limits do not reduce plan capacity or billing.
 - Autoscale changes the instance count outside the template; a redeploy sets the plan capacity back to the template value until the next evaluation.
 
 This was built and compiled, not deployed. Deploying it is an operator step through the hosted demo flow.

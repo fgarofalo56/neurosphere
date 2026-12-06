@@ -28,7 +28,7 @@ param imageTag string
 @description('App Service plan SKU. One instance; B2 supports VNet integration and inbound private endpoints.')
 param appServiceSkuName string = 'B2'
 
-@description('PRP-84 item 7b: App Service autoscale on the plan (CPU rules). Default false. Needs a Standard or higher appServiceSkuName (the default B2 is Basic and does not support autoscale). All three sites share the plan, so each added instance also runs the workers site with all its roles; only ingestion tolerates that (issue 494). Keep appServiceAutoscaleMaxInstances at 1 unless the workers run only the ingestion role. See docs/runbooks/ingest-scaling.md.')
+@description('PRP-84 item 7b: App Service autoscale on the plan (CPU rules). Default false. Needs a Standard or higher appServiceSkuName (the default B2 is Basic and does not support autoscale). Autoscale scales the api and frontend sites; the workers site stays pinned to one instance (per-site scaling) because projections and aggregates are single-writer (issue 494). See docs/runbooks/ingest-scaling.md.')
 param enableAppServiceAutoscale bool = false
 
 @description('Autoscale minimum instances (only when enableAppServiceAutoscale).')

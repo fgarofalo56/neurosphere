@@ -118,3 +118,36 @@ def test_autoscale_resource_shape() -> None:
 def test_autoscale_defaults_in_bicepparam_are_off() -> None:
     text = (ROOT / "infra" / "demo" / "main.bicepparam").read_text(encoding="utf-8")
     assert "param enableAppServiceAutoscale = false" in text
+
+
+def _plan_and_workers(template: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    plan = next(r for r in _resources(template) if r["type"] == "Microsoft.Web/serverfarms")
+    workers = next(
+        r
+        for r in _resources(template)
+        if r["type"] == "Microsoft.Web/sites"
+        and str(r["name"]).endswith("-workers', parameters('namePrefix'))]")
+    )
+    return plan, workers
+
+
+@requires_az
+def test_workers_are_pinned_to_one_instance_when_autoscale_is_on() -> None:
+    template = _compile("infra/appservice/main.bicep")
+    plan, workers = _plan_and_workers(template)
+    # Both are conditional on the switch only: the expression is if(switch, value, null()), so
+    # with the switch off the property is omitted and the default build is unchanged.
+    assert plan["properties"]["perSiteScaling"] == (
+        "[if(parameters('enableAutoscale'), true(), null())]"
+    )
+    assert workers["properties"]["siteConfig"]["numberOfWorkers"] == (
+        "[if(parameters('enableAutoscale'), 1, null())]"
+    )
+    # The api site is not pinned: it is the one that scales.
+    api = next(
+        r
+        for r in _resources(template)
+        if r["type"] == "Microsoft.Web/sites"
+        and str(r["name"]).endswith("-api', parameters('namePrefix'))]")
+    )
+    assert "numberOfWorkers" not in api["properties"]["siteConfig"]

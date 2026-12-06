@@ -48,6 +48,7 @@ SECRET_ENV = {
     "NS_E2E_PROBE_PRODUCER_ID",
     "NS_E2E_PROBE_PRODUCER_SECRET",
     "NS_E2E_READER_TOKEN",
+    "NS_E2E_ADMIN_TOKEN",
 }
 
 
@@ -108,7 +109,7 @@ def _runner_lines() -> list[tuple[dict[str, str], list[str]]]:
 
 
 def test_every_fenced_line_is_a_known_tool() -> None:
-    known = {"docker", "helm", "uv", "export"}
+    known = {"docker", "helm", "uv", "export", "az"}
     lines = _lines()
     assert lines, "no fenced shell commands found"
     for line in lines:
@@ -128,6 +129,75 @@ def test_exports_are_the_documented_secret_variables_with_placeholders() -> None
         assert PLACEHOLDER.fullmatch(value), f"{name} must be a <placeholder>, got {value!r}"
         seen.add(name)
     assert seen == SECRET_ENV
+
+
+PROBE = ROOT / "tests" / "load" / "ingest_e2e" / "provision_probe_producer.py"
+PARSE_SNIPPET = (
+    "import sys; sys.path.insert(0, sys.argv[1]); "
+    "from ingest_e2e.provision_probe_producer import build_parser; "
+    "build_parser().parse_args(sys.argv[2:])"
+)
+
+
+def _probe_lines() -> list[tuple[dict[str, str], list[str]]]:
+    return [
+        (env, tokens)
+        for env, tokens in (_split(line) for line in _lines())
+        if any(t.endswith("provision_probe_producer.py") for t in tokens)
+    ]
+
+
+@pytest.mark.parametrize("env,tokens", _probe_lines(), ids=lambda v: str(v)[-50:])
+def test_probe_provisioner_line_parses_offline(env: dict[str, str], tokens: list[str]) -> None:
+    index = next(i for i, t in enumerate(tokens) if t.endswith("provision_probe_producer.py"))
+    assert (ROOT / tokens[index]).is_file()
+    args = tokens[index + 1 :]
+    assert "--env-file" in args
+    env_file = Path(args[args.index("--env-file") + 1])
+    assert env_file.parts[0] == "temp", "the probe env file must be under temp/"
+    proc = subprocess.run(
+        [sys.executable, "-c", PARSE_SNIPPET, str(ROOT / "tests" / "load"), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=ROOT,
+        timeout=120,
+    )
+    assert proc.returncode == 0, f"{args}: {proc.stderr}"
+
+
+def test_probe_provisioner_is_documented_with_a_loopback_host() -> None:
+    lines = _probe_lines()
+    assert len(lines) == 1
+    _, tokens = lines[0]
+    assert tokens[tokens.index("--host") + 1] == "http://127.0.0.1:8000"
+
+
+AZ_ALLOWED_FLAGS = {"--tenant", "--scope", "--query", "-o"}
+
+
+def test_az_token_lines_are_allowed_and_never_executed() -> None:
+    lines = [tokens for _, tokens in (_split(line) for line in _lines()) if tokens[0] == "az"]
+    assert len(lines) == 1, "expected exactly one az command (the reader token)"
+    tokens = lines[0]
+    assert tokens[:3] == ["az", "account", "get-access-token"], tokens
+    flags = {t for t in tokens[3:] if t.startswith("-") and t != ">"}
+    assert flags <= AZ_ALLOWED_FLAGS, flags
+    assert tokens[tokens.index(">") + 1].startswith("temp/"), "the token goes to a file under temp/"
+    assert tokens[tokens.index("--scope") + 1].endswith("/.default")
+
+
+def test_a_baseline_matched_local_run_is_documented() -> None:
+    matched = [
+        tokens
+        for _, tokens in _runner_lines()
+        if "--no-ramp" in tokens and "http://127.0.0.1:8000" in tokens
+    ]
+    assert len(matched) == 1
+    tokens = matched[0]
+    assert tokens[tokens.index("--users") + 1] == "20"
+    assert tokens[tokens.index("--spawn-rate") + 1] == "20"
+    assert "--out-suffix" in tokens
 
 
 def test_runner_lines_cover_every_profile() -> None:
@@ -286,6 +356,13 @@ def test_documents_the_required_topics() -> None:
         "NS_E2E_PROBE_PRODUCER_SECRET",
         "NS_E2E_READER_TOKEN",
         "PRP-66",
+        "NS_E2E_ADMIN_TOKEN",
+        "provision_probe_producer.py",
+        "--no-ramp",
+        "--out-suffix",
+        "--spawn-rate",
+        "perSiteScaling",
+        "numberOfWorkers",
         "issue 494",
         "<release>-workers",
         "spend row",

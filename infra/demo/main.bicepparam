@@ -33,8 +33,8 @@ param apimServiceIds = []
 param hostedProfile = 'baseline'
 
 // PRP-84 item 7b: App Service autoscale, off by default. Needs a Standard or higher
-// appServiceSkuName (B2 is Basic). See docs/runbooks/ingest-scaling.md before enabling: every
-// instance also runs the workers site with all its roles.
+// appServiceSkuName (B2 is Basic). See docs/runbooks/ingest-scaling.md before enabling:
+// autoscale scales the api and frontend sites, the workers site stays on one instance.
 param enableAppServiceAutoscale = false
 param appServiceAutoscaleMinInstances = 1
 param appServiceAutoscaleMaxInstances = 3
