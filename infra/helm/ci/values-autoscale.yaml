@@ -1,0 +1,41 @@
+# Lint/render fixture for PRP-84 autoscaling. Use after values-ci.yaml:
+#   helm lint infra/helm -f infra/helm/ci/values-autoscale.yaml
+# Placeholder values only ("invalid" is a reserved TLD, RFC 2606; names are not hosts).
+image:
+  registry: registry.example.invalid
+  tag: 0.1.0
+env:
+  NS_CLOUD: commercial
+  NS_ENV: prod
+serviceAccount:
+  workloadIdentity:
+    clientId: 00000000-0000-0000-0000-000000000000
+networkPolicy:
+  egressAllowlist:
+    - name: private-endpoints
+      cidr: 10.40.1.0/24
+      ports:
+        - port: 443
+          protocol: TCP
+probes:
+  cosmosUrl: https://cosmos.example.invalid:443/
+  eventHubsHostPort: eventhubs.example.invalid:5671
+  blobHostPort: blob.example.invalid:443
+  required: true
+autoscaling:
+  enabled: true
+  workers:
+    ingestion:
+      eventHubNamespace: ns-eventhubs-example
+      storageAccountName: nsexamplestorage
+podDisruptionBudget:
+  enabled: true
+workers:
+  # Only ingestion scales (Event Hubs partition ownership). Every other role is single-instance,
+  # including projections and aggregates (one outbox checkpoint per sink and customer).
+  pools:
+    - name: ingest
+      roles: [ingestion]
+    - name: singletons
+      roles: [projections, aggregates, actions, hitl_timers, lifecycle, evaluation]
+      replicas: 1
