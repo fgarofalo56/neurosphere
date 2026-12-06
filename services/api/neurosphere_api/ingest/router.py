@@ -96,7 +96,8 @@ def build_router() -> APIRouter:
     ) -> IngestResult:
         service = _service(request)
         producer, raw = await _read(request, service, media_types=(_JSON,))
-        return await call(service, producer, raw)
+        with service.admit():
+            return await call(service, producer, raw)
 
     @router.post("/otlp/traces", status_code=202, response_model=IngestResult)
     async def traces(request: Request) -> IngestResult:
@@ -120,12 +121,13 @@ def build_router() -> APIRouter:
             service,
             media_types=("application/cloudevents+json", "application/cloudevents-batch+json"),
         )
-        return await service.ingest_events(
-            producer,
-            raw,
-            request.headers["content-type"],
-            correlation_id=correlation_id_of(request.scope),
-        )
+        with service.admit():  # 429 ingest_overloaded when NS_INGEST_MAX_IN_FLIGHT is full
+            return await service.ingest_events(
+                producer,
+                raw,
+                request.headers["content-type"],
+                correlation_id=correlation_id_of(request.scope),
+            )
 
     return router
 
