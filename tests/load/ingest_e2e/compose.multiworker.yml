@@ -1,0 +1,16 @@
+# PRP-84 item 2: run the compose API with N uvicorn worker processes.
+#
+# Usage (root compose file is not edited; the override only sets WEB_CONCURRENCY on `api`):
+#   docker compose -f docker-compose.yml -f tests/load/ingest_e2e/compose.multiworker.yml --profile app up -d --wait
+#   NS_API_WEB_CONCURRENCY=4 docker compose -f docker-compose.yml -f tests/load/ingest_e2e/compose.multiworker.yml --profile app up -d --wait
+#
+# uvicorn reads WEB_CONCURRENCY as the default of --workers (uvicorn/config.py), and the compose
+# `api` command passes neither --workers nor --reload, so no Dockerfile or command change is
+# needed. The default is 2. Each worker is a separate process with its own per-process state
+# (producer token buckets, in-flight counter, producer snapshot, realtime delta cache), so the
+# effective limits are the per-process values times the worker count; see docs/runbooks/ingest-scaling.md.
+# Compose runs NS_ENV=local with the Cosmos emulator, so documents are shared across workers.
+services:
+  api:
+    environment:
+      WEB_CONCURRENCY: ${NS_API_WEB_CONCURRENCY:-2}
