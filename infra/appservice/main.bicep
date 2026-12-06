@@ -43,6 +43,21 @@ param skuName string = 'P1v3'
 @minValue(1)
 param capacity int = 2
 
+@description('PRP-84 item 7b: create an Azure Monitor autoscale setting on the plan (CPU scale-out and scale-in rules). Default false: nothing is emitted. Needs a Standard or higher plan SKU (Basic and Free do not support autoscale). The plan is shared by the api, workers and frontend sites, so every added instance runs ALL of them: the workers site then runs its roles once per instance. Only the ingestion role tolerates that (projections and aggregates are single-writer per customer, issue 494), so keep autoscaleMaxInstances at 1 unless workerRoles is exactly [ingestion]. See docs/runbooks/ingest-scaling.md.')
+param enableAutoscale bool = false
+
+@description('Autoscale minimum instance count (used only when enableAutoscale).')
+@minValue(1)
+param autoscaleMinInstances int = 1
+
+@description('Autoscale maximum instance count (used only when enableAutoscale).')
+@minValue(1)
+param autoscaleMaxInstances int = 3
+
+@description('Autoscale default instance count, used when metrics are unavailable (used only when enableAutoscale).')
+@minValue(1)
+param autoscaleDefaultInstances int = 1
+
 @description('Non-secret application settings merged into both apps.')
 param commonAppSettings object = {}
 
@@ -290,6 +305,67 @@ resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   }
   properties: {
     reserved: true
+  }
+}
+
+// PRP-84 item 7b: CPU autoscale for the plan, off by default. Scale out by one instance above 70
+// percent average CPU over 5 minutes, scale in by one below 30 percent; both with a 5 minute
+// cooldown. Capacity values are strings in the autoscale schema.
+resource autoscale 'Microsoft.Insights/autoscalesettings@2022-10-01' = if (enableAutoscale) {
+  name: '${namePrefix}-plan-autoscale'
+  location: location
+  tags: tags
+  properties: {
+    enabled: true
+    targetResourceUri: plan.id
+    profiles: [
+      {
+        name: 'cpu-default'
+        capacity: {
+          minimum: string(autoscaleMinInstances)
+          maximum: string(autoscaleMaxInstances)
+          default: string(autoscaleDefaultInstances)
+        }
+        rules: [
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage'
+              metricResourceUri: plan.id
+              timeGrain: 'PT1M'
+              statistic: 'Average'
+              timeWindow: 'PT5M'
+              timeAggregation: 'Average'
+              operator: 'GreaterThan'
+              threshold: 70
+            }
+            scaleAction: {
+              direction: 'Increase'
+              type: 'ChangeCount'
+              value: '1'
+              cooldown: 'PT5M'
+            }
+          }
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage'
+              metricResourceUri: plan.id
+              timeGrain: 'PT1M'
+              statistic: 'Average'
+              timeWindow: 'PT5M'
+              timeAggregation: 'Average'
+              operator: 'LessThan'
+              threshold: 30
+            }
+            scaleAction: {
+              direction: 'Decrease'
+              type: 'ChangeCount'
+              value: '1'
+              cooldown: 'PT5M'
+            }
+          }
+        ]
+      }
+    ]
   }
 }
 
