@@ -1,7 +1,7 @@
 # Reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `14a37cc770fa68b5512fe3daafeb32328c23681d`. Generated: 2026-12-03.
+> Source commit: `92e2565da049520ef4f76a86b4b17f7ab6b81b8a`. Generated: 2026-12-06.
 > Sources: see each page.
 
 Generated reference pages. They are rebuilt from committed inputs and checked for drift by `tests/docs/test_reference_coverage.py`.
