@@ -1,0 +1,153 @@
+"""Refusal rules and dry run of the ingest e2e runner (offline: no network, no locust)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from typing import Any, NoReturn
+
+import pytest
+
+from . import run_ingest_e2e as cli
+from .profiles import is_loopback
+
+FAKE_SECRET = "fake-probe-secret-for-test"
+LOOPBACK = "http://127.0.0.1:8000"
+
+
+def _boom(*_args: Any, **_kwargs: Any) -> NoReturn:
+    raise AssertionError("a network or subprocess call was made")
+
+
+@pytest.fixture(autouse=True)
+def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("HttpxEventPoster", "HttpxCatalogReader", "WebSocketMapFeed"):
+        monkeypatch.setattr(cli, name, _boom)
+    monkeypatch.setattr(cli, "run_locust", _boom)
+    monkeypatch.setattr(cli, "default_run_command", _boom)
+    monkeypatch.setattr(cli, "run_harness", _boom)
+    for name in (cli.LIVE_APPROVED_ENV, *cli.TOKEN_ENV_VARS):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _set_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(cli.ENV_LOAD_CREDENTIALS, "[]")
+    monkeypatch.setenv(cli.ENV_PROBE_PRODUCER_ID, "probe-producer")
+    monkeypatch.setenv(cli.ENV_PROBE_PRODUCER_SECRET, FAKE_SECRET)
+    monkeypatch.setenv(cli.ENV_READER_TOKEN, "fake-reader-token-for-test")
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("http://127.0.0.1:8000", True),
+        ("http://localhost:8000", True),
+        ("http://[::1]:8000", True),
+        ("http://localhost.evil.example", False),
+        ("http://127.0.0.1.evil.example", False),
+        ("http://localhost@evil.example", False),
+        ("https://evil.example/localhost", False),
+        ("https://example.invalid", False),
+    ],
+)
+def test_loopback_is_an_exact_hostname_match(host: str, expected: bool) -> None:
+    assert is_loopback(host) is expected
+
+
+def test_dry_run_prints_the_plan_and_makes_no_call(capsys: pytest.CaptureFixture[str]) -> None:
+    # every client, locust and command runner is replaced by a bomb in the autouse fixture
+    code = cli.main(["pilot-1k", "--host", LOOPBACK, "--dry-run"])
+    assert code == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["profile"] == "pilot-1k" and plan["network_calls_made"] == 0
+    assert plan["loopback"] is True and plan["would_refuse"] == []
+    assert [s["label"] for s in plan["stages"]] == ["warm", "half", "full"]
+    assert plan["sampling"]["replicas_cmd"] == "not supplied"
+    assert plan["token_env_vars"] == list(cli.TOKEN_ENV_VARS)
+
+
+def test_dry_run_never_prints_a_secret(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_tokens(monkeypatch)
+    assert cli.main(["pilot-1k", "--host", LOOPBACK, "--dry-run"]) == 0
+    out = capsys.readouterr()
+    assert FAKE_SECRET not in out.out and FAKE_SECRET not in out.err
+
+
+def test_dry_run_of_a_live_host_shows_what_would_be_refused(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = cli.main(["pilot-1k", "--host", "https://example.invalid", "--dry-run"])
+    assert code == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["loopback"] is False and len(plan["would_refuse"]) == 2
+
+
+def test_enterprise_needs_a_named_environment_even_for_a_dry_run() -> None:
+    assert cli.main(["enterprise-10k", "--host", LOOPBACK, "--dry-run"]) == 2
+    code = cli.main(
+        ["enterprise-10k", "--host", LOOPBACK, "--dry-run", "--environment-label", "lab"]
+    )
+    assert code == 0
+
+
+def test_non_loopback_host_without_approval_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main(["pilot-1k", "--host", "https://example.invalid"]) == 2
+    assert cli.LIVE_APPROVED_ENV in capsys.readouterr().err
+
+
+def test_approval_without_environment_label_exits_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(cli.LIVE_APPROVED_ENV, "1")
+    _set_tokens(monkeypatch)
+    assert cli.main(["pilot-1k", "--host", "https://example.invalid"]) == 2
+    assert "--environment-label" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["0", "true", "yes", ""])
+def test_only_the_literal_one_approves(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv(cli.LIVE_APPROVED_ENV, value)
+    code = cli.main(["pilot-1k", "--host", "https://example.invalid", "--environment-label", "x"])
+    assert code == 2
+
+
+def test_a_lookalike_loopback_host_is_refused() -> None:
+    assert cli.main(["pilot-1k", "--host", "http://localhost.evil.example"]) == 2
+
+
+def test_missing_tokens_exit_2_naming_variables_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = cli.main(["pilot-1k", "--host", LOOPBACK])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert all(name in err for name in cli.TOKEN_ENV_VARS)
+
+
+def test_missing_websockets_package_fails_with_a_clear_message(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _set_tokens(monkeypatch)
+    monkeypatch.setattr(cli.importlib.util, "find_spec", lambda _name: None)
+    assert cli.main(["pilot-1k", "--host", LOOPBACK]) == 2
+    err = capsys.readouterr().err
+    assert "uv run --with websockets" in err and FAKE_SECRET not in err
+
+
+def test_websocket_base_follows_the_scheme() -> None:
+    assert cli.ws_base("http://127.0.0.1:8000/") == "ws://127.0.0.1:8000"
+    assert cli.ws_base("https://example.invalid") == "wss://example.invalid"
+
+
+def test_a_secret_cannot_be_passed_as_a_flag() -> None:
+    parser = cli.build_parser()
+    flags = {opt for action in parser._actions for opt in action.option_strings}
+    assert not [f for f in flags if "secret" in f or "token" in f or "credential" in f]
+
+
+def test_command_flags_split_into_argument_lists() -> None:
+    args: Callable[[list[str]], Any] = cli.build_parser().parse_args
+    ns = args(["pilot-1k", "--host", LOOPBACK, "--lag-cmd", "kubectl get hpa -o json"])
+    assert ns.lag_cmd == ("kubectl", "get", "hpa", "-o", "json")

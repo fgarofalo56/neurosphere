@@ -59,8 +59,121 @@ CAPTURE_SHED_NOTE: Final = (
 )
 
 
+#: Item 5 additions (all optional so item-4 documents stay valid ``ingest-e2e/v1``).
+E2E_TARGET_EVENTS_PER_SECOND: Final = 10_000.0
+#: ``services/api/neurosphere_api/realtime/source.py:54``; a test pins this to the real constant.
+MAX_DELTA_SUBJECT_NODES_CITED: Final = 50
+DELTA_NODE_CAP_NOTE: Final = (
+    "Delta frames on the realtime WebSocket carry only the newest MAX_DELTA_SUBJECT_NODES "
+    f"({MAX_DELTA_SUBJECT_NODES_CITED}) agent and model nodes per frame "
+    "(services/api/neurosphere_api/realtime/source.py, MAX_DELTA_SUBJECT_NODES). Under load many "
+    "agents are active at once, so a probe agent can be pushed out of the cap and the map_delta "
+    "point can under-count (report more never_arrived and later arrivals than the platform "
+    "produced). Treat map_delta as a lower bound on arrivals under load; catalog_visible is not "
+    "subject to this cap."
+)
+NOT_SAMPLED: Final = "not_sampled"
+
+
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class SeriesDoc(_Model):
+    """A sampled series (replicas, lag, partitions). ``not_sampled`` is data, never a guess."""
+
+    status: Literal["sampled", "not_sampled", "failed"]
+    reason: str | None = None
+    source: str | None = None
+    samples: list[dict[str, Any]] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> SeriesDoc:
+        if self.status != "sampled" and any("error" not in s for s in self.samples):
+            raise ValueError("only a sampled series may hold values")
+        if self.status == "not_sampled" and not self.reason:
+            raise ValueError("not_sampled needs a reason")
+        return self
+
+
+class PartitionDoc(_Model):
+    status: Literal["sampled", "not_sampled", "failed"]
+    value: int | None = Field(default=None, ge=1)
+    source: str | None = None
+    reason: str | None = None
+
+    @model_validator(mode="after")
+    def _consistent(self) -> PartitionDoc:
+        if (self.status == "sampled") != (self.value is not None):
+            raise ValueError("a value is present exactly when the status is sampled")
+        return self
+
+
+class ScalingDoc(_Model):
+    replicas: SeriesDoc
+    partition_count: PartitionDoc
+    consumer_lag: SeriesDoc
+    sampling_note: str = (
+        "Samples come from operator-supplied commands or the compose emulator config; a series "
+        "nobody supplied a command for is not_sampled, never estimated."
+    )
+
+
+class ThroughputDoc(_Model):
+    status: Literal["measured", "not_measured"]
+    measured_stage: str | None = None
+    duration_seconds: float | None = Field(default=None, ge=0)
+    achieved_events_per_second: float | None = Field(default=None, ge=0)
+    events_accepted: int | None = Field(default=None, ge=0)
+    requests_total: int | None = Field(default=None, ge=0)
+    requests_429: int | None = Field(default=None, ge=0)
+    requests_error: int | None = Field(default=None, ge=0)
+    events_rejected_by_edge: int | None = Field(default=None, ge=0)
+    error_counts_by_type: dict[str, int] = Field(default_factory=dict)
+    units_note: str = (
+        "events_accepted counts events; requests_* count HTTP requests (one request carries a "
+        "batch). requests_429 mixes rate_limited and ingest_overloaded unless the capture stats "
+        "command separated them."
+    )
+    stages: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class EdgeLatencyDoc(_Model):
+    status: Literal["measured", "not_measured"]
+    p50_ms: float | None = Field(default=None, ge=0)
+    p95_ms: float | None = Field(default=None, ge=0)
+    p99_ms: float | None = Field(default=None, ge=0)
+    source: str = "locust stats of the measured stage (per POST request)"
+
+
+class TargetRow(_Model):
+    metric: str = Field(min_length=1)
+    target_value: float
+    target_quoted: str = Field(min_length=1)
+    measured: float | None = None
+    meets_target: bool | None = None
+    applies_at_events_per_second: float | None = None
+    applicable_to_this_run: bool
+    asserted: Literal[False] = False
+
+
+class ProbeFeedDoc(_Model):
+    """Health of the map WebSocket feed: a dead feed must be visible, not only never_arrived."""
+
+    connected: bool
+    failure: str | None = None
+
+
+class ProfileDoc(_Model):
+    name: str = Field(min_length=1)
+    base_profile: str = Field(min_length=1)
+    target_events_per_second: float = Field(gt=0)
+    duration_seconds: int = Field(gt=0)
+    users: int = Field(gt=0)
+    ramp_stages: list[dict[str, Any]] = Field(default_factory=list)
+    probe_rate_per_second: float = Field(gt=0)
+    capture_on: bool = False
+    real_azure_status: str = "OPEN"
 
 
 class TargetDoc(_Model):
@@ -125,6 +238,16 @@ class IngestE2EEvidence(BaseModel):
     probe: ProbeRunDoc
     observation_points: dict[str, PointDoc]
     extensions: dict[str, Any] = Field(default_factory=dict)
+    # Item 5 sections: optional, typed when present. ``profile`` stays free-form so documents that
+    # only carry a label (item-4 era) remain valid; the runner writes a ProfileDoc-shaped dict.
+    profile: dict[str, Any] | None = None
+    throughput: ThroughputDoc | None = None
+    edge_latency_ms: EdgeLatencyDoc | None = None
+    scaling: ScalingDoc | None = None
+    measured_vs_target: list[TargetRow] | None = None
+    probe_feed: ProbeFeedDoc | None = None
+    capture: dict[str, Any] | None = None
+    notes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _points(self) -> IngestE2EEvidence:
@@ -180,8 +303,12 @@ def build_evidence(
     target_seconds: float = TARGET_P95_SECONDS,
     sha: str | None = None,
     extensions: dict[str, Any] | None = None,
+    sections: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """The evidence document for one probe run (validated before it is returned)."""
+    """The evidence document for one probe run (validated before it is returned).
+
+    ``sections`` are the item-5 top-level sections (profile, throughput, scaling, ...).
+    """
     accepted = [s for s in samples if s.post_status == 202]
     doc: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
@@ -212,7 +339,124 @@ def build_evidence(
         },
         "extensions": extensions or {},
     }
+    if sections:
+        doc.update(sections)
     return validate_document(doc).model_dump(mode="json")
+
+
+def locust_stage_summary(locust_doc: dict[str, Any] | None) -> dict[str, Any]:
+    """Numbers of one locust stage taken from its own evidence JSON; None when it never wrote one.
+
+    Nothing is derived or estimated: a missing document is ``not_measured``.
+    """
+    if locust_doc is None:
+        return {"status": "not_measured"}
+    measured = locust_doc.get("measured", {})
+    errors: dict[str, int] = dict(measured.get("error_counts_by_type", {}))
+    latency = measured.get("latency_ms") or {}
+    return {
+        "status": "measured",
+        "duration_seconds": measured.get("duration_seconds"),
+        "achieved_events_per_second": measured.get("achieved_events_per_second"),
+        "events_accepted": measured.get("events_accepted"),
+        "requests_total": measured.get("requests"),
+        "requests_429": errors.get("http_429", 0),
+        "requests_error": sum(
+            n for k, n in errors.items() if k not in ("http_429", "events_rejected_by_edge")
+        ),
+        "events_rejected_by_edge": measured.get("events_rejected_by_edge"),
+        "error_counts_by_type": errors,
+        "latency_ms": {k: latency.get(k) for k in ("p50", "p95", "p99")},
+    }
+
+
+def throughput_and_latency(
+    stages: Sequence[dict[str, Any]], measured_stage: str | None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Top-level throughput and edge-latency sections from the per-stage summaries.
+
+    Locust percentiles cannot be merged across stages, so the sections report the one named
+    ``measured_stage`` (the full-rate stage); every stage stays listed under ``stages``.
+    """
+    chosen = next(
+        (s for s in stages if s.get("label") == measured_stage and s["status"] == "measured"),
+        None,
+    )
+    if chosen is None:
+        return (
+            {"status": "not_measured", "stages": list(stages)},
+            {"status": "not_measured"},
+        )
+    latency = chosen["latency_ms"]
+    throughput = {
+        "status": "measured",
+        "measured_stage": measured_stage,
+        **{
+            k: chosen[k]
+            for k in (
+                "duration_seconds",
+                "achieved_events_per_second",
+                "events_accepted",
+                "requests_total",
+                "requests_429",
+                "requests_error",
+                "events_rejected_by_edge",
+                "error_counts_by_type",
+            )
+        },
+        "stages": list(stages),
+    }
+    edge = {
+        "status": "measured",
+        "p50_ms": latency["p50"],
+        "p95_ms": latency["p95"],
+        "p99_ms": latency["p99"],
+    }
+    return throughput, edge
+
+
+def targets_table(
+    *,
+    target_events_per_second: float,
+    achieved_events_per_second: float | None,
+    observation_points: dict[str, dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Measured-versus-target rows. ``meets_target`` is data; no threshold is tuned to a result.
+
+    The 5 s end-to-end bar is quoted at 10k events/s, so on a lower-rate profile the e2e rows are
+    marked ``applicable_to_this_run: false`` (they are still reported, never hidden).
+    """
+    rows: list[dict[str, Any]] = [
+        {
+            "metric": "achieved_events_per_second",
+            "target_value": target_events_per_second,
+            "target_quoted": PLANNING_TARGETS_QUOTE,
+            "measured": achieved_events_per_second,
+            "meets_target": (
+                None
+                if achieved_events_per_second is None
+                else achieved_events_per_second >= target_events_per_second
+            ),
+            "applies_at_events_per_second": target_events_per_second,
+            "applicable_to_this_run": True,
+            "asserted": False,
+        }
+    ]
+    for name in OBSERVATION_POINTS:
+        point = observation_points[name]
+        rows.append(
+            {
+                "metric": f"e2e_p95_seconds:{name}",
+                "target_value": TARGET_P95_SECONDS,
+                "target_quoted": TARGET_QUOTE,
+                "measured": point["p95_seconds"],
+                "meets_target": point["meets_target"],
+                "applies_at_events_per_second": E2E_TARGET_EVENTS_PER_SECOND,
+                "applicable_to_this_run": target_events_per_second >= E2E_TARGET_EVENTS_PER_SECOND,
+                "asserted": False,
+            }
+        )
+    return rows
 
 
 def validate_document(doc: dict[str, Any]) -> IngestE2EEvidence:
@@ -231,10 +475,16 @@ def write_evidence(directory: Path, doc: dict[str, Any], *, suffix: str = "") ->
 
 
 __all__ = [
+    "DELTA_NODE_CAP_NOTE",
+    "MAX_DELTA_SUBJECT_NODES_CITED",
+    "NOT_SAMPLED",
     "SCHEMA_VERSION",
     "IngestE2EEvidence",
     "ValidationError",
     "build_evidence",
+    "locust_stage_summary",
+    "targets_table",
+    "throughput_and_latency",
     "validate_document",
     "write_evidence",
 ]

@@ -140,3 +140,57 @@ def test_writer_refuses_an_invalid_document(tmp_path: Path) -> None:
     with pytest.raises(ValidationError):
         write_evidence(tmp_path, doc)
     assert not list(tmp_path.glob("*.json"))
+
+
+# -- item 5 additions: optional sections, v1 stays valid -----------------------------------------
+
+
+def test_item_four_documents_stay_valid_without_the_new_sections() -> None:
+    parsed = validate_document(_doc())
+    assert parsed.throughput is None and parsed.scaling is None and parsed.notes == []
+
+
+def test_delta_node_cap_note_cites_the_real_constant() -> None:
+    from neurosphere_api.realtime.source import MAX_DELTA_SUBJECT_NODES
+
+    from .evidence import DELTA_NODE_CAP_NOTE, MAX_DELTA_SUBJECT_NODES_CITED
+
+    assert MAX_DELTA_SUBJECT_NODES_CITED == MAX_DELTA_SUBJECT_NODES
+    assert "MAX_DELTA_SUBJECT_NODES" in DELTA_NODE_CAP_NOTE and "under-count" in DELTA_NODE_CAP_NOTE
+
+
+def test_a_not_sampled_series_needs_a_reason_and_no_values() -> None:
+    from .evidence import SeriesDoc
+
+    SeriesDoc(status="not_sampled", reason="no command supplied")
+    with pytest.raises(ValidationError):
+        SeriesDoc(status="not_sampled")
+    with pytest.raises(ValidationError):
+        SeriesDoc(status="not_sampled", reason="r", samples=[{"offset_seconds": 0, "edge": 1}])
+
+
+def test_a_dead_probe_feed_is_a_field_of_its_own() -> None:
+    doc = _doc(sections={"probe_feed": {"connected": False, "failure": "ModuleNotFoundError"}})
+    assert doc["probe_feed"]["failure"] == "ModuleNotFoundError"
+    assert doc["observation_points"][POINT_MAP]["never_arrived"] >= 1
+
+
+def test_targets_table_marks_the_10k_bar_inapplicable_to_a_pilot_run() -> None:
+    from .evidence import targets_table
+
+    points = _doc()["observation_points"]
+    rows = targets_table(
+        target_events_per_second=1000.0,
+        achieved_events_per_second=120.0,
+        observation_points=points,
+    )
+    by_metric = {r["metric"]: r for r in rows}
+    assert by_metric["achieved_events_per_second"]["meets_target"] is False
+    assert by_metric[f"e2e_p95_seconds:{POINT_MAP}"]["applicable_to_this_run"] is False
+    assert by_metric[f"e2e_p95_seconds:{POINT_MAP}"]["target_value"] == 5.0
+    big = targets_table(
+        target_events_per_second=10_000.0,
+        achieved_events_per_second=None,
+        observation_points=points,
+    )
+    assert big[0]["meets_target"] is None and big[1]["applicable_to_this_run"] is True
