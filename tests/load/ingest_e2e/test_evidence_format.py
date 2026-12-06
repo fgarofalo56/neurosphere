@@ -194,3 +194,16 @@ def test_targets_table_marks_the_10k_bar_inapplicable_to_a_pilot_run() -> None:
         observation_points=points,
     )
     assert big[0]["meets_target"] is None and big[1]["applicable_to_this_run"] is True
+
+
+COMMITTED_INGEST_EVIDENCE = (
+    Path(__file__).resolve().parents[3] / "docs" / "evidence" / "G07" / "ingest"
+)
+
+
+def test_committed_ingest_evidence_validates() -> None:
+    files = sorted(COMMITTED_INGEST_EVIDENCE.glob("*.json"))
+    if not files:
+        pytest.skip("no committed docs/evidence/G07/ingest/*.json yet")
+    for path in files:
+        validate_document(json.loads(path.read_text(encoding="utf-8")))

@@ -23,6 +23,17 @@ def build_capture_command(plan: RunPlan) -> list[str]:
     return command
 
 
+def with_spawn_rate(command: list[str], spawn_rate: int | None) -> list[str]:
+    """The locust argument list with ``-r`` set to ``spawn_rate`` (unchanged when None)."""
+    if spawn_rate is None:
+        return command
+    if spawn_rate < 1:
+        raise ValueError("spawn_rate must be at least 1")
+    out = list(command)
+    out[out.index("-r") + 1] = str(spawn_rate)
+    return out
+
+
 def run_capture_locust(
     plan: RunPlan,
     *,
@@ -33,12 +44,64 @@ def run_capture_locust(
     notes: dict[str, object] | None = None,
     suffix: str = "",
     seed: int = 0,
+    spawn_rate: int | None = None,
 ) -> tuple[int, Path | None, str]:
     """Run locust; return (exit code, newest evidence path or None, combined output tail)."""
+    return _run(
+        with_spawn_rate(build_capture_command(plan), spawn_rate),
+        plan,
+        credentials_json=credentials_json,
+        evidence_dir=evidence_dir,
+        method=method,
+        run_id=run_id,
+        notes=notes,
+        suffix=suffix,
+        seed=seed,
+    )
+
+
+def run_spawn_locust(
+    plan: RunPlan,
+    *,
+    credentials_json: str,
+    evidence_dir: Path,
+    method: str,
+    run_id: str,
+    notes: dict[str, object] | None = None,
+    suffix: str = "",
+    seed: int = 0,
+    spawn_rate: int | None = None,
+) -> tuple[int, Path | None, str]:
+    """``profiles.runner.run_locust`` with an explicit spawn rate (the base locustfile)."""
+    return _run(
+        with_spawn_rate(build_command(plan), spawn_rate),
+        plan,
+        credentials_json=credentials_json,
+        evidence_dir=evidence_dir,
+        method=method,
+        run_id=run_id,
+        notes=notes,
+        suffix=suffix,
+        seed=seed,
+    )
+
+
+def _run(
+    command: list[str],
+    plan: RunPlan,
+    *,
+    credentials_json: str,
+    evidence_dir: Path,
+    method: str,
+    run_id: str,
+    notes: dict[str, object] | None,
+    suffix: str,
+    seed: int,
+) -> tuple[int, Path | None, str]:
     evidence_dir.mkdir(parents=True, exist_ok=True)
     before = {p: p.stat().st_mtime_ns for p in evidence_dir.glob("*.json")}
     done = subprocess.run(
-        build_capture_command(plan),
+        command,
         env=build_env(
             plan,
             credentials_json=credentials_json,

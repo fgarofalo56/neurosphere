@@ -92,6 +92,8 @@ class StageSpec:
     label: str
     users: int
     duration_seconds: int
+    #: Locust spawn rate for this stage; None keeps the profiles runner default (all users at once).
+    spawn_rate: int | None = None
 
 
 #: Warm-up and half-rate stages, then the full target rate. Only the ``full`` stage is reported
