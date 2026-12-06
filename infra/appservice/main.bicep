@@ -46,15 +46,15 @@ param capacity int = 2
 @description('PRP-84 item 7b: create an Azure Monitor autoscale setting on the plan (CPU scale-out and scale-in rules). Default false: nothing is emitted. Needs a Standard or higher plan SKU (Basic and Free do not support autoscale). Autoscale scales the api and frontend sites; the workers site stays pinned to one instance (plan perSiteScaling true and workers numberOfWorkers 1) because projections and aggregates are single-writer per customer (issue 494). See docs/runbooks/ingest-scaling.md.')
 param enableAutoscale bool = false
 
-@description('Autoscale minimum instance count (used only when enableAutoscale).')
+@description('Autoscale minimum instance count (used only when enableAutoscale). Must satisfy min <= default <= max or the deploy fails at ARM.')
 @minValue(1)
 param autoscaleMinInstances int = 1
 
-@description('Autoscale maximum instance count (used only when enableAutoscale).')
+@description('Autoscale maximum instance count (used only when enableAutoscale). Also the per-app instance cap on the api and frontend sites. Must satisfy min <= default <= max or the deploy fails at ARM.')
 @minValue(1)
 param autoscaleMaxInstances int = 3
 
-@description('Autoscale default instance count, used when metrics are unavailable (used only when enableAutoscale).')
+@description('Autoscale default instance count, used when metrics are unavailable (used only when enableAutoscale). Must satisfy min <= default <= max or the deploy fails at ARM.')
 @minValue(1)
 param autoscaleDefaultInstances int = 1
 
@@ -391,6 +391,8 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: with perSiteScaling on, cap this site at the autoscale maximum so it can grow.
+      numberOfWorkers: enableAutoscale ? autoscaleMaxInstances : null
       healthCheckPath: '/readyz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
@@ -497,6 +499,8 @@ resource frontend 'Microsoft.Web/sites@2023-12-01' = if (deployFrontend) {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: same per-app cap as the api site.
+      numberOfWorkers: enableAutoscale ? autoscaleMaxInstances : null
       healthCheckPath: '/'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null

@@ -169,6 +169,7 @@ The hosted demo deploys App Service, not Helm. Both `infra/appservice/main.bicep
 - Rules: scale out by one instance when average `CpuPercentage` is above 70 over 5 minutes, scale in by one below 30, 5 minute cooldown. The resource is `Microsoft.Insights/autoscalesettings`.
 - The plan SKU must be Standard or higher. The demo default `B2` is Basic and does not support autoscale.
 - What scales: the api and frontend sites. The api, workers and frontend sites share one plan, and a plan scale-out would replicate the workers site, whose single-writer roles (projections, aggregates) must run once (issue 494). So when the switch is true the template also sets the plan's `perSiteScaling` to true and the workers site's `numberOfWorkers` to 1: the workers site stays on one instance while the plan grows. With the switch false neither property is emitted and the build is unchanged. Per-app scaling needs a Standard, Premium or Isolated plan, and per-app limits do not reduce plan capacity or billing.
+- With autoscale on, the api and frontend sites are capped at the max-instances value and the workers site at 1, via per-app scaling (Standard tier or above); `min <= default <= max` must hold or the deploy fails at ARM.
 - Autoscale changes the instance count outside the template; a redeploy sets the plan capacity back to the template value until the next evaluation.
 
 This was built and compiled, not deployed. Deploying it is an operator step through the hosted demo flow.

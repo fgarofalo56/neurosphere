@@ -143,11 +143,14 @@ def test_workers_are_pinned_to_one_instance_when_autoscale_is_on() -> None:
     assert workers["properties"]["siteConfig"]["numberOfWorkers"] == (
         "[if(parameters('enableAutoscale'), 1, null())]"
     )
-    # The api site is not pinned: it is the one that scales.
-    api = next(
-        r
-        for r in _resources(template)
-        if r["type"] == "Microsoft.Web/sites"
-        and str(r["name"]).endswith("-api', parameters('namePrefix'))]")
-    )
-    assert "numberOfWorkers" not in api["properties"]["siteConfig"]
+    # The api and frontend are capped at the autoscale maximum (per-site scaling) so they can grow;
+    # null with the switch off keeps the default build unchanged.
+    expected = "[if(parameters('enableAutoscale'), parameters('autoscaleMaxInstances'), null())]"
+    for suffix in ("-api", "-web"):
+        site = next(
+            r
+            for r in _resources(template)
+            if r["type"] == "Microsoft.Web/sites"
+            and str(r["name"]).endswith(f"{suffix}', parameters('namePrefix'))]")
+        )
+        assert site["properties"]["siteConfig"]["numberOfWorkers"] == expected, suffix
