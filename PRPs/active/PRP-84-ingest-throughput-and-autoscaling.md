@@ -17,7 +17,7 @@ branch: prp-84-ingest-throughput
 allow_parallel: true
 execution: session
 max_lanes: 3
-issues: []
+issues: [494]
 ---
 
 # PRP-84: Ingest throughput, back-pressure, autoscaling and end-to-end latency measurement
@@ -40,7 +40,7 @@ Out of scope: running the 1k and 10k profiles on real Azure and the sized enviro
 - [ ] Given more concurrent ingest requests than `NS_INGEST_MAX_IN_FLIGHT`, Then excess requests get 429 with `Retry-After` and reason `ingest_overloaded` immediately, nothing is published for them, memory stays bounded, and an `overloaded` counter is exported beside the existing ingest counters; Given the limit is unset, Then behaviour is as today (existing `services/api/tests/ingest` passes unchanged).
 - [ ] Given publish groups for several partition keys, Then they are sent concurrently up to `NS_INGEST_PUBLISH_CONCURRENCY`, per-key order is preserved, and a failure in one group fails the request with the existing transient error without losing accepted counts.
 - [ ] Given `autoscaling.enabled=true`, When `helm template` renders with the CI values, Then it emits an HPA for the API (CPU target, min and max), a KEDA `ScaledObject` for the ingestion worker pool (Event Hubs trigger with blob checkpoint settings, min, max, lag threshold), and PodDisruptionBudgets; Given `autoscaling.enabled=false` (default), Then the render is byte-identical to today except documented additions.
-- [ ] Given `workers.pools`, Then ingestion, projections and aggregates scale as one pool while roles that must run once (timers, lifecycle, evaluation, actions) stay at one replica; the chart fails with a clear message if a single-instance role is placed in a scalable pool (the role safety list is verified from worker code in item 3, not assumed).
+- [ ] Given `workers.pools`, Then the ingestion pool scales while roles that must run once (projections, aggregates, actions, timers, lifecycle, evaluation and the periodic pollers) stay at one replica; the chart fails with a clear message if a single-instance role is placed in a scaled pool (the role safety list is verified from worker code in item 3, not assumed). Amended 2026-12-06 with owner sign-off: item 3 found projections and aggregates are single-writer per customer (outbox checkpoint per sink and customer, `projections/outbox/reader.py:46-61`, `aggregates/handler.py` docstring), so they are not scalable without leased per-customer ownership (follow-up issue).
 - [ ] Given the e2e probe, When it runs against the compose stack with background load, Then it reports p50, p95, p99 and max of event-to-graph latency for both observation points (new agent visible via the catalog; metric delta on the map WebSocket), the count of probes that never arrived within the timeout, and the measurement definition; the probe never fails a run for being slow, it records `meets_target` as data (as `map_freshness` does).
 - [ ] Capture-on profile: the load profiles include a capture-on profile (synthetic content only, a capture policy enabled for the load domain only) that measures the shed order under overload: capture is shed first, telemetry events keep being accepted and published, and `ingest_overloaded` behaves as before; real-Azure runs of it stay OPEN.
 - [ ] Given the 1k and 10k profiles, Then the runner emits evidence JSON holding: environment label, git sha, profile, duration, achieved events/s, accepted/429/error counts, edge request p50/p95/p99, e2e latency, edge replicas and workers per pool over time, partition count, consumer lag samples, and the measured-versus-target table with the target quoted from the original PRD and v1.2; no threshold is tuned to a result.
@@ -247,7 +247,7 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 | 2 | todo | | |
 | 3 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
 | 4 | merged | worktree-agent-a7eb310784a2e6ba9 (sonnet) | 6309228d merged d702fd15; verified ruff/format/pyright clean, pytest 96 passed; review APPROVE (follow-ups: delta node cap can hide probes under load, document `uv run --with websockets`, surface WS failure in evidence) 2026-12-06 |
-| 5 | todo | | |
+| 5 | in-progress | agent worktree (sonnet) | dispatched 2026-12-06 |
 | 6 | todo | | needs Docker |
 | 7 | todo | | 7b serial-after PRP-82 |
 | 8 | todo | | |
