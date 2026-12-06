@@ -51,6 +51,7 @@ _API_VERSIONS: Final = {
     "microsoft.apimanagement/service": "2024-05-01",
     "microsoft.web/sites": "2023-12-01",
     "microsoft.web/serverfarms": "2023-12-01",
+    "microsoft.insights/autoscalesettings": "2022-10-01",
     "microsoft.network/privateendpoints": "2024-05-01",
     "microsoft.network/networksecuritygroups": "2024-05-01",
     "microsoft.network/virtualnetworks": "2024-05-01",
