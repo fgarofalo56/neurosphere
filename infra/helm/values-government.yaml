@@ -26,6 +26,12 @@ mcp:
     enabled: false
     gatewayHost: ""
 
+autoscaling:
+  workers:
+    ingestion:
+      # KEDA cloud for the Event Hubs trigger (mirrors the key in values.yaml).
+      cloud: AzureUSGovernmentCloud
+
 networkPolicy:
   # NetworkPolicy is CIDR-only (no FQDN support). Allow the private-endpoint subnet of the
   # network Bicep module; every Government PaaS endpoint resolves into it via private DNS.

@@ -225,12 +225,25 @@ api:
   probes:
     readiness: /readyz
     liveness: /healthz
+  # PRP-84 CPU note: limits.cpu is "1". Each extra uvicorn process (WEB_CONCURRENCY=N, set through
+  # env) needs about one more core, so raise the CPU request and limit together with it; the HPA
+  # below scales on CPU utilization of the request. Left unchanged here on purpose.
   resources:
     requests: { cpu: 250m, memory: 256Mi }
     limits: { cpu: "1", memory: 512Mi }
 
 workers:
   replicas: 1
+  # PRP-84: worker pools. Empty (default) renders ONE workers Deployment from `roles` and `replicas`
+  # above, byte-identical to before. A non-empty list replaces it with one Deployment per pool:
+  #   - name: ingest          # lowercase DNS label
+  #     roles: [ingestion]    # list or comma string; explicit roles only (not "all")
+  #     replicas: 2           # default 1; ignored for the autoscaled pool (KEDA owns it)
+  # Only `ingestion` may run at more than one replica (Event Hubs partition ownership). Every other
+  # role is single-instance: the chart fails if one sits in a pool with replicas > 1 or in the
+  # autoscaled pool, or if a role appears in two pools. See the comment block in
+  # templates/deployment.yaml for the code citations.
+  pools: []
   repository: neurosphere/workers
   port: 8090
   # NS_WORKER_ROLES. Empty = unset (idle), the chart's historical default; set it explicitly to run
@@ -267,6 +280,52 @@ frontend:
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { cpu: 250m, memory: 128Mi }
+
+# PRP-84: Event Hubs partition count of the telemetry hub. Consumers per consumer group cannot exceed
+# it, so the autoscaled ingestion pool's maxReplicas is capped at this value (min(maxReplicas,
+# partitions)). Matches infra/compose/eventhubs.config.json and the demo Bicep partitionCount.
+# Raising it is a hub recreate (operator-gated); see docs/runbooks/ingest-scaling.md.
+eventHubs:
+  partitions: 4
+
+# PRP-84: opt-in autoscaling. Off by default: nothing below renders and the Deployments keep their
+# fixed `replicas`. When on:
+#   - api: autoscaling/v2 HorizontalPodAutoscaler on CPU utilization (the Deployment then omits
+#     `replicas` so the HPA owns it).
+#   - workers: a KEDA ScaledObject + TriggerAuthentication on Event Hubs lag for the ingestion
+#     pool. The chart does NOT install KEDA; the operator installs it (>= 2.x with the
+#     azure-eventhub scaler). Requires workers.pools with a pool running the ingestion role.
+# Workload identity (no connection strings): the KEDA operator authenticates as the identity named
+# by serviceAccount.workloadIdentity.clientId through TriggerAuthentication podIdentity provider
+# azure-workload. That identity needs `Azure Event Hubs Data Receiver` on the namespace and
+# `Storage Blob Data Reader` on the checkpoint storage account (assign both; operator-owned).
+# Checkpoint settings must match what the ingestion consumer writes (NS_INGESTION_EVENTHUB_NAME,
+# NS_INGESTION_CONSUMER_GROUP, NS_INGESTION_CHECKPOINT_CONTAINER, NS_INGESTION_EVENTHUBS_NAMESPACE,
+# NS_INGESTION_STORAGE_ACCOUNT) or the scaler reads a different checkpoint than the workers write.
+autoscaling:
+  enabled: false
+  api:
+    minReplicas: 2
+    maxReplicas: 6
+    cpuUtilization: 70 # percent of the CPU request
+  workers:
+    ingestion:
+      pool: ingest # workers.pools[].name the ScaledObject scales
+      minReplicas: 1
+      maxReplicas: 4 # capped at eventHubs.partitions
+      lagThreshold: 64 # unprocessed events per replica (KEDA unprocessedEventThreshold)
+      activationLagThreshold: 0
+      eventHubNamespace: "" # required when enabled; namespace NAME, not a host
+      eventHubName: telemetry # NS_INGESTION_EVENTHUB_NAME default
+      consumerGroup: normalizer # NS_INGESTION_CONSUMER_GROUP default
+      checkpointContainer: ns-ingestion-checkpoints # NS_INGESTION_CHECKPOINT_CONTAINER default
+      storageAccountName: "" # required when enabled; checkpoint storage account NAME
+      cloud: AzurePublicCloud # AzurePublicCloud | AzureUSGovernmentCloud (set in values-government.yaml)
+
+# PRP-84: PodDisruptionBudgets for the api and each worker pool. Off by default.
+podDisruptionBudget:
+  enabled: false
+  maxUnavailable: 1
 
 # PRP-34: publish NeuroSphere's own MCP server through a customer API Management gateway.
 # Off by default. When enabled, the API's NS_MCP_RESOURCE_SERVER_URL becomes
