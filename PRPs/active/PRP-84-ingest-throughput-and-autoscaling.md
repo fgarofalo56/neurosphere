@@ -17,7 +17,7 @@ branch: prp-84-ingest-throughput
 allow_parallel: true
 execution: session
 max_lanes: 3
-issues: [494]
+issues: [494, 497, 498]
 pr: 496
 ---
 
@@ -251,7 +251,7 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 | 5 | merged | worktree-agent-a39ea31a4cc77d67c (sonnet) | f6723de0 + rework 4b7c43b2 merged 519bbfeb; ruff/format/pyright clean, pytest tests/load 166 passed, dry-run exit 0, non-loopback refusal exit 2; review CHANGES REQUIRED (AC7) -> content-bearing capture locustfile; Haiku confirm FIXED 2026-12-06 |
 | 6 | in-progress | worktree-agent-a943259dd0ba2a6c3 (sonnet) | run 1 47bce9ec edge-only (no reader token); runner fixes 32ced541 merged 2e2d4de5; run 2 98a304c7 (az token, probe producer, wc1/2/4 at 20 users ~101-117 ev/s vs baseline 125; wc4 default 75 ev/s) still no e2e: API images lack websockets (#497, hotfix branch fix/497-api-websockets), worker domain grants not seeded (needs seed-stack --grants-only), probe 403 target_unresolved bug; owner approved one bounded run 3 after the hotfix + runner fix round (CodeQL errors + probe 403 + canonical probe domain + preflight) |
 | 7 | merged | worktree-agent-a9be4ccd00fa4dc2e (sonnet) | 5ab623ff + a90d1ce9 + 680394ea merged 4153dde3; bicep=0, unit suites 458 passed, post-merge 105 passed; review CHANGES REQUIRED (api/frontend numberOfWorkers unset under perSiteScaling) -> set to autoscaleMaxInstances when on, workers 1, confirmed by diff; owner-approved out-of-ownership edits: infra/scripts/uninstall.py, tests/unit/hosted_demo/test_{demo_composition,appservice_profile}.py; tests/docs nav + api.md drift left for item 8 2026-12-06 |
-| 8 | todo | | |
+| 8 | in-progress | worktree-agent-a1d4f44b4e40832d1 (sonnet) | integration 6c66b280 merged 713681d4: docs/reference regen, mkdocs nav, changelog fragment; status.py unchanged (no ingest counters surfaced; export follow-up #498); tests/docs+openapi drift 174 passed; completion note at close-out |
 
 ## Completion note (filled at ship)
 - Date and PR:

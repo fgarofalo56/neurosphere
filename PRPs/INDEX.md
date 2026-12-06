@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-84-ingest-throughput-and-autoscaling](active/PRP-84-ingest-throughput-and-autoscaling.md) | P1 | 6/8 (75%) | todo 1, in-progress 1, merged 6 | sonnet / sonnet | required |
+| [PRP-84-ingest-throughput-and-autoscaling](active/PRP-84-ingest-throughput-and-autoscaling.md) | P1 | 6/8 (75%) | in-progress 2, merged 6 | sonnet / sonnet | required |
 
 ## Backlog
 
