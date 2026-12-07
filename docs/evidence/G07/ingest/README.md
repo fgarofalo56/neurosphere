@@ -1,9 +1,101 @@
-# G07 ingest re-measurement on local compose (PRP-84 item 6): run 2, then run 1
+# G07 ingest re-measurement on local compose (PRP-84 item 6): run 3, then run 2, then run 1
 
-Two runs are kept, both 2026-12-06 and both on a shared Windows laptop with emulators. **Run 2** (next
+**Run 3** (2026-12-07, first section) is the final attempt and the only one with any e2e samples. Runs 2 and 1 are kept, both 2026-12-06 and both on a shared Windows laptop with emulators. **Run 2** (next
 section) is the baseline-matched re-run with a reader token and a dedicated probe producer. **Run 1
 (no reader token)** follows it, unchanged. All data is synthetic. **G07 stays OPEN**, and so do the
 real-Azure 1k and 10k runs and the real-Azure e2e latency number (PRP-66).
+
+# Run 3: first e2e samples (websocket fixed, worker granted), 2026-12-07
+
+Final bounded attempt. Every number comes from `ingest-e2e-2026-12-07-pilot-1k-<label>.json` in this
+directory (labels `local-compose-wc1-u20-run3`, `-wc2-u20-run3`, `-wc4-u20-run3`, `-wc4-u100-run3`),
+except the 2026-11-15 baseline, cited from `docs/evidence/G07/pilot/pilot-2026-11-15-users20.json`
+(one worker, 20 users, 60 s, `run_profile.py pilot --compose-api`, no probe): 125.49 events/s, 7175
+accepted, no errors, edge p50 / p95 / p99 of 210 / 12,000 / 12,000 ms. Runs used `--users N
+--spawn-rate N --no-ramp` for 60 s, probe rate 0.5/s, 30 probes, 30 s probe timeout.
+
+## What changed since run 2
+
+- The API image was rebuilt with `websockets` (#497). The `api` log had zero "No supported WebSocket
+  library" lines in every run, and the map feed connected (`probe_feed.connected: true` in the wc1
+  file), where run 2 got `InvalidStatus`.
+- The worker principal now holds domain grants, so the workers container was healthy (no
+  `evaluation_pilot_domain_out_of_scope`) and `up --wait` completed.
+- The runner preflight (readyz plus a reader-token catalog read) passed in each run.
+
+## Results
+
+Edge latency is per POST request (25 events per batch), measured stage only. Never-arrived and POST
+failure counts are out of 30 probes.
+
+| Metric | wc1, 20 users | wc2, 20 users | wc4, 20 users | wc4, 100 users | 2026-11-15 baseline (1 worker, 20 users) |
+|---|---|---|---|---|---|
+| Events/s | 118.84 | 100.90 | 118.33 | 96.87 | 125.49 |
+| Events accepted | 7000 | 6000 | 7050 | 5750 | 7175 |
+| Requests total / 429 / error | 280 / 0 / 0 | 240 / 0 / 0 | 282 / 0 / 0 | 306 / 0 / 76 | no errors |
+| Edge p50 / p95 / p99 | 610 / 13,000 / 13,000 ms | 490 / 14,000 / 15,000 ms | 460 / 13,000 / 13,000 ms | 11,000 / 30,000 / 30,000 ms | 210 / 12,000 / 12,000 ms |
+| e2e catalog samples | 3 | 0 | 0 | 0 | no probe |
+| e2e catalog p50 / p95 / p99 / max | 5.484 / 6.141 / 6.141 / 6.141 s | none | none | none | no probe |
+| e2e map samples | 3 | 0 | 0 | 0 | no probe |
+| e2e map p50 / p95 / p99 / max | 5.984 / 6.906 / 6.906 / 6.906 s | none | none | none | no probe |
+| Never arrived, catalog / map | 25 / 25 | 26 / 26 | 28 / 28 | 10 / 10 | no probe |
+| Probe POST failures | 2 | 4 | 2 | 20 | no probe |
+| Events/s target 1000 met | no | no | no | no | no |
+| Event-to-graph p95 <= 5 s met | no (n=3) | no data | no data | no data | no probe |
+
+Worker counts were confirmed from `Started server process` lines in the `api` log (1, 2, 4, 4) and
+`/readyz` was `ready` before each run (those logs are not committed).
+
+## Honest reading
+
+- **The 5 s e2e bar failed where it could be measured.** Only the first run (wc1) produced samples:
+  3 arrived at each observation point, 25 never arrived within 30 s, and the 3 that did took 5.5 to
+  6.9 s. With n=3 the p95 and p99 are just the maximum and are not a distribution. wc2, wc4 and
+  wc4-u100 produced zero samples, so there is no e2e number for them and none is inferred.
+- **Likely reason (inferred from worker logs, not proven):** the ingestion worker logged `batch
+  checkpointed` only about every 20 to 35 s over the whole session (24 lines), so the single compose
+  worker drains the Event Hubs emulator far slower than the load fills it. Each run also left a
+  backlog of 6,000 to 7,000 events that the next run's probes queued behind, which fits the first
+  run being the only one that saw arrivals. Probe events were accepted (202) but not projected within
+  the timeout. Projection counters were not available to confirm this. The workers container stayed
+  healthy and the WebSocket was accepted.
+- **wc4 at 100 users** hit 76 request errors, 20 of 30 probe POSTs failed, and edge p50 rose to 11 s:
+  the shared host and emulator are saturated, as in run 2's 100-user stage.
+- Events/s stayed near 100 to 120 at every worker count, so more API workers did not raise accepted
+  throughput; the limit is downstream or the host, not the API process count. The 1000 events/s
+  planning target was not met in any configuration.
+- **Map delta caveat:** a map frame is a delta with a node cap, so under load a projected agent can be
+  capped out of a frame; the never-arrived map count may include such events. The catalog read does
+  not have this issue and tells the same story.
+- Local numbers come from one laptop running Cosmos and Event Hubs emulators, the load harness and
+  unrelated containers. They are not capacity and not comparable to Azure.
+- Run 3 matches the baseline's user count, duration and spawn behaviour but not its harness (different
+  runner, a probe, a store-backed producer registry), so comparisons are indicative.
+
+## What was seeded or granted locally
+
+All against the loopback emulators of the local synthetic tenant; no Azure or Entra change. The
+emulator volumes were empty at the start, so everything was re-created:
+
+- `make seed-stack SEED_ARGS=--grants-only` with the stack's Entra tenant and the compose default
+  worker object id: grants for worker, viewer, analyst, steward, admin and auditor, plus one price
+  snapshot. The app profile started after it, so the workers started healthy and needed no restart.
+- `sbx_seed_catalog.py --profile small` through the compose `seed` service (127 edges, 119 entities).
+- `sbx_grant_operator.py --role admin` for the signed-in principal (`domains=4 customer=synthco`);
+  `provision_probe_producer.py` registered producer `e2e-probe` (api run with
+  `NS_INGEST_PRODUCER_STORE=true`).
+- The reader token was minted to a gitignored file under `temp/` and never printed. The stack was torn
+  down with `docker compose --profile app down` (no `-v`). Probe agents remain as inert drafts in the
+  persisted emulator volume.
+
+## Not run
+
+- **capture-on:** not run. It needs the capture setting, a retention opt-in, a key mount and an
+  approved policy (see run 2); that setup was outside this bounded attempt. OPEN.
+- Consumer lag, replica sampling and projection counters: not sampled.
+- **G07 stays OPEN**, and so do the real-Azure 1k and 10k runs and the real-Azure e2e latency (PRP-66).
+
+---
 
 # Run 2: baseline-matched load (20 users) with end-to-end probe attempts
 
