@@ -406,12 +406,12 @@ class WebSocketMapFeed:
                 self._seen.setdefault(node["id"], received)
 
     async def _run(self) -> None:
-        import websockets  # pyright: ignore[reportMissingImports]
+        import websockets
+        from websockets.typing import Subprotocol
 
+        protocols = [Subprotocol(BEARER_SUBPROTOCOL), Subprotocol(self._token)]
         try:
-            async with websockets.connect(
-                self._url, subprotocols=[BEARER_SUBPROTOCOL, self._token]
-            ) as ws:
+            async with websockets.connect(self._url, subprotocols=protocols) as ws:
                 await ws.send(json.dumps({"type": "subscribe", "domain_id": self._domain_id}))
                 self.connected.set()
                 async for raw in ws:
