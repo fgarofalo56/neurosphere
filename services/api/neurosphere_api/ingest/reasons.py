@@ -17,6 +17,8 @@ class ReasonCode(StrEnum):
     CLOUD_MISMATCH = "cloud_mismatch"
     # Whole-request failure: rate_limited (429).
     RATE_LIMITED = "rate_limited"
+    # Whole-request failure: rate_limited (429), in-flight cap reached (PRP-84).
+    INGEST_OVERLOADED = "ingest_overloaded"
     # Per-item rejections.
     INVALID_EVENT = "invalid_event"
     MISSING_TIME = "missing_time"

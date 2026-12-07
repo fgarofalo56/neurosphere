@@ -1,0 +1,75 @@
+{{- if .Values.autoscaling.enabled }}
+{{- /*
+  PRP-84: KEDA ScaledObject for the ingestion worker pool, scaling on Event Hubs lag. The chart does
+  not install KEDA. The scaler reads the checkpoints the ingestion consumer writes
+  (checkpointStrategy blobMetadata is the Python azure-eventhub v5 blob checkpoint store format), so
+  eventHubName, consumerGroup and blobContainer must match NS_INGESTION_* on the workers.
+  Authentication is workload identity (no connection string); see the autoscaling block in values.yaml
+  for the two role assignments the identity needs.
+*/ -}}
+{{- $i := .Values.autoscaling.workers.ingestion }}
+{{- if not .Values.workers.pools }}
+{{- fail "autoscaling.enabled requires workers.pools with a pool that runs the ingestion role (the ScaledObject needs a dedicated Deployment)" }}
+{{- end }}
+{{- $found := false }}
+{{- range $p := .Values.workers.pools }}
+{{- if eq $p.name $i.pool }}
+{{- $found = true }}
+{{- end }}
+{{- end }}
+{{- if not $found }}
+{{- fail (printf "autoscaling.workers.ingestion.pool %q is not in workers.pools" $i.pool) }}
+{{- end }}
+{{- $ns := required "autoscaling.workers.ingestion.eventHubNamespace is required when autoscaling.enabled" $i.eventHubNamespace }}
+{{- $sa := required "autoscaling.workers.ingestion.storageAccountName is required when autoscaling.enabled" $i.storageAccountName }}
+{{- if not (has $i.cloud (list "AzurePublicCloud" "AzureUSGovernmentCloud")) }}
+{{- fail (printf "autoscaling.workers.ingestion.cloud must be AzurePublicCloud or AzureUSGovernmentCloud, got %q" $i.cloud) }}
+{{- end }}
+{{- /* Consumers per consumer group cannot exceed the partition count: cap maxReplicas. */ -}}
+{{- $maxReplicas := min (int $i.maxReplicas) (int .Values.eventHubs.partitions) }}
+{{- if gt (int $i.minReplicas) $maxReplicas }}
+{{- fail (printf "autoscaling.workers.ingestion.minReplicas %d exceeds the effective maxReplicas %d (min of maxReplicas and eventHubs.partitions)" (int $i.minReplicas) $maxReplicas) }}
+{{- end }}
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ .Release.Name }}-workers-{{ $i.pool }}-eventhub
+  labels:
+    {{- include "neurosphere.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workers
+spec:
+  podIdentity:
+    provider: azure-workload
+    {{- with .Values.serviceAccount.workloadIdentity.clientId }}
+    identityId: {{ . | quote }}
+    {{- end }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ .Release.Name }}-workers-{{ $i.pool }}
+  labels:
+    {{- include "neurosphere.labels" . | nindent 4 }}
+    app.kubernetes.io/component: workers
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-workers-{{ $i.pool }}
+  minReplicaCount: {{ $i.minReplicas }}
+  maxReplicaCount: {{ $maxReplicas }}
+  triggers:
+    - type: azure-eventhub
+      authenticationRef:
+        name: {{ .Release.Name }}-workers-{{ $i.pool }}-eventhub
+      metadata:
+        eventHubNamespace: {{ $ns | quote }}
+        eventHubName: {{ $i.eventHubName | quote }}
+        consumerGroup: {{ $i.consumerGroup | quote }}
+        storageAccountName: {{ $sa | quote }}
+        checkpointStrategy: blobMetadata
+        blobContainer: {{ $i.checkpointContainer | quote }}
+        unprocessedEventThreshold: {{ $i.lagThreshold | quote }}
+        activationUnprocessedEventThreshold: {{ $i.activationLagThreshold | quote }}
+        cloud: {{ $i.cloud | quote }}
+{{- end }}

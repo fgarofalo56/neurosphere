@@ -34,7 +34,14 @@ UAMI = (
 SITE_TYPE = "Microsoft.Web/sites"
 # Keys whose ARM expression text legitimately changed (default value evaluates identically).
 CHANGED_KEYS = {"acrUseManagedIdentityCreds", "acrUserManagedIdentityID", "appSettings"}
-ADDED_KEYS = {"virtualNetworkSubnetId", "vnetRouteAllEnabled", "publicNetworkAccess"}
+ADDED_KEYS = {
+    "virtualNetworkSubnetId",
+    "vnetRouteAllEnabled",
+    "publicNetworkAccess",
+    # PRP-84 7b: null (omitted) unless enableAutoscale; asserted in the ingest_scaling tests.
+    "perSiteScaling",
+}
+ADDED_CONFIG_KEYS = {"numberOfWorkers"}  # PRP-84 7b, null unless enableAutoscale
 
 
 def _build() -> dict[str, Any]:
@@ -137,7 +144,11 @@ def _sites(arm: dict[str, Any], params: dict[str, Any]) -> dict[str, dict[str, A
 def test_defaults_keep_the_two_app_profile(arm: dict[str, Any]) -> None:
     golden = json.loads(GOLDEN.read_text(encoding="utf-8"))
     old = {r["type"] + "|" + r["name"]: r for r in golden["resources"]}
-    new = {r["type"] + "|" + r["name"]: r for r in arm["resources"] if "web" not in r["name"]}
+    new = {
+        r["type"] + "|" + r["name"]: r
+        for r in arm["resources"]
+        if "web" not in r["name"] and r["type"] != "Microsoft.Insights/autoscalesettings"
+    }
     assert set(new) == set(old)
     for key, old_res in old.items():
         new_res = new[key]
@@ -155,7 +166,8 @@ def test_defaults_keep_the_two_app_profile(arm: dict[str, Any]) -> None:
         for k, v in old_cfg.items():
             if k not in CHANGED_KEYS:
                 assert new_cfg[k] == v, (key, k)
-        assert set(new_cfg) == set(old_cfg)
+        assert set(new_cfg) - set(old_cfg) <= ADDED_CONFIG_KEYS
+        assert set(old_cfg) <= set(new_cfg)
 
 
 def test_default_values_evaluate_to_todays_site_properties(arm: dict[str, Any]) -> None:

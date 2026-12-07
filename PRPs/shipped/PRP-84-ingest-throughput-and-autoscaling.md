@@ -1,6 +1,8 @@
 ---
 name: PRP-84-ingest-throughput-and-autoscaling
-status: backlog
+status: shipped
+started: 2026-12-06
+shipped: 2026-12-07
 priority: P1
 order: 75
 review: required
@@ -14,7 +16,11 @@ depends_on: [PRP-58-hosted-data-path-and-environment-hardening, PRP-67-hosted-en
 wave: W32
 branch: prp-84-ingest-throughput
 allow_parallel: true
-issues: []
+execution: session
+max_lanes: 3
+issues: [494, 497, 498, 500, 501]
+pr: 496
+ac_not_met: [AC2, AC7]
 ---
 
 # PRP-84: Ingest throughput, back-pressure, autoscaling and end-to-end latency measurement
@@ -33,16 +39,16 @@ Out of scope: running the 1k and 10k profiles on real Azure and the sized enviro
 - Event-to-graph latency is only measured for a segment: aggregate handler to WebSocket receipt, p95 about 2.0 s over 30 events (`tests/load/map_freshness/test_freshness_p95.py` and its docstring: Event Hubs transport and the ingest edge are excluded; `docs/evidence/G07/map/p95.json`).
 
 ## Acceptance criteria
-- [ ] Given `WEB_CONCURRENCY=N` (uvicorn's own variable, no Dockerfile change), When the API starts in a compose run, Then N edge processes serve ingest and `/readyz` is healthy; the runbook states which state is per process (token bucket, producer snapshot, realtime poller) and the effective limits that follow.
-- [ ] Given more concurrent ingest requests than `NS_INGEST_MAX_IN_FLIGHT`, Then excess requests get 429 with `Retry-After` and reason `ingest_overloaded` immediately, nothing is published for them, memory stays bounded, and an `overloaded` counter is exported beside the existing ingest counters; Given the limit is unset, Then behaviour is as today (existing `services/api/tests/ingest` passes unchanged).
-- [ ] Given publish groups for several partition keys, Then they are sent concurrently up to `NS_INGEST_PUBLISH_CONCURRENCY`, per-key order is preserved, and a failure in one group fails the request with the existing transient error without losing accepted counts.
-- [ ] Given `autoscaling.enabled=true`, When `helm template` renders with the CI values, Then it emits an HPA for the API (CPU target, min and max), a KEDA `ScaledObject` for the ingestion worker pool (Event Hubs trigger with blob checkpoint settings, min, max, lag threshold), and PodDisruptionBudgets; Given `autoscaling.enabled=false` (default), Then the render is byte-identical to today except documented additions.
-- [ ] Given `workers.pools`, Then ingestion, projections and aggregates scale as one pool while roles that must run once (timers, lifecycle, evaluation, actions) stay at one replica; the chart fails with a clear message if a single-instance role is placed in a scalable pool (the role safety list is verified from worker code in item 3, not assumed).
-- [ ] Given the e2e probe, When it runs against the compose stack with background load, Then it reports p50, p95, p99 and max of event-to-graph latency for both observation points (new agent visible via the catalog; metric delta on the map WebSocket), the count of probes that never arrived within the timeout, and the measurement definition; the probe never fails a run for being slow, it records `meets_target` as data (as `map_freshness` does).
-- [ ] Capture-on profile: the load profiles include a capture-on profile (synthetic content only, a capture policy enabled for the load domain only) that measures the shed order under overload: capture is shed first, telemetry events keep being accepted and published, and `ingest_overloaded` behaves as before; real-Azure runs of it stay OPEN.
-- [ ] Given the 1k and 10k profiles, Then the runner emits evidence JSON holding: environment label, git sha, profile, duration, achieved events/s, accepted/429/error counts, edge request p50/p95/p99, e2e latency, edge replicas and workers per pool over time, partition count, consumer lag samples, and the measured-versus-target table with the target quoted from the original PRD and v1.2; no threshold is tuned to a result.
-- [ ] Given a local compose re-run of the pilot profile after items 1 and 2, Then the result is committed under `docs/evidence/G07/ingest/` with the 2026-11-15 baseline beside it, whatever it shows, including a failure; G07 stays OPEN unless a real-Azure run meets the bar.
-- [ ] `docs/runbooks/ingest-scaling.md` lists the knobs (worker count, in-flight limit, publish concurrency, partition count, pool sizes, KEDA threshold), the exact operator commands for the real-Azure 1k and 10k runs, and states that they were not run.
+- [x] Given `WEB_CONCURRENCY=N` (uvicorn's own variable, no Dockerfile change), When the API starts in a compose run, Then N edge processes serve ingest and `/readyz` is healthy; the runbook states which state is per process (token bucket, producer snapshot, realtime poller) and the effective limits that follow. Evidence: `services/api/tests/ingest_throughput/test_multi_instance.py`; run 3 confirmed 1, 2 and 4 processes with `/readyz` ready (`docs/evidence/G07/ingest/notes/run-observations.json`); per-process table in `docs/runbooks/ingest-scaling.md`.
+- [ ] (AC2, not met: see Completion note) Given more concurrent ingest requests than `NS_INGEST_MAX_IN_FLIGHT`, Then excess requests get 429 with `Retry-After` and reason `ingest_overloaded` immediately, nothing is published for them, memory stays bounded, and an `overloaded` counter is exported beside the existing ingest counters; Given the limit is unset, Then behaviour is as today (existing `services/api/tests/ingest` passes unchanged).
+- [x] Given publish groups for several partition keys, Then they are sent concurrently up to `NS_INGEST_PUBLISH_CONCURRENCY`, per-key order is preserved, and a failure in one group fails the request with the existing transient error without losing accepted counts. Evidence: `services/api/tests/ingest_throughput/test_publish_concurrency.py` (item 1, merged d3ac95a4).
+- [x] Given `autoscaling.enabled=true`, When `helm template` renders with the CI values, Then it emits an HPA for the API (CPU target, min and max), a KEDA `ScaledObject` for the ingestion worker pool (Event Hubs trigger with blob checkpoint settings, min, max, lag threshold), and PodDisruptionBudgets; Given `autoscaling.enabled=false` (default), Then the render is byte-identical to today except documented additions. Evidence: `tests/unit/ingest_scaling/test_helm_autoscaling.py` (HPA, KEDA blob checkpoint, PDB, default render byte-identical); helm lint clean (item 3, merged 85dccc3c).
+- [x] Given `workers.pools`, Then the ingestion pool scales while roles that must run once (projections, aggregates, actions, timers, lifecycle, evaluation and the periodic pollers) stay at one replica; the chart fails with a clear message if a single-instance role is placed in a scaled pool (the role safety list is verified from worker code in item 3, not assumed). Amended 2026-12-06 with owner sign-off: item 3 found projections and aggregates are single-writer per customer (outbox checkpoint per sink and customer, `projections/outbox/reader.py:46-61`, `aggregates/handler.py` docstring), so they are not scalable without leased per-customer ownership (follow-up #494). Evidence: role-safety `fail` in `infra/helm/templates/deployment.yaml`, covered by `test_helm_autoscaling.py`.
+- [x] Given the e2e probe, When it runs against the compose stack with background load, Then it reports p50, p95, p99 and max of event-to-graph latency for both observation points (new agent visible via the catalog; metric delta on the map WebSocket), the count of probes that never arrived within the timeout, and the measurement definition; the probe never fails a run for being slow, it records `meets_target` as data (as `map_freshness` does). Evidence: `tests/load/ingest_e2e/{probe,harness,evidence}.py` with tests; run 3 against compose under load reported both points (catalog p95 6.141 s, map p95 6.906 s, n=3, wc1) and never-arrived counts for every config, `meets_target` recorded as data (`docs/evidence/G07/ingest/ingest-e2e-2026-12-07-pilot-1k-local-compose-*-run3.json`).
+- [ ] (AC7, not met: see Completion note) Capture-on profile: the load profiles include a capture-on profile (synthetic content only, a capture policy enabled for the load domain only) that measures the shed order under overload: capture is shed first, telemetry events keep being accepted and published, and `ingest_overloaded` behaves as before; real-Azure runs of it stay OPEN.
+- [x] Given the 1k and 10k profiles, Then the runner emits evidence JSON holding: environment label, git sha, profile, duration, achieved events/s, accepted/429/error counts, edge request p50/p95/p99, e2e latency, edge replicas and workers per pool over time, partition count, consumer lag samples, and the measured-versus-target table with the target quoted from the original PRD and v1.2; no threshold is tuned to a result. Evidence: schema `ingest-e2e/v1` validated over every committed file by `tests/load/ingest_e2e/test_evidence_format.py`; each file holds all listed fields, with `scaling.replicas` and `scaling.consumer_lag` recorded as `not_sampled` plus reason on compose (the emulator has no source; real runs pass `--replicas-cmd`/`--lag-cmd`) and `measured_vs_target` quoting v1.2 `docs/PRD.md:50-51`; `enterprise-10k` is defined in `profiles.py` and dry-run tested.
+- [x] Given a local compose re-run of the pilot profile after items 1 and 2, Then the result is committed under `docs/evidence/G07/ingest/` with the 2026-11-15 baseline beside it, whatever it shows, including a failure; G07 stays OPEN unless a real-Azure run meets the bar. Evidence: `docs/evidence/G07/ingest/README.md` (runs 1-3, baseline beside them, failures stated, G07 OPEN).
+- [x] `docs/runbooks/ingest-scaling.md` lists the knobs (worker count, in-flight limit, publish concurrency, partition count, pool sizes, KEDA threshold), the exact operator commands for the real-Azure 1k and 10k runs, and states that they were not run. Evidence: `docs/runbooks/ingest-scaling.md` (knobs, 'Real-Azure runs (OPEN, operator-gated)' commands, line 5 states NOT run), guarded by `tests/unit/ingest_scaling/test_ingest_scaling_runbook.py`.
 - PRP exit: touched suites, `tests/unit/infra` Helm render, ruff, pyright, `validate_planning.py` pass; PR open with CI green; the real-Azure profiles reported OPEN (PRP-66).
 
 ## Clarifications (decided)
@@ -235,25 +241,30 @@ Real-Azure runs or a sized environment; OTLP protobuf and gzip, quarantine read 
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2 and 4 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 2 and 4 approved by the owner 2026-12-06; item 7b included)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | needs Docker |
-| 7 | todo | | 7b serial-after PRP-82 |
-| 8 | todo | | |
+| 1 | merged | worktree-agent-a4f0fb5442fc213e7 (sonnet) | 92e2565d merged d3ac95a4; verified ruff/format/pyright clean, pytest 73 passed (+109 post-merge); openapi.json adds `ingest_overloaded`; review APPROVE (follow-ups for item 8: surface `overloaded`/`published` counters in status, reasons.py comment) 2026-12-06 |
+| 2 | merged | worktree-agent-a566af152e09007e7 (sonnet) | 18d40812 merged e4b2e3d7; ruff/pyright clean, pytest 74 passed, full services/api/tests collection OK; uvicorn 0.54 honours WEB_CONCURRENCY; review APPROVE (real multi-process run is item 6; per-process table goes in item 7 runbook) 2026-12-06 |
+| 3 | merged | worktree-agent-ab106dbd7923b12a6 (sonnet) | 6f56cde0 merged 85dccc3c; helm lint x2 clean, pytest 97 passed; default render byte-identical; deviation: only ingestion scales (AC5 amended, #494); review APPROVE (runbook: no `<release>-workers` Deployment with pools, KEDA identityId check live) 2026-12-06 |
+| 4 | merged | worktree-agent-a7eb310784a2e6ba9 (sonnet) | 6309228d merged d702fd15; verified ruff/format/pyright clean, pytest 96 passed; review APPROVE (follow-ups: delta node cap can hide probes under load, document `uv run --with websockets`, surface WS failure in evidence) 2026-12-06 |
+| 5 | merged | worktree-agent-a39ea31a4cc77d67c (sonnet) | f6723de0 + rework 4b7c43b2 merged 519bbfeb; ruff/format/pyright clean, pytest tests/load 166 passed, dry-run exit 0, non-loopback refusal exit 2; review CHANGES REQUIRED (AC7) -> content-bearing capture locustfile; Haiku confirm FIXED 2026-12-06 |
+| 6 | merged | worktree-agent-ae037ec3feee47a17 (sonnet) | runs 1-3 merged f3f8cee0 + notes 6b36e809; run 3: wc1/2/4 u20 ~101-119 ev/s (baseline 125), first e2e samples wc1 only: catalog p95 6.1 s, map p95 6.9 s (n=3, misses 5 s); other configs no arrivals (slow ingestion drain, #500); capture-on not run (needs capture setting, retention opt-in, key mount, approved policy); found #497 (fixed PR 499); evidence JSON validated (22 passed), README traceability check passed after notes fix 2026-12-07 |
+| 7 | merged | worktree-agent-a9be4ccd00fa4dc2e (sonnet) | 5ab623ff + a90d1ce9 + 680394ea merged 4153dde3; bicep=0, unit suites 458 passed, post-merge 105 passed; review CHANGES REQUIRED (api/frontend numberOfWorkers unset under perSiteScaling) -> set to autoscaleMaxInstances when on, workers 1, confirmed by diff; owner-approved out-of-ownership edits: infra/scripts/uninstall.py, tests/unit/hosted_demo/test_{demo_composition,appservice_profile}.py; tests/docs nav + api.md drift left for item 8 2026-12-06 |
+| 8 | merged | worktree-agent-a1d4f44b4e40832d1 (sonnet) | integration 6c66b280 merged 713681d4 (completion note filled by prp-close): docs/reference regen, mkdocs nav, changelog fragment; status.py unchanged (no ingest counters surfaced; export follow-up #498); tests/docs+openapi drift 174 passed; completion note at close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+- Date and PR: shipped 2026-12-07, PR 496 (integration branch `prp-84-ingest-throughput`, head c21c540e, CI green: 42 pass, 3 skipped). Item merges: d3ac95a4 (1), e4b2e3d7 (2), 85dccc3c (3), d702fd15 (4), 519bbfeb (5), runner fixes 2e2d4de5 + ea59709e, 4153dde3 (7), 713681d4 (8), f3f8cee0 + 6b36e809 (6). Hotfix found on the way and shipped separately: PR 499 (7ad6fc5d, #497, API images lacked `websockets` so `/api/v1/realtime/ws` was 404 in every uvicorn deployment; also filelock 4.3.3 for pip-audit).
+- Measured (local compose, emulators, shared Windows host; not capacity): run 3, 20 users, 60 s: 118.84 / 100.90 / 118.33 events/s at WEB_CONCURRENCY 1 / 2 / 4 against the 2026-11-15 baseline of 125.49; 0 x 429. Edge p95 13-14 s, emulator-bound. First e2e samples (wc1 only, n=3): catalog p50 5.484 s, p95 6.141 s; map p50 5.984 s, p95 6.906 s; misses the 5 s bar. Other configs: no arrivals within the timeout (slow single ingestion worker drain, #500). Targets 1,000 events/s pilot and 5 s e2e p95 are not met locally; the numbers are in `docs/evidence/G07/ingest/`.
+- Deviations: (1) AC5 amended 2026-12-06 with owner sign-off: only the ingestion pool scales; projections and aggregates are single-writer per customer (#494). (2) App Service: the workers site is pinned to 1 instance under autoscale (owner decision 2026-12-06), api and web set to `autoscaleMaxInstances` with `perSiteScaling` (review finding). (3) Owner-approved out-of-ownership edits 2026-12-06: `infra/scripts/uninstall.py`, `tests/unit/hosted_demo/test_demo_composition.py`, `tests/unit/hosted_demo/test_appservice_profile.py`. (4) `runtime/status.py` unchanged: no ingest counter is surfaced there today (#498). (5) Item 6 needed three runs; the owner approved one more bounded attempt after run 2 (2026-12-06), the WebSocket fix went as a separate hotfix PR (owner decision).
+- Descoped items: none. Capture-on local run not executed (AC7 below).
+- OPEN gates: G07; real-Azure pilot 1k and enterprise 10k profiles; real-Azure e2e latency; real-Azure capture-on; KEDA on a real cluster; Event Hubs partition change. All operator-gated and handed to PRP-66 with the commands in `docs/runbooks/ingest-scaling.md`. `verify-gates -Mode full` was not run locally; the full suite ran green in CI on PR 496.
+- Env vars for the operator: `WEB_CONCURRENCY` (edge processes per replica), `NS_INGEST_MAX_IN_FLIGHT` (unset = unlimited, as before), `NS_INGEST_PUBLISH_CONCURRENCY`; Helm `autoscaling.enabled`, `workers.pools`; Bicep `enableAppServiceAutoscale` plus min, max and default instances; load runner `NS_LOAD_CREDENTIALS_JSON`, `NS_E2E_PROBE_PRODUCER_ID`, `NS_E2E_PROBE_PRODUCER_SECRET`, `NS_E2E_READER_TOKEN`, `NS_E2E_ADMIN_TOKEN` (probe provisioning), `NS_LIVE_APPROVED` for non-loopback targets.
+- Follow-up issue numbers: #494 (scale projections and aggregates), #497 (fixed by PR 499), #498 (export ingest counters), #500 (ingestion drain rate), #501 (capture-on local run).
+- Product check (can an operator use it without editing files): yes for the knobs: every setting is an env var, Helm value or Bicep parameter with defaults equal to today's behaviour, documented in the runbook. The e2e runner needs an operator-minted reader token and a provisioned probe producer (`provision_probe_producer.py`), both documented. The `overloaded` counter is not visible to an operator yet (#498).
+
+### Acceptance criteria not met
+- AC2 (overloaded counter exported). Measured: the 429 `ingest_overloaded` behaviour, no-publish and unset-limit parity are met and tested (`services/api/tests/ingest_throughput/test_backpressure.py`); the counter exists as `IngestService.overloaded` (`services/api/neurosphere_api/ingest/service.py:129-130`) beside the other in-process ingest counters, but nothing exports it to metrics or status (no ingest counter is exported today). Target: an exported `overloaded` counter. Operator decision 2026-12-07: record as not met. Follow-up: #498.
+- AC7 (capture-on profile measures the shed order). Measured: the profile, the content-bearing locustfile and their tests exist and passed review (item 5); the profile was never run, so no shed-order measurement exists. A run needs the capture setting, retention opt-in, content key mount and an approved capture policy on compose. Target: a measured shed order under overload (capture first, telemetry kept, `ingest_overloaded` unchanged). Operator decision 2026-12-07: record as not met. Follow-up: #501; real-Azure runs stay OPEN with PRP-66.

@@ -43,6 +43,21 @@ param skuName string = 'P1v3'
 @minValue(1)
 param capacity int = 2
 
+@description('PRP-84 item 7b: create an Azure Monitor autoscale setting on the plan (CPU scale-out and scale-in rules). Default false: nothing is emitted. Needs a Standard or higher plan SKU (Basic and Free do not support autoscale). Autoscale scales the api and frontend sites; the workers site stays pinned to one instance (plan perSiteScaling true and workers numberOfWorkers 1) because projections and aggregates are single-writer per customer (issue 494). See docs/runbooks/ingest-scaling.md.')
+param enableAutoscale bool = false
+
+@description('Autoscale minimum instance count (used only when enableAutoscale). Must satisfy min <= default <= max or the deploy fails at ARM.')
+@minValue(1)
+param autoscaleMinInstances int = 1
+
+@description('Autoscale maximum instance count (used only when enableAutoscale). Also the per-app instance cap on the api and frontend sites. Must satisfy min <= default <= max or the deploy fails at ARM.')
+@minValue(1)
+param autoscaleMaxInstances int = 3
+
+@description('Autoscale default instance count, used when metrics are unavailable (used only when enableAutoscale). Must satisfy min <= default <= max or the deploy fails at ARM.')
+@minValue(1)
+param autoscaleDefaultInstances int = 1
+
 @description('Non-secret application settings merged into both apps.')
 param commonAppSettings object = {}
 
@@ -290,6 +305,70 @@ resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   }
   properties: {
     reserved: true
+    // PRP-84 item 7b: per-app scaling lets the workers site be capped at one instance while the plan
+    // (and so the api and frontend sites) scales. null omits the property when autoscale is off.
+    perSiteScaling: enableAutoscale ? true : null
+  }
+}
+
+// PRP-84 item 7b: CPU autoscale for the plan, off by default. Scale out by one instance above 70
+// percent average CPU over 5 minutes, scale in by one below 30 percent; both with a 5 minute
+// cooldown. Capacity values are strings in the autoscale schema.
+resource autoscale 'Microsoft.Insights/autoscalesettings@2022-10-01' = if (enableAutoscale) {
+  name: '${namePrefix}-plan-autoscale'
+  location: location
+  tags: tags
+  properties: {
+    enabled: true
+    targetResourceUri: plan.id
+    profiles: [
+      {
+        name: 'cpu-default'
+        capacity: {
+          minimum: string(autoscaleMinInstances)
+          maximum: string(autoscaleMaxInstances)
+          default: string(autoscaleDefaultInstances)
+        }
+        rules: [
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage'
+              metricResourceUri: plan.id
+              timeGrain: 'PT1M'
+              statistic: 'Average'
+              timeWindow: 'PT5M'
+              timeAggregation: 'Average'
+              operator: 'GreaterThan'
+              threshold: 70
+            }
+            scaleAction: {
+              direction: 'Increase'
+              type: 'ChangeCount'
+              value: '1'
+              cooldown: 'PT5M'
+            }
+          }
+          {
+            metricTrigger: {
+              metricName: 'CpuPercentage'
+              metricResourceUri: plan.id
+              timeGrain: 'PT1M'
+              statistic: 'Average'
+              timeWindow: 'PT5M'
+              timeAggregation: 'Average'
+              operator: 'LessThan'
+              threshold: 30
+            }
+            scaleAction: {
+              direction: 'Decrease'
+              type: 'ChangeCount'
+              value: '1'
+              cooldown: 'PT5M'
+            }
+          }
+        ]
+      }
+    ]
   }
 }
 
@@ -312,6 +391,8 @@ resource api 'Microsoft.Web/sites@2023-12-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: with perSiteScaling on, cap this site at the autoscale maximum so it can grow.
+      numberOfWorkers: enableAutoscale ? autoscaleMaxInstances : null
       healthCheckPath: '/readyz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
@@ -367,6 +448,9 @@ resource workers 'Microsoft.Web/sites@2023-12-01' = {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: with plan autoscale on (perSiteScaling), the workers site stays on one plan
+      // instance so the single-writer roles (projections, aggregates) run once (issue 494).
+      numberOfWorkers: enableAutoscale ? 1 : null
       healthCheckPath: '/healthz'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null
@@ -415,6 +499,8 @@ resource frontend 'Microsoft.Web/sites@2023-12-01' = if (deployFrontend) {
       minTlsVersion: '1.2'
       ftpsState: 'Disabled'
       alwaysOn: true
+      // PRP-84 item 7b: same per-app cap as the api site.
+      numberOfWorkers: enableAutoscale ? autoscaleMaxInstances : null
       healthCheckPath: '/'
       acrUseManagedIdentityCreds: !anonymousRegistry
       acrUserManagedIdentityID: (useUserAssigned && !anonymousRegistry) ? userAssignedIdentityId : null

@@ -126,6 +126,7 @@ nav:
       - runbooks/operations.md
       - runbooks/write-targets.md
       - runbooks/ingest.md
+      - runbooks/ingest-scaling.md
       - runbooks/quarantine.md
       - runbooks/admission-and-federation.md
       - runbooks/ingest-cost-attribution.md

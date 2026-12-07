@@ -11,8 +11,7 @@ _none_
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
 | [PRP-64-live-gates-campaign](backlog/PRP-64-live-gates-campaign.md) | P1 | 52 | PRP-11-analytics-adapters, PRP-40-audit-search-export-and-siem-sink, PRP-58-hosted-data-path-and-environment-hardening, PRP-62-aws-bedrock-reference-connector, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-80-copilot-docs-retrieval-and-groundedness | - | sonnet / sonnet | required |
-| [PRP-66-operations-and-sign-off-gates](backlog/PRP-66-operations-and-sign-off-gates.md) | P1 | 54 | PRP-21-scale-federation-finops-and-dr, PRP-49-per-agent-aggregates-and-map-metrics, PRP-55-real-deploy-apply, PRP-58-hosted-data-path-and-environment-hardening, PRP-63-delivery-pipeline-to-hosted, PRP-67-hosted-environment-hardening, PRP-84-ingest-throughput-and-autoscaling, PRP-82-hosted-profile-everything-on, PRP-77-live-map-filters-search-and-incident-view, PRP-109-north-star-scenario-acceptance | PRP-84-ingest-throughput-and-autoscaling (backlog) | sonnet / sonnet | required |
-| [PRP-84-ingest-throughput-and-autoscaling](backlog/PRP-84-ingest-throughput-and-autoscaling.md) | P1 | 75 | PRP-58-hosted-data-path-and-environment-hardening, PRP-67-hosted-environment-hardening, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-103-interaction-capture-policy-and-edge | - | sonnet / sonnet | required |
+| [PRP-66-operations-and-sign-off-gates](backlog/PRP-66-operations-and-sign-off-gates.md) | P1 | 54 | PRP-21-scale-federation-finops-and-dr, PRP-49-per-agent-aggregates-and-map-metrics, PRP-55-real-deploy-apply, PRP-58-hosted-data-path-and-environment-hardening, PRP-63-delivery-pipeline-to-hosted, PRP-67-hosted-environment-hardening, PRP-84-ingest-throughput-and-autoscaling, PRP-82-hosted-profile-everything-on, PRP-77-live-map-filters-search-and-incident-view, PRP-109-north-star-scenario-acceptance | - | sonnet / sonnet | required |
 | [PRP-85-deployment-target-ports-and-adapter-boundary](backlog/PRP-85-deployment-target-ports-and-adapter-boundary.md) | P1 | 76 | - | - | opus / sonnet | required |
 | [PRP-86-contracts-platform-dimension-and-credential-kinds](backlog/PRP-86-contracts-platform-dimension-and-credential-kinds.md) | P1 | 77 | PRP-85-deployment-target-ports-and-adapter-boundary, PRP-70-contracts-revision-restored-scope, PRP-107-notification-channels-and-subscriptions, PRP-117-connector-runner-and-estate-foundation | PRP-85-deployment-target-ports-and-adapter-boundary (backlog); PRP-117-connector-runner-and-estate-foundation (backlog) | opus / sonnet | required |
 | [PRP-87-api-composition-seam-and-adapter-packages](backlog/PRP-87-api-composition-seam-and-adapter-packages.md) | P1 | 78 | PRP-85-deployment-target-ports-and-adapter-boundary, PRP-51-composition-and-api-hygiene, PRP-67-hosted-environment-hardening | PRP-85-deployment-target-ports-and-adapter-boundary (backlog) | opus / sonnet | required |
@@ -67,6 +66,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-84-ingest-throughput-and-autoscaling](shipped/PRP-84-ingest-throughput-and-autoscaling.md) | 2026-12-07 | #496 |
 | [PRP-80-copilot-docs-retrieval-and-groundedness](shipped/PRP-80-copilot-docs-retrieval-and-groundedness.md) | 2026-12-04 | #481 |
 | [PRP-109-north-star-scenario-acceptance](shipped/PRP-109-north-star-scenario-acceptance.md) | 2026-12-03 | #467 |
 | [PRP-79-agent-sdk-and-telemetry-onboarding](shipped/PRP-79-agent-sdk-and-telemetry-onboarding.md) | 2026-12-03 | #473 |
