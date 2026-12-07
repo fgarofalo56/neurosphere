@@ -266,7 +266,7 @@ only when the package is dev-only (hypothesis, for example).
 | typing-inspection | 0.4.4 | MIT | https://pypi.org/project/typing-inspection/ | runtime; 0.x: minor releases may break; no support window recorded |
 | urllib3 | 2.8.0 | MIT | https://pypi.org/project/urllib3/ | runtime; no EOL published locally; Dependabot tracks releases |
 | uvicorn | 0.54.0 | BSD-3-Clause | https://pypi.org/project/uvicorn/ | runtime; 0.x: minor releases may break; no support window recorded |
-| websockets | 16.1.1 | BSD-3-Clause | https://pypi.org/project/websockets/ | runtime; no EOL published locally; Dependabot tracks releases |
+| websockets | 17.4 | BSD-3-Clause | https://pypi.org/project/websockets/ | runtime; no EOL published locally; Dependabot tracks releases |
 | wrapt | 2.5.0 | BSD-2-Clause | https://pypi.org/project/wrapt/ | runtime; no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | https://pypi.org/project/yarl/ | runtime; no EOL published locally; Dependabot tracks releases |
 
