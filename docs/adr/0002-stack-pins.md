@@ -420,7 +420,7 @@ only when the package is dev-only (hypothesis, for example).
 | @tanstack/query-core | 5.108.4 | MIT | https://www.npmjs.com/package/@tanstack/query-core | runtime; no EOL published locally; Dependabot tracks releases |
 | @tanstack/react-query | 5.108.4 | MIT | https://www.npmjs.com/package/@tanstack/react-query | runtime; no EOL published locally; Dependabot tracks releases |
 | @testing-library/dom | 10.4.2 | MIT | https://www.npmjs.com/package/@testing-library/dom | dev-only; no EOL published locally; Dependabot tracks releases |
-| @testing-library/jest-dom | 7.0.1 | MIT | https://www.npmjs.com/package/@testing-library/jest-dom | dev-only; no EOL published locally; Dependabot tracks releases |
+| @testing-library/jest-dom | 8.0.0 | MIT | https://www.npmjs.com/package/@testing-library/jest-dom | dev-only; no EOL published locally; Dependabot tracks releases |
 | @testing-library/react | 16.3.3 | MIT | https://www.npmjs.com/package/@testing-library/react | dev-only; no EOL published locally; Dependabot tracks releases |
 | @testing-library/user-event | 14.6.13 | MIT | https://www.npmjs.com/package/@testing-library/user-event | dev-only; no EOL published locally; Dependabot tracks releases |
 | @tybys/wasm-util | 0.10.4 | MIT | https://www.npmjs.com/package/@tybys/wasm-util | dev-only; 0.x: minor releases may break; no support window recorded |
