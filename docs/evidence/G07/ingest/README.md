@@ -5,6 +5,12 @@ section) is the baseline-matched re-run with a reader token and a dedicated prob
 (no reader token)** follows it, unchanged. All data is synthetic. **G07 stays OPEN**, and so do the
 real-Azure 1k and 10k runs and the real-Azure e2e latency number (PRP-66).
 
+Every measured number below comes from an `ingest-e2e/v1` JSON file in this directory (or, for the
+baseline, `docs/evidence/G07/pilot/`). A few operational figures in the prose are not measurements:
+API worker processes seen in the logs, the ingestion checkpoint cadence, the batch size of 25 (the
+profile definition) and the seed and grant counts. They are recorded with their source in
+`notes/run-observations.json`.
+
 # Run 3: first e2e samples (websocket fixed, worker granted), 2026-12-07
 
 Final bounded attempt. Every number comes from `ingest-e2e-2026-12-07-pilot-1k-<label>.json` in this
