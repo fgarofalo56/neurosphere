@@ -1,0 +1,244 @@
+{
+  "schema_version": "ingest-e2e/v1",
+  "definition": "t0 = instant (monotonic client clock) immediately before the marker event POST to the ingest edge as the dedicated probe producer. t1 per observation point = first instant the point shows the unique probe agent: catalog_visible = GET catalog entity returns 200 (polled); map_delta = a delta frame on the realtime WebSocket carries an agent node with its canonical id. latency = t1 - t0, one sample per (probe, point). A point that does not show the agent within the timeout is counted as never_arrived and excluded from the percentiles.",
+  "percentile_method": "nearest-rank: rank = max(1, ceil(pct/100 * n)); value = sorted[rank-1]",
+  "exclusions": [
+    "browser rendering: the probe stops at the WebSocket frame and the catalog read",
+    "catalog_visible is polled, so it includes up to one catalog poll interval of quantisation",
+    "client and server clocks are never compared; only one client monotonic clock is used",
+    "probe agents are not deleted: they remain as inert draft catalog entities"
+  ],
+  "environment_label": "local-compose-wc4-default",
+  "git_sha": "f6356fbddcf080248761b346834f654b52d8f435",
+  "started_at": "2026-12-06T22:55:06Z",
+  "finished_at": "2026-12-06T22:56:14Z",
+  "target": {
+    "label": "event-to-graph p95 <= 5 s (target, not a guarantee)",
+    "quoted_from": "Original PRD 5a: 'End-to-end ingestion latency p95 < 5s under 10k events/sec load' and section 3: 'Telemetry event-to-graph-update latency (p95) < 5s' (git show 9fbf5f4c:docs/PRD.md)",
+    "planning_targets_quoted": "v1.2 docs/PRD.md:50-51: 'pilot 1k agents/1k events per second; enterprise 100k agents/10k sustained events per second ... Planning targets, to be measured rather than guaranteed'",
+    "p95_seconds_at_most": 5.0,
+    "asserted": false
+  },
+  "probe": {
+    "probes_sent": 30,
+    "post_failures": 21,
+    "rate_per_second": 0.5,
+    "timeout_seconds": 30.0,
+    "capture_on": false,
+    "capture_note": "capture_on only labels the profile; the capture shed-order measurement is not part of this probe (acceptance criterion 7, item 5/6)",
+    "agents_removed": 0,
+    "agent_cleanup_note": "probe agents are inert draft entities and are left in the catalog"
+  },
+  "observation_points": {
+    "catalog_visible": {
+      "samples": 0,
+      "never_arrived": 9,
+      "p50_seconds": null,
+      "p95_seconds": null,
+      "p99_seconds": null,
+      "max_seconds": null,
+      "meets_target": false
+    },
+    "map_delta": {
+      "samples": 0,
+      "never_arrived": 9,
+      "p50_seconds": null,
+      "p95_seconds": null,
+      "p99_seconds": null,
+      "max_seconds": null,
+      "meets_target": false
+    }
+  },
+  "extensions": {},
+  "profile": {
+    "name": "pilot-1k",
+    "base_profile": "pilot",
+    "target_events_per_second": 1000.0,
+    "duration_seconds": 60,
+    "users": 100,
+    "ramp_stages": [
+      {
+        "label": "warm",
+        "users": 25,
+        "spawn_rate": 25,
+        "duration_seconds_requested": 6,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-warm.json"
+      },
+      {
+        "label": "half",
+        "users": 50,
+        "spawn_rate": 50,
+        "duration_seconds_requested": 6,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-half.json"
+      },
+      {
+        "label": "full",
+        "users": 100,
+        "spawn_rate": 100,
+        "duration_seconds_requested": 48,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-full.json"
+      }
+    ],
+    "overrides": {},
+    "locust_artifacts_dir": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default",
+    "probe_rate_per_second": 0.5,
+    "capture_on": false,
+    "real_azure_status": "OPEN"
+  },
+  "throughput": {
+    "status": "measured",
+    "measured_stage": "full",
+    "duration_seconds": 47.081,
+    "achieved_events_per_second": 74.87,
+    "events_accepted": 3525,
+    "requests_total": 171,
+    "requests_429": 0,
+    "requests_error": 30,
+    "events_rejected_by_edge": 0,
+    "error_counts_by_type": {
+      "no_response_connection_or_timeout": 30
+    },
+    "units_note": "events_accepted counts events; requests_* count HTTP requests (one request carries a batch). requests_429 mixes rate_limited and ingest_overloaded unless the capture stats command separated them.",
+    "stages": [
+      {
+        "label": "warm",
+        "users": 25,
+        "spawn_rate": 25,
+        "duration_seconds_requested": 6,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-warm.json",
+        "locust_exit_code": 0,
+        "status": "measured",
+        "duration_seconds": 5.464,
+        "achieved_events_per_second": 187.57,
+        "events_accepted": 1025,
+        "requests_total": 41,
+        "requests_429": 0,
+        "requests_error": 0,
+        "events_rejected_by_edge": 0,
+        "error_counts_by_type": {},
+        "latency_ms": {
+          "p50": 550.0,
+          "p95": 2000.0,
+          "p99": 2100.0
+        }
+      },
+      {
+        "label": "half",
+        "users": 50,
+        "spawn_rate": 50,
+        "duration_seconds_requested": 6,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-half.json",
+        "locust_exit_code": 0,
+        "status": "measured",
+        "duration_seconds": 5.257,
+        "achieved_events_per_second": 80.84,
+        "events_accepted": 425,
+        "requests_total": 17,
+        "requests_429": 0,
+        "requests_error": 0,
+        "events_rejected_by_edge": 0,
+        "error_counts_by_type": {},
+        "latency_ms": {
+          "p50": 610.0,
+          "p95": 1100.0,
+          "p99": 1100.0
+        }
+      },
+      {
+        "label": "full",
+        "users": 100,
+        "spawn_rate": 100,
+        "duration_seconds_requested": 48,
+        "locust_evidence": "locust/ingest-e2e-2026-12-06-pilot-1k-local-compose-wc4-default/pilot-2026-12-06-e2e-full.json",
+        "locust_exit_code": 0,
+        "status": "measured",
+        "duration_seconds": 47.081,
+        "achieved_events_per_second": 74.87,
+        "events_accepted": 3525,
+        "requests_total": 171,
+        "requests_429": 0,
+        "requests_error": 30,
+        "events_rejected_by_edge": 0,
+        "error_counts_by_type": {
+          "no_response_connection_or_timeout": 30
+        },
+        "latency_ms": {
+          "p50": 20000.0,
+          "p95": 30000.0,
+          "p99": 30000.0
+        }
+      }
+    ]
+  },
+  "edge_latency_ms": {
+    "status": "measured",
+    "p50_ms": 20000.0,
+    "p95_ms": 30000.0,
+    "p99_ms": 30000.0,
+    "source": "locust stats of the measured stage (per POST request)"
+  },
+  "scaling": {
+    "replicas": {
+      "status": "not_sampled",
+      "reason": "no --replicas-cmd supplied",
+      "source": null,
+      "samples": []
+    },
+    "partition_count": {
+      "status": "sampled",
+      "value": 4,
+      "source": "compose emulator hub config (eventhubs.config.json); loopback host assumed to be the compose stack",
+      "reason": null
+    },
+    "consumer_lag": {
+      "status": "not_sampled",
+      "reason": "no --lag-cmd supplied (the compose emulator exposes no consumer lag)",
+      "source": null,
+      "samples": []
+    },
+    "sampling_note": "Samples come from operator-supplied commands or the compose emulator config; a series nobody supplied a command for is not_sampled, never estimated."
+  },
+  "measured_vs_target": [
+    {
+      "metric": "achieved_events_per_second",
+      "target_value": 1000.0,
+      "target_quoted": "v1.2 docs/PRD.md:50-51: 'pilot 1k agents/1k events per second; enterprise 100k agents/10k sustained events per second ... Planning targets, to be measured rather than guaranteed'",
+      "measured": 74.87,
+      "meets_target": false,
+      "applies_at_events_per_second": 1000.0,
+      "applicable_to_this_run": true,
+      "asserted": false
+    },
+    {
+      "metric": "e2e_p95_seconds:catalog_visible",
+      "target_value": 5.0,
+      "target_quoted": "Original PRD 5a: 'End-to-end ingestion latency p95 < 5s under 10k events/sec load' and section 3: 'Telemetry event-to-graph-update latency (p95) < 5s' (git show 9fbf5f4c:docs/PRD.md)",
+      "measured": null,
+      "meets_target": false,
+      "applies_at_events_per_second": 10000.0,
+      "applicable_to_this_run": false,
+      "asserted": false
+    },
+    {
+      "metric": "e2e_p95_seconds:map_delta",
+      "target_value": 5.0,
+      "target_quoted": "Original PRD 5a: 'End-to-end ingestion latency p95 < 5s under 10k events/sec load' and section 3: 'Telemetry event-to-graph-update latency (p95) < 5s' (git show 9fbf5f4c:docs/PRD.md)",
+      "measured": null,
+      "meets_target": false,
+      "applies_at_events_per_second": 10000.0,
+      "applicable_to_this_run": false,
+      "asserted": false
+    }
+  ],
+  "probe_feed": {
+    "connected": false,
+    "failure": "InvalidStatus"
+  },
+  "capture": null,
+  "notes": [
+    "Delta frames on the realtime WebSocket carry only the newest MAX_DELTA_SUBJECT_NODES (50) agent and model nodes per frame (services/api/neurosphere_api/realtime/source.py, MAX_DELTA_SUBJECT_NODES). Under load many agents are active at once, so a probe agent can be pushed out of the cap and the map_delta point can under-count (report more never_arrived and later arrivals than the platform produced). Treat map_delta as a lower bound on arrivals under load; catalog_visible is not subject to this cap.",
+    "e2e probes ran across every ramp stage, not only the measured full-rate stage; throughput and edge latency are from the full-rate stage only (locust percentiles cannot be merged across stages).",
+    "targets are planning targets, measured not guaranteed; meets_target is data and no threshold was tuned to a result. G07 stays OPEN until an approved real-Azure run.",
+    "loopback target: the client, the API and the emulators share one host, so numbers are emulator and shared-host results, not product capacity."
+  ]
+}
