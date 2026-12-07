@@ -34,7 +34,7 @@ def _no_network(monkeypatch: pytest.MonkeyPatch) -> None:
 def _set_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(cli.ENV_LOAD_CREDENTIALS, "[]")
     monkeypatch.setenv(cli.ENV_PROBE_PRODUCER_ID, "probe-producer")
-    monkeypatch.setenv(cli.ENV_PROBE_PRODUCER_SECRET, FAKE_SECRET)
+    monkeypatch.setenv(cli.ENV_PROBE_PRODUCER_SECRET_NAME, FAKE_SECRET)
     monkeypatch.setenv(cli.ENV_READER_TOKEN, "fake-reader-token-for-test")
 
 

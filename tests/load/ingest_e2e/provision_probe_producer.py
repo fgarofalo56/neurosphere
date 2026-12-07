@@ -43,7 +43,7 @@ TEMP_DIR = REPO_ROOT / "temp"
 LIVE_APPROVED_ENV = "NS_LIVE_APPROVED"
 ENV_ADMIN_TOKEN = "NS_E2E_ADMIN_TOKEN"
 ENV_PROBE_PRODUCER_ID = "NS_E2E_PROBE_PRODUCER_ID"
-ENV_PROBE_PRODUCER_SECRET = "NS_E2E_PROBE_PRODUCER_SECRET"
+ENV_PROBE_PRODUCER_SECRET_NAME = "NS_E2E_PROBE_PRODUCER_SECRET"
 PRODUCERS_PATH = "/api/v1/admin/sources/producers"
 DEFAULT_PRODUCER_ID = "e2e-probe"
 TIMEOUT_SECONDS = 30.0
@@ -108,7 +108,7 @@ def write_env_file(path: Path, *, producer_id: str, issued: str) -> None:
     fd = os.open(path, flags, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(f"{ENV_PROBE_PRODUCER_ID}={producer_id}\n")
-        handle.write(f"{ENV_PROBE_PRODUCER_SECRET}={issued}\n")
+        handle.write(f"{ENV_PROBE_PRODUCER_SECRET_NAME}={issued}\n")
 
 
 def build_parser() -> argparse.ArgumentParser:

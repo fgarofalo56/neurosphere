@@ -124,7 +124,7 @@ from ingest_e2e.profiles import (  # noqa: E402
 LIVE_APPROVED_ENV = "NS_LIVE_APPROVED"
 ENV_LOAD_CREDENTIALS = "NS_LOAD_CREDENTIALS_JSON"
 ENV_PROBE_PRODUCER_ID = "NS_E2E_PROBE_PRODUCER_ID"
-ENV_PROBE_PRODUCER_SECRET = "NS_E2E_PROBE_PRODUCER_SECRET"
+ENV_PROBE_PRODUCER_SECRET_NAME = "NS_E2E_PROBE_PRODUCER_SECRET"
 ENV_READER_TOKEN = "NS_E2E_READER_TOKEN"
 #: Names of the environment variables a real run needs. Literals apart from the ENV_* lookups
 #: above: these are variable NAMES (safe to print), never values, and are what error output and
@@ -588,7 +588,7 @@ async def _run_reserved(
         domain_id=args.probe_domain,
         producer_id=env[ENV_PROBE_PRODUCER_ID],
     )
-    authorization = f"Bearer {env[ENV_PROBE_PRODUCER_ID]}.{env[ENV_PROBE_PRODUCER_SECRET]}"
+    authorization = f"Bearer {env[ENV_PROBE_PRODUCER_ID]}.{env[ENV_PROBE_PRODUCER_SECRET_NAME]}"
     poster = HttpxEventPoster(base_url=args.host, authorization=authorization)
     catalog = HttpxCatalogReader(base_url=args.host, bearer_token=env[ENV_READER_TOKEN])
     config = HarnessConfig(
