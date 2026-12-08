@@ -1,0 +1,17 @@
+{
+  "gate": "PRP-55 live deploy apply",
+  "cloud": "commercial",
+  "subscription": "sub-02b200b4cbb3",
+  "region": "eastus2",
+  "deployment_id": "ns-live-20261207",
+  "started_at": "2026-12-08T02:43:24.684535+00:00",
+  "resources": [
+    {
+      "service": "storage",
+      "ownership": "created",
+      "name": "nsstnslive20261207"
+    }
+  ],
+  "verify_matched": true,
+  "result": "PASS"
+}

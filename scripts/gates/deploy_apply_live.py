@@ -94,6 +94,32 @@ def _scrub(text: str, subscription_id: str) -> str:
     return re.sub(re.escape(subscription_id), tokenise(subscription_id), text, flags=re.IGNORECASE)
 
 
+def _utc_z(moment: datetime) -> str:
+    """Contract timestamp: whole seconds, UTC, ``Z`` suffix (``isoformat`` gives ``+00:00``)."""
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def scope_payload(cloud: str, customer: str, now: datetime) -> dict[str, object]:
+    """The operator's short-lived identity scope, as the contract ``ContractScope`` accepts it."""
+    return {
+        "schema_version": "1.0.0",
+        "cloud": cloud,
+        "customer_id": customer,
+        "principal": {
+            "principal_id": f"{cloud}:{customer}:entra:person:p-live",
+            "principal_pseudonym": "p-live",
+            "principal_kind": "user",
+        },
+        "roles": [],
+        "allowed_domains": [],
+        "allowed_resources": [],
+        "policy_version": "live",
+        "derived_at": _utc_z(now),
+        "expires_at": _utc_z(now + timedelta(minutes=15)),
+        "scope_hash": "sha256:" + "0" * 64,
+    }
+
+
 async def _run(args: argparse.Namespace) -> int:  # pragma: no cover - live only
     import httpx
     from azure.identity.aio import DefaultAzureCredential
@@ -116,25 +142,7 @@ async def _run(args: argparse.Namespace) -> int:  # pragma: no cover - live only
     now = datetime.now(UTC)
     customer = "live-operator"
     scope = IdentityScope._from_verified_contract(  # pyright: ignore[reportPrivateUsage]
-        ContractScope.model_validate(
-            {
-                "schema_version": "1.0.0",
-                "cloud": cloud,
-                "customer_id": customer,
-                "principal": {
-                    "principal_id": f"{cloud}:{customer}:entra:person:p-live",
-                    "principal_pseudonym": "p-live",
-                    "principal_kind": "user",
-                },
-                "roles": [],
-                "allowed_domains": [],
-                "allowed_resources": [],
-                "policy_version": "live",
-                "derived_at": now.isoformat(),
-                "expires_at": (now + timedelta(minutes=15)).isoformat(),
-                "scope_hash": "sha256:" + "0" * 64,
-            }
-        )
+        ContractScope.model_validate(scope_payload(cloud, customer, now))
     )
     plan = DeploymentPlan(
         plan_id=f"plan-live-{now:%Y%m%d%H%M%S}",
