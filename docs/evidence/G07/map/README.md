@@ -128,3 +128,42 @@ about 4-5 fps mean on the same machine. Headless and CI numbers say nothing abou
 Reproduce (run alone, nothing else heavy on the machine):
 `cd frontend && NS_MAP_PERF_HEADED=1 NS_MAP_PERF_ENFORCE=1 pnpm exec playwright test tests/e2e/map-perf.spec.ts --reporter=line`;
 results land in `temp/map-perf/fps.json`.
+
+## Operator re-measure 2026-12-08 (PRP-66 item 5): PARTIAL, capped by Remote Desktop
+
+**Label: headed Chromium on the documented workstation, but driven over a Remote Desktop
+session. These numbers are a display-composition cap, not a GPU result, and are not a pass.**
+Measured 2026-12-08 01:59Z UTC at git SHA `33a8932` (main after PRP-64), three consecutive runs,
+`NS_MAP_PERF_HEADED=1 NS_MAP_PERF_ENFORCE=1` with unique e2e ports, same 2,000-node, 4,000-edge
+scene (1,334 animated edges) as above. Hardware as documented above (Ryzen 9 5950X, 128 GB,
+RTX 5090 through ANGLE Direct3D11, WebGL 2.0); Windows 10.0.26300, Chromium 159, Node 26.13.
+
+| File | fps mean | fps p5 | frame time p50 / p95 / p99 (ms) | frames in 5 s |
+|------|----------|--------|----------------------------------|---------------|
+| `fps-rdp-20261208-run1.json` | 31.50 | 31.65 | 31.3 / 31.6 / 62.3 | 159 |
+| `fps-rdp-20261208-run2.json` | 31.95 | 31.55 | 31.3 / 31.7 / 32.1 | 161 |
+| `fps-rdp-20261208-run3.json` | 31.63 | 31.55 | 31.2 / 31.7 / 32.3 | 159 |
+
+**Why this is not a hardware result:** every frame lands on about 31.3 ms with almost no spread
+(p50 and p95 within 0.5 ms; the only outliers are whole doubled frames at about 62 ms). A GPU-bound
+or CPU-bound render shows a spread; a fixed interval like this is the Remote Desktop session's
+composition rate (about 32 fps) pacing `requestAnimationFrame`. The spec's own `meetsTarget: true`
+inside each JSON compares the number with 30 fps and knows nothing about the session type, so it is
+not evidence of meeting the target. The October runs above were taken at the console and remain the
+only hardware figures.
+
+**Criterion, stated as two figures** (PRD planning target: >= 30 fps at 2k visible nodes on
+documented hardware; the shipped PRP-18 text is not edited):
+
+* fps mean: console runs (October) 38.6-41.8; this RDP-capped run 31.5-32.0 (cap, not measured).
+* fps p5 (slowest 5% of frames): console runs (October) 24.0-30.0; this RDP-capped run 31.6-31.7
+  (cap, not measured).
+
+On the console evidence the mean meets the target and the p5 does not; the tail is still open.
+
+**What closes it:** three headed runs at the physical console (the `SESSIONNAME` environment
+variable is `Console`, not `RDP-Tcp#N`), copied here as new dated files. Until then G07's map
+sentence stays as the October console figures with this run recorded as capped.
+
+**Hosted `/map` per-node metrics (item 5 second part):** not checked in this run; it moves to the
+PRP-66 item 10 signed-in walk of the hosted environment.
