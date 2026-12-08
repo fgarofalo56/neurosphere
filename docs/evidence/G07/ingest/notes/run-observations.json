@@ -1,0 +1,24 @@
+{
+  "schema": "ingest-run-observations/v1",
+  "note": "Operational observations from container logs and seed/grant command output during PRP-84 item 6 runs 1-3 (local compose, 2026-12-06). They were read by the operator agent, not measured by the e2e runner, and are not ingest-e2e/v1 evidence; they explain the evidence files beside this directory. No credential, tenant id or object id is recorded.",
+  "batch_size": {
+    "value": 25,
+    "source": "tests/load/profiles/definitions.py:67 (LoadProfile.batch_size default; pilot profile)"
+  },
+  "api_worker_processes_confirmed": {
+    "source": "count of 'Started server process' lines in `docker compose logs api` before each run",
+    "run1": {"local-compose-wc1": 1, "local-compose-wc2": 2, "local-compose-wc4": 4},
+    "run3": {"local-compose-wc1-u20-run3": 1, "local-compose-wc2-u20-run3": 2, "local-compose-wc4-u20-run3": 4, "local-compose-wc4-u100-run3": 4}
+  },
+  "ingestion_checkpoints_run3": {
+    "source": "`batch checkpointed` lines in `docker compose logs workers` over the whole run 3 session",
+    "lines": 24,
+    "interval_seconds_approx": {"min": 20, "max": 35},
+    "caveat": "approximate, read from log timestamps; consumer lag was not sampled (issue 500)"
+  },
+  "seed_and_grants": {
+    "source": "stdout of the seed/grant commands (loopback emulators, synthetic tenant only)",
+    "catalog_seed_profile_small": {"edges": 127, "entities": 119, "grants": 6},
+    "sbx_grant_operator": {"role": "admin", "domains": 4, "customer": "synthco"}
+  }
+}

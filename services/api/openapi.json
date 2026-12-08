@@ -25208,6 +25208,7 @@
           "claim_mismatch",
           "cloud_mismatch",
           "rate_limited",
+          "ingest_overloaded",
           "invalid_event",
           "missing_time",
           "invalid_trace_id",

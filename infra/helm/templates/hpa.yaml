@@ -1,0 +1,28 @@
+{{- if .Values.autoscaling.enabled }}
+{{- /* PRP-84: API autoscaling on CPU utilization (percent of the CPU request). The api Deployment omits `replicas` while this renders. */ -}}
+{{- $a := .Values.autoscaling.api }}
+{{- if gt (int $a.minReplicas) (int $a.maxReplicas) }}
+{{- fail "autoscaling.api.minReplicas must not exceed autoscaling.api.maxReplicas" }}
+{{- end }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "neurosphere.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ .Release.Name }}-api
+  minReplicas: {{ $a.minReplicas }}
+  maxReplicas: {{ $a.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $a.cpuUtilization }}
+{{- end }}

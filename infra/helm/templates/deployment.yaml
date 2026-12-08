@@ -3,27 +3,120 @@
 {{- if not (has $nsCloud (list "commercial" "government")) }}
 {{- fail (printf "env.NS_CLOUD must be commercial or government, got %q" $nsCloud) }}
 {{- end }}
+{{- /*
+  PRP-84 item 3: worker pools. workers.pools empty (the default) keeps ONE workers Deployment
+  exactly as before. A non-empty list replaces it with one Deployment per pool, each running its
+  own NS_WORKER_ROLES; pods keep the component label "workers" so the Service and NetworkPolicy
+  still match, plus a worker-pool label so the Deployment selectors do not overlap.
+
+  Role safety list, verified from worker code (not assumed):
+  SCALABLE (more than one replica is safe): ingestion only. Its consumer is an Event Hubs
+    EventProcessorClient with partition load balancing, ownership and a blob checkpoint store
+    (services/workers/neurosphere_workers/ingestion/consumer.py:1-14, runtime/factories.py:459-473).
+    Replicas beyond the partition count idle, hence the cap at eventHubs.partitions.
+  SINGLE-INSTANCE (replicas 1, never autoscaled), every other role:
+    projections, aggregates: drain the outbox with ONE checkpoint per (sink, customer), no partition
+      ownership: projections/outbox/reader.py:46-61 and stores.py:58-60; aggregates/handler.py:16
+      states "Single writer per customer is assumed" (the status document is a read-modify-write).
+      The handlers are idempotent, but a second replica would only repeat the same entries.
+    actions: one ETag-leased executor, a lease-holder race ends a pass "skipped"
+      (actions/executor.py:34-36, 358-360); race-safe, but concurrent executors add nothing.
+    hitl_timers: replicas race on the item ETag (hitl_timers/worker.py:7-10); a timer must fire once.
+    lifecycle: scheduled expiry sweeps and the job queue (lifecycle/worker.py:1); periodic.
+    evaluation, recommendations, gateway_poll, foundry_discovery, billing_export,
+      azure_monitor_ai, detections, policy_eval, notifications: PeriodicTick timers or
+      watermark pollers (runtime/factories.py:1200, 1498, 1526, 1614, 1666, 1740, 1815): a
+      second replica would repeat the work and double external calls.
+  This differs from the PRP-84 text, which listed projections and aggregates as scalable; the code
+  does not support that.
+*/}}
+{{- $scalableRoles := list "ingestion" }}
+{{- $knownRoles := list "ingestion" "projections" "aggregates" "actions" "hitl_timers" "lifecycle" "recommendations" "evaluation" "gateway_poll" "foundry_discovery" "billing_export" "detections" "azure_monitor_ai" "policy_eval" "notifications" }}
+{{- $autoscaleOn := $.Values.autoscaling.enabled }}
+{{- $deployments := list }}
 {{- range $name := list "api" "workers" "frontend" }}
+{{- if and (eq $name "workers") $.Values.workers.pools }}
+{{- $seenRoles := dict }}
+{{- $seenPools := dict }}
+{{- range $pool := $.Values.workers.pools }}
+{{- $poolName := required "workers.pools[].name is required" $pool.name }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $poolName) }}
+{{- fail (printf "workers.pools[].name %q must be a lowercase DNS label" $poolName) }}
+{{- end }}
+{{- if hasKey $seenPools $poolName }}
+{{- fail (printf "workers.pools: duplicate pool name %q" $poolName) }}
+{{- end }}
+{{- $_ := set $seenPools $poolName true }}
+{{- $poolRoles := list }}
+{{- if kindIs "slice" $pool.roles }}
+{{- $poolRoles = $pool.roles }}
+{{- else }}
+{{- range $r := splitList "," (toString (required (printf "workers.pools[%s].roles is required" $poolName) $pool.roles)) }}
+{{- if trim $r }}
+{{- $poolRoles = append $poolRoles (trim $r) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not $poolRoles }}
+{{- fail (printf "workers.pools[%s].roles must list at least one role" $poolName) }}
+{{- end }}
+{{- $poolReplicas := int (default 1 $pool.replicas) }}
+{{- $ingestPool := and $autoscaleOn (eq $poolName $.Values.autoscaling.workers.ingestion.pool) }}
+{{- $scaled := or $ingestPool (gt $poolReplicas 1) }}
+{{- range $r := $poolRoles }}
+{{- if not (has $r $knownRoles) }}
+{{- fail (printf "workers.pools[%s]: unknown role %q; list roles explicitly (valid: %s)" $poolName $r (join ", " $knownRoles)) }}
+{{- end }}
+{{- if hasKey $seenRoles $r }}
+{{- fail (printf "workers.pools: role %q appears in pools %q and %q; a role must run in exactly one pool" $r (get $seenRoles $r) $poolName) }}
+{{- end }}
+{{- $_ := set $seenRoles $r $poolName }}
+{{- if and $scaled (not (has $r $scalableRoles)) }}
+{{- fail (printf "workers.pools[%s]: role %q must run as a single instance and cannot be in a scalable pool (replicas %d%s). Only %s may scale; put %q in its own pool with replicas 1." $poolName $r $poolReplicas (ternary ", autoscaled" "" $ingestPool) (join ", " $scalableRoles) $r) }}
+{{- end }}
+{{- end }}
+{{- if and $ingestPool (not (has "ingestion" $poolRoles)) }}
+{{- fail (printf "autoscaling.workers.ingestion.pool %q must run the ingestion role" $poolName) }}
+{{- end }}
+{{- $deployments = append $deployments (dict "component" "workers" "fullname" (printf "workers-%s" $poolName) "pool" $poolName "roles" (join "," $poolRoles) "replicas" $poolReplicas "autoscaled" $ingestPool) }}
+{{- end }}
+{{- else }}
+{{- $deployments = append $deployments (dict "component" $name "fullname" $name "pool" "" "roles" $.Values.workers.roles "replicas" (index $.Values $name).replicas "autoscaled" (and $autoscaleOn (eq $name "api"))) }}
+{{- end }}
+{{- end }}
+{{- range $d := $deployments }}
+{{- $name := $d.component }}
 {{- $c := index $.Values $name }}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $.Release.Name }}-{{ $name }}
+  name: {{ $.Release.Name }}-{{ $d.fullname }}
   labels:
     {{- include "neurosphere.labels" $ | nindent 4 }}
     app.kubernetes.io/component: {{ $name }}
+    {{- if $d.pool }}
+    neurosphere.io/worker-pool: {{ $d.pool }}
+    {{- end }}
 spec:
-  replicas: {{ $c.replicas }}
+  {{- if not $d.autoscaled }}
+  replicas: {{ $d.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ $.Release.Name }}
       app.kubernetes.io/component: {{ $name }}
+      {{- if $d.pool }}
+      neurosphere.io/worker-pool: {{ $d.pool }}
+      {{- end }}
   template:
     metadata:
       labels:
         {{- include "neurosphere.labels" $ | nindent 8 }}
         app.kubernetes.io/component: {{ $name }}
+        {{- if $d.pool }}
+        neurosphere.io/worker-pool: {{ $d.pool }}
+        {{- end }}
         {{- if $.Values.serviceAccount.workloadIdentity.enabled }}
         azure.workload.identity/use: "true"
         {{- end }}
@@ -75,7 +168,7 @@ spec:
           {{- $search := and (eq $name "api") $.Values.search.provider }}
           {{- $copilot := and (eq $name "api") $.Values.copilot.mode }}
           {{- $evalApi := and (eq $name "api") $.Values.evaluation.pilotDatasetIds }}
-          {{- $evalWorker := and (eq $name "workers") (or $.Values.workers.roles $.Values.evaluation.dataDir) }}
+          {{- $evalWorker := and (eq $name "workers") (or $d.roles $.Values.evaluation.dataDir) }}
           {{- $producerStore := and (eq $name "api") $.Values.ingest.producerStore }}
           {{- $workerData := and (eq $name "workers") (or $.Values.workers.connectorConfigSource $.Values.workers.apiBaseUrl $.Values.workers.recommendations.source) }}
           {{- $probeApi := and (eq $name "api") (or $.Values.probes.cosmosUrl $.Values.probes.eventHubsHostPort $.Values.probes.blobHostPort) }}
@@ -259,7 +352,7 @@ spec:
               value: {{ $.Values.evaluation.pilotDatasetIds | quote }}
             {{- end }}
             {{- if eq $name "workers" }}
-            {{- with $.Values.workers.roles }}
+            {{- with $d.roles }}
             - name: NS_WORKER_ROLES
               value: {{ include "neurosphere.workerRoles" . | quote }}
             {{- end }}
