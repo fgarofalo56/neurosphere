@@ -241,9 +241,9 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 7 | merged | prp-66-operations-gates | OPEN (not run): no human tester this campaign (operator, 2026-12-07); G09 waiver stays; #124 stays open |
 | 8 | merged | prp-66-operations-gates | OPEN (not run): no Government subscription; recorded in the completion note and register at item 12 (2026-12-07) |
 | 9 | merged | prp-66-operations-gates | OPEN (not run): no sized environment (operator, 2026-12-07); 1k and 10k both not run |
-| 10 | todo | | approved 2026-12-07 (cap USD 40 with 11b); next sitting: cut v0.1.0-rc.7 from main (12 commits past rc.6), then the operator-run deploy with MFA |
+| 10 | in-progress | prp-66-operations-gates | approved 2026-12-07 (cap USD 40 with 11b); v0.1.0-rc.7 cut 2026-12-08 (release PR #507, merge 662e111, release.yml green, images 200 anonymous, published pre-release); one deploy for 10 + 11b via temp/campaign/rc7-step.sh (rc.6 flags + rc.7 tag + governance-profile north-star + steward/auditor role mapping); preflight read-only: all ok except subnet-empty (held by our own nsdemo-plan, expected for in-place upgrade); next: operator runs plan, agent reads hash, operator deploys |
 | 11 | merged | prp-66-operations-gates | OPEN (not run) 2026-12-08 (operator decision): only a Remote Desktop session was available and its ~32 fps composition cap would bias every rAF-timed latency sample; closes with the console rerun follow-up together with item 5 |
-| 11b | todo | | PRP-109 hosted north-star run |
+| 11b | in-progress | prp-66-operations-gates | PRP-109 hosted north-star run; rides the item 10 deploy; operator has 3 identities (2 stewards + auditor, 2026-12-08), roles via temp/campaign/item11b-assign-roles.ps1 (-Revoke after); readiness.json from temp/campaign/item10/ns_readiness.py (the workflow job's read-only az checks; the pipeline never ran) |
 | 12 | todo | | serial-after PRP-64 |
 
 ## Completion note (filled at ship)
