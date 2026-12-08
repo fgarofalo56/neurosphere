@@ -232,17 +232,17 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | merged | prp-66-operations-gates | preflight done 2026-12-07 (s-4affd7), nothing committed by design: all scripts present, az Limitlessdata - DMLZ (AzureCloud); hosted rg-neurosphere-demo up on rc.6 (delete-after 2026-11-26 expired); north-star runbook is docs/walkthroughs/north-star.md; deploy_apply_live keeps an in-memory register (item 4 needs a hand-built export) and writes to docs/evidence/PRP-55/; sheet in temp/campaign/approvals-ops.md; worktree frontend/node_modules junction replaced by a real offline install |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
-| 5 | todo | | |
+| 5 | in-progress | prp-66-operations-gates | 3 headed runs 2026-12-07: mean 31.50/31.95/31.63, p5 31.65/31.55/31.55 fps (RTX 5090, ANGLE D3D11), but the session was Remote Desktop: frame time pinned at ~31.3 ms is the RDP composition cap, not a GPU result; raw files in temp/campaign/map/; awaiting operator decision (console rerun or record as capped) |
 | 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 7 | merged | prp-66-operations-gates | OPEN (not run): no human tester this campaign (operator, 2026-12-07); G09 waiver stays; #124 stays open |
+| 8 | merged | prp-66-operations-gates | OPEN (not run): no Government subscription; recorded in the completion note and register at item 12 (2026-12-07) |
 | 9 | todo | | |
 | 10 | todo | | |
-| 11 | todo | | |
+| 11 | todo | | held: the item 5 RDP cap would bias every rAF-timed sample; runs with the item 5 rerun |
 | 11b | todo | | PRP-109 hosted north-star run |
 | 12 | todo | | serial-after PRP-64 |
 
