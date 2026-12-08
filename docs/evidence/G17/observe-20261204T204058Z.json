@@ -1,0 +1,103 @@
+{
+  "gate": "G17",
+  "script_version": "1.0.0",
+  "run_at": "2026-12-04T20:40:58.870335+00:00",
+  "result": "FAIL",
+  "cloud": "commercial",
+  "subscription": "<subscription:02b200b4>",
+  "location": "centralus",
+  "resource_group": "ns-g17-20261204t195111z",
+  "apim_resource_id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z/providers/Microsoft.ApiManagement/service/nsg171c07af3a",
+  "workspace_resource_id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z/providers/Microsoft.OperationalInsights/workspaces/ns-g17-20261204t195111z-law",
+  "foundry_resource_id": "/subscriptions/<subscription:02b200b4>/resourceGroups/rg-ns-prp64-models/providers/Microsoft.CognitiveServices/accounts/ns-prp64-aif-13687",
+  "tier": "standard_v2",
+  "paid_model_calls": 1,
+  "rbac": "applied",
+  "llm_log_row": "not_observed",
+  "phases": [
+    {
+      "phase": "1-create",
+      "status": "pass",
+      "duration_s": 167.4,
+      "provisioning_state": "Succeeded",
+      "sku": "StandardV2"
+    },
+    {
+      "phase": "2-diagnostics",
+      "status": "pass",
+      "duration_s": 5.2,
+      "categories": [
+        "GatewayLogs",
+        "GatewayLlmLogs"
+      ]
+    },
+    {
+      "phase": "3-import-api",
+      "status": "pass",
+      "duration_s": 4.1,
+      "api": "g17-llm",
+      "operation": "POST /deployments/{deployment}/chat/completions"
+    },
+    {
+      "phase": "3-rbac",
+      "status": "pass",
+      "duration_s": 12.2,
+      "role": "Cognitive Services OpenAI User"
+    },
+    {
+      "phase": "4-request",
+      "status": "pass",
+      "duration_s": 38.0,
+      "status_code": 200,
+      "correlation_id": "",
+      "attempts": 2,
+      "paid_model_calls": 1,
+      "note": "one paid chat completion, max_completion_tokens 200"
+    },
+    {
+      "phase": "5-observe",
+      "status": "fail",
+      "duration_s": 2759.2,
+      "error": "no gateway row appeared within the budget after 45 poll(s); last query: 0 row(s) in the last 30 min"
+    },
+    {
+      "phase": "6-teardown",
+      "status": "fail",
+      "error": "az resource list -g failed (rc=3221225794)",
+      "orphans": [
+        "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z"
+      ],
+      "duration_s": 0.2
+    }
+  ],
+  "register": [
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z",
+      "kind": "resource_group",
+      "ownership": "created"
+    },
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z/providers/Microsoft.OperationalInsights/workspaces/ns-g17-20261204t195111z-law",
+      "kind": "workspace",
+      "ownership": "created"
+    },
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z/providers/Microsoft.ApiManagement/service/nsg171c07af3a",
+      "kind": "apim",
+      "ownership": "created"
+    },
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/rg-ns-prp64-models/providers/Microsoft.CognitiveServices/accounts/ns-prp64-aif-13687/providers/Microsoft.Authorization/roleAssignments/<role-assignment:redacted>",
+      "kind": "role_assignment",
+      "ownership": "created"
+    }
+  ],
+  "orphans": [
+    "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t195111z"
+  ],
+  "gateway_key": "<key:redacted>",
+  "redactions": [
+    "subscription ids replaced with <subscription:sha256-8> (first 8 hex of the SHA-256 of the lowercase id); the repository is public",
+    "gateway subscription key never read into evidence (<key:redacted>)"
+  ]
+}
