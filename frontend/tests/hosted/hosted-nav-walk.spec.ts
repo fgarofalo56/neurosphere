@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { NAV_EXPECTATIONS, type NavExpectation } from "./nav-expectations";
 import {
@@ -45,6 +46,35 @@ interface Prepared {
 
 const results = new Map<string, WalkResult>();
 let prepared: Promise<Prepared> | undefined;
+
+/*
+ * Playwright starts a new worker after a failed test, which resets module state, and afterAll runs
+ * at the end of every worker. Each route result is therefore also kept in a run-scoped file in the
+ * OS temp directory (keyed by the runner's pid, which every worker of one run shares) and merged
+ * back each time nav-walk.json is written, so the last write holds every route. The file stays out
+ * of the evidence directory and is never deleted mid-run.
+ */
+const RUN_ID = String(process.ppid);
+const PARTIAL_FILE = join(tmpdir(), `ns-hosted-nav-walk-${RUN_ID}.json`);
+
+function loadPartial(): Record<string, WalkResult> {
+  if (!existsSync(PARTIAL_FILE)) return {};
+  try {
+    const data = JSON.parse(readFileSync(PARTIAL_FILE, "utf8")) as {
+      run?: string;
+      results?: Record<string, WalkResult>;
+    };
+    return data.run === RUN_ID ? (data.results ?? {}) : {};
+  } catch {
+    return {};
+  }
+}
+
+function recordResult(route: string, result: WalkResult): void {
+  results.set(route, result);
+  const all = { ...loadPartial(), [route]: result };
+  writeFileSync(PARTIAL_FILE, JSON.stringify({ run: RUN_ID, results: all }), "utf8");
+}
 
 /** Reads the readable domains and the source status once for the whole run. */
 function prepare(page: Page): Promise<Prepared> {
@@ -132,9 +162,10 @@ test.describe("hosted navigation walk", () => {
   test.afterAll(() => {
     // A route whose test died before recording (timeout, crash) is a failure, never a gap.
     // A pass with no rows seen and no recorded reason is turned into a failure here as well.
+    const recorded = { ...loadPartial(), ...Object.fromEntries(results) };
     const all = manifest.routes.map((route): WalkResult =>
       enforceReason(
-        results.get(route) ?? {
+        recorded[route] ?? {
           route,
           status: "fail",
           rows_seen: 0,
@@ -164,7 +195,7 @@ test.describe("hosted navigation walk", () => {
     test(`route ${route} renders with data or an allowed reason`, async ({ page }) => {
       test.setTimeout(240_000);
       const result = await walkRoute(page, route);
-      results.set(route, result);
+      recordResult(route, result);
       expect(result.failures ?? []).toEqual([]);
     });
   }
