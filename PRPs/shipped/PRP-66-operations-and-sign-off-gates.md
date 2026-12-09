@@ -1,6 +1,9 @@
 ---
 name: PRP-66-operations-and-sign-off-gates
-status: backlog
+status: shipped
+shipped: 2026-12-09
+pr: 506
+ac_not_met: [AC3, AC7]
 priority: P1
 order: 54
 review: required
@@ -33,15 +36,15 @@ Out of scope: the Azure service gates (G17 observe and manage, G16, G04, G12, G0
 - Each gate script refuses without `NS_LIVE_APPROVED=1` before any import or network call (`scripts/gates/hosted_demo.py`, `infra/dr/ns_dr.py`, `infra/scripts/uninstall.py`; the campaign relies on that guard and never bypasses it). The repo is public, so evidence carries no subscription id, tenant id, key, token or private endpoint name.
 
 ## Acceptance criteria
-- [ ] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file.
-- [ ] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over the evidence paths returns only tokenised or synthetic values before each commit.
+- [x] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file. Evidence: the outcome table in the completion note and the Execution state (13 items, each PASS, PARTIAL or OPEN with a reason); register rows edited in item 12.
+- [x] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over the evidence paths returns only tokenised or synthetic values before each commit. Evidence: the GUID grep over every evidence file this branch adds returned no hit (2026-12-09); the hosted and north-star validators found no credential, host or id.
 - [ ] Each billable run is preceded by the operator's written approval in the session naming the item, the target, the spend cap and `NS_LIVE_APPROVED=1`; each evidence header records the cap and the spend row (planned versus actual, with the date).
-- [ ] Throwaway resource groups are torn down by the script or an operator-approved teardown; orphans are listed; nothing owned by another team is modified; security tooling (Defender-created resources) is never deleted by hand.
-- [ ] A gate that did not run stays OPEN and the register row says why (no sized environment, no GPU hardware, no human tester, no Government subscription, dependency PRP not shipped).
-- [ ] The map evidence states mean and p5 fps separately, with renderer and hardware recorded; headless SwiftShader numbers are labelled as such and never recorded as a pass.
+- [x] Throwaway resource groups are torn down by the script or an operator-approved teardown; orphans are listed; nothing owned by another team is modified; security tooling (Defender-created resources) is never deleted by hand. Evidence: `docs/evidence/G01/uninstall-live-20261208T0244Z.md` (group gone, no orphans); the hosted demo group is persistent, not throwaway; no Defender resource was touched.
+- [x] A gate that did not run stays OPEN and the register row says why (no sized environment, no GPU hardware, no human tester, no Government subscription, dependency PRP not shipped). Evidence: register rows G02, G07 and G09 (PRP-66 sentences) and the OPEN list in the completion note.
+- [x] The map evidence states mean and p5 fps separately, with renderer and hardware recorded; headless SwiftShader numbers are labelled as such and never recorded as a pass. Evidence: `docs/evidence/G07/map/README.md` (operator re-measure section: mean and p5 per run, renderer and hardware, labelled RDP-capped and not a pass).
 - [ ] The accessibility sign-off blocks hold tester, date, browser, OS and AT versions dictated by the human; the agent never signs; each FAIL is in `docs/accessibility/remediation-log.md` with an owner.
-- [ ] Hosted north-star run (PRP-109): the sign-off list includes the operator-approved hosted run of `frontend/tests/hosted/north-star.spec.ts` against the `governanceProfile=north-star` deployment; it ends in `PASS` with evidence under `docs/evidence/north-star/` or `OPEN (not run)` with the reason; PRP-136 re-runs it later.
-- [ ] The register rows listed under Ownership are edited only for facts the evidence shows, in the final item, after PRP-64's register edits; no production, SLA, Government or authorization claim is added.
+- [x] Hosted north-star run (PRP-109): the sign-off list includes the operator-approved hosted run of `frontend/tests/hosted/north-star.spec.ts` against the `governanceProfile=north-star` deployment; it ends in `PASS` with evidence under `docs/evidence/north-star/` or `OPEN (not run)` with the reason; PRP-136 re-runs it later. Evidence: `docs/evidence/north-star/2026-12-08-0.1.0-rc.7/playwright.md` (spec OPEN, not run: no second steward identity); readiness and seed recorded in the README there.
+- [x] The register rows listed under Ownership are edited only for facts the evidence shows, in the final item, after PRP-64's register edits; no production, SLA, Government or authorization claim is added. Evidence: commit 617ecf07 (one dated sentence each on G01, G02, G07, G09, G12, G17, after PRP-64 shipped; no production, SLA, Government or authorization claim).
 - PRP exit: the completion note holds a table of every item with outcome, evidence path, spend and register row, and a list of what stays OPEN and what closes each; #40, #108 and #124 may be closed only on PASS (the operator closes issues).
 
 ## Clarifications (decided)
@@ -232,26 +235,55 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
-| 9 | todo | | |
-| 10 | todo | | |
-| 11 | todo | | |
-| 11b | todo | | PRP-109 hosted north-star run |
-| 12 | todo | | serial-after PRP-64 |
+| 1 | merged | prp-66-operations-gates | preflight done 2026-12-07 (s-4affd7), nothing committed by design: all scripts present, az Limitlessdata - DMLZ (AzureCloud); hosted rg-neurosphere-demo up on rc.6 (delete-after 2026-11-26 expired); north-star runbook is docs/walkthroughs/north-star.md; deploy_apply_live keeps an in-memory register (item 4 needs a hand-built export) and writes to docs/evidence/PRP-55/; sheet in temp/campaign/approvals-ops.md; worktree frontend/node_modules junction replaced by a real offline install |
+| 2 | merged | prp-66-operations-gates | OPEN (not run): no sized environment (operator, 2026-12-07; the hosted demo is right-sized, not sized); #108 stays open |
+| 3 | merged | prp-66-operations-gates | PASS 2026-12-08T02:43Z: storage account created and verified in throwaway rg-ns-prp66-apply (Main, eastus2), cap USD 15 with item 4; deviation: gate-script scope timestamp fix (`+00:00` -> `Z`) + test; docs/evidence/G01/deploy-apply-live-20261208T024324Z.{md,json} |
+| 4 | merged | prp-66-operations-gates | PASS 2026-12-08T02:44Z: planted identity blocked the group delete (whole run refused), then storage + group deleted by real ARM calls; hand-built register export (temp); dry-run/real mismatch -> follow-up; docs/evidence/G01/uninstall-live-20261208T0244Z.md; group gone, no orphans |
+| 5 | merged | prp-66-operations-gates | PARTIAL 2026-12-08 (operator decision: record capped): 3 headed runs mean 31.50/31.95/31.63, p5 31.65/31.55/31.55 fps at 33a8932 (RTX 5090, ANGLE D3D11) over Remote Desktop; frame time pinned ~31.3 ms = RDP composition cap, not a GPU result; October console figures stand (mean 38.6-41.8, p5 24.0-30.0); console rerun -> follow-up; hosted /map per-node metrics moved to the item 10 walk; docs/evidence/G07/map/fps-rdp-20261208-run{1,2,3}.json + README section |
+| 6 | merged | prp-66-operations-gates | PARTIAL 2026-12-08: LAW logs PASS, smoke 11/12 (readyz false positive on SPA fallback), status PASS (drift count not decisive), copilot config PASS, S6 rerun FAIL (blob role at container scope RoleDefinitionDoesNotExist; 2 grants revoked, Azure verified clean, Cosmos register mirror write Forbidden after revoke), viewer 403 / #179.4 / #148.6 / #179.3 / detections OPEN; docs/evidence/PRP-32/hosted-checks-20261208T155403Z.md |
+| 7 | merged | prp-66-operations-gates | OPEN (not run): no human tester this campaign (operator, 2026-12-07); G09 waiver stays; #124 stays open |
+| 8 | merged | prp-66-operations-gates | OPEN (not run): no Government subscription; recorded in the completion note and register at item 12 (2026-12-07) |
+| 9 | merged | prp-66-operations-gates | OPEN (not run): no sized environment (operator, 2026-12-07); 1k and 10k both not run |
+| 10 | merged | prp-66-operations-gates | PARTIAL 2026-12-08: rc.7 cut (PR #507, 662e111) and deployed (ARM Succeeded, 3 sites image_match; plan b0b6509c, 0 deletes); script exit 1 on Cosmos register mirror Forbidden (operator has no data role since item 6 revoke; local copy kept); grant-model-access skipped (role present); verify: API 200, synthetic 0 PASS, foundry failing, others not connected; nav walk 55/70 (11 empty-while-foundry-failing, 8 role-gated 403 for admin, quarantine 503), copilot denied; served asset hash = image hash; validator invalid (23, all honest); deviation: hosted-nav-walk.spec.ts results lost on worker restart -> run-scoped temp file; evidence dir is <date>-<tag> (validator) not live-*; docs/evidence/hosted/2026-12-08-0.1.0-rc.7/ |
+| 11 | merged | prp-66-operations-gates | OPEN (not run) 2026-12-08 (operator decision): only a Remote Desktop session was available and its ~32 fps composition cap would bias every rAF-timed latency sample; closes with the console rerun follow-up together with item 5 |
+| 11b | merged | prp-66-operations-gates | PARTIAL 2026-12-08: north-star profile deployed with item 10; readiness PASS (6/6, workflow job logic run locally, pipeline never ran); seed PASS after a gate-script fix (catalog answers 403 not 404 for a missing id; seed + teardown fixed, tests); governance chain not driven: only one human identity in the tenant (operator decision), so no checker (steward B) and the spec cannot run; S6 OPEN (no webhook); operator holds domain_steward + security_auditor for the run (temp/campaign/item11b-self-roles.ps1, revoke at close-out); seeded objects kept for PRP-136; docs/evidence/north-star/2026-12-08-0.1.0-rc.7/ (validator: 3 spec files missing, correct) |
+| 12 | merged | prp-66-operations-gates | done 2026-12-09: register rows G01, G02, G07, G09, G12, G17 (one dated sentence each), changelog.d/PRP-66-operations-and-sign-off-gates.md, completion note, follow-ups #508-#514; #40 closable on item 4 PASS |
 
 ## Completion note (filled at ship)
-- Date, PR number, merge commit:
+- Date, PR number, merge commit: 2026-12-09, PR #506 (squash merge into main).
 - Deviations (including any gate-script fix):
-- Descoped items:
-- OPEN gates (with reason and what closes each):
+  - `scripts/gates/deploy_apply_live.py`: scope timestamp `+00:00` -> `Z` so the register accepts it (item 3, with a test).
+  - `frontend/tests/hosted/hosted-nav-walk.spec.ts`: route results were lost on every Playwright worker restart (after any failing route), so `nav-walk.json` listed all routes as unfinished; results now persist in a run-scoped temp file (item 10).
+  - `scripts/gates/north_star_seed.py` and `north_star_teardown.py`: the catalog answers 403, never 404, for a missing id, so the seed could never create its entities; a 403 lookup now leads to the create (409 = exists), teardown records it as absent; the test fake answers like the real API (item 11b, with tests).
+  - v0.1.0-rc.7 cut for items 10 and 11b (release PR #507, separate from this branch).
+  - Hosted evidence lives in `docs/evidence/hosted/2026-12-08-0.1.0-rc.7/` (the validator requires `<date>-<tag>`, the Ownership glob said `live-*`) and `docs/evidence/north-star/` (named by item 11b, not in the Ownership list).
+  - The north-star readiness checks were run from the operator machine with the workflow job's own read-only logic (the pipeline has never run).
+  - The operator's account held `domain_steward` and `security_auditor` for item 11b (the seed needs `catalog.curate`); revoked at close-out (operator, 2026-12-09).
+- Descoped items: none.
+- OPEN gates (with reason and what closes each): sized load, failover, restore and invoiced cost (item 2) and real-Azure 1k/10k ingest (item 9): no sized environment, a named sized target closes them (#108); map fps and interaction latency at the console (items 5 and 11): RDP cap, a console rerun closes them (#513); manual accessibility sign-off (item 7): no human tester (#124); every Government item (item 8): no Government subscription; hosted viewer 403, #179 items 3-4, #148 item 6 and the detections check (item 6); the north-star governance chain (item 11b): a second steward identity closes it (#514).
 - Outcome table (item, outcome, evidence path, spend cap versus actual, register row):
-- Env vars for the operator:
-- Follow-up issues filed:
-- Operator product check (can an operator run and read every gate without editing files?):
+
+  | Item | Outcome | Evidence | Spend cap / actual | Register row |
+  |---|---|---|---|---|
+  | 1 preflight | done | temp only (by design) | 0 / 0 | none |
+  | 2 sized load, DR | OPEN (not run) | completion note | 150 / 0 | G07 |
+  | 3 live deploy apply | PASS | `docs/evidence/G01/deploy-apply-live-20261208T024324Z.md` | 15 with item 4 / not measured (Cost Management lag; one storage account for minutes) | G01 |
+  | 4 live uninstall | PASS | `docs/evidence/G01/uninstall-live-20261208T0244Z.md` | shared with item 3 | G01 |
+  | 5 map fps | PARTIAL (RDP-capped) | `docs/evidence/G07/map/fps-rdp-20261208-run{1,2,3}.json`, README | 0 / 0 | G07 |
+  | 6 hosted operator checks | PARTIAL | `docs/evidence/PRP-32/hosted-checks-20261208T155403Z.md` | 10 / not measured (reads and two short-lived role grants only) | G12, G17 notes |
+  | 7 accessibility sign-off | OPEN (not run) | completion note | 0 / 0 | G09 |
+  | 8 Government | OPEN (not run) | register G02 | 0 / 0 | G02 |
+  | 9 real-Azure ingest | OPEN (not run) | completion note | 50 + 150 / 0 | G07 |
+  | 10 hosted everything-on | PARTIAL | `docs/evidence/hosted/2026-12-08-0.1.0-rc.7/` | 40 with 11b / not measured yet (adds one key and one container to the existing plan) | G12 note |
+  | 11 map interaction latency | OPEN (not run) | completion note | 0 / 0 | G07 |
+  | 11b hosted north-star | PARTIAL | `docs/evidence/north-star/2026-12-08-0.1.0-rc.7/` | shared with 10 | G12 note |
+  | 12 close-out | done | register rows, `changelog.d/PRP-66-operations-and-sign-off-gates.md` | 0 / 0 | G01, G02, G07, G09, G12, G17 |
+
+- Env vars for the operator: `NS_LIVE_APPROVED=1` per command; `NS_ENTRA_CLIENT_ID` and `NS_ENTRA_TENANT_ID` for the north-star seed's az token; `NS_SANDBOX_HOSTED_DEPLOYMENT_ID` for `hosted_real_tenant.py verify`; `NS_HOSTED_URL`, `NS_HOSTED_IMAGE_TAG`, `NS_HOSTED_EVIDENCE_DIR` for the walk; `BUDGET_EMAIL` for the hosted deploy wrapper.
+- Follow-up issues filed: #515 (actual spend for AC3), #508 (uninstall dry run, live apply export), #509 (hosted_demo.py findings), #510 (Foundry discovery failing, sources not connected), #511 (walk 403s, quarantine 503, copilot denied), #512 (runbook gaps), #513 (console re-measure), #514 (north-star with two stewards).
+- Issues that may be closed (operator closes): #40 (live uninstall PASS). #108 and #124 stay open.
+- Operator product check (can an operator run and read every gate without editing files?): mostly. Deploy, uninstall and the hosted scripts run from their documented commands. Two gaps needed agent help: the hosted sign-in capture had no helper, and the seed failed on a script defect. Both are fixed or filed (#512).
+
+### Acceptance criteria not met
+- **AC3** (each evidence header records planned versus actual spend): measured: every header records the cap, and actual cost is "not measured" (Cost Management lags the runs). Target: planned versus actual, with the date. Operator decision 2026-12-09: accepted as not met at close. Follow-up #515.
+- **AC7** (accessibility sign-off blocks hold the human tester's details): measured: not run, no block signed, the agent signed nothing. Target: signed checklists from a human tester. Operator decision 2026-12-07 (no human tester this campaign), confirmed 2026-12-09. Follow-up #124.

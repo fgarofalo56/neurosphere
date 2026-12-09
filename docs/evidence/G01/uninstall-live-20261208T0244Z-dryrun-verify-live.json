@@ -1,0 +1,23 @@
+{
+  "deployment_id": "ns-live-20261207",
+  "dry_run": true,
+  "removable": [
+    "/subscriptions/sub-02b200b4cbb3/resourceGroups/rg-ns-prp66-apply/providers/Microsoft.Storage/storageAccounts/nsstnslive20261207"
+  ],
+  "entries": [
+    {
+      "resource_id": "/subscriptions/sub-02b200b4cbb3/resourceGroups/rg-ns-prp66-apply",
+      "service": "resource_group",
+      "ownership": "created",
+      "action": "untouched",
+      "reason": "live resource group contains resources not created by NeuroSphere: /subscriptions/sub-02b200b4cbb3/resourceGroups/rg-ns-prp66-apply/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-prp66-foreign"
+    },
+    {
+      "resource_id": "/subscriptions/sub-02b200b4cbb3/resourceGroups/rg-ns-prp66-apply/providers/Microsoft.Storage/storageAccounts/nsstnslive20261207",
+      "service": "storage",
+      "ownership": "created",
+      "action": "removable",
+      "order": 0
+    }
+  ]
+}
