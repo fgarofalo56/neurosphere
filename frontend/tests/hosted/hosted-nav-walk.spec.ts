@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { NAV_EXPECTATIONS, type NavExpectation } from "./nav-expectations";
 import {
@@ -49,13 +49,14 @@ let prepared: Promise<Prepared> | undefined;
 
 /*
  * Playwright starts a new worker after a failed test, which resets module state, and afterAll runs
- * at the end of every worker. Each route result is therefore also kept in a run-scoped file in the
- * OS temp directory (keyed by the runner's pid, which every worker of one run shares) and merged
- * back each time nav-walk.json is written, so the last write holds every route. The file stays out
- * of the evidence directory and is never deleted mid-run.
+ * at the end of every worker. Each route result is therefore also kept in a run-scoped file under
+ * the repository's gitignored temp/hosted-demo/ (keyed by the runner's pid, which every worker of
+ * one run shares) and merged back each time nav-walk.json is written, so the last write holds every
+ * route. The file stays out of the evidence directory and is never deleted mid-run.
  */
 const RUN_ID = String(process.ppid);
-const PARTIAL_FILE = join(tmpdir(), `ns-hosted-nav-walk-${RUN_ID}.json`);
+const PARTIAL_DIR = fileURLToPath(new URL("../../../temp/hosted-demo/", import.meta.url));
+const PARTIAL_FILE = join(PARTIAL_DIR, `nav-walk-partial-${RUN_ID}.json`);
 
 function loadPartial(): Record<string, WalkResult> {
   if (!existsSync(PARTIAL_FILE)) return {};
@@ -73,6 +74,7 @@ function loadPartial(): Record<string, WalkResult> {
 function recordResult(route: string, result: WalkResult): void {
   results.set(route, result);
   const all = { ...loadPartial(), [route]: result };
+  mkdirSync(PARTIAL_DIR, { recursive: true });
   writeFileSync(PARTIAL_FILE, JSON.stringify({ run: RUN_ID, results: all }), "utf8");
 }
 
