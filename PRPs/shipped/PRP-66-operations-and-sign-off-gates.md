@@ -1,6 +1,9 @@
 ---
 name: PRP-66-operations-and-sign-off-gates
-status: backlog
+status: shipped
+shipped: 2026-12-09
+pr: 506
+ac_not_met: [AC3, AC7]
 priority: P1
 order: 54
 review: required
@@ -33,15 +36,15 @@ Out of scope: the Azure service gates (G17 observe and manage, G16, G04, G12, G0
 - Each gate script refuses without `NS_LIVE_APPROVED=1` before any import or network call (`scripts/gates/hosted_demo.py`, `infra/dr/ns_dr.py`, `infra/scripts/uninstall.py`; the campaign relies on that guard and never bypasses it). The repo is public, so evidence carries no subscription id, tenant id, key, token or private endpoint name.
 
 ## Acceptance criteria
-- [ ] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file.
-- [ ] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over the evidence paths returns only tokenised or synthetic values before each commit.
+- [x] Every item below ends in exactly one of `PASS`, `FAIL`, `PARTIAL` or `OPEN (not run)` with a one-line reason; its evidence file (or an OPEN note) is committed and its register row is edited to match, citing the file. Evidence: the outcome table in the completion note and the Execution state (13 items, each PASS, PARTIAL or OPEN with a reason); register rows edited in item 12.
+- [x] No evidence file, log or commit contains a subscription id, tenant id, client id, key, token, SAS, connection string or private IP/FQDN; a grep for GUIDs and `Key=`/`Bearer` over the evidence paths returns only tokenised or synthetic values before each commit. Evidence: the GUID grep over every evidence file this branch adds returned no hit (2026-12-09); the hosted and north-star validators found no credential, host or id.
 - [ ] Each billable run is preceded by the operator's written approval in the session naming the item, the target, the spend cap and `NS_LIVE_APPROVED=1`; each evidence header records the cap and the spend row (planned versus actual, with the date).
-- [ ] Throwaway resource groups are torn down by the script or an operator-approved teardown; orphans are listed; nothing owned by another team is modified; security tooling (Defender-created resources) is never deleted by hand.
-- [ ] A gate that did not run stays OPEN and the register row says why (no sized environment, no GPU hardware, no human tester, no Government subscription, dependency PRP not shipped).
-- [ ] The map evidence states mean and p5 fps separately, with renderer and hardware recorded; headless SwiftShader numbers are labelled as such and never recorded as a pass.
+- [x] Throwaway resource groups are torn down by the script or an operator-approved teardown; orphans are listed; nothing owned by another team is modified; security tooling (Defender-created resources) is never deleted by hand. Evidence: `docs/evidence/G01/uninstall-live-20261208T0244Z.md` (group gone, no orphans); the hosted demo group is persistent, not throwaway; no Defender resource was touched.
+- [x] A gate that did not run stays OPEN and the register row says why (no sized environment, no GPU hardware, no human tester, no Government subscription, dependency PRP not shipped). Evidence: register rows G02, G07 and G09 (PRP-66 sentences) and the OPEN list in the completion note.
+- [x] The map evidence states mean and p5 fps separately, with renderer and hardware recorded; headless SwiftShader numbers are labelled as such and never recorded as a pass. Evidence: `docs/evidence/G07/map/README.md` (operator re-measure section: mean and p5 per run, renderer and hardware, labelled RDP-capped and not a pass).
 - [ ] The accessibility sign-off blocks hold tester, date, browser, OS and AT versions dictated by the human; the agent never signs; each FAIL is in `docs/accessibility/remediation-log.md` with an owner.
-- [ ] Hosted north-star run (PRP-109): the sign-off list includes the operator-approved hosted run of `frontend/tests/hosted/north-star.spec.ts` against the `governanceProfile=north-star` deployment; it ends in `PASS` with evidence under `docs/evidence/north-star/` or `OPEN (not run)` with the reason; PRP-136 re-runs it later.
-- [ ] The register rows listed under Ownership are edited only for facts the evidence shows, in the final item, after PRP-64's register edits; no production, SLA, Government or authorization claim is added.
+- [x] Hosted north-star run (PRP-109): the sign-off list includes the operator-approved hosted run of `frontend/tests/hosted/north-star.spec.ts` against the `governanceProfile=north-star` deployment; it ends in `PASS` with evidence under `docs/evidence/north-star/` or `OPEN (not run)` with the reason; PRP-136 re-runs it later. Evidence: `docs/evidence/north-star/2026-12-08-0.1.0-rc.7/playwright.md` (spec OPEN, not run: no second steward identity); readiness and seed recorded in the README there.
+- [x] The register rows listed under Ownership are edited only for facts the evidence shows, in the final item, after PRP-64's register edits; no production, SLA, Government or authorization claim is added. Evidence: commit 617ecf07 (one dated sentence each on G01, G02, G07, G09, G12, G17, after PRP-64 shipped; no production, SLA, Government or authorization claim).
 - PRP exit: the completion note holds a table of every item with outcome, evidence path, spend and register row, and a list of what stays OPEN and what closes each; #40, #108 and #124 may be closed only on PASS (the operator closes issues).
 
 ## Clarifications (decided)
@@ -247,7 +250,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
 | 12 | merged | prp-66-operations-gates | done 2026-12-09: register rows G01, G02, G07, G09, G12, G17 (one dated sentence each), changelog.d/PRP-66-operations-and-sign-off-gates.md, completion note, follow-ups #508-#514; #40 closable on item 4 PASS |
 
 ## Completion note (filled at ship)
-- Date, PR number, merge commit: 2026-12-09, PR #506 (merge commit recorded by the close-out).
+- Date, PR number, merge commit: 2026-12-09, PR #506 (squash merge into main).
 - Deviations (including any gate-script fix):
   - `scripts/gates/deploy_apply_live.py`: scope timestamp `+00:00` -> `Z` so the register accepts it (item 3, with a test).
   - `frontend/tests/hosted/hosted-nav-walk.spec.ts`: route results were lost on every Playwright worker restart (after any failing route), so `nav-walk.json` listed all routes as unfinished; results now persist in a run-scoped temp file (item 10).
@@ -255,7 +258,7 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
   - v0.1.0-rc.7 cut for items 10 and 11b (release PR #507, separate from this branch).
   - Hosted evidence lives in `docs/evidence/hosted/2026-12-08-0.1.0-rc.7/` (the validator requires `<date>-<tag>`, the Ownership glob said `live-*`) and `docs/evidence/north-star/` (named by item 11b, not in the Ownership list).
   - The north-star readiness checks were run from the operator machine with the workflow job's own read-only logic (the pipeline has never run).
-  - The operator's account held `domain_steward` and `security_auditor` for item 11b (the seed needs `catalog.curate`); revoke with `temp/campaign/item11b-self-roles.ps1 -Revoke`.
+  - The operator's account held `domain_steward` and `security_auditor` for item 11b (the seed needs `catalog.curate`); revoked at close-out (operator, 2026-12-09).
 - Descoped items: none.
 - OPEN gates (with reason and what closes each): sized load, failover, restore and invoiced cost (item 2) and real-Azure 1k/10k ingest (item 9): no sized environment, a named sized target closes them (#108); map fps and interaction latency at the console (items 5 and 11): RDP cap, a console rerun closes them (#513); manual accessibility sign-off (item 7): no human tester (#124); every Government item (item 8): no Government subscription; hosted viewer 403, #179 items 3-4, #148 item 6 and the detections check (item 6); the north-star governance chain (item 11b): a second steward identity closes it (#514).
 - Outcome table (item, outcome, evidence path, spend cap versus actual, register row):
@@ -277,6 +280,10 @@ Product code, new gate scripts beyond a fix needed to finish a run, new infrastr
   | 12 close-out | done | register rows, `changelog.d/PRP-66-operations-and-sign-off-gates.md` | 0 / 0 | G01, G02, G07, G09, G12, G17 |
 
 - Env vars for the operator: `NS_LIVE_APPROVED=1` per command; `NS_ENTRA_CLIENT_ID` and `NS_ENTRA_TENANT_ID` for the north-star seed's az token; `NS_SANDBOX_HOSTED_DEPLOYMENT_ID` for `hosted_real_tenant.py verify`; `NS_HOSTED_URL`, `NS_HOSTED_IMAGE_TAG`, `NS_HOSTED_EVIDENCE_DIR` for the walk; `BUDGET_EMAIL` for the hosted deploy wrapper.
-- Follow-up issues filed: #508 (uninstall dry run, live apply export), #509 (hosted_demo.py findings), #510 (Foundry discovery failing, sources not connected), #511 (walk 403s, quarantine 503, copilot denied), #512 (runbook gaps), #513 (console re-measure), #514 (north-star with two stewards).
+- Follow-up issues filed: #515 (actual spend for AC3), #508 (uninstall dry run, live apply export), #509 (hosted_demo.py findings), #510 (Foundry discovery failing, sources not connected), #511 (walk 403s, quarantine 503, copilot denied), #512 (runbook gaps), #513 (console re-measure), #514 (north-star with two stewards).
 - Issues that may be closed (operator closes): #40 (live uninstall PASS). #108 and #124 stay open.
 - Operator product check (can an operator run and read every gate without editing files?): mostly. Deploy, uninstall and the hosted scripts run from their documented commands. Two gaps needed agent help: the hosted sign-in capture had no helper, and the seed failed on a script defect. Both are fixed or filed (#512).
+
+### Acceptance criteria not met
+- **AC3** (each evidence header records planned versus actual spend): measured: every header records the cap, and actual cost is "not measured" (Cost Management lags the runs). Target: planned versus actual, with the date. Operator decision 2026-12-09: accepted as not met at close. Follow-up #515.
+- **AC7** (accessibility sign-off blocks hold the human tester's details): measured: not run, no block signed, the agent signed nothing. Target: signed checklists from a human tester. Operator decision 2026-12-07 (no human tester this campaign), confirmed 2026-12-09. Follow-up #124.
