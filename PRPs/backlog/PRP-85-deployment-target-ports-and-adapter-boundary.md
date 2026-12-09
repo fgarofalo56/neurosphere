@@ -48,7 +48,7 @@ Out of scope: rewiring any composition root or adapter (API seam and adapter pac
 | D-2 | Backend strategy (program decision D-2) | a native service adapter per cloud; one portable backend set | Decided by the owner 2026-11-16: one portable backend set (PostgreSQL, Kafka API, S3 API plus native GCS, generic OIDC, OTLP, OpenAI-compatible/Bedrock/Vertex model adapters) running on each cloud's managed service or in-cluster, not a native service adapter per cloud (no DynamoDB, Firestore or Pub/Sub adapters). Recorded in the PRP-85 multicloud-hosting ADR |
 | 3 | Where the neutral Protocols live | `neurosphere_core.platform.ports`; per-feature packages | `neurosphere_core.platform.ports` (one module per port family); existing neutral Protocols are designated in place, not moved, so no import breaks |
 | 4 | ADR number | 0009; next free at execution | `docs/adr/` holds 0001-0008 and PRP-69 reserves `0009-mcp-private-network-servers.md`. At execution take the lowest number neither present in `docs/adr/` nor reserved by a `docs/adr/NNNN-` path in an unshipped PRP under `PRPs/backlog/` or `PRPs/active/` (expected 0010). The slug `multicloud-hosting` is fixed; PRP-86..98 cite the ADR by slug |
-| 5 | Port registration for non-Azure adapters | static list in core (Tier-2 appends); `importlib.metadata` entry points | ASSUMPTION: entry-point group `neurosphere.backends` (PRP-87 declares one per adapter package, so W36 PRPs never share a registration file); Azure registers explicitly from its composition roots |
+| 5 | Port registration for non-Azure adapters | static list in core (Tier-2 appends); `importlib.metadata` entry points | Confirmed by the owner 2026-12-09: entry-point group `neurosphere.backends` (PRP-87 declares one per adapter package, so W36 PRPs never share a registration file); Azure registers explicitly from its composition roots |
 | 6 | Does this PRP edit `scripts/validate_planning.py` | own it; leave it | Leave it: the banned phrases are only "No Microsoft Fabric / OneLake" and "No real-data ingestion paths" (`scripts/validate_planning.py:75`), which the amendments do not use; no sixth diagram is added (`:88-90` pins five) |
 | 7 | Where the port page lives | `docs/architecture/ports.md` (design); a published existing folder | `docs/dev/platform-ports.md`: `docs/architecture/` does not exist and is not in the `exclude_docs` allowlist of `mkdocs.yml`, while `docs/dev/` is published |
 | 8 | Leak baseline | the 36 files of the design; regenerate at execution | Regenerate at execution: PRP-70..84 ship before W34 and may add or remove leaks; every entry names the PRP that removes it (87, 88, 95, 98) |
@@ -273,11 +273,11 @@ Composition rewiring; adapters; contract changes; Helm `platform` value or the H
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | prp-85-deployment-target-ports | D-1, D-2 decided 2026-11-16 |
+| 1 | in-progress | prp-85-deployment-target-ports | D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR number 0010 |
 | 2 | todo | prp-85-deployment-target-ports | |
 | 3 | todo | prp-85-deployment-target-ports | |
 | 4 | todo | prp-85-deployment-target-ports | |
-| 5 | todo | prp-85-deployment-target-ports | |
+| 5 | in-progress | prp-85-deployment-target-ports | dispatched 2026-12-09 with item 1 |
 | 6 | todo | prp-85-deployment-target-ports | STOP: owner approves CLAUDE.md/AGENTS.md diff (D-13) |
 | 7 | todo | prp-85-deployment-target-ports | |
 
