@@ -1,0 +1,35 @@
+{
+  "checks": [
+    {
+      "component": "deployment-outputs",
+      "detail": "all governance outputs present",
+      "status": "ok"
+    },
+    {
+      "component": "key-wrap",
+      "detail": "key present with wrap/unwrap ops: True; Crypto User for api and workers: True",
+      "status": "ok"
+    },
+    {
+      "component": "capture",
+      "detail": "content container present: True; Blob Data Contributor for api and workers: True; workers setting: True. Capture stays off until an operator stores the interaction_capture setting and a capture_policy_change is approved",
+      "status": "ok"
+    },
+    {
+      "component": "policy-evaluation",
+      "detail": "policy engine on api and workers: True; roles policy_eval/actions: True",
+      "status": "ok"
+    },
+    {
+      "component": "notification",
+      "detail": "worker role notifications: True",
+      "status": "ok"
+    },
+    {
+      "component": "workers-running",
+      "detail": "workers site state: Running",
+      "status": "ok"
+    }
+  ],
+  "result": "PASS"
+}
