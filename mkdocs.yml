@@ -177,6 +177,7 @@ nav:
   - Operations:
       - ops/dr-runbook.md
       - ops/slo.md
+      - ops/rpo-rto.md
   - Security:
       - security/runbooks/README.md
       - security/runbooks/credential-leak-response.md
