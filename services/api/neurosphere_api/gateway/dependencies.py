@@ -11,10 +11,9 @@ No ``from __future__ import annotations``: FastAPI inspects these signatures.
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
 from fastapi import FastAPI, Request
 from neurosphere_core.audit import AuditRepository
 from neurosphere_core.clients import ClientLifetime, arm_client, create_cosmos_client
@@ -78,7 +77,7 @@ def build_gateway_plane(
     audit: AuditRepository,
     lifetime: ClientLifetime,
     gateway: GatewaySettings | None = None,
-    credential: AsyncTokenCredential | None = None,
+    credential: Any | None = None,  # a token credential or provider; passed through opaquely
     clock: Clock | None = None,
 ) -> GatewayPlane:
     """Select the store from ``NS_GATEWAY_*``; ARM clients are bound to the caller's cloud."""

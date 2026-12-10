@@ -60,6 +60,7 @@ from neurosphere_core.copilot.models import (
 )
 from neurosphere_core.copilot.models.endpoints import require_endpoint
 from neurosphere_core.errors import CapabilityUnavailableError, DependencyTransientError
+from neurosphere_core.platform.registry import PortName
 from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -183,6 +184,11 @@ def _credential(ctx: BuildContext) -> Any:
     return credential
 
 
+def _token_provider(ctx: BuildContext) -> Any:
+    """A ``TokenProvider`` over the credential above; the credential stays the closing owner."""
+    return ctx.port(PortName.token_provider, credential=_credential(ctx))
+
+
 def _adapter(ctx: BuildContext, settings: CopilotRuntimeSettings) -> ModelAdapter:
     config = settings.adapter_config()
     cloud = ctx.settings.cloud_profile.cloud.value
@@ -196,7 +202,7 @@ def _adapter(ctx: BuildContext, settings: CopilotRuntimeSettings) -> ModelAdapte
     if not entry.enabled:
         raise ComponentUnavailableError(_reason(entry.reason_code, "capability_unavailable"))
     try:
-        return create_adapter(entry, cloud=cloud, credential=_credential(ctx))
+        return create_adapter(entry, cloud=cloud, credential=_token_provider(ctx))
     except CapabilityUnavailableError as exc:
         raise ComponentUnavailableError(_reason(exc.reason, "capability_unavailable")) from None
 
