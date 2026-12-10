@@ -1,7 +1,7 @@
 """Lifecycle API state (PRP-23 round 2 item 3).
 
 Installs :class:`~neurosphere_api.lifecycle.LifecycleApiState` on ``app.state.lifecycle``: the
-Cosmos job store, hold registry and request queue (``lifecycle_requests`` and ``lifecycle_holds``
+job store, hold registry and request queue (``lifecycle_requests`` and ``lifecycle_holds``
 containers, bound to the deployment's customer), the shared audit repository, the retention
 policy read from ``NS_LIFECYCLE_POLICY_FILE`` and the mode from ``NS_LIFECYCLE_MODE``.
 
@@ -16,13 +16,12 @@ from __future__ import annotations
 import logging
 from typing import Final
 
-from neurosphere_core.lifecycle.cosmos import CosmosHoldRegistry, CosmosRequestQueue
-from neurosphere_core.lifecycle.jobs import CosmosJobStore
 from neurosphere_core.lifecycle.policy import load_policy_file
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from pydantic import ValidationError
 
 from neurosphere_api.lifecycle import STATE_ATTRIBUTE, LifecycleApiState
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     BuildContext,
@@ -48,12 +47,10 @@ def _build(ctx: BuildContext) -> LifecycleApiState:
     customer = ctx.auth_settings().resolved_customer_id(ctx.settings.env)
     if customer is None:
         raise ComponentUnavailableError("customer_unconfigured")
-    client = ctx.cosmos_client()
-    database = ctx.store_settings().database
     return LifecycleApiState(
-        jobs=CosmosJobStore.from_client(client, database=database, customer_id=customer),
-        holds=CosmosHoldRegistry.from_client(client, database=database, customer_id=customer),
-        queue=CosmosRequestQueue.from_client(client, database=database, customer_id=customer),
+        jobs=ctx.port(ApiPortName.job_store, customer_id=customer),
+        holds=ctx.port(ApiPortName.hold_registry, customer_id=customer),
+        queue=ctx.port(ApiPortName.request_queue, customer_id=customer),
         audit=audit,
         mode=settings.mode,
         policy=load_policy_file(settings.policy_file),
