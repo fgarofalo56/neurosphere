@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from typing import Final
 
 from neurosphere_core.actions.recheck import PolicyPermissionRechecker
-from neurosphere_core.admin import AdminConfigRepository, CosmosAdminConfigRepository
+from neurosphere_core.admin import AdminConfigRepository
 from neurosphere_core.notifications import (
     ChannelRegistry,
     NotificationPublisher,
@@ -38,9 +38,10 @@ from neurosphere_core.notifications import (
     OutboxStore,
     SubscriptionResolver,
 )
-from neurosphere_core.notifications.cosmos_store import CosmosOutboxStore
 from neurosphere_core.notifications.hitl import OutboxNotifier
+from neurosphere_core.platform.registry import PortName
 
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     POLICY_REPOSITORY,
     REVOCATION_CHECKER,
@@ -85,11 +86,7 @@ def _admin_config(ctx: BuildContext) -> AdminConfigRepository:
         if not isinstance(override, AdminConfigRepository):
             raise ComponentUnavailableError("admin_config_override_invalid")
         return override
-    return CosmosAdminConfigRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        cloud=ctx.settings.cloud_profile.cloud.value,  # type: ignore[arg-type]
-    )
+    return ctx.port(PortName.admin_config_store, cloud=ctx.settings.cloud_profile.cloud.value)
 
 
 def _store(ctx: BuildContext) -> OutboxStore:
@@ -98,9 +95,7 @@ def _store(ctx: BuildContext) -> OutboxStore:
         if not isinstance(override, OutboxStore):
             raise ComponentUnavailableError("notification_outbox_override_invalid")
         return override
-    return CosmosOutboxStore.from_client(
-        ctx.cosmos_client(), database=ctx.store_settings().database
-    )
+    return ctx.port(ApiPortName.outbox_store)
 
 
 def _plane(ctx: BuildContext) -> NotificationsPlane:
