@@ -274,8 +274,8 @@ Non-Azure implementations; worker composition; the object-store and event-consum
 | 1 | merged | prp-87-api-composition-seam | boto3+to_thread (amended Cl. 6); 055ad7a3; lock additive only (389+/0-); licences PASS; api+workers Alpine builds PASS; review APPROVE; Snyk SCA pending folder trust |
 | 2 | merged | prp-87-api-composition-seam | 2a3acea1; 5 profiles (adds commercial_cosmos_from_settings); 1 rework round (credentials/providers opaque in `reaches`, AZURE_* env cleared), Haiku CONFIRMED; 11 passed on integration. Snapshot records builder + component names: later items must not add either |
 | 3 | merged | prp-87-api-composition-seam | e41d432d; review APPROVE; 327 passed post-merge; compose.py off KNOWN_LEAKS (ceiling 51). Deviation: AzureTokenProvider in platform/azure/tokens.py (write guard refuses *credentials* paths). Gap for close-out: ingest/scan/apply bootstraps (main.create, not owned) still build Azure clients off Azure. Follow-ups: neutral options context for PRP-89 adapters |
-| 4 | in-progress | prp-87-api-composition-seam | dispatched 2026-12-10 (+ strict store options, container-name guard) |
-| 5a | todo | prp-87-api-composition-seam | search, gateway, copilot, blob |
+| 4 | merged | prp-87-api-composition-seam | 005e0109; review APPROVE; 385 passed post-merge; container-binding golden (runtime_backends/goldens) + strict store options (check_options); data.py off KNOWN_LEAKS (ceiling 50); no new ports. NOTE for 5a/5b: from_client/direct_client default allowed=("container",), so widen per port (e.g. gateway records need customer_id, domain_id); both goldens must stay unchanged |
+| 5a | todo | prp-87-api-composition-seam | search, gateway, copilot, blob; NEXT (handoff 2026-12-10 after item 4) |
 | 5b | todo | prp-87-api-composition-seam | remaining builders + scan test; after 5a |
 | 6 | todo | prp-87-api-composition-seam | cuttable unit |
 | 7 | todo | prp-87-api-composition-seam | cuttable unit |
