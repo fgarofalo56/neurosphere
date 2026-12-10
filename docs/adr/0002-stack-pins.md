@@ -50,6 +50,12 @@ unless stated. Versions are major.minor; exact pins live in `uv.lock` and
 | ruff / pyright / pip-audit | 0.16 / 1.1.4xx / 2.10 | MIT / MIT / Apache-2.0 | pypi | |
 | httpx / respx | 0.28 / 0.23 | BSD-3 | pypi | |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | https://pypi.org/project/cryptography/ | direct runtime dependency of `packages/core` (PRP-102 envelope encryption, AES-GCM); was transitive via `pyjwt[crypto]`; version and licence verified 2026-11-25 from installed package metadata |
+| asyncpg | 0.32 | Apache-2.0 | https://pypi.org/project/asyncpg/ | PRP-87 (PostgreSQL adapter, filled by PRP-89); 0.x, pin minor; latest 0.32.0 verified 2026-12-10; musl wheel availability checked by the Alpine image build |
+| aiokafka | 0.15 | Apache-2.0 | https://pypi.org/project/aiokafka/ | PRP-87 (Kafka adapter, filled by PRP-90); 0.x, pin minor; latest 0.15.0 verified 2026-12-10 |
+| google-cloud-storage | 3.18 | Apache-2.0 | https://pypi.org/project/google-cloud-storage/ | PRP-87 (GCS object-store adapter, filled by PRP-91); latest 3.18.0 verified 2026-12-10 |
+| google-auth | 2.63 | Apache-2.0 | https://pypi.org/project/google-auth/ | PRP-87 (GCP workload identity for the cloud auth and model adapters, PRP-93/94/95); latest 2.63.4 verified 2026-12-10 |
+| opentelemetry-exporter-otlp-proto-http | 1.30 to <2 (locked 1.45.2) | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/ | PRP-87 direct dependency of `packages/core` (OTLP/HTTP export for non-Azure targets); PyPI latest 1.46.1 verified 2026-12-10; the lock holds 1.45.2 to match opentelemetry-sdk 1.45 |
+| boto3 | 1.44 to <2 | Apache-2.0 | https://pypi.org/project/boto3/ | reused at PRP-62's range by the objectstore, cloudauth and models adapters (PRP-87), driven via `asyncio.to_thread`, no aiobotocore; latest 1.44.22 verified 2026-12-10 |
 
 ### Frontend
 
@@ -83,6 +89,18 @@ unless stated. Versions are major.minor; exact pins live in `uv.lock` and
 | Trivy | 0.76.0 linux_amd64 binary, sha256 `e24b1c51293c1b15e4ba8d45bbc7891ba053f90278ec2698f3562c993e145fe7` | Apache-2.0 | https://github.com/aquasecurity/trivy/releases | Image and lockfile scans, HIGH/CRITICAL blocking (PRP-12). Outside the 2026 compromised range 0.69.4-0.69.6 (GHSA-69fq-xp46-6x23); binary, not trivy-action |
 | Grype | 0.120.1 linux_amd64 binary, sha256 `0a9ee97ef5ae2ee953b0a80098105052e846cdbe319a57d808b519c33cd1343d` | Apache-2.0 | https://github.com/anchore/grype/releases | Image and source scans, `--fail-on high` (PRP-12); binary, not anchore/scan-action |
 | GitHub Actions | checkout v7, setup-python v7, setup-node v7, pnpm/action-setup v6, codeql-action v4, astral-sh/setup-uv v7 | MIT | github.com | Dependabot keeps majors current |
+| OpenTofu | 1.13.11 | MPL-2.0 | https://github.com/opentofu/opentofu/releases | portable IaC for AWS/GCP/on-prem targets; release 2026-11-30, verified 2026-12-10 |
+| Terraform AWS provider | 6.75.0 | MPL-2.0 | https://github.com/hashicorp/terraform-provider-aws/releases | used via OpenTofu; release 2026-12-03, verified 2026-12-10 |
+| Terraform Google provider | 8.12.0 | MPL-2.0 | https://github.com/hashicorp/terraform-provider-google/releases | used via OpenTofu; release 2026-11-17, verified 2026-12-10 |
+| kind | 0.33.0 | Apache-2.0 | https://github.com/kubernetes-sigs/kind/releases | local Kubernetes for portable-backend tests; release 2026-08-26, verified 2026-12-10 |
+| CloudNativePG | 1.31.0 | Apache-2.0 | https://github.com/cloudnative-pg/cloudnative-pg/releases | PostgreSQL operator for the on-prem target; release 2026-12-10, verified 2026-12-10 |
+| Strimzi | 1.3.1 | Apache-2.0 | https://github.com/strimzi/strimzi-kafka-operator/releases | Kafka operator for the on-prem target; release 2026-11-04, verified 2026-12-10 |
+| apache/kafka image | 4.4.0 | Apache-2.0 | https://hub.docker.com/r/apache/kafka | Kafka broker for portable tests; newest non-rc tag on Docker Hub, verified 2026-12-10 |
+| PostgreSQL | 19.0 (18.7 previous major) | PostgreSQL Licence | https://www.postgresql.org/support/versioning/ | database for portable targets; versions.json verified 2026-12-10 (19 current, EOL 2031-11-19); PRP-89 picks the supported major |
+| MinIO | RELEASE.2025-10-15T17-29-55Z | AGPL-3.0 | https://github.com/minio/minio/releases | S3-compatible server run by the customer; no MinIO code is linked or distributed in NeuroSphere, clients speak S3 over the network; alternative SeaweedFS 4.57 (Apache-2.0, https://github.com/seaweedfs/seaweedfs/releases); latest MinIO release 2025-10-16, verified 2026-12-10 |
+| Keycloak | 26.8.2 | Apache-2.0 | https://github.com/keycloak/keycloak/releases | OIDC provider for on-prem and air-gapped targets; release 2026-11-05, verified 2026-12-10 |
+| OpenBao | 2.7.3 | MPL-2.0 | https://github.com/openbao/openbao/releases | secret store for on-prem and air-gapped targets; release 2026-11-19, verified 2026-12-10 |
+| OpenTelemetry Collector contrib image | 0.166.0 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-collector-releases/releases | telemetry pipeline for non-Azure targets; release 2026-11-24, verified 2026-12-10 |
 
 ## Consequences
 
@@ -113,18 +131,20 @@ only when the package is dev-only (hypothesis, for example).
 
 <!-- BEGIN licences-register (generated by scripts/licenses_report.py) -->
 
-#### Python (uv.lock): 152 packages
+#### Python (uv.lock): 175 packages
 
 | Component | Pin | Licence | Source | Note |
 |---|---|---|---|---|
 | aiohappyeyeballs | 2.7.1 | PSF-2.0 | https://pypi.org/project/aiohappyeyeballs/ | runtime; no EOL published locally; Dependabot tracks releases |
 | aiohttp | 3.14.5 | Apache-2.0 AND MIT | https://pypi.org/project/aiohttp/ | runtime; no EOL published locally; Dependabot tracks releases |
+| aiokafka | 0.15.0 | Apache-2.0 | https://pypi.org/project/aiokafka/ | runtime; 0.x: minor releases may break; no support window recorded |
 | aiosignal | 1.4.0 | Apache-2.0 | https://pypi.org/project/aiosignal/ | runtime; no EOL published locally; Dependabot tracks releases |
 | annotated-doc | 0.0.5 | MIT | https://pypi.org/project/annotated-doc/ | runtime; 0.x: minor releases may break; no support window recorded |
 | annotated-types | 0.8.0 | MIT | https://pypi.org/project/annotated-types/ | runtime; 0.x: minor releases may break; no support window recorded |
 | anyio | 4.15.1 | MIT | https://pypi.org/project/anyio/ | runtime; no EOL published locally; Dependabot tracks releases |
 | argcomplete | 3.7.2 | Apache-2.0 | https://pypi.org/project/argcomplete/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | asgiref | 3.12.1 | BSD-3-Clause | https://pypi.org/project/asgiref/ | runtime; no EOL published locally; Dependabot tracks releases |
+| asyncpg | 0.32.0 | Apache-2.0 | https://pypi.org/project/asyncpg/ | runtime; 0.x: minor releases may break; no support window recorded |
 | attrs | 26.1.0 | MIT | https://pypi.org/project/attrs/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-core | 1.41.0 | MIT | https://pypi.org/project/azure-core/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-core-tracing-opentelemetry | 1.0.0b13 | MIT | https://pypi.org/project/azure-core-tracing-opentelemetry/ | runtime; pre-release version; no support window recorded |
@@ -154,6 +174,13 @@ only when the package is dev-only (hypothesis, for example).
 | filelock | 4.3.3 | MIT | https://pypi.org/project/filelock/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | https://pypi.org/project/frozenlist/ | runtime; no EOL published locally; Dependabot tracks releases |
 | genson | 1.4.0 | MIT | https://pypi.org/project/genson/ | dev-only; no EOL published locally; Dependabot tracks releases |
+| google-api-core | 2.46.0 | Apache-2.0 | https://pypi.org/project/google-api-core/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-auth | 2.63.4 | Apache-2.0 | https://pypi.org/project/google-auth/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-cloud-core | 2.9.0 | Apache-2.0 | https://pypi.org/project/google-cloud-core/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-cloud-storage | 3.18.0 | Apache-2.0 | https://pypi.org/project/google-cloud-storage/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-crc32c | 1.9.1 | Apache-2.0 | https://pypi.org/project/google-crc32c/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-resumable-media | 2.11.0 | Apache-2.0 | https://pypi.org/project/google-resumable-media/ | runtime; no EOL published locally; Dependabot tracks releases |
+| googleapis-common-protos | 1.76.0 | Apache-2.0 | https://pypi.org/project/googleapis-common-protos/ | runtime; no EOL published locally; Dependabot tracks releases |
 | h11 | 0.16.0 | MIT | https://pypi.org/project/h11/ | runtime; 0.x: minor releases may break; no support window recorded |
 | httpcore | 1.0.9 | BSD-3-Clause | https://pypi.org/project/httpcore/ | runtime; no EOL published locally; Dependabot tracks releases |
 | httpcore2 | 2.16.0 | BSD-3-Clause | https://pypi.org/project/httpcore2/ | runtime; no EOL published locally; Dependabot tracks releases |
@@ -183,6 +210,11 @@ only when the package is dev-only (hypothesis, for example).
 | msrest | 0.7.1 | MIT | https://pypi.org/project/msrest/ | runtime; 0.x: minor releases may break; no support window recorded |
 | multidict | 7.1.0 | Apache-2.0 | https://pypi.org/project/multidict/ | runtime; no EOL published locally; Dependabot tracks releases |
 | mypy-extensions | 1.1.0 | MIT | https://pypi.org/project/mypy-extensions/ | dev-only; no EOL published locally; Dependabot tracks releases |
+| neurosphere-adapters-cloudauth | 0.0.0 | first-party | workspace | first-party |
+| neurosphere-adapters-kafka | 0.0.0 | first-party | workspace | first-party |
+| neurosphere-adapters-models | 0.0.0 | first-party | workspace | first-party |
+| neurosphere-adapters-objectstore | 0.0.0 | first-party | workspace | first-party |
+| neurosphere-adapters-postgres | 0.0.0 | first-party | workspace | first-party |
 | neurosphere-agent | 0.0.0 | first-party | workspace | first-party |
 | neurosphere-api | 0.0.0 | first-party | workspace | first-party |
 | neurosphere-connector | 0.0.0 | first-party | workspace | first-party |
@@ -201,6 +233,10 @@ only when the package is dev-only (hypothesis, for example).
 | nodeenv | 1.11.0 | BSD | https://pypi.org/project/nodeenv/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | oauthlib | 4.0.1 | BSD-3-Clause | https://pypi.org/project/oauthlib/ | runtime; no EOL published locally; Dependabot tracks releases |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-api/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-http-transport | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-http-transport/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-common | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-common/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-proto-common | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-common/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-otlp-proto-http | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/ | runtime; no EOL published locally; Dependabot tracks releases |
 | opentelemetry-instrumentation | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation/ | runtime; pre-release version; no support window recorded |
 | opentelemetry-instrumentation-asgi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-asgi/ | runtime; pre-release version; no support window recorded |
 | opentelemetry-instrumentation-dbapi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-dbapi/ | runtime; pre-release version; no support window recorded |
@@ -214,6 +250,7 @@ only when the package is dev-only (hypothesis, for example).
 | opentelemetry-instrumentation-urllib | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib/ | runtime; pre-release version; no support window recorded |
 | opentelemetry-instrumentation-urllib3 | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib3/ | runtime; pre-release version; no support window recorded |
 | opentelemetry-instrumentation-wsgi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-wsgi/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-proto | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-proto/ | runtime; no EOL published locally; Dependabot tracks releases |
 | opentelemetry-resource-detector-azure | 0.3.0 | Apache-2.0 | https://pypi.org/project/opentelemetry-resource-detector-azure/ | runtime; 0.x: minor releases may break; no support window recorded |
 | opentelemetry-sdk | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-sdk/ | runtime; no EOL published locally; Dependabot tracks releases |
 | opentelemetry-semantic-conventions | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-semantic-conventions/ | runtime; pre-release version; no support window recorded |
@@ -228,8 +265,12 @@ only when the package is dev-only (hypothesis, for example).
 | platformdirs | 4.12.4 | MIT | https://pypi.org/project/platformdirs/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | pluggy | 1.6.0 | MIT | https://pypi.org/project/pluggy/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | propcache | 0.5.4 | Apache-2.0 | https://pypi.org/project/propcache/ | runtime; 0.x: minor releases may break; no support window recorded |
+| proto-plus | 1.29.0 | Apache-2.0 | https://pypi.org/project/proto-plus/ | runtime; no EOL published locally; Dependabot tracks releases |
+| protobuf | 7.37.0 | BSD-3-Clause | https://pypi.org/project/protobuf/ | runtime; no EOL published locally; Dependabot tracks releases |
 | psutil | 7.2.2 | BSD-3-Clause | https://pypi.org/project/psutil/ | runtime; no EOL published locally; Dependabot tracks releases |
 | py-serializable | 2.1.0 | Apache-2.0 | https://pypi.org/project/py-serializable/ | dev-only; no EOL published locally; Dependabot tracks releases |
+| pyasn1 | 0.6.5 | BSD-2-Clause | https://pypi.org/project/pyasn1/ | runtime; 0.x: minor releases may break; no support window recorded |
+| pyasn1-modules | 0.4.2 | BSD | https://pypi.org/project/pyasn1-modules/ | runtime; 0.x: minor releases may break; no support window recorded |
 | pycparser | 3.11 | BSD-3-Clause | https://pypi.org/project/pycparser/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pydantic | 2.14.4 | MIT | https://pypi.org/project/pydantic/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pydantic-core | 2.50.5 | MIT | https://pypi.org/project/pydantic-core/ | runtime; no EOL published locally; Dependabot tracks releases |
