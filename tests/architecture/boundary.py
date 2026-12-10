@@ -169,30 +169,22 @@ def scan_platform_package(repo_root: Path = REPO_ROOT) -> dict[str, list[str]]:
 # After PRP-85 merges this dict and LEAK_CEILING are deletion-only Tier-2.
 KNOWN_LEAKS: dict[str, str] = {
     "packages/core/neurosphere_core/analytics/databricks/executor.py": "PRP-95",
-    "packages/core/neurosphere_core/auth/scope/policy_admin.py": "PRP-87",
-    "packages/core/neurosphere_core/catalog/lifecycle_delete.py": "PRP-87",
-    "packages/core/neurosphere_core/clients/errors.py": "PRP-87",
     "packages/core/neurosphere_core/clients/factories.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/approved_endpoint.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/foundry_agent.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/gating.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/rest.py": "PRP-87",
     "packages/core/neurosphere_core/evaluation/endpoint_judge.py": "PRP-87",
-    "packages/core/neurosphere_core/gateway/records.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/blob_content.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/policy_store.py": "PRP-87",
-    "packages/core/neurosphere_core/ledger/lifecycle_delete.py": "PRP-87",
     "packages/core/neurosphere_core/lifecycle/archive_backend.py": "PRP-87",
-    "packages/core/neurosphere_core/lifecycle/jobs.py": "PRP-87",
     "packages/core/neurosphere_core/observability/telemetry.py": "PRP-95",
     "packages/core/neurosphere_core/sources_status/repository.py": "PRP-87",
     "packages/core/neurosphere_core/stores/containers.py": "PRP-98",
     "services/api/neurosphere_api/deploy/scan/bootstrap.py": "PRP-87",
     "services/api/neurosphere_api/deploy/scan/graph.py": "PRP-87",
     "services/api/neurosphere_api/gateway/dependencies.py": "PRP-87",
-    "services/api/neurosphere_api/ingest/publisher.py": "PRP-87",
     "services/api/neurosphere_api/interactions/export_storage.py": "PRP-87",
-    "services/api/neurosphere_api/sandbox/repository.py": "PRP-87",
     "services/docs-assistant/docs_assistant/model.py": "D-11 (no owning PRP yet)",
     "services/workers/neurosphere_workers/actions/apim.py": "PRP-88",
     "services/workers/neurosphere_workers/actions/deploy_http.py": "PRP-88",
@@ -215,4 +207,4 @@ KNOWN_LEAKS: dict[str, str] = {
 }
 # A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
 # A PRP that deletes entries lowers this number by the same amount.
-LEAK_CEILING: int = 44
+LEAK_CEILING: int = 36

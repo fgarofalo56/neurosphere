@@ -265,7 +265,7 @@ def _apim_record_store(ctx: BackendContext) -> object:
 def _sandbox_store(ctx: BackendContext) -> object:
     """``CosmosSandboxStore(client)`` (the builder wraps it in ``SandboxRepository``)."""
     _options(ctx, (), "sandbox_store")
-    return _load("neurosphere_api.sandbox.repository", "CosmosSandboxStore")(
+    return _load("neurosphere_api.sandbox.repository_cosmos", "CosmosSandboxStore")(
         _azure(ctx).cosmos_client()
     )
 
@@ -313,7 +313,7 @@ AZURE_API_FACTORIES: Final[Mapping[ApiPortName, BackendFactory]] = {
     ),
     ApiPortName.capture_policy_store: _capture_policy_store,
     ApiPortName.job_store: _from_client(
-        "neurosphere_core.lifecycle.jobs", "CosmosJobStore", allowed=_JOB_OPTIONS
+        "neurosphere_core.lifecycle.jobs_cosmos", "CosmosJobStore", allowed=_JOB_OPTIONS
     ),
     ApiPortName.hold_registry: _from_client(
         "neurosphere_core.lifecycle.cosmos", "CosmosHoldRegistry", allowed=_JOB_OPTIONS
