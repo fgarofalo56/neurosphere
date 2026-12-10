@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from composition_snapshot import recorder
-from composition_snapshot.profiles import PROFILES
+from composition_snapshot import recorder  # pyright: ignore[reportMissingImports]
+from composition_snapshot.profiles import PROFILES  # pyright: ignore[reportMissingImports]
 from neurosphere_api.runtime.builders import BuildContext, BuilderSpec, default_builders
 from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImports]
     FakeContainer,
