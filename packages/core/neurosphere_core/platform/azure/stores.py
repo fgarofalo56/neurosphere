@@ -174,7 +174,7 @@ AZURE_FACTORIES: Final[Mapping[PortName, BackendFactory]] = {
     ),
     PortName.policy_store: direct_client("neurosphere_core.auth.scope", "CosmosPolicyRepository"),
     PortName.policy_admin_store: from_client(
-        "neurosphere_core.auth.scope.policy_admin", "CosmosPolicyAdminRepository"
+        "neurosphere_core.auth.scope.policy_admin_cosmos", "CosmosPolicyAdminRepository"
     ),
     PortName.revocation_store: from_client(
         "neurosphere_core.auth.revocation",
