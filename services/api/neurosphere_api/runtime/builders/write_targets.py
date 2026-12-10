@@ -77,7 +77,6 @@ from neurosphere_connector.write import WriteTargetRegistry
 from neurosphere_core.catalog import CatalogRepository
 from neurosphere_core.errors import CapabilityUnavailableError, ForbiddenError
 from neurosphere_core.gateway import (
-    CosmosGatewayStore,
     GatewayRegistration,
     GatewayStore,
     InMemoryGatewayRecordStore,
@@ -85,10 +84,9 @@ from neurosphere_core.gateway import (
 from neurosphere_core.interactions import (
     DEFAULT_CAPTURE_POLICY_CONTAINER,
     CapturePolicyStore,
-    CosmosCapturePolicyStore,
 )
 from neurosphere_core.scope import IdentityScope
-from neurosphere_workers.actions.apim import ApplyRecord, ApplyRecords, apim_record_store
+from neurosphere_workers.actions.apim import ApplyRecord, ApplyRecords
 from neurosphere_workers.actions.platform_control import (
     WORKER_SCOPE_UNAVAILABLE,
     PlatformControlStores,
@@ -115,12 +113,14 @@ from neurosphere_workers.runtime.settings import (
 from pydantic import ValidationError
 
 from neurosphere_api.actions.dependencies import GATEWAY_PLANE_STATE
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     CATALOG_REPOSITORY,
     SCOPE_DERIVER,
     BuildContext,
     ComponentUnavailableError,
 )
+from neurosphere_api.runtime.builders.gateway import STORE_DURABLE_STATE
 
 __all__ = [
     "SUPPORTED_WRITE_CONNECTORS",
@@ -165,16 +165,12 @@ def _records_for(ctx: BuildContext, store: GatewayStore | None) -> Any:
     """Apply records bound to the same place as ``store`` (as the executor worker writes them)."""
 
     def records_for(registration: GatewayRegistration) -> ApplyRecords:
-        if isinstance(store, CosmosGatewayStore):
-            plane: Any = getattr(ctx.app.state, GATEWAY_PLANE_STATE, None)
+        plane: Any = getattr(ctx.app.state, GATEWAY_PLANE_STATE, None)
+        durable = getattr(ctx.app.state, STORE_DURABLE_STATE, False) is True
+        if durable and store is not None and store is getattr(plane, "store", None):
             container = getattr(getattr(plane, "settings", None), "cosmos_container", None)
             extra: dict[str, Any] = {} if not container else {"container": str(container)}
-            return apim_record_store(
-                ctx.cosmos_client(),
-                database=ctx.store_settings().database,
-                registration=registration,
-                **extra,
-            )
+            return ctx.port(ApiPortName.apim_record_store, registration=registration, **extra)
         return InMemoryGatewayRecordStore(ApplyRecord)
 
     return records_for
@@ -247,13 +243,11 @@ def _capture_policy_store(ctx: BuildContext) -> CapturePolicyStore | None:
     if override is not None:
         return override if isinstance(override, CapturePolicyStore) else None
     try:
-        client = ctx.cosmos_client()
-        database = ctx.store_settings().database
+        return ctx.port(
+            ApiPortName.capture_policy_store, container=DEFAULT_CAPTURE_POLICY_CONTAINER
+        )
     except ComponentUnavailableError:
         return None
-    return CosmosCapturePolicyStore.from_client(
-        client, database=database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
-    )
 
 
 def _platform_control_stores(ctx: BuildContext) -> PlatformControlStores | None:

@@ -52,9 +52,11 @@ from neurosphere_api.runtime.builders import (
     ComponentUnavailableError,
 )
 
-__all__ = ["BUILDER", "COMPONENTS", "build"]
+__all__ = ["BUILDER", "COMPONENTS", "STORE_DURABLE_STATE", "build"]
 
 COMPONENTS: Final = ("gateway_plane",)
+#: ``app.state`` flag: the plane's store is the durable (port-built) one, not an override or a twin.
+STORE_DURABLE_STATE: Final = "gateway_store_durable"
 
 _log = logging.getLogger("neurosphere_api.runtime")
 
@@ -123,6 +125,7 @@ def _install(ctx: BuildContext) -> None:
     plane = GatewayPlane(store=store, audit=audit, arm_factory=_arm_factory(ctx), settings=gateway)
     configure_gateway_plane(ctx.app, plane)
     setattr(ctx.app.state, APPLY_RECORDS_STATE, records)
+    setattr(ctx.app.state, STORE_DURABLE_STATE, durable)
 
 
 def build(ctx: BuildContext) -> None:
