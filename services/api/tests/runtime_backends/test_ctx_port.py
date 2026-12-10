@@ -5,7 +5,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-import neurosphere_core.platform.registry as registry_module
 import pytest
 from fastapi import FastAPI
 from neurosphere_api.runtime import CompositionOverrides
@@ -20,6 +19,7 @@ from neurosphere_api.runtime.status import ComponentRegistry
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import CloudName, Settings
 from neurosphere_core.platform import DeploymentTarget
+from neurosphere_core.platform import registry as registry_module
 from neurosphere_core.platform.registry import PortName
 
 

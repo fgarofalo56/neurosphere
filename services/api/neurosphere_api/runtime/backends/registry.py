@@ -13,16 +13,11 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, cast
 
-from neurosphere_core.platform.registry import (
-    BackendContext,
-    BackendFactory,
-    BackendRegistry,
-    Backends,
-    PortName,
-)
+from neurosphere_core.platform.registry import BackendContext, Backends, PortName
 from neurosphere_core.platform.target import DeploymentTarget
 
 from neurosphere_api.runtime.backends.ports import ApiPortName
+from neurosphere_api.runtime.backends.table import ApiBackendRegistry
 
 if TYPE_CHECKING:
     from neurosphere_api.runtime.backends.azure import AzureRuntime
@@ -41,13 +36,6 @@ class ApiBackendContext(BackendContext):
     """``BackendContext`` plus per-call ``options`` for a non-Azure target (no Cosmos accessors)."""
 
     options: Mapping[str, Any] = field(default_factory=_no_options)
-
-
-class ApiBackendRegistry(BackendRegistry):
-    def register(  # type: ignore[override]  # widened: ApiPortName shares the registry key space
-        self, target: DeploymentTarget, port: AnyPort, factory: BackendFactory
-    ) -> None:
-        super().register(target, cast(PortName, port), factory)
 
 
 class ApiBackends:

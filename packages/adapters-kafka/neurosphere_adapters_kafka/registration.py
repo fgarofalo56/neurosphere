@@ -12,4 +12,3 @@ __all__ = ["register"]
 
 def register(registry: BackendRegistry) -> None:
     """Register the kafka backends. Stub: registers nothing until PRP-90 fills it."""
-    del registry

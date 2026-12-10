@@ -12,4 +12,3 @@ __all__ = ["register"]
 
 def register(registry: BackendRegistry) -> None:
     """Register the postgres backends. Stub: registers nothing until PRP-89 fills it."""
-    del registry

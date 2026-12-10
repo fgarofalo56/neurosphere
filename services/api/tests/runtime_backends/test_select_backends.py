@@ -5,7 +5,6 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-import neurosphere_core.platform.registry as registry_module
 import pytest
 from neurosphere_api.runtime.backends import (
     ApiBackendRegistry,
@@ -15,6 +14,7 @@ from neurosphere_api.runtime.backends import (
 from neurosphere_api.runtime.backends.azure import AZURE_API_FACTORIES
 from neurosphere_core.cloud import CloudName, Settings
 from neurosphere_core.platform import DeploymentTarget
+from neurosphere_core.platform import registry as registry_module
 from neurosphere_core.platform.azure.stores import AZURE_FACTORIES
 from neurosphere_core.platform.registry import PortName
 
