@@ -170,11 +170,7 @@ def scan_platform_package(repo_root: Path = REPO_ROOT) -> dict[str, list[str]]:
 KNOWN_LEAKS: dict[str, str] = {
     "packages/core/neurosphere_core/analytics/databricks/executor.py": "PRP-95",
     "packages/core/neurosphere_core/clients/factories.py": "PRP-87",
-    "packages/core/neurosphere_core/copilot/models/approved_endpoint.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/foundry_agent.py": "PRP-87",
-    "packages/core/neurosphere_core/copilot/models/gating.py": "PRP-87",
-    "packages/core/neurosphere_core/copilot/models/rest.py": "PRP-87",
-    "packages/core/neurosphere_core/evaluation/endpoint_judge.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/blob_content.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/policy_store.py": "PRP-87",
     "packages/core/neurosphere_core/lifecycle/archive_backend.py": "PRP-87",
@@ -183,7 +179,6 @@ KNOWN_LEAKS: dict[str, str] = {
     "packages/core/neurosphere_core/stores/containers.py": "PRP-98",
     "services/api/neurosphere_api/deploy/scan/bootstrap.py": "PRP-87",
     "services/api/neurosphere_api/deploy/scan/graph.py": "PRP-87",
-    "services/api/neurosphere_api/gateway/dependencies.py": "PRP-87",
     "services/api/neurosphere_api/interactions/export_storage.py": "PRP-87",
     "services/docs-assistant/docs_assistant/model.py": "D-11 (no owning PRP yet)",
     "services/workers/neurosphere_workers/actions/apim.py": "PRP-88",
@@ -207,4 +202,4 @@ KNOWN_LEAKS: dict[str, str] = {
 }
 # A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
 # A PRP that deletes entries lowers this number by the same amount.
-LEAK_CEILING: int = 36
+LEAK_CEILING: int = 31

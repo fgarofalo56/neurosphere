@@ -37,7 +37,7 @@ from neurosphere_core.cloud import Settings
 
 from neurosphere_api.authz.routes import verify_route_permissions
 from neurosphere_api.deprecation import install_alias_headers
-from neurosphere_api.health.probes import DependencyProbe, classify, probes_from_env
+from neurosphere_api.health.probes import DependencyProbe, classify, probes_for_platform
 from neurosphere_api.runtime.backends import select_backends
 from neurosphere_api.runtime.backends.azure import ContainerMissingError
 from neurosphere_api.runtime.builders import (
@@ -219,7 +219,9 @@ def compose_app(
     # mounted and ``configure_authz`` has installed the allowlist: an undeclared route fails boot.
     verify_route_permissions(app)
     setattr(app.state, STATE_ATTRIBUTE, registry)
-    probes = probes_from_env(env) if env_probes is None else tuple(env_probes)
+    probes = (
+        probes_for_platform(settings.platform, env) if env_probes is None else tuple(env_probes)
+    )
     install_readiness(app, registry, probes)
     _wrap_lifespan(app, state)
     for status in registry.blocking():
