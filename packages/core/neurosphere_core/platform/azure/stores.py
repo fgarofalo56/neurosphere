@@ -14,7 +14,7 @@ same container. The Azure classes import lazily: registering the factories loads
 from __future__ import annotations
 
 import importlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Any, Final
 
 from neurosphere_core.platform.registry import BackendContext, BackendFactory, PortName
@@ -22,7 +22,7 @@ from neurosphere_core.platform.registry import BackendContext, BackendFactory, P
 if TYPE_CHECKING:
     from neurosphere_core.platform.azure.registration import AzureBackendContext
 
-__all__ = ["AZURE_FACTORIES", "DEFAULT_CONTAINERS"]
+__all__ = ["AZURE_FACTORIES", "DEFAULT_CONTAINERS", "check_options"]
 
 #: Container names the API builders spell as literals or module constants today.
 DEFAULT_CONTAINERS: Final[Mapping[str, str]] = {
@@ -46,11 +46,27 @@ def _load(module: str, name: str) -> Any:
     return getattr(importlib.import_module(module), name)
 
 
+def check_options(options: Mapping[str, Any], allowed: Collection[str], what: str) -> None:
+    """Refuse an option key outside ``allowed``: a misspelt key must never select a default.
+
+    A ``from_client`` store would reject an unknown keyword anyway, but a dict-reading factory
+    (``options.get("container")``) would silently ignore it and bind the default container.
+    """
+    for key in sorted(options):
+        if key not in allowed:
+            raise TypeError(f"unknown option {key!r} for {what}; allowed: {sorted(allowed)}")
+
+
 def from_client(
-    module: str, name: str, defaults: Mapping[str, Any] | None = None
+    module: str,
+    name: str,
+    defaults: Mapping[str, Any] | None = None,
+    *,
+    allowed: Collection[str] = ("container",),
 ) -> BackendFactory:
     def factory(ctx: BackendContext) -> object:
         azure = azure_context(ctx)
+        check_options(azure.options, allowed, name)
         cls = _load(module, name)
         client = azure.cosmos_client()
         database = azure.database_name()
@@ -59,9 +75,12 @@ def from_client(
     return factory
 
 
-def direct_client(module: str, name: str) -> BackendFactory:
+def direct_client(
+    module: str, name: str, *, allowed: Collection[str] = ("container",)
+) -> BackendFactory:
     def factory(ctx: BackendContext) -> object:
         azure = azure_context(ctx)
+        check_options(azure.options, allowed, name)
         cls = _load(module, name)
         client = azure.cosmos_client()
         database = azure.database_name()
@@ -75,6 +94,7 @@ def container_store(
 ) -> BackendFactory:
     def factory(ctx: BackendContext) -> object:
         azure = azure_context(ctx)
+        check_options(azure.options, ("container",), name)
         cls = _load(module, name)
         container = azure.options.get("container")
         if container is None:
@@ -93,6 +113,7 @@ def _review_queue_container() -> str:
 def price_snapshot_store(ctx: BackendContext) -> object:
     """``options["client"]`` is the SYNC Cosmos client the price store runs on (a thread)."""
     azure = azure_context(ctx)
+    check_options(azure.options, ("client",), "price_snapshot_store")
     cls = _load("neurosphere_core.pricing.cosmos_store", "CosmosPriceSnapshotStore")
     return cls.from_client(azure.options["client"], database=azure.database_name())
 
@@ -100,6 +121,7 @@ def price_snapshot_store(ctx: BackendContext) -> object:
 def siem_sink(ctx: BackendContext) -> object:
     """``options["producer"]`` is the Event Hubs producer (fake in tests, built by the caller)."""
     azure = azure_context(ctx)
+    check_options(azure.options, ("producer",), "siem_sink")
     return _load("neurosphere_core.audit.siem_eventhubs", "EventHubsSiemSink")(
         azure.options["producer"]
     )
@@ -108,12 +130,14 @@ def siem_sink(ctx: BackendContext) -> object:
 def search(ctx: BackendContext) -> object:
     """``AzureAuthorizedSearch(backend, cloud=cloud)``; ``options``: ``backend``, ``cloud``."""
     azure = azure_context(ctx)
+    check_options(azure.options, ("backend", "cloud"), "search")
     cls = _load("neurosphere_core.search.azure", "AzureAuthorizedSearch")
     return cls(azure.options["backend"], cloud=azure.options["cloud"])
 
 
 def index_sink(ctx: BackendContext) -> object:
     azure = azure_context(ctx)
+    check_options(azure.options, ("backend",), "index_sink")
     return _load("neurosphere_core.search.indexer", "AzureIndexSink")(azure.options["backend"])
 
 
@@ -121,7 +145,9 @@ def token_provider(ctx: BackendContext) -> object:
     """``AzureTokenProvider`` over ``options["credential"]`` (the caller creates and owns it)."""
     from neurosphere_core.platform.azure.tokens import AzureTokenProvider
 
-    return AzureTokenProvider(azure_context(ctx).options["credential"])
+    azure = azure_context(ctx)
+    check_options(azure.options, ("credential",), "token_provider")
+    return AzureTokenProvider(azure.options["credential"])
 
 
 _ADMIN = ("neurosphere_core.admin", "CosmosAdminConfigRepository")
@@ -143,7 +169,9 @@ AZURE_FACTORIES: Final[Mapping[PortName, BackendFactory]] = {
         "neurosphere_core.ledger.cosmos", "CosmosLedgerStore", None
     ),
     PortName.evaluation_store: from_client(
-        "neurosphere_core.evaluation.cosmos_store", "CosmosEvaluationStore"
+        "neurosphere_core.evaluation.cosmos_store",
+        "CosmosEvaluationStore",
+        allowed=("results_container", "runs_container"),
     ),
     PortName.recommendation_store: from_client(
         "neurosphere_core.recommendations.cosmos_store", "CosmosRecommendationStore"
@@ -153,7 +181,9 @@ AZURE_FACTORIES: Final[Mapping[PortName, BackendFactory]] = {
         "neurosphere_core.auth.scope.policy_admin", "CosmosPolicyAdminRepository"
     ),
     PortName.revocation_store: from_client(
-        "neurosphere_core.auth.revocation", "CosmosRevocationStore"
+        "neurosphere_core.auth.revocation",
+        "CosmosRevocationStore",
+        allowed=("container", "retention_seconds"),
     ),
     PortName.audit_store: from_client(
         "neurosphere_core.audit.cosmos_store",
@@ -162,6 +192,7 @@ AZURE_FACTORIES: Final[Mapping[PortName, BackendFactory]] = {
             "container": DEFAULT_CONTAINERS["audit"],
             "tail_container": DEFAULT_CONTAINERS["audit_tail"],
         },
+        allowed=("container", "tail_container"),
     ),
     PortName.intent_store: from_client(
         "neurosphere_core.actions.cosmos_store", "CosmosIntentStore"
@@ -174,7 +205,7 @@ AZURE_FACTORIES: Final[Mapping[PortName, BackendFactory]] = {
         "neurosphere_core.hitl_cosmos.store", "CosmosDecisionStore"
     ),
     PortName.price_snapshot_store: price_snapshot_store,
-    PortName.admin_config_store: from_client(*_ADMIN),
+    PortName.admin_config_store: from_client(*_ADMIN, allowed=("container", "cloud", "clock")),
     PortName.mcp_server_store: from_client(
         "neurosphere_core.mcp.cosmos_store", "CosmosMcpServerStore"
     ),

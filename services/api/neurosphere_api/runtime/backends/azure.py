@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import importlib
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from typing import Any, Final
 
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.platform.azure.registration import AzureBackendContext
+from neurosphere_core.platform.azure.stores import check_options
 from neurosphere_core.platform.registry import BackendContext, BackendFactory
 from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.stores import CONTAINERS, ensure_local_containers
@@ -33,6 +34,12 @@ __all__ = ["AzureRuntime", "ContainerMissingError", "register"]
 #: Local emulator endpoint when ``NS_COSMOS_ENDPOINT`` is unset (the price store's sync client).
 _LOCAL_COSMOS_DEFAULT: Final = "https://127.0.0.1:8081"
 _SEARCH_GOV_AUDIENCE: Final = "https://search.azure.us"
+#: ``DefaultAzureCredential`` keywords the API builders pass.
+_CREDENTIAL_OPTIONS: Final = (
+    "authority",
+    "exclude_environment_credential",
+    "managed_identity_client_id",
+)
 
 
 class ContainerMissingError(Exception):
@@ -110,11 +117,23 @@ def _load(module: str, name: str) -> Any:
     return getattr(importlib.import_module(module), name)
 
 
+def _options(ctx: BackendContext, allowed: Collection[str], what: str) -> Mapping[str, Any]:
+    """The call's options, refused when a key is outside ``allowed`` (never silently ignored)."""
+    options = _azure(ctx).options
+    check_options(options, allowed, what)
+    return options
+
+
 def _from_client(
-    module: str, name: str, defaults: Mapping[str, Any] | None = None
+    module: str,
+    name: str,
+    defaults: Mapping[str, Any] | None = None,
+    *,
+    allowed: Collection[str] = ("container",),
 ) -> BackendFactory:
     def factory(ctx: BackendContext) -> object:
         azure = _azure(ctx)
+        check_options(azure.options, allowed, name)
         cls = _load(module, name)
         client = azure.cosmos_client()
         database = azure.database_name()
@@ -124,16 +143,19 @@ def _from_client(
 
 
 def _cosmos_client(ctx: BackendContext) -> object:
+    _options(ctx, (), "cosmos_client")
     return _azure(ctx).cosmos_client()
 
 
 def _cosmos_database(ctx: BackendContext) -> object:
+    _options(ctx, (), "cosmos_database")
     return _azure(ctx).database()
 
 
 def _sync_cosmos_client(ctx: BackendContext) -> object:
     """A sync Cosmos client (the price store runs it on a thread); ``options["account"]``."""
     azure = _azure(ctx)
+    check_options(azure.options, ("account",), "sync_cosmos_client")
     cosmos = importlib.import_module("azure.cosmos")
     factories = importlib.import_module("neurosphere_core.clients.factories")
     if ctx.settings.env == "local":
@@ -155,13 +177,18 @@ def _sync_cosmos_client(ctx: BackendContext) -> object:
 
 def _credential(ctx: BackendContext) -> object:
     """``DefaultAzureCredential(**options)`` (aio); the caller registers it for close."""
-    return _load("azure.identity.aio", "DefaultAzureCredential")(**_azure(ctx).options)
+    options = _options(ctx, _CREDENTIAL_OPTIONS, "credential")
+    return _load("azure.identity.aio", "DefaultAzureCredential")(**options)
 
 
 def _blob_container_client(ctx: BackendContext) -> object:
     """``options``: ``container`` plus ``connection_string`` (local) or ``account_url`` and
     ``credential``. A malformed connection string raises ``ValueError`` for the caller."""
-    options = _azure(ctx).options
+    options = _options(
+        ctx,
+        ("container", "connection_string", "account_url", "credential"),
+        "blob_container_client",
+    )
     container_client = _load("azure.storage.blob.aio", "ContainerClient")
     if "connection_string" in options:
         return container_client.from_connection_string(
@@ -174,7 +201,7 @@ def _blob_container_client(ctx: BackendContext) -> object:
 
 def _search_client(ctx: BackendContext) -> object:
     """``options``: ``service``, ``index_name``, ``credential``."""
-    options = _azure(ctx).options
+    options = _options(ctx, ("service", "index_name", "credential"), "search_client")
     create = _load("neurosphere_core.search.azure.client", "create_search_client")
     return create(
         ctx.settings.cloud_profile,
@@ -186,7 +213,7 @@ def _search_client(ctx: BackendContext) -> object:
 
 def _search_index_client(ctx: BackendContext) -> object:
     """``options``: ``service``, ``credential``. Government uses the Azure Government audience."""
-    options = _azure(ctx).options
+    options = _options(ctx, ("service", "credential"), "search_index_client")
     profile = ctx.settings.cloud_profile
     audience = _SEARCH_GOV_AUDIENCE if profile.cloud.value == "government" else None
     kwargs: dict[str, Any] = {"audience": audience} if audience else {}
@@ -198,7 +225,7 @@ def _search_index_client(ctx: BackendContext) -> object:
 
 def _eventhub_producer(ctx: BackendContext) -> object:
     """``options``: ``eventhub_name``, ``namespace``, ``credential`` (the lifetime is the ctx's)."""
-    options = _azure(ctx).options
+    options = _options(ctx, ("eventhub_name", "namespace", "credential"), "eventhub_producer")
     create = _load("neurosphere_core.clients", "create_eventhub_producer")
     return create(
         ctx.settings,
@@ -218,6 +245,7 @@ def _audit_search_store(ctx: BackendContext) -> object:
 def _apply_record_lookup(ctx: BackendContext) -> object:
     """``CosmosApplyRecordLookup(client, database=, container=)``; ``options["container"]``."""
     azure = _azure(ctx)
+    check_options(azure.options, ("container",), "apply_record_lookup")
     cls = _load("neurosphere_workers.publication", "CosmosApplyRecordLookup")
     client = azure.cosmos_client()
     database = azure.database_name()
@@ -227,6 +255,7 @@ def _apply_record_lookup(ctx: BackendContext) -> object:
 def _apim_record_store(ctx: BackendContext) -> object:
     """``apim_record_store(client, database=, registration=[, container=])``."""
     azure = _azure(ctx)
+    check_options(azure.options, ("registration", "container"), "apim_record_store")
     build = _load("neurosphere_workers.actions.apim", "apim_record_store")
     client = azure.cosmos_client()
     database = azure.database_name()
@@ -235,6 +264,7 @@ def _apim_record_store(ctx: BackendContext) -> object:
 
 def _sandbox_store(ctx: BackendContext) -> object:
     """``CosmosSandboxStore(client)`` (the builder wraps it in ``SandboxRepository``)."""
+    _options(ctx, (), "sandbox_store")
     return _load("neurosphere_api.sandbox.repository", "CosmosSandboxStore")(
         _azure(ctx).cosmos_client()
     )
@@ -242,9 +272,8 @@ def _sandbox_store(ctx: BackendContext) -> object:
 
 def _binding_store(ctx: BackendContext) -> object:
     """``CosmosBindingStore(options["admin"])`` over an admin-config repository."""
-    return _load("neurosphere_core.governance.policy", "CosmosBindingStore")(
-        _azure(ctx).options["admin"]
-    )
+    options = _options(ctx, ("admin",), "binding_store")
+    return _load("neurosphere_core.governance.policy", "CosmosBindingStore")(options["admin"])
 
 
 def _capture_policy_store(ctx: BackendContext) -> object:
@@ -255,6 +284,7 @@ def _capture_policy_store(ctx: BackendContext) -> object:
 
 
 _GOVERNANCE = "neurosphere_core.governance.policy"
+_JOB_OPTIONS = ("container", "customer_id")
 
 AZURE_API_FACTORIES: Final[Mapping[ApiPortName, BackendFactory]] = {
     ApiPortName.cosmos_client: _cosmos_client,
@@ -282,15 +312,19 @@ AZURE_API_FACTORIES: Final[Mapping[ApiPortName, BackendFactory]] = {
         "neurosphere_core.interactions", "CosmosInteractionIndex"
     ),
     ApiPortName.capture_policy_store: _capture_policy_store,
-    ApiPortName.job_store: _from_client("neurosphere_core.lifecycle.jobs", "CosmosJobStore"),
+    ApiPortName.job_store: _from_client(
+        "neurosphere_core.lifecycle.jobs", "CosmosJobStore", allowed=_JOB_OPTIONS
+    ),
     ApiPortName.hold_registry: _from_client(
-        "neurosphere_core.lifecycle.cosmos", "CosmosHoldRegistry"
+        "neurosphere_core.lifecycle.cosmos", "CosmosHoldRegistry", allowed=_JOB_OPTIONS
     ),
     ApiPortName.request_queue: _from_client(
-        "neurosphere_core.lifecycle.cosmos", "CosmosRequestQueue"
+        "neurosphere_core.lifecycle.cosmos", "CosmosRequestQueue", allowed=_JOB_OPTIONS
     ),
     ApiPortName.outbox_store: _from_client(
-        "neurosphere_core.notifications.cosmos_store", "CosmosOutboxStore"
+        "neurosphere_core.notifications.cosmos_store",
+        "CosmosOutboxStore",
+        allowed=("container", "row_ttl_seconds"),
     ),
     ApiPortName.source_status_store: _from_client(
         "neurosphere_core.sources_status", "CosmosSourceStatusRepository"
@@ -299,7 +333,9 @@ AZURE_API_FACTORIES: Final[Mapping[ApiPortName, BackendFactory]] = {
         "neurosphere_core.catalog.revisions", "CosmosRevisionStore"
     ),
     ApiPortName.feedback_store: _from_client(
-        "neurosphere_core.recommendations.matching", "CosmosFeedbackStore"
+        "neurosphere_core.recommendations.matching",
+        "CosmosFeedbackStore",
+        allowed=("container", "ttl_days"),
     ),
 }
 
