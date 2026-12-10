@@ -17,7 +17,7 @@ from neurosphere_core.auth.scope.policy import (
     PrincipalPolicy,
     principal_document_id,
 )
-from neurosphere_core.auth.scope.policy_admin import (
+from neurosphere_core.auth.scope.policy_admin_common import (
     DEFAULT_LIST_LIMIT,
     _check_limit,  # pyright: ignore[reportPrivateUsage]
     _stale,  # pyright: ignore[reportPrivateUsage]

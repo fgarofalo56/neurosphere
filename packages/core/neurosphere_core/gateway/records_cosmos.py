@@ -23,7 +23,7 @@ from neurosphere_core.errors import (
     StaleVersionError,
 )
 from neurosphere_core.gateway.cosmos_store import DEFAULT_GATEWAY_CONTAINER
-from neurosphere_core.gateway.records import (
+from neurosphere_core.gateway.records_common import (
     _MAX_REPAIRS,  # pyright: ignore[reportPrivateUsage]
     APPLY_RECORD_CONFLICT,
     HEAD_DOC_TYPE,

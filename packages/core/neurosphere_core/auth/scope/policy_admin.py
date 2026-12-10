@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import builtins
 import importlib
-import re
 from collections.abc import Callable
 from datetime import datetime
 from itertools import count
@@ -45,12 +44,19 @@ from neurosphere_core.auth.scope.policy import (
     PrincipalPolicy,
     principal_document_id,
 )
+from neurosphere_core.auth.scope.policy_admin_common import (  # noqa: F401
+    DEFAULT_LIST_LIMIT,
+    FIRST_POLICY_VERSION,
+    MAX_LIST_LIMIT,
+    _check_limit,  # pyright: ignore[reportPrivateUsage]
+    _stale,  # pyright: ignore[reportPrivateUsage]
+    _unavailable,  # pyright: ignore[reportPrivateUsage]
+    next_policy_version,
+)
 from neurosphere_core.errors import (
-    DependencyTransientError,
     ForbiddenError,
     InvalidSchemaError,
     NotFoundError,
-    StaleVersionError,
     ValidationIssue,
 )
 
@@ -70,33 +76,7 @@ __all__ = [
 ]
 
 #: Version written when a customer has no policy head yet.
-FIRST_POLICY_VERSION: Final = "admin-1"
-DEFAULT_LIST_LIMIT: Final = 200
-MAX_LIST_LIMIT: Final = 1000
-_MAX_VERSION_LENGTH: Final = 64
-_TRAILING_NUMBER: Final = re.compile(r"^(.*?)(\d+)$")
 # ---------------------------------------------------------------------------- versions
-
-
-def next_policy_version(current: str | None) -> str:
-    """The head version after ``current``: its trailing number plus one, prefix kept.
-
-    ``local-3`` -> ``local-4`` (the sandbox writer's form), ``2026.10.01-1`` -> ``2026.10.01-2``,
-    ``None`` -> ``admin-1``; a version with no trailing number gains ``-1``. The result always
-    differs from ``current`` and matches the ``PolicyHead`` grammar (refused if it would exceed
-    64 characters, rather than wrapping back to a version an old cache entry may still carry).
-    """
-    if current is None:
-        return FIRST_POLICY_VERSION
-    match = _TRAILING_NUMBER.fullmatch(current)
-    candidate = f"{match.group(1)}{int(match.group(2)) + 1}" if match else f"{current}-1"
-    if len(candidate) > _MAX_VERSION_LENGTH:
-        raise InvalidSchemaError(
-            "policy version cannot be advanced",
-            errors=[ValidationIssue("/policy_version", "next version exceeds 64 characters")],
-            reason="policy_version_exhausted",
-        )
-    return candidate
 
 
 # ---------------------------------------------------------------------------- pure changes
@@ -304,26 +284,6 @@ class PolicyAdminRepository(Protocol):
     async def put_principal_policy(self, policy: PrincipalPolicy, *, if_match: str | None) -> str:
         """Write ``policy`` and bump the head; returns the new principal ETag."""
         ...
-
-
-def _check_limit(limit: int) -> int:
-    if not 1 <= limit <= MAX_LIST_LIMIT:
-        raise InvalidSchemaError(
-            "limit out of range",
-            errors=[ValidationIssue("/limit", f"limit must be 1..{MAX_LIST_LIMIT}")],
-            reason="limit_out_of_range",
-        )
-    return limit
-
-
-def _stale() -> StaleVersionError:
-    return StaleVersionError(
-        "the policy document changed since it was read", reason="policy_modified"
-    )
-
-
-def _unavailable() -> DependencyTransientError:
-    return DependencyTransientError("policy store unavailable", reason="policy_store_unavailable")
 
 
 class InMemoryPolicyAdminRepository:
