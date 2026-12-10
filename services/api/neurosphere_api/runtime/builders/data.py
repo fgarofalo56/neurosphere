@@ -55,43 +55,30 @@ from pathlib import Path
 from typing import Annotated, Any, Final
 
 import httpx
-from azure.identity.aio import DefaultAzureCredential
 from neurosphere_core.actions.recheck import PolicyPermissionRechecker
 from neurosphere_core.admin.platform import LoadableReviewPolicyRegistry
 from neurosphere_core.aggregates import AggregateReader
-from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
 from neurosphere_core.aggregates.subject import SubjectMetricsReader
 from neurosphere_core.audit import AuditRepository
-from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.audit.siem import JsonLinesFileSink, SiemExporter, SiemSink, StdoutSink
-from neurosphere_core.audit.siem_eventhubs import EventHubsSiemSink, resolve_namespace
+from neurosphere_core.audit.siem_eventhubs import resolve_namespace
 from neurosphere_core.audit.siem_health import SiemSinkHealth
 from neurosphere_core.auth.scope import PrincipalPseudonymizer
 from neurosphere_core.catalog import CatalogRepository, GraphQuery
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
-from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
 from neurosphere_core.catalog.review_queue import ReviewQueue
-from neurosphere_core.catalog.review_queue_cosmos import (
-    DEFAULT_REVIEW_QUEUE_CONTAINER,
-    CosmosReviewQueue,
-)
-from neurosphere_core.clients import create_eventhub_producer
 from neurosphere_core.errors import (
     CapabilityUnavailableError,
     DependencyTransientError,
     InvalidSchemaError,
 )
-from neurosphere_core.evaluation.cosmos_store import CosmosEvaluationStore
 from neurosphere_core.evaluation.store import EvaluationStore
 from neurosphere_core.hitl import DecisionLog, HitlService
-from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.ledger import LedgerStore
-from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from neurosphere_core.notifications.hitl import OutboxNotifier
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.recommendations import RecommendationStore
-from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
 from neurosphere_core.recommendations.matching import (
-    CosmosFeedbackStore,
     InMemoryFeedbackStore,
     MatchSettings,
 )
@@ -105,7 +92,6 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from neurosphere_api.audit.prescope import PrescopeAuditor
 from neurosphere_api.audit.search_store import (
     AuditSearchStore,
-    CosmosAuditSearchStore,
     RepositoryAuditSearchStore,
 )
 from neurosphere_api.authz.dependencies import PRESCOPE_AUDIT_ATTRIBUTE
@@ -120,6 +106,7 @@ from neurosphere_api.recommendations.review import ReviewRouter
 from neurosphere_api.recommendations.review_hitl import HitlReviewRouter
 from neurosphere_api.replay.dependencies import PayloadPolicy
 from neurosphere_api.replay.reader import ArchiveTraceReader, TraceReader
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AGGREGATE_READER,
     AUDIT_REPOSITORY,
@@ -145,7 +132,7 @@ from neurosphere_api.runtime.builders.notifications import NOTIFICATIONS
 from neurosphere_api.runtime.builders.search import wrap_catalog_for_search
 from neurosphere_api.runtime.pseudonym import resolve_pseudonym_key
 from neurosphere_api.runtime.settings import AuditSiemSettings, AuthSettings
-from neurosphere_api.sandbox.repository import CosmosSandboxStore, SandboxRepository
+from neurosphere_api.sandbox.repository import SandboxRepository
 
 __all__ = [
     "AUDIT_CHAIN_CONTAINER",
@@ -243,22 +230,16 @@ class _NoSearch:
         raise DependencyTransientError("search is not configured", reason="search_unavailable")
 
 
-def _database(ctx: BuildContext) -> Any:
-    return ctx.cosmos_database()
-
-
 # -- catalog --------------------------------------------------------------------------------
 
 
 def _catalog(ctx: BuildContext) -> None:
     repository = _backend(ctx, "catalog_repository", CatalogRepository)
     if repository is None:
-        repository = CosmosCatalogRepository(_database(ctx).get_container_client(CATALOG_CONTAINER))
+        repository = ctx.port(PortName.catalog_repository, container=CATALOG_CONTAINER)
     queue = _backend(ctx, "catalog_review_queue", ReviewQueue)
     if queue is None:
-        queue = CosmosReviewQueue(
-            _database(ctx).get_container_client(DEFAULT_REVIEW_QUEUE_CONTAINER)
-        )
+        queue = ctx.port(PortName.review_queue)  # the port's default is the review-queue container
     graph = _backend(ctx, "catalog_graph", GraphQuery)
     if graph is None:
         repository, graph = wrap_catalog_for_search(ctx, repository)
@@ -278,7 +259,7 @@ def _catalog(ctx: BuildContext) -> None:
 def _aggregates(ctx: BuildContext) -> None:
     reader = _backend(ctx, "aggregate_reader", AggregateReader)
     if reader is None:
-        reader = CosmosAggregateStore(_database(ctx).get_container_client(AGGREGATES_CONTAINER))
+        reader = ctx.port(PortName.aggregate_store, container=AGGREGATES_CONTAINER)
     ctx.app.state.aggregate_reader = reader
     ctx.publish(AGGREGATE_READER, reader)
 
@@ -290,7 +271,7 @@ def _ledger(ctx: BuildContext) -> None:
             container = LedgerSettings().ledger_container
         except ValidationError:
             raise ComponentUnavailableError("ledger_settings_invalid") from None
-        store = CosmosLedgerStore(_database(ctx).get_container_client(container))
+        store = ctx.port(PortName.ledger_store, container=container)
     ctx.app.state.ledger_store = store
 
 
@@ -365,8 +346,7 @@ def _evaluation(ctx: BuildContext) -> None:
         raise ComponentUnavailableError("evaluation_settings_invalid") from None
     store = _backend(ctx, "evaluation_store", EvaluationStore)
     if store is None:
-        client = ctx.cosmos_client()
-        store = CosmosEvaluationStore.from_client(client, database=ctx.store_settings().database)
+        store = ctx.port(PortName.evaluation_store)
     ctx.app.state.evaluation_store = store
     ctx.app.state.evaluation_pilot_dataset_ids = frozenset(pilot)
 
@@ -374,9 +354,7 @@ def _evaluation(ctx: BuildContext) -> None:
 def _recommendations(ctx: BuildContext) -> None:
     store = _backend(ctx, "recommendation_store", RecommendationStore)
     if store is None:
-        store = CosmosRecommendationStore.from_client(
-            ctx.cosmos_client(), database=ctx.store_settings().database
-        )
+        store = ctx.port(PortName.recommendation_store)
     ctx.app.state.recommendation_store = store  # request-time dependencies read app.state
     ctx.publish(RECOMMENDATION_STORE, store)
 
@@ -413,11 +391,7 @@ def _agent_matcher(ctx: BuildContext) -> None:
         settings = MatchSettings()
         store = _backend(ctx, "recommendation_feedback_store", InMemoryFeedbackStore)
         if store is None:
-            store = CosmosFeedbackStore.from_client(
-                ctx.cosmos_client(),
-                database=ctx.store_settings().database,
-                ttl_days=settings.feedback_ttl_days,
-            )
+            store = ctx.port(ApiPortName.feedback_store, ttl_days=settings.feedback_ttl_days)
     except ValidationError:
         ctx.failed("agent_matcher", "match_settings_invalid")
         return
@@ -443,7 +417,7 @@ def _agent_matcher(ctx: BuildContext) -> None:
 _SIEM_INVALID: Final = "audit_siem_settings_invalid"
 
 
-def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> EventHubsSiemSink:
+def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> SiemSink:
     """The Event Hubs sink (PRP-40): managed identity outside ``NS_ENV=local``, never a key.
 
     ``ctx.overrides.backend("audit_siem_producer")`` supplies a fake producer in tests. The
@@ -452,7 +426,7 @@ def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> EventHubsSiem
     """
     producer: Any = ctx.overrides.backend("audit_siem_producer")
     if producer is not None:
-        return EventHubsSiemSink(producer)
+        return ctx.port(PortName.siem_sink, producer=producer)
     local = ctx.settings.env == "local"
     namespace: str | None = None
     if conf.eventhubs_namespace is not None:
@@ -468,23 +442,23 @@ def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> EventHubsSiem
     credential = None
     if not local and conf.eventhubs_client_id is not None:
         credential = ctx.lifetime.register(
-            DefaultAzureCredential(
+            ctx.port(
+                ApiPortName.credential,
                 authority=ctx.settings.cloud_profile.login_host,
                 managed_identity_client_id=conf.eventhubs_client_id,
             )
         )
     try:
         # Registered with the composition lifetime: closed at app shutdown.
-        client = create_eventhub_producer(
-            ctx.settings,
-            lifetime=ctx.lifetime,
+        client = ctx.port(
+            ApiPortName.eventhub_producer,
             eventhub_name=hub,
             namespace=namespace,
             credential=credential,
         )
     except (InvalidSchemaError, CapabilityUnavailableError):
         raise ComponentUnavailableError(_SIEM_INVALID) from None
-    return EventHubsSiemSink(client)
+    return ctx.port(PortName.siem_sink, producer=client)
 
 
 def _siem_exporter(ctx: BuildContext) -> SiemExporter | None:
@@ -533,20 +507,15 @@ def _audit(ctx: BuildContext, exporter: SiemExporter | None) -> None:
     search: AuditSearchStore
     if repository is None:
         repository = AuditRepository(
-            CosmosAuditStore.from_client(
-                ctx.cosmos_client(),
-                database=ctx.store_settings().database,
+            ctx.port(
+                PortName.audit_store,
                 container=AUDIT_CHAIN_CONTAINER,
                 tail_container=AUDIT_TAIL_CONTAINER,
             ),
             exporter=exporter,
         )
         # PRP-40: search reads the same container with its own parameterized queries.
-        search = CosmosAuditSearchStore.from_client(
-            ctx.cosmos_client(),
-            database=ctx.store_settings().database,
-            container=AUDIT_CHAIN_CONTAINER,
-        )
+        search = ctx.port(ApiPortName.audit_search_store, container=AUDIT_CHAIN_CONTAINER)
     else:
         search = _backend(ctx, "audit_search_store", AuditSearchStore) or (
             RepositoryAuditSearchStore(repository)
@@ -594,8 +563,9 @@ def _hitl_service(ctx: BuildContext) -> HitlService:
     audit = ctx.shared(AUDIT_REPOSITORY)
     policies = ctx.shared(POLICY_REPOSITORY)
     revocation = ctx.shared(REVOCATION_CHECKER)
-    client = ctx.cosmos_client()
-    database = ctx.store_settings().database
+    # Resolved before the review-policy registry is published: an unavailable store publishes none.
+    hitl_store = ctx.port(PortName.hitl_store)
+    decision_store = ctx.port(PortName.decision_store)
     clock: Callable[[], float] = ctx.overrides.clock or time.time
 
     def now() -> datetime:
@@ -612,8 +582,8 @@ def _hitl_service(ctx: BuildContext) -> HitlService:
     review_policies = LoadableReviewPolicyRegistry()
     ctx.publish(REVIEW_POLICIES, review_policies)
     return HitlService(
-        CosmosHitlStore.from_client(client, database=database),
-        DecisionLog(audit, CosmosDecisionStore.from_client(client, database=database)),
+        hitl_store,
+        DecisionLog(audit, decision_store),
         audit,
         review_policies,
         RecheckerReviewerAuthorizer(rechecker),
@@ -708,10 +678,10 @@ def _sandbox(ctx: BuildContext) -> None:
     if ctx.settings.env != "local":
         return
     try:
-        client = ctx.cosmos_client()
+        store = ctx.port(ApiPortName.sandbox_store)
     except ComponentUnavailableError:
         return
-    ctx.app.state.sandbox_repository = SandboxRepository(CosmosSandboxStore(client))
+    ctx.app.state.sandbox_repository = SandboxRepository(store)
 
 
 def build(ctx: BuildContext) -> None:
