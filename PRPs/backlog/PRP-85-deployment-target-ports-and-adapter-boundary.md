@@ -274,8 +274,8 @@ Composition rewiring; adapters; contract changes; Helm `platform` value or the H
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | prp-85-deployment-target-ports @ d4ae002c | review APPROVE (no blocking); owner accepted 2026-12-09; D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR 0010; tests/docs 171 passed, validate_planning PASS |
-| 2 | in-progress | prp-85-deployment-target-ports | dispatched 2026-12-09 |
-| 3 | todo | prp-85-deployment-target-ports | |
+| 2 | merged | prp-85-deployment-target-ports @ ac236063 | review APPROVE; leaf platform/_names.py breaks a cloud<->platform import cycle; 58 passed, cross-suite 135 files 2091 passed, pyright clean |
+| 3 | in-progress | prp-85-deployment-target-ports | dispatched 2026-12-09 |
 | 4 | todo | prp-85-deployment-target-ports | |
 | 5 | merged | prp-85-deployment-target-ports @ 9f014fd4 | KNOWN_LEAKS 52 (PRP-87 30, PRP-88 18, PRP-95 2, PRP-98 1, D-11 1); review REWORK: computed LEAK_CEILING made literal 52 + `from google import cloud` caught (orchestrator fix); 14 passed, ruff, pyright clean |
 | 6 | merged | prp-85-deployment-target-ports @ 94941540 | D-13 approved as written by the owner 2026-12-09 (temp/PRP-85/d13-proposed.md wording); review APPROVE; validate_planning PASS, planning+docs 172 passed |
