@@ -113,6 +113,8 @@ from neurosphere_workers.runtime.settings import (
 from pydantic import ValidationError
 
 from neurosphere_api.actions.dependencies import GATEWAY_PLANE_STATE
+from neurosphere_api.gateway import GatewaySettings
+from neurosphere_api.gateway.settings import resolve_store_kind
 from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     CATALOG_REPOSITORY,
@@ -120,7 +122,6 @@ from neurosphere_api.runtime.builders import (
     BuildContext,
     ComponentUnavailableError,
 )
-from neurosphere_api.runtime.builders.gateway import STORE_DURABLE_STATE
 
 __all__ = [
     "SUPPORTED_WRITE_CONNECTORS",
@@ -166,9 +167,15 @@ def _records_for(ctx: BuildContext, store: GatewayStore | None) -> Any:
 
     def records_for(registration: GatewayRegistration) -> ApplyRecords:
         plane: Any = getattr(ctx.app.state, GATEWAY_PLANE_STATE, None)
-        durable = getattr(ctx.app.state, STORE_DURABLE_STATE, False) is True
+        gateway_settings = getattr(plane, "settings", None)
+        # The gateway builder's rule: no store override and a non-memory kind is the durable store.
+        durable = (
+            isinstance(gateway_settings, GatewaySettings)
+            and ctx.overrides.backend(_GATEWAY_STORE) is None
+            and resolve_store_kind(ctx.settings, gateway_settings) != "memory"
+        )
         if durable and store is not None and store is getattr(plane, "store", None):
-            container = getattr(getattr(plane, "settings", None), "cosmos_container", None)
+            container = getattr(gateway_settings, "cosmos_container", None)
             extra: dict[str, Any] = {} if not container else {"container": str(container)}
             return ctx.port(ApiPortName.apim_record_store, registration=registration, **extra)
         return InMemoryGatewayRecordStore(ApplyRecord)
