@@ -273,7 +273,7 @@ Composition rewiring; adapters; contract changes; Helm `platform` value or the H
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | review | worktree-agent-a042f80d7d4887db2 @ 23844427 | D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR 0010; tests/docs 171 passed, validate_planning PASS |
+| 1 | merged | prp-85-deployment-target-ports @ d4ae002c | review APPROVE (no blocking); owner acceptance pending; D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR 0010; tests/docs 171 passed, validate_planning PASS |
 | 2 | todo | prp-85-deployment-target-ports | |
 | 3 | todo | prp-85-deployment-target-ports | |
 | 4 | todo | prp-85-deployment-target-ports | |

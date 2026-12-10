@@ -1,6 +1,6 @@
 # ADR-0010: Multi-cloud hosting
 
-- Status: Accepted
+- Status: Accepted (D-1 to D-12 decided; D-13 open until PRP-85 item 6)
 - Date: 2026-12-09
 - Deciders: Frank Garofalo (owner); decisions of 2026-11-16, Clarification 5 confirmed 2026-12-09
 - Relates to: PRP-85 to PRP-98, `docs/adr/0002-stack-pins.md`, `docs/adr/0004-contract-versioning.md`, original PRD section 5f (`git show 9fbf5f4c:docs/PRD.md`, restored by owner decision of 2026-11-16)
