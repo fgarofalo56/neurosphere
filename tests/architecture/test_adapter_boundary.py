@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import re
 import sys
@@ -115,3 +116,24 @@ def test_fixture_protobuf_and_relative_imports_are_not_flagged(tmp_path: Path) -
 def test_fixture_google_cloud_is_flagged(tmp_path: Path) -> None:
     _write(tmp_path, "pkg/gcp.py", "from google.cloud import storage\n")
     assert b.scan_leaks(["pkg"], tmp_path) == {"pkg/gcp.py": ["google.cloud"]}
+
+
+def test_fixture_from_parent_import_child_is_flagged(tmp_path: Path) -> None:
+    _write(tmp_path, "pkg/gcp.py", "from google import cloud, protobuf\n")
+    assert b.scan_leaks(["pkg"], tmp_path) == {"pkg/gcp.py": ["google.cloud"]}
+
+
+def test_leak_ceiling_is_a_literal() -> None:
+    # A computed ceiling (e.g. len(KNOWN_LEAKS)) makes the never-grows check vacuous.
+    tree = ast.parse(Path(__file__).with_name("boundary.py").read_text(encoding="utf-8"))
+    values = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AnnAssign | ast.Assign)
+        and any(
+            isinstance(t, ast.Name) and t.id == "LEAK_CEILING"
+            for t in (node.targets if isinstance(node, ast.Assign) else [node.target])
+        )
+    ]
+    assert len(values) == 1
+    assert isinstance(values[0], ast.Constant) and isinstance(values[0].value, int)

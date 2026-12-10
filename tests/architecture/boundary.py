@@ -116,6 +116,12 @@ def forbidden_imports(path: Path) -> list[str]:
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             if is_forbidden(node.module):
                 found.add(node.module)
+            else:
+                # `from google import cloud` imports google.cloud without naming it.
+                for alias in node.names:
+                    qualified = f"{node.module}.{alias.name}"
+                    if is_forbidden(qualified):
+                        found.add(qualified)
     return sorted(found)
 
 
@@ -215,4 +221,6 @@ KNOWN_LEAKS: dict[str, str] = {
     "services/workers/neurosphere_workers/runtime/search_wiring.py": "PRP-88",
     "services/workers/neurosphere_workers/sources_status/tick.py": "PRP-88",
 }
-LEAK_CEILING: int = len(KNOWN_LEAKS)
+# A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
+# A PRP that deletes entries lowers this number by the same amount.
+LEAK_CEILING: int = 52
