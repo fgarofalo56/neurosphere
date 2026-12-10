@@ -279,15 +279,38 @@ Non-Azure implementations; worker composition; the object-store and event-consum
 | 5b | merged | prp-87-api-composition-seam | 13dfe04a; review APPROVE; verifier: ruff/format/pyright PASS, golden+openapi diff empty, its pytest run was killed by host low memory (not a failure); combined post-merge run 852 passed (with item 6). 12 commits, no option keys widened. gateway (+ fake port() in test_publication_wiring.py) + remaining builders + scan test + strict platform_backend_missing assertion; after 5a. Also fixes PR 517 red shard: notifications_api/test_hitl_wiring.py `_FakeCtx` lacks port() since item 4 (same deviation class as the 5a owner decision; port() added to the fake only, no assertion change). Resumed by s-5bb142 |
 | 6 | merged | prp-87-api-composition-seam | aa53cda4 + fix-forward 51ce6f38; LEAK_CEILING 36 after both merges (boundary.py conflict: kept both deletion sets); combined run 852 passed; repo pyright 0; Snyk code: 0 new (2 pre-existing CORS findings in mcp/server/router.py, untouched); 5 splits with PEP 562 shims, translator registry (lazy Azure default by module path), is_not_found predicate; 8 KNOWN_LEAKS lines removed (ceiling 47->39 on its base); implementer gates 706 + 1937 cross passed, no golden diff; review APPROVE (262 passed in review). Fix-forward planned at merge: registry default import outside the lock (cold-start deadlock note) and only a missing `azure` SDK swallowed (no silent loss of translation); orphaned `_HEAD_RETRIES` comment in policy_admin.py |
 | 7 | merged | prp-87-api-composition-seam | 79550809; review APPROVE (Foundry path traced: SecretStr unwrapped in bearer_headers); implementer 452+149+242+516 cross passed, no golden diff; LEAK_CEILING 31; probes_for_platform (non-Azure -> no env probes). Follow-ups: foundry_agent.py still types AsyncTokenCredential (cast in gating.py), health/router.py still calls probes_from_env. Dispatched after 34af2040. Adapters must accept both TokenProvider and the Azure credential shape (worker factories, PRP-88-owned, still pass AsyncTokenCredential); health/router.py probes_from_env call is not owned (report) |
-| 8 | todo | prp-87-api-composition-seam | |
+| 8 | merged | prp-87-api-composition-seam | main had not moved (0 commits), so no merge was needed; changelog fragment (check OK); completion note; follow-ups #518 and #519; combined post-merge run 1548 passed plus repo pyright 0; CodeQL cycle fix-forward merged (leaf `*_common` modules). PR CI pending at close-out. Then /prp:prp-close |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-10, PR #517 (branch `prp-87-api-composition-seam`).
 - Provided names (for PRP-88..95 authors):
+  - The seam: `BuildContext.backends` and `ctx.port(PortName.X | ApiPortName.X, **options)`. `neurosphere_api.runtime.backends`: `select_backends`, `ApiPortName` in `ports.py`, and the Azure registration in `azure.py` (strict option keys: an unknown key raises).
+  - `neurosphere_core.platform.azure` exposes `register`, `AzureTokenProvider` (`tokens.py`, not `credentials.py`, because of the write guard) and `azure_error_translator` (`errors.py`).
+  - `neurosphere_core.clients.errors` exposes `register_translator` and `is_not_found`. `translate_sdk_error` and `translating()` are unchanged.
+  - Split modules: `auth.scope.policy_admin_cosmos`, `gateway.records_cosmos`, `lifecycle.jobs_cosmos`, `sandbox.repository_cosmos` and `ingest.publisher_eventhubs`, plus `*_common` leaf modules. The old paths keep working through PEP 562 shims, and the twins never import their old module (CodeQL). `ingest.publisher.Publisher` is an alias of `EventPublisher`.
+  - `copilot.models.rest.TokenSource` is accepted by the model adapters and `EndpointJudge`; either a `TokenProvider` or the Azure credential shape works.
+  - `health.probes.probes_for_platform`.
+  - The adapter packages `neurosphere_adapters_{postgres,kafka,objectstore,cloudauth,models}`, each with a `registration.register` stub.
+  - The `portable` pytest marker.
 - Lock diff summary and new licence rows:
+  - `uv.lock` is additive only (389+/0-): no existing version moved.
+  - The licence register gained 23 rows: aiokafka 0.15.0, asyncpg 0.32.0, google-auth 2.63.4, google-cloud-storage 3.18.0 (plus google-api-core, google-cloud-core, google-crc32c, google-resumable-media and googleapis-common-protos), the opentelemetry OTLP HTTP exporter 1.45.2 family, proto-plus, protobuf 7.37.0 (BSD-3-Clause), pyasn1 and pyasn1-modules (BSD), and the five first-party adapter packages. They are all Apache-2.0 or BSD, with no copyleft.
+  - ADR-0002 has +42 lines of pin and infrastructure rows.
+  - `boto3` was already present (PRP-62); `aiobotocore` is not used (amended Clarification 6).
 - Deviations:
-- Descoped items (cut line):
+  1. Two existing test fakes gained only a `port()` method (`catalog_api/test_publication_wiring.py` and `notifications_api/test_hitl_wiring.py`), with no assertion changed. The owner decided this on 2026-12-10 for the first fake; the second is the identical case, found red on PR 517 CI after item 4.
+  2. `AzureTokenProvider` lives in `platform/azure/tokens.py`.
+  3. `ingest.publisher.Publisher` is now a `runtime_checkable` alias, which is slightly more permissive.
+  4. A `gateway_store` override that is itself a Cosmos store no longer counts as durable for apply records. Overrides are local-only and no test uses one.
+- Descoped items (cut line): none. Items 6 and 7 both shipped.
 - OPEN gates:
+  - The emulator check (`tests/integration/real_stack`) was not run locally because PRP-88 holds the compose lane. The `real-stack` CI job is the check.
+  - Hosted Azure smoke runs under PRP-64/66.
+  - Every non-Azure target stays OPEN until PRP-98.
 - Env vars for the operator: none (`NS_PLATFORM` is PRP-85's).
 - Follow-up issues:
+  - #518: the ingest/scan/apply bootstraps still build Azure clients off Azure.
+  - #519: `health/router.py` still calls `probes_from_env`, and `foundry_agent.py` still takes `AsyncTokenCredential` (`cast` in `gating.py`).
+  - Neutral options context for the PRP-89 adapters, from the item 3 note.
+- Final `KNOWN_LEAKS`: 31 entries, down from 52 (`LEAK_CEILING` 31).
 - Product check (can an operator use it without editing files): yes for Azure, unchanged; no other platform is usable until PRP-89..96.
