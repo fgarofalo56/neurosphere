@@ -17,7 +17,7 @@ from neurosphere_core.lifecycle.cosmos import (
     _raise_mapped,  # pyright: ignore[reportPrivateUsage]
     _select,  # pyright: ignore[reportPrivateUsage]
 )
-from neurosphere_core.lifecycle.jobs import (
+from neurosphere_core.lifecycle.jobs_common import (
     JobState,
     LifecycleJob,
     _state_for,  # pyright: ignore[reportPrivateUsage]

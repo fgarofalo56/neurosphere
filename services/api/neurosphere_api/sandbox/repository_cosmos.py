@@ -10,7 +10,7 @@ from neurosphere_core.errors import (
     DependencyTransientError,
 )
 
-from neurosphere_api.sandbox.repository import require_container, require_database
+from neurosphere_api.sandbox.repository_common import require_container, require_database
 
 
 class CosmosSandboxStore:

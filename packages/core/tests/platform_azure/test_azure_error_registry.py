@@ -126,15 +126,19 @@ def test_neurosphere_error_passes_through() -> None:
     assert registry.translate_sdk_error(original) is original
 
 
+def _raise(exc: BaseException) -> None:
+    raise exc
+
+
 def test_translating_chains_and_passes_unmapped_through() -> None:
     cause = _http(429)
     with pytest.raises(RateLimitedError) as caught, registry.translating():
-        raise cause
+        _raise(cause)
     assert caught.value.__cause__ is cause
     with pytest.raises(ValueError), registry.translating():
-        raise ValueError("unmapped")
+        _raise(ValueError("unmapped"))
     with pytest.raises(CosmosResourceNotFoundError), registry.translating():
-        raise CosmosResourceNotFoundError(message="gone")  # a 404 is NOT translated
+        _raise(CosmosResourceNotFoundError(message="gone"))  # a 404 is NOT translated
 
 
 def test_not_found_predicate_matches_exactly_the_cosmos_exception() -> None:

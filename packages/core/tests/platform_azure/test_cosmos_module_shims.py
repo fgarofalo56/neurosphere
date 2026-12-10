@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import importlib
+import importlib.util
+import pathlib
 
 import pytest
 
@@ -65,3 +68,17 @@ def test_publisher_is_the_neutral_event_publisher_port() -> None:
 
     assert Publisher is EventPublisher
     assert isinstance(InMemoryPublisher(), EventPublisher)
+
+
+@pytest.mark.parametrize("split", _SPLITS, ids=_IDS)
+def test_twin_does_not_import_its_old_module(split: tuple[str, str, list[str]]) -> None:
+    """A twin importing its old module closes an import cycle (CodeQL py/unsafe-cyclic-import)."""
+    spec = importlib.util.find_spec(split[1])
+    assert spec is not None
+    assert spec.origin is not None
+    tree = ast.parse(pathlib.Path(spec.origin).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            assert node.module != split[0], f"{split[1]} imports {split[0]}"
+        elif isinstance(node, ast.Import):
+            assert split[0] not in [alias.name for alias in node.names]

@@ -15,12 +15,16 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final, Protocol
 
-from neurosphere_core.errors import (
-    InvalidSchemaError,
-    ValidationIssue,
-)
-
 from neurosphere_api.sandbox.models import SandboxKind
+from neurosphere_api.sandbox.repository_common import (
+    ALLOWED_CONTAINERS,
+    ALLOWED_DATABASE,
+    ENTITIES_CONTAINER,
+    MAX_PAGE_SIZE,
+    RELATIONS_CONTAINER,
+    require_container,
+    require_database,
+)
 
 __all__ = [
     "ALLOWED_CONTAINERS",
@@ -31,32 +35,6 @@ __all__ = [
     "SandboxRepository",
     "SandboxStore",
 ]
-
-ALLOWED_DATABASE: Final = "sandbox-neurosphere"
-ENTITIES_CONTAINER: Final = "sandbox-entities"
-RELATIONS_CONTAINER: Final = "sandbox-relations"
-ALLOWED_CONTAINERS: Final = frozenset({ENTITIES_CONTAINER, RELATIONS_CONTAINER})
-
-MAX_PAGE_SIZE: Final = 100
-
-
-def _refuse(kind: str) -> InvalidSchemaError:
-    detail = f"{kind} is not in the sandbox allowlist"
-    return InvalidSchemaError(
-        detail, errors=[ValidationIssue(f"/{kind}", detail)], reason="sandbox_allowlist"
-    )
-
-
-def require_database(name: str) -> str:
-    if name != ALLOWED_DATABASE:
-        raise _refuse("database")
-    return name
-
-
-def require_container(name: str) -> str:
-    if name not in ALLOWED_CONTAINERS:
-        raise _refuse("container")
-    return name
 
 
 class SandboxStore(Protocol):
