@@ -200,10 +200,13 @@ Parallelization: items 1 and 2 [P] (no shared file). Item 3 after 2. Items 4 and
 - Tests: `services/api/tests/runtime_data`, `runtime_planes`, `runtime_api`, `lifecycle_api`, `admin_identity_api`, `authz`, `tests/security/authz`, `services/api/tests/composition_snapshot`.
 - Pattern references: `data.py:210-245`.
 
-### Item 5 - Rewire the remaining builders
+### Item 5 - Rewire the remaining builders (split 5a / 5b at plan approval)
 - Deliverable: `builders/{copilot,search,gateway,blob,admin,admin_platform,admin_connectors,admin_system,edge,mcp,analytics,write_targets,admission}.py` through `ctx.port` wherever they construct an Azure object; files that construct none are left untouched; the builder-scan test of criterion 3.
+- Widened at plan approval (2026-12-10): builders added after this PRP was written also construct Azure objects and are in scope, because criterion 3 covers every builder: `governance.py`, `interactions.py`, `sources_status.py`, `notifications.py`, `catalog_revisions.py`. Builders with no Azure reference (`mcp`, `analytics`, `admission`, `quarantine`, `agent_identity`, `interaction_explorer`) stay untouched.
+- **5a**: `builders/{search,gateway,copilot,blob}.py`.
+- **5b**: `builders/{admin,admin_platform,admin_connectors,admin_system,edge,write_targets,governance,interactions,sources_status,notifications,catalog_revisions}.py` plus `services/api/tests/runtime_backends/test_builders_use_ports.py` (new; the scan needs every builder done, so it lands in 5b).
 - Owned files: the builder modules named, `services/api/tests/runtime_backends/test_builders_use_ports.py` (new).
-- Depends on: item 3 (serial after item 4 to keep one Tier-1 writer).
+- Depends on: item 3 (serial after item 4 to keep one Tier-1 writer); 5b after 5a.
 - Acceptance criteria: criteria 1 and 3.
 - Tests: `services/api/tests/runtime_gateway_builder`, `write_targets_runtime`, `analytics_runtime`, `copilot_api`, `admin_platform_api`, `admin_connectors_api`, `admin_system_api`, `mcp_api`, `replay`, `ingest`, `services/api/tests/runtime_backends`, `services/api/tests/composition_snapshot`.
 - Pattern references: item 4.
@@ -216,7 +219,7 @@ Parallelization: items 1 and 2 [P] (no shared file). Item 3 after 2. Items 4 and
 - Tests: `packages/core/tests/admin`, `gateway_core`, `lifecycle_cosmos`, `lifecycle`, `clients`, `services/api/tests/sandbox_api`, `ingest`, `services/workers/tests/lifecycle_worker`, `tests/architecture`.
 - Pattern references: `packages/core/neurosphere_core/catalog/repo/{backend,cosmos,memory}.py` (Protocol, adapter and twin in separate modules).
 
-### Item 7 - TokenProvider in adapters, gateway credential and probes (cuttable unit)
+### Item 7 - TokenProvider in adapters, gateway credential and probes (cuttable unit; depends on 5b)
 - Deliverable: `ApprovedEndpointAdapter`, the REST helper, gating and `EndpointJudge` take `TokenProvider`; the Azure provider passes `AzureTokenProvider`; `gateway/dependencies.py` likewise; `health/probes.py` builds probes from the provider (Azure keeps `NS_PROBE_*` names and defaults byte-for-byte).
 - Owned files: `copilot/models/{approved_endpoint,rest,gating}.py`, `evaluation/endpoint_judge.py`, `services/api/neurosphere_api/gateway/dependencies.py`, `health/probes.py`.
 - Depends on: item 5.
@@ -263,15 +266,17 @@ Non-Azure implementations; worker composition; the object-store and event-consum
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
 - [ ] All clarification questions are decided, not guessed (D-1 and D-2 were decided by the owner 2026-11-16; rows 5 and 6 are ASSUMPTIONS; rows 5, 6 and 8 are owner decisions D-10, D-9 and D-5 in PRP-85; the cut line needs plan approval)
+- [x] Plan approved by the owner 2026-12-10 (session s-b15e4d): plan as written with item 5 widened and split into 5a/5b; cut line accepted (items 1-5 minimum ship, 6 and 7 cuttable units); Clarification 6: if `aiobotocore` cannot co-resolve with PRP-62's `boto3` 1.44.x in one lock, item 1 stops and asks.
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | prp-87-api-composition-seam | |
-| 2 | todo | prp-87-api-composition-seam | commit alone, before item 3 |
+| 1 | in-progress | prp-87-api-composition-seam | dispatched 2026-12-10 |
+| 2 | in-progress | prp-87-api-composition-seam | commit alone, before item 3; dispatched 2026-12-10 |
 | 3 | todo | prp-87-api-composition-seam | |
 | 4 | todo | prp-87-api-composition-seam | |
-| 5 | todo | prp-87-api-composition-seam | |
+| 5a | todo | prp-87-api-composition-seam | search, gateway, copilot, blob |
+| 5b | todo | prp-87-api-composition-seam | remaining builders + scan test; after 5a |
 | 6 | todo | prp-87-api-composition-seam | cuttable unit |
 | 7 | todo | prp-87-api-composition-seam | cuttable unit |
 | 8 | todo | prp-87-api-composition-seam | |
