@@ -212,3 +212,4 @@ nav:
       - adr/0006-eventhubs-quarantine.md
       - adr/0007-analytics-adapter-contract.md
       - adr/0008-docs-site-tool.md
+      - adr/0010-multicloud-hosting.md
