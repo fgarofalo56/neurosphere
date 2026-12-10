@@ -276,18 +276,35 @@ Composition rewiring; adapters; contract changes; Helm `platform` value or the H
 | 1 | merged | prp-85-deployment-target-ports @ d4ae002c | review APPROVE (no blocking); owner accepted 2026-12-09; D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR 0010; tests/docs 171 passed, validate_planning PASS |
 | 2 | merged | prp-85-deployment-target-ports @ ac236063 | review APPROVE; leaf platform/_names.py breaks a cloud<->platform import cycle; 58 passed, cross-suite 135 files 2091 passed, pyright clean |
 | 3 | merged | prp-85-deployment-target-ports @ 04219216 | review APPROVE; 35 PortName values; designated Protocols lazily re-exported (stores pull azure transitively); AlreadyExistsError subclasses StaleVersionError (reason already_exists); 118 passed, pyright clean |
-| 4 | in-progress | prp-85-deployment-target-ports | dispatched 2026-12-09 |
+| 4 | merged | prp-85-deployment-target-ports @ fa0c1370 | review APPROVE; PORTS 35 (33 with Azure impl, 28 required, 2 pending PRP-88); outputs schema + port page drift-checked; 342 passed, pyright clean |
 | 5 | merged | prp-85-deployment-target-ports @ 9f014fd4 | KNOWN_LEAKS 52 (PRP-87 30, PRP-88 18, PRP-95 2, PRP-98 1, D-11 1); review REWORK: computed LEAK_CEILING made literal 52 + `from google import cloud` caught (orchestrator fix); 14 passed, ruff, pyright clean |
 | 6 | merged | prp-85-deployment-target-ports @ 94941540 | D-13 approved as written by the owner 2026-12-09 (temp/PRP-85/d13-proposed.md wording); review APPROVE; validate_planning PASS, planning+docs 172 passed |
-| 7 | todo | prp-85-deployment-target-ports | |
+| 7 | merged | prp-85-deployment-target-ports | orchestrator close-out 2026-12-09: changelog fragment, completion note; ruff, pyright (repo) 0 errors, 491 passed, prp_status, validate_planning, changelog, reference --check all exit 0 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- ADR number (D-1 and D-2 decided by the owner 2026-11-16) and the D-13 outcome:
+- Date and PR: 2026-12-09, PR #516.
+- ADR number (D-1 and D-2 decided by the owner 2026-11-16) and the D-13 outcome: `docs/adr/0010-multicloud-hosting.md`. The owner accepted the ADR on 2026-12-09. D-13 was approved as written on 2026-12-09, and the exact wording is in `CLAUDE.md` lines 3 and 5 and `AGENTS.md` line 3. Clarification 5 (entry-point group `neurosphere.backends`) was confirmed by the owner on 2026-12-09.
 - Provided names (for PRP-86..98 authors):
+  - `neurosphere_core.platform.target`: `DeploymentTarget`, `PlatformProfile`, `platform_profile_for`, `PlatformConfigError`. The first two plus `PlatformConfigError` live in the leaf module `platform/_names.py` and are re-exported from `target` and `platform`. `Settings.platform` (`NS_PLATFORM`) and `Settings.platform_profile` are also provided.
+  - `neurosphere_core.platform.ports`: `EventPublisher`, `SecretReader`, `TokenProvider`, `AccessToken`, `TelemetryExporterFactory`, `TelemetryExporters`, and the in-memory twins in `ports.memory`.
+  - Designated Protocols are re-exported lazily through `ports.LAZY`, because their modules pull azure in transitively.
+  - Not `runtime_checkable`: `AuditStore`, `DocBackend`, `IndexSink`, `RegisterStore`, `SiemSink`.
+  - `neurosphere_core.platform.errors`: `AlreadyExistsError`, `PortUnavailableError`, `ErrorTranslator`. `AlreadyExistsError` subclasses `StaleVersionError` (wire code `stale_version`, reason `already_exists`), so branch on `reason`, and note that `except StaleVersionError` also catches create conflicts.
+  - `neurosphere_core.platform.registry`: `PortName` (35 values), `BackendContext`, `BackendFactory`, `Backends`, `BackendRegistry`, `ENTRY_POINT_GROUP`.
+  - `neurosphere_core.platform.inventory`: `PortSpec`, `PORTS`, `port`, `render_markdown`. Regenerate the page with `uv run python -m neurosphere_core.platform.inventory --write`.
+  - `neurosphere_core.platform.outputs`: `PlatformOutputs` and `outputs.schema.json`. Regenerate the schema with `uv run python -m neurosphere_core.platform.outputs --write`.
+  - `tests/architecture/boundary.py`: `SCANNED_ROOTS`, `FORBIDDEN_ROOTS`, `ADAPTER_PATHS`, `KNOWN_LEAKS` and `LEAK_CEILING`. The ceiling is the literal 52; lower it when you delete entries.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: `NS_PLATFORM` (default `azure`).
-- Follow-up issues:
+  - A leaf module `platform/_names.py` was added to break the cloud↔platform import cycle.
+  - Designated Protocols are lazy re-exports, not eager ones.
+  - In `PORTS`, `object_store` names the vendor `azure.storage.blob.aio.ContainerClient` as its Azure implementation until PRP-88. `telemetry_exporter` names the private `observability.telemetry._azure_exporters`. `token_provider` has no Azure implementation, because the Azure composition builds `DefaultAzureCredential` directly (PRP-87/PRP-94).
+  - The item 5 review found the ceiling had been computed as `len(KNOWN_LEAKS)`. The orchestrator made it a literal, added a test for that, and made the scanner catch `from google import cloud`.
+  - The ADR also carries the platform-settings registry, as names only.
+- Descoped items: none.
+- OPEN gates: none in scope. There was no cloud call. Every real AWS, GCP and on-prem run stays OPEN and is handed to PRP-98.
+- Env vars for the operator: `NS_PLATFORM` (default `azure`; `government` only with `azure`).
+- Follow-up issues: none filed. These non-blocking review notes are left for the PRPs that touch the code:
+  - `ports` lacks a `__dir__` for its lazy names.
+  - Duplicate-registration errors inside `load_entry_points` don't name the port.
+  - The `KNOWN_LEAKS` count is 52: PRP-87 30, PRP-88 18, PRP-95 2, PRP-98 1, D-11 1 (docs-assistant model).
 - Product check (can an operator use it without editing files): no, by design; foundation only.

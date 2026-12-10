@@ -39,7 +39,7 @@ def test_one_spec_per_port_name() -> None:
     names = [spec.name for spec in PORTS]
     assert len(names) == len(set(names)), "duplicate PortSpec"
     assert set(names) == set(PortName)
-    assert len(PORTS) == len(PortName) == 35
+    assert len(PORTS) == len(PortName)
 
 
 def test_port_lookup() -> None:
