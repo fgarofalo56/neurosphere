@@ -1,6 +1,8 @@
 ---
 name: PRP-85-deployment-target-ports-and-adapter-boundary
-status: backlog
+status: shipped
+shipped: 2026-12-09
+pr: 516
 priority: P1
 order: 76
 review: required
@@ -32,13 +34,13 @@ Out of scope: rewiring any composition root or adapter (API seam and adapter pac
 - Leaks are not enforced: re-measured on this tree, non-test product code has 146 `azure` import lines in 66 files, and 36 files outside adapter-named modules (core 14, API 10, workers 11, docs-assistant 1; list in `temp/audit/multicloud-program-design.md` section 2.1, re-verified). The only boundary test today is "core never imports the services" (`packages/core/tests/test_import_boundaries.py:8-30`).
 
 ## Acceptance criteria
-- [ ] ADR `docs/adr/<NNNN>-multicloud-hosting.md` (number settled per Clarification 4) exists in the ADR-0008 shape (Status, Date, Deciders, Relates to, Context, Options, Criteria, Decision, Consequences) and records D-1 (the `commercial:` segment off Azure is a boundary label, not a hosting claim), D-2 (Pub/Sub, OpenSearch, Neo4j, ClickHouse and Qdrant recorded OPEN), the outcomes of the owner decisions D-3 to D-12 below (decided 2026-11-16; D-13 stays open), the per-port mapping (design section 3.2), the portable-backend licence notes (asyncpg not psycopg, OpenTofu not Terraform, MinIO AGPL owner note), the platform-outputs schema, the threat-model delta (database, broker, object store and IdP become trust boundaries not managed by Azure on other platforms), the Azure-only features that degrade (design section 6) and the OPEN list (design section 9). D-1 and D-2 were decided by the owner on 2026-11-16, so the ADR records them as decided and items 2-7 do not wait on them (the only owner stop left in this PRP is the exact `CLAUDE.md`/`AGENTS.md` wording in item 6).
-- [ ] Given `NS_PLATFORM` unset, When `Settings()` loads, Then `platform == DeploymentTarget.AZURE` and every existing settings, cloud-profile and composition test passes unchanged. Given `NS_PLATFORM=aws|gcp|kubernetes` and `NS_CLOUD=government`, Then loading fails with a validation error naming `NS_PLATFORM`; given an unknown value, Then it fails; given `NS_PLATFORM=kubernetes` and `NS_CLOUD=commercial`, Then it loads and `platform_profile.cloud_profile is None`.
-- [ ] Every Protocol in "Interfaces provided" is importable from `neurosphere_core.platform.ports`, is `runtime_checkable`, imports no vendor SDK, and has an in-memory reference implementation used by its unit test (token expiry refresh, publish partition key). No Protocol for the event consumer or the object store is defined under `platform/` (PRP-88 owns them).
-- [ ] `neurosphere_core.platform.inventory.PORTS` lists every port of design section 1 with its Protocol dotted path, required or optional, and the Azure implementation dotted path; a test imports every dotted path, and fails when a Protocol named in `ports/__init__.py` is missing from the inventory. The `event_consumer` and `object_store` entries name PRP-88's paths (`neurosphere_core.eventstream.EventConsumer`, `neurosphere_core.objectstore.ObjectStore`) with `introduced_by="PRP-88"`; the import test treats such an entry as pending (no import) until PRP-88 clears the flag.
-- [ ] Given a new non-test product module that imports `azure` (or another vendor root in `FORBIDDEN_ROOTS`) outside an adapter path, When `tests/architecture` runs, Then it fails naming the file; Given a `KNOWN_LEAKS` entry whose file no longer leaks, Then it fails asking for the entry to be removed (the list only shrinks); lazy imports inside functions count.
-- [ ] `docs/PRD.md`, `PRP.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md` and `AGENTS.md` state that hosting on Azure, AWS, GCP and on-prem Kubernetes (including an air-gapped, non-classified on-prem install) is in scope by owner decision of 2026-11-16, that the original PRD sections 5a-5g (`git show 9fbf5f4c:docs/PRD.md`) are restored alongside v1.2, and that Government stays Azure-only; `python scripts/validate_planning.py` passes (five Mermaid blocks, Fabric/Synapse/Databricks still named, no banned phrase).
-- [ ] `docs/ops/rpo-rto.md` exists with one row per target and every value "target, unmeasured" (RTO 4 h, RPO 15 min from `docs/PRD.md:53`); `docs/dev/platform-ports.md` is generated from `PORTS` and a test fails when it drifts.
+- [x] ADR `docs/adr/<NNNN>-multicloud-hosting.md` (number settled per Clarification 4) exists in the ADR-0008 shape (Status, Date, Deciders, Relates to, Context, Options, Criteria, Decision, Consequences) and records D-1 (the `commercial:` segment off Azure is a boundary label, not a hosting claim), D-2 (Pub/Sub, OpenSearch, Neo4j, ClickHouse and Qdrant recorded OPEN), the outcomes of the owner decisions D-3 to D-12 below (decided 2026-11-16; D-13 stays open), the per-port mapping (design section 3.2), the portable-backend licence notes (asyncpg not psycopg, OpenTofu not Terraform, MinIO AGPL owner note), the platform-outputs schema, the threat-model delta (database, broker, object store and IdP become trust boundaries not managed by Azure on other platforms), the Azure-only features that degrade (design section 6) and the OPEN list (design section 9). D-1 and D-2 were decided by the owner on 2026-11-16, so the ADR records them as decided and items 2-7 do not wait on them (the only owner stop left in this PRP is the exact `CLAUDE.md`/`AGENTS.md` wording in item 6). Evidence: `docs/adr/0010-multicloud-hosting.md` (review APPROVE, owner accepted 2026-12-09); `tests/docs` 171 passed.
+- [x] Given `NS_PLATFORM` unset, When `Settings()` loads, Then `platform == DeploymentTarget.AZURE` and every existing settings, cloud-profile and composition test passes unchanged. Given `NS_PLATFORM=aws|gcp|kubernetes` and `NS_CLOUD=government`, Then loading fails with a validation error naming `NS_PLATFORM`; given an unknown value, Then it fails; given `NS_PLATFORM=kubernetes` and `NS_CLOUD=commercial`, Then it loads and `platform_profile.cloud_profile is None`. Evidence: `packages/core/tests/platform_ports/test_target.py` (12 cases); cross-suite run of 135 settings/cloud test files 2091 passed.
+- [x] Every Protocol in "Interfaces provided" is importable from `neurosphere_core.platform.ports`, is `runtime_checkable`, imports no vendor SDK, and has an in-memory reference implementation used by its unit test (token expiry refresh, publish partition key). No Protocol for the event consumer or the object store is defined under `platform/` (PRP-88 owns them). Evidence: `packages/core/tests/platform_ports/test_ports.py` (isinstance against in-memory twins, token refresh, publish partition key, subprocess no-vendor-import probe, no EventConsumer/ObjectStore under platform). The new Protocols (EventPublisher, SecretReader, TokenProvider, TelemetryExporterFactory, ErrorTranslator, Backends) are runtime_checkable. The designated Protocols are re-exported unchanged, as Item 3's must-not-touch requires; AuditStore, DocBackend, IndexSink, RegisterStore and SiemSink were already not runtime_checkable.
+- [x] `neurosphere_core.platform.inventory.PORTS` lists every port of design section 1 with its Protocol dotted path, required or optional, and the Azure implementation dotted path; a test imports every dotted path, and fails when a Protocol named in `ports/__init__.py` is missing from the inventory. The `event_consumer` and `object_store` entries name PRP-88's paths (`neurosphere_core.eventstream.EventConsumer`, `neurosphere_core.objectstore.ObjectStore`) with `introduced_by="PRP-88"`; the import test treats such an entry as pending (no import) until PRP-88 clears the flag. Evidence: `packages/core/tests/platform_ports/test_inventory.py` (35 entries, dotted-path imports, inventory-covers-ports test, PRP-88 pending entries skipped).
+- [x] Given a new non-test product module that imports `azure` (or another vendor root in `FORBIDDEN_ROOTS`) outside an adapter path, When `tests/architecture` runs, Then it fails naming the file; Given a `KNOWN_LEAKS` entry whose file no longer leaks, Then it fails asking for the entry to be removed (the list only shrinks); lazy imports inside functions count. Evidence: `tests/architecture/test_adapter_boundary.py` (new-leak, stale-entry, literal-ceiling, lazy-import and fixture-tree tests; 14 passed).
+- [x] `docs/PRD.md`, `PRP.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md` and `AGENTS.md` state that hosting on Azure, AWS, GCP and on-prem Kubernetes (including an air-gapped, non-classified on-prem install) is in scope by owner decision of 2026-11-16, that the original PRD sections 5a-5g (`git show 9fbf5f4c:docs/PRD.md`) are restored alongside v1.2, and that Government stays Azure-only; `python scripts/validate_planning.py` passes (five Mermaid blocks, Fabric/Synapse/Databricks still named, no banned phrase). Evidence: merge 94941540 (review APPROVE); `python scripts/validate_planning.py` PASS; `tests/test_planning_alignment.py` passed.
+- [x] `docs/ops/rpo-rto.md` exists with one row per target and every value "target, unmeasured" (RTO 4 h, RPO 15 min from `docs/PRD.md:53`); `docs/dev/platform-ports.md` is generated from `PORTS` and a test fails when it drifts. Evidence: `docs/ops/rpo-rto.md`; `docs/dev/platform-ports.md` drift test in `test_inventory.py` and `python -m neurosphere_core.platform.inventory --check`.
 - PRP exit: touched suites, ruff, pyright, `validate_planning.py` pass; PR open with CI green; no file under `services/**`, `infra/**` or `packages/contracts/**` changed.
 
 ## Clarifications (decided)
@@ -48,7 +50,7 @@ Out of scope: rewiring any composition root or adapter (API seam and adapter pac
 | D-2 | Backend strategy (program decision D-2) | a native service adapter per cloud; one portable backend set | Decided by the owner 2026-11-16: one portable backend set (PostgreSQL, Kafka API, S3 API plus native GCS, generic OIDC, OTLP, OpenAI-compatible/Bedrock/Vertex model adapters) running on each cloud's managed service or in-cluster, not a native service adapter per cloud (no DynamoDB, Firestore or Pub/Sub adapters). Recorded in the PRP-85 multicloud-hosting ADR |
 | 3 | Where the neutral Protocols live | `neurosphere_core.platform.ports`; per-feature packages | `neurosphere_core.platform.ports` (one module per port family); existing neutral Protocols are designated in place, not moved, so no import breaks |
 | 4 | ADR number | 0009; next free at execution | `docs/adr/` holds 0001-0008 and PRP-69 reserves `0009-mcp-private-network-servers.md`. At execution take the lowest number neither present in `docs/adr/` nor reserved by a `docs/adr/NNNN-` path in an unshipped PRP under `PRPs/backlog/` or `PRPs/active/` (expected 0010). The slug `multicloud-hosting` is fixed; PRP-86..98 cite the ADR by slug |
-| 5 | Port registration for non-Azure adapters | static list in core (Tier-2 appends); `importlib.metadata` entry points | ASSUMPTION: entry-point group `neurosphere.backends` (PRP-87 declares one per adapter package, so W36 PRPs never share a registration file); Azure registers explicitly from its composition roots |
+| 5 | Port registration for non-Azure adapters | static list in core (Tier-2 appends); `importlib.metadata` entry points | Confirmed by the owner 2026-12-09: entry-point group `neurosphere.backends` (PRP-87 declares one per adapter package, so W36 PRPs never share a registration file); Azure registers explicitly from its composition roots |
 | 6 | Does this PRP edit `scripts/validate_planning.py` | own it; leave it | Leave it: the banned phrases are only "No Microsoft Fabric / OneLake" and "No real-data ingestion paths" (`scripts/validate_planning.py:75`), which the amendments do not use; no sixth diagram is added (`:88-90` pins five) |
 | 7 | Where the port page lives | `docs/architecture/ports.md` (design); a published existing folder | `docs/dev/platform-ports.md`: `docs/architecture/` does not exist and is not in the `exclude_docs` allowlist of `mkdocs.yml`, while `docs/dev/` is published |
 | 8 | Leak baseline | the 36 files of the design; regenerate at execution | Regenerate at execution: PRP-70..84 ship before W34 and may add or remove leaks; every entry names the PRP that removes it (87, 88, 95, 98) |
@@ -268,26 +270,43 @@ Composition rewiring; adapters; contract changes; Helm `platform` value or the H
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (D-1 and D-2 and D-3 to D-12 were decided by the owner 2026-11-16; row 5 is an ASSUMPTION for the owner; row 9 is D-13, still open: the owner approves the exact `CLAUDE.md`/`AGENTS.md` diffs in item 6)
+- [x] All clarification questions are decided, not guessed (row 5 confirmed and D-13 approved by the owner 2026-12-09; D-1 and D-2 and D-3 to D-12 were decided by the owner 2026-11-16; row 5 is an ASSUMPTION for the owner; row 9 is D-13, still open: the owner approves the exact `CLAUDE.md`/`AGENTS.md` diffs in item 6)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | prp-85-deployment-target-ports | D-1, D-2 decided 2026-11-16 |
-| 2 | todo | prp-85-deployment-target-ports | |
-| 3 | todo | prp-85-deployment-target-ports | |
-| 4 | todo | prp-85-deployment-target-ports | |
-| 5 | todo | prp-85-deployment-target-ports | |
-| 6 | todo | prp-85-deployment-target-ports | STOP: owner approves CLAUDE.md/AGENTS.md diff (D-13) |
-| 7 | todo | prp-85-deployment-target-ports | |
+| 1 | merged | prp-85-deployment-target-ports @ d4ae002c | review APPROVE (no blocking); owner accepted 2026-12-09; D-1, D-2 decided 2026-11-16; plan approved 2026-12-09 (s-1fe5ad); ADR 0010; tests/docs 171 passed, validate_planning PASS |
+| 2 | merged | prp-85-deployment-target-ports @ ac236063 | review APPROVE; leaf platform/_names.py breaks a cloud<->platform import cycle; 58 passed, cross-suite 135 files 2091 passed, pyright clean |
+| 3 | merged | prp-85-deployment-target-ports @ 04219216 | review APPROVE; 35 PortName values; designated Protocols lazily re-exported (stores pull azure transitively); AlreadyExistsError subclasses StaleVersionError (reason already_exists); 118 passed, pyright clean |
+| 4 | merged | prp-85-deployment-target-ports @ fa0c1370 | review APPROVE; PORTS 35 (33 with Azure impl, 28 required, 2 pending PRP-88); outputs schema + port page drift-checked; 342 passed, pyright clean |
+| 5 | merged | prp-85-deployment-target-ports @ 9f014fd4 | KNOWN_LEAKS 52 (PRP-87 30, PRP-88 18, PRP-95 2, PRP-98 1, D-11 1); review REWORK: computed LEAK_CEILING made literal 52 + `from google import cloud` caught (orchestrator fix); 14 passed, ruff, pyright clean |
+| 6 | merged | prp-85-deployment-target-ports @ 94941540 | D-13 approved as written by the owner 2026-12-09 (temp/PRP-85/d13-proposed.md wording); review APPROVE; validate_planning PASS, planning+docs 172 passed |
+| 7 | merged | prp-85-deployment-target-ports | orchestrator close-out 2026-12-09: changelog fragment, completion note; ruff, pyright (repo) 0 errors, 491 passed, prp_status, validate_planning, changelog, reference --check all exit 0 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- ADR number (D-1 and D-2 decided by the owner 2026-11-16) and the D-13 outcome:
+- Date and PR: 2026-12-09, PR #516.
+- ADR number (D-1 and D-2 decided by the owner 2026-11-16) and the D-13 outcome: `docs/adr/0010-multicloud-hosting.md`. The owner accepted the ADR on 2026-12-09. D-13 was approved as written on 2026-12-09, and the exact wording is in `CLAUDE.md` lines 3 and 5 and `AGENTS.md` line 3. Clarification 5 (entry-point group `neurosphere.backends`) was confirmed by the owner on 2026-12-09.
 - Provided names (for PRP-86..98 authors):
+  - `neurosphere_core.platform.target`: `DeploymentTarget`, `PlatformProfile`, `platform_profile_for`, `PlatformConfigError`. The first two plus `PlatformConfigError` live in the leaf module `platform/_names.py` and are re-exported from `target` and `platform`. `Settings.platform` (`NS_PLATFORM`) and `Settings.platform_profile` are also provided.
+  - `neurosphere_core.platform.ports`: `EventPublisher`, `SecretReader`, `TokenProvider`, `AccessToken`, `TelemetryExporterFactory`, `TelemetryExporters`, and the in-memory twins in `ports.memory`.
+  - Designated Protocols are re-exported lazily through `ports.LAZY`, because their modules pull azure in transitively.
+  - Not `runtime_checkable`: `AuditStore`, `DocBackend`, `IndexSink`, `RegisterStore`, `SiemSink`.
+  - `neurosphere_core.platform.errors`: `AlreadyExistsError`, `PortUnavailableError`, `ErrorTranslator`. `AlreadyExistsError` subclasses `StaleVersionError` (wire code `stale_version`, reason `already_exists`), so branch on `reason`, and note that `except StaleVersionError` also catches create conflicts.
+  - `neurosphere_core.platform.registry`: `PortName` (35 values), `BackendContext`, `BackendFactory`, `Backends`, `BackendRegistry`, `ENTRY_POINT_GROUP`.
+  - `neurosphere_core.platform.inventory`: `PortSpec`, `PORTS`, `port`, `render_markdown`. Regenerate the page with `uv run python -m neurosphere_core.platform.inventory --write`.
+  - `neurosphere_core.platform.outputs`: `PlatformOutputs` and `outputs.schema.json`. Regenerate the schema with `uv run python -m neurosphere_core.platform.outputs --write`.
+  - `tests/architecture/boundary.py`: `SCANNED_ROOTS`, `FORBIDDEN_ROOTS`, `ADAPTER_PATHS`, `KNOWN_LEAKS` and `LEAK_CEILING`. The ceiling is the literal 52; lower it when you delete entries.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: `NS_PLATFORM` (default `azure`).
-- Follow-up issues:
+  - A leaf module `platform/_names.py` was added to break the cloud↔platform import cycle.
+  - Designated Protocols are lazy re-exports, not eager ones.
+  - In `PORTS`, `object_store` names the vendor `azure.storage.blob.aio.ContainerClient` as its Azure implementation until PRP-88. `telemetry_exporter` names the private `observability.telemetry._azure_exporters`. `token_provider` has no Azure implementation, because the Azure composition builds `DefaultAzureCredential` directly (PRP-87/PRP-94).
+  - The item 5 review found the ceiling had been computed as `len(KNOWN_LEAKS)`. The orchestrator made it a literal, added a test for that, and made the scanner catch `from google import cloud`.
+  - The ADR also carries the platform-settings registry, as names only.
+- Descoped items: none.
+- OPEN gates: none in scope. There was no cloud call. Every real AWS, GCP and on-prem run stays OPEN and is handed to PRP-98.
+- Env vars for the operator: `NS_PLATFORM` (default `azure`; `government` only with `azure`).
+- Follow-up issues: none filed. These non-blocking review notes are left for the PRPs that touch the code:
+  - `ports` lacks a `__dir__` for its lazy names.
+  - Duplicate-registration errors inside `load_entry_points` don't name the port.
+  - The `KNOWN_LEAKS` count is 52: PRP-87 30, PRP-88 18, PRP-95 2, PRP-98 1, D-11 1 (docs-assistant model).
 - Product check (can an operator use it without editing files): no, by design; foundation only.

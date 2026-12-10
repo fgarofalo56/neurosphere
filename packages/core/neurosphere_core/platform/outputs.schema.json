@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "DeploymentTarget": {
+      "enum": [
+        "azure",
+        "aws",
+        "gcp",
+        "kubernetes"
+      ],
+      "title": "DeploymentTarget",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "platform": {
+      "$ref": "#/$defs/DeploymentTarget"
+    },
+    "region": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Region"
+    },
+    "api_base_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api Base Url"
+    },
+    "document_store_host": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Document Store Host"
+    },
+    "broker_bootstrap": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Broker Bootstrap"
+    },
+    "object_store_endpoint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Object Store Endpoint"
+    },
+    "oidc_issuer": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Oidc Issuer"
+    },
+    "otlp_endpoint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Otlp Endpoint"
+    },
+    "api_identity": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Api Identity"
+    },
+    "workers_identity": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Workers Identity"
+    },
+    "bucket_names": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Bucket Names",
+      "type": "array"
+    },
+    "topic_names": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Topic Names",
+      "type": "array"
+    },
+    "secret_names": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Secret Names",
+      "type": "array"
+    }
+  },
+  "required": [
+    "platform"
+  ],
+  "title": "PlatformOutputs",
+  "type": "object"
+}
