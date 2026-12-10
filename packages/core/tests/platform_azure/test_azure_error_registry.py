@@ -53,8 +53,49 @@ class _Counting:
 def empty_registry(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     fresh: list[Any] = []
     monkeypatch.setattr(registry, "_translators", fresh)
-    monkeypatch.setattr(registry, "_default_state", {"loading": False, "done": True})
+    monkeypatch.setattr(registry, "_default_state", {"done": True, "loader": None})
     return fresh
+
+
+@pytest.fixture
+def unloaded_registry(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """An empty registry whose default provider has not been loaded yet."""
+    fresh: list[Any] = []
+    monkeypatch.setattr(registry, "_translators", fresh)
+    monkeypatch.setattr(registry, "_default_state", {"done": False, "loader": None})
+    return fresh
+
+
+def _missing(name: str) -> Any:
+    def import_module(module: str) -> None:
+        raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+
+    return import_module
+
+
+def test_a_missing_provider_sdk_leaves_the_registry_empty(
+    unloaded_registry: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(registry.importlib, "import_module", _missing("azure.cosmos"))
+    assert registry.translate_sdk_error(_http(429)) is None
+    assert registry._default_state == {"done": True, "loader": None}  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_broken_provider_import_is_loud_and_retried(
+    unloaded_registry: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(registry.importlib, "import_module", _missing("neurosphere_core.oops"))
+    with pytest.raises(ModuleNotFoundError):
+        registry.translate_sdk_error(_http(429))
+    assert registry._default_state == {"done": False, "loader": None}  # pyright: ignore[reportPrivateUsage]
+
+    # The next call retries the load (the provider module registers itself when it imports).
+    def provider_import(module: str) -> None:
+        registry.register_translator(azure_error_translator)
+
+    monkeypatch.setattr(registry.importlib, "import_module", provider_import)
+    assert isinstance(registry.translate_sdk_error(_http(429)), RateLimitedError)
+    assert registry._default_state == {"done": True, "loader": None}  # pyright: ignore[reportPrivateUsage]
 
 
 def test_azure_mapping_is_unchanged() -> None:

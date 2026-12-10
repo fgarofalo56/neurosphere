@@ -15,7 +15,7 @@ import importlib
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from neurosphere_core.errors import NeuroSphereError
 
@@ -27,10 +27,14 @@ __all__ = ["is_not_found", "register_translator", "translate_sdk_error", "transl
 #: Module that registers the Azure translator on import (loaded lazily when nothing registered).
 _DEFAULT_PROVIDER_MODULE = "neurosphere_core.platform.azure.errors"
 
+#: Top-level package whose absence means "provider SDK not installed" (the only swallowed error).
+_DEFAULT_PROVIDER_SDK = "azure"
+
 _translators: list[ErrorTranslator] = []
-# Re-entrant: importing the default provider calls ``register_translator`` on the same thread.
 _lock = threading.RLock()
-_default_state = {"loading": False, "done": False}
+_loaded = threading.Condition(_lock)
+# ``loader`` is the ident of the thread importing the default provider (``None`` when idle).
+_default_state: dict[str, Any] = {"done": False, "loader": None}
 
 
 def register_translator(translator: ErrorTranslator) -> None:
@@ -40,23 +44,47 @@ def register_translator(translator: ErrorTranslator) -> None:
             _translators.append(translator)
 
 
+def _claim_default_load() -> bool:
+    """True when this thread must import the default provider; waits out another thread's load."""
+    me = threading.get_ident()
+    with _loaded:
+        while not _default_state["done"]:
+            loader = _default_state["loader"]
+            if loader == me:
+                return False  # re-entry from inside the provider import
+            if loader is None:
+                if _translators:
+                    _default_state["done"] = True
+                    return False
+                _default_state["loader"] = me
+                return True
+            _loaded.wait()
+        return False
+
+
 def _ensure_default() -> None:
-    """Load the Azure translator once if no provider has registered one (thread-safe)."""
-    if _default_state["done"]:
+    """Load the Azure translator once if no provider has registered one (thread-safe).
+
+    The import runs outside the registry lock: a provider registering itself from another
+    thread's import must never wait on a thread that holds this lock while importing. Only a
+    missing provider SDK is tolerated; any other import failure propagates and is retried on the
+    next call, so a broken provider never silently disables translation.
+    """
+    if _default_state["done"] or not _claim_default_load():
         return
-    with _lock:
-        if _default_state["done"] or _default_state["loading"]:
-            return
-        _default_state["loading"] = True
-        try:
-            if not _translators:
-                try:
-                    importlib.import_module(_DEFAULT_PROVIDER_MODULE)
-                except ImportError:
-                    pass  # provider SDK absent: the registry stays empty
-        finally:
-            _default_state["loading"] = False
-            _default_state["done"] = True
+    loaded = False
+    try:
+        importlib.import_module(_DEFAULT_PROVIDER_MODULE)
+        loaded = True
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").partition(".")[0] != _DEFAULT_PROVIDER_SDK:
+            raise
+        loaded = True  # provider SDK absent: the registry stays empty, by design
+    finally:
+        with _loaded:
+            _default_state["loader"] = None
+            _default_state["done"] = loaded
+            _loaded.notify_all()
 
 
 def _snapshot() -> tuple[ErrorTranslator, ...]:

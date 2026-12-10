@@ -75,9 +75,6 @@ DEFAULT_LIST_LIMIT: Final = 200
 MAX_LIST_LIMIT: Final = 1000
 _MAX_VERSION_LENGTH: Final = 64
 _TRAILING_NUMBER: Final = re.compile(r"^(.*?)(\d+)$")
-#: Head-only conflicts (another principal written concurrently) are retried this many times.
-
-
 # ---------------------------------------------------------------------------- versions
 
 
