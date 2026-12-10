@@ -18,14 +18,14 @@ from typing import Any, Final
 
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError
-from neurosphere_core.platform.azure.registration import AzureBackendContext
+from neurosphere_core.platform.azure.context import AzureBackendContext
 from neurosphere_core.platform.azure.stores import check_options
 from neurosphere_core.platform.registry import BackendContext, BackendFactory
 from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.stores import CONTAINERS, ensure_local_containers
 
 from neurosphere_api.runtime.backends.ports import ApiPortName
-from neurosphere_api.runtime.backends.registry import ApiBackendRegistry
+from neurosphere_api.runtime.backends.table import ApiBackendRegistry
 from neurosphere_api.runtime.builders import ComponentUnavailableError
 from neurosphere_api.runtime.overrides import CompositionOverrides
 

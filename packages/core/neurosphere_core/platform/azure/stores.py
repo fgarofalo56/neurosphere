@@ -15,12 +15,10 @@ from __future__ import annotations
 
 import importlib
 from collections.abc import Callable, Collection, Mapping
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
+from neurosphere_core.platform.azure.context import AzureBackendContext
 from neurosphere_core.platform.registry import BackendContext, BackendFactory, PortName
-
-if TYPE_CHECKING:
-    from neurosphere_core.platform.azure.registration import AzureBackendContext
 
 __all__ = ["AZURE_FACTORIES", "DEFAULT_CONTAINERS", "check_options"]
 
@@ -35,8 +33,6 @@ DEFAULT_CONTAINERS: Final[Mapping[str, str]] = {
 
 def azure_context(ctx: BackendContext) -> AzureBackendContext:
     """The Azure view of ``ctx``; a plain ``BackendContext`` here is a wiring bug."""
-    from neurosphere_core.platform.azure.registration import AzureBackendContext
-
     if not isinstance(ctx, AzureBackendContext):
         raise TypeError("the Azure provider needs an AzureBackendContext")
     return ctx

@@ -12,4 +12,3 @@ __all__ = ["register"]
 
 def register(registry: BackendRegistry) -> None:
     """Register the cloudauth backends. Stub: registers nothing until PRP-93 and PRP-94 fills it."""
-    del registry
