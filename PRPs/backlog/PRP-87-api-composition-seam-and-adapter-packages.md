@@ -271,7 +271,7 @@ Non-Azure implementations; worker composition; the object-store and event-consum
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | prp-87-api-composition-seam | round 1 stopped on aiobotocore/boto3 conflict; owner chose boto3 + to_thread; WIP d1432841 on worktree-agent-a652451035c9ed3f6; round 2 dispatched |
+| 1 | merged | prp-87-api-composition-seam | boto3+to_thread (amended Cl. 6); 055ad7a3; lock additive only (389+/0-); licences PASS; api+workers Alpine builds PASS; review APPROVE; Snyk SCA pending folder trust |
 | 2 | in-progress | prp-87-api-composition-seam | commit alone, before item 3; dispatched 2026-12-10 |
 | 3 | todo | prp-87-api-composition-seam | |
 | 4 | todo | prp-87-api-composition-seam | |
