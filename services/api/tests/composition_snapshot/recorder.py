@@ -167,8 +167,40 @@ def _children(value: object) -> Iterator[object]:
         yield from attrs.values()
 
 
+#: Recorded in ``reaches`` for any credential or token provider, whatever its concrete class.
+CREDENTIAL_MARKER = "<credential>"
+_CREDENTIAL_MODULES = ("azure.identity", "azure.core.credentials")
+_REGISTRY_NAMES = frozenset({"Backends", "BackendRegistry", "BackendContext"})
+_REGISTRY_MODULE = "neurosphere_core.platform.registry"
+
+
+def _boundary(value: object) -> str | None:
+    """``"credential"``, ``"registry"`` or ``None``: objects the walk treats as opaque leaves.
+
+    Credentials, token providers and backend registries change shape under planned refactors
+    (a raw ``DefaultAzureCredential`` becomes ``AzureTokenProvider(credential)``; builders start
+    to hold a ``Backends`` object) without any behaviour change, and a credential chain varies
+    with the installed SDK and environment. So they are never entered, and never named.
+    """
+    for klass in type(value).__mro__:
+        module = klass.__module__
+        name = klass.__name__
+        if module == _REGISTRY_MODULE or name in _REGISTRY_NAMES:
+            return "registry"
+        if (
+            name.endswith(("Credential", "TokenProvider"))
+            or module in _CREDENTIAL_MODULES
+            or module.startswith(tuple(f"{m}." for m in _CREDENTIAL_MODULES))
+        ):
+            return "credential"
+    return None
+
+
 def reachable_identities(root: object) -> list[str]:
-    """Sorted unique identities of every named instance reachable from ``root``."""
+    """Sorted unique identities of every named instance reachable from ``root``.
+
+    Credentials and token providers contribute one ``CREDENTIAL_MARKER``; registries nothing.
+    """
     # Breadth-first with a visited set: a node is expanded at its shallowest depth, so the result
     # does not depend on dict / set iteration order (hash seed).
     found: set[str] = set()
@@ -178,6 +210,12 @@ def reachable_identities(root: object) -> list[str]:
         following: list[object] = []
         for node in level:
             if isinstance(node, type | FunctionType | BuiltinFunctionType):
+                continue
+            boundary = _boundary(node)
+            if boundary == "credential":
+                found.add(CREDENTIAL_MARKER)
+                continue
+            if boundary == "registry":
                 continue
             if _is_named(type(node)) and not isinstance(node, Enum):
                 found.add(class_identity(node))
@@ -459,9 +497,13 @@ def _validator(cloud: CloudName, clock: FakeClock) -> JwtValidator:
     return JwtValidator(config, jwks, clock=clock)
 
 
+_CLEARED_ENV_PREFIXES = ("NS_", "AZURE_", "IDENTITY_", "MSI_", "IMDS_")
+
+
 def _clear_ns_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Clear ``NS_*`` and the SDK identity variables so construction ignores the environment."""
     for name in sorted(os.environ):
-        if name.startswith("NS_"):
+        if name.startswith(_CLEARED_ENV_PREFIXES) or name == "AZURE_TOKEN_CREDENTIALS":
             monkeypatch.delenv(name, raising=False)
 
 

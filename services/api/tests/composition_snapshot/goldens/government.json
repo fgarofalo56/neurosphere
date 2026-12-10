@@ -1110,16 +1110,7 @@
     "copilot_model_adapter": {
       "class": "neurosphere_core:ApprovedEndpointAdapter",
       "reaches": [
-        "azure:AsyncFailedDACCredential",
-        "azure:AzureCliCredential",
-        "azure:AzureDeveloperCliCredential",
-        "azure:AzurePowerShellCredential",
-        "azure:EnvironmentCredential",
-        "azure:ImdsCredential",
-        "azure:ManagedIdentityCredential",
-        "azure:SharedTokenCacheCredential",
-        "azure:VisualStudioCodeCredential",
-        "composition_snapshot:DefaultAzureCredential",
+        "<credential>",
         "neurosphere_core:AdapterDescriptor"
       ]
     },
@@ -1628,15 +1619,7 @@
     "scan_service": {
       "class": "neurosphere_api:ScanService",
       "reaches": [
-        "azure:AsyncFailedDACCredential",
-        "azure:AzureCliCredential",
-        "azure:AzureDeveloperCliCredential",
-        "azure:AzurePowerShellCredential",
-        "azure:EnvironmentCredential",
-        "azure:ManagedIdentityCredential",
-        "azure:SharedTokenCacheCredential",
-        "azure:VisualStudioCodeCredential",
-        "composition_snapshot:DefaultAzureCredential",
+        "<credential>",
         "neurosphere_api:HttpxResourceGraphReader",
         "neurosphere_api:ScanSettings",
         "neurosphere_api:ScanStore"

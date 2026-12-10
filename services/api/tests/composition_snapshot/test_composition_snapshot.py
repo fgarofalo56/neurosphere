@@ -141,3 +141,42 @@ def test_a_changed_builder_order_fails_the_comparison(monkeypatch: pytest.Monkey
     golden = json.loads(golden_path(_MINIMAL).read_text(encoding="utf-8"))
     assert document["builders"] != golden["builders"]
     assert diff_against_golden(_MINIMAL, document)
+
+
+# -- credentials and providers are opaque ---------------------------------------------------
+
+
+class _StubCredential:
+    """Ends in ``Credential``: the walk treats it as a leaf."""
+
+    def __init__(self) -> None:
+        self.chain = [_Impostor()]
+
+
+class _XTokenProvider:
+    def __init__(self, credential: _StubCredential) -> None:
+        self.credential = credential
+
+
+class _Holder:
+    def __init__(self, inner: object) -> None:
+        self.inner = inner
+
+
+def _probe_reaches(inner: object, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    def install(ctx: BuildContext) -> None:
+        ctx.app.state.credential_probe = _Holder(inner)
+
+    document = record_profile(
+        _MINIMAL, monkeypatch, builders=_with_extra(BuilderSpec("credential-probe", (), install))
+    )
+    return document["state"]["credential_probe"]
+
+
+def test_a_credential_and_a_token_provider_around_it_record_the_same_reaches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    direct = _probe_reaches(_StubCredential(), monkeypatch)
+    wrapped = _probe_reaches(_XTokenProvider(_StubCredential()), monkeypatch)
+    assert direct == wrapped
+    assert direct["reaches"] == ["<credential>"]
