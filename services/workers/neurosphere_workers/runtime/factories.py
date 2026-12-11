@@ -1468,7 +1468,21 @@ class _ClosableHttp:
         await self.client.aclose()
 
 
+def _require_backend(cfg: RuntimeConfig, port: AnyPort) -> None:
+    """Refuse before any settings read when the platform has no backend for ``port``.
+
+    The idle path of a role never builds a store, so without this check a platform with no
+    backend would "build" it and fail on every tick instead of exiting (clarification 15).
+    """
+    if not _backends(cfg).supports(port):
+        raise PortUnavailableError(
+            "platform_backend_missing",
+            f"no backend for {port.value} on {cfg.settings.platform.value}",
+        )
+
+
 async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    _require_backend(cfg, WorkerPortName.documents)
     poll = await resolve_gateway_poll_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(poll, ConnectorIdle) or poll.unconfigured:
