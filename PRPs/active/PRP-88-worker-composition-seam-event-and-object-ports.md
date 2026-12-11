@@ -262,11 +262,11 @@ Nothing here needs `NS_LIVE_APPROVED=1`; every proof runs on fakes and the local
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-a898bdbf (sonnet) | 8f4331ef, merge 848aff82; 3 passed, regen byte-identical, mutation (aggregates container) fails it; 15/15 roles, 5 on idle path only (gateway_poll, foundry_discovery, billing_export, azure_monitor_ai, detections) -> item 1b; 2026-12-11 |
-| 1b | todo | | seeded configured paths for the 5 idle roles, captured before any factories.py edit |
-| 2 | todo | | |
+| 1b | merged | worktree-agent-a5759d94 (sonnet) | acaca8bf, merge c972bd14; additions only (0 golden lines removed), 68 passed; configured variants for gateway_poll, foundry_discovery, billing_export, azure_monitor_ai, detections, actions, lifecycle, evaluation; mutation (gateway container) fails it; 2026-12-11 |
+| 2 | review | worktree-agent-a0b86ccb (sonnet) | 60ed566c + 2c582acb (orchestrator flipped the PRP-85 handoff pin in platform_ports/test_inventory.py to the introduced state: deviation); 209 passed (platform_ports, ports, conformance, architecture); reviewer dispatched 2026-12-11 |
 | 3 | todo | | |
 | 4 | todo | | |
-| 5 | todo | | |
+| 5 | in-progress | agent worktree (sonnet) | dispatched 2026-12-11 |
 | 6a | todo | | |
 | 6b | todo | | |
 | 7 | todo | | |
