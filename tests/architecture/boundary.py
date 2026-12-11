@@ -173,7 +173,6 @@ KNOWN_LEAKS: dict[str, str] = {
     "packages/core/neurosphere_core/copilot/models/foundry_agent.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/blob_content.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/policy_store.py": "PRP-87",
-    "packages/core/neurosphere_core/lifecycle/archive_backend.py": "PRP-87",
     "packages/core/neurosphere_core/observability/telemetry.py": "PRP-95",
     "packages/core/neurosphere_core/sources_status/repository.py": "PRP-87",
     "packages/core/neurosphere_core/stores/containers.py": "PRP-98",
@@ -186,7 +185,6 @@ KNOWN_LEAKS: dict[str, str] = {
     "services/workers/neurosphere_workers/actions/deploy_wiring.py": "PRP-88",
     "services/workers/neurosphere_workers/admin_platform/prices.py": "PRP-88",
     "services/workers/neurosphere_workers/archive/factory.py": "PRP-88",
-    "services/workers/neurosphere_workers/archive/sink.py": "PRP-88",
     "services/workers/neurosphere_workers/detections/role.py": "PRP-88",
     "services/workers/neurosphere_workers/ingestion/wiring.py": "PRP-88",
     "services/workers/neurosphere_workers/policy_eval/assembly.py": "PRP-88",
@@ -198,4 +196,4 @@ KNOWN_LEAKS: dict[str, str] = {
 }
 # A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
 # A PRP that deletes entries lowers this number by the same amount.
-LEAK_CEILING: int = 27
+LEAK_CEILING: int = 25
