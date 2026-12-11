@@ -14,7 +14,14 @@ from typing import Any
 
 from neurosphere_workers.runtime.factories import BUILDERS
 
-from .conftest import REGEN_ENV, REGENERATE, UNBUILDABLE, Recorder
+from .conftest import (
+    CONFIGURED_ENV,
+    REGEN_ENV,
+    REGENERATE,
+    UNBUILDABLE,
+    Recorder,
+    variant_key,
+)
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 COMPOSITION_GOLDEN = GOLDEN_DIR / "worker_composition.json"
@@ -36,6 +43,21 @@ EXPECTED_ROLES = (
     "projections",
     "recommendations",
 )
+#: Roles also recorded on their configured path, as ``<role>[configured]`` (the idle or default
+#: path is the plain ``<role>`` entry).
+CONFIGURED_ROLES = (
+    "actions",
+    "azure_monitor_ai",
+    "billing_export",
+    "detections",
+    "evaluation",
+    "foundry_discovery",
+    "gateway_poll",
+    "lifecycle",
+)
+EXPECTED_KEYS = tuple(
+    sorted((*EXPECTED_ROLES, *(variant_key(role, True) for role in CONFIGURED_ROLES)))
+)
 
 
 def _render(document: dict[str, Any]) -> str:
@@ -46,9 +68,13 @@ async def _record_all(record_role: Recorder) -> tuple[str, str]:
     composition: dict[str, Any] = {}
     bindings: dict[str, Any] = {}
     for role in sorted(BUILDERS):
-        recorded = await record_role(role)
-        composition[role] = recorded["composition"]
-        bindings[role] = recorded["bindings"]
+        for configured in (False, True):
+            if configured and role not in CONFIGURED_ENV:
+                continue
+            recorded = await record_role(role, configured)
+            key = variant_key(role, configured)
+            composition[key] = recorded["composition"]
+            bindings[key] = recorded["bindings"]
     return _render(composition), _render(bindings)
 
 
@@ -84,8 +110,9 @@ def test_goldens_cover_every_role_and_see_stores() -> None:
     composition = json.loads(COMPOSITION_GOLDEN.read_text(encoding="utf-8"))
     bindings = json.loads(BINDINGS_GOLDEN.read_text(encoding="utf-8"))
     assert tuple(sorted(BUILDERS)) == EXPECTED_ROLES
-    assert tuple(sorted(composition)) == EXPECTED_ROLES
-    assert tuple(sorted(bindings)) == EXPECTED_ROLES
+    assert tuple(sorted(CONFIGURED_ENV)) == CONFIGURED_ROLES
+    assert tuple(sorted(composition)) == EXPECTED_KEYS
+    assert tuple(sorted(bindings)) == EXPECTED_KEYS
     # a recording that saw nothing would pass trivially
     built = [name for name, doc in composition.items() if doc["class"] != UNBUILDABLE]
     assert built, "no role could be built"
