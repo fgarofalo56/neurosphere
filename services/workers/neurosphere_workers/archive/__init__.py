@@ -1,6 +1,5 @@
 """Redacted, pseudonymized blob archive (PRP-07 item 4)."""
 
-from neurosphere_workers.archive.protocols import BlobContainer, BlobItem
 from neurosphere_workers.archive.pseudonymize import (
     PERSON_IDENTIFIER_KEYS,
     PSEUDONYM_PREFIX,
@@ -31,8 +30,6 @@ __all__ = [
     "PSEUDONYM_PREFIX",
     "ArchiveSettings",
     "BlobArchiveSink",
-    "BlobContainer",
-    "BlobItem",
     "Manifest",
     "ManifestEntry",
     "blob_name",
