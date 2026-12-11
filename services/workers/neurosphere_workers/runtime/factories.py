@@ -43,7 +43,6 @@ import httpx
 from azure.core.credentials_async import AsyncTokenCredential
 from azure.cosmos.aio import CosmosClient, DatabaseProxy
 from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import ContainerClient
 from neurosphere_connector.write import WriteTargetRegistry
 from neurosphere_connector_azure_billing import AzureBillingConnector, AzureBlobExportSource
 from neurosphere_connector_foundry import (
@@ -1080,7 +1079,7 @@ async def build_recommendations(cfg: RuntimeConfig, lifetime: ClientLifetime) ->
     store = CosmosRecommendationStore.from_client(cosmos, database=cfg.store.database)
     pairs = _pairs(rec.pairs_file)
     data_dir = rec.data_dir
-    container: ContainerClient | None = None
+    container: ObjectStore | None = None
     catalog: CosmosCatalogRepository | None = None
     if archive_mode:
         # Read-only inputs: the redacted archive and the live catalog. The duplicate detector
