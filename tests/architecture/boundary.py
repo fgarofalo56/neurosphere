@@ -188,7 +188,6 @@ KNOWN_LEAKS: dict[str, str] = {
     "services/workers/neurosphere_workers/archive/factory.py": "PRP-88",
     "services/workers/neurosphere_workers/archive/sink.py": "PRP-88",
     "services/workers/neurosphere_workers/detections/role.py": "PRP-88",
-    "services/workers/neurosphere_workers/ingestion/consumer.py": "PRP-88",
     "services/workers/neurosphere_workers/ingestion/wiring.py": "PRP-88",
     "services/workers/neurosphere_workers/policy_eval/assembly.py": "PRP-88",
     "services/workers/neurosphere_workers/quarantine/blob.py": "PRP-88",
@@ -199,4 +198,4 @@ KNOWN_LEAKS: dict[str, str] = {
 }
 # A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
 # A PRP that deletes entries lowers this number by the same amount.
-LEAK_CEILING: int = 28
+LEAK_CEILING: int = 27
