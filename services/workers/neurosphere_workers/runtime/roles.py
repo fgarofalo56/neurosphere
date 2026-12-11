@@ -7,6 +7,7 @@ from typing import Final
 __all__ = [
     "ALL_ROLES_KEYWORD",
     "ROLE_NAMES",
+    "PlatformBackendMissingError",
     "RoleConfigError",
     "UnknownRoleError",
     "parse_roles",
@@ -55,6 +56,20 @@ class RoleConfigError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+class PlatformBackendMissingError(RoleConfigError):
+    """The active ``NS_PLATFORM`` has no backend for a port the configured role needs.
+
+    Unlike other config errors the whole worker process exits non-zero (PRP-88 clarification 15):
+    a worker must never run half its roles on a platform it cannot serve. ``code`` is the
+    ``capability_unavailable`` taxonomy code that the structured log line carries.
+    """
+
+    code = "capability_unavailable"
+
+    def __init__(self, reason: str = "platform_backend_missing") -> None:
+        super().__init__(reason)
 
 
 def parse_roles(raw: str | None) -> tuple[str, ...]:

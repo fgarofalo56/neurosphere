@@ -218,7 +218,7 @@ from neurosphere_workers.runtime.checkpoint import CheckpointStore
 from neurosphere_workers.runtime.identity import PolicyStack, build_identity, build_policy_stack
 from neurosphere_workers.runtime.price_refresh import PriceTableRefresher
 from neurosphere_workers.runtime.rechecker import build_permission_rechecker
-from neurosphere_workers.runtime.roles import RoleConfigError
+from neurosphere_workers.runtime.roles import PlatformBackendMissingError, RoleConfigError
 from neurosphere_workers.runtime.search_wiring import wrap_catalog_for_search
 from neurosphere_workers.runtime.settings import (
     ApimWriteSettings,
@@ -2261,4 +2261,4 @@ async def _refusing(
     try:
         return await builder(cfg, lifetime)
     except PortUnavailableError as exc:
-        raise RoleConfigError(exc.reason or "platform_backend_missing") from None
+        raise PlatformBackendMissingError(exc.reason or "platform_backend_missing") from None
