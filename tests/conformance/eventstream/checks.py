@@ -1,4 +1,4 @@
-"""Shared conformance checks for the ``EventConsumer`` port (PRP-88 item 2).
+"""Shared conformance checks for the ``EventConsumer`` port (PRP-88 item 2, hardened in item 4).
 
 Each check takes a fresh ``StreamHarness`` and raises ``AssertionError`` on a violation. The harness
 is deliberately small so it can sit over a real broker (Event Hubs emulator, Kafka) as well as the
@@ -9,7 +9,15 @@ Harness contract:
 * ``partitions``: at least two partition ids that exist and are empty.
 * ``publish``: append bodies to one partition, in order.
 * ``new_consumer(group)``: a fresh consumer for the group. A "restart" is: stop the old consumer
-  (``close`` or cancel its ``run`` task), then ``new_consumer`` for the same group.
+  (``close`` or cancel its ``run`` task), then ``new_consumer`` for the same group. A consumer is
+  not re-runnable after ``close()``, so every restart takes a new one.
+* ``timeout_seconds`` (optional attribute): how long a check waits for events and for a consumer to
+  stop. Defaults to ``TIMEOUT`` (10 s); a real broker needs more (Event Hubs ownership expiry is
+  about 30 s, so its harnesses use about 45 s).
+
+Delivery is at-least-once, so the group-member check asserts on sets and on concurrency, not on
+exact counts: a broker may legitimately redeliver after a rebalance, but two members must never
+handle one partition at the same time.
 """
 
 from __future__ import annotations
@@ -24,6 +32,7 @@ from neurosphere_core.eventstream import EventBatch, EventConsumer
 TIMEOUT = 10.0
 MAX_BATCH = 3
 MAX_WAIT = 0.05
+_HANDLER_DWELL = 0.01  # the group-member handler awaits this long so overlap is observable
 
 
 class StreamHarness(Protocol):
@@ -36,6 +45,11 @@ class StreamHarness(Protocol):
 
 
 Check = Callable[[StreamHarness], Awaitable[None]]
+
+
+def _timeout(h: StreamHarness) -> float:
+    """The harness's own timeout when it sets one, else the module default (read at call time)."""
+    return float(getattr(h, "timeout_seconds", None) or TIMEOUT)
 
 
 class _FailureError(Exception):
@@ -60,14 +74,14 @@ class _Collector:
             self.done.set()
 
 
-async def _drain(consumer: EventConsumer, collector: _Collector) -> None:
+async def _drain(consumer: EventConsumer, collector: _Collector, seconds: float) -> None:
     """Run ``consumer`` until the collector has what it expects, then close and join."""
     task = asyncio.create_task(
         consumer.run(collector, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT)
     )
     try:
         try:
-            await asyncio.wait_for(collector.done.wait(), TIMEOUT)
+            await asyncio.wait_for(collector.done.wait(), seconds)
         except TimeoutError:
             raise AssertionError(
                 f"expected {collector.expected} events, got {len(collector.bodies)}"
@@ -75,7 +89,7 @@ async def _drain(consumer: EventConsumer, collector: _Collector) -> None:
         await asyncio.sleep(0.1)  # let any surplus (redelivery) show up before we stop
     finally:
         await consumer.close()
-        await asyncio.wait_for(task, TIMEOUT)
+        await asyncio.wait_for(task, seconds)
 
 
 def _bodies(prefix: str, count: int) -> list[bytes]:
@@ -87,7 +101,7 @@ async def check_delivers_in_order_per_partition(h: StreamHarness) -> None:
     await h.publish(first, _bodies("a", 10))
     await h.publish(second, _bodies("b", 10))
     collector = _Collector(20)
-    await _drain(h.new_consumer("order"), collector)
+    await _drain(h.new_consumer("order"), collector, _timeout(h))
     for pid, prefix in ((first, "a"), (second, "b")):
         got = [e for b in collector.batches if b.partition_id == pid for e in b.events]
         assert [e.body for e in got] == _bodies(prefix, 10), f"partition {pid} out of order"
@@ -110,12 +124,12 @@ async def check_commit_only_after_handler_returns(h: StreamHarness) -> None:
     task = asyncio.create_task(
         h.new_consumer("crash").run(hangs, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT)
     )
-    await asyncio.wait_for(entered.wait(), TIMEOUT)
+    await asyncio.wait_for(entered.wait(), _timeout(h))
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
     collector = _Collector(2)
-    await _drain(h.new_consumer("crash"), collector)
+    await _drain(h.new_consumer("crash"), collector, _timeout(h))
     assert collector.bodies == _bodies("c", 2), "events were committed before the handler returned"
 
 
@@ -124,36 +138,76 @@ async def _raise_failure() -> None:
 
 
 async def check_redelivery_on_handler_error(h: StreamHarness) -> None:
-    """A handler error propagates out of run, commits nothing and the batch is redelivered."""
+    """A handler error commits nothing and the batch is handled again.
+
+    The port does not say whether ``run`` raises the handler's error or keeps running (an SDK
+    receiver keeps running and re-reads from its checkpoint), so both are accepted. Redelivery is
+    seen either on the same consumer (a second call with the same events) or on a new consumer of
+    the group started after the first one is gone. Nothing may have been committed for the failed
+    attempt: the handler never returns for any later call of the first consumer, and a fresh
+    consumer of the group must still receive the failed events BEFORE any later ones.
+    """
     pid = h.partitions[0]
-    await h.publish(pid, _bodies("e", 2))
+    failed = _bodies("e", 2)
+    await h.publish(pid, failed)
+    timeout = _timeout(h)
+    calls: list[list[bytes]] = []
+    raised = 0
+    redelivered = asyncio.Event()
 
-    async def fails(batch: EventBatch) -> None:
-        await _raise_failure()
+    async def fails_once_then_hangs(batch: EventBatch) -> None:
+        nonlocal raised
+        calls.append([e.body for e in batch.events])
+        if len(calls) == 1:
+            raised += 1
+            await _raise_failure()
+        redelivered.set()
+        await asyncio.Event().wait()  # a redelivery that never returns commits nothing
 
-    consumer = h.new_consumer("errors")
-    raised = False
-    try:
-        await asyncio.wait_for(
-            consumer.run(fails, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT), TIMEOUT
+    task = asyncio.create_task(
+        h.new_consumer("errors").run(
+            fails_once_then_hangs, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT
         )
-    except _FailureError:
-        raised = True
+    )
+    watcher = asyncio.create_task(redelivered.wait())
+    try:
+        await asyncio.wait({task, watcher}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+        assert calls, "the handler was never called"
+        assert raised == 1, "the first handler call must be the failing one"
+        assert redelivered.is_set() or task.done(), (
+            "the failed batch was not redelivered and run neither raised nor stopped"
+        )
+        if task.done() and not task.cancelled():
+            error = task.exception()
+            assert error is None or isinstance(error, _FailureError), (
+                f"run ended with an unexpected error: {error!r}"
+            )
+        if redelivered.is_set():
+            assert calls[1][0] == calls[0][0], "redelivery must start at the failed events"
     finally:
-        await consumer.close()
-    assert raised, "a handler exception must propagate out of run"
-    collector = _Collector(2)
-    await _drain(h.new_consumer("errors"), collector)
-    assert collector.bodies == _bodies("e", 2), "a failed batch must be redelivered"
+        watcher.cancel()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, _FailureError):
+            await task
+    assert calls[0] == failed[: len(calls[0])] and calls[0], (
+        "first call must carry the failed events"
+    )
+    later = _bodies("later", 2)
+    await h.publish(pid, later)
+    collector = _Collector(len(failed) + len(later))
+    await _drain(h.new_consumer("errors"), collector, timeout)
+    assert collector.bodies[: len(failed)] == failed, (
+        "a failed batch must be redelivered before any later event (nothing committed for it)"
+    )
 
 
 async def check_restart_resumes_from_committed_position(h: StreamHarness) -> None:
     pid = h.partitions[0]
     await h.publish(pid, _bodies("r", 5))
-    await _drain(h.new_consumer("resume"), _Collector(5))
+    await _drain(h.new_consumer("resume"), _Collector(5), _timeout(h))
     await h.publish(pid, _bodies("s", 3))
     collector = _Collector(3)
-    await _drain(h.new_consumer("resume"), collector)
+    await _drain(h.new_consumer("resume"), collector, _timeout(h))
     assert collector.bodies == _bodies("s", 3), "restart must resume after the committed events"
 
 
@@ -162,22 +216,39 @@ async def check_groups_are_independent(h: StreamHarness) -> None:
     await h.publish(pid, _bodies("g", 4))
     for group in ("group-one", "group-two"):
         collector = _Collector(4)
-        await _drain(h.new_consumer(group), collector)
+        await _drain(h.new_consumer(group), collector, _timeout(h))
         assert collector.bodies == _bodies("g", 4), f"group {group} must see every event"
 
 
 async def check_one_group_member_per_partition(h: StreamHarness) -> None:
-    """Two members of one group: every event handled once and no partition read by both."""
+    """Two members of one group: every event is handled and no partition is read by both at once.
+
+    At-least-once tolerant: a rebalance may hand a partition from one member to the other and
+    redeliver, so we assert the SET of handled bodies and that two members never had a handler
+    in flight on the same partition at the same time (the lease/ownership guarantee).
+    """
     first, second = h.partitions[0], h.partitions[1]
     await h.publish(first, _bodies("m", 8))
     await h.publish(second, _bodies("n", 8))
-    seen: list[tuple[str, str, bytes]] = []
+    expected = set(_bodies("m", 8) + _bodies("n", 8))
+    handled: set[bytes] = set()
+    in_flight: dict[str, set[str]] = {}
+    overlaps: list[tuple[str, frozenset[str]]] = []
     done = asyncio.Event()
 
     def handler_for(member: str) -> Callable[[EventBatch], Awaitable[None]]:
         async def handle(batch: EventBatch) -> None:
-            seen.extend((member, batch.partition_id, e.body) for e in batch.events)
-            if len(seen) >= 16:
+            pid = batch.partition_id
+            readers = in_flight.setdefault(pid, set())
+            readers.add(member)
+            if len(readers) > 1:
+                overlaps.append((pid, frozenset(readers)))
+            try:
+                await asyncio.sleep(_HANDLER_DWELL)  # a real handler awaits I/O
+            finally:
+                readers.discard(member)
+            handled.update(e.body for e in batch.events)
+            if expected <= handled:
                 done.set()
 
         return handle
@@ -189,21 +260,21 @@ async def check_one_group_member_per_partition(h: StreamHarness) -> None:
         )
         for name, c in members.items()
     ]
+    timeout = _timeout(h)
     try:
-        await asyncio.wait_for(done.wait(), TIMEOUT)
+        try:
+            await asyncio.wait_for(done.wait(), timeout)
+        except TimeoutError:
+            raise AssertionError(
+                f"events lost: {len(expected - handled)} of {len(expected)} never handled"
+            ) from None
         await asyncio.sleep(0.1)
     finally:
         for c in members.values():
             await c.close()
-        await asyncio.wait_for(asyncio.gather(*tasks), TIMEOUT)
-    bodies = [b for _, _, b in seen]
-    assert sorted(bodies) == sorted(_bodies("m", 8) + _bodies("n", 8)), "events lost or duplicated"
-    readers: dict[str, set[str]] = {}
-    for member, pid, _ in seen:
-        readers.setdefault(pid, set()).add(member)
-    assert all(len(v) == 1 for v in readers.values()), (
-        f"a partition was read by two members: {readers}"
-    )
+        await asyncio.wait_for(asyncio.gather(*tasks), timeout)
+    assert handled == expected, "events lost or unexpected events delivered"
+    assert not overlaps, f"a partition was read by two members at once: {overlaps}"
 
 
 CHECKS: dict[str, Check] = {
