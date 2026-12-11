@@ -17,15 +17,16 @@ import json
 import logging
 import re
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from typing import Any, Final, Protocol
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from typing import Any, Final
 
 from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
 from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.objectstore import ObjectStoreSource, as_object_store
 
 from neurosphere_workers.projections.catalog.source import MAX_CHILD_SPANS, LoadedEvent
 
-__all__ = ["ArchiveReader", "ArchiveRecordSource", "ArchiveTraceEventSource", "BlobReadable"]
+__all__ = ["ArchiveReader", "ArchiveRecordSource", "ArchiveTraceEventSource"]
 
 logger = logging.getLogger("neurosphere.workers.runtime")
 
@@ -34,16 +35,6 @@ _SAFE_SEGMENT: Final = re.compile(r"[^/\\\x00-\x1f]+")
 DEFAULT_MAX_BLOBS: Final = 20_000
 DEFAULT_MAX_SCAN: Final = 500
 _CACHE_EVENTS: Final = 2_048
-
-
-class BlobReadable(Protocol):
-    """The slice of the aio ``ContainerClient`` this module uses."""
-
-    def list_blobs(
-        self, name_starts_with: str | None = None, **kwargs: Any
-    ) -> AsyncIterator[Any]: ...
-
-    def download_blob(self, blob: str, **kwargs: Any) -> Awaitable[Any]: ...
 
 
 def _segment_ok(value: str) -> bool:
@@ -55,13 +46,13 @@ class ArchiveReader:
 
     def __init__(
         self,
-        container: BlobReadable,
+        container: ObjectStoreSource,
         *,
         max_blobs: int = DEFAULT_MAX_BLOBS,
         refresh_seconds: float = 1.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._container = container
+        self._store = as_object_store(container)
         self._max_blobs = max_blobs
         self._refresh = refresh_seconds
         self._clock = clock
@@ -73,7 +64,7 @@ class ArchiveReader:
         prefix = f"{customer_id}/"
         found: dict[str, str] = {}
         try:
-            async for blob in self._container.list_blobs(name_starts_with=prefix):
+            async for blob in self._store.list(prefix, include_metadata=False):
                 name = str(blob.name)
                 if not name.endswith(BLOB_SUFFIX):
                     continue  # manifests and anything that is not an archive record
@@ -103,8 +94,7 @@ class ArchiveReader:
     async def read(self, customer_id: str, blob_name: str) -> dict[str, Any] | None:
         """The decoded archive record, or ``None`` when unreadable or another customer's."""
         try:
-            stream = await self._container.download_blob(blob_name)
-            raw = await stream.readall()
+            raw = await self._store.get(blob_name)
         except Exception as exc:
             raise DependencyTransientError(
                 "archive storage unavailable", reason="archive_storage"
