@@ -266,7 +266,7 @@ Nothing here needs `NS_LIVE_APPROVED=1`; every proof runs on fakes and the local
 | 2 | merged | worktree-agent-a0b86ccb (sonnet) | 60ed566c + 2c582acb (orchestrator flipped the PRP-85 handoff pin in platform_ports/test_inventory.py to the introduced state: deviation); 209 passed (platform_ports, ports, conformance, architecture); review APPROVE (6 non-blocking: stream-check realism 1-4, 6 folded into item 4; 5 noted); merge 0009ece3, 212 passed; 2026-12-11 |
 | 3 | in-progress | agent worktree (sonnet) | coercion seam `objectstore/coerce.py` (raw SDK containers wrapped via explicit-name importlib) so existing test setup is unchanged; dispatched 2026-12-11 |
 | 4 | in-progress | agent worktree (sonnet) | coercion `eventstream/coerce.py`; owns checks.py hardening from item 2 review; dispatched 2026-12-11 |
-| 5 | in-progress | agent worktree (sonnet) | dispatched 2026-12-11 |
+| 5 | merged | worktree-agent-ab5e1052 (sonnet) | 238bc8fb, merge 89bd4f9a; workers 1158 passed 3 xfailed (strict xfail: the 3 Protocol modules still load azure TRANSITIVELY via runtime/__init__ -> neurosphere_core.clients and cloud.settings -> pydantic_settings; direct imports gone); pyright 0; ratchet forced the KNOWN_LEAKS shrink now (3 entries, LEAK_CEILING 31 -> 28, orchestrator Tier-2 edit): each later merge shrinks its own entries; 2026-12-11 |
 | 6a | todo | | |
 | 6b | todo | | |
 | 7 | todo | | |
