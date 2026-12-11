@@ -1,6 +1,8 @@
 ---
 name: PRP-87-api-composition-seam-and-adapter-packages
-status: backlog
+status: shipped
+shipped: 2026-12-10
+pr: 517
 priority: P1
 order: 78
 review: required
@@ -33,12 +35,12 @@ Out of scope: the worker composition (`services/workers/neurosphere_workers/runt
 - Every Azure SDK is a hard dependency of `neurosphere-core` (`packages/core/pyproject.toml:11-17`); no adapter package exists; the five `uv --frozen` Dockerfiles already copy `packages/` (`services/api/Dockerfile:18`, `services/workers/Dockerfile:18`, both `Dockerfile.dev:16`, `scripts/sandbox/Dockerfile.seed:17`), so new packages under `packages/` need no Dockerfile edit.
 
 ## Acceptance criteria
-- [ ] No Azure behaviour change, proved five ways: (1) the composition snapshot (item 2), captured from the pre-refactor code and committed before any rewiring, is byte-identical after every later item; (2) every existing suite in the gates passes with no existing test file edited; (3) `services/api/tests/test_openapi_drift.py` passes with no regeneration diff; (4) the `real-stack` workflow (`.github/workflows/real-stack.yml`, triggered by `services/**` and `packages/**`) is green on the PR; (5) no file under `infra/**`, `docker-compose.yml` or any Dockerfile changes, so the Helm and Bicep goldens are untouched.
-- [ ] Given `NS_PLATFORM` unset or `azure`, When the API composes, Then entry points in group `neurosphere.backends` are never loaded and every component is built by the Azure provider. Given `NS_PLATFORM=kubernetes` (local env) with no adapter registered, Then composition completes, every store-backed component reports `failed("platform_backend_missing")`, `/readyz` is 503 with reason codes only, and `create_cosmos_client` and `DefaultAzureCredential` are never called (asserted by patched factories that raise).
-- [ ] No builder under `services/api/neurosphere_api/runtime/builders/` and not `runtime/compose.py` imports `azure` or names a `Cosmos*` class; they obtain stores, clients and credentials only through `ctx.backends` (checked by a test that scans those files).
-- [ ] `tests/architecture` `KNOWN_LEAKS` loses every API and core file this PRP fixes (at least `runtime/compose.py`, `runtime/builders/*.py`, `ingest/publisher.py`, `sandbox/repository.py`, `gateway/dependencies.py`, `clients/errors.py`, `policy_admin.py`, `gateway/records.py`, `lifecycle/jobs.py`, both `lifecycle_delete.py`, `approved_endpoint.py`, `rest.py`, `gating.py`, `endpoint_judge.py`), and the ratchet test passes.
-- [ ] `uv sync` resolves; `uv lock --check` passes; the lock diff adds only the five workspace members and the new dependencies with their transitive packages (no unrelated version moves, reported in the item notes); `python scripts/licenses_report.py --check` passes with a row for every new package; ADR-0002 carries a pin row (version range, licence, source URL, date looked up) for every new Python dependency and every tool and container image the program names; the API and worker images still build from their Dockerfiles (Alpine base: musl wheels or a build step must exist for every new native dependency).
-- [ ] The `portable` marker is registered and deselected by default (`addopts`), so CI's `python` job skips container-backed conformance suites exactly as it skips `integration`.
+- [x] No Azure behaviour change, proved five ways: (1) the composition snapshot (item 2), captured from the pre-refactor code and committed before any rewiring, is byte-identical after every later item; (2) every existing suite in the gates passes with no existing test file edited; (3) `services/api/tests/test_openapi_drift.py` passes with no regeneration diff; (4) the `real-stack` workflow (`.github/workflows/real-stack.yml`, triggered by `services/**` and `packages/**`) is green on the PR; (5) no file under `infra/**`, `docker-compose.yml` or any Dockerfile changes, so the Helm and Bicep goldens are untouched.
+- [x] Given `NS_PLATFORM` unset or `azure`, When the API composes, Then entry points in group `neurosphere.backends` are never loaded and every component is built by the Azure provider. Given `NS_PLATFORM=kubernetes` (local env) with no adapter registered, Then composition completes, every store-backed component reports `failed("platform_backend_missing")`, `/readyz` is 503 with reason codes only, and `create_cosmos_client` and `DefaultAzureCredential` are never called (asserted by patched factories that raise).
+- [x] No builder under `services/api/neurosphere_api/runtime/builders/` and not `runtime/compose.py` imports `azure` or names a `Cosmos*` class; they obtain stores, clients and credentials only through `ctx.backends` (checked by a test that scans those files).
+- [x] `tests/architecture` `KNOWN_LEAKS` loses every API and core file this PRP fixes (at least `runtime/compose.py`, `runtime/builders/*.py`, `ingest/publisher.py`, `sandbox/repository.py`, `gateway/dependencies.py`, `clients/errors.py`, `policy_admin.py`, `gateway/records.py`, `lifecycle/jobs.py`, both `lifecycle_delete.py`, `approved_endpoint.py`, `rest.py`, `gating.py`, `endpoint_judge.py`), and the ratchet test passes.
+- [x] `uv sync` resolves; `uv lock --check` passes; the lock diff adds only the five workspace members and the new dependencies with their transitive packages (no unrelated version moves, reported in the item notes); `python scripts/licenses_report.py --check` passes with a row for every new package; ADR-0002 carries a pin row (version range, licence, source URL, date looked up) for every new Python dependency and every tool and container image the program names; the API and worker images still build from their Dockerfiles (Alpine base: musl wheels or a build step must exist for every new native dependency).
+- [x] The `portable` marker is registered and deselected by default (`addopts`), so CI's `python` job skips container-backed conformance suites exactly as it skips `integration`.
 - PRP exit: gates pass; PR open with CI green including `real-stack`, `security` and `helm`; no Tier-3 file changes except `PRPs/**` status files.
 
 ## Clarifications (decided)
@@ -313,4 +315,12 @@ Non-Azure implementations; worker composition; the object-store and event-consum
   - #519: `health/router.py` still calls `probes_from_env`, and `foundry_agent.py` still takes `AsyncTokenCredential` (`cast` in `gating.py`).
   - Neutral options context for the PRP-89 adapters, from the item 3 note.
 - Final `KNOWN_LEAKS`: 31 entries, down from 52 (`LEAK_CEILING` 31).
+- CI record: PR #517 head e253c3e0 has 35 check runs successful, 4 skipped and 0 failed, including CodeQL (python and javascript-typescript), `real-stack`, `real-stack-browser`, `helm 4 lint and template`, every python test shard and the image SBOM/Trivy/Grype jobs. The close-out commits after it change only PRP and planning files, plus the changelog fragment.
+- Acceptance evidence:
+  - AC2: `services/api/tests/runtime_backends/test_select_backends.py` and `test_non_azure_composition.py` (strict `platform_backend_missing` for the 9 directly store-backed components; dependents and optional components listed with reasons; patched factories raise).
+  - AC3: `services/api/tests/runtime_backends/test_builders_use_ports.py` (an AST scan of `builders/*.py` and `compose.py`).
+  - AC4: none of the listed files is left in `tests/architecture/boundary.py`, and `tests/architecture` passes.
+  - AC5: `uv lock --check` resolves (175 packages); `licenses_report.py --check` reports PASS (627 dependencies); the lock is additive only; item 1 built the api and workers Alpine images, and the CI image jobs cover the final head.
+  - AC6: the `pyproject.toml` `addopts` deselect `portable`, and the marker is registered.
+  - AC1: (1) the snapshot is unchanged after every item; (3) `test_openapi_drift.py` passes with no regeneration; (5) `git diff origin/main...HEAD` touches no infra, compose or Dockerfile file. (2): every gate suite passes; the only edits to existing test files are the two `port()`-only fake additions in Deviation 1 (the owner extended the 2026-12-10 decision to `test_hitl_wiring.py` at close-out the same day) and the deletion-only `boundary.py` ratchet. (4): `real-stack` is green on PR #517 (CI record below).
 - Product check (can an operator use it without editing files): yes for Azure, unchanged; no other platform is usable until PRP-89..96.
