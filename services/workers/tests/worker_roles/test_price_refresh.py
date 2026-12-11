@@ -13,7 +13,7 @@ from neurosphere_core.cloud import Settings
 from neurosphere_core.ledger import PriceTable
 from neurosphere_core.pricing.loader import load_snapshot_file
 from neurosphere_core.pricing.models import PriceSnapshot
-from neurosphere_workers.runtime import factories
+from neurosphere_workers.runtime import backends_azure, factories
 from neurosphere_workers.runtime.factories import RuntimeConfig, build_aggregates
 from neurosphere_workers.runtime.price_refresh import PriceTableRefresher
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
@@ -159,10 +159,10 @@ async def test_aggregates_role_swaps_projection_between_ticks(
     monkeypatch.setattr(factories, "_cosmos", fake_cosmos)
     monkeypatch.setattr(factories, "_database", lambda cfg, client: _Db())
     monkeypatch.setattr(factories, "_list_price_snapshots", fake_list)
-    monkeypatch.setattr(factories, "_outbox_reader", lambda db: reader)
+    monkeypatch.setattr(backends_azure, "_outbox_reader", lambda db: reader)
     monkeypatch.setattr(factories, "_archive_container", lambda cfg, lifetime: object())
-    monkeypatch.setattr(factories, "CosmosAggregateStore", lambda container: object())
-    monkeypatch.setattr(factories, "CosmosLedgerStore", lambda container: object())
+    monkeypatch.setattr(backends_azure, "CosmosAggregateStore", lambda container: object())
+    monkeypatch.setattr(backends_azure, "CosmosLedgerStore", lambda container: object())
     monkeypatch.setattr(factories, "StoreLedgerSource", lambda ledger: object())
     monkeypatch.setattr(factories, "ArchiveReader", lambda container: object())
     monkeypatch.setattr(factories, "ArchiveTraceEventSource", lambda reader_: object())

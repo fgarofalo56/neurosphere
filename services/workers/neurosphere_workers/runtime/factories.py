@@ -68,7 +68,6 @@ from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.capabilities import load_matrix
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
 from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
-from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
     ClientLifetime,
     arm_client,
@@ -103,7 +102,6 @@ from neurosphere_core.hitl import HitlService
 from neurosphere_core.hitl.decisions import DecisionLog
 from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.ledger import PriceTable
-from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from neurosphere_core.lifecycle import TargetRegistry
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from neurosphere_core.objectstore import ObjectStore
@@ -196,13 +194,10 @@ from neurosphere_workers.ingestion.wiring import build_pipeline_deps
 from neurosphere_workers.lifecycle.assembly import LifecycleParts, assemble, build_targets
 from neurosphere_workers.policy_eval.assembly import build_policy_eval
 from neurosphere_workers.projections.catalog import CatalogProjection
-from neurosphere_workers.projections.catalog.quarantine_cosmos import CosmosCandidateQuarantine
 from neurosphere_workers.projections.catalog.scope import ScopeProvider
 from neurosphere_workers.projections.outbox import (
     SINK_AGGREGATES,
     SINK_CATALOG,
-    CosmosCheckpointStore,
-    CosmosOutboxStore,
     OutboxReader,
     SinkHandler,
 )
@@ -465,28 +460,38 @@ def _lazy_scopes(cfg: RuntimeConfig, cosmos: CosmosClient) -> LazyScopeProvider:
     return LazyScopeProvider(build)
 
 
-def _identity_resolver(db: DatabaseProxy, scopes: ScopeProvider) -> Any:
+def _catalog(cfg: RuntimeConfig, cosmos: CosmosClient) -> Any:
+    """The catalog repository over the shared client's database."""
+    return _store(cfg, WorkerPortName.catalog_store, cosmos, db=_database(cfg, cosmos))
+
+
+def _identity_resolver(cfg: RuntimeConfig, cosmos: CosmosClient, scopes: ScopeProvider) -> Any:
     """PRP-137: one alias resolver per role, over the catalog in the worker's own scope."""
-    repo = CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER))
-    return build_agent_identity_resolver(repo, scopes)
+    return build_agent_identity_resolver(_catalog(cfg, cosmos), scopes)
 
 
-def _outbox_reader(db: DatabaseProxy) -> OutboxReader:
-    return OutboxReader(
-        CosmosOutboxStore(db.get_container_client(_OUTBOX_CONTAINER)),
-        CosmosCheckpointStore(db.get_container_client(_OUTBOX_CHECKPOINT_CONTAINER)),
+def _outbox_reader(cfg: RuntimeConfig, cosmos: CosmosClient) -> OutboxReader:
+    reader: OutboxReader = _store(
+        cfg, WorkerPortName.outbox_reader, cosmos, db=_database(cfg, cosmos)
     )
+    return reader
+
+
+def _aggregate_stores(cfg: RuntimeConfig, cosmos: CosmosClient) -> tuple[Any, StoreLedgerSource]:
+    """``(aggregate store, ledger source)`` of the aggregates projection."""
+    store, ledger = _store(cfg, WorkerPortName.aggregate_stores, cosmos, db=_database(cfg, cosmos))
+    return store, StoreLedgerSource(ledger)
 
 
 async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(cfg.settings, stack=stack, worker=cfg.worker, customer_id=customer)
-    resolver = _identity_resolver(db, identity.scope_provider)
+    resolver = _identity_resolver(cfg, cosmos, identity.scope_provider)
+    review_queue, quarantine = _store(cfg, WorkerPortName.projection_stores, cosmos)
     source = ResolvingTraceEventSource(
         ArchiveTraceEventSource(ArchiveReader(_archive_container(cfg, lifetime))), resolver
     )
@@ -495,15 +500,15 @@ async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
             cfg.cloud,
             cfg.settings.cloud_profile,
             lifetime,
-            CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            _catalog(cfg, cosmos),
         ),
-        review_queue=CosmosReviewQueue.from_client(cosmos, database=cfg.store.database),
+        review_queue=review_queue,
         source=source,
         scope_provider=identity.scope_provider,
-        quarantine=CosmosCandidateQuarantine.from_client(cosmos, database=cfg.store.database),
+        quarantine=quarantine,
         quarantine_warn=CatalogProjectionSettings().quarantine_warn,
     )
-    tick = _drain_tick(_outbox_reader(db), SINK_CATALOG, customer, projection.handle)
+    tick = _drain_tick(_outbox_reader(cfg, cosmos), SINK_CATALOG, customer, projection.handle)
     drafts = projection.stats
     return CountersRole(
         _tick_role("projections", tick, cfg),
@@ -521,15 +526,13 @@ async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
 async def build_aggregates(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     initial = await _list_price_snapshots(cfg)
     refresher = PriceTableRefresher(
         partial(_list_price_snapshots, cfg), initial, cfg.worker.price_refresh_seconds
     )
-    reader = _outbox_reader(db)
-    store = CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER))
-    ledger = StoreLedgerSource(CosmosLedgerStore(db.get_container_client(_LEDGER_CONTAINER)))
-    resolver = _identity_resolver(db, _lazy_scopes(cfg, cosmos))
+    reader = _outbox_reader(cfg, cosmos)
+    store, ledger = _aggregate_stores(cfg, cosmos)
+    resolver = _identity_resolver(cfg, cosmos, _lazy_scopes(cfg, cosmos))
     events = ResolvingTraceEventSource(
         ArchiveTraceEventSource(ArchiveReader(_archive_container(cfg, lifetime))), resolver
     )
@@ -560,7 +563,7 @@ class ResolvingHandlers:
     """The aggregates and catalog handlers over resolving sources (PRP-137 re-resolution job)."""
 
     reader: ArchiveReader
-    store: CosmosAggregateStore
+    store: Any
     aggregates: AggregateProjection
     catalog: CatalogProjection
     resolver: Any
@@ -571,14 +574,14 @@ async def build_resolving_handlers(
 ) -> ResolvingHandlers:
     """Public for ``python -m neurosphere_workers.agent_identity``: same wiring as the roles."""
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(
         cfg.settings, stack=stack, worker=cfg.worker, customer_id=cfg.customer_id
     )
-    resolver = _identity_resolver(db, identity.scope_provider)
+    resolver = _identity_resolver(cfg, cosmos, identity.scope_provider)
+    review_queue, quarantine = _store(cfg, WorkerPortName.projection_stores, cosmos)
     reader = ArchiveReader(_archive_container(cfg, lifetime))
     events = ResolvingTraceEventSource(ArchiveTraceEventSource(reader), resolver)
     refresher = PriceTableRefresher(
@@ -586,8 +589,7 @@ async def build_resolving_handlers(
         await _list_price_snapshots(cfg),
         cfg.worker.price_refresh_seconds,
     )
-    store = CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER))
-    ledger = StoreLedgerSource(CosmosLedgerStore(db.get_container_client(_LEDGER_CONTAINER)))
+    store, ledger = _aggregate_stores(cfg, cosmos)
     aggregates = AggregateProjection(
         store=store, ledger=ledger, events=events, prices=refresher.table
     )
@@ -596,12 +598,12 @@ async def build_resolving_handlers(
             cfg.cloud,
             cfg.settings.cloud_profile,
             lifetime,
-            CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            _catalog(cfg, cosmos),
         ),
-        review_queue=CosmosReviewQueue.from_client(cosmos, database=cfg.store.database),
+        review_queue=review_queue,
         source=events,
         scope_provider=identity.scope_provider,
-        quarantine=CosmosCandidateQuarantine.from_client(cosmos, database=cfg.store.database),
+        quarantine=quarantine,
         quarantine_warn=CatalogProjectionSettings().quarantine_warn,
     )
     return ResolvingHandlers(reader, store, aggregates, catalog, resolver)
@@ -1384,7 +1386,7 @@ async def build_evaluation(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Role
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
     results = CosmosEvaluationStore.from_client(cosmos, database=cfg.store.database)
-    resolver = _identity_resolver(_database(cfg, cosmos), _lazy_scopes(cfg, cosmos))
+    resolver = _identity_resolver(cfg, cosmos, _lazy_scopes(cfg, cosmos))
     source = ResolvingRecordSource(
         ArchiveRecordSource(ArchiveReader(_archive_container(cfg, lifetime)), customer), resolver
     )
