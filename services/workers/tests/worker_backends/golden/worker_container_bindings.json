@@ -38,6 +38,51 @@
       "revocations"
     ]
   },
+  "actions[configured]": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosAdminConfigRepository -> cosmos:admin_config",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit_tail",
+      "neurosphere_core:CosmosDecisionStore -> cosmos:hitl_decisions",
+      "neurosphere_core:CosmosExecutionControl -> cosmos:action_execution_control",
+      "neurosphere_core:CosmosGatewayStore -> cosmos:gateways",
+      "neurosphere_core:CosmosHitlStore -> cosmos:hitl_items",
+      "neurosphere_core:CosmosIntentStore -> cosmos:action_intents",
+      "neurosphere_core:CosmosOutboxStore -> cosmos:notification_outbox",
+      "neurosphere_core:CosmosPlanApprovalRepository -> cosmos:deploy_plan_approvals",
+      "neurosphere_core:CosmosPolicyRepository -> cosmos:policy",
+      "neurosphere_core:CosmosRegisterStore -> cosmos:snapshot-deploy-register",
+      "neurosphere_core:CosmosRevocationStore -> cosmos:revocations",
+      "neurosphere_workers:CosmosRuntimeCheckpointStore -> cosmos:outbox-checkpoints"
+    ],
+    "cosmos_requested": [
+      "action_execution_control",
+      "action_intents",
+      "admin_config",
+      "admin_config",
+      "admin_config",
+      "aggregates",
+      "audit",
+      "audit_tail",
+      "catalog",
+      "deploy_plan_approvals",
+      "gateways",
+      "hitl_decisions",
+      "hitl_items",
+      "interaction_capture_policies",
+      "notification_outbox",
+      "outbox-checkpoints",
+      "platform_control_snapshots",
+      "policy",
+      "policy",
+      "policy_definitions",
+      "policy_violations",
+      "revocations",
+      "revocations",
+      "snapshot-deploy-register"
+    ]
+  },
   "aggregates": {
     "blob_requested": [
       "ns-archive"
@@ -64,9 +109,30 @@
       "admin_config"
     ]
   },
+  "azure_monitor_ai[configured]": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_workers:CosmosRuntimeCheckpointStore -> cosmos:outbox-checkpoints"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "outbox-checkpoints"
+    ]
+  },
   "billing_export": {
     "blob_requested": [],
     "bound": [],
+    "cosmos_requested": [
+      "admin_config"
+    ]
+  },
+  "billing_export[configured]": {
+    "blob_requested": [
+      "snapshot-exports"
+    ],
+    "bound": [
+      "neurosphere_connector_azure_billing:AzureBlobExportSource -> blob:snapshot-exports"
+    ],
     "cosmos_requested": [
       "admin_config"
     ]
@@ -75,6 +141,21 @@
     "blob_requested": [],
     "bound": [],
     "cosmos_requested": []
+  },
+  "detections[configured]": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosGatewayStore -> cosmos:gateways",
+      "neurosphere_core:CosmosRecommendationStore -> cosmos:recommendations"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "catalog",
+      "gateways",
+      "policy",
+      "recommendations",
+      "revocations"
+    ]
   },
   "evaluation": {
     "blob_requested": [
@@ -92,6 +173,35 @@
       "evaluation_runs"
     ]
   },
+  "evaluation[configured]": {
+    "blob_requested": [
+      "ns-archive"
+    ],
+    "bound": [
+      "neurosphere_core:CosmosEvaluationStore -> cosmos:evaluation_results",
+      "neurosphere_core:CosmosEvaluationStore -> cosmos:evaluation_runs",
+      "neurosphere_core:CosmosHitlStore -> cosmos:hitl_items",
+      "neurosphere_core:CosmosPolicyRepository -> cosmos:policy",
+      "neurosphere_workers:ArchiveReader -> blob:ns-archive"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "admin_config",
+      "admin_config",
+      "audit",
+      "audit_tail",
+      "catalog",
+      "evaluation_results",
+      "evaluation_runs",
+      "hitl_decisions",
+      "hitl_items",
+      "notification_outbox",
+      "policy",
+      "policy",
+      "revocations",
+      "revocations"
+    ]
+  },
   "foundry_discovery": {
     "blob_requested": [],
     "bound": [],
@@ -99,11 +209,34 @@
       "admin_config"
     ]
   },
+  "foundry_discovery[configured]": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosBackend -> cosmos:catalog",
+      "neurosphere_core:CosmosPolicyRepository -> cosmos:policy"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "catalog",
+      "policy",
+      "revocations"
+    ]
+  },
   "gateway_poll": {
     "blob_requested": [],
     "bound": [],
     "cosmos_requested": [
       "admin_config"
+    ]
+  },
+  "gateway_poll[configured]": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosGatewayStore -> cosmos:gateways"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "gateways"
     ]
   },
   "hitl_timers": {
@@ -177,6 +310,38 @@
       "audit_tail",
       "catalog",
       "cost-ledger",
+      "lifecycle_holds",
+      "lifecycle_mappings",
+      "lifecycle_requests",
+      "lifecycle_requests",
+      "outbox-checkpoints"
+    ]
+  },
+  "lifecycle[configured]": {
+    "blob_requested": [
+      "ns-archive",
+      "snapshot-interactions"
+    ],
+    "bound": [
+      "neurosphere_core:ArchiveLifecycleBackend -> blob:ns-archive",
+      "neurosphere_core:BlobInteractionContent -> blob:snapshot-interactions",
+      "neurosphere_core:CatalogLifecycleBackend -> cosmos:catalog",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit_tail",
+      "neurosphere_core:CosmosHoldRegistry -> cosmos:lifecycle_holds",
+      "neurosphere_core:CosmosInteractionIndex -> cosmos:interaction_index",
+      "neurosphere_core:CosmosJobStore -> cosmos:lifecycle_requests",
+      "neurosphere_core:CosmosMappingStore -> cosmos:lifecycle_mappings",
+      "neurosphere_core:CosmosRequestQueue -> cosmos:lifecycle_requests",
+      "neurosphere_core:LedgerLifecycleBackend -> cosmos:cost-ledger",
+      "neurosphere_workers:CosmosRuntimeCheckpointStore -> cosmos:outbox-checkpoints"
+    ],
+    "cosmos_requested": [
+      "audit",
+      "audit_tail",
+      "catalog",
+      "cost-ledger",
+      "interaction_index",
       "lifecycle_holds",
       "lifecycle_mappings",
       "lifecycle_requests",

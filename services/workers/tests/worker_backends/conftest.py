@@ -511,18 +511,88 @@ def _config() -> RuntimeConfig:
     return RuntimeConfig(Settings(env="local"), WorkerSettings(), StoreSettings(), AuthSettings())
 
 
-Recorder = Callable[[str], Any]
+Recorder = Callable[..., Any]
+
+_DOMAIN = "commercial:synthco:snapshot:domain:d1"
+#: Placeholders only: nothing authenticates with these (the clients are fakes, no network).
+_PRODUCER = "snapshot-" + "producer"
+_GUID_A = "11111111-2222-4333-8444-555555555555"
+_GUID_B = "66666666-7777-4888-9999-000000000000"
+
+#: Minimal environment that takes a connector role off its idle path, keyed by role. A role listed
+#: here is recorded a second time as ``<role>[configured]`` (see ``variant_key``).
+CONFIGURED_ENV: dict[str, dict[str, str]] = {
+    "gateway_poll": {
+        "NS_GATEWAY_POLL_DOMAIN_IDS": _DOMAIN,
+        "NS_GATEWAY_POLL_PRODUCER_SECRET": _PRODUCER,
+        "NS_API_BASE_URL": "http://127.0.0.1:8000",
+    },
+    "foundry_discovery": {
+        "NS_FOUNDRY_DISCOVERY_PROJECTS": "snapshot-resource/snapshot-project",
+        "NS_FOUNDRY_DISCOVERY_DOMAIN_ID": _DOMAIN,
+    },
+    "billing_export": {
+        "NS_BILLING_EXPORT_STORAGE_ACCOUNT_URL": "https://snapshotacct.blob.core.windows.net",
+        "NS_BILLING_EXPORT_CONTAINER": "snapshot-exports",
+        "NS_BILLING_EXPORT_MANIFEST_BLOB": "snapshot/manifest.json",
+        "NS_BILLING_EXPORT_DOMAIN_ID": _DOMAIN,
+        "NS_BILLING_EXPORT_PRODUCER_SECRET": _PRODUCER,
+        "NS_API_BASE_URL": "http://127.0.0.1:8000",
+    },
+    "azure_monitor_ai": {
+        "NS_AZURE_MONITOR_AI_WORKSPACE_IDS": f"{_GUID_A},{_GUID_B}",
+        "NS_AZURE_MONITOR_AI_DOMAIN_ID": _DOMAIN,
+        "NS_AZURE_MONITOR_AI_PRODUCER_SECRET": _PRODUCER,
+        "NS_API_BASE_URL": "http://127.0.0.1:8000",
+    },
+    # a write target that reads the gateway registry and the deploy ownership register
+    "actions": {
+        "NS_APIM_ENABLED": "true",
+        "NS_APIM_GATEWAY_ID": "gw-" + "0123456789abcdef" * 2,
+        "NS_APIM_DOMAIN_ID": _DOMAIN,
+        "NS_DEPLOY_APPLY_ENABLED": "true",
+        "NS_DEPLOY_APPLY_REGISTER_CONTAINER": "snapshot-deploy-register",
+    },
+    # the interaction_content target (Cosmos index plus blob content)
+    "lifecycle": {"NS_INTERACTION_CONTENT_CONTAINER": "snapshot-interactions"},
+    # the offline pilot stage (policy stack, identity and a HITL service on top of the online one)
+    "evaluation": {
+        "NS_WORKER_EVAL_PILOT_DATASET_IDS": "sbx-groundedness-pilot",
+        "NS_WORKER_EVAL_PILOT_DOMAIN_ID": _DOMAIN,
+        "NS_WORKER_EVAL_PILOT_SUBJECT_ID": "commercial:synthco:snapshot:agent:a1",
+    },
+    # every rule: content filter, shadow AI (subscriptions) and the gateway fragment check
+    "detections": {
+        "NS_WORKER_DETECT_ENABLED": "true",
+        "NS_WORKER_DETECT_DOMAIN_ID": _DOMAIN,
+        "NS_WORKER_DETECT_FOUNDRY_ACCOUNTS": f"{_GUID_A}/snapshot-rg/snapshot-acct/eastus",
+        "NS_WORKER_DETECT_ACCEPTABLE_RAI_POLICIES": "Microsoft.Default",
+        "NS_WORKER_DETECT_REQUIRED_APIM_FRAGMENTS": "snapshot-fragment",
+        "NS_WORKER_DETECT_SUBSCRIPTIONS": _GUID_B,
+    },
+}
+
+
+def variant_key(role: str, configured: bool) -> str:
+    return f"{role}[configured]" if configured else role
 
 
 @pytest.fixture
 def record_role(monkeypatch: pytest.MonkeyPatch) -> Recorder:
-    """``await record_role(name)`` -> ``{"composition": ..., "bindings": ...}`` for one role."""
+    """``await record_role(name, configured=False)`` -> ``{"composition", "bindings"}``."""
     _local_env(monkeypatch)
 
-    async def record(role: str) -> dict[str, Any]:
+    async def record(role: str, configured: bool = False) -> dict[str, Any]:
         FakeBlobContainer.requested = []
         FakeSyncCosmos.requested = []
         calls = Calls()
+        extra = CONFIGURED_ENV[role] if configured else {}
+        with monkeypatch.context() as scoped:
+            for name, value in extra.items():
+                scoped.setenv(name, value)
+            return await _record(role, calls)
+
+    async def _record(role: str, calls: Calls) -> dict[str, Any]:
         async with ClientLifetime() as lifetime:
             with patched_factories(calls), _no_outbound_network():
                 try:
