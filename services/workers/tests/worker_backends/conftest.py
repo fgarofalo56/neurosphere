@@ -44,6 +44,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.storage.blob.aio import ContainerClient
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.clients import factories as client_factories
+from neurosphere_core.objectstore import ObjectStore
 from neurosphere_workers.runtime import factories
 from neurosphere_workers.runtime.factories import BUILDERS, RuntimeConfig
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
@@ -347,14 +348,37 @@ def reachable_identities(root: object) -> list[str]:
     return sorted(found)
 
 
+def _is_object_store_adapter(node: object) -> bool:
+    """True for a project class satisfying the neutral ``ObjectStore`` port (S3/GCS included).
+
+    The ``_is_named`` guard matters: the runtime Protocol check is structural, and the fake blob
+    container answers every attribute through ``__getattr__``.
+    """
+    return not isinstance(node, type) and _is_named(type(node)) and isinstance(node, ObjectStore)
+
+
+def _through_adapters(kids: list[object]) -> Iterator[object]:
+    """Children with object-store adapters replaced by what they wrap (recursively)."""
+    for child in kids:
+        if _is_object_store_adapter(child):
+            yield from _through_adapters(list(_children(child)))
+        else:
+            yield child
+
+
 def bindings(root: object) -> list[str]:
-    """``"<holder> -> <kind>:<name>"`` for each node directly holding a fake client resource."""
+    """``"<holder> -> <kind>:<name>"`` for each node directly holding a fake client resource.
+
+    Object-store adapters are transparent here: a container reached through one is attributed to
+    the nearest non-adapter holder (the sink, reader or backend), so the golden keeps recording
+    which consumer binds which container. The composition golden still records the adapter class.
+    """
     found: set[str] = set()
     for node, kids in walk(root):
-        if isinstance(node, type) or _is_credential(node):
+        if isinstance(node, type) or _is_credential(node) or _is_object_store_adapter(node):
             continue
         holder = class_identity(node)
-        for child in kids:
+        for child in _through_adapters(kids):
             if isinstance(child, FakeCosmosContainer):
                 found.add(f"{holder} -> cosmos:{child.name}")
             elif isinstance(child, FakeSyncContainer):
