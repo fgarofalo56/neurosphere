@@ -61,12 +61,14 @@ def test_azure_implementations_resolve(spec: PortSpec) -> None:
         assert callable(resolved), dotted
 
 
-def test_pending_entries_are_the_prp_88_ports() -> None:
-    pending = {spec.name: spec for spec in PORTS if spec.introduced_by is not None}
-    assert set(pending) == set(PRP_88_PROTOCOLS)
-    for name, spec in pending.items():
-        assert spec.introduced_by == "PRP-88"
-        assert spec.protocol == PRP_88_PROTOCOLS[name]
+def test_prp_88_ports_are_introduced() -> None:
+    # PRP-88 cleared the two introduced_by flags PRP-85 left; no entry may be pending now.
+    pending = [spec.name for spec in PORTS if spec.introduced_by is not None]
+    assert pending == []
+    for name, protocol in PRP_88_PROTOCOLS.items():
+        spec = port(name)
+        assert spec.protocol == protocol
+        assert isinstance(_resolve(protocol), type)
 
 
 def test_every_port_protocol_is_inventoried() -> None:
