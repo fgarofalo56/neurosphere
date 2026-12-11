@@ -284,6 +284,26 @@ class _FakeCtx:
 
         return MagicMock()
 
+    def port(self, name: Any, **options: Any) -> Any:
+        """The Azure provider's own factory for ``name`` over the fake client (as ``ctx.port``)."""
+        from neurosphere_api.runtime.backends.azure import AZURE_API_FACTORIES
+        from neurosphere_core.cloud import Settings
+        from neurosphere_core.platform.azure import AzureBackendContext
+        from neurosphere_core.platform.azure.stores import AZURE_FACTORIES
+
+        settings = Settings()
+        factories = {**AZURE_FACTORIES, **AZURE_API_FACTORIES}
+        return factories[name](
+            AzureBackendContext(
+                settings=settings,
+                platform_profile=settings.platform_profile,
+                environ={},
+                options=options,
+                cosmos_client=self.cosmos_client,
+                database_name=lambda: self.store_settings().database,
+            )
+        )
+
     def store_settings(self) -> Any:
         return SimpleNamespace(database="neurosphere")
 

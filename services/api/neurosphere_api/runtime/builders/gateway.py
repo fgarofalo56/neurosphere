@@ -32,26 +32,19 @@ import logging
 from typing import Final
 
 import httpx
-from azure.identity.aio import DefaultAzureCredential
 from neurosphere_core.clients import arm_client
 from neurosphere_core.cloud import CloudProfile
 from neurosphere_core.errors import InvalidSchemaError
-from neurosphere_core.gateway import (
-    CosmosGatewayStore,
-    GatewayStore,
-    InMemoryGatewayStore,
-)
-from neurosphere_workers.publication import (
-    ApplyRecordLookup,
-    CosmosApplyRecordLookup,
-    InMemoryApplyRecordLookup,
-)
+from neurosphere_core.gateway import GatewayStore, InMemoryGatewayStore
+from neurosphere_core.platform.registry import PortName
+from neurosphere_workers.publication import ApplyRecordLookup, InMemoryApplyRecordLookup
 from pydantic import ValidationError
 
 from neurosphere_api.catalog.grant_publish import APPLY_RECORDS_STATE
 from neurosphere_api.gateway import GatewayPlane, GatewaySettings, configure_gateway_plane
 from neurosphere_api.gateway.dependencies import ArmFactory
 from neurosphere_api.gateway.settings import resolve_store_kind
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     BuildContext,
@@ -73,23 +66,20 @@ def _settings(ctx: BuildContext) -> GatewaySettings:
         raise ComponentUnavailableError("gateway_settings_invalid") from None
 
 
-def _store(ctx: BuildContext, gateway: GatewaySettings) -> GatewayStore:
+def _store(ctx: BuildContext, gateway: GatewaySettings) -> tuple[GatewayStore, bool]:
+    """The store and whether it is the durable (port-built) one."""
     override = ctx.overrides.backend("gateway_store")
     if override is not None:
         if not isinstance(override, GatewayStore):
             raise ComponentUnavailableError("gateway_store_override_invalid")
-        return override
+        return override, False
     try:
         kind = resolve_store_kind(ctx.settings, gateway)
     except InvalidSchemaError:
         raise ComponentUnavailableError("gateway_settings_invalid") from None
     if kind == "memory":
-        return InMemoryGatewayStore()
-    return CosmosGatewayStore.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        container=gateway.cosmos_container,
-    )
+        return InMemoryGatewayStore(), False
+    return ctx.port(PortName.gateway_store, container=gateway.cosmos_container), True
 
 
 def _arm_factory(ctx: BuildContext) -> ArmFactory:
@@ -98,7 +88,8 @@ def _arm_factory(ctx: BuildContext) -> ArmFactory:
         if not callable(override):
             raise ComponentUnavailableError("gateway_arm_override_invalid")
         return override  # type: ignore[return-value]
-    credential = DefaultAzureCredential(
+    credential = ctx.port(
+        ApiPortName.credential,
         authority=ctx.settings.cloud_profile.login_host,
         exclude_environment_credential=ctx.settings.env != "local",
     )
@@ -111,28 +102,24 @@ def _arm_factory(ctx: BuildContext) -> ArmFactory:
 
 
 def _apply_records(
-    ctx: BuildContext, gateway: GatewaySettings, store: GatewayStore
+    ctx: BuildContext, gateway: GatewaySettings, *, durable: bool
 ) -> ApplyRecordLookup:
-    """The apply-record lookup bound to the same place as ``store`` (module docstring)."""
+    """The apply-record lookup bound to the same place as the store (module docstring)."""
     override = ctx.overrides.backend("apim_apply_records")
     if override is not None:
         if not isinstance(override, ApplyRecordLookup):
             raise ComponentUnavailableError("apim_apply_records_override_invalid")
         return override
-    if not isinstance(store, CosmosGatewayStore):
+    if not durable:
         return InMemoryApplyRecordLookup()
-    return CosmosApplyRecordLookup(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        container=gateway.cosmos_container,
-    )
+    return ctx.port(ApiPortName.apply_record_lookup, container=gateway.cosmos_container)
 
 
 def _install(ctx: BuildContext) -> None:
     gateway = _settings(ctx)
     audit = ctx.shared(AUDIT_REPOSITORY)
-    store = _store(ctx, gateway)
-    records = _apply_records(ctx, gateway, store)
+    store, durable = _store(ctx, gateway)
+    records = _apply_records(ctx, gateway, durable=durable)
     plane = GatewayPlane(store=store, audit=audit, arm_factory=_arm_factory(ctx), settings=gateway)
     configure_gateway_plane(ctx.app, plane)
     setattr(ctx.app.state, APPLY_RECORDS_STATE, records)

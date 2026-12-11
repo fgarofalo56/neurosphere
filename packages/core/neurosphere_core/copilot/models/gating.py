@@ -17,9 +17,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from datetime import date
+from typing import Any, cast
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from neurosphere_core.capabilities import (
@@ -34,6 +34,7 @@ from neurosphere_core.copilot.models.endpoints import AdapterConfig, Cloud, endp
 from neurosphere_core.copilot.models.foundry_agent import FoundryAgentAdapter
 from neurosphere_core.copilot.models.protocol import ADAPTER_KINDS, AdapterKind, ModelAdapter
 from neurosphere_core.copilot.models.recorded import FixtureAdapter
+from neurosphere_core.copilot.models.rest import TokenSource
 from neurosphere_core.errors import CapabilityUnavailableError
 
 _FOUNDRY = "foundry"
@@ -163,13 +164,13 @@ def create_adapter(
     availability: AdapterAvailability,
     *,
     cloud: Cloud,
-    credential: AsyncTokenCredential | None = None,
+    credential: TokenSource | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     scenario: str | None = None,
 ) -> ModelAdapter:
     """Build the adapter for an enabled entry; a disabled one raises ``capability_unavailable``.
 
-    ``credential`` is a managed-identity ``AsyncTokenCredential`` (required for the REST
+    ``credential`` is a managed-identity ``TokenSource`` (required for the REST
     adapters). ``scenario`` selects the recorded conversation for the fixture adapter.
     """
     if not availability.enabled:
@@ -186,6 +187,11 @@ def create_adapter(
         return ApprovedEndpointAdapter(
             availability.config, cloud=cloud, credential=credential, transport=transport
         )
+    # FoundryAgentAdapter is typed to the Azure credential (not owned here); it only calls
+    # get_token(scope).token, which any TokenSource provides.
     return FoundryAgentAdapter(
-        availability.config, cloud=cloud, credential=credential, transport=transport
+        availability.config,
+        cloud=cloud,
+        credential=cast("Any", credential),
+        transport=transport,
     )

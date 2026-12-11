@@ -16,9 +16,8 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
-
 from neurosphere_core.clients import translating
+from neurosphere_core.clients.errors import is_not_found
 from neurosphere_core.errors import CapabilityUnavailableError
 from neurosphere_core.lifecycle.adapters import LedgerTarget
 from neurosphere_core.lifecycle.rules import is_audit_container
@@ -76,8 +75,10 @@ class LedgerLifecycleBackend:
         with translating():
             try:
                 doc = await self._container.read_item(item=record_id, partition_key=self._customer)
-            except CosmosResourceNotFoundError:
-                return None
+            except Exception as exc:
+                if is_not_found(exc):
+                    return None
+                raise
         return dict(doc) if doc.get("doc_type") == "entry" else None
 
     async def read(self, record_id: str) -> Mapping[str, Any] | None:
@@ -90,8 +91,10 @@ class LedgerLifecycleBackend:
         with translating():
             try:
                 await self._container.delete_item(item=record_id, partition_key=self._customer)
-            except CosmosResourceNotFoundError:
-                return
+            except Exception as exc:
+                if is_not_found(exc):
+                    return
+                raise
 
     async def page(self, data_class: str, limit: int, after: str | None) -> list[Mapping[str, Any]]:
         if data_class != DATA_CLASS_ENTRY:

@@ -20,17 +20,17 @@ from typing import Final
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.admin import (
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.sources_status import (
     ConfiguredConnector,
-    CosmosSourceStatusRepository,
     InMemorySourceStatusRepository,
     SourceStatusRepository,
 )
 
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     BuildContext,
     BuilderSpec,
@@ -56,9 +56,7 @@ def _statuses(ctx: BuildContext) -> SourceStatusRepository:
         return override
     if isinstance(ctx.overrides.policy_repository, InMemoryPolicyRepository):
         return InMemorySourceStatusRepository()
-    return CosmosSourceStatusRepository.from_client(
-        ctx.cosmos_client(), database=ctx.store_settings().database
-    )
+    return ctx.port(ApiPortName.source_status_store)
 
 
 def _config_repository(ctx: BuildContext) -> AdminConfigRepository:
@@ -70,11 +68,7 @@ def _config_repository(ctx: BuildContext) -> AdminConfigRepository:
         return override
     if isinstance(ctx.overrides.policy_repository, InMemoryPolicyRepository):
         return InMemoryAdminConfigRepository(cloud=cloud)  # type: ignore[arg-type]
-    return CosmosAdminConfigRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
+    return ctx.port(PortName.admin_config_store, cloud=cloud)
 
 
 def _lister(repository: AdminConfigRepository) -> ConfigLister:
