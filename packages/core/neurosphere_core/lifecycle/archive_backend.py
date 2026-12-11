@@ -45,7 +45,14 @@ _NAME: Final = re.compile(
 
 
 def _unavailable(exc: Exception) -> Exception:
-    if isinstance(exc, NeuroSphereError) and not isinstance(exc, DependencyTransientError):
+    # Only a taxonomy error the backend/store raised itself (no SDK cause) passes through. One the
+    # Azure adapter mapped from an SDK failure (ForbiddenError, StaleVersionError, ...) carries
+    # ``__cause__``; it is restamped exactly as the raw SDK error was before the port (PRP-88).
+    if (
+        isinstance(exc, NeuroSphereError)
+        and not isinstance(exc, DependencyTransientError)
+        and exc.__cause__ is None
+    ):
         return exc
     return DependencyTransientError("archive store unavailable", reason="archive_store_unavailable")
 
