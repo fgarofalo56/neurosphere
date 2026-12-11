@@ -10,19 +10,19 @@ the API (``app.state.apim_apply_records``) and in the worker's post-success reco
 over the SAME container and the same core store class, read with :class:`RecordedApply`, a
 read-only view of the facets the catalog records (ids, status, and per step the name, operation
 and ownership). It never imports the connector, so the API stays free of connector packages.
+
+The Cosmos lookup lives in ``records_cosmos`` (PRP-88 item 5); the old name still resolves here
+through a lazy shim, so this module imports no Azure SDK itself.
 """
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+import importlib
+from typing import TYPE_CHECKING, Any, Final, Protocol, runtime_checkable
 
-from azure.cosmos.aio import CosmosClient
-from neurosphere_core.gateway import (
-    DEFAULT_GATEWAY_CONTAINER,
-    CosmosGatewayRecordStore,
-    InMemoryGatewayRecordStore,
-)
-from pydantic import BaseModel, ConfigDict
+from neurosphere_core.gateway.records import InMemoryGatewayRecordStore
+
+from neurosphere_workers.publication.records_common import RecordedApply, RecordedStep
 
 __all__ = [
     "ApplyRecordLookup",
@@ -34,28 +34,10 @@ __all__ = [
     "reader_for",
 ]
 
+if TYPE_CHECKING:
+    from neurosphere_workers.publication.records_cosmos import CosmosApplyRecordLookup
 
-class RecordedStep(BaseModel):
-    """One step of an apply record, as far as ownership recording needs it."""
-
-    model_config = ConfigDict(extra="ignore", frozen=True)
-
-    name: str
-    operation: str
-    ownership: str
-
-
-class RecordedApply(BaseModel):
-    """Read-only view of the connector's ``ApplyRecord`` (never written through this model)."""
-
-    model_config = ConfigDict(extra="ignore", frozen=True)
-
-    id: str
-    gateway_id: str
-    target: str
-    plan_digest: str
-    status: str
-    steps: tuple[RecordedStep, ...] = ()
+_MOVED: Final = frozenset({"CosmosApplyRecordLookup"})
 
 
 @runtime_checkable
@@ -68,41 +50,6 @@ class ApplyRecordLookup(Protocol):
     def for_domain(self, customer_id: str, domain_id: str) -> ApplyRecordReader:
         """The apply-record store of one gateway partition."""
         ...
-
-
-class CosmosApplyRecordLookup:
-    """Partitioned reads over the ``gateways`` container the executor writes to."""
-
-    def __init__(
-        self,
-        client: CosmosClient,
-        *,
-        database: str,
-        container: str = DEFAULT_GATEWAY_CONTAINER,
-    ) -> None:
-        self._client = client
-        self._database = database
-        self._container = container
-
-    @property
-    def database(self) -> str:
-        return self._database
-
-    @property
-    def container(self) -> str:
-        return self._container
-
-    def for_domain(
-        self, customer_id: str, domain_id: str
-    ) -> CosmosGatewayRecordStore[RecordedApply]:
-        return CosmosGatewayRecordStore.from_client(
-            self._client,
-            database=self._database,
-            customer_id=customer_id,
-            domain_id=domain_id,
-            model=RecordedApply,
-            container=self._container,
-        )
 
 
 class InMemoryApplyRecordLookup:
@@ -130,3 +77,10 @@ def reader_for(records: object, customer_id: str, domain_id: str) -> ApplyRecord
     if isinstance(records, ApplyRecordReader):
         return records
     return None
+
+
+def __getattr__(name: str) -> Any:
+    """PEP 562 shim: the moved Cosmos lookup loads on first access (PRP-88 item 5)."""
+    if name in _MOVED:
+        return getattr(importlib.import_module(__name__ + "_cosmos"), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
