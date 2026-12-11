@@ -138,28 +138,67 @@ async def _raise_failure() -> None:
 
 
 async def check_redelivery_on_handler_error(h: StreamHarness) -> None:
-    """A handler error propagates out of run, commits nothing and the batch is redelivered."""
+    """A handler error commits nothing and the batch is handled again.
+
+    The port does not say whether ``run`` raises the handler's error or keeps running (an SDK
+    receiver keeps running and re-reads from its checkpoint), so both are accepted. Redelivery is
+    seen either on the same consumer (a second call with the same events) or on a new consumer of
+    the group started after the first one is gone. Nothing may have been committed for the failed
+    attempt: the handler never returns for any later call of the first consumer, and a fresh
+    consumer of the group must still receive the failed events BEFORE any later ones.
+    """
     pid = h.partitions[0]
-    await h.publish(pid, _bodies("e", 2))
+    failed = _bodies("e", 2)
+    await h.publish(pid, failed)
+    timeout = _timeout(h)
+    calls: list[list[bytes]] = []
+    raised = 0
+    redelivered = asyncio.Event()
 
-    async def fails(batch: EventBatch) -> None:
-        await _raise_failure()
+    async def fails_once_then_hangs(batch: EventBatch) -> None:
+        nonlocal raised
+        calls.append([e.body for e in batch.events])
+        if len(calls) == 1:
+            raised += 1
+            await _raise_failure()
+        redelivered.set()
+        await asyncio.Event().wait()  # a redelivery that never returns commits nothing
 
-    consumer = h.new_consumer("errors")
-    raised = False
-    try:
-        await asyncio.wait_for(
-            consumer.run(fails, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT),
-            _timeout(h),
+    task = asyncio.create_task(
+        h.new_consumer("errors").run(
+            fails_once_then_hangs, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT
         )
-    except _FailureError:
-        raised = True
+    )
+    watcher = asyncio.create_task(redelivered.wait())
+    try:
+        await asyncio.wait({task, watcher}, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+        assert calls, "the handler was never called"
+        assert raised == 1, "the first handler call must be the failing one"
+        assert redelivered.is_set() or task.done(), (
+            "the failed batch was not redelivered and run neither raised nor stopped"
+        )
+        if task.done() and not task.cancelled():
+            error = task.exception()
+            assert error is None or isinstance(error, _FailureError), (
+                f"run ended with an unexpected error: {error!r}"
+            )
+        if redelivered.is_set():
+            assert calls[1][0] == calls[0][0], "redelivery must start at the failed events"
     finally:
-        await consumer.close()
-    assert raised, "a handler exception must propagate out of run"
-    collector = _Collector(2)
-    await _drain(h.new_consumer("errors"), collector, _timeout(h))
-    assert collector.bodies == _bodies("e", 2), "a failed batch must be redelivered"
+        watcher.cancel()
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, _FailureError):
+            await task
+    assert calls[0] == failed[: len(calls[0])] and calls[0], (
+        "first call must carry the failed events"
+    )
+    later = _bodies("later", 2)
+    await h.publish(pid, later)
+    collector = _Collector(len(failed) + len(later))
+    await _drain(h.new_consumer("errors"), collector, timeout)
+    assert collector.bodies[: len(failed)] == failed, (
+        "a failed batch must be redelivered before any later event (nothing committed for it)"
+    )
 
 
 async def check_restart_resumes_from_committed_position(h: StreamHarness) -> None:

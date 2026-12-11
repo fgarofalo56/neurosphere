@@ -9,9 +9,9 @@ neutral ``EventConsumer`` port (PRP-88) commits a batch only after ``handle_batc
 (checkpoint only after a durable accept or quarantine), and this module reuses the runtime's signal
 handling, backoff and ``BatchOutcome``. ``runtime/`` is not modified.
 
-If ``handle_batch`` raises, nothing is committed and the error propagates out of the consumer's
-``run``; the next run of the group resumes from the last commit, so the batch is redelivered (the
-pipeline tolerates redelivery by design).
+If ``handle_batch`` raises, nothing is committed and the batch is redelivered from the last commit
+(the pipeline tolerates redelivery by design). Whether the consumer's ``run`` also raises is the
+consumer's business: Event Hubs keeps running and redelivers, the in-memory oracle raises.
 
 The module imports no vendor SDK. ``on_event_batch`` keeps the Event-Hubs-shaped entry point (a
 partition context with ``update_checkpoint`` and SDK events) for direct callers and delegates to
@@ -162,13 +162,18 @@ class IngestionConsumer:
             if receiver in done:
                 receiver.result()  # surfaces a receiver crash
                 return 1  # a consumer only ends on its own when closed unexpectedly
-            await consumer.close()  # lets the receiver return after the in-flight batch
-            # TimeoutError: a receiver can sit in its load-balancing sleep (up to 30 s) after
-            # close; a slow drain is still a clean stop (the ``finally`` cancels it).
+            # One bound for the whole drain: close (lets the receiver return after the in-flight
+            # batch), then wait for it. TimeoutError: a receiver can sit in its load-balancing
+            # sleep (up to 30 s) after close; a slow drain is still a clean stop (the ``finally``
+            # cancels it).
             with contextlib.suppress(
                 asyncio.CancelledError, DependencyTransientError, TimeoutError
             ):
-                await asyncio.wait_for(receiver, timeout=_CLOSE_TIMEOUT_SECONDS)
+                async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
+                    await consumer.close()
+                    await asyncio.wait({receiver})
+                    if not receiver.cancelled():
+                        receiver.result()
             return 0
         finally:
             stopper.cancel()

@@ -168,6 +168,58 @@ async def test_nothing_is_committed_when_processing_raises() -> None:
     assert stream.committed_offset("normalizer", "0") is None
 
 
+class _RedeliveringConsumer:
+    """Like an SDK receiver: a handler error is swallowed, the batch is redelivered from the last
+    commit and ``run`` keeps going until ``close()``."""
+
+    def __init__(self, batch: EventBatch) -> None:
+        self._batch = batch
+        self._closed = asyncio.Event()
+        self.committed = False
+        self.attempts = 0
+        self.failures = 0
+
+    async def run(
+        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+    ) -> None:
+        while not self._closed.is_set():
+            if self.committed:
+                await asyncio.sleep(0.005)
+                continue
+            self.attempts += 1
+            try:
+                await handler(self._batch)
+            except DependencyTransientError:
+                self.failures += 1
+                await asyncio.sleep(0.005)  # partition released and re-claimed
+                continue
+            self.committed = True
+
+    async def close(self) -> None:
+        self._closed.set()
+
+
+async def test_a_pipeline_failure_does_not_end_run_and_the_batch_is_redelivered() -> None:
+    sinks = _Sinks()
+    sinks.quarantine.fail_transient(1)
+    batch = EventBatch(partition_id="0", events=(_garbage(0),))
+    redelivering = _RedeliveringConsumer(batch)
+    consumer = IngestionConsumer(redelivering, sinks.deps(), _settings())
+
+    task = asyncio.create_task(consumer.run(handle_signals=False))
+    await _until(lambda: redelivering.failures == 1)
+    assert not redelivering.committed, "a failed batch must not be checkpointed"
+    assert not task.done(), "a transient pipeline error must not end the ingestion process"
+
+    await _until(lambda: redelivering.committed)  # redelivered, processed, checkpointed
+    assert redelivering.attempts == 2
+    assert not task.done()
+    consumer.request_shutdown()
+
+    assert await asyncio.wait_for(task, 5) == 0
+    assert len(sinks.quarantine.effects) == 1
+
+
 class _GatedConsumer(IngestionConsumer):
     """Blocks inside ``handle_batch`` so a test can request shutdown mid-batch."""
 

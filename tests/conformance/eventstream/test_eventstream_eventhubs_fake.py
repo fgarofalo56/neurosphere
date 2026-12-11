@@ -7,9 +7,10 @@ real ``EventHubConsumerClient.receive_batch``:
   group's running clients (a client claims at most ceil(partitions / members) and gives surplus
   partitions back between batches);
 * the callback is invoked with an EMPTY list when ``max_wait_time`` passes without events;
-* an exception raised by the callback is NOT propagated out of ``receive_batch`` (the SDK reports
-  it through ``on_error``): the partition is re-read from its last checkpoint, which is the
-  redelivery the adapter has to turn into a failing ``run``;
+* an exception raised by the callback is NOT propagated out of ``receive_batch``: the SDK's
+  partition task ends, its ``finally`` closes the consumer and releases ownership, and the next
+  load-balancing pass re-claims the partition and resumes from the last checkpoint (redelivery)
+  while ``receive_batch`` keeps running;
 * ``update_checkpoint(event)`` stores the position of that event per (group, partition);
 * ``close()`` stops the client after its in-flight batch and ``receive_batch`` then returns;
   cancelling ``receive_batch`` releases ownership too. (A real broker may keep ownership until it
@@ -169,11 +170,11 @@ class FakeConsumerClient:
                     continue
                 try:
                     await callback(context, events)
-                except Exception:  # the SDK reports it via on_error and restarts the partition
-                    position = hub.checkpoints.get(key, -1) + 1
-                    await asyncio.sleep(_BALANCE_SECONDS)
-                else:
-                    position += len(events)
+                except Exception:
+                    # SDK: the partition task ends; ``finally`` releases ownership and the next
+                    # balancing pass re-claims it, resuming from the last checkpoint.
+                    return
+                position += len(events)
                 await asyncio.sleep(0)
         finally:
             self._release.discard(pid)
@@ -234,3 +235,28 @@ async def test_adapter_rejects_a_zero_batch_size() -> None:
 
     with pytest.raises(ValueError, match="max_batch_size"):
         await consumer.run(handler, max_batch_size=0, max_wait_seconds=0.05)
+
+
+async def test_adapter_keeps_running_after_a_handler_error_and_redelivers_from_the_checkpoint() -> (
+    None
+):
+    harness = FakeHubsHarness()
+    await harness.publish("0", [b"abcd-1", b"abcd-2"])
+    attempts: list[int] = []
+
+    async def handler(batch: Any) -> None:
+        attempts.append(harness.hub.checkpoints.get(("g", "0"), -1))
+        if len(attempts) == 1:
+            raise RuntimeError("transient pipeline error")
+
+    consumer = harness.new_consumer("g")
+    task = asyncio.create_task(consumer.run(handler, max_batch_size=5, max_wait_seconds=0.05))
+    for _ in range(300):
+        if harness.hub.checkpoints.get(("g", "0")) == 1:
+            break
+        await asyncio.sleep(0.01)
+    assert not task.done(), "a handler error must not end run (the SDK redelivers)"
+    assert attempts == [-1, -1]  # redelivered from the same (absent) checkpoint
+    assert harness.hub.checkpoints[("g", "0")] == 1
+    await consumer.close()
+    await asyncio.wait_for(task, 5)
