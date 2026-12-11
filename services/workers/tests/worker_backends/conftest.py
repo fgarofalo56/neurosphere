@@ -45,7 +45,7 @@ from azure.storage.blob.aio import ContainerClient
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.clients import factories as client_factories
 from neurosphere_core.objectstore import ObjectStore
-from neurosphere_workers.runtime import factories
+from neurosphere_workers.runtime import backends_azure, factories
 from neurosphere_workers.runtime.factories import BUILDERS, RuntimeConfig
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
@@ -61,6 +61,7 @@ UNBUILDABLE = "unbuildable"
 # Import every module that holds a factory before any is replaced (a module imported while the
 # replacements are active would keep one for good).
 _ = factories
+_ = backends_azure  # the worker Azure provider holds the client factories (PRP-88 item 6a)
 
 _CLEARED_PREFIXES = ("NS_", "AZURE_", "IDENTITY_", "MSI_", "IMDS_")
 

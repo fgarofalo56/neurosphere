@@ -26,7 +26,6 @@ Role -> class:
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -42,9 +41,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 import httpx
 from azure.core.credentials_async import AsyncTokenCredential
-from azure.cosmos import CosmosClient as SyncCosmosClient
 from azure.cosmos.aio import CosmosClient, DatabaseProxy
-from azure.identity import DefaultAzureCredential as SyncDefaultAzureCredential
 from azure.identity.aio import DefaultAzureCredential
 from azure.storage.blob.aio import ContainerClient
 from neurosphere_connector.write import WriteTargetRegistry
@@ -76,15 +73,7 @@ from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
     ClientLifetime,
     arm_client,
-    blob_account_url,
-    create_checkpoint_store,
     create_cosmos_client,
-    create_eventhub_consumer,
-)
-from neurosphere_core.clients.factories import (
-    ENV_BLOB_CONNECTION_STRING,
-    ENV_COSMOS_ENDPOINT,
-    ENV_COSMOS_KEY,
 )
 from neurosphere_core.cloud import CloudName, Settings, load_settings
 from neurosphere_core.copilot.models.endpoints import AdapterConfig, endpoint_problem
@@ -114,24 +103,18 @@ from neurosphere_core.gateway.models import GATEWAY_ID_PATTERN
 from neurosphere_core.hitl import HitlService
 from neurosphere_core.hitl.decisions import DecisionLog
 from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
-from neurosphere_core.interactions import BlobInteractionContent, CosmosInteractionIndex
 from neurosphere_core.ledger import PriceTable
 from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from neurosphere_core.lifecycle import TargetRegistry
-from neurosphere_core.lifecycle.cosmos import (
-    CosmosHoldRegistry,
-    CosmosMappingStore,
-    CosmosRequestQueue,
-)
-from neurosphere_core.lifecycle.jobs import CosmosJobStore
 from neurosphere_core.lifecycle.settings import LifecycleSettings
+from neurosphere_core.objectstore import ObjectStore
+from neurosphere_core.platform.errors import PortUnavailableError
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore
-from neurosphere_core.pricing.cosmos_store import CosmosPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
 from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
 from neurosphere_core.scope import IdentityScope
 from neurosphere_core.search.fixture import FixtureSearchIndex
-from neurosphere_core.stores import ensure_local_containers
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -240,7 +223,13 @@ from neurosphere_workers.runtime.archive_reader import (
     ArchiveRecordSource,
     ArchiveTraceEventSource,
 )
-from neurosphere_workers.runtime.checkpoint import CheckpointStore, CosmosRuntimeCheckpointStore
+from neurosphere_workers.runtime.backends import (
+    AnyPort,
+    WorkerBackends,
+    WorkerPortName,
+    select_worker_backends,
+)
+from neurosphere_workers.runtime.checkpoint import CheckpointStore
 from neurosphere_workers.runtime.identity import PolicyStack, build_identity, build_policy_stack
 from neurosphere_workers.runtime.price_refresh import PriceTableRefresher
 from neurosphere_workers.runtime.rechecker import build_permission_rechecker
@@ -343,10 +332,21 @@ RoleBuilder = Callable[[RuntimeConfig, ClientLifetime], Awaitable[RoleRunnable]]
 # shared plumbing
 
 
+def _backends(cfg: RuntimeConfig) -> WorkerBackends:
+    """The backends of the active NS_PLATFORM (Azure unless set; never an Azure fallback)."""
+    return select_worker_backends(cfg.settings)
+
+
 async def _cosmos(cfg: RuntimeConfig, lifetime: ClientLifetime) -> CosmosClient:
-    client = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    if cfg.settings.env == "local":
-        await ensure_local_containers(client, cfg.settings, database=cfg.store.database)
+    # client_factory: this module's name for create_cosmos_client is the injection seam.
+    client: CosmosClient = await _backends(cfg).aport(
+        WorkerPortName.documents,
+        cfg.settings,
+        lifetime=lifetime,
+        database=cfg.store.database,
+        cosmos_account=cfg.store.cosmos_account,
+        client_factory=create_cosmos_client,
+    )
     return client
 
 
@@ -354,28 +354,26 @@ def _database(cfg: RuntimeConfig, client: CosmosClient) -> DatabaseProxy:
     return client.get_database_client(cfg.store.database)
 
 
-def _runtime_checkpoints(cfg: RuntimeConfig, client: CosmosClient) -> CosmosRuntimeCheckpointStore:
-    """Durable checkpoints for batch roles: the shared ``outbox-checkpoints`` container."""
-    return CosmosRuntimeCheckpointStore(
-        _database(cfg, client).get_container_client(_OUTBOX_CHECKPOINT_CONTAINER),
+def _runtime_checkpoints(cfg: RuntimeConfig, client: CosmosClient) -> CheckpointStore:
+    """Durable checkpoints for batch roles: the shared outbox-checkpoints container."""
+    checkpoints: CheckpointStore = _backends(cfg).port(
+        WorkerPortName.runtime_checkpoints,
+        cfg.settings,
+        documents=client,
+        database=cfg.store.database,
         customer_id=cfg.customer_id,
     )
+    return checkpoints
 
 
-def _archive_container(cfg: RuntimeConfig, lifetime: ClientLifetime) -> ContainerClient:
-    archive = ArchiveSettings()
-    if cfg.settings.env == "local":
-        conn = os.environ.get(ENV_BLOB_CONNECTION_STRING)
-        if not conn:
-            raise RoleConfigError("blob_connection_string_missing")
-        return lifetime.register(ContainerClient.from_connection_string(conn, archive.container))
-    if not archive.storage_account:
-        raise RoleConfigError("archive_storage_account_missing")
-    credential = lifetime.register(
-        DefaultAzureCredential(authority=cfg.settings.cloud_profile.login_host)
+def _archive_container(
+    cfg: RuntimeConfig, lifetime: ClientLifetime, purpose: str = "replay"
+) -> ObjectStore:
+    """The archive container as an ObjectStore (purpose picks the container settings)."""
+    store: ObjectStore = _backends(cfg).port(
+        PortName.object_store, cfg.settings, lifetime=lifetime, purpose=purpose
     )
-    url = blob_account_url(cfg.settings.cloud_profile, archive.storage_account)
-    return lifetime.register(ContainerClient(url, archive.container, credential=credential))
+    return store
 
 
 def _tick_role(name: str, tick: Callable[[], Awaitable[None]], cfg: RuntimeConfig) -> WorkerRole:
@@ -397,37 +395,16 @@ def _drain_tick(
     return tick
 
 
-def _sync_cosmos(cfg: RuntimeConfig) -> SyncCosmosClient:
-    """The sync client the price snapshot protocol requires (always used off the event loop)."""
-    if cfg.settings.env == "local":
-        key = os.environ.get(ENV_COSMOS_KEY)
-        if not key:
-            raise RoleConfigError("cosmos_key_missing")
-        endpoint = os.environ.get(ENV_COSMOS_ENDPOINT, _LOCAL_COSMOS_DEFAULT)
-        return SyncCosmosClient(endpoint, key, enable_endpoint_discovery=False)
-    account = cfg.store.cosmos_account
-    if not account:
-        raise RoleConfigError("cosmos_account_missing")
-    url = cfg.settings.cloud_profile.cosmos_endpoint(account)
-    return SyncCosmosClient(
-        url, SyncDefaultAzureCredential(authority=cfg.settings.cloud_profile.login_host)
-    )
-
-
 async def _price_snapshots(cfg: RuntimeConfig) -> InMemoryPriceSnapshotStore:
-    """Load every price snapshot through the sync Cosmos store in a thread (never on the loop)."""
-
-    def load() -> InMemoryPriceSnapshotStore:
-        client = _sync_cosmos(cfg)
-        try:
-            store = CosmosPriceSnapshotStore.from_client(client, database=cfg.store.database)
-            return InMemoryPriceSnapshotStore(store.list_snapshots())
-        finally:
-            close = getattr(client, "close", None)
-            if callable(close):
-                close()
-
-    return await asyncio.to_thread(load)
+    """Load every price snapshot through the backend seam (a thread, never the event loop)."""
+    load = _backends(cfg).port(
+        WorkerPortName.price_snapshot_loader,
+        cfg.settings,
+        database=cfg.store.database,
+        cosmos_account=cfg.store.cosmos_account,
+    )
+    snapshots: list[PriceSnapshot] = await load()
+    return InMemoryPriceSnapshotStore(snapshots)
 
 
 async def _list_price_snapshots(cfg: RuntimeConfig) -> list[PriceSnapshot]:
@@ -456,25 +433,21 @@ async def build_ingestion(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleR
         ingestion=ingestion,
         price_table=await ledger_price_table(cfg),
     )
-    checkpoint_store = create_checkpoint_store(
-        cfg.settings,
-        lifetime=lifetime,
-        container=ingestion.checkpoint_container,
-        account=ingestion.storage_account,
-    )
-    client = create_eventhub_consumer(
-        cfg.settings,
-        lifetime=lifetime,
-        eventhub_name=ingestion.eventhub_name,
-        consumer_group=ingestion.consumer_group,
-        namespace=ingestion.eventhubs_namespace,
-        checkpoint_store=checkpoint_store,
+    client = _backends(cfg).port(
+        PortName.event_consumer, cfg.settings, lifetime=lifetime, ingestion=ingestion
     )
     return IngestionRole(IngestionConsumer(client, deps, ingestion))
 
 
 # --------------------------------------------------------------------------------------------
 # projections and aggregates
+
+
+def _store(cfg: RuntimeConfig, port: AnyPort, cosmos: CosmosClient, **options: Any) -> Any:
+    """A document store over the shared client, built by the active platform's backend."""
+    return _backends(cfg).port(
+        port, cfg.settings, documents=cosmos, database=cfg.store.database, **options
+    )
 
 
 def _lazy_scopes(cfg: RuntimeConfig, cosmos: CosmosClient) -> LazyScopeProvider:
@@ -1003,53 +976,6 @@ def _lifecycle_storage_configured(cfg: RuntimeConfig | None) -> bool:
     return cfg.settings.env == "local" or bool(cfg.store.cosmos_account)
 
 
-_ENV_INTERACTION_CONTAINER: Final = "NS_INTERACTION_CONTENT_CONTAINER"
-_ENV_INTERACTION_ACCOUNT: Final = "NS_INTERACTION_CONTENT_STORAGE_ACCOUNT"
-
-
-def _interaction_backends(
-    cfg: RuntimeConfig, cosmos: CosmosClient, lifetime: ClientLifetime
-) -> tuple[CosmosInteractionIndex | None, BlobInteractionContent | None]:
-    """The interaction index and content backends, both or neither (PRP-103 item 7).
-
-    Configured by ``NS_INTERACTION_CONTENT_CONTAINER`` (unset: no interaction target, silently,
-    as today). Set but unusable (no Azurite connection string locally, no
-    ``NS_INTERACTION_CONTENT_STORAGE_ACCOUNT`` elsewhere) is a partial configuration: logged,
-    and neither backend is returned, so the ``interaction_content`` target is left out and a
-    request for it fails closed as ``unknown_target``. Blob access is the archive's: the local
-    connection string, else managed or workload identity, never a key.
-    """
-    container = os.environ.get(_ENV_INTERACTION_CONTAINER, "").strip()
-    if not container:
-        return None, None
-    try:
-        if cfg.settings.env == "local":
-            conn = os.environ.get(ENV_BLOB_CONNECTION_STRING)
-            if not conn:
-                raise RoleConfigError("blob_connection_string_missing")
-            blobs = ContainerClient.from_connection_string(conn, container)
-        else:
-            account = os.environ.get(_ENV_INTERACTION_ACCOUNT, "").strip()
-            if not account:
-                raise RoleConfigError("interaction_storage_account_missing")
-            credential = lifetime.register(
-                DefaultAzureCredential(authority=cfg.settings.cloud_profile.login_host)
-            )
-            url = blob_account_url(cfg.settings.cloud_profile, account)
-            blobs = ContainerClient(url, container, credential=credential)
-    except RoleConfigError as exc:
-        logger.warning(
-            "lifecycle interaction target not registered",
-            extra={"event": "worker.lifecycle_interaction_off", "reason": exc.reason},
-        )
-        return None, None
-    content = BlobInteractionContent(
-        lifetime.register(blobs),  # type: ignore[arg-type]
-        settings=cfg.settings,
-    )
-    return CosmosInteractionIndex.from_client(cosmos, database=cfg.store.database), content
-
-
 def _lifecycle_targets(
     cfg: RuntimeConfig, cosmos: CosmosClient, lifetime: ClientLifetime
 ) -> TargetRegistry:
@@ -1061,16 +987,18 @@ def _lifecycle_targets(
     conversation target is not built here (follow-up: it needs the API-hosted store).
     """
     db = _database(cfg, cosmos)
-    archive: ContainerClient | None
+    archive: ObjectStore | None
     try:
-        archive = _archive_container(cfg, lifetime)
+        archive = _archive_container(cfg, lifetime, "lifecycle_archive")
     except RoleConfigError as exc:
         logger.warning(
             "lifecycle archive target not registered",
             extra={"event": "worker.lifecycle_archive_off", "reason": exc.reason},
         )
         archive = None
-    interaction_index, interaction_blobs = _interaction_backends(cfg, cosmos, lifetime)
+    interaction_index, interaction_blobs = _store(
+        cfg, WorkerPortName.interaction_backends, cosmos, lifetime=lifetime
+    )
     return build_targets(
         cloud=cfg.cloud,
         customer_id=cfg.customer_id,
@@ -1098,13 +1026,14 @@ async def build_lifecycle(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleR
         raise RoleConfigError("lifecycle_settings_invalid") from None
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    database = cfg.store.database
-    jobs = CosmosJobStore.from_client(cosmos, database=database, customer_id=customer)
+    jobs, holds, queue, mappings = _store(
+        cfg, WorkerPortName.lifecycle_stores, cosmos, customer_id=customer
+    )
     parts = LifecycleParts(
         jobs=jobs,
-        holds=CosmosHoldRegistry.from_client(cosmos, database=database, customer_id=customer),
-        queue=CosmosRequestQueue.from_client(cosmos, database=database, customer_id=customer),
-        mappings=CosmosMappingStore.from_client(cosmos, database=database, customer_id=customer),
+        holds=holds,
+        queue=queue,
+        mappings=mappings,
         audit=_audit(cfg, cosmos),
         targets=_lifecycle_targets(cfg, cosmos, lifetime),
     )
@@ -2323,4 +2252,19 @@ def role_factories(
     builders: Mapping[str, RoleBuilder] = BUILDERS,
 ) -> dict[str, RoleFactory]:
     """One supervisor factory per role, bound to ``cfg``."""
-    return {name: partial(builders[name], cfg) for name in roles}
+    return {name: partial(_refusing, builders[name], cfg) for name in roles}
+
+
+async def _refusing(
+    builder: RoleBuilder, cfg: RuntimeConfig, lifetime: ClientLifetime
+) -> RoleRunnable:
+    """Run builder; a platform with no backend for a port ends the role as a config failure.
+
+    PortUnavailableError becomes a RoleConfigError (reason platform_backend_missing):
+    the supervisor reports the role failed once, with a structured worker.role_config
+    log line, instead of restarting a role that can never build.
+    """
+    try:
+        return await builder(cfg, lifetime)
+    except PortUnavailableError as exc:
+        raise RoleConfigError(exc.reason or "platform_backend_missing") from None
