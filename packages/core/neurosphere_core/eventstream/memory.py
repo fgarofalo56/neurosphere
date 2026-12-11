@@ -95,6 +95,7 @@ class InMemoryEventConsumer:
                     if events:
                         await self._process(handler, partition_id, events)
                         delivered = True
+                    await asyncio.sleep(0)  # yield between partitions, like a real receiver
                 if not delivered:
                     await self._wait(idle)
         finally:

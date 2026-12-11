@@ -12,6 +12,8 @@ Delivery contract (the rule ``ingestion/consumer.py`` already follows):
   the next consumer (or next ``run``) of the same group, which starts from the committed position.
 * Delivery is at-least-once; a given partition is read by one member of a consumer group at a time.
 * ``run`` returns after ``close()``.
+* A consumer is NOT re-runnable after ``close()`` (a real client is closed for good): build a new
+  consumer to restart. A ``run`` that is cancelled releases what it holds.
 """
 
 from __future__ import annotations

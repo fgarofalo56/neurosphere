@@ -5,6 +5,7 @@ A deliberately broken consumer (commits before the handler returns) proves the c
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import sys
 from collections.abc import Sequence
@@ -69,6 +70,18 @@ class BrokenHarness(MemoryHarness):
         return CommitFirstConsumer(self.stream, group)
 
 
+class NoLeaseStream(InMemoryEventStream):
+    """Broken twin: never refuses a lease, so every member of a group reads every partition."""
+
+    def _acquire(self, group: str, partition_id: str, owner: object) -> bool:
+        return True
+
+
+class NoLeaseHarness(MemoryHarness):
+    def __init__(self) -> None:
+        self.stream = NoLeaseStream(("0", "1"))
+
+
 @pytest.mark.parametrize("name", sorted(checks.CHECKS))
 async def test_memory_stream_passes(name: str) -> None:
     await checks.CHECKS[name](MemoryHarness())
@@ -81,6 +94,18 @@ async def test_commit_first_twin_fails(name: str, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(checks, "TIMEOUT", 1.0)
     with pytest.raises(AssertionError):
         await checks.CHECKS[name](BrokenHarness())
+
+
+async def test_no_lease_twin_fails_the_group_member_check() -> None:
+    with pytest.raises(AssertionError, match="read by two members at once"):
+        await checks.CHECKS["one_group_member_per_partition"](NoLeaseHarness())
+
+
+async def test_harness_timeout_attribute_overrides_the_default() -> None:
+    harness = BrokenHarness()
+    harness.timeout_seconds = 0.5  # type: ignore[attr-defined]
+    with pytest.raises(AssertionError):  # fails fast: well inside the 10 s default
+        await asyncio.wait_for(checks.CHECKS["commit_only_after_handler_returns"](harness), 5.0)
 
 
 def test_checks_table_is_complete() -> None:

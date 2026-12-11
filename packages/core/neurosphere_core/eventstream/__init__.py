@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from neurosphere_core.eventstream.coerce import as_event_consumer
 from neurosphere_core.eventstream.memory import InMemoryEventConsumer, InMemoryEventStream
 from neurosphere_core.eventstream.ports import (
     BatchHandler,
@@ -17,4 +18,5 @@ __all__ = [
     "EventConsumer",
     "InMemoryEventConsumer",
     "InMemoryEventStream",
+    "as_event_consumer",
 ]
