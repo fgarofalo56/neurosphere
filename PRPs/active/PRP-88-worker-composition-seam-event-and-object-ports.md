@@ -261,7 +261,8 @@ Nothing here needs `NS_LIVE_APPROVED=1`; every proof runs on fakes and the local
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | merged | worktree-agent-a898bdbf (sonnet) | 8f4331ef, merge 848aff82; 3 passed, regen byte-identical, mutation (aggregates container) fails it; 15/15 roles, 5 on idle path only (gateway_poll, foundry_discovery, billing_export, azure_monitor_ai, detections) -> item 1b; 2026-12-11 |
+| 1b | todo | | seeded configured paths for the 5 idle roles, captured before any factories.py edit |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
