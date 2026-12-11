@@ -59,7 +59,6 @@ from neurosphere_core.actions.targets import (
     APIM_GATEWAY_CONNECTOR,
     PLATFORM_CONTROL_CONNECTOR,
 )
-from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.admin.runtime import judge_init_args, load_stored_settings
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.capabilities import load_matrix
@@ -76,7 +75,6 @@ from neurosphere_core.deploy.fabric import FabricProvisioner
 from neurosphere_core.deploy.register import CustomerScopedRegister, LiveInventory, RegisterStore
 from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError, ValidationIssue
 from neurosphere_core.evaluation.calibration import LabelSet, ingest_labels
-from neurosphere_core.evaluation.cosmos_store import CosmosEvaluationStore
 from neurosphere_core.evaluation.endpoint_judge import EndpointJudge
 from neurosphere_core.evaluation.judge import Judge, RecordedFixtureJudge
 from neurosphere_core.evaluation.registry import (
@@ -89,10 +87,8 @@ from neurosphere_core.evaluation.registry import (
 )
 from neurosphere_core.evaluation.store import EvaluationStore
 from neurosphere_core.gateway import (
-    CosmosGatewayStore,
     GatewayRegistration,
     GatewayStore,
-    create_gateway_container,
 )
 from neurosphere_core.gateway.models import GATEWAY_ID_PATTERN
 from neurosphere_core.hitl import HitlService
@@ -105,7 +101,6 @@ from neurosphere_core.platform.errors import PortUnavailableError
 from neurosphere_core.platform.registry import PortName
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
-from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
 from neurosphere_core.scope import IdentityScope
 from neurosphere_core.search.fixture import FixtureSearchIndex
 from pydantic import Field, ValidationError
@@ -1065,18 +1060,16 @@ async def build_recommendations(cfg: RuntimeConfig, lifetime: ClientLifetime) ->
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(cfg.settings, stack=stack, worker=cfg.worker, customer_id=customer)
-    store = CosmosRecommendationStore.from_client(cosmos, database=cfg.store.database)
+    store = _store(cfg, WorkerPortName.recommendation_store, cosmos)
     pairs = _pairs(rec.pairs_file)
     data_dir = rec.data_dir
     container: ObjectStore | None = None
-    catalog: CosmosCatalogRepository | None = None
+    catalog: Any | None = None
     if archive_mode:
         # Read-only inputs: the redacted archive and the live catalog. The duplicate detector
         # never searches, so the graph gets an empty in-scope index.
         container = _archive_container(cfg, lifetime)
-        catalog = CosmosCatalogRepository(
-            _database(cfg, cosmos).get_container_client(_CATALOG_CONTAINER)
-        )
+        catalog = _catalog(cfg, cosmos)
 
     async def job() -> None:
         scope = await identity.scope_provider.get()
@@ -1351,10 +1344,15 @@ async def build_evaluation(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Role
     # NOT applied here: ``_evaluation_judge`` refuses a cross-cloud endpoint with its existing
     # ``evaluation_judge_*`` reason, so the role fails and no call is ever made.
     try:
-        admin_config: Any = CosmosAdminConfigRepository.from_client(
-            create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account),
+        admin_config: Any = _backends(cfg).port(
+            WorkerPortName.admin_config,
+            cfg.settings,
+            lifetime=lifetime,
             database=cfg.store.database,
+            cosmos_account=cfg.store.cosmos_account,
         )
+    except PortUnavailableError:
+        raise
     except Exception:
         admin_config = None
     if admin_config is not None:
@@ -1372,7 +1370,7 @@ async def build_evaluation(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Role
     pilot = _pilot_datasets(registry, evaluation)
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    results = CosmosEvaluationStore.from_client(cosmos, database=cfg.store.database)
+    results = _store(cfg, WorkerPortName.evaluation_store, cosmos)
     resolver = _identity_resolver(cfg, cosmos, _lazy_scopes(cfg, cosmos))
     source = ResolvingRecordSource(
         ArchiveRecordSource(ArchiveReader(_archive_container(cfg, lifetime)), customer), resolver
@@ -1491,8 +1489,13 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
         raise RoleConfigError("gateway_poll_producer_secret_missing")
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    if cfg.settings.env == "local":
-        await create_gateway_container(_database(cfg, cosmos))
+    gateway_store = await _astore(
+        cfg,
+        WorkerPortName.gateway_store,
+        cosmos,
+        db=_database(cfg, cosmos),
+        create=cfg.settings.env == "local",
+    )
     http = lifetime.register(_ClosableHttp(httpx.AsyncClient(timeout=httpx.Timeout(30.0))))
     metrics_app_id = poll.metrics_app_id
     if metrics_app_id is not None and cfg.cloud == "government":
@@ -1502,9 +1505,7 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
             extra={"event": "worker.gateway_poll_metrics_government_skipped"},
         )
         metrics_app_id = None
-    observed = ObservedGatewayStore(
-        CosmosGatewayStore.from_client(cosmos, database=cfg.store.database)
-    )
+    observed = ObservedGatewayStore(gateway_store)
     poller = GatewayPoller(
         metrics_app_id=metrics_app_id,
         store=observed,
