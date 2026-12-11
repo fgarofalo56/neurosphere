@@ -13,11 +13,9 @@ answers "none" and in-place pseudonymization is reported as unsupported rather t
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any, Final, Protocol
-
-from azure.core.exceptions import ResourceNotFoundError
+from typing import Any, Final
 
 from neurosphere_core.errors import (
     CapabilityUnavailableError,
@@ -26,8 +24,14 @@ from neurosphere_core.errors import (
 )
 from neurosphere_core.lifecycle.adapters import ArchiveTarget
 from neurosphere_core.lifecycle.rules import is_audit_container
+from neurosphere_core.objectstore import ObjectStoreSource, as_object_store
 
-__all__ = ["ArchiveLifecycleBackend", "archive_target"]
+__all__ = ["ArchiveContainer", "ArchiveLifecycleBackend", "archive_target"]
+
+#: DEPRECATED alias (PRP-88): the SDK-shaped ``ArchiveContainer`` protocol was replaced by the
+#: ``ObjectStore`` port. ``neurosphere_workers.lifecycle.assembly`` (outside item 3's ownership)
+#: still imports the name for an annotation.
+ArchiveContainer = ObjectStoreSource
 
 DATA_CLASS_ARCHIVE: Final = "archive_event"
 BLOB_SUFFIX: Final = ".json.gz"
@@ -40,31 +44,8 @@ _NAME: Final = re.compile(
 )
 
 
-class _BlobItem(Protocol):
-    @property
-    def name(self) -> str: ...
-
-
-class _BlobClient(Protocol):
-    async def get_blob_properties(self) -> Any: ...
-
-    async def delete_blob(self, **kwargs: Any) -> None: ...
-
-    async def download_blob(self, **kwargs: Any) -> Any: ...
-
-
-class ArchiveContainer(Protocol):
-    """The slice of ``azure.storage.blob.aio.ContainerClient`` this backend uses."""
-
-    def list_blobs(
-        self, name_starts_with: str | None = None, **kwargs: Any
-    ) -> AsyncIterator[_BlobItem]: ...
-
-    def get_blob_client(self, blob: str, *args: Any, **kwargs: Any) -> Any: ...
-
-
 def _unavailable(exc: Exception) -> Exception:
-    if isinstance(exc, NeuroSphereError):
+    if isinstance(exc, NeuroSphereError) and not isinstance(exc, DependencyTransientError):
         return exc
     return DependencyTransientError("archive store unavailable", reason="archive_store_unavailable")
 
@@ -72,10 +53,10 @@ def _unavailable(exc: Exception) -> Exception:
 class ArchiveLifecycleBackend:
     """:class:`~neurosphere_core.lifecycle.adapters.DocumentBackend` for one customer's archive."""
 
-    def __init__(self, container: ArchiveContainer, *, customer_id: str) -> None:
+    def __init__(self, container: ObjectStoreSource, *, customer_id: str) -> None:
         if not customer_id or "/" in customer_id or "\\" in customer_id:
             raise ValueError("customer_id is not usable as an archive path segment")
-        self._container = container
+        self._store = as_object_store(container)
         self._customer = customer_id
 
     def _parse(self, record_id: str) -> re.Match[str] | None:
@@ -103,12 +84,9 @@ class ArchiveLifecycleBackend:
 
     async def _exists(self, record_id: str) -> bool:
         try:
-            await self._container.get_blob_client(record_id).get_blob_properties()
-        except ResourceNotFoundError:
-            return False
+            return await self._store.head(record_id) is not None
         except Exception as exc:
             raise _unavailable(exc) from exc
-        return True
 
     async def read(self, record_id: str) -> Mapping[str, Any] | None:
         match = self._parse(record_id)
@@ -120,9 +98,7 @@ class ArchiveLifecycleBackend:
         if self._parse(record_id) is None:
             return  # not an archive record of this customer: never delete it
         try:
-            await self._container.get_blob_client(record_id).delete_blob()
-        except ResourceNotFoundError:
-            return
+            await self._store.delete(record_id)
         except Exception as exc:
             raise _unavailable(exc) from exc
 
@@ -131,7 +107,7 @@ class ArchiveLifecycleBackend:
             return []
         out: list[Mapping[str, Any]] = []
         try:
-            async for item in self._container.list_blobs(name_starts_with=f"{self._customer}/"):
+            async for item in self._store.list(f"{self._customer}/", include_metadata=False):
                 name = item.name
                 if after is not None and name <= after:
                     continue

@@ -20,19 +20,18 @@ from __future__ import annotations
 import gzip
 import json
 import re
-from collections.abc import AsyncIterator, Awaitable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final, Protocol, runtime_checkable
 
 from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.objectstore import ObjectStore, ObjectStoreSource, as_object_store
 from neurosphere_core.paging import Page, PageRequest
 
 from neurosphere_api.replay.models import TraceSummary
 
 __all__ = [
     "ArchiveTraceReader",
-    "BlobSource",
     "InMemoryTraceReader",
     "SpanRecord",
     "TraceReader",
@@ -164,17 +163,6 @@ class InMemoryTraceReader:
         return self.payloads.get((customer_id, pointer))
 
 
-@runtime_checkable
-class BlobSource(Protocol):
-    """The slice of ``azure.storage.blob.aio.ContainerClient`` the reader uses."""
-
-    def list_blobs(
-        self, name_starts_with: str | None = None, **kwargs: Any
-    ) -> AsyncIterator[Any]: ...
-
-    def download_blob(self, blob: str, **kwargs: Any) -> Awaitable[Any]: ...
-
-
 def record_from_archive(doc: object) -> SpanRecord | None:
     """Flatten one archived ``NormalizedEvent`` dump; None for cost, untraced or malformed."""
     try:
@@ -231,10 +219,14 @@ def _segment(value: str) -> bool:
 class ArchiveTraceReader:
     """Reads the redacted archive for ONE cloud/storage account (the container is injected)."""
 
-    container: BlobSource
+    container: ObjectStoreSource  # an ObjectStore; a raw SDK container is wrapped on construction
     lookback_days: int = 7
     max_blobs: int = 2_000
     today: Any = None  # Callable[[], date]; tests inject a fixed day
+
+    def _objects(self) -> ObjectStore:
+        # Coerced per scan, not at construction: read_payload never touches the container.
+        return as_object_store(self.container)
 
     def _days(self) -> list[date]:
         end = self.today() if self.today is not None else datetime.now(UTC).date()
@@ -243,12 +235,13 @@ class ArchiveTraceReader:
     async def _scan(self, customer_id: str, domain_id: str) -> TraceRecords:
         if not (_segment(customer_id) and _segment(domain_id)):
             return TraceRecords(spans=())
+        store = self._objects()
         out: list[SpanRecord] = []
         seen = 0
         truncated = False
         for day in self._days():
             prefix = f"{customer_id}/{domain_id}/{day:%Y/%m/%d}/"
-            async for blob in self.container.list_blobs(name_starts_with=prefix):
+            async for blob in store.list(prefix, include_metadata=False):
                 if not blob.name.startswith(prefix) or not blob.name.endswith(BLOB_SUFFIX):
                     continue
                 if seen >= self.max_blobs:
@@ -256,8 +249,7 @@ class ArchiveTraceReader:
                     break
                 seen += 1
                 try:
-                    stream = await self.container.download_blob(blob.name)
-                    doc = json.loads(gzip.decompress(await stream.readall()))
+                    doc = json.loads(gzip.decompress(await store.get(blob.name)))
                 except (OSError, ValueError, EOFError):
                     continue  # an unreadable blob is skipped, not fatal
                 record = record_from_archive(doc)
