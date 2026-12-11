@@ -164,7 +164,7 @@ Gate before the next wave: Every Azure and governance live gate has evidence or 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
 | 1 | [PRP-86: Contracts for platforms (capability-matrix platform dimension, deployment target, credential-reference kinds)](backlog/PRP-86-contracts-platform-dimension-and-credential-kinds.md) | opus | required | PRP-117 | - | - | `prp-86-contracts-platform` |
-| 2 | [PRP-88: Worker composition seam, event consumer and object store ports](backlog/PRP-88-worker-composition-seam-event-and-object-ports.md) | sonnet | required | none | PRP-85 | yes | `prp-88-worker-seam-event-object-ports` |
+| 2 | [PRP-88: Worker composition seam, event consumer and object store ports](active/PRP-88-worker-composition-seam-event-and-object-ports.md) | sonnet | required | none | PRP-85 | yes | `prp-88-worker-seam-event-object-ports` |
 
 Gate before the next wave: API and worker composition go through the backend seam with no Azure behaviour change (existing suites and the real-stack job green).
 
@@ -654,7 +654,7 @@ Context for this run: wave W35 of PRPs/EXECUTION-PLAN.md, branch prp-86-contract
 ### PRP-88 (W35)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-88-worker-composition-seam-event-and-object-ports.md
+/prp:prp-execute PRPs/active/PRP-88-worker-composition-seam-event-and-object-ports.md
 
 Context for this run: wave W35 of PRPs/EXECUTION-PLAN.md, branch prp-88-worker-seam-event-object-ports cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

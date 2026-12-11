@@ -1,6 +1,6 @@
 ---
 name: PRP-88-worker-composition-seam-event-and-object-ports
-status: backlog
+status: active
 priority: P1
 order: 79
 review: required
@@ -13,6 +13,9 @@ ns: NS-01, NS-07
 depends_on: [PRP-85-deployment-target-ports-and-adapter-boundary]
 wave: W35
 branch: prp-88-worker-seam-event-object-ports
+started: 2026-12-11
+execution: session
+max_lanes: 3
 allow_parallel: true
 issues: []
 ---
@@ -57,6 +60,10 @@ Out of scope: the deployment-target contract, the `Backends` registry Protocol, 
 | 7 | Keep `IngestionConsumer` public surface | rewrite tests; keep names | Keep `IngestionConsumer(client, deps, settings)`, `on_event_batch(partition_context, events)`, `to_raw_message`, `run`, `request_shutdown`, `draining`. `client` is now an `EventConsumer`; `on_event_batch` stays as the Event-Hubs-shaped entry point and delegates to the new port-shaped `handle_batch`. `tests/ingestion/test_consumer_checkpoint.py` (it passes `object()` as the client) stays unchanged |
 | 8 | Price snapshot loading on workers | change the sync Protocol | Out of scope. The seam exposes `load_price_snapshots(cfg)` (async, returning the list `_price_snapshots` builds today with `asyncio.to_thread`, `factories.py:380`); PRP-90 decides the PostgreSQL side |
 | 9 | Cut line if the session overruns | all roles; data plane first | Data plane first; see `## Cut line` |
+| 10 | Seam shape after PRP-85/87 shipped (amended 2026-12-11, owner) | as written: (port, kind) registry with `NS_*_KIND` overrides and `register_worker`; mirror PRP-87 | Mirror PRP-87: the worker seam uses the target-keyed core `BackendRegistry`, a `WorkerPortName` StrEnum for worker-local ports (like `ApiPortName`), strict per-call options (the object-store purpose is an option), a `select_backends`-style loader and the adapter packages' existing `registration.register(registry)`. The three `NS_*_KIND` overrides and `register_worker` are dropped; PRP-90/92 register worker ports through `register(registry)`. This supersedes the kind wording in clarification 4 and in Interfaces provided |
+| 11 | Roles in `BUILDERS` (amended 2026-12-11) | 11 as written; all current | All 15: `detections`, `azure_monitor_ai`, `policy_eval` and `notifications` join the snapshot and the last cut-line group (`azure_monitor_ai` is Azure-only by nature) |
+| 12 | Worker test directory name (amended 2026-12-11) | `runtime_backends`; a unique name | `services/workers/tests/worker_backends/`: PRP-87 created the package `services/api/tests/runtime_backends/`, and same-named test packages shadow each other in one pytest session. Every `services/workers/tests/runtime_backends` path in this PRP means `worker_backends` |
+| 13 | Leak-listed worker files outside ownership (amended 2026-12-11, owner) | widen ownership; leave | Leave `actions/apim.py`, `actions/deploy_http.py`, `actions/deploy_wiring.py`, `detections/role.py`, `policy_eval/assembly.py` and `sources_status/tick.py` on `KNOWN_LEAKS` and file one follow-up issue. `runtime/search_wiring.py` (owned) moves its credential into the provider in item 6. Item 6 is split into 6a (registry, provider, wiring, first role group) and 6b (remaining roles), sequential on the Tier-1 file |
 
 ## Context manifest
 
@@ -259,7 +266,8 @@ Nothing here needs `NS_LIVE_APPROVED=1`; every proof runs on fakes and the local
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
-| 6 | todo | | |
+| 6a | todo | | |
+| 6b | todo | | |
 | 7 | todo | | |
 | 8 | todo | | |
 
