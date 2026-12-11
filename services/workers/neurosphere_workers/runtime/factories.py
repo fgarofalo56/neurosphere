@@ -54,7 +54,6 @@ from neurosphere_connector_foundry import (
 from neurosphere_connector_foundry_actions import create_swap_connector
 from neurosphere_core.actions import ActionAuditor, ActionService
 from neurosphere_core.actions.audit import AuditRepositoryActionAuditor
-from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
 from neurosphere_core.actions.targets import (
     ACTION_CONNECTORS,
     APIM_GATEWAY_CONNECTOR,
@@ -62,8 +61,6 @@ from neurosphere_core.actions.targets import (
 )
 from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.admin.runtime import judge_init_args, load_stored_settings
-from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
-from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.capabilities import load_matrix
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
@@ -100,7 +97,6 @@ from neurosphere_core.gateway import (
 from neurosphere_core.gateway.models import GATEWAY_ID_PATTERN
 from neurosphere_core.hitl import HitlService
 from neurosphere_core.hitl.decisions import DecisionLog
-from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.ledger import PriceTable
 from neurosphere_core.lifecycle import TargetRegistry
 from neurosphere_core.lifecycle.settings import LifecycleSettings
@@ -126,7 +122,6 @@ from neurosphere_workers.actions.apim import (
     GatewayArm,
     PublicationRecorder,
     PublicationRecordingExecutor,
-    apim_record_store,
     build_apim_gateway_connector,
     build_http_apim_gateway_connector,
 )
@@ -201,7 +196,7 @@ from neurosphere_workers.projections.outbox import (
     OutboxReader,
     SinkHandler,
 )
-from neurosphere_workers.publication import CatalogPublicationRecorder, CosmosApplyRecordLookup
+from neurosphere_workers.publication import CatalogPublicationRecorder
 from neurosphere_workers.recommendations.pipeline import run_pipeline, run_pipeline_archive
 from neurosphere_workers.recommendations.projection.models import CandidatePairConfig
 from neurosphere_workers.runtime.adapters import (
@@ -219,6 +214,7 @@ from neurosphere_workers.runtime.archive_reader import (
 )
 from neurosphere_workers.runtime.backends import (
     AnyPort,
+    PlatformControlBackends,
     WorkerBackends,
     WorkerPortName,
     select_worker_backends,
@@ -444,6 +440,13 @@ def _store(cfg: RuntimeConfig, port: AnyPort, cosmos: CosmosClient, **options: A
     )
 
 
+async def _astore(cfg: RuntimeConfig, port: AnyPort, cosmos: CosmosClient, **options: Any) -> Any:
+    """:func:`_store` for an async port."""
+    return await _backends(cfg).aport(
+        port, cfg.settings, documents=cosmos, database=cfg.store.database, **options
+    )
+
+
 def _lazy_scopes(cfg: RuntimeConfig, cosmos: CosmosClient) -> LazyScopeProvider:
     """The worker's scope provider, built on first use so a role that never needed a tenant at
     build time still builds (a missing tenant then fails the lookup, which retries)."""
@@ -627,14 +630,7 @@ class _NoReviewerAuthorizer:
 
 
 def _audit(cfg: RuntimeConfig, cosmos: CosmosClient) -> AuditRepository:
-    return AuditRepository(
-        CosmosAuditStore.from_client(
-            cosmos,
-            database=cfg.store.database,
-            container=_AUDIT_CONTAINER,
-            tail_container=_AUDIT_TAIL_CONTAINER,
-        )
-    )
+    return AuditRepository(_store(cfg, WorkerPortName.audit_chain, cosmos))
 
 
 async def _hitl_service(
@@ -645,9 +641,10 @@ async def _hitl_service(
     # py/unsafe-cyclic-import).
     from neurosphere_workers.notifications.wiring import build_outbox_notifier
 
+    hitl_store, decision_store = _store(cfg, WorkerPortName.hitl_stores, cosmos)
     return HitlService(
-        CosmosHitlStore.from_client(cosmos, database=cfg.store.database),
-        DecisionLog(audit, CosmosDecisionStore.from_client(cosmos, database=cfg.store.database)),
+        hitl_store,
+        DecisionLog(audit, decision_store),
         audit,
         # PRP-44: the stored review policy over the built-in defaults (applied at startup).
         await load_review_policies(cfg, cosmos),
@@ -692,8 +689,7 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
     )
     audit = _audit(cfg, cosmos)
     auditor = AuditRepositoryActionAuditor(audit)
-    store = CosmosIntentStore.from_client(cosmos, database=cfg.store.database)
-    control = CosmosExecutionControl.from_client(cosmos, database=cfg.store.database)
+    store, control = _store(cfg, WorkerPortName.action_stores, cosmos)
     rechecker = build_permission_rechecker(cfg.settings, stack)
     service = ActionService(store, auditor=auditor, rechecker=rechecker, execution_control=control)
     # Write connectors come ONLY from NS_FOUNDRY_*/NS_APIM_* (see register_write_targets). With
@@ -755,39 +751,28 @@ def _platform_control_stores(
     emulator under ``NS_ENV=local``): PRP-105 definitions, bindings and ``PolicyLifecycle``,
     PRP-103 capture policies, the catalog, the ``platform_control_snapshots`` container, the
     audit chain and the worker's OWN derived scope (built on first use)."""
-    from neurosphere_core.actions.platform_control import CosmosPriorStateStore
     from neurosphere_core.catalog.graph.access import AccessEngine
-    from neurosphere_core.governance.policy import (
-        CosmosBindingStore,
-        CosmosPolicyDefinitionStore,
-        CosmosViolationStore,
-        PolicyLifecycle,
-    )
+    from neurosphere_core.governance.policy import PolicyLifecycle
     from neurosphere_core.governance.policy.rules import RuleBuildContext, build_rule_registry
-    from neurosphere_core.interactions import (
-        DEFAULT_CAPTURE_POLICY_CONTAINER,
-        CosmosCapturePolicyStore,
-    )
 
     from neurosphere_workers.actions.platform_control import PlatformControlStores
     from neurosphere_workers.policy_eval.assembly import interaction_finding_reader
 
-    database = cfg.store.database
-    db = _database(cfg, cosmos)
-    catalog = CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER))
-    scopes = _lazy_scopes(cfg, cosmos)
-    policies = CosmosPolicyDefinitionStore.from_client(cosmos, database=database)
-    bindings = CosmosBindingStore(
-        CosmosAdminConfigRepository.from_client(
-            cosmos,
-            database=database,
-            cloud=cfg.cloud,  # type: ignore[arg-type]
-        )
+    backends: PlatformControlBackends = _store(
+        cfg,
+        WorkerPortName.platform_control_backends,
+        cosmos,
+        db=_database(cfg, cosmos),
+        cloud=cfg.cloud,
     )
+    catalog = backends.catalog
+    scopes = _lazy_scopes(cfg, cosmos)
+    policies = backends.policies
+    bindings = backends.bindings
     rules = build_rule_registry(
         RuleBuildContext(
             catalog=catalog,
-            metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+            metrics=backends.metrics,
             access=AccessEngine(catalog, RepositoryGraphQuery(catalog, FixtureSearchIndex([]))),
             cosmos_client=cosmos,
             cloud=cfg.cloud,
@@ -800,16 +785,14 @@ def _platform_control_stores(
         policies=policies,
         bindings=bindings,
         lifecycle=PolicyLifecycle(policies, bindings, audit, rules, catalog),
-        capture_policies=CosmosCapturePolicyStore.from_client(
-            cosmos, database=database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
-        ),
+        capture_policies=backends.capture_policies,
         catalog=catalog,
-        snapshots=CosmosPriorStateStore.from_client(cosmos, database=database),
+        snapshots=backends.snapshots,
         audit=audit,
         scopes=scopes,
         deployment_cloud=cfg.cloud,
         # PRP-109 item 4c: a verified agent_version_suspend resolves the violations it names.
-        violations=CosmosViolationStore.from_client(cosmos, database=database),
+        violations=backends.violations,
     )
 
 
@@ -849,10 +832,10 @@ def _publication_recorder(
         cfg.settings, stack=stack, worker=cfg.worker, customer_id=cfg.customer_id
     )
     return CatalogPublicationRecorder(
-        CosmosCatalogRepository(_database(cfg, cosmos).get_container_client(_CATALOG_CONTAINER)),
+        _catalog(cfg, cosmos),
         audit,
         identity.scope_provider,
-        records=CosmosApplyRecordLookup(cosmos, database=cfg.store.database),
+        records=_store(cfg, WorkerPortName.apply_records, cosmos),
     )
 
 
@@ -888,7 +871,7 @@ def actions_role(
 
 async def _action_write_targets(
     cfg: RuntimeConfig, lifetime: ClientLifetime, cosmos: CosmosClient
-) -> tuple[WriteTargetRegistry, CosmosGatewayStore | None]:
+) -> tuple[WriteTargetRegistry, GatewayStore | None]:
     """The executor's registry, plus the gateway registry its APIM binding check reads."""
     try:
         foundry, apim = load_write_target_settings()
@@ -899,13 +882,17 @@ async def _action_write_targets(
     # PRP-54: stored entries define the targets only behind the explicit switch and only when
     # the store holds at least one; otherwise exactly the env path.
     entries = await load_write_target_entries(cfg, lifetime) if from_store else ()
-    gateways: CosmosGatewayStore | None = None
+    gateways: GatewayStore | None = None
     sources = WriteTargetSources()
     if apim.enabled or any(e.target_kind == "apim" for e in entries):
-        gateways = CosmosGatewayStore.from_client(cosmos, database=cfg.store.database)
+        gateways = await _astore(
+            cfg, WorkerPortName.gateway_store, cosmos, db=_database(cfg, cosmos), create=False
+        )
+        make_records = _store(cfg, WorkerPortName.apim_records, cosmos)
 
         def records_for(registration: GatewayRegistration) -> ApplyRecords:
-            return apim_record_store(cosmos, database=cfg.store.database, registration=registration)
+            records: ApplyRecords = make_records(registration)
+            return records
 
         sources = WriteTargetSources(gateway_store=gateways, records_for=records_for)
     if deploy.enabled:
@@ -1882,11 +1869,16 @@ async def load_write_target_entries(
 ) -> tuple[WriteTargetEntry, ...]:
     """One bounded read of the stored entries; empty (env applies) on any failure."""
     try:
-        repository = CosmosAdminConfigRepository.from_client(
-            create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account),
+        repository = _backends(cfg).port(
+            WorkerPortName.admin_config,
+            cfg.settings,
+            lifetime=lifetime,
             database=cfg.store.database,
+            cosmos_account=cfg.store.cosmos_account,
         )
         snapshot = await load_stored_settings(repository, cfg.customer_id, cloud=None)
+    except PortUnavailableError:
+        raise
     except Exception:
         _skipped("store", "write_targets_store_unavailable")
         return ()
