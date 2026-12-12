@@ -1,0 +1,31 @@
+# Throwaway PostgreSQL for the `portable` conformance suites (PRP-89). Never a deployment.
+#
+#   docker compose -f infra/compose/portable/postgres.yml up -d --wait
+#
+# - Own project name and host port, so it never touches the main `neurosphere` stack.
+# - User, password and database are literally `postgres`: a local fixture, not a secret. A
+#   password is set (instead of trust) so the suites go through real SCRAM authentication.
+# - The default collation is ICU en-US, like a typical managed database. An ordering that forgot
+#   COLLATE "C" then really differs from code point order; the image's own musl locale hides it.
+# - Data lives in tmpfs: no volume, gone when the container stops.
+name: ns-portable-postgres
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=en-US"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # TCP on purpose: the image's temporary init server listens on the unix socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
