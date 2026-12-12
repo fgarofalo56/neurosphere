@@ -30,6 +30,7 @@ from collections.abc import Mapping, Sequence
 from typing import Literal, Protocol, runtime_checkable
 
 import httpx
+from neurosphere_core.platform._names import DeploymentTarget
 
 ReasonCode = Literal["ok", "timeout", "connection_refused", "unavailable", "probe_unconfigured"]
 
@@ -146,6 +147,21 @@ def probes_from_env(environ: Mapping[str, str]) -> tuple[DependencyProbe, ...]:
         TcpProbe("eventhubs", eventhubs) if eventhubs else UnconfiguredProbe("eventhubs"),
         TcpProbe("blob", blob) if blob else UnconfiguredProbe("blob"),
     )
+
+
+def probes_for_platform(
+    platform: DeploymentTarget, environ: Mapping[str, str]
+) -> tuple[DependencyProbe, ...]:
+    """The environment probes of the active platform (PRP-87).
+
+    Azure keeps :func:`probes_from_env` unchanged (``NS_PROBE_*`` names and defaults). Every other
+    platform returns no environment probes: the Cosmos, Event Hubs and Azurite probes would
+    report a dependency the platform does not have. Its own probes arrive with its backend
+    package; until then readiness is decided by the component registry alone.
+    """
+    if platform is DeploymentTarget.AZURE:
+        return probes_from_env(environ)
+    return ()
 
 
 async def _run_one(probe: DependencyProbe, limit_seconds: float) -> tuple[str, ReasonCode]:

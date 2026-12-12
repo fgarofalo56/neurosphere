@@ -60,8 +60,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol, cast
 
-from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import ContainerClient
 from neurosphere_contracts.admin.v1.system_setting import InteractionCaptureSetting
 from neurosphere_core.admin.runtime import StoredSettingsSnapshot
 from neurosphere_core.classification import default_detector_set
@@ -76,8 +74,6 @@ from neurosphere_core.interactions import (
     CapturePipeline,
     CapturePolicyStore,
     CaptureStore,
-    CosmosCapturePolicyStore,
-    CosmosInteractionIndex,
     EncryptedInteractionStore,
     InMemoryCapturePolicyStore,
     InMemoryInteractionStore,
@@ -97,6 +93,7 @@ from neurosphere_api.ingest.capture import (
     domain_audit_writer,
     max_items_per_request_from_env,
 )
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     BuildContext,
@@ -220,18 +217,22 @@ def _interaction_settings(
 def _cosmos_or_none(ctx: BuildContext) -> Any | None:
     """The shared Cosmos client, or ``None`` under ``NS_ENV=local`` without one."""
     try:
-        return ctx.cosmos_client()
-    except ComponentUnavailableError:
-        if ctx.settings.env != "local":
+        return ctx.port(ApiPortName.cosmos_client)
+    except ComponentUnavailableError as exc:
+        if ctx.settings.env != "local" or exc.reason == "platform_backend_missing":
             raise
         return None
 
 
-def _content_container(ctx: BuildContext, settings: InteractionSettings) -> ContainerClient:
+def _content_container(ctx: BuildContext, settings: InteractionSettings) -> Any:
     if ctx.settings.env == "local":
         connection = ctx.environ.get(ENV_BLOB_CONNECTION_STRING) or azurite_connection_string()
         try:
-            client = ContainerClient.from_connection_string(connection, settings.content_container)
+            client = ctx.port(
+                ApiPortName.blob_container_client,
+                container=settings.content_container,
+                connection_string=connection,
+            )
         except ValueError:
             raise ComponentUnavailableError("blob_not_configured") from None
     else:
@@ -242,10 +243,13 @@ def _content_container(ctx: BuildContext, settings: InteractionSettings) -> Cont
         }
         if settings.managed_identity_client_id is not None:
             options["managed_identity_client_id"] = settings.managed_identity_client_id
-        identity = DefaultAzureCredential(**options)
+        identity = ctx.port(ApiPortName.credential, **options)
         ctx.on_shutdown(identity.close)
-        client = ContainerClient(
-            settings.content_account_url, settings.content_container, credential=identity
+        client = ctx.port(
+            ApiPortName.blob_container_client,
+            account_url=settings.content_account_url,
+            container=settings.content_container,
+            credential=identity,
         )
     ctx.on_shutdown(client.close)
     return client
@@ -254,7 +258,7 @@ def _content_container(ctx: BuildContext, settings: InteractionSettings) -> Cont
 #: Memoized pieces of the content side (PRP-104 item 4), shared by the store and the exports.
 _INTERACTION_SETTINGS: Final[SharedKey[InteractionSettings]] = SharedKey("interaction_settings")
 _KEY_WRAPPER: Final[SharedKey[KeyWrapper]] = SharedKey("interaction_key_wrapper")
-_CONTENT_CONTAINER: Final[SharedKey[ContainerClient]] = SharedKey("interaction_content_container")
+_CONTENT_CONTAINER: Final[SharedKey[Any]] = SharedKey("interaction_content_container")
 
 
 def _key_wrapper(ctx: BuildContext, settings: InteractionSettings) -> KeyWrapper:
@@ -275,7 +279,7 @@ def _key_wrapper(ctx: BuildContext, settings: InteractionSettings) -> KeyWrapper
     return wrapper
 
 
-def _shared_content_container(ctx: BuildContext, settings: InteractionSettings) -> ContainerClient:
+def _shared_content_container(ctx: BuildContext, settings: InteractionSettings) -> Any:
     """The content container client, built once per composition."""
     memo = ctx.maybe_shared(_CONTENT_CONTAINER)
     if memo is not None:
@@ -295,7 +299,7 @@ def _interaction_store(
     wrapper = _key_wrapper(ctx, settings)
     if client is None:  # NS_ENV=local only (see _cosmos_or_none)
         return InMemoryInteractionStore(wrapper, kek_uri=settings.content_kek_uri, policy=retention)
-    index = CosmosInteractionIndex.from_client(client, database=ctx.store_settings().database)
+    index = ctx.port(ApiPortName.interaction_index)
     content = BlobInteractionContent(
         _shared_content_container(ctx, settings),  # type: ignore[arg-type]
         settings=ctx.settings,
@@ -312,9 +316,7 @@ def _policy_store(ctx: BuildContext) -> CapturePolicyStore:
     client = _cosmos_or_none(ctx)
     if client is None:
         return InMemoryCapturePolicyStore()
-    return CosmosCapturePolicyStore.from_client(
-        client, database=ctx.store_settings().database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
-    )
+    return ctx.port(ApiPortName.capture_policy_store, container=DEFAULT_CAPTURE_POLICY_CONTAINER)
 
 
 def _customer(ctx: BuildContext) -> str:
@@ -398,7 +400,7 @@ class InteractionContentStorage:
     the interaction store uses.
     """
 
-    container: ContainerClient
+    container: Any
     wrapper: KeyWrapper
     kek_uri: str
 

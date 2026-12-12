@@ -2,9 +2,9 @@
 
 Production wiring (no other path exists from ``main``):
 
-* ``policy_store``: ``CosmosPolicyRepository`` on ``NS_STORE_DATABASE`` and
+* ``policy_store``: the ``policy_store`` port on ``NS_STORE_DATABASE`` and
   ``NS_AUTH_POLICY_CONTAINER``.
-* ``revocation``: ``CosmosRevocationStore`` on ``revocations`` behind a
+* ``revocation``: the ``revocation_store`` port on ``revocations`` behind a
   ``CachedRevocationChecker`` (``NS_REVOCATION_*``).
 * ``REVOCATION_HOOKS``: the ONE ``RevocationHookRegistry`` of the composition, published as soon
   as the checker exists (independent of how the scope source is built), with the checker's and,
@@ -65,7 +65,6 @@ from neurosphere_core.auth.jwt.jwks import DEFAULT_FETCH_TIMEOUT_SECONDS
 from neurosphere_core.auth.revocation import (
     DEFAULT_REVOCATION_CONTAINER,
     CachedRevocationChecker,
-    CosmosRevocationStore,
     RevocationHookRegistry,
     RevocationStore,
     load_revocation_settings,
@@ -73,7 +72,6 @@ from neurosphere_core.auth.revocation import (
 from neurosphere_core.auth.scope import (
     ClaimRoleMapping,
     ClaimRoleMappingError,
-    CosmosPolicyRepository,
     PolicyRepository,
     PrincipalPseudonymizer,
     ScopeDerivationConfig,
@@ -83,6 +81,7 @@ from neurosphere_core.auth.scope import (
 )
 from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError
 from neurosphere_core.hitl.auditing import audit_chain_for
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.scope import IdentityScope
 from pydantic import ValidationError
 
@@ -260,11 +259,7 @@ class _HttpxCloser:
 def _policy_repository(ctx: BuildContext, auth: AuthSettings) -> PolicyRepository:
     if ctx.overrides.policy_repository is not None:
         return ctx.overrides.policy_repository
-    return CosmosPolicyRepository(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        container=auth.policy_container,
-    )
+    return ctx.port(PortName.policy_store, container=auth.policy_container)
 
 
 def _revocation_checker(ctx: BuildContext, clock: Clock) -> CachedRevocationChecker:
@@ -276,9 +271,8 @@ def _revocation_checker(ctx: BuildContext, clock: Clock) -> CachedRevocationChec
     if ctx.overrides.revocation_store is not None:
         store = ctx.overrides.revocation_store
     else:
-        store = CosmosRevocationStore.from_client(
-            ctx.cosmos_client(),
-            database=ctx.store_settings().database,
+        store = ctx.port(
+            PortName.revocation_store,
             container=DEFAULT_REVOCATION_CONTAINER,
             retention_seconds=revocation_settings.retention_seconds,
         )

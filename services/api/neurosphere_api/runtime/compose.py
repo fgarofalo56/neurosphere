@@ -31,15 +31,15 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from typing import Any, Final
 
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from fastapi import FastAPI
 from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.cloud import Settings
-from neurosphere_core.stores import CONTAINERS, ensure_local_containers
 
 from neurosphere_api.authz.routes import verify_route_permissions
 from neurosphere_api.deprecation import install_alias_headers
-from neurosphere_api.health.probes import DependencyProbe, classify, probes_from_env
+from neurosphere_api.health.probes import DependencyProbe, classify, probes_for_platform
+from neurosphere_api.runtime.backends import select_backends
+from neurosphere_api.runtime.backends.azure import ContainerMissingError
 from neurosphere_api.runtime.builders import (
     BuildContext,
     BuilderSpec,
@@ -70,10 +70,6 @@ CONTAINER_STEP_TIMEOUT_SECONDS: Final = 60.0
 STARTUP_GRACE_SECONDS: Final = 0.5
 
 _log = logging.getLogger("neurosphere_api.runtime")
-
-
-class _MissingContainerError(Exception):
-    pass
 
 
 def _cosmos_from_settings(state: CompositionState) -> Any:
@@ -110,31 +106,20 @@ def _run_builders(state: CompositionState, builders: Sequence[BuilderSpec]) -> N
                 registry.not_built(name)
 
 
-async def _verify_containers(client: Any, database: str) -> None:
-    """Outside local: never create; every declared container must already exist (IaC)."""
-    db = client.get_database_client(database)
-    for spec in CONTAINERS:
-        try:
-            await db.get_container_client(spec.name).read()
-        except CosmosResourceNotFoundError:
-            raise _MissingContainerError from None
-
-
 async def _container_step(state: CompositionState) -> None:
-    client = state.cosmos
-    if client is None or state.cosmos_overridden:
+    # The Azure provider creates the registry containers on the local emulator and, elsewhere,
+    # only verifies they exist (infrastructure creates them).
+    azure = state.get_backends().azure
+    if azure is None or not azure.provisions:
         return  # no settings-built client: nothing to provision or verify
     registry = state.registry
     try:
         database = state.store_settings().database
         async with asyncio.timeout(CONTAINER_STEP_TIMEOUT_SECONDS):
-            if state.settings.env == "local":
-                await ensure_local_containers(client, state.settings, database=database)
-            else:
-                await _verify_containers(client, database)
+            await azure.prepare_containers(state.settings, database)
     except ComponentUnavailableError as exc:
         registry.failed(CONTAINER_STEP, exc.reason)
-    except _MissingContainerError:
+    except ContainerMissingError:
         registry.failed(CONTAINER_STEP, "container_missing")
     except Exception as exc:
         registry.failed(CONTAINER_STEP, classify(exc))
@@ -144,7 +129,8 @@ async def _container_step(state: CompositionState) -> None:
 
 
 def _container_step_will_run(state: CompositionState) -> bool:
-    return state.cosmos is not None and not state.cosmos_overridden
+    azure = state.get_backends().azure
+    return azure is not None and azure.provisions
 
 
 async def _run_startup(state: CompositionState) -> None:
@@ -217,6 +203,7 @@ def compose_app(
         registry=registry,
         environ=env,
         lifetime=ClientLifetime(),
+        backends=select_backends(settings, overrides),
     )
     state.cosmos_factory = lambda: _cosmos_from_settings(state)
     # PRP-45: the ONE network read before the builders (bounded; env on any failure, A5).
@@ -232,7 +219,9 @@ def compose_app(
     # mounted and ``configure_authz`` has installed the allowlist: an undeclared route fails boot.
     verify_route_permissions(app)
     setattr(app.state, STATE_ATTRIBUTE, registry)
-    probes = probes_from_env(env) if env_probes is None else tuple(env_probes)
+    probes = (
+        probes_for_platform(settings.platform, env) if env_probes is None else tuple(env_probes)
+    )
     install_readiness(app, registry, probes)
     _wrap_lifespan(app, state)
     for status in registry.blocking():

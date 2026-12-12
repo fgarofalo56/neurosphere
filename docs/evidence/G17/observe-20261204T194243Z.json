@@ -1,0 +1,81 @@
+{
+  "gate": "G17",
+  "script_version": "1.0.0",
+  "run_at": "2026-12-04T19:42:43.470435+00:00",
+  "result": "FAIL",
+  "cloud": "commercial",
+  "subscription": "<subscription:02b200b4>",
+  "location": "centralus",
+  "resource_group": "ns-g17-20261204t193622z",
+  "apim_resource_id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.ApiManagement/service/nsg1732cc14d0",
+  "workspace_resource_id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.OperationalInsights/workspaces/ns-g17-20261204t193622z-law",
+  "foundry_resource_id": null,
+  "tier": "standard_v2",
+  "paid_model_calls": 0,
+  "rbac": "skipped_awaiting_operator",
+  "llm_log_row": "skipped",
+  "phases": [
+    {
+      "phase": "1-create",
+      "status": "pass",
+      "duration_s": 232.5,
+      "provisioning_state": "Succeeded",
+      "sku": "StandardV2"
+    },
+    {
+      "phase": "2-diagnostics",
+      "status": "pass",
+      "duration_s": 2.9,
+      "categories": [
+        "GatewayLogs",
+        "GatewayLlmLogs"
+      ]
+    },
+    {
+      "phase": "3-import-api",
+      "status": "pass",
+      "duration_s": 4.5,
+      "api": "g17-llm",
+      "operation": "POST /deployments/{deployment}/chat/completions"
+    },
+    {
+      "phase": "3-rbac",
+      "status": "fail",
+      "duration_s": 5.2,
+      "error": "no Cognitive Services account in the subscription matches the endpoint"
+    },
+    {
+      "phase": "6-teardown",
+      "status": "pass",
+      "duration_s": 130.1,
+      "deleted": [
+        "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z",
+        "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.OperationalInsights/workspaces/ns-g17-20261204t193622z-law",
+        "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.ApiManagement/service/nsg1732cc14d0"
+      ]
+    }
+  ],
+  "register": [
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z",
+      "kind": "resource_group",
+      "ownership": "created"
+    },
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.OperationalInsights/workspaces/ns-g17-20261204t193622z-law",
+      "kind": "workspace",
+      "ownership": "created"
+    },
+    {
+      "id": "/subscriptions/<subscription:02b200b4>/resourceGroups/ns-g17-20261204t193622z/providers/Microsoft.ApiManagement/service/nsg1732cc14d0",
+      "kind": "apim",
+      "ownership": "created"
+    }
+  ],
+  "orphans": [],
+  "gateway_key": "<key:redacted>",
+  "redactions": [
+    "subscription ids replaced with <subscription:sha256-8> (first 8 hex of the SHA-256 of the lowercase id); the repository is public",
+    "gateway subscription key never read into evidence (<key:redacted>)"
+  ]
+}

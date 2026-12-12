@@ -25,11 +25,11 @@ import logging
 from typing import Any, Final
 
 from neurosphere_core.catalog.revisions import (
-    CosmosRevisionStore,
     InMemoryRevisionStore,
     RevisionStore,
 )
 
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import BuildContext, BuilderSpec, ComponentUnavailableError
 
 __all__ = [
@@ -63,12 +63,11 @@ def _store(ctx: BuildContext) -> RevisionStore:
             raise ComponentUnavailableError("catalog_revisions_override_invalid")
         return override
     try:
-        client = ctx.cosmos_client()
-    except ComponentUnavailableError:
-        if ctx.settings.env != "local":
+        return ctx.port(ApiPortName.revision_store)
+    except ComponentUnavailableError as exc:
+        if ctx.settings.env != "local" or exc.reason == "platform_backend_missing":
             raise
         return InMemoryRevisionStore()
-    return CosmosRevisionStore.from_client(client, database=ctx.store_settings().database)
 
 
 def build(ctx: BuildContext) -> None:

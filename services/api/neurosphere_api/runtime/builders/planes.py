@@ -8,8 +8,8 @@ builder); publishes :data:`~neurosphere_api.runtime.builders.ACTION_SERVICE`, th
 
 * ``action_plane``: :func:`configure_action_plane` with
 
-  - ``CosmosIntentStore`` (``action_intents``) and ``CosmosExecutionControl``
-    (``action_execution_control``, the kill switch) on ``NS_STORE_DATABASE``;
+  - the ``intent_store`` (``action_intents``) and ``execution_control``
+    (``action_execution_control``, the kill switch) ports on ``NS_STORE_DATABASE``;
   - the shared ``HitlService`` and ``AuditRepository`` (``AuditRepositoryActionAuditor``);
   - the default ``ReviewPolicyRegistry`` (``default_policies()``, the same deterministic table the
     data builder's ``HitlService`` resolves from);
@@ -27,11 +27,11 @@ builder); publishes :data:`~neurosphere_api.runtime.builders.ACTION_SERVICE`, th
 
 * ``hitl``: ``ok`` exactly when the review routes resolve the configured plane
   (``get_action_plane``); they share its keys.
-* ``reports``: :func:`configure_reports` with ``CosmosReportStore`` (``reports``) and the bounded
+* ``reports``: :func:`configure_reports` with the ``report_store`` port (``reports``), the bounded
   five-tool registry (``build_default_registry``) over the shared catalog and aggregate readers;
   report runs never draft (the drafter refuses), and evidence reads nothing.
 * ``mcp_admin``: :func:`configure_mcp_admin` with an ``McpRegistry`` over
-  ``CosmosMcpServerStore`` (``mcp_servers``) under the deployment's ``McpClientPolicy``, the
+  the ``mcp_server_store`` port (``mcp_servers``) under the deployment's ``McpClientPolicy``, the
   SSRF-guarded ``ExternalMcpClient`` with no outbound credentials, and the shared audit.
 
 Test code may replace a store through ``ctx.overrides.backend(name)``: ``intent_store``,
@@ -58,7 +58,6 @@ from neurosphere_core.actions import (
     IntentStore,
     PermissionRechecker,
 )
-from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
 from neurosphere_core.actions.recheck import PolicyPermissionRechecker
 from neurosphere_core.actions.targets import ACTION_CONNECTORS
 from neurosphere_core.auth.scope import PolicyRepository
@@ -72,8 +71,8 @@ from neurosphere_core.copilot.tools import (
 from neurosphere_core.errors import DependencyTransientError, ForbiddenError
 from neurosphere_core.hitl import ReviewPolicyRegistry
 from neurosphere_core.mcp import McpClientPolicy, McpRegistry, McpServerStore
-from neurosphere_core.mcp.cosmos_store import CosmosMcpServerStore
 from neurosphere_core.paging import Page
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.recommendations import RecommendationStore
 from neurosphere_core.scope import IdentityScope
 
@@ -82,8 +81,9 @@ from neurosphere_api.copilot import EmptyEvidenceReader
 from neurosphere_api.hitl import ReviewerDirectory
 from neurosphere_api.mcp.admin import McpAdminPlane, configure_mcp_admin
 from neurosphere_api.mcp.client import ExternalMcpClient
-from neurosphere_api.reports import CosmosReportStore, ReportStore, configure_reports
+from neurosphere_api.reports import ReportStore, configure_reports
 from neurosphere_api.reports.dependencies import get_report_service
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     ACTION_SERVICE,
     AGGREGATE_READER,
@@ -136,10 +136,6 @@ def _date_clock(ctx: BuildContext) -> DateClock | None:
     if clock is None:
         return None
     return lambda: datetime.fromtimestamp(clock(), UTC)
-
-
-def _database(ctx: BuildContext) -> tuple[Any, str]:
-    return ctx.cosmos_client(), ctx.store_settings().database
 
 
 def _state_request(ctx: BuildContext) -> Request:
@@ -214,16 +210,14 @@ def _intent_store(ctx: BuildContext) -> IntentStore:
     override = _backend(ctx, "intent_store", IntentStore)
     if override is not None:
         return override
-    client, database = _database(ctx)
-    return CosmosIntentStore.from_client(client, database=database)
+    return ctx.port(PortName.intent_store)
 
 
 def _execution_control(ctx: BuildContext) -> ExecutionControl:
     override = _backend(ctx, "execution_control", ExecutionControl)
     if override is not None:
         return override
-    client, database = _database(ctx)
-    return CosmosExecutionControl.from_client(client, database=database)
+    return ctx.port(PortName.execution_control)
 
 
 def _reviewer_directory(ctx: BuildContext) -> ReviewerDirectory:
@@ -352,8 +346,7 @@ def _reports(ctx: BuildContext) -> None:
     registry = _tool_registry(ctx, clock)
     store = _backend(ctx, "report_store", ReportStore)
     if store is None:
-        client, database = _database(ctx)
-        store = CosmosReportStore.from_client(client, database=database)
+        store = ctx.port(ApiPortName.report_store)
     configure_reports(
         ctx.app,
         store=store,
@@ -374,8 +367,7 @@ def _mcp_admin(ctx: BuildContext) -> None:
     audit = ctx.shared(AUDIT_REPOSITORY)
     store = _backend(ctx, "mcp_server_store", McpServerStore)
     if store is None:
-        client, database = _database(ctx)
-        store = CosmosMcpServerStore.from_client(client, database=database)
+        store = ctx.port(PortName.mcp_server_store)
     registry = McpRegistry(store, McpClientPolicy(cloud=ctx.settings.cloud_profile.cloud))
     # SSRF-vetted, IP-pinned transport; no outbound credentials are configured (none is read).
     external = ExternalMcpClient(registry)

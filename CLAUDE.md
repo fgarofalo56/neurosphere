@@ -1,8 +1,8 @@
 # Claude Code — NeuroSphere
 ## Read order and authority
-Read PRPs/PRP-MASTER-neurosphere.md first, then docs/PRD.md, PRP.md (binding preamble), docs/ARCHITECTURE.md and docs/RESEARCH-AND-GATES.md before implementation. These v1.2 documents are the build authority. Never treat git-history demo material, prior whitepapers or a previous chat claim as current build authority.
+Read PRPs/PRP-MASTER-neurosphere.md first, then docs/PRD.md, PRP.md (binding preamble), docs/ARCHITECTURE.md and docs/RESEARCH-AND-GATES.md before implementation. These v1.2 documents are the build authority. By owner decision of 2026-11-16 the original PRD sections 5a-5g (`git show 9fbf5f4c:docs/PRD.md`) are restored alongside v1.2, as docs/PRD.md records; the hard constraints below win on any conflict. Never treat other git-history demo material, prior whitepapers or a previous chat claim as current build authority.
 ## Mission
-Customer-hosted Azure Commercial/Government AI governance: telemetry/cost, versioned catalog/curated relationships, recommendations/evaluation, HITL, live map/session replay, governed copilot/report creation, MCP, deployment reuse and ATO evidence accelerator.
+Customer-hosted AI governance on Azure Commercial/Government, and on AWS, GCP and on-prem Kubernetes (including an air-gapped, non-classified install) by owner decision of 2026-11-16 (ADR-0010); Government stays Azure-only. Telemetry/cost, versioned catalog/curated relationships, recommendations/evaluation, HITL, live map/session replay, governed copilot/report creation, MCP, deployment reuse and ATO evidence accelerator.
 ## Hard constraints
 - Fabric, Synapse and Azure Databricks are deployment choices behind adapters; unsupported cloud/region/feature combinations are disabled, not globally banned. Never bridge Government data to Commercial to fill gaps.
 - Synthetic sandbox is isolated; real ingestion is permitted only with authorized connectors/credentials and privacy policy. Never use production data in demos/tests by default.

@@ -36,10 +36,10 @@ from neurosphere_core.auth.revocation import (
 )
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
 from neurosphere_core.auth.scope.policy_admin import (
-    CosmosPolicyAdminRepository,
     InMemoryPolicyAdminRepository,
     PolicyAdminRepository,
 )
+from neurosphere_core.platform.registry import PortName
 from pydantic import ValidationError
 
 from neurosphere_api.admin.identity.plane import (
@@ -90,11 +90,7 @@ def _policy_admin(ctx: BuildContext) -> PolicyAdminRepository:
     reader = ctx.overrides.policy_repository
     if isinstance(reader, InMemoryPolicyRepository):
         return InMemoryPolicyAdminRepository(reader)
-    return CosmosPolicyAdminRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        container=ctx.auth_settings().policy_container,
-    )
+    return ctx.port(PortName.policy_admin_store, container=ctx.auth_settings().policy_container)
 
 
 def _revocation_service(ctx: BuildContext) -> RevocationService:
