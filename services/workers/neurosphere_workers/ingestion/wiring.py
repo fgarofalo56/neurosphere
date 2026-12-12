@@ -22,46 +22,31 @@ Prices: ``NS_LEDGER_PRICE_TABLE_FILE`` names an optional JSON file ``{"versions"
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
-from azure.core.exceptions import ResourceExistsError
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
-from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import ContainerClient
-from neurosphere_core.clients import (
-    ClientLifetime,
-    blob_account_url,
-    create_cosmos_client,
-    translating,
-)
-from neurosphere_core.clients.factories import ENV_BLOB_CONNECTION_STRING
+from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
 from neurosphere_core.ledger import CostLedger, PriceTable, PriceVersion
-from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neurosphere_workers.archive.factory import create_archive_sink, require_sink_cloud
 from neurosphere_workers.archive.settings import ArchiveSettings
-from neurosphere_workers.ingestion.cosmos_stores import (
-    CosmosAcceptedMarkerStore,
-    CosmosWatermarkStore,
-    ensure_containers,
-)
 from neurosphere_workers.ingestion.pipeline import PipelineDeps
 from neurosphere_workers.ingestion.settings import IngestionSettings
-from neurosphere_workers.projections.outbox import (
-    CosmosOutboxStore,
-    CostLedgerSink,
-    OutboxWriter,
-)
+from neurosphere_workers.projections.outbox import CostLedgerSink, OutboxWriter
 from neurosphere_workers.quarantine import (
     BlobQuarantineSink,
     QuarantineSettings,
     create_quarantine_container,
+)
+from neurosphere_workers.runtime.backends import (
+    PipelineConstructors,
+    WorkerPortName,
+    provider_module,
+    select_worker_backends,
 )
 
 
@@ -93,51 +78,22 @@ def load_price_table(path: Path | None) -> PriceTable:
 
 async def ensure_blob_container(client: Any, name: str, *, create: bool) -> None:
     """Create (local) or verify (everywhere else) one blob container."""
-    if create:
-        try:
-            await client.create_container()
-        except ResourceExistsError:
-            return
-        return
-    if not await client.exists():
-        raise _config_error(
-            "/container",
-            f"blob container '{name}' does not exist; it must be provisioned by IaC",
-        )
+    await provider_module().ensure_blob_container(client, name, create=create)
 
 
 async def ensure_cosmos_containers(database: Any, names: list[str], *, create: bool) -> None:
     """Create (local) or verify (everywhere else) the Cosmos containers."""
-    if create:
-        await ensure_containers(database, *names)
-        return
-    for name in names:
-        with translating():
-            try:
-                await database.get_container_client(name).read()
-            except CosmosResourceNotFoundError:
-                raise _config_error(
-                    "/container",
-                    f"cosmos container '{name}' does not exist; it must be provisioned by IaC",
-                ) from None
+    await provider_module().ensure_cosmos_containers(database, names, create=create)
 
 
 def _blob_container_client(
     settings: Settings, name: str, account: str | None, lifetime: ClientLifetime
-) -> ContainerClient:
-    """A container client used only for the existence check/creation of ``name``."""
-    if settings.env == "local":
-        conn = os.environ.get(ENV_BLOB_CONNECTION_STRING)
-        if not conn:
-            raise _config_error("/connection_string", f"{ENV_BLOB_CONNECTION_STRING} is required")
-        return lifetime.register(ContainerClient.from_connection_string(conn, name))
-    if not account:
-        raise _config_error("/storage_account", "storage account is required")
-    credential = lifetime.register(
-        DefaultAzureCredential(authority=settings.cloud_profile.login_host)
+) -> Any:
+    """A container client used only for the existence check/creation of name."""
+    backends = select_worker_backends(settings)
+    return backends.port(
+        WorkerPortName.blob_probe, settings, lifetime=lifetime, container=name, account=account
     )
-    url = blob_account_url(settings.cloud_profile, account)
-    return lifetime.register(ContainerClient(url, name, credential=credential))
 
 
 async def build_pipeline_deps(
@@ -150,56 +106,45 @@ async def build_pipeline_deps(
     quarantine: QuarantineSettings | None = None,
     price_table: PriceTable | None = None,
 ) -> PipelineDeps:
-    """Construct every sink and store. Raises a ``config`` error for missing infrastructure.
+    """Compose every sink and store from the backend ports. Raises a config error for missing
+    infrastructure and PortUnavailableError when the platform has no backend registered.
 
-    ``price_table`` (PRP-44: stored snapshots merged with the file table) replaces the file table
-    ``NS_LEDGER_PRICE_TABLE_FILE`` names when given.
+    price_table (PRP-44: stored snapshots merged with the file table) replaces the file table
+    NS_LEDGER_PRICE_TABLE_FILE names when given.
     """
     cloud = require_sink_cloud(settings)  # fail closed before any resource is touched
     ingestion = ingestion or IngestionSettings()
     ledger = ledger or LedgerSettings()
     archive = archive or ArchiveSettings()
     quarantine = quarantine or QuarantineSettings()
-    create = settings.env == "local"
 
-    # Blob containers: archive, quarantine and the checkpoint store's own container.
-    for name, account in (
-        (archive.container, archive.storage_account),
-        (quarantine.container, quarantine.storage_account),
-        (ingestion.checkpoint_container, ingestion.storage_account),
-    ):
-        probe = _blob_container_client(settings, name, account, lifetime)
-        await ensure_blob_container(probe, name, create=create)
-
-    cosmos = create_cosmos_client(settings, lifetime=lifetime, account=ingestion.cosmos_account)
-    if create:
-        await cosmos.create_database_if_not_exists(ingestion.cosmos_database)
-    database = cosmos.get_database_client(ingestion.cosmos_database)
-    names = [
-        ingestion.markers_container,
-        ingestion.watermarks_container,
-        ledger.ledger_container,
-        ledger.outbox_container,
-        ledger.checkpoint_container,
-    ]
-    await ensure_cosmos_containers(database, names, create=create)
-
+    backends = select_worker_backends(settings)
+    stores = await backends.aport(
+        WorkerPortName.ingestion_stores,
+        settings,
+        lifetime=lifetime,
+        ingestion=ingestion,
+        ledger=ledger,
+        archive=archive,
+        quarantine=quarantine,
+        constructors=PipelineConstructors(
+            create_cosmos_client=create_cosmos_client,
+            blob_probe=_blob_container_client,
+            create_quarantine_container=create_quarantine_container,
+            quarantine_sink=BlobQuarantineSink,
+            create_archive_sink=create_archive_sink,
+        ),
+    )
     ledger_sink = CostLedgerSink(
-        CostLedger(CosmosLedgerStore(database.get_container_client(ledger.ledger_container))),
-        OutboxWriter(CosmosOutboxStore(database.get_container_client(ledger.outbox_container))),
+        CostLedger(stores.ledger_store),
+        OutboxWriter(stores.outbox_store),
         price_table if price_table is not None else load_price_table(ledger.price_table_file),
     )
     return PipelineDeps(
-        quarantine=BlobQuarantineSink(
-            create_quarantine_container(settings, lifetime=lifetime, quarantine=quarantine)  # type: ignore[arg-type]
-        ),
-        archive=create_archive_sink(settings, archive, lifetime=lifetime),
+        quarantine=stores.quarantine,
+        archive=stores.archive,
         ledger=ledger_sink,
-        markers=CosmosAcceptedMarkerStore(
-            database.get_container_client(ingestion.markers_container)
-        ),
-        watermarks=CosmosWatermarkStore(
-            database.get_container_client(ingestion.watermarks_container)
-        ),
+        markers=stores.markers,
+        watermarks=stores.watermarks,
         cloud=cloud,
     )

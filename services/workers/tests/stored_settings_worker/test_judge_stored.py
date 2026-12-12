@@ -16,7 +16,7 @@ from neurosphere_core.admin.runtime import SYSTEM_SETTING_KIND, document_id
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import DependencyTransientError
-from neurosphere_workers.runtime import RoleConfigError, factories
+from neurosphere_workers.runtime import RoleConfigError, backends_azure, factories
 from neurosphere_workers.runtime.factories import RuntimeConfig, build_evaluation
 from neurosphere_workers.runtime.settings import (
     AuthSettings,
@@ -90,14 +90,14 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _store(monkeypatch: pytest.MonkeyPatch, repo: Any) -> None:
-    monkeypatch.setattr(factories, "create_cosmos_client", lambda *a, **k: object())
+    monkeypatch.setattr(backends_azure, "create_cosmos_client", lambda *a, **k: object())
 
     class _Repo:
         @staticmethod
         def from_client(*args: Any, **kwargs: Any) -> Any:
             return repo
 
-    monkeypatch.setattr(factories, "CosmosAdminConfigRepository", _Repo)
+    monkeypatch.setattr(backends_azure, "CosmosAdminConfigRepository", _Repo)
 
 
 def _capture(monkeypatch: pytest.MonkeyPatch) -> None:

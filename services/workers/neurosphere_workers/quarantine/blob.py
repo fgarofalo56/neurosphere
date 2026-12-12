@@ -17,28 +17,23 @@ filter without downloading every record. It is never trusted over the record its
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import AsyncIterator, Mapping
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from azure.core.credentials_async import AsyncTokenCredential
-from azure.core.exceptions import (
-    AzureError,
-    HttpResponseError,
-    ResourceExistsError,
-    ServiceRequestError,
-    ServiceResponseError,
-)
-from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import ContainerClient
 from neurosphere_core.clients import ClientLifetime
-from neurosphere_core.clients.factories import ENV_BLOB_CONNECTION_STRING, blob_account_url
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import (
     DependencyTransientError,
+    ForbiddenError,
     InvalidSchemaError,
     ValidationIssue,
+)
+from neurosphere_core.objectstore import (
+    ObjectStore,
+    ObjectStoreSource,
+    as_object_store,
+    underlying_error,
 )
 from neurosphere_core.payload import find_body_fields
 from pydantic import Field
@@ -46,10 +41,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neurosphere_workers.ingestion.models import QuarantineRecord
 from neurosphere_workers.ingestion.reasons import QuarantineReason
+from neurosphere_workers.runtime.backends import provider_module
+
+# Vendor-neutral aliases: the credential is created by the caller and the container client by the
+# provider backend; both are passed opaquely.
+type AsyncTokenCredential = Any
+type ContainerClient = Any
 
 RECORDS_PREFIX = "records/"
 REPLAYED_PREFIX = "replayed/"
-_TRANSIENT_STATUS = frozenset({408, 429})
 
 
 class QuarantineSettings(BaseSettings):
@@ -72,7 +72,11 @@ class BlobListItem(Protocol):
 
 
 class BlobContainer(Protocol):
-    """The slice of ``azure.storage.blob.aio.ContainerClient`` this package uses."""
+    """DEPRECATED (PRP-88): the SDK-shaped container slice; consumers now take an ObjectStore.
+
+    Kept only because ``neurosphere_api.admin.quarantine.reader`` and ``scripts/replay/replay.py``
+    import it (outside PRP-88 item 3's ownership). New code uses ``ObjectStore``.
+    """
 
     async def upload_blob(
         self,
@@ -102,28 +106,16 @@ def replayed_blob_name(doc_id: str) -> str:
     return f"{REPLAYED_PREFIX}{doc_id}.json"
 
 
-def _is_transient(exc: AzureError) -> bool:
-    if isinstance(exc, (ServiceRequestError, ServiceResponseError)):
-        return True
-    status = exc.status_code if isinstance(exc, HttpResponseError) else None
-    return status is not None and (status >= 500 or status in _TRANSIENT_STATUS)
-
-
 async def _upload_first_wins(
-    container: BlobContainer, name: str, data: bytes, metadata: Mapping[str, str]
+    store: ObjectStore, name: str, data: bytes, metadata: Mapping[str, str]
 ) -> bool:
-    """True when newly written, False when it already existed. Transient SDK errors are mapped."""
+    """True when newly written, False when it already existed. Transient failures are re-stamped."""
     try:
-        await container.upload_blob(name, data, overwrite=False, metadata=dict(metadata))
-    except ResourceExistsError:
-        return False
-    except AzureError as exc:
-        if _is_transient(exc):
-            raise DependencyTransientError(
-                "blob store unavailable", reason="quarantine_blob"
-            ) from None
-        raise
-    return True
+        return await store.put_if_absent(name, data, metadata=metadata)
+    except DependencyTransientError:
+        raise DependencyTransientError("blob store unavailable", reason="quarantine_blob") from None
+    except ForbiddenError as exc:
+        raise underlying_error(exc) from None  # an auth failure still crashes as it did
 
 
 def _metadata_value(value: str | None) -> str | None:
@@ -147,8 +139,8 @@ def record_metadata(record: QuarantineRecord) -> dict[str, str]:
 class BlobQuarantineSink:
     """``QuarantineSink`` over a blob container. Idempotent: the first write for a doc_id wins."""
 
-    def __init__(self, container: BlobContainer) -> None:
-        self._container = container
+    def __init__(self, container: ObjectStoreSource) -> None:
+        self._store = as_object_store(container)
 
     async def write(self, record: QuarantineRecord) -> None:
         # Defense in depth: QuarantineRecord already refuses bodies, but a record built with
@@ -161,15 +153,15 @@ class BlobQuarantineSink:
             )
         data = record.model_dump_json().encode()
         await _upload_first_wins(
-            self._container, record_blob_name(record.doc_id), data, record_metadata(record)
+            self._store, record_blob_name(record.doc_id), data, record_metadata(record)
         )
 
 
 class BlobQuarantineReader:
     """Read side used by the replay CLI: list, load, and replay markers."""
 
-    def __init__(self, container: BlobContainer) -> None:
-        self._container = container
+    def __init__(self, container: ObjectStoreSource) -> None:
+        self._store = as_object_store(container)
 
     async def list_doc_ids(
         self,
@@ -179,8 +171,8 @@ class BlobQuarantineReader:
         date: str | None = None,
     ) -> list[str]:
         ids: list[str] = []
-        async for item in self._container.list_blobs(RECORDS_PREFIX, include=["metadata"]):
-            meta = item.metadata or {}
+        async for item in self._store.list(RECORDS_PREFIX):
+            meta = item.metadata
             if reason is not None and meta.get("reason") != reason.value:
                 continue
             if customer_id is not None and meta.get("customer_id") != customer_id:
@@ -196,8 +188,7 @@ class BlobQuarantineReader:
         name = record_blob_name(doc_id)
         if not await self._exists(name):
             return None
-        stream = await self._container.download_blob(name)
-        return QuarantineRecord.model_validate_json(await stream.readall())
+        return QuarantineRecord.model_validate_json(await self._store.get(name))
 
     async def is_replayed(self, doc_id: str) -> bool:
         return await self._exists(replayed_blob_name(doc_id))
@@ -205,11 +196,11 @@ class BlobQuarantineReader:
     async def mark_replayed(self, doc_id: str, *, at: datetime) -> bool:
         body = json.dumps({"doc_id": doc_id, "replayed_at": at.astimezone(UTC).isoformat()})
         return await _upload_first_wins(
-            self._container, replayed_blob_name(doc_id), body.encode(), {"doc_id": doc_id}
+            self._store, replayed_blob_name(doc_id), body.encode(), {"doc_id": doc_id}
         )
 
     async def _exists(self, name: str) -> bool:
-        async for item in self._container.list_blobs(name):
+        async for item in self._store.list(name, include_metadata=False):
             if item.name == name:
                 return True
         return False
@@ -225,34 +216,12 @@ def create_quarantine_container(
 ) -> ContainerClient:
     """Build the real container client (wiring only). Keys are refused outside NS_ENV=local."""
     conf = quarantine or QuarantineSettings()
-    if settings.env == "local":
-        conn = connection_string or os.environ.get(ENV_BLOB_CONNECTION_STRING)
-        if not conn:
-            raise InvalidSchemaError(
-                f"{ENV_BLOB_CONNECTION_STRING} is required",
-                errors=[ValidationIssue("/connection_string", "required")],
-                reason="config",
-            )
-        client = ContainerClient.from_connection_string(conn, conf.container)
-    else:
-        if connection_string is not None:
-            raise InvalidSchemaError(
-                "connection_string is only allowed when NS_ENV=local; use managed identity",
-                errors=[ValidationIssue("/connection_string", "local only")],
-                reason="config",
-            )
-        if not conf.storage_account:
-            raise InvalidSchemaError(
-                "storage account is required",
-                errors=[ValidationIssue("/storage_account", "required")],
-                reason="config",
-            )
-        cred = credential or lifetime.register(
-            DefaultAzureCredential(authority=settings.cloud_profile.login_host)
-        )
-        client = ContainerClient(
-            blob_account_url(settings.cloud_profile, conf.storage_account),
-            conf.container,
-            credential=cred,
-        )
+    # The Azure provider builds the container client (loaded by name; no Azure import here).
+    client = provider_module().new_quarantine_container(
+        settings,
+        conf,
+        lifetime=lifetime,
+        credential=credential,
+        connection_string=connection_string,
+    )
     return lifetime.register(client)

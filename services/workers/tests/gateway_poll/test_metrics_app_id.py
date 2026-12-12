@@ -10,7 +10,7 @@ from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
 from neurosphere_core.cloud.profile import CloudName
 from neurosphere_workers.ingestion.gateway_poll import GatewayPollSettings
-from neurosphere_workers.runtime import factories
+from neurosphere_workers.runtime import backends_azure, factories
 from neurosphere_workers.runtime.factories import RuntimeConfig, build_gateway_poll
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 from pydantic import ValidationError
@@ -53,8 +53,8 @@ def _wire(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NS_API_BASE_URL", "http://api.test")
     monkeypatch.setattr(factories, "_cosmos", _cosmos)
     monkeypatch.setattr(factories, "_database", lambda *_: object())
-    monkeypatch.setattr(factories, "create_gateway_container", _create)
-    monkeypatch.setattr(factories, "CosmosGatewayStore", _Store)
+    monkeypatch.setattr(backends_azure, "create_gateway_container", _create)
+    monkeypatch.setattr(backends_azure, "CosmosGatewayStore", _Store)
     monkeypatch.setattr(factories, "GatewayPoller", _Capture)
 
 

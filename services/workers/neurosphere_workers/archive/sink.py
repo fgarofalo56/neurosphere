@@ -20,18 +20,12 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from datetime import date, datetime
-from typing import Any, Final
+from typing import Any
 
-from azure.core.exceptions import (
-    HttpResponseError,
-    ResourceExistsError,
-    ServiceRequestError,
-    ServiceResponseError,
-)
 from neurosphere_core.errors import DependencyTransientError, ForbiddenError
+from neurosphere_core.objectstore import ObjectStoreSource, as_object_store, underlying_error
 from pydantic import BaseModel, ConfigDict, SecretStr
 
-from neurosphere_workers.archive.protocols import BlobContainer
 from neurosphere_workers.archive.serialize import (
     BLOB_SUFFIX,
     MANIFEST_NAME,
@@ -41,8 +35,6 @@ from neurosphere_workers.archive.serialize import (
     utc_now,
 )
 from neurosphere_workers.ingestion.models import NormalizedEvent, format_timestamp
-
-_TRANSIENT_STATUS: Final = frozenset({408, 429, 500, 502, 503, 504})
 
 
 class ManifestEntry(BaseModel):
@@ -63,20 +55,17 @@ class Manifest(BaseModel):
     entries: tuple[ManifestEntry, ...]
 
 
-def _transient(exc: Exception) -> DependencyTransientError | None:
-    if isinstance(exc, (ServiceRequestError, ServiceResponseError)) or (
-        isinstance(exc, HttpResponseError) and exc.status_code in _TRANSIENT_STATUS
-    ):
-        return DependencyTransientError("archive storage unavailable", reason="archive_storage")
-    return None
+def _archive_transient() -> DependencyTransientError:
+    """The adapter's transient failure under this module's own reason (reason codes unchanged)."""
+    return DependencyTransientError("archive storage unavailable", reason="archive_storage")
 
 
 class BlobArchiveSink:
-    """Implements ``ArchiveSink`` over an injected async blob container client."""
+    """Implements ``ArchiveSink`` over an ``ObjectStore`` (a raw SDK container is wrapped)."""
 
     def __init__(
         self,
-        container: BlobContainer,
+        container: ObjectStoreSource,
         *,
         cloud: str,
         pseudonym_key: SecretStr,
@@ -84,7 +73,7 @@ class BlobArchiveSink:
     ) -> None:
         if cloud not in {"commercial", "government"}:
             raise ValueError("cloud must be 'commercial' or 'government'")
-        self._container = container
+        self._store = as_object_store(container)
         self._cloud = cloud
         self._key = pseudonym_key.get_secret_value().encode("utf-8")
         self._clock = clock
@@ -100,27 +89,26 @@ class BlobArchiveSink:
             )
         blob = build_blob(event, self._key)
         try:
-            await self._container.upload_blob(
-                blob.name, blob.data, overwrite=False, metadata={"sha256": blob.sha256}
-            )
-        except ResourceExistsError:
-            return  # redelivery: already archived
-        except Exception as exc:
-            transient = _transient(exc)
-            if transient is not None:
-                raise transient from exc
-            raise
+            # False means it already existed: a redelivery, first write wins.
+            if not await self._store.put_if_absent(
+                blob.name, blob.data, metadata={"sha256": blob.sha256}
+            ):
+                return
+        except DependencyTransientError as exc:
+            raise _archive_transient() from exc
+        except ForbiddenError as exc:
+            raise underlying_error(exc) from None  # an auth failure still crashes as it did
 
     async def build_manifest(self, customer_id: str, domain_id: str | None, day: date) -> Manifest:
         """(Re)write ``{partition-day}/manifest.json`` from the blobs currently present."""
         prefix = partition_prefix(customer_id, domain_id, day)
         entries: list[ManifestEntry] = []
         try:
-            async for item in self._container.list_blobs(prefix, include=["metadata"]):
+            async for item in self._store.list(prefix):
                 leaf = item.name[len(prefix) :]
                 if "/" in leaf or not leaf.endswith(BLOB_SUFFIX):
                     continue  # the manifest itself, or anything not an archive record
-                sha = (item.metadata or {}).get("sha256")
+                sha = item.metadata.get("sha256")
                 entries.append(ManifestEntry(doc_id=leaf[: -len(BLOB_SUFFIX)], sha256=sha))
             entries.sort(key=lambda e: e.doc_id)
             manifest = Manifest(
@@ -133,12 +121,11 @@ class BlobArchiveSink:
             )
             body: dict[str, Any] = manifest.model_dump(mode="json")
             data = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            await self._container.upload_blob(f"{prefix}{MANIFEST_NAME}", data, overwrite=True)
-        except Exception as exc:
-            transient = _transient(exc)
-            if transient is not None:
-                raise transient from exc
-            raise
+            await self._store.put(f"{prefix}{MANIFEST_NAME}", data)
+        except DependencyTransientError as exc:
+            raise _archive_transient() from exc
+        except ForbiddenError as exc:
+            raise underlying_error(exc) from None
         return manifest
 
 

@@ -278,7 +278,6 @@ PORTS: tuple[PortSpec, ...] = (
         ("neurosphere_workers.ingestion.consumer.IngestionConsumer",),
         owner="PRP-92",
         what="Kafka consumer",
-        introduced_by="PRP-88",
     ),
     _spec(
         PortName.object_store,
@@ -287,7 +286,6 @@ PORTS: tuple[PortSpec, ...] = (
         ("azure.storage.blob.aio.ContainerClient",),
         owner="PRP-92",
         what="S3 or GCS object store",
-        introduced_by="PRP-88",
     ),
     _spec(
         PortName.search,

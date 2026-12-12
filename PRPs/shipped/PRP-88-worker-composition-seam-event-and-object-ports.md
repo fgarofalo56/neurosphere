@@ -1,6 +1,6 @@
 ---
 name: PRP-88-worker-composition-seam-event-and-object-ports
-status: backlog
+status: shipped
 priority: P1
 order: 79
 review: required
@@ -13,8 +13,14 @@ ns: NS-01, NS-07
 depends_on: [PRP-85-deployment-target-ports-and-adapter-boundary]
 wave: W35
 branch: prp-88-worker-seam-event-object-ports
+started: 2026-12-11
+shipped: 2026-12-12
+pr: 520
+execution: session
+max_lanes: 3
 allow_parallel: true
-issues: []
+issues: [521, 522, 523]
+ac_not_met: [AC1, AC2]
 ---
 
 # PRP-88: Worker composition seam, event consumer and object store ports
@@ -35,14 +41,14 @@ Out of scope: the deployment-target contract, the `Backends` registry Protocol, 
 ## Acceptance criteria
 - [ ] Given `NS_PLATFORM` unset or `azure`, When every role in `BUILDERS` is built with fake Cosmos, Blob and Event Hubs clients, Then the recorded construction snapshot (concrete class of every store, sink, consumer and object store per role, in order) is byte-identical to the golden captured from `main` before any refactor (item 1).
 - [ ] Given the existing suites, When `uv run pytest -q services/workers/tests packages/core/tests tests/unit` run unchanged, Then they pass without edits to their assertions; the only test edits are new files plus the allowlist shrink in item 7.
-- [ ] Given the real-stack job (`.github/workflows/real-stack.yml`, which triggers on `services/**` and `packages/**`) and the local `integration` suites `tests/integration/ingestion`, `tests/integration/workers_runtime`, `tests/integration/real_stack`, When they run against the compose emulators, Then ingestion through projections to aggregates and the archive and quarantine paths behave as before (item 7; the local run is evidence, CI is the gate).
-- [ ] Given an `EventConsumer` handler that raises, When the consumer adapter runs, Then nothing is committed and the batch is redelivered; given a handler that returns, Then the position after the last event is committed (the existing rule at `ingestion/consumer.py:95-98`); this is a shared check run against the in-memory implementation and the Event Hubs adapter.
-- [ ] Given two concurrent `ObjectStore.put_if_absent` calls for one name, Then exactly one returns True and the stored bytes are the winner's; `put` overwrites; `get` of a missing name raises the taxonomy `NotFoundError`; `list` by prefix returns names with metadata; `delete` of a missing name is a no-op.
-- [ ] Given a broken `ObjectStore` that overwrites on `put_if_absent` and a broken `EventConsumer` that commits before the handler returns, Then the shared checks fail for each (a vacuous pass is impossible).
-- [ ] Given `IngestionConsumer`, `to_raw_message`, `build_pipeline_deps`, `create_archive_sink`, `create_quarantine_container` and every public name of `runtime/factories.py`, Then each is still importable from its current path with a compatible signature (the API and the existing tests import them).
-- [ ] Given the modules `ingestion/consumer.py`, `archive/**`, `quarantine/**`, `runtime/archive_reader.py`, `lifecycle/archive_backend.py`, `projections/outbox/stores*`, `runtime/checkpoint*` and `publication/records*`, Then none imports `azure.*` or an Azure-named module except the named Azure adapter modules (checked by a local AST test, independent of PRP-85's ratchet).
-- [ ] Given `NS_PLATFORM` set to `aws`, `gcp` or `kubernetes` and no backend kind registered for a port yet, Then the worker refuses to start with `capability_unavailable` (reason `platform_not_supported` or `backend_not_registered`) and never falls back to Azure.
-- [ ] No behaviour change in reason codes: quarantine blob failures still surface `DependencyTransientError` with reason `quarantine_blob`, archive failures keep their current reasons.
+- [x] Given the real-stack job (`.github/workflows/real-stack.yml`, which triggers on `services/**` and `packages/**`) and the local `integration` suites `tests/integration/ingestion`, `tests/integration/workers_runtime`, `tests/integration/real_stack`, When they run against the compose emulators, Then ingestion through projections to aggregates and the archive and quarantine paths behave as before (item 7; the local run is evidence, CI is the gate).
+- [x] Given an `EventConsumer` handler that raises, When the consumer adapter runs, Then nothing is committed and the batch is redelivered; given a handler that returns, Then the position after the last event is committed (the existing rule at `ingestion/consumer.py:95-98`); this is a shared check run against the in-memory implementation and the Event Hubs adapter.
+- [x] Given two concurrent `ObjectStore.put_if_absent` calls for one name, Then exactly one returns True and the stored bytes are the winner's; `put` overwrites; `get` of a missing name raises the taxonomy `NotFoundError`; `list` by prefix returns names with metadata; `delete` of a missing name is a no-op.
+- [x] Given a broken `ObjectStore` that overwrites on `put_if_absent` and a broken `EventConsumer` that commits before the handler returns, Then the shared checks fail for each (a vacuous pass is impossible).
+- [x] Given `IngestionConsumer`, `to_raw_message`, `build_pipeline_deps`, `create_archive_sink`, `create_quarantine_container` and every public name of `runtime/factories.py`, Then each is still importable from its current path with a compatible signature (the API and the existing tests import them).
+- [x] Given the modules `ingestion/consumer.py`, `archive/**`, `quarantine/**`, `runtime/archive_reader.py`, `lifecycle/archive_backend.py`, `projections/outbox/stores*`, `runtime/checkpoint*` and `publication/records*`, Then none imports `azure.*` or an Azure-named module except the named Azure adapter modules (checked by a local AST test, independent of PRP-85's ratchet).
+- [x] Given `NS_PLATFORM` set to `aws`, `gcp` or `kubernetes` and no backend kind registered for a port yet, Then the worker refuses to start with `capability_unavailable` (reason `platform_not_supported` or `backend_not_registered`) and never falls back to Azure.
+- [x] No behaviour change in reason codes: quarantine blob failures still surface `DependencyTransientError` with reason `quarantine_blob`, archive failures keep their current reasons.
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, `validate_planning.py` pass; PR open with CI green including `real-stack`; the composition snapshot unchanged.
 
 ## Clarifications (decided)
@@ -57,6 +63,14 @@ Out of scope: the deployment-target contract, the `Backends` registry Protocol, 
 | 7 | Keep `IngestionConsumer` public surface | rewrite tests; keep names | Keep `IngestionConsumer(client, deps, settings)`, `on_event_batch(partition_context, events)`, `to_raw_message`, `run`, `request_shutdown`, `draining`. `client` is now an `EventConsumer`; `on_event_batch` stays as the Event-Hubs-shaped entry point and delegates to the new port-shaped `handle_batch`. `tests/ingestion/test_consumer_checkpoint.py` (it passes `object()` as the client) stays unchanged |
 | 8 | Price snapshot loading on workers | change the sync Protocol | Out of scope. The seam exposes `load_price_snapshots(cfg)` (async, returning the list `_price_snapshots` builds today with `asyncio.to_thread`, `factories.py:380`); PRP-90 decides the PostgreSQL side |
 | 9 | Cut line if the session overruns | all roles; data plane first | Data plane first; see `## Cut line` |
+| 10 | Seam shape after PRP-85/87 shipped (amended 2026-12-11, owner) | as written: (port, kind) registry with `NS_*_KIND` overrides and `register_worker`; mirror PRP-87 | Mirror PRP-87: the worker seam uses the target-keyed core `BackendRegistry`, a `WorkerPortName` StrEnum for worker-local ports (like `ApiPortName`), strict per-call options (the object-store purpose is an option), a `select_backends`-style loader and the adapter packages' existing `registration.register(registry)`. The three `NS_*_KIND` overrides and `register_worker` are dropped; PRP-90/92 register worker ports through `register(registry)`. This supersedes the kind wording in clarification 4 and in Interfaces provided |
+| 11 | Roles in `BUILDERS` (amended 2026-12-11) | 11 as written; all current | All 15: `detections`, `azure_monitor_ai`, `policy_eval` and `notifications` join the snapshot and the last cut-line group (`azure_monitor_ai` is Azure-only by nature) |
+| 12 | Worker test directory name (amended 2026-12-11) | `runtime_backends`; a unique name | `services/workers/tests/worker_backends/`: PRP-87 created the package `services/api/tests/runtime_backends/`, and same-named test packages shadow each other in one pytest session. Every `services/workers/tests/runtime_backends` path in this PRP means `worker_backends` |
+| 14 | Existing tests that monkeypatch Cosmos names on `factories`/`wiring` (amended 2026-12-11, owner) | keep the pins (Cosmos construction stays in factories.py); retarget the patch path | Retarget: those tests change only their monkeypatch target module (e.g. `factories.CosmosAggregateStore` -> the provider module), with assertions untouched, so every role's stores come from the provider and `factories.py` imports no Azure. This amends acceptance criterion 2 ("only new files") for those patch targets |
+| 15 | Process behaviour when a role cannot get its backends (amended 2026-12-11, owner) | role fails, process stays up unready; exit non-zero | The worker process exits non-zero with a `capability_unavailable` log line (reason `platform_backend_missing`, PRP-87's reason under clarification 10) when any configured role refuses to build for lack of a backend: never half-running |
+| 16 | Existing ingestion integration tests that rely on internals this PRP changed (amended 2026-12-11, owner) | edit the two tests; compatibility shims in production code | Edit the tests: `tests/integration/ingestion/support.py` moves its counting override from `on_event_batch` to `handle_batch`, and `test_profile_government.py` reads the archive container URL through the new store. Expected values stay the same. Further deviation from acceptance criterion 2 |
+| 17 | Log event `ingestion.batch_checkpointed` (amended 2026-12-11, owner) | restore exactly; old name before the commit; keep the new name | Restore exactly: `EventConsumer.run` gains an optional `on_committed` callback, called after the position of a batch is committed, and the worker logs `ingestion.batch_checkpointed` from it with the same fields as before. PRP-92 adapters implement it too |
+| 13 | Leak-listed worker files outside ownership (amended 2026-12-11, owner) | widen ownership; leave | Leave `actions/apim.py`, `actions/deploy_http.py`, `actions/deploy_wiring.py`, `detections/role.py`, `policy_eval/assembly.py` and `sources_status/tick.py` on `KNOWN_LEAKS` and file one follow-up issue. `runtime/search_wiring.py` (owned) moves its credential into the provider in item 6. Item 6 is split into 6a (registry, provider, wiring, first role group) and 6b (remaining roles), sequential on the Tier-1 file |
 
 ## Context manifest
 
@@ -254,20 +268,51 @@ Nothing here needs `NS_LIVE_APPROVED=1`; every proof runs on fakes and the local
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | merged | worktree-agent-a898bdbf (sonnet) | 8f4331ef, merge 848aff82; 3 passed, regen byte-identical, mutation (aggregates container) fails it; 15/15 roles, 5 on idle path only (gateway_poll, foundry_discovery, billing_export, azure_monitor_ai, detections) -> item 1b; 2026-12-11 |
+| 1b | merged | worktree-agent-a5759d94 (sonnet) | acaca8bf, merge c972bd14; additions only (0 golden lines removed), 68 passed; configured variants for gateway_poll, foundry_discovery, billing_export, azure_monitor_ai, detections, actions, lifecycle, evaluation; mutation (gateway container) fails it; 2026-12-11 |
+| 2 | merged | worktree-agent-a0b86ccb (sonnet) | 60ed566c + 2c582acb (orchestrator flipped the PRP-85 handoff pin in platform_ports/test_inventory.py to the introduced state: deviation); 209 passed (platform_ports, ports, conformance, architecture); review APPROVE (6 non-blocking: stream-check realism 1-4, 6 folded into item 4; 5 noted); merge 0009ece3, 212 passed; 2026-12-11 |
+| 3 | merged | ac2d23f5 + rework ab726143 + recorder ade2431c (sonnet) | 42cfb652 (WIP by orchestrator after round 1 ran out), b6e197bd, ee3213f8; merges 7eedf594, 49e42692; review CHANGES REQUIRED (archive backend 403 surfaced ForbiddenError, not archive_store_unavailable) -> rework -> Haiku CONFIRMED vs pre-port; snapshot recorder treats ObjectStore adapters as transparent: bindings golden byte-identical, composition golden +7 AzureBlobObjectStore /-2 fake container (deviation from AC1 byte-identity, recorded); post-merge workers 1168 passed 3 xfailed, conformance/core/arch 376, API quarantine/explorer/runtime_backends 270, pyright 0; KNOWN_LEAKS -archive/sink.py -lifecycle/archive_backend.py (PRP-87-tagged), ceiling 25; non-blocking: sinks map TimeoutError/ConnectionError/any 5xx to transient (wider than before), replay reader sees mapped errors, quarantine.BlobContainer + ArchiveContainer kept as shims; 2026-12-11 |
+| 4 | merged | worktree-agent-ade912f6 + rework a439fbf9 (sonnet) | e25b5433 + 37e415bb, merge dfa395b3; review CHANGES REQUIRED (2 blockers: adapter crashed the process on handler error where the SDK releases and reclaims the partition; redelivery check over-specified) -> one rework round -> Haiku CONFIRMED; 162 passed post-merge; KNOWN_LEAKS -consumer.py, ceiling 27; non-blocking: emulator harness unrun until item 7; 2026-12-11 |
+| 5 | merged | worktree-agent-ab5e1052 (sonnet) | 238bc8fb, merge 89bd4f9a; workers 1158 passed 3 xfailed (strict xfail: the 3 Protocol modules still load azure TRANSITIVELY via runtime/__init__ -> neurosphere_core.clients and cloud.settings -> pydantic_settings; direct imports gone); pyright 0; ratchet forced the KNOWN_LEAKS shrink now (3 entries, LEAK_CEILING 31 -> 28, orchestrator Tier-2 edit): each later merge shrinks its own entries; 2026-12-11 |
+| 6a | merged | worktree-agent-ac6b89d8 (sonnet) | 2e938422, 9e2bb7ca, merge faaeb583; review APPROVE (non-blocking: RoleConfigError drops capability_unavailable code; event_consumer port returns raw SDK consumer, IngestionConsumer coerces; wiring ensure_* shims load provider when called); both goldens byte-identical; post-merge workers 1226 passed 3 xfailed, cross 233, pyright 0; KNOWN_LEAKS -wiring.py -prices.py, ceiling 23; API composition goldens +AzureBlobObjectStore fix-forward e17e77ec (item 3 fallout); Cosmos store construction for aggregates/projections left in factories.py because of test pins -> clarification 14 (owner: retarget); 2026-12-11 |
+| 6b | merged | worktree-agent-ab6db0d7 (sonnet) | eb442676..20414f1a (6 commits), merge 9bd539bd; review APPROVE (PortUnavailableError cannot occur on Azure: every port registered); goldens byte-identical; exit 3 + capability_unavailable on missing backend (clar. 15); 6 existing test files: patch targets only (clar. 14, orchestrator-checked); post-merge workers 1249 passed 3 xfailed, cross 233, pyright 0; non-blocking -> 6c: pin load_write_target_entries re-raise off Azure; 2026-12-11 |
+| 6c | merged | worktree-agent-af96c629 (sonnet) | 705c9f84, b8c03b26, 3852573c; review: 1 blocker = stale search_wiring.py leak entry (orchestrator Tier-2 at merge), no code blocker, no Azure behaviour change; goldens byte-identical; post-merge workers 1307 passed 3 xfailed, cross 233, pyright 0; ceiling 22; non-blocking: configured refusal variants for detections/policy_eval/notifications duplicate idle; 2026-12-11 |
+| 4b | merged | worktree-agent-a4b9ea46 (sonnet) | 3ea5fcf8, merge 7d27fb4b; review APPROVE (line-by-line vs bd2628df, shutdown bound unchanged); emulators: ingestion 21 passed 3 failed (the same 3 fail on main, #523), Event Hubs conformance 8, workers_runtime 2; racy CI test gated, 100 of 100 repeat runs; workers 1309 passed; 2026-12-11 |
+| 6d | merged | worktree-agent-a43d1197 (sonnet) | 9247223f, merge fb1c9b73; annotations only, no review; KNOWN_LEAKS -4, ceiling 18 (6 PRP-88 entries left, #521); 2026-12-11 |
+| 7 | merged | orchestrator | Emulator run: Azurite conformance 9, Event Hubs conformance 8, ingestion 21 of 24, workers_runtime 2, real_stack 8 passed 2 failed 89 skipped (local stack not seeded), lifecycle 0 of 3; all 8 remaining failures also fail on main (#523); found the item 4 regressions fixed in 4b; emulators stopped; ratchet 31 to 18; 2026-12-11 |
+| 8 | merged | orchestrator | changelog d807d4f4, CodeQL fix 36bc7e7e; CI on 36bc7e7e: 35 passed, 2 skipped, 0 failed; final local gates green; 2026-12-12 |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-12, PR #520 (branch `prp-88-worker-seam-event-object-ports`).
+- Provided names (for PRP-89 to PRP-92 and PRP-98 authors). These differ from the `(port, kind)` wording above and in those PRPs; see clarification 10:
+  - There is no `register_worker`, no backend kind and no `NS_DOCUMENT_STORE_KIND`, `NS_EVENTSTREAM_KIND` or `NS_OBJECTSTORE_KIND`. An adapter package registers worker backends for a deployment target in its existing `registration.register(registry)`, found through the `neurosphere.backends` entry points.
+  - `neurosphere_workers.runtime.backends`: `WorkerPortName`, `WorkerBackendRegistry`, `WorkerBackends` and `select_worker_backends`. The Azure provider is `runtime/backends_azure.py`. Unknown option keys raise `TypeError`.
+  - Core ports the worker asks for: `event_consumer`, `object_store` (option `purpose`: `archive`, `quarantine`, `replay` or `lifecycle_archive`), `catalog_repository` and `review_queue`.
+  - Worker ports: `documents`, `runtime_checkpoints`, `ingestion_stores`, `blob_probe`, `price_snapshot_loader`, `lifecycle_stores`, `interaction_backends`, `aggregate_stores`, `outbox_reader`, `catalog_store`, `projection_stores`, `audit_chain`, `hitl_stores`, `action_stores`, `gateway_store`, `apim_records`, `platform_control_backends`, `apply_records`, `recommendation_store`, `evaluation_store`, `admin_config`, `policy_stack_stores`, `billing_reader` and `azure_monitor_poller`.
+  - `neurosphere_core.eventstream`: `EventConsumer`, `InMemoryEventStream`, `as_event_consumer`. `run` takes an optional `on_committed` callback, awaited after the commit (clarification 17). Every adapter must implement it.
+  - `neurosphere_core.objectstore`: `ObjectStore`, `ObjectInfo`, `InMemoryObjectStore`, `as_object_store`.
+  - Azure adapters: `neurosphere_core.platform.azure.eventstream.EventHubsEventConsumer` and `neurosphere_core.platform.azure.objectstore.AzureBlobObjectStore`.
+  - Conformance: `CHECKS` in `tests/conformance/eventstream/checks.py` (through a `StreamHarness`) and `tests/conformance/objectstore/checks.py`.
+- What PRP-90 to PRP-92 must register before a worker starts on another platform: PRP-92 the `event_consumer` and `object_store` ports, PRP-90 and PRP-91 the store ports. `azure_monitor_poller` is Azure-only by nature.
 - Deviations:
-- Descoped items:
+  1. The seam, the 15 roles, the test directory name and the leak-file scope follow clarifications 10 to 13.
+  2. Existing tests were edited: monkeypatch targets in six worker test files (clarification 14), one counting hook and one attribute read in `tests/integration/ingestion` (clarification 16), the PRP-85 pin in `packages/core/tests/platform_ports/test_inventory.py`, and one added line in each of three API composition goldens. See AC2 below.
+  3. A missing backend is reported as `capability_unavailable` with reason `platform_backend_missing` (PRP-87's reason), and the worker process exits with code 3 (clarification 15).
+  4. The archive and quarantine sinks report timeouts, connection errors and every 5xx response as `DependencyTransientError`, with the reasons `archive_storage` and `quarantine_blob`. Some of these used to surface as raw SDK errors. Accepted by the owner on 2026-12-12.
+  5. Three of the five blob protocols were deleted, not all five. `lifecycle.archive_backend.ArchiveContainer` remains as an alias, and `quarantine.BlobContainer` remains as a protocol because the API quarantine reader and the replay script still use it (#521).
+  6. The Azure `event_consumer` backend returns the raw SDK client, which `IngestionConsumer` wraps (#521).
+  7. Item 6 ran as 6a to 6d. Item 4b was added after item 7 found regressions from item 4.
+  8. `KNOWN_LEAKS` was shrunk at each merge instead of once in item 7, because the ratchet rejects stale entries. It went from 31 to 18.
+- Descoped items (cut line): none. All 15 roles are on the seam.
+- Emulator evidence (item 7, 2026-12-11): object store conformance 9 passed, event stream conformance 8 passed, `workers_runtime` 2 passed, `ingestion` 21 passed and 3 failed, `lifecycle` 3 failed, `real_stack` 8 passed, 2 failed and 89 skipped because the local stack was not seeded. The 8 failures also occur on `main` at `bd2628df` (#523). The `real-stack` CI job passes.
 - OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  - Azure hosted ingest-to-aggregate smoke after this refactor (PRP-98).
+  - Any real AWS or Google Cloud run of the stream and object adapters (PRP-92, PRP-98).
+  - `verify-gates.ps1 -Mode full` was not run. The worker, package, architecture, conformance, unit and authorization suites, ruff and pyright were run directly, and the full suite ran in CI.
+- Env vars for the operator: none. `NS_PLATFORM` is PRP-85's.
+- Follow-up issue numbers: #521 (worker modules that still build Azure objects, and review leftovers), #522 (worker shutdown against the Kubernetes grace period, already on `main`), #523 (integration tests that fail on `main`, and running the ingestion suite in CI).
+- Product check (can an operator use it without editing files): there is nothing new to operate. Azure deployments need no change. Other platforms still can't run the workers until PRP-90 to PRP-92 register backends; until then the worker exits with a clear reason.
+
+### Acceptance criteria not met
+- AC1 (composition snapshot byte-identical to the golden captured before the refactor). Measured: `worker_composition.json` gained 7 `AzureBlobObjectStore` lines and lost 2 fake-container lines, because roles now hold the new object store adapter. `worker_container_bindings.json` is byte-identical. Target: both byte-identical. Operator decision 2026-12-12: accepted. Follow-up issue: none, because the difference is the intended result of item 3.
+- AC2 (existing suites pass with no edits to their assertions, and only new test files). Measured: the suites pass, with the edits listed in deviation 2. One assertion block changed meaning: the PRP-85 pin expected the two new ports to be missing and now expects them. Target: new files only. Operator decisions: 2026-12-11 (clarifications 14 and 16) and 2026-12-12 (the pin and the API goldens), accepted. Follow-up issue: none, because nothing is left to fix.
