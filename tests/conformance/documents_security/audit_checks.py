@@ -206,7 +206,7 @@ async def check_tail_compare_and_swap(store: AuditStore) -> None:
     await store.write_tail(pointer(chain, 1), if_match=first.etag)
     second = await stored_tail(store, chain)
     assert second.tail == pointer(chain, 1)
-    for etag in (first.etag, "unknown"):
+    for etag in (first.etag, '"unknown"'):
         with pytest.raises(TailConflictError):
             await store.write_tail(pointer(chain, 5), if_match=etag)
     assert await stored_tail(store, chain) == second
@@ -238,7 +238,7 @@ async def check_missing_tail_is_never_created_by_a_replace(store: AuditStore) ->
     chain = new_chain()
     refused = False
     try:
-        await store.write_tail(pointer(chain, 4), if_match="unknown")
+        await store.write_tail(pointer(chain, 4), if_match='"unknown"')
     except Exception:
         refused = True
     assert refused
