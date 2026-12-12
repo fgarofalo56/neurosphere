@@ -4,14 +4,15 @@
 
 ## Active
 
-_none_
+| PRP | Priority | Progress | Items | Models | Review |
+|---|---|---|---|---|---|
+| [PRP-140-navigation-grouping](active/PRP-140-navigation-grouping.md) | P1 | 0/3 (0%) | todo 2, in-progress 1 | sonnet / sonnet | none |
 
 ## Backlog
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
 | [PRP-89-postgres-foundation-catalog-and-security-stores](backlog/PRP-89-postgres-foundation-catalog-and-security-stores.md) | P1 | 80 | PRP-85-deployment-target-ports-and-adapter-boundary, PRP-87-api-composition-seam-and-adapter-packages, PRP-102-encrypted-interaction-store-and-retention | - | opus / sonnet | required |
-| [PRP-140-navigation-grouping](backlog/PRP-140-navigation-grouping.md) | P1 | 105 | - | - | sonnet / sonnet | none |
 | [PRP-110-governance-contracts-b](backlog/PRP-110-governance-contracts-b.md) | P1 | 106 | PRP-99-governance-contracts-a | - | opus / sonnet | required |
 | [PRP-117-connector-runner-and-estate-foundation](backlog/PRP-117-connector-runner-and-estate-foundation.md) | P1 | 107 | PRP-99-governance-contracts-a, PRP-42-connector-configuration-and-credential-references | - | sonnet / sonnet | required |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](backlog/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | P1 | 111 | PRP-103-interaction-capture-policy-and-edge, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-100-telemetry-tool-service-identity-and-aggregates | - | opus / opus | required |

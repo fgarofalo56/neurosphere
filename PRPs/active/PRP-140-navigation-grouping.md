@@ -1,6 +1,9 @@
 ---
 name: PRP-140-navigation-grouping
-status: backlog
+status: active
+started: 2026-12-12
+execution: session
+max_lanes: 1
 priority: P1
 order: 105
 review: none
@@ -33,7 +36,7 @@ Out of scope: any new page, route or permission; changing which role or permissi
 - The mock-up frame carries its own copy of the grouped nav (`frontend/src/app/demo/mockups/MockupFrame.tsx:286-310`, data in `fixtures.ts:11-18`); it is a static demonstration with six sample groups and no state.
 
 ## Acceptance criteria
-- [ ] Given the full entry list, When it is grouped, Then the groups appear in this order with these counts: Overview 7 (with Sandbox, otherwise 6), Cost & usage 6, Agents 4, Quality 3, Review & curation 5, Governance 4, Reports 1, Platform 4, Admin 11 (45 entries with Sandbox, 44 without); every current entry appears once, none is lost, and every label and route path is unchanged (`Admin: ` prefix kept).
+- [ ] Given the full entry list, When it is grouped, Then the groups appear in this order with these counts: Overview 7 (with Sandbox, otherwise 6), Cost & usage 6, Agents 6, Quality 3, Review & curation 6, Governance 9, Reports 1, Platform 4, Admin 14 (56 entries with Sandbox, 55 without; updated 2026-12-12); every current entry appears once, none is lost, and every label and route path is unchanged (`Admin: ` prefix kept).
 - [ ] Given the signed-in user holds no role or permission for any entry of a group, When the nav renders, Then that group is not rendered at all (no empty header, no empty button); entry visibility is still decided only by `isNavItemVisible` and the API still answers 403 for a deep link to a hidden entry.
 - [ ] Given a first visit with no stored choice, When the nav renders, Then Platform and Admin are closed, every other group is open, and the group that holds the current page is open whatever the stored choice.
 - [ ] Given a closed group, When the user presses Enter or Space on its header button, Then it opens, `aria-expanded` changes from `false` to `true`, and the links appear; pressing again closes it and the links leave the DOM.
@@ -45,6 +48,14 @@ Out of scope: any new page, route or permission; changing which role or permissi
 - [ ] Adding a page later is one import line and one spread line in `workspaceNav.ts`, inside the array of the group it belongs to; no edit to `Shell.tsx`; a test fails if an entry is placed under an unknown group.
 - [ ] The nav writes to `localStorage` only when the user toggles a group (the shell e2e test asserts that the domain key is the only stored key after a domain change).
 - PRP exit: touched frontend suites (unit, component, e2e on the mock API, a11y) and lint, typecheck, format pass; visual baselines regenerated in Docker and committed; `validate_planning.py` passes; PR open with CI green; the proposed group table is confirmed or corrected by the owner and the final table is in the completion note.
+
+## Owner decisions (2026-12-12, before item 1)
+The entry list grew from 45 to 56 between planning and execution (PRP-73, 75, 76, 79, 101 to 109). The owner confirmed:
+1. The nine groups, with the newer entries placed as in the updated table below.
+2. "Find an agent" moves from Quality to Agents. `recommendationNavItems()` returns it with Recommendations, so `workspaceNav.ts` splits that list by path; no feature file is edited.
+3. Folding as planned (rows 5 and 7): Platform and Admin start closed, the group of the current page cannot be closed.
+4. Item 3 may raise a Tab-press budget or add one `openGroup` call in another e2e spec that the new header buttons break; each one is listed in the completion note.
+5. Counts in the "Why" section and the text of rows 1 and 11 describe 2026-11-17 and are kept as history.
 
 ## Clarifications (decided)
 | # | Question | Options offered | Decision |
@@ -61,7 +72,7 @@ Out of scope: any new page, route or permission; changing which role or permissi
 | 10 | Mock-up frame | Match the new groups; leave out | Leave out, explicitly: `MockupFrame.tsx` and `fixtures.ts` are static design samples with their own six sample groups (not the product list) and are owned by the demo mock-ups; this PRP does not edit them, and `mockups.test.tsx` must still pass. A follow-up issue may align the sample names |
 | 11 | Per-entry `NavItem.group` for admin entries | Add `Admin: ` prefix removal | Keep labels exactly as they are, including the `Admin: ` prefix. Renaming labels breaks tests, links and docs; dropping the prefix is a follow-up the owner can ask for once the Admin group exists |
 
-### Proposed mapping (ASSUMPTION: owner to confirm)
+### Mapping (confirmed by the owner 2026-12-12)
 Counts are with every entry visible. "Moved" marks an entry whose group changes.
 
 | Entry label | Today | New group |
@@ -71,25 +82,27 @@ Counts are with every entry visible. "Moved" marks an entry whose group changes.
 | Sandbox (only while sandbox mode is on) | Overview | Overview |
 | Cost dashboard, Latency dashboard, Coverage dashboard | Cost & usage | Cost & usage |
 | Reconciliation, Forecast, Federation | Cost & usage | Cost & usage |
-| Map, Map table, Trace replay, Catalog | Agents | Agents |
+| Map, Map table, Trace replay, Catalog, Data access | Agents | Agents |
+| Find an agent | Quality | Agents (moved) |
 | Quality, Recommendations, Evaluation results | Quality | Quality |
 | Review | Governance | Review & curation (moved) |
 | Actions | Governance | Review & curation (moved) |
 | Relationship review | Governance | Review & curation (moved) |
 | Recertifications | Governance | Review & curation (moved) |
-| Stale agents | Governance | Review & curation (moved) |
+| Stale agents, Undeclared agents | Governance | Review & curation (moved) |
 | Publication | Governance | Governance |
 | Gateways | Governance | Governance |
 | Audit log | Governance | Governance |
+| Interactions, Policies, Violations, Policy exceptions, Governance trail | Governance | Governance |
 | Compliance evidence | Governance | Governance |
 | Reports | Reports | Reports |
 | Deployment | Governance | Platform (moved) |
 | Capabilities | Governance | Platform (moved) |
 | Execution control | Governance | Platform (moved) |
 | MCP servers | Governance | Platform (moved) |
-| Admin: Identity, Domains, System, Audit search, Producers, Connectors, Gateways, Catalog import, Pricing, Features, Review policy (eleven, `areas.ts`) | Governance | Admin (moved) |
+| Admin: Identity, Domains, System, Audit search, Producers, Connectors, Gateways, Catalog import, Pricing, Features, Review policy, Interaction capture, Notifications, Quarantine (fourteen, `areas.ts`) | Governance | Admin (moved) |
 
-Totals: Overview 7, Cost & usage 6, Agents 4, Quality 3, Review & curation 5, Governance 4, Reports 1, Platform 4, Admin 11 = 45.
+Totals: Overview 7, Cost & usage 6, Agents 6, Quality 3, Review & curation 6, Governance 9, Reports 1, Platform 4, Admin 14 = 56.
 
 Placement rules for later waves (so adding a page needs no regrouping): finding and exploring agents, tools, services and the map go to Agents; spend, budgets and forecasts to Cost & usage; evaluations, recommendations and quality to Quality; work a person must decide (approvals, queues, exceptions) to Review & curation; policies, violations, interaction records, compliance and audit evidence to Governance; scheduled or generated documents to Reports; deployment, capabilities, execution control and tool servers to Platform; settings that configure the product itself (identity, domains, connectors, sources, pricing, features) to Admin. The plan's later titles fit: the policy, violations and exceptions UI (PRP-106) and the interaction explorer (PRP-104) under Governance, "Find an agent" (PRP-75) and the catalog registration pages (PRP-76) under Agents (`PRPs/EXECUTION-PLAN.md:107,109,117-118`).
 
@@ -109,7 +122,7 @@ Placement rules for later waves (so adding a page needs no regrouping): finding 
 ### Interfaces consumed
 - Shipped: `NavItem`, `isNavItemVisible`, `groupNavItems`, `selectedNavTo`, `useAppNavItems`, `useSelectedDomain`, `useUiStyle`, the `Shell` props (`staticItems`, `useNavItems`).
 - Not changed: every `features/*/routes.tsx` `*NavItems()` function, `NsRole`, permissions, the API.
-- PRP-138 (same wave, merges first) edits pages under `frontend/src/features/admin/`. This PRP does not read or edit them; if PRP-138 adds an admin area to `ADMIN_AREAS`, it shows up under Admin automatically because `adminCoreNavItems()` maps the whole list (`admin/routes.tsx:33`). The count 11 in tests must be derived from `ADMIN_AREAS.length`, not typed in, so a merge of PRP-138 does not break them.
+- PRP-138 (same wave, merges first) edits pages under `frontend/src/features/admin/`. This PRP does not read or edit them; if PRP-138 adds an admin area to `ADMIN_AREAS`, it shows up under Admin automatically because `adminCoreNavItems()` maps the whole list (`admin/routes.tsx:33`). The admin count in tests must be derived from `ADMIN_AREAS.length`, not typed in, so a merge of PRP-138 does not break them.
 - PRP-139 (same wave, merges last) edits pages and infra; no shared file.
 
 ### Interfaces provided
@@ -228,14 +241,14 @@ New pages, routes, permissions or labels; an icon rail or a collapsible whole si
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 1, 3, 5 and 7 are ASSUMPTIONS for owner confirmation before item 1 starts)
+- [x] All clarification questions are decided, not guessed (rows 1, 5 and 7 confirmed by the owner 2026-12-12; row 3 is settled by the time-boxed trial in item 2)
 
 ## Execution state
-| Item | Status | Branch/worktree | Notes |
-|---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
+| Item | Status | Branch | Model | Evidence | Updated |
+|---|---|---|---|---|---|
+| 1 | in-progress | | sonnet | | 2026-12-12 |
+| 2 | todo | | sonnet | | |
+| 3 | todo | | sonnet | | |
 
 ## Completion note (filled at ship)
 - Date, PR:
