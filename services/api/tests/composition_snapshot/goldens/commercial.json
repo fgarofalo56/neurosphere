@@ -1,0 +1,1719 @@
+{
+  "builders": [
+    "authz",
+    "notifications",
+    "data",
+    "planes",
+    "copilot",
+    "mcp",
+    "gateway",
+    "edge",
+    "lifecycle",
+    "admission",
+    "admin_connectors",
+    "admin_platform",
+    "admin_system",
+    "sources_status",
+    "quarantine",
+    "catalog_revisions",
+    "agent_identity",
+    "interactions",
+    "interaction_explorer",
+    "governance",
+    "admin",
+    "analytics"
+  ],
+  "components": {
+    "action_plane": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "admin_connectors": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "admin_platform": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "admin_producers": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "admin_system": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "agent_identity": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "agent_matcher": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "aggregates": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "analytics_adapter": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "audit": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "audit_siem": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "authz": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "catalog": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "catalog_revisions": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "copilot": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "cosmos_containers": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": true
+    },
+    "evaluation": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "federation": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "gateway_plane": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "governance_policy": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "hitl": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "ingest": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "interaction_capture": {
+      "reason": null,
+      "required": false,
+      "state": "disabled",
+      "step": false
+    },
+    "interaction_explorer": {
+      "reason": null,
+      "required": false,
+      "state": "disabled",
+      "step": false
+    },
+    "ledger": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "map": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "mcp_admin": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "mcp_server": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "notifications": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "policy_admin": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "policy_store": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "quarantine_reader": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "realtime": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "recommendations": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "replay": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "reports": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "review_router": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "revocation": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "revocation_service": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "scan": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "sources_status": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    }
+  },
+  "factory_calls": {
+    "DefaultAzureCredential.aio": 5,
+    "DefaultAzureCredential.sync": 0,
+    "blob.ContainerClient": 2,
+    "cosmos.CosmosClient.sync": 1,
+    "create_checkpoint_store": 0,
+    "create_cosmos_client": 2,
+    "create_eventhub_consumer": 0,
+    "create_eventhub_producer": 2,
+    "create_search_client": 1
+  },
+  "profile": "commercial",
+  "readyz": {
+    "body": {
+      "dependencies": {
+        "composition": "ok",
+        "composition.interaction_capture.disabled": "ok",
+        "composition.interaction_explorer.disabled": "ok"
+      },
+      "status": "ready"
+    },
+    "status_code": 200
+  },
+  "routes": [
+    "GET,HEAD /openapi.json openapi",
+    "GET,HEAD /docs swagger_ui_html",
+    "GET,HEAD /docs/oauth2-redirect swagger_ui_redirect",
+    "GET,HEAD /redoc redoc_html",
+    "GET /healthz healthz",
+    "GET /readyz readyz",
+    "GET /api/v1/audit/chains/{chain_id}/records list_audit_records",
+    "GET /api/v1/audit/chains/{chain_id}/verify verify_audit_chain",
+    "GET /audit/chains/{chain_id}/records list_audit_records",
+    "GET /audit/chains/{chain_id}/verify verify_audit_chain",
+    "GET /api/v1/audit/search search_audit_records",
+    "GET /api/v1/audit/export export_audit_records",
+    "GET /api/v1/audit/denials list_audit_denials",
+    "GET /api/v1/audit/siem/status audit_siem_status",
+    "POST /api/v1/ingest/otlp/traces traces",
+    "POST /api/v1/ingest/otlp/metrics metrics",
+    "POST /api/v1/ingest/events events",
+    "POST /v1/ingest/otlp/traces traces",
+    "POST /v1/ingest/otlp/metrics metrics",
+    "POST /v1/ingest/events events",
+    "POST /api/v1/deploy/scan scan",
+    "POST /v1/deploy/scan scan",
+    "POST /api/v1/deploy/plan plan",
+    "POST /v1/deploy/plan plan",
+    "POST /api/v1/deploy/apply/domains/{domain}/plans/approve approve_plan",
+    "POST /api/v1/deploy/apply/domains/{domain}/plans/apply apply_plan",
+    "POST /api/v1/deploy/apply/domains/{domain}/uninstall/preview preview_uninstall",
+    "POST /api/v1/catalog/grants/{entity_id:path}/publish publish_grant",
+    "POST /api/v1/catalog/grants/{entity_id:path}/unpublish unpublish_grant",
+    "POST /api/v1/catalog/grants/{entity_id:path}/publication record_publication",
+    "GET /api/v1/catalog/entities list_entities",
+    "POST /api/v1/catalog/entities create_entity",
+    "POST /api/v1/catalog/entities/{entity_id:path}/deprecate deprecate_entity",
+    "POST /api/v1/catalog/entities/{entity_id:path}/recertify recertify_owner",
+    "PUT /api/v1/catalog/entities/{entity_id:path} update_entity",
+    "GET /api/v1/catalog/entities/{entity_id:path} get_entity",
+    "POST /api/v1/catalog/search search",
+    "POST /api/v1/catalog/lineage/neighbors neighbors",
+    "POST /api/v1/catalog/lineage/impact impact",
+    "POST /api/v1/catalog/import import_entities",
+    "GET /api/v1/catalog/export export",
+    "GET /api/v1/catalog/recertifications recertifications",
+    "POST /api/v1/catalog/reconcile/stale-agents/dry-run stale_dry_run",
+    "POST /api/v1/catalog/reconcile/stale-agents/confirm stale_confirm",
+    "POST /catalog/grants/{entity_id:path}/publish publish_grant",
+    "POST /catalog/grants/{entity_id:path}/unpublish unpublish_grant",
+    "POST /catalog/grants/{entity_id:path}/publication record_publication",
+    "GET /catalog/entities list_entities",
+    "POST /catalog/entities create_entity",
+    "POST /catalog/entities/{entity_id:path}/deprecate deprecate_entity",
+    "POST /catalog/entities/{entity_id:path}/recertify recertify_owner",
+    "PUT /catalog/entities/{entity_id:path} update_entity",
+    "GET /catalog/entities/{entity_id:path} get_entity",
+    "POST /catalog/search search",
+    "POST /catalog/lineage/neighbors neighbors",
+    "POST /catalog/lineage/impact impact",
+    "POST /catalog/import import_entities",
+    "GET /catalog/export export",
+    "GET /catalog/recertifications recertifications",
+    "POST /catalog/reconcile/stale-agents/dry-run stale_dry_run",
+    "POST /catalog/reconcile/stale-agents/confirm stale_confirm",
+    "GET /api/v1/catalog/mcp-servers/{entity_id:path}/publication mcp_publication_status",
+    "POST /api/v1/catalog/mcp-servers/{entity_id:path}/publish publish_mcp_server",
+    "POST /api/v1/catalog/mcp-servers/{entity_id:path}/unpublish unpublish_mcp_server",
+    "POST /api/v1/catalog/mcp-servers/{entity_id:path}/publication-record record_mcp_publication",
+    "GET /catalog/mcp-servers/{entity_id:path}/publication mcp_publication_status",
+    "POST /catalog/mcp-servers/{entity_id:path}/publish publish_mcp_server",
+    "POST /catalog/mcp-servers/{entity_id:path}/unpublish unpublish_mcp_server",
+    "POST /catalog/mcp-servers/{entity_id:path}/publication-record record_mcp_publication",
+    "POST /api/v1/catalog/curation/edges/{edge_id:path}/decisions decide",
+    "GET /api/v1/catalog/curation/edges/{edge_id:path}/overrides overrides",
+    "GET /api/v1/catalog/curation/edges/{edge_id:path}/observations observations",
+    "GET /api/v1/catalog/curation/edges/{edge_id:path} presented",
+    "GET /api/v1/catalog/curation/review-queue review_queue",
+    "POST /api/v1/catalog/curation/review-queue/{item_id}/resolve resolve_review_item",
+    "POST /catalog/curation/edges/{edge_id:path}/decisions decide",
+    "GET /catalog/curation/edges/{edge_id:path}/overrides overrides",
+    "GET /catalog/curation/edges/{edge_id:path}/observations observations",
+    "GET /catalog/curation/edges/{edge_id:path} presented",
+    "GET /catalog/curation/review-queue review_queue",
+    "POST /catalog/curation/review-queue/{item_id}/resolve resolve_review_item",
+    "POST /api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id:path}/submit submit",
+    "POST /api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id:path}/suspend suspend",
+    "GET /api/v1/catalog/approvals/domains/{domain}/pending pending",
+    "GET /api/v1/catalog/approvals/domains/{domain}/agent-versions/{entity_id:path} status",
+    "GET /api/v1/dashboards/domains/{domain}/{metric} get_dashboard",
+    "GET /api/v1/reconciliation/domains/{domain} reconcile",
+    "GET /api/v1/recommendations/domains/{domain} list_recommendations",
+    "GET /api/v1/recommendations/domains/{domain}/items/{recommendation_id:path} get_recommendation",
+    "POST /api/v1/recommendations/domains/{domain}/review-requests create_review_request",
+    "POST /api/v1/recommendations/domains/{domain}/executions refuse_execution",
+    "GET /api/v1/evaluation/domains/{domain}/results list_results",
+    "GET /api/v1/evaluation/domains/{domain}/quality quality",
+    "GET /api/v1/evaluation/domains/{domain}/calibration-samples calibration_sample",
+    "POST /api/v1/actions/domains/{domain}/intents draft_intent",
+    "GET /api/v1/actions/domains/{domain}/intents list_intents",
+    "GET /api/v1/actions/domains/{domain}/intents/{intent_id} get_intent",
+    "POST /api/v1/actions/domains/{domain}/intents/{intent_id}/validate validate_intent",
+    "POST /api/v1/actions/domains/{domain}/intents/{intent_id}/confirmation present_confirmation",
+    "POST /api/v1/actions/domains/{domain}/intents/{intent_id}/confirm confirm_intent",
+    "POST /api/v1/actions/domains/{domain}/intents/{intent_id}/decisions decide_intent",
+    "GET /api/v1/actions/emergency-disable read_emergency_disable",
+    "PUT /api/v1/actions/emergency-disable set_emergency_disable",
+    "GET /api/v1/review/domains/{domain}/items list_items",
+    "GET /api/v1/review/domains/{domain}/items/{item_id} get_item",
+    "POST /api/v1/review/domains/{domain}/items/{item_id}/assignment assign_item",
+    "POST /api/v1/review/domains/{domain}/items/{item_id}/decisions decide_item",
+    "APIWebSocketRoute /api/v1/realtime/ws realtime_ws",
+    "GET /api/v1/map/domains/{domain_id}/viewport get_viewport",
+    "GET /api/v1/map/domains/{domain_id}/search search",
+    "GET /api/v1/map/domains/{domain_id}/neighborhood/{node_id:path} get_neighborhood",
+    "POST /api/v1/map/domains/{domain_id}/impact post_impact",
+    "GET /api/v1/replay/domains/{domain_id}/traces list_traces",
+    "GET /api/v1/replay/domains/{domain_id}/traces/{trace_id} get_trace",
+    "GET /api/v1/copilot/status copilot_status",
+    "POST /api/v1/copilot/conversations create_conversation",
+    "GET /api/v1/copilot/conversations list_conversations",
+    "GET /api/v1/copilot/conversations/{conversation_id} get_conversation",
+    "DELETE /api/v1/copilot/conversations/{conversation_id} delete_conversation",
+    "POST /api/v1/copilot/conversations/{conversation_id}/messages post_message",
+    "POST /api/v1/reports/domains/{domain_id}/reports create_report",
+    "GET /api/v1/reports/domains/{domain_id}/reports list_reports",
+    "GET /api/v1/reports/domains/{domain_id}/reports/{report_id} get_report",
+    "PUT /api/v1/reports/domains/{domain_id}/reports/{report_id} update_report",
+    "DELETE /api/v1/reports/domains/{domain_id}/reports/{report_id} delete_report",
+    "POST /api/v1/reports/domains/{domain_id}/reports/{report_id}/run run_report",
+    "POST /api/v1/reports/domains/{domain_id}/reports/{report_id}/shares share_report",
+    "DELETE /api/v1/reports/domains/{domain_id}/reports/{report_id}/shares/{principal_id} unshare_report",
+    "POST /api/v1/reports/domains/{domain_id}/reports/{report_id}/publication request_publication",
+    "POST /api/v1/reports/domains/{domain_id}/reports/{report_id}/publication/decision decide_publication",
+    "GET /api/v1/me/domains my_domains",
+    "GET /api/v1/me/access my_access",
+    "GET /api/v1/workspaces/{role} workspace",
+    "GET /api/v1/federation/summary merged_summary",
+    "GET /api/v1/federation/cell-summary cell_summary",
+    "POST /api/v1/lifecycle/holds place_hold",
+    "GET /api/v1/lifecycle/holds list_holds",
+    "DELETE /api/v1/lifecycle/holds/{hold_id} release_hold",
+    "POST /api/v1/lifecycle/requests submit_request",
+    "GET /api/v1/lifecycle/requests list_requests",
+    "GET /api/v1/lifecycle/requests/{request_id} get_request",
+    "GET /api/v1/lifecycle/status status",
+    "GET /api/v1/finops/domains/{domain}/forecast get_forecast",
+    "GET /.well-known/oauth-protected-resource/mcp protected_resource_metadata",
+    "OPTIONS /.well-known/oauth-protected-resource/mcp protected_resource_metadata_preflight",
+    "POST /api/v1/mcp/admin/servers register_server",
+    "GET /api/v1/mcp/admin/servers list_servers",
+    "GET /api/v1/mcp/admin/servers/{server_id} get_server",
+    "PATCH /api/v1/mcp/admin/servers/{server_id} update_server",
+    "POST /api/v1/mcp/admin/servers/{server_id}/sync sync_server",
+    "GET /api/v1/mcp/admin/servers/{server_id}/tools list_tools",
+    "POST /api/v1/mcp/admin/servers/{server_id}/tools/{tool_name}/approval approve_tool",
+    "DELETE /api/v1/mcp/admin/servers/{server_id}/tools/{tool_name}/approval revoke_tool",
+    "GET /api/v1/sandbox/status status",
+    "GET /api/v1/sandbox/entities entities",
+    "POST /api/v1/sandbox/reset reset",
+    "POST /api/v1/gateways/domains/{domain}/gateways register_gateway",
+    "GET /api/v1/gateways/domains/{domain}/gateways list_gateways",
+    "GET /api/v1/gateways/domains/{domain}/gateways/{gateway_id} get_gateway",
+    "GET /api/v1/gateways/domains/{domain}/gateways/{gateway_id}/inventory get_inventory",
+    "POST /api/v1/gateways/domains/{domain}/gateways/{gateway_id}/sync sync_gateway",
+    "POST /api/v1/gateways/domains/{domain}/gateways/{gateway_id}/mode change_gateway_mode",
+    "GET /api/v1/catalog/domains/{domain}/entities list_domain_entities",
+    "POST /api/v1/catalog/domains/{domain}/search search_domain",
+    "GET /api/v1/catalog/domains/{domain}/export export_domain",
+    "GET /api/v1/catalog/domains/{domain}/curation/edges/{edge_id:path} read_edge_in_domain",
+    "POST /api/v1/catalog/domains/{domain}/curation/edges/{edge_id:path}/decisions decide_in_domain",
+    "POST /api/v1/catalog/domains/{domain}/entities create_entity_in_domain",
+    "PUT /api/v1/catalog/domains/{domain}/entities/{entity_id:path} update_entity_in_domain",
+    "GET /api/v1/audit/domains audit_domains",
+    "GET /api/v1/audit/domains/{domain}/records audit_domain_records",
+    "GET /api/v1/audit/domains/{domain}/verify audit_domain_verify",
+    "GET /api/v1/capabilities capabilities",
+    "GET /api/v1/admin/identity/principals list_principals",
+    "GET /api/v1/admin/identity/principals/{principal_id} get_principal",
+    "PUT /api/v1/admin/identity/principals/{principal_id}/role-assignments/{assignment_id} put_role_assignment",
+    "DELETE /api/v1/admin/identity/principals/{principal_id}/role-assignments/{assignment_id} delete_role_assignment",
+    "PUT /api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id:path} put_domain_membership",
+    "DELETE /api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id:path} delete_domain_membership",
+    "PUT /api/v1/admin/identity/principals/{principal_id}/grants/{grant_id} put_grant",
+    "DELETE /api/v1/admin/identity/principals/{principal_id}/grants/{grant_id} delete_grant",
+    "GET /api/v1/admin/identity/role-mapping get_role_mapping",
+    "POST /api/v1/admin/identity/principals/{principal_id}/revocation revoke_principal",
+    "GET /api/v1/admin/identity/principals/{principal_id}/revocation get_revocation",
+    "DELETE /api/v1/admin/identity/principals/{principal_id}/revocation lift_revocation",
+    "POST /api/v1/admin/sources/connectors create_connector",
+    "GET /api/v1/admin/sources/connectors list_connectors",
+    "GET /api/v1/admin/sources/connectors/{config_id} get_connector",
+    "PUT /api/v1/admin/sources/connectors/{config_id} replace_connector",
+    "POST /api/v1/admin/sources/connectors/{config_id}/enable enable_connector",
+    "POST /api/v1/admin/sources/connectors/{config_id}/disable disable_connector",
+    "DELETE /api/v1/admin/sources/connectors/{config_id} retire_connector",
+    "POST /api/v1/admin/sources/producers create_producer",
+    "GET /api/v1/admin/sources/producers list_producers",
+    "GET /api/v1/admin/sources/producers/{producer_id} get_producer",
+    "POST /api/v1/admin/sources/producers/{producer_id}/rotate rotate_producer",
+    "POST /api/v1/admin/sources/producers/{producer_id}/disable disable_producer",
+    "POST /api/v1/admin/sources/producers/{producer_id}/enable enable_producer",
+    "GET /api/v1/admin/quarantine list_quarantine",
+    "GET /api/v1/admin/quarantine/{doc_id} get_quarantine_record",
+    "POST /api/v1/admin/platform/domains create_domain",
+    "GET /api/v1/admin/platform/domains list_domains",
+    "GET /api/v1/admin/platform/domains/{domain_id} get_domain",
+    "POST /api/v1/admin/platform/domains/{domain_id}/retire retire_domain",
+    "POST /api/v1/admin/platform/budgets create_budget",
+    "GET /api/v1/admin/platform/budgets list_budgets",
+    "GET /api/v1/admin/platform/budgets/{budget_id} get_budget",
+    "PUT /api/v1/admin/platform/budgets/{budget_id} replace_budget",
+    "DELETE /api/v1/admin/platform/budgets/{budget_id} delete_budget",
+    "POST /api/v1/admin/platform/price-sheets upload_price_sheet",
+    "GET /api/v1/admin/platform/price-sheets list_price_sheets",
+    "GET /api/v1/admin/platform/price-sheets/{snapshot_id} get_price_sheet",
+    "GET /api/v1/admin/platform/price-sheets/{snapshot_id}/coverage get_price_sheet_coverage",
+    "GET /api/v1/admin/platform/review-policy get_review_policy",
+    "PUT /api/v1/admin/platform/review-policy put_review_policy",
+    "GET /api/v1/admin/system/status system_status",
+    "GET /api/v1/admin/system/checklist system_checklist",
+    "GET /api/v1/admin/system/settings list_settings",
+    "GET /api/v1/admin/system/settings/{key} get_setting",
+    "PUT /api/v1/admin/system/settings/{key} put_setting",
+    "GET /api/v1/compliance/frameworks list_frameworks",
+    "GET /api/v1/compliance/frameworks/{framework_id} get_framework",
+    "GET /api/v1/compliance/domains/{domain}/bundle get_bundle",
+    "GET /api/v1/compliance/domains/{domain}/bundle/export export_bundle",
+    "POST /api/v1/recommendations/domains/{domain}/match match_agents",
+    "POST /api/v1/recommendations/domains/{domain}/match/feedback record_match_feedback",
+    "GET /api/v1/recommendations/domains/{domain}/match/metrics match_metrics",
+    "POST /api/v1/catalog/access/query access_query",
+    "POST /api/v1/catalog/access/dependents dependents",
+    "GET /api/v1/catalog/access/region-groups region_groups",
+    "POST /catalog/access/query access_query",
+    "POST /catalog/access/dependents dependents",
+    "GET /catalog/access/region-groups region_groups",
+    "GET /api/v1/catalog/versions list_versions",
+    "GET /api/v1/catalog/versions/diff diff_versions",
+    "GET /catalog/versions list_versions",
+    "GET /catalog/versions/diff diff_versions",
+    "GET /api/v1/catalog/undeclared-agents undeclared_agents",
+    "GET /catalog/undeclared-agents undeclared_agents",
+    "GET /api/v1/catalog/completeness completeness",
+    "GET /catalog/completeness completeness",
+    "POST /api/v1/catalog/edge-assertions assert_edge",
+    "POST /catalog/edge-assertions assert_edge",
+    "GET /api/v1/sources/status source_status",
+    "GET /api/v1/admin/sources/status admin_source_status",
+    "PUT /api/v1/agent-identity/domains/{domain}/aliases declare_alias",
+    "GET /api/v1/agent-identity/domains/{domain}/aliases read_alias",
+    "GET /api/v1/admin/interactions/capture-policies list_capture_policies",
+    "GET /api/v1/admin/interactions/capture-policies/{policy_id} get_capture_policy",
+    "GET /api/v1/admin/interactions/capture-status capture_status",
+    "GET /api/v1/governance/policy/domains/{domain}/policies list_policies",
+    "POST /api/v1/governance/policy/domains/{domain}/policies create_policy_draft",
+    "GET /api/v1/governance/policy/domains/{domain}/policies/{policy_id} get_policy",
+    "GET /api/v1/governance/policy/domains/{domain}/policies/{policy_id}/versions list_policy_versions",
+    "PUT /api/v1/governance/policy/domains/{domain}/policies/{policy_id}/draft replace_policy_draft",
+    "POST /api/v1/governance/policy/domains/{domain}/policies/{policy_id}/publish draft_policy_publish",
+    "POST /api/v1/governance/policy/domains/{domain}/policies/{policy_id}/retire draft_policy_retire",
+    "GET /api/v1/governance/policy/domains/{domain}/violations list_violations",
+    "GET /api/v1/governance/policy/domains/{domain}/violations/{violation_id} get_violation",
+    "POST /api/v1/governance/policy/domains/{domain}/violations/{violation_id}/exception-requests request_policy_exception",
+    "GET /api/v1/governance/policy/domains/{domain}/exceptions list_exceptions",
+    "GET /api/v1/governance/policy/domains/{domain}/bindings list_bindings",
+    "GET /api/v1/governance/policy/status governance_policy_status",
+    "GET /api/v1/governance/trail read_governance_trail",
+    "GET /api/v1/admin/notifications/channel-kinds channel_kinds",
+    "GET /api/v1/admin/notifications/channels list_channels",
+    "POST /api/v1/admin/notifications/channels create_channel",
+    "GET /api/v1/admin/notifications/channels/{channel_id} get_channel",
+    "PUT /api/v1/admin/notifications/channels/{channel_id} replace_channel",
+    "DELETE /api/v1/admin/notifications/channels/{channel_id} delete_channel",
+    "POST /api/v1/admin/notifications/channels/{channel_id}/test test_channel",
+    "GET /api/v1/admin/notifications/subscriptions list_subscriptions",
+    "POST /api/v1/admin/notifications/subscriptions create_subscription",
+    "GET /api/v1/admin/notifications/subscriptions/{subscription_id} get_subscription",
+    "PUT /api/v1/admin/notifications/subscriptions/{subscription_id} replace_subscription",
+    "DELETE /api/v1/admin/notifications/subscriptions/{subscription_id} delete_subscription",
+    "GET /api/v1/admin/notifications/deliveries list_deliveries",
+    "GET /api/v1/domains/{domain_id}/interactions search_interactions",
+    "GET /api/v1/domains/{domain_id}/interactions/{interaction_id} get_interaction",
+    "POST /api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads read_interaction_content",
+    "POST /api/v1/domains/{domain_id}/interaction-exports create_interaction_export",
+    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id} get_interaction_export",
+    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export",
+    "Route /mcp Starlette"
+  ],
+  "shared": {
+    "action_service": {
+      "class": "neurosphere_core:ActionService",
+      "reaches": [
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:AuditRepositoryActionAuditor",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosExecutionControl",
+        "neurosphere_core:CosmosIntentStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "aggregate_reader": {
+      "class": "neurosphere_core:CosmosAggregateStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "audit_repository": {
+      "class": "neurosphere_core:AuditRepository",
+      "reaches": [
+        "composition_snapshot:_FakeProducer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "audit_search_store": {
+      "class": "neurosphere_api:CosmosAuditSearchStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "auth_settings": {
+      "class": "neurosphere_api:AuthSettings"
+    },
+    "authenticator": {
+      "class": "neurosphere_core:JwtValidator",
+      "reaches": [
+        "neurosphere_core:DevIssuerTrust",
+        "neurosphere_core:JwksCache",
+        "neurosphere_core:JwtConfig",
+        "neurosphere_core:SigningKey"
+      ]
+    },
+    "catalog_repository": {
+      "class": "neurosphere_core:IndexingCatalogRepository",
+      "reaches": [
+        "neurosphere_api:IndexedGraphQuery",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AzureIndexSink",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:FixtureSearchStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "domain_registry": {
+      "class": "neurosphere_core:DomainRegistry",
+      "reaches": [
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "hitl_service": {
+      "class": "neurosphere_core:HitlService",
+      "reaches": [
+        "neurosphere_api:RecheckerReviewerAuthorizer",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosDecisionStore",
+        "neurosphere_core:CosmosHitlStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:DecisionLog",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:LoadableReviewPolicyRegistry",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:ReviewPolicy",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:SubscriptionResolver",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "notifications": {
+      "class": "neurosphere_api:NotificationsPlane",
+      "reaches": [
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosOutboxStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SubscriptionResolver",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "policy_admin_repository": {
+      "class": "neurosphere_core:CosmosPolicyAdminRepository",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "policy_repository": {
+      "class": "neurosphere_core:CosmosPolicyRepository",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "pseudonymizer": {
+      "class": "neurosphere_core:PrincipalPseudonymizer",
+      "reaches": [
+        "neurosphere_core:PseudonymKey"
+      ]
+    },
+    "recommendation_store": {
+      "class": "neurosphere_core:CosmosRecommendationStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "review_policies": {
+      "class": "neurosphere_core:LoadableReviewPolicyRegistry",
+      "reaches": [
+        "neurosphere_core:ReviewPolicy"
+      ]
+    },
+    "revocation_checker": {
+      "class": "neurosphere_core:CachedRevocationChecker",
+      "reaches": [
+        "neurosphere_core:CosmosRevocationStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "revocation_hooks": {
+      "class": "neurosphere_core:RevocationHookRegistry",
+      "reaches": [
+        "neurosphere_api:GatewayCounters",
+        "neurosphere_api:GatewayRegistry",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosRevocationStore"
+      ]
+    },
+    "revocation_service": {
+      "class": "neurosphere_core:RevocationService",
+      "reaches": [
+        "neurosphere_api:AuditRevocationAuditor",
+        "neurosphere_api:GatewayCounters",
+        "neurosphere_api:GatewayRegistry",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:RevocationHookRegistry",
+        "neurosphere_core:ScopePermissionRevocationAuthorizer",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "revocation_store": {
+      "class": "neurosphere_core:CosmosRevocationStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "scope_deriver": {
+      "class": "neurosphere_core:ScopeDeriver",
+      "reaches": [
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:PrincipalPseudonymizer",
+        "neurosphere_core:PseudonymKey",
+        "neurosphere_core:ScopeDerivationConfig",
+        "neurosphere_core:TtlCache",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "scope_source": {
+      "class": "neurosphere_core:ScopeDeriver",
+      "reaches": [
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:PrincipalPseudonymizer",
+        "neurosphere_core:PseudonymKey",
+        "neurosphere_core:ScopeDerivationConfig",
+        "neurosphere_core:TtlCache",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "siem_sink_health": {
+      "class": "neurosphere_core:SiemSinkHealth"
+    },
+    "stored_settings": {
+      "class": "neurosphere_core:StoredSettingsSnapshot"
+    }
+  },
+  "state": {
+    "action_api_settings": {
+      "class": "neurosphere_api:ActionApiSettings",
+      "reaches": [
+        "neurosphere_api:ActionKindPolicy"
+      ]
+    },
+    "action_clock": {
+      "class": "function"
+    },
+    "action_service": {
+      "class": "neurosphere_core:ActionService",
+      "reaches": [
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:AuditRepositoryActionAuditor",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosExecutionControl",
+        "neurosphere_core:CosmosIntentStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "admin_connectors": {
+      "class": "neurosphere_api:ConnectorAdminPlane",
+      "reaches": [
+        "neurosphere_core:ConnectorConfigAdmin",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "admin_platform": {
+      "class": "neurosphere_api:PlatformAdminPlane",
+      "reaches": [
+        "composition_snapshot:_FakeSyncContainer",
+        "neurosphere_core:BudgetAdmin",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosPriceSnapshotStore",
+        "neurosphere_core:DomainAdmin",
+        "neurosphere_core:DomainRegistry",
+        "neurosphere_core:PlatformAdmin",
+        "neurosphere_core:PriceSheetAdmin",
+        "neurosphere_core:ReviewPolicyAdmin",
+        "runtime_api:FakeContainer"
+      ]
+    },
+    "admin_producers": {
+      "class": "neurosphere_api:ProducerAdminPlane",
+      "reaches": [
+        "neurosphere_api:StoreProducerRegistry",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:ProducerAdmin",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "admin_system": {
+      "class": "neurosphere_api:SystemAdminPlane",
+      "reaches": [
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:StoredSettingsSnapshot",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "agent_identity": {
+      "class": "neurosphere_api:AgentIdentityPlane",
+      "reaches": [
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:IndexingCatalogRepository",
+        "runtime_api:FakeContainer"
+      ]
+    },
+    "agent_matcher": {
+      "class": "neurosphere_api:SyncedAgentMatcher",
+      "reaches": [
+        "azure:AsyncPipelineClient",
+        "azure:Deserializer",
+        "azure:SearchClient",
+        "azure:SearchClientConfiguration",
+        "azure:Serializer",
+        "neurosphere_api:IndexedGraphQuery",
+        "neurosphere_core:AzureAuthorizedSearch",
+        "neurosphere_core:CapabilityResult",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosAggregateStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosFeedbackStore",
+        "neurosphere_core:FallbackAuthorizedSearch",
+        "neurosphere_core:FixtureSearchIndex",
+        "neurosphere_core:FixtureSearchStore",
+        "neurosphere_core:MatchSettings",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "agent_matcher_unavailable": {
+      "class": "none"
+    },
+    "aggregate_reader": {
+      "class": "neurosphere_core:CosmosAggregateStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "analytics_adapter": {
+      "class": "neurosphere_core:DatabricksAnalytics",
+      "reaches": [
+        "neurosphere_core:DatabricksConfig",
+        "neurosphere_core:DatabricksDialect",
+        "neurosphere_core:DatabricksStatementExecutor"
+      ]
+    },
+    "analytics_health": {
+      "class": "function"
+    },
+    "analytics_region": {
+      "class": "str"
+    },
+    "apim_apply_records": {
+      "class": "neurosphere_workers:CosmosApplyRecordLookup",
+      "reaches": [
+        "runtime_api:FakeCosmosClient",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "audit_repository": {
+      "class": "neurosphere_core:AuditRepository",
+      "reaches": [
+        "composition_snapshot:_FakeProducer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "audit_search_store": {
+      "class": "neurosphere_api:CosmosAuditSearchStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "authz": {
+      "class": "neurosphere_api:AuthzState",
+      "reaches": [
+        "neurosphere_api:AuditDenialRecorder",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:DevIssuerTrust",
+        "neurosphere_core:JwksCache",
+        "neurosphere_core:JwtConfig",
+        "neurosphere_core:JwtValidator",
+        "neurosphere_core:PrincipalPseudonymizer",
+        "neurosphere_core:PseudonymKey",
+        "neurosphere_core:ScopeDerivationConfig",
+        "neurosphere_core:ScopeDeriver",
+        "neurosphere_core:SigningKey",
+        "neurosphere_core:TtlCache",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "catalog_clock": {
+      "class": "function"
+    },
+    "catalog_graph": {
+      "class": "neurosphere_api:IndexedGraphQuery",
+      "reaches": [
+        "azure:AsyncPipelineClient",
+        "azure:Deserializer",
+        "azure:SearchClient",
+        "azure:SearchClientConfiguration",
+        "azure:Serializer",
+        "neurosphere_core:AzureAuthorizedSearch",
+        "neurosphere_core:AzureIndexSink",
+        "neurosphere_core:CapabilityResult",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:FallbackAuthorizedSearch",
+        "neurosphere_core:FixtureSearchIndex",
+        "neurosphere_core:FixtureSearchStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "catalog_registration_factory": {
+      "class": "function"
+    },
+    "catalog_repository": {
+      "class": "neurosphere_core:IndexingCatalogRepository",
+      "reaches": [
+        "neurosphere_api:IndexedGraphQuery",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AzureIndexSink",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:FixtureSearchStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "catalog_review_queue": {
+      "class": "neurosphere_core:CosmosReviewQueue",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "catalog_revisions": {
+      "class": "neurosphere_core:CosmosRevisionStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "composition": {
+      "class": "neurosphere_api:ComponentRegistry",
+      "reaches": [
+        "neurosphere_api:ComponentStatus"
+      ]
+    },
+    "copilot_chart_validator": {
+      "class": "function"
+    },
+    "copilot_clock": {
+      "class": "function"
+    },
+    "copilot_conversation_store": {
+      "class": "neurosphere_api:CosmosConversationStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "copilot_evidence_reader": {
+      "class": "neurosphere_api:StoreEvidenceReader",
+      "reaches": [
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosEvaluationStore",
+        "neurosphere_core:CosmosRecommendationStore",
+        "neurosphere_core:IndexingCatalogRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "copilot_extra_ports": {
+      "class": "neurosphere_api:CopilotExtraPorts",
+      "reaches": [
+        "azure:SearchClient",
+        "neurosphere_api:AuditChangeLogReader",
+        "neurosphere_api:CosmosAuditSearchStore",
+        "neurosphere_api:IndexedGraphQuery",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_api:SyncedAgentMatcher",
+        "neurosphere_core:AccessEngine",
+        "neurosphere_core:AzureAuthorizedSearch",
+        "neurosphere_core:CapabilityResult",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosAggregateStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosFeedbackStore",
+        "neurosphere_core:FallbackAuthorizedSearch",
+        "neurosphere_core:FixtureSearchIndex",
+        "neurosphere_core:FixtureSearchStore",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:MatchSettings",
+        "neurosphere_core:TelemetrySummaryBuilder",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "copilot_model_adapter": {
+      "class": "neurosphere_core:ApprovedEndpointAdapter",
+      "reaches": [
+        "<credential>",
+        "neurosphere_core:AdapterDescriptor"
+      ]
+    },
+    "copilot_refusal_sink": {
+      "class": "none"
+    },
+    "copilot_settings": {
+      "class": "neurosphere_api:CopilotSettings"
+    },
+    "copilot_tool_auditor": {
+      "class": "neurosphere_api:CopilotToolAuditor",
+      "reaches": [
+        "neurosphere_api:ReadAuditStats"
+      ]
+    },
+    "deploy_apply_lifetime": {
+      "class": "neurosphere_core:ClientLifetime"
+    },
+    "deploy_live_inventory": {
+      "class": "none"
+    },
+    "deploy_plan_approvals": {
+      "class": "neurosphere_api:PlanApprovalStore",
+      "reaches": [
+        "neurosphere_core:CosmosPlanApprovalRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "deploy_register_store": {
+      "class": "neurosphere_core:CosmosRegisterStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "evaluation_pilot_dataset_ids": {
+      "class": "sequence"
+    },
+    "evaluation_store": {
+      "class": "neurosphere_core:CosmosEvaluationStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "execution_control": {
+      "class": "neurosphere_core:CosmosExecutionControl",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "federation": {
+      "class": "neurosphere_api:FederationState",
+      "reaches": [
+        "neurosphere_api:Federator",
+        "neurosphere_api:InProcessCellClient",
+        "neurosphere_api:SummaryCache",
+        "neurosphere_core:CosmosAggregateStore",
+        "neurosphere_core:JwtValidator",
+        "neurosphere_core:ScopeDeriver",
+        "neurosphere_workers:CellRef",
+        "neurosphere_workers:CellRegistry"
+      ]
+    },
+    "gateway_plane": {
+      "class": "neurosphere_api:GatewayPlane",
+      "reaches": [
+        "neurosphere_api:GatewaySettings",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosGatewayStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "governance_policy": {
+      "class": "neurosphere_api:GovernancePolicyPlane",
+      "reaches": [
+        "neurosphere_api:RecheckerReviewerAuthorizer",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AccessEngine",
+        "neurosphere_core:AuditDecisionRecorder",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAggregateStore",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosBindingStore",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosDecisionStore",
+        "neurosphere_core:CosmosDocumentBackend",
+        "neurosphere_core:CosmosEvaluationStatusStore",
+        "neurosphere_core:CosmosExceptionStore",
+        "neurosphere_core:CosmosHitlStore",
+        "neurosphere_core:CosmosPolicyDefinitionStore",
+        "neurosphere_core:CosmosViolationStore",
+        "neurosphere_core:DataSensitivityAccessEvaluator",
+        "neurosphere_core:DecisionLog",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:ExceptionRequester",
+        "neurosphere_core:HitlService",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:LoadableReviewPolicyRegistry",
+        "neurosphere_core:ModelAllowListEvaluator",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyDecider",
+        "neurosphere_core:PolicyLifecycle",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:RegistrationRequiredEvaluator",
+        "neurosphere_core:RequiredApprovalEvaluator",
+        "neurosphere_core:RequiredOwnerEvaluator",
+        "neurosphere_core:ResidencyEvaluator",
+        "neurosphere_core:RuleEvaluatorRegistry",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:UnavailableKind",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "governance_policy_off_reason": {
+      "class": "none"
+    },
+    "health_probes": {
+      "class": "neurosphere_api:ReadinessProbes",
+      "reaches": [
+        "neurosphere_api:ComponentRegistry",
+        "neurosphere_api:ComponentStatus",
+        "neurosphere_api:CompositionProbe"
+      ]
+    },
+    "hitl_service": {
+      "class": "neurosphere_core:HitlService",
+      "reaches": [
+        "neurosphere_api:RecheckerReviewerAuthorizer",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosDecisionStore",
+        "neurosphere_core:CosmosHitlStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:DecisionLog",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:LoadableReviewPolicyRegistry",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:ReviewPolicy",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:SubscriptionResolver",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "identity_admin": {
+      "class": "neurosphere_api:IdentityAdminPlane",
+      "reaches": [
+        "neurosphere_api:AuditRevocationAuditor",
+        "neurosphere_api:CatalogResourceDomains",
+        "neurosphere_api:GatewayCounters",
+        "neurosphere_api:GatewayRegistry",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosPolicyAdminRepository",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:RevocationHookRegistry",
+        "neurosphere_core:RevocationService",
+        "neurosphere_core:ScopePermissionRevocationAuthorizer",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "ingest_lifetime": {
+      "class": "neurosphere_core:ClientLifetime"
+    },
+    "ingest_producer_refresh_seconds": {
+      "class": "float"
+    },
+    "ingest_producer_store": {
+      "class": "neurosphere_api:StoreProducerRegistry"
+    },
+    "ingest_service": {
+      "class": "neurosphere_api:IngestService",
+      "reaches": [
+        "composition_snapshot:_FakeProducer",
+        "neurosphere_api:EventHubsPublisher",
+        "neurosphere_api:IngestSettings",
+        "neurosphere_api:LayeredProducerRegistry",
+        "neurosphere_api:RegisteredCredentialAuthenticator",
+        "neurosphere_api:StaticProducerRegistry",
+        "neurosphere_api:StoreProducerRegistry",
+        "neurosphere_api:TokenBucketLimiter"
+      ]
+    },
+    "intent_store": {
+      "class": "neurosphere_core:CosmosIntentStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "interaction_capture": {
+      "class": "none"
+    },
+    "interaction_capture_off_reason": {
+      "class": "str"
+    },
+    "interaction_capture_policy_store": {
+      "class": "none"
+    },
+    "interaction_capture_stats": {
+      "class": "none"
+    },
+    "interaction_explorer": {
+      "class": "none"
+    },
+    "interaction_explorer_off_reason": {
+      "class": "str"
+    },
+    "interaction_export_off_reason": {
+      "class": "str"
+    },
+    "ledger_store": {
+      "class": "neurosphere_core:CosmosLedgerStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "lifecycle": {
+      "class": "neurosphere_api:LifecycleApiState",
+      "reaches": [
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosHoldRegistry",
+        "neurosphere_core:CosmosJobStore",
+        "neurosphere_core:CosmosRequestQueue",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:PolicyState",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "map_pseudonymizer": {
+      "class": "neurosphere_core:PrincipalPseudonymizer",
+      "reaches": [
+        "neurosphere_core:PseudonymKey"
+      ]
+    },
+    "map_viewport_limits": {
+      "class": "neurosphere_api:ViewportLimits"
+    },
+    "mcp_admin": {
+      "class": "neurosphere_api:McpAdminPlane",
+      "reaches": [
+        "neurosphere_api:ExternalMcpClient",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosMcpServerStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:ManifestLimits",
+        "neurosphere_core:McpClientPolicy",
+        "neurosphere_core:McpRegistry",
+        "neurosphere_core:NoOutboundCredentials",
+        "neurosphere_core:ResultLimits",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:SystemResolver",
+        "neurosphere_core:TransportLimits",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "mcp_server": {
+      "class": "neurosphere_api:McpServerMount",
+      "reaches": [
+        "neurosphere_api:McpServerSettings",
+        "neurosphere_api:McpTokenVerifier",
+        "neurosphere_core:HttpJwksFetcher",
+        "neurosphere_core:JwksCache",
+        "neurosphere_core:JwtConfig",
+        "neurosphere_core:JwtValidator"
+      ]
+    },
+    "notifications": {
+      "class": "neurosphere_api:NotificationsPlane",
+      "reaches": [
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosOutboxStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SubscriptionResolver",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "permission_rechecker": {
+      "class": "neurosphere_core:PolicyPermissionRechecker",
+      "reaches": [
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "prescope_audit": {
+      "class": "neurosphere_api:PrescopeAuditor",
+      "reaches": [
+        "composition_snapshot:_FakeProducer",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:PrincipalPseudonymizer",
+        "neurosphere_core:PseudonymKey",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth"
+      ]
+    },
+    "quarantine_reader": {
+      "class": "neurosphere_api:QuarantineReader",
+      "reaches": [
+        "azure:AioHttpTransport",
+        "azure:AppendBlobOperations",
+        "azure:AsyncContentValidationPolicy",
+        "azure:AsyncPipeline",
+        "azure:AsyncPipelineClient",
+        "azure:AsyncRedirectPolicy",
+        "azure:AsyncRetryPolicy",
+        "azure:AsyncStorageResponseHook",
+        "azure:AzureBlobStorage",
+        "azure:AzureBlobStorageConfiguration",
+        "azure:BlobOperations",
+        "azure:BlockBlobOperations",
+        "azure:Configuration",
+        "azure:ConnectionConfiguration",
+        "azure:ContainerOperations",
+        "azure:CustomHookPolicy",
+        "azure:Deserializer",
+        "azure:ExponentialRetry",
+        "azure:HeadersPolicy",
+        "azure:HttpLoggingPolicy",
+        "azure:NetworkTraceLoggingPolicy",
+        "azure:PageBlobOperations",
+        "azure:ProxyPolicy",
+        "azure:Serializer",
+        "azure:ServiceOperations",
+        "azure:SharedKeyCredentialPolicy",
+        "azure:StorageConfiguration",
+        "azure:StorageHeadersPolicy",
+        "azure:StorageLoggingPolicy",
+        "azure:UserAgentPolicy",
+        "azure:_SansIOAsyncHTTPPolicyRunner",
+        "composition_snapshot:ContainerClient",
+        "neurosphere_workers:BlobQuarantineReader"
+      ]
+    },
+    "read_audit_stats": {
+      "class": "neurosphere_api:ReadAuditStats"
+    },
+    "realtime": {
+      "class": "neurosphere_api:RealtimeState",
+      "reaches": [
+        "neurosphere_api:AggregateDeltaSource",
+        "neurosphere_api:GatewayCounters",
+        "neurosphere_api:GatewayRegistry",
+        "neurosphere_api:MapSettings",
+        "neurosphere_api:RealtimeSettings",
+        "neurosphere_core:CosmosAggregateStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "recommendation_feedback_store": {
+      "class": "neurosphere_core:CosmosFeedbackStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "recommendation_store": {
+      "class": "neurosphere_core:CosmosRecommendationStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "replay_payload_policy": {
+      "class": "neurosphere_api:PayloadPolicy"
+    },
+    "report_audit": {
+      "class": "neurosphere_core:AuditRepository",
+      "reaches": [
+        "composition_snapshot:_FakeProducer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "report_clock": {
+      "class": "function"
+    },
+    "report_run_cache": {
+      "class": "none"
+    },
+    "report_store": {
+      "class": "neurosphere_api:CosmosReportStore",
+      "reaches": [
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "report_tool_registry": {
+      "class": "neurosphere_core:ToolRegistry",
+      "reaches": [
+        "neurosphere_core:ToolSpec"
+      ]
+    },
+    "review_policies": {
+      "class": "neurosphere_core:LoadableReviewPolicyRegistry",
+      "reaches": [
+        "neurosphere_core:ReviewPolicy"
+      ]
+    },
+    "review_router": {
+      "class": "neurosphere_api:HitlReviewRouter",
+      "reaches": [
+        "neurosphere_api:RecheckerReviewerAuthorizer",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosDecisionStore",
+        "neurosphere_core:CosmosHitlStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:DecisionLog",
+        "neurosphere_core:HitlService",
+        "neurosphere_core:LoadableReviewPolicyRegistry",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:ReviewPolicy",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "reviewer_directory": {
+      "class": "neurosphere_api:PolicyReviewerDirectory",
+      "reaches": [
+        "neurosphere_core:CosmosPolicyRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "sandbox_repository": {
+      "class": "neurosphere_api:SandboxRepository",
+      "reaches": [
+        "neurosphere_api:CosmosSandboxStore",
+        "runtime_api:FakeCosmosClient",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "scan_lifetime": {
+      "class": "neurosphere_core:ClientLifetime"
+    },
+    "scan_service": {
+      "class": "neurosphere_api:ScanService",
+      "reaches": [
+        "<credential>",
+        "neurosphere_api:HttpxResourceGraphReader",
+        "neurosphere_api:ScanSettings",
+        "neurosphere_api:ScanStore"
+      ]
+    },
+    "search_runtime": {
+      "class": "neurosphere_api:SearchRuntime",
+      "reaches": [
+        "neurosphere_api:IndexedGraphQuery",
+        "neurosphere_core:AzureAuthorizedSearch",
+        "neurosphere_core:AzureIndexSink",
+        "neurosphere_core:CapabilityResult",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:FallbackAuthorizedSearch",
+        "neurosphere_core:FixtureSearchStore",
+        "runtime_api:FakeContainer"
+      ]
+    },
+    "settings": {
+      "class": "neurosphere_core:Settings"
+    },
+    "siem_sink_health": {
+      "class": "neurosphere_core:SiemSinkHealth"
+    },
+    "source_status": {
+      "class": "neurosphere_api:SourceStatusPlane",
+      "reaches": [
+        "neurosphere_core:CosmosSourceStatusRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "trace_reader": {
+      "class": "neurosphere_api:ArchiveTraceReader",
+      "reaches": [
+        "azure:AioHttpTransport",
+        "azure:AppendBlobOperations",
+        "azure:AsyncContentValidationPolicy",
+        "azure:AsyncPipeline",
+        "azure:AsyncPipelineClient",
+        "azure:AsyncRedirectPolicy",
+        "azure:AsyncRetryPolicy",
+        "azure:AsyncStorageResponseHook",
+        "azure:AzureBlobStorage",
+        "azure:AzureBlobStorageConfiguration",
+        "azure:BlobOperations",
+        "azure:BlockBlobOperations",
+        "azure:Configuration",
+        "azure:ConnectionConfiguration",
+        "azure:ContainerOperations",
+        "azure:CustomHookPolicy",
+        "azure:Deserializer",
+        "azure:ExponentialRetry",
+        "azure:HeadersPolicy",
+        "azure:HttpLoggingPolicy",
+        "azure:NetworkTraceLoggingPolicy",
+        "azure:PageBlobOperations",
+        "azure:ProxyPolicy",
+        "azure:Serializer",
+        "azure:ServiceOperations",
+        "azure:SharedKeyCredentialPolicy",
+        "azure:StorageConfiguration",
+        "azure:StorageHeadersPolicy",
+        "azure:StorageLoggingPolicy",
+        "azure:UserAgentPolicy",
+        "azure:_SansIOAsyncHTTPPolicyRunner",
+        "composition_snapshot:ContainerClient"
+      ]
+    },
+    "write_targets": {
+      "class": "neurosphere_connector:WriteTargetRegistry",
+      "reaches": [
+        "neurosphere_api:_NoExecutorScope",
+        "neurosphere_contracts:ConnectorManifest",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:PlatformControlHandlers",
+        "neurosphere_workers:PlatformControlConnector"
+      ]
+    }
+  }
+}

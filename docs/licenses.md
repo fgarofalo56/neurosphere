@@ -16,18 +16,20 @@ fail unless allowlisted with a reason (ADR-0002, PRP-00 Clarification 10).
 
 Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002)
 
-## Python (uv.lock) - 151 packages
+## Python (uv.lock) - 175 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
 | aiohappyeyeballs | 2.7.1 | PSF-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | aiohttp | 3.14.5 | Apache-2.0 AND MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| aiokafka | 0.15.0 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
 | aiosignal | 1.4.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | annotated-doc | 0.0.5 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | annotated-types | 0.8.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | anyio | 4.15.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | argcomplete | 3.7.2 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | asgiref | 3.12.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| asyncpg | 0.32.0 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
 | attrs | 26.1.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-core | 1.41.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-core-tracing-opentelemetry | 1.0.0b13 | MIT | runtime | pre-release version; no support window recorded |
@@ -54,9 +56,16 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | datamodel-code-generator | 0.86.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | defusedxml | 0.7.1 | PSF-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | fastapi | 0.165.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
-| filelock | 4.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| filelock | 4.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | genson | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| google-api-core | 2.46.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-auth | 2.63.4 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-cloud-core | 2.9.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-cloud-storage | 3.18.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-crc32c | 1.9.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-resumable-media | 2.11.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| googleapis-common-protos | 1.76.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | h11 | 0.16.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | httpcore | 1.0.9 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | httpcore2 | 2.16.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
@@ -86,6 +95,11 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | msrest | 0.7.1 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | multidict | 7.1.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | mypy-extensions | 1.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| neurosphere-adapters-cloudauth | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-adapters-kafka | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-adapters-models | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-adapters-objectstore | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-adapters-postgres | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-agent | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-api | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector | 0.0.0 | first-party | first-party | workspace member |
@@ -104,6 +118,10 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | nodeenv | 1.11.0 | BSD | dev-only | no EOL published locally; Dependabot tracks releases |
 | oauthlib | 4.0.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-http-transport | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-common | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-proto-common | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-otlp-proto-http | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | opentelemetry-instrumentation | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
 | opentelemetry-instrumentation-asgi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
 | opentelemetry-instrumentation-dbapi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
@@ -117,6 +135,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | opentelemetry-instrumentation-urllib | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
 | opentelemetry-instrumentation-urllib3 | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
 | opentelemetry-instrumentation-wsgi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-proto | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | opentelemetry-resource-detector-azure | 0.3.0 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
 | opentelemetry-sdk | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | opentelemetry-semantic-conventions | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
@@ -131,8 +150,12 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | platformdirs | 4.12.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | pluggy | 1.6.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | propcache | 0.5.4 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
+| proto-plus | 1.29.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| protobuf | 7.37.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | psutil | 7.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | py-serializable | 2.1.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| pyasn1 | 0.6.5 | BSD-2-Clause | runtime | 0.x: minor releases may break; no support window recorded |
+| pyasn1-modules | 0.4.2 | BSD | runtime | 0.x: minor releases may break; no support window recorded |
 | pycparser | 3.11 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | pydantic | 2.14.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | pydantic-core | 2.50.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -169,6 +192,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | typing-inspection | 0.4.4 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | urllib3 | 2.8.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | uvicorn | 0.54.0 | BSD-3-Clause | runtime | 0.x: minor releases may break; no support window recorded |
+| websockets | 16.1.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | wrapt | 2.5.0 | BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 

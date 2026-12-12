@@ -117,6 +117,7 @@ nav:
       - dev/local-setup.md
       - dev/env-example-process.md
       - dev/diagram-rendering.md
+      - dev/platform-ports.md
       - runbooks/seeding.md
       - deploy/hosted-demo.md
       - deploy/hosted-real-tenant.md
@@ -126,6 +127,7 @@ nav:
       - runbooks/operations.md
       - runbooks/write-targets.md
       - runbooks/ingest.md
+      - runbooks/ingest-scaling.md
       - runbooks/quarantine.md
       - runbooks/admission-and-federation.md
       - runbooks/ingest-cost-attribution.md
@@ -176,6 +178,7 @@ nav:
   - Operations:
       - ops/dr-runbook.md
       - ops/slo.md
+      - ops/rpo-rto.md
   - Security:
       - security/runbooks/README.md
       - security/runbooks/credential-leak-response.md
@@ -211,3 +214,4 @@ nav:
       - adr/0006-eventhubs-quarantine.md
       - adr/0007-analytics-adapter-contract.md
       - adr/0008-docs-site-tool.md
+      - adr/0010-multicloud-hosting.md

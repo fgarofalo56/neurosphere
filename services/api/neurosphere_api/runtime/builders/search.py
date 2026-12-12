@@ -53,24 +53,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
-from azure.identity.aio import DefaultAzureCredential
-from azure.search.documents.indexes.aio import SearchIndexClient
 from neurosphere_core.admin.runtime import search_init_args
 from neurosphere_core.capabilities import CapabilityResult
 from neurosphere_core.catalog import CatalogRepository
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
 from neurosphere_core.catalog.protocol import GraphQuery, GraphResult, GraphSearchRequest
 from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.scope import IdentityScope
-from neurosphere_core.search.azure import (
-    AzureAuthorizedSearch,
-    FallbackAuthorizedSearch,
-    azure_search_capability,
-)
-from neurosphere_core.search.azure.client import create_search_client
+from neurosphere_core.search.azure import FallbackAuthorizedSearch, azure_search_capability
 from neurosphere_core.search.azure.schema import catalog_index_definition, ensure_index
 from neurosphere_core.search.indexer import (
-    AzureIndexSink,
     CatalogIndexer,
     CompositeIndexSink,
     FixtureSearchStore,
@@ -81,6 +74,7 @@ from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neurosphere_api.admin.system.stored import STORED_SETTINGS
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import BuildContext, ComponentUnavailableError
 
 __all__ = [
@@ -193,8 +187,9 @@ def _azure_capability(ctx: BuildContext, settings: SearchSettings) -> Capability
         return "search_region_invalid"
 
 
-def _credential(ctx: BuildContext) -> DefaultAzureCredential:
-    credential = DefaultAzureCredential(
+def _credential(ctx: BuildContext) -> Any:
+    credential = ctx.port(
+        ApiPortName.credential,
         authority=ctx.settings.cloud_profile.login_host,
         exclude_environment_credential=ctx.settings.env != "local",
     )
@@ -203,7 +198,7 @@ def _credential(ctx: BuildContext) -> DefaultAzureCredential:
 
 
 def _azure_backend(
-    ctx: BuildContext, settings: SearchSettings, credential: DefaultAzureCredential | None = None
+    ctx: BuildContext, settings: SearchSettings, credential: Any | None = None
 ) -> Any | None:
     override = ctx.overrides.backend("search_client")
     if override is not None:
@@ -212,8 +207,8 @@ def _azure_backend(
         return None
     credential = credential or _credential(ctx)
     try:
-        client = create_search_client(
-            ctx.settings.cloud_profile,
+        client = ctx.port(
+            ApiPortName.search_client,
             service=settings.service,
             index_name=settings.index,
             credential=credential,
@@ -225,7 +220,7 @@ def _azure_backend(
 
 
 def _index_admin_client(
-    ctx: BuildContext, settings: SearchSettings, credential: DefaultAzureCredential | None
+    ctx: BuildContext, settings: SearchSettings, credential: Any | None
 ) -> Any | None:
     """The index-management client (override ``search_index_client`` in tests), or ``None``."""
     override = ctx.overrides.backend("search_index_client")
@@ -233,12 +228,11 @@ def _index_admin_client(
         return override
     if not settings.service:
         return None
-    profile = ctx.settings.cloud_profile
-    audience = "https://search.azure.us" if profile.cloud.value == "government" else None
-    kwargs: dict[str, Any] = {"audience": audience} if audience else {}
     try:
-        client = SearchIndexClient(
-            profile.search_endpoint(settings.service), credential or _credential(ctx), **kwargs
+        client = ctx.port(
+            ApiPortName.search_index_client,
+            service=settings.service,
+            credential=credential or _credential(ctx),
         )
     except (ValueError, InvalidSchemaError):
         raise ComponentUnavailableError("search_service_invalid") from None
@@ -261,7 +255,7 @@ def _search_settings(ctx: BuildContext) -> SearchSettings:
 
 
 def _register_ensure_index(
-    ctx: BuildContext, settings: SearchSettings, credential: DefaultAzureCredential | None
+    ctx: BuildContext, settings: SearchSettings, credential: Any | None
 ) -> None:
     """Create or update the catalog index once at startup (opt-in, needs index-write RBAC)."""
     admin = _index_admin_client(ctx, settings, credential)
@@ -311,7 +305,7 @@ def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> Gra
     if settings.provider == "azure":
         capability = _azure_capability(ctx, settings)
         backend = None
-        credential: DefaultAzureCredential | None = None
+        credential: Any | None = None
         if isinstance(capability, str):
             reason = capability
         elif capability.status != "supported":
@@ -324,12 +318,12 @@ def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> Gra
                 reason = "search_service_missing"
         if backend is not None and not isinstance(capability, str):
             cloud = ctx.settings.cloud_profile.cloud.value
-            azure = AzureAuthorizedSearch(backend, cloud=cloud)  # type: ignore[arg-type]
+            azure = ctx.port(PortName.search, backend=backend, cloud=cloud)
             wrapper = FallbackAuthorizedSearch(store, azure=azure, capability=capability)
             azure_enabled = wrapper.azure_enabled
             search = wrapper
             if azure_enabled:
-                sink = CompositeIndexSink(store, AzureIndexSink(backend))
+                sink = CompositeIndexSink(store, ctx.port(PortName.index_sink, backend=backend))
                 if settings.ensure_index:
                     _register_ensure_index(ctx, settings, credential)
         if reason is not None and ctx.settings.cloud_profile.cloud.value == "government":

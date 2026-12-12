@@ -32,6 +32,14 @@ param apimServiceIds = []
 // what-if. docs/deploy/hosted-everything-on.md has the operator commands.
 param hostedProfile = 'baseline'
 
+// PRP-84 item 7b: App Service autoscale, off by default. Needs a Standard or higher
+// appServiceSkuName (B2 is Basic). See docs/runbooks/ingest-scaling.md before enabling:
+// autoscale scales the api and frontend sites, the workers site stays on one instance.
+param enableAppServiceAutoscale = false
+param appServiceAutoscaleMinInstances = 1
+param appServiceAutoscaleMaxInstances = 3
+param appServiceAutoscaleDefaultInstances = 1
+
 param integrationSubnetId = 'REPLACED-AT-DEPLOY'
 param privateEndpointSubnetId = 'REPLACED-AT-DEPLOY'
 param cosmosDnsZoneId = 'REPLACED-AT-DEPLOY'

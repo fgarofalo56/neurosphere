@@ -1,0 +1,38 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- /*
+  PRP-84: PodDisruptionBudgets for the api and for each worker pool (workers.pools). With no pools
+  the single workers Deployment runs one replica and gets none. maxUnavailable (not minAvailable)
+  so a single-replica pool never blocks a node drain.
+*/ -}}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-api
+  labels:
+    {{- include "neurosphere.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  maxUnavailable: {{ .Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+{{- range $pool := .Values.workers.pools }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-workers-{{ $pool.name }}
+  labels:
+    {{- include "neurosphere.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: workers
+    neurosphere.io/worker-pool: {{ $pool.name }}
+spec:
+  maxUnavailable: {{ $.Values.podDisruptionBudget.maxUnavailable }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: workers
+      neurosphere.io/worker-pool: {{ $pool.name }}
+{{- end }}
+{{- end }}

@@ -1,48 +1,26 @@
-"""Hub publishers. The edge publishes only through this protocol."""
+"""Hub publishers. The edge publishes only through this protocol.
+
+``Publisher`` is the neutral ``EventPublisher`` port; the Event Hubs implementation lives in
+``publisher_eventhubs`` and is re-exported lazily from here (PEP 562) so ``from
+neurosphere_api.ingest.publisher import EventHubsPublisher`` keeps working.
+"""
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Sequence
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
 
-from azure.eventhub import EventData
-from neurosphere_core.clients import translating
 from neurosphere_core.payload import HubMessage
+from neurosphere_core.platform.ports.events import EventPublisher
 
+if TYPE_CHECKING:
+    from neurosphere_api.ingest.publisher_eventhubs import (
+        EventHubsPublisher,  # noqa: F401  (typed re-export served by __getattr__)
+    )
 
-class Publisher(Protocol):
-    async def publish(self, messages: Sequence[HubMessage]) -> None: ...
-
-
-class EventHubsPublisher:
-    """Sends messages through an async ``EventHubProducerClient``.
-
-    Build the producer with ``neurosphere_core.clients.create_eventhub_producer`` (the only
-    place SDK clients are constructed) and register it with the caller's ``ClientLifetime``.
-    Messages are grouped by partition key so each source keeps its order; SDK failures are
-    translated to ``DependencyTransientError`` (or other taxonomy errors).
-    """
-
-    def __init__(self, producer: Any) -> None:
-        self._producer = producer
-
-    async def publish(self, messages: Sequence[HubMessage]) -> None:
-        by_key: dict[str, list[HubMessage]] = {}
-        for msg in messages:
-            by_key.setdefault(msg.partition_key(), []).append(msg)
-        with translating():
-            for key, group in by_key.items():
-                batch = await self._producer.create_batch(partition_key=key)
-                for msg in group:
-                    event = EventData(msg.to_bytes())
-                    try:
-                        batch.add(event)
-                    except ValueError:  # batch full: flush and start a new one
-                        await self._producer.send_batch(batch)
-                        batch = await self._producer.create_batch(partition_key=key)
-                        batch.add(event)
-                if len(batch) > 0:
-                    await self._producer.send_batch(batch)
+#: The edge's publisher Protocol is the neutral event-publisher port (same ``publish`` signature).
+Publisher = EventPublisher
 
 
 class InMemoryPublisher:
@@ -53,3 +31,12 @@ class InMemoryPublisher:
 
     async def publish(self, messages: Sequence[HubMessage]) -> None:
         self.messages.extend(messages)
+
+
+def __getattr__(name: str) -> Any:
+    """PEP 562 shim: the Event Hubs implementation loads on first access (PRP-87 item 6)."""
+    if name == "EventHubsPublisher":
+        return importlib.import_module(
+            "neurosphere_api.ingest.publisher_eventhubs"
+        ).EventHubsPublisher
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

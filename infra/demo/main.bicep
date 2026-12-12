@@ -28,6 +28,21 @@ param imageTag string
 @description('App Service plan SKU. One instance; B2 supports VNet integration and inbound private endpoints.')
 param appServiceSkuName string = 'B2'
 
+@description('PRP-84 item 7b: App Service autoscale on the plan (CPU rules). Default false. Needs a Standard or higher appServiceSkuName (the default B2 is Basic and does not support autoscale). Autoscale scales the api and frontend sites; the workers site stays pinned to one instance (per-site scaling) because projections and aggregates are single-writer (issue 494). See docs/runbooks/ingest-scaling.md.')
+param enableAppServiceAutoscale bool = false
+
+@description('Autoscale minimum instances (only when enableAppServiceAutoscale).')
+@minValue(1)
+param appServiceAutoscaleMinInstances int = 1
+
+@description('Autoscale maximum instances (only when enableAppServiceAutoscale).')
+@minValue(1)
+param appServiceAutoscaleMaxInstances int = 3
+
+@description('Autoscale default instances (only when enableAppServiceAutoscale).')
+@minValue(1)
+param appServiceAutoscaleDefaultInstances int = 1
+
 @description('Deploy a Key Vault, its private endpoint and the Secrets User assignments. The API refuses to start under NS_ENV=prod without the pseudonym key, so leave this on.')
 param deployKeyVault bool = true
 
@@ -497,6 +512,10 @@ module appServiceBootstrap '../appservice/main.bicep' = {
 module appService '../appservice/main.bicep' = {
   name: '${prefix}-appservice'
   params: {
+    enableAutoscale: enableAppServiceAutoscale
+    autoscaleMinInstances: appServiceAutoscaleMinInstances
+    autoscaleMaxInstances: appServiceAutoscaleMaxInstances
+    autoscaleDefaultInstances: appServiceAutoscaleDefaultInstances
     location: location
     namePrefix: prefix
     imageRegistry: imageRegistry

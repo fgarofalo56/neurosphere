@@ -8,9 +8,15 @@ dependencies = [
   "neurosphere-connector",
   "neurosphere-workers",
   "neurosphere-connector-foundry-actions",
+  "neurosphere-adapters-postgres",
+  "neurosphere-adapters-kafka",
+  "neurosphere-adapters-objectstore",
+  "neurosphere-adapters-cloudauth",
+  "neurosphere-adapters-models",
   "fastapi>=0.143,<0.166",
   "pydantic>=2.14,<3",
   "uvicorn>=0.54,<0.55",
+  "websockets>=15,<17",
   "httpx>=0.28,<0.29",
   "mcp>=2.3,<2.4",
 ]
@@ -20,6 +26,11 @@ neurosphere-core = { workspace = true }
 neurosphere-connector = { workspace = true }
 neurosphere-workers = { workspace = true }
 neurosphere-connector-foundry-actions = { workspace = true }
+neurosphere-adapters-postgres = { workspace = true }
+neurosphere-adapters-kafka = { workspace = true }
+neurosphere-adapters-objectstore = { workspace = true }
+neurosphere-adapters-cloudauth = { workspace = true }
+neurosphere-adapters-models = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

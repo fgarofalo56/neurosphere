@@ -1,6 +1,6 @@
 """Shared HTTP plumbing for the REST adapters: token, SSE framing, error translation.
 
-Credentials are managed identity (or any caller-supplied ``AsyncTokenCredential``) only; this
+Credentials are managed identity (or any caller-supplied :class:`TokenSource`) only; this
 module never accepts, stores or logs a raw key. Redirects are never followed, so a bearer
 token cannot be replayed at another host. Error details carry the status code only.
 """
@@ -8,10 +8,10 @@ token cannot be replayed at another host. Error details carry the status code on
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Final
+from typing import Final, Protocol
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
+from pydantic import SecretStr
 
 from neurosphere_core.errors import (
     DependencyTransientError,
@@ -25,8 +25,30 @@ REQUEST_TIMEOUT: Final = httpx.Timeout(connect=10.0, read=60.0, write=30.0, pool
 _DEFAULT_RETRY_AFTER: Final = 5
 
 
+class TokenValue(Protocol):
+    """A token result: ``token`` is a ``SecretStr`` (the port) or a plain ``str`` (Azure shape)."""
+
+    @property
+    def token(self) -> str | SecretStr: ...
+
+
+class TokenSource(Protocol):
+    """What the adapters need to get a bearer token, in either of two shapes.
+
+    ``neurosphere_core.platform.ports.TokenProvider`` (``get_token`` returns an ``AccessToken``
+    whose ``token`` is a ``SecretStr``) and the Azure ``AsyncTokenCredential`` shape (``token`` is
+    a ``str``) both satisfy it, so this module imports no cloud SDK.
+    """
+
+    async def get_token(self, *scopes: str) -> TokenValue: ...
+
+
+def _token_text(value: str | SecretStr) -> str:
+    return value.get_secret_value() if isinstance(value, SecretStr) else value
+
+
 async def bearer_headers(
-    credential: AsyncTokenCredential, scope: str, correlation_id: str
+    credential: TokenSource, scope: str, correlation_id: str
 ) -> dict[str, str]:
     """Authorization headers from a managed-identity token (never logged)."""
     try:
@@ -36,7 +58,7 @@ async def bearer_headers(
             "model endpoint token acquisition failed", reason="token_unavailable"
         ) from exc
     return {
-        "Authorization": f"Bearer {token.token}",
+        "Authorization": f"Bearer {_token_text(token.token)}",
         "Content-Type": "application/json",
         "Accept": "text/event-stream",
         "x-ms-client-request-id": correlation_id,

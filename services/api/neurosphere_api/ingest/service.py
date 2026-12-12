@@ -1,7 +1,8 @@
 """Ingest service: all edge logic, unit-testable without HTTP. Handlers only call this.
 
 Order of work for one request: authenticate (401) -> edge/registration cloud match (403) ->
-rate limit (429) -> [router reads the body under the size cap] -> depth scan -> parse ->
+rate limit (429) -> [router reads the body under the size cap] -> in-flight cap (429, PRP-84)
+-> depth scan -> parse ->
 drop prompt/response bodies -> verify claims (403, nothing published) -> map and validate each
 item (invalid items rejected individually) -> publish the valid ones -> result.
 
@@ -18,13 +19,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
 from neurosphere_contracts.cost.v1.cost_record import CostRecord
 from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
-from neurosphere_core.errors import ForbiddenError, InvalidSchemaError
+from neurosphere_core.errors import ForbiddenError, InvalidSchemaError, RateLimitedError
 from neurosphere_core.interactions import ExtractedBody
 from neurosphere_core.payload import (
     CLOUDEVENT_TYPE_COST,
@@ -51,6 +53,9 @@ from neurosphere_api.ingest.limits import TokenBucketLimiter, check_depth
 from neurosphere_api.ingest.publisher import Publisher
 from neurosphere_api.ingest.reasons import ReasonCode
 from neurosphere_api.ingest.settings import IngestSettings
+
+#: Retry-After for an overloaded edge: short, the in-flight slots free in milliseconds.
+_OVERLOAD_RETRY_AFTER_SECONDS = 1
 
 
 class RejectedItem(BaseModel):
@@ -118,6 +123,11 @@ class IngestService:
         self._now = now
         # Cost records whose own tags.cost_center differed from the extension (record wins).
         self.cost_center_mismatches = 0
+        # In-flight cap (PRP-84): a plain counter is a non-blocking acquire because the check
+        # and the increment have no await between them on the event loop.
+        self._in_flight = 0
+        #: Requests turned away with 429 ``ingest_overloaded`` (``ingest_overloaded_total``).
+        self.overloaded = 0
         self._capture: EdgeCapture | None = None
 
     # -- opt-in capture (PRP-103) ----------------------------------------------------------
@@ -176,6 +186,29 @@ class IngestService:
             raise _forbidden(ReasonCode.CLOUD_MISMATCH)
         self._limiter.acquire(producer.producer_id)
         return producer
+
+    @property
+    def in_flight(self) -> int:
+        return self._in_flight
+
+    @contextmanager
+    def admit(self) -> Iterator[None]:
+        """Hold one in-flight slot for the request; raise 429 ``ingest_overloaded`` when the
+        cap (``NS_INGEST_MAX_IN_FLIGHT``) is full. Never waits, never queues, publishes nothing
+        for a refused request. Unset cap means unlimited."""
+        cap = self.settings.max_in_flight
+        if cap is not None and self._in_flight >= cap:
+            self.overloaded += 1
+            raise RateLimitedError(
+                _OVERLOAD_RETRY_AFTER_SECONDS,
+                "Ingest is at capacity; retry later.",
+                reason=ReasonCode.INGEST_OVERLOADED,
+            )
+        self._in_flight += 1
+        try:
+            yield
+        finally:
+            self._in_flight -= 1
 
     # -- parsing ---------------------------------------------------------------------------
     def _parse(self, raw: bytes) -> tuple[Any, dict[str, int]]:

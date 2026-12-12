@@ -6,6 +6,78 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.7] - 2026-12-08
+
+North-star governance acceptance, agent onboarding, copilot docs retrieval and ingest scaling.
+This release adds the following:
+- the north-star governance scenario, the governance trail and the hosted `north-star` profile;
+- the agent SDK, gzip ingest and the quarantine view;
+- the copilot `search_docs` tool and the groundedness set;
+- ingest back-pressure and autoscaling;
+- live gate evidence from the PRP-64 Azure runs;
+- a fix so the API image serves `/realtime/ws`.
+
+Contract schemas shipped: actions v1, admin v1, audit v1, catalog v1, chart v1, compliance v1, connectors v1, cost v1, deployment v1, errors v1, evaluation v1, interactions v1, map v1, notifications v1, policy v1, query v1, recommendations v1, scope v1, telemetry v1. No contract schema changed since 0.1.0-rc.6. The OpenAPI document only adds routes: the governance trail and the admin quarantine reads.
+
+Migration ids per target: no migration was added since 0.1.0-rc.6.
+
+### Added
+- North-star governance acceptance test `tests/integration/real_stack/test_north_star.py`: register and approve an agent version, capture and classify its interactions, open a policy violation, notify the steward, suspend the version through maker-checker, and verify the governance trail, the audited content read and a secrecy sweep against the local emulators (PRP-109, PR #467).
+- `GET /api/v1/governance/trail` and the governance trail page (`/governance/trail?violation_id=`), linked from the violation page; ten steps with audit ids, `complete` and `chain_verified` (PRP-109, PR #467).
+- Governance demo world, local notification sink (compose profile `governance`) and `make north-star-up`, `north-star-check`, `north-star-down` (PRP-109, PR #467).
+- Hosted `governanceProfile` (`off` or `north-star`) for the demo and App Service templates, the `deploy-hosted.yml` `governance_profile` input and `north-star-readiness` job, `scripts/gates/north_star_seed.py`, `north_star_teardown.py`, the hosted spec `frontend/tests/hosted/north-star.spec.ts` and the offline evidence validator `scripts/gates/north_star_evidence.py`. The hosted run stays OPEN until an operator runs it (PRP-109, PR #467).
+- North-star demo walkthrough `docs/walkthroughs/north-star.md` (PRP-109, PR #467).
+- Live gate evidence from operator-approved Azure runs (PRP-64): G17 APIM observe (two runs; phases 1-4 passed live, no gateway log row observed), G16 judge (one synthetic live call), G04 Azure Monitor connector read (access and contract, zero records), G12 live ingestion (Event Hubs and Cosmos each pass a read-only check), G03 in-region graph benchmark, copilot first live turns, copilot live groundedness (two runs, throttled and not a valid measurement) and first-token timing (target not met). Items that did not run (G17 manage, SIEM sink, analytics adapters, Foundry and billing connectors, Bedrock) carry OPEN notes with what closes each.
+- Agent SDK `neurosphere-agent` (`connectors/agent-sdk-python`): `init`, `agent_span`, `emit_event`, `verify_connection`, `flush` and `shutdown`; sends OTLP/JSON with the producer bearer token from `NS_AGENT_INGEST_TOKEN`, drops prompt and response attributes before send, and sets the tool, service and MCP identity attributes the edge maps (PRP-79, PR #473).
+- The ingest edge accepts `Content-Encoding: gzip` on every ingest route, with bounded streaming decompression capped at `max_body_bytes` (PRP-79, PR #473).
+- Quarantine read API `GET /api/v1/admin/quarantine` and `GET /api/v1/admin/quarantine/{doc_id}` for customer-level administrators, bounded by `NS_QUARANTINE_LIST_MAX_BLOBS` and reporting `truncated`; optional readiness component `quarantine_reader` (PRP-79, PR #473).
+- Quarantine admin page `/admin/quarantine`: list, filter, reason meanings, record detail and the replay command for operators; replay stays a CLI action (PRP-79, PR #473).
+- Quickstart `docs/connectors/quickstart.md` ("connect your agent in ten minutes") and runbook `docs/runbooks/quarantine.md`; the local-stack tests run the quickstart code from the doc (PRP-79, PR #473).
+- Copilot tool `search_docs` with three sources (PRP-80, PRs #479 and #481), each record cited with its own kind (`document`, `telemetry_summary`, or the catalog entity type):
+  - `product_docs`: lexical BM25 over a built docs site.
+  - `catalog`: the caller-scoped catalog graph search.
+  - `telemetry_summaries`: per-agent and per-domain summaries from hour and day aggregates, with unknown values written as "unknown" and a 300 s cache.
+- How `search_docs` is reached and limited: it is registered for the copilot only, never for MCP or reports. Model text reaches the catalog only as normalized tokens. Sources that cannot run are listed in `sections_omitted` (PRP-80, PR #481).
+- Settings `NS_COPILOT_DOCS_DIR` and `NS_COPILOT_DOCS_BASE_URL`. The docs corpus loads once at startup and is capped at 5000 chunks and 20 MB. An unset or unreadable directory is logged as a reason code and never fails startup or `/readyz` (PRP-80, PR #481).
+- Copilot citations carry an optional `url` for documents and `window_start`/`window_end` for telemetry summaries. The dock renders document citations as safe external links and shows a summary's window (PRP-80, PR #481).
+- Groundedness set `tests/evals/copilot_groundedness` (PRP-80, PR #481):
+  - 100 operator questions in seven categories, with recorded transcripts replayed through the real engine and tools.
+  - A programmatic judge and a negative control. The offline run passes 100/100.
+  - An operator-only live runner (`pytest -m live`, needs `NS_LIVE_APPROVED=1`) that writes dated evidence under `docs/evidence/copilot-groundedness/`.
+  - The live run is still OPEN.
+- Helm `copilot:` values block. It renders `NS_COPILOT_*` on the api container only, defaults to `disabled` and holds names only (PRP-80, PR #481).
+- Ingest backpressure: `NS_INGEST_MAX_IN_FLIGHT` caps concurrent ingest requests per API process, and an over-limit request gets HTTP 429 with the new reason `ingest_overloaded` (PRP-84).
+- `NS_INGEST_PUBLISH_CONCURRENCY` bounds concurrent Event Hubs publishes per process (PRP-84).
+- A `WEB_CONCURRENCY` override sets the API worker process count, and a multi-instance test checks that the limits hold per process (PRP-84).
+- Helm `autoscaling.*` values add an HPA or a KEDA ScaledObject, a PodDisruptionBudget, and `workers.pools`. Only ingestion scales (#494); the other worker roles stay pinned (PRP-84).
+- App Service autoscale for the API, off by default, with workers pinned (PRP-84).
+- Ingest end-to-end probe and runner under `tests/load/ingest_e2e`, which write dated evidence (PRP-84).
+- Runbook `docs/runbooks/ingest-scaling.md` covers limits, scaling signals and tuning (PRP-84).
+
+### Changed
+- Gate register rows G01, G03, G04, G07, G12, G16 and G17 cite the new evidence and keep every claim as narrow as the evidence (no production, SLA, Government or authorization claim).
+- Real-Azure throughput and autoscale profiles remain OPEN (PRP-66); this change was verified against the local emulator stack only (PRP-84).
+
+### Fixed
+- **infra:** the hosted `everything-on` profile no longer sets `NS_MCP_AUDIENCES`. Its JSON-list
+  value started with `[`, which ARM re-reads as a template expression inside the nested App Service
+  module, so the deployment failed with `InvalidTemplate`. The MCP server already defaults its
+  audience to `NS_MCP_RESOURCE_SERVER_URL`, so the accepted audience is unchanged. A new offline test
+  fails when any rendered app setting is a JSON array literal.
+- **api:** `websockets` is now an explicit runtime dependency of `services/api`. Plain `uvicorn`
+  has no WebSocket library, so the API images logged "No supported WebSocket library detected"
+  and returned 404 for `/api/v1/realtime/ws`. A new test fails if uvicorn cannot resolve a
+  WebSocket protocol class.
+- The system-settings route now stores the `interaction_capture` and `notifications` settings, so capture and notification channels can be turned on without writing the store directly (PRP-109, #466).
+- Cosmos admin config rows keep explicit nulls, so a stored `interaction_capture` setting (and `mcp_server` with a null credential) reads back (PRP-109, #468).
+- Captured interactions carry the event's agent id, so content policies can open violations on real captures (PRP-109, #468).
+- A verified `agent_version_suspend` resolves the violations named in its evidence with the intent id and an audited `govpolicy.violation_resolve`; a later evaluator run does not reopen them from the same evidence (PRP-109, #468).
+- Concurrent audit appends to one chain no longer drop captures: appends are serialized per chain within a process and back off on cross-process collisions (PRP-109, #468).
+
+### Security
+- Bumped `filelock` to 4.3.3 in `uv.lock` to clear the pip-audit findings on 4.2.4.
+
+
 ## [0.1.0-rc.6] - 2026-12-01
 
 Governance core and the hosted real-tenant path. This release adds the following:
