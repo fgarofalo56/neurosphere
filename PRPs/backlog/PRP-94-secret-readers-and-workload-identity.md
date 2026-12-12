@@ -1,7 +1,7 @@
 ---
 name: PRP-94-secret-readers-and-workload-identity
 status: backlog
-priority: P1
+priority: P3
 order: 85
 review: required
 created: 2026-11-16

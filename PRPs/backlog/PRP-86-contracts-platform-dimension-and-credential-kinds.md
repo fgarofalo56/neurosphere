@@ -1,7 +1,7 @@
 ---
 name: PRP-86-contracts-platform-dimension-and-credential-kinds
 status: backlog
-priority: P1
+priority: P3
 order: 77
 review: required
 created: 2026-11-16

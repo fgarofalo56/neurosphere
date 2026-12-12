@@ -1,7 +1,7 @@
 ---
 name: PRP-93-generic-oidc-identity
 status: backlog
-priority: P1
+priority: P3
 order: 84
 review: required
 created: 2026-11-16

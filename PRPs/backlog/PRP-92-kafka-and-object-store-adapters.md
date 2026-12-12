@@ -1,7 +1,7 @@
 ---
 name: PRP-92-kafka-and-object-store-adapters
 status: backlog
-priority: P1
+priority: P3
 order: 83
 review: required
 created: 2026-11-16
