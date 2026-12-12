@@ -263,7 +263,7 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 ## Execution state
 | Item | Status | Branch/worktree | Model | Evidence | Updated |
 |---|---|---|---|---|---|
-| 1 | todo | | opus | | 2026-12-12 |
+| 1 | in-progress | agent worktree | opus | dispatched | 2026-12-12 |
 | 2 | todo | | sonnet | | 2026-12-12 |
 | 3 | todo | | opus | | 2026-12-12 |
 | 4 | todo | | opus | | 2026-12-12 |
