@@ -9,14 +9,13 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any, Final
-from uuid import uuid4
 
 from neurosphere_core.errors import InvalidSchemaError, NotFoundError, StaleVersionError
 from neurosphere_core.migrations.models import MigrationLedger
 from neurosphere_core.migrations.protocols import StoredDocument
 from neurosphere_core.stores.containers import container_spec
 
-from neurosphere_adapters_postgres.collection import ETAG_FIELD, PgCollection
+from neurosphere_adapters_postgres.collection import ETAG_FIELD, PgCollection, new_etag
 from neurosphere_adapters_postgres.schema.tables import DOCUMENT_LEDGER, PgTable, table_for
 
 if TYPE_CHECKING:
@@ -80,7 +79,7 @@ class PostgresDocumentStore:
         if not all(isinstance(key, str) and key for key in keys):
             raise InvalidSchemaError("the document lost its id or a partition value")
         async with self._db.connection() as connection:
-            row = await connection.fetchrow(self._replace, *keys, body, uuid4().hex, etag)
+            row = await connection.fetchrow(self._replace, *keys, body, new_etag(), etag)
         if row is None:
             raise StaleVersionError("document changed since it was read")
         return StoredDocument(dict(row["doc"]), row["etag"])

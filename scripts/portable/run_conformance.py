@@ -149,7 +149,7 @@ def suites_by_directory(root: Path, backends: Sequence[str]) -> dict[str, list[s
     """Each directory under ``tests/conformance/`` to the backends it has suites for."""
     found: dict[str, list[str]] = {}
     base = root / SUITES
-    for folder in sorted(p for p in base.glob("*") if p.is_dir()):
+    for folder in sorted(p for p in base.glob("[!._]*") if p.is_dir()):
         found[folder.name] = [
             b for b in backends if any(folder.glob(f"test_*_{b.replace('-', '_')}.py"))
         ]

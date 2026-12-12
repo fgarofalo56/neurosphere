@@ -144,7 +144,8 @@ async def test_every_write_returns_a_quoted_etag_that_matches(
         inserted = await tx.insert(document)
         replaced = await tx.replace(document, if_match=inserted["_etag"])
         upserted = await tx.upsert(document)
-        assert await tx.get_for_update("a") == upserted
+        locked = await tx.get_for_update("a")
+        assert locked == upserted
     for written in (inserted, replaced):
         assert re.fullmatch('"[0-9a-f]{32}"', written["_etag"])
     last = await usable(upserted)
@@ -394,7 +395,8 @@ async def test_expired_rows_are_absent_before_any_sweep(
     with pytest.raises(NotFoundError):
         await expiring.delete(customer, "a")
     async with expiring.transaction(customer) as tx:
-        assert await tx.get_for_update("a") is None
+        locked = await tx.get_for_update("a")
+        assert locked is None
     assert await _raw_count(pg_database, "notification_outbox", customer["customer_id"]) == 1
 
     again = await expiring.insert(customer, {**document, "v": 2})
@@ -966,6 +968,7 @@ async def test_document_store_scans_and_replaces(pg_scratch_database: PgDatabase
         assert not [key for key in stored.document if key.startswith("_")]
         seen.append(stored.document["id"])
         saved = await store.replace_document({**stored.document, "v": 2}, etag=stored.etag)
+        assert re.fullmatch('"[0-9a-f]{32}"', saved.etag)
         assert saved.etag != stored.etag
         with pytest.raises(StaleVersionError):
             await store.replace_document({**stored.document, "v": 3}, etag=stored.etag)
