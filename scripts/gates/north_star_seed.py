@@ -485,17 +485,23 @@ def _ensure(
     body: Mapping[str, Any],
     *,
     blocked_reason: str | None = None,
+    absent: tuple[int, ...] = (404,),
 ) -> None:
+    # ``absent``: the lookup answers that mean "not there (or not visible yet), try the create".
+    # Catalog entity reads answer 403, never 404, for a missing id (no existence oracle), so the
+    # catalog items pass (403, 404); a real permission gap then shows as a refused create.
     found = client.call("GET", get_path)
     if found.status == 200:
         report.add(item, "exists")
         return
-    if found.status != 404:
+    if found.status not in absent:
         report.add(item, "failed", f"lookup answered {found.status}")
         return
     made = client.call("POST", post_path, body)
     if made.status in (200, 201):
         report.add(item, "created")
+    elif made.status == 409 and found.status != 404 and blocked_reason is None:
+        report.add(item, "exists")
     elif made.status == 409 and blocked_reason and blocked_reason in json.dumps(made.body):
         report.add(item, "blocked", blocked_reason)
     else:
@@ -551,7 +557,15 @@ def seed_world(world: HostedWorld, client: Client) -> Report:
         ("agent_version", world.agent_version),
         ("data_asset", world.data_asset),
     ):
-        _ensure(client, report, item, f"{entities}/{p(str(doc['id']))}", entities, doc)
+        _ensure(
+            client,
+            report,
+            item,
+            f"{entities}/{p(str(doc['id']))}",
+            entities,
+            doc,
+            absent=(403, 404),
+        )
     policies = f"/api/v1/governance/policy/domains/{p(world.domain_id)}/policies"
     policy_id = str(world.policy_create["policy_id"])
     _ensure(client, report, "policy", f"{policies}/{policy_id}", policies, world.policy_create)

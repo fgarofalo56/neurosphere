@@ -37,6 +37,11 @@ dev = [
   "neurosphere-connector-apim-gateway",
   "neurosphere-connector-aws-bedrock",
   "neurosphere-agent",
+  "neurosphere-adapters-postgres",
+  "neurosphere-adapters-kafka",
+  "neurosphere-adapters-objectstore",
+  "neurosphere-adapters-cloudauth",
+  "neurosphere-adapters-models",
 ]
 
 [tool.uv.sources]
@@ -53,6 +58,11 @@ neurosphere-connector-azure-billing = { workspace = true }
 neurosphere-connector-apim-gateway = { workspace = true }
 neurosphere-connector-aws-bedrock = { workspace = true }
 neurosphere-agent = { workspace = true }
+neurosphere-adapters-postgres = { workspace = true }
+neurosphere-adapters-kafka = { workspace = true }
+neurosphere-adapters-objectstore = { workspace = true }
+neurosphere-adapters-cloudauth = { workspace = true }
+neurosphere-adapters-models = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -93,8 +103,9 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests", "packages", "services", "connectors"]
 asyncio_mode = "auto"
-addopts = "-ra --strict-markers -m \"not integration and not live\""
+addopts = "-ra --strict-markers -m \"not integration and not live and not portable\""
 markers = [
   "live: requires an operator-approved Azure environment (NS_LIVE_APPROVED=1)",
   "integration: requires the docker compose emulators",
+  "portable: requires the portable backend containers",
 ]

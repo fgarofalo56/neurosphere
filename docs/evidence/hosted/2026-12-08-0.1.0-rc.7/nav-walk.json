@@ -1,0 +1,478 @@
+[
+  {
+    "route": "/",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing",
+      "domain[1]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/actions",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-17): no action has been proposed in a fresh tenant"
+  },
+  {
+    "route": "/actions/detail",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /actions (PRP-17): no action row to open while the action list is empty"
+  },
+  {
+    "route": "/actions/propose",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-17): form page reached from the action list; no data of its own"
+  },
+  {
+    "route": "/admin/audit",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no rows, no empty marker (PRP-53): audit-row is absent while the list is empty and this page renders no empty marker",
+    "failures": [
+      "domain[0]: API GET /api/v1/audit/search answered 403",
+      "domain[0]: API GET /api/v1/audit/siem/status answered 403",
+      "domain[1]: API GET /api/v1/audit/search answered 403",
+      "domain[1]: API GET /api/v1/audit/siem/status answered 403"
+    ]
+  },
+  {
+    "route": "/admin/capture",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-104): content capture is opt-in; no capture policy until an administrator adds one"
+  },
+  {
+    "route": "/admin/catalog-import",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-53): import form; nothing to list until an import runs"
+  },
+  {
+    "route": "/admin/domains",
+    "status": "pass",
+    "rows_seen": 2,
+    "allowed_reason": null
+  },
+  {
+    "route": "/admin/execution-control",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-17): switch panel with no list"
+  },
+  {
+    "route": "/admin/features",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no rows, no empty marker (PRP-53): setting-row is absent while the list is empty and this page renders no empty marker"
+  },
+  {
+    "route": "/admin/gateways",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): registration form with no source behind it"
+  },
+  {
+    "route": "/admin/identity",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-53): no principal registered yet"
+  },
+  {
+    "route": "/admin/identity/principal",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /admin/identity (PRP-53): no principal row to open while the list is empty"
+  },
+  {
+    "route": "/admin/notifications",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-107): no notification channel configured"
+  },
+  {
+    "route": "/admin/pricing",
+    "status": "pass",
+    "rows_seen": 1,
+    "allowed_reason": null
+  },
+  {
+    "route": "/admin/quarantine",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "not-configured message allowed (PRP-79): nothing is quarantined until an event is rejected, and the store may be unconfigured; empty allowed (PRP-79): nothing is quarantined until an event is rejected, and the store may be unconfigured",
+    "failures": [
+      "domain[0]: API GET /api/v1/admin/quarantine answered 503",
+      "domain[1]: API GET /api/v1/admin/quarantine answered 503"
+    ]
+  },
+  {
+    "route": "/admin/review-policy",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-53): single policy form"
+  },
+  {
+    "route": "/admin/sources/connectors",
+    "status": "pass",
+    "rows_seen": 1,
+    "allowed_reason": null
+  },
+  {
+    "route": "/admin/sources/producers",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-58): no ingest producer registered yet"
+  },
+  {
+    "route": "/admin/system",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-53): status panel with no list"
+  },
+  {
+    "route": "/audit",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no rows, no empty marker (PRP-53): audit-row is absent while the list is empty and this page renders no empty marker",
+    "failures": [
+      "domain[0]: API GET /api/v1/audit/domains answered 403",
+      "domain[1]: API GET /api/v1/audit/domains answered 403"
+    ]
+  },
+  {
+    "route": "/catalog",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing",
+      "domain[1]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/catalog/access",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-6): own access summary; may be empty for a new principal"
+  },
+  {
+    "route": "/catalog/edge",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /catalog (PRP-139): no entity with a relationship to open yet"
+  },
+  {
+    "route": "/catalog/entity",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /catalog (PRP-139): no catalog entity to open while the catalog is empty"
+  },
+  {
+    "route": "/catalog/publication",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-139): no publication pending in a fresh tenant"
+  },
+  {
+    "route": "/catalog/recertifications",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-139): nothing due for recertification yet"
+  },
+  {
+    "route": "/catalog/review-queue",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): curation queue is empty until entities need review",
+    "failures": [
+      "domain[0]: API GET /api/v1/catalog/curation/review-queue answered 403"
+    ]
+  },
+  {
+    "route": "/catalog/stale-agents",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): no stale agent before a first Foundry read"
+  },
+  {
+    "route": "/catalog/undeclared",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-139): no undeclared agent observed yet"
+  },
+  {
+    "route": "/compliance",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): evidence summary; empty until evidence is collected",
+    "failures": [
+      "domain[0]: API GET /api/v1/compliance/frameworks answered 403",
+      "domain[0]: API GET /api/v1/audit/domains answered 403"
+    ]
+  },
+  {
+    "route": "/compliance/control",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-139): control page needs an id; the bare route shows its id-required state"
+  },
+  {
+    "route": "/dashboards/cost",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: apim_gateway=not_connected, billing=not_connected"
+  },
+  {
+    "route": "/dashboards/coverage",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: apim_gateway=not_connected, billing=not_connected"
+  },
+  {
+    "route": "/dashboards/latency",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: apim_gateway=not_connected, billing=not_connected"
+  },
+  {
+    "route": "/deploy",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-8): scan form; no API call until a scan is submitted"
+  },
+  {
+    "route": "/deploy/capabilities",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-8): capability matrix with no list rows"
+  },
+  {
+    "route": "/evaluations",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing",
+      "domain[1]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/federation",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-139): federation summary; empty with a single customer"
+  },
+  {
+    "route": "/finops/forecast",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "API 409 allowed (PRP-139): a forecast the API cannot price is a stated state (forecast-unavailable), not an error; empty, source-aware: billing=not_connected"
+  },
+  {
+    "route": "/gateways",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: apim_gateway=not_connected"
+  },
+  {
+    "route": "/gateways/detail",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /gateways (PRP-139): no gateway row to open while the list is empty"
+  },
+  {
+    "route": "/governance/exceptions",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-106): no policy exception granted yet"
+  },
+  {
+    "route": "/governance/policies",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-106): no published policy yet"
+  },
+  {
+    "route": "/governance/policy",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-106): policy detail needs an id; the bare route shows its id-required state"
+  },
+  {
+    "route": "/governance/policy/edit",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-106): policy editor needs an id; the bare route shows its id-required state"
+  },
+  {
+    "route": "/governance/trail",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-109): the governance trail needs a violation_id; the bare route shows its empty state and makes no API call"
+  },
+  {
+    "route": "/governance/violation",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-106): violation detail needs an id; the bare route shows its id-required state"
+  },
+  {
+    "route": "/governance/violations",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-106): no violation recorded yet"
+  },
+  {
+    "route": "/interactions",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "not-configured message allowed (PRP-104): content capture and the interaction explorer are opt-in; API 503 allowed (PRP-104): the explorer answers 503 until capture is enabled; API 503 allowed (PRP-104): the explorer answers 503 until capture is enabled; API 503 allowed (PRP-104): the explorer answers 503 until capture is enabled; empty allowed (PRP-104): content capture and the interaction explorer are opt-in"
+  },
+  {
+    "route": "/map",
+    "status": "pass",
+    "rows_seen": 1,
+    "allowed_reason": null
+  },
+  {
+    "route": "/map/table",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing",
+      "domain[1]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/mcp-admin",
+    "status": "pass",
+    "rows_seen": 3,
+    "allowed_reason": null
+  },
+  {
+    "route": "/mcp-admin/server",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-22): no MCP server row to open while the list is empty"
+  },
+  {
+    "route": "/quality",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/recommendations",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": null,
+    "failures": [
+      "domain[0]: empty state on a page whose source is foundry=failing",
+      "domain[1]: empty state on a page whose source is foundry=failing"
+    ]
+  },
+  {
+    "route": "/recommendations/detail",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /recommendations (PRP-139): no recommendation row to open while the list is empty"
+  },
+  {
+    "route": "/recommendations/find",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-75): task form; candidates appear only after a task is submitted"
+  },
+  {
+    "route": "/reconciliation",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: billing=not_connected, apim_gateway=not_connected"
+  },
+  {
+    "route": "/replay/traces",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty, source-aware: apim_gateway=not_connected"
+  },
+  {
+    "route": "/reports",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-19): no saved report in a fresh tenant"
+  },
+  {
+    "route": "/reports/view",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /reports (PRP-19): no report row to open while the list is empty"
+  },
+  {
+    "route": "/review",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "empty allowed (PRP-16): no item awaits review in a fresh tenant"
+  },
+  {
+    "route": "/review/item",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no link to follow from /review (PRP-16): no review row to open while the queue is empty"
+  },
+  {
+    "route": "/sandbox",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "API 503 allowed (PRP-29): sandbox mode reads the isolated sandbox store, which a hosted environment does not have; API 503 allowed (PRP-29): sandbox mode reads the isolated sandbox store, which a hosted environment does not have; no data rows expected (PRP-29): the isolated sandbox is off in a hosted environment"
+  },
+  {
+    "route": "/workspaces/admin",
+    "status": "pass",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): workspace tiles are empty until sources deliver"
+  },
+  {
+    "route": "/workspaces/analyst",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): workspace tiles are empty until sources deliver",
+    "failures": [
+      "domain[0]: API GET /api/v1/workspaces/analyst answered 403"
+    ]
+  },
+  {
+    "route": "/workspaces/auditor",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): workspace tiles are empty until sources deliver",
+    "failures": [
+      "domain[0]: API GET /api/v1/workspaces/auditor answered 403"
+    ]
+  },
+  {
+    "route": "/workspaces/steward",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): workspace tiles are empty until sources deliver",
+    "failures": [
+      "domain[0]: API GET /api/v1/workspaces/steward answered 403"
+    ]
+  },
+  {
+    "route": "/workspaces/viewer",
+    "status": "fail",
+    "rows_seen": 0,
+    "allowed_reason": "no data rows expected (PRP-139): workspace tiles are empty until sources deliver",
+    "failures": [
+      "domain[0]: API GET /api/v1/workspaces/viewer answered 403"
+    ]
+  }
+]

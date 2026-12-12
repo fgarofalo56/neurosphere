@@ -12,7 +12,6 @@ from collections.abc import AsyncIterator
 from typing import Any, Final
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
 
 from neurosphere_core.copilot.models.endpoints import (
     AdapterConfig,
@@ -29,6 +28,7 @@ from neurosphere_core.copilot.models.protocol import AdapterDescriptor
 from neurosphere_core.copilot.models.redaction import redact_request
 from neurosphere_core.copilot.models.rest import (
     REQUEST_TIMEOUT,
+    TokenSource,
     bearer_headers,
     error_for_status,
     sse_data,
@@ -99,7 +99,7 @@ class ApprovedEndpointAdapter:
         config: AdapterConfig,
         *,
         cloud: Cloud,
-        credential: AsyncTokenCredential,
+        credential: TokenSource,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if config.kind != "approved_endpoint":

@@ -49,7 +49,6 @@ from typing import Any, Final, Literal
 from neurosphere_contracts.scope.v1.identity_scope import IdentityScope as ContractScope
 from neurosphere_core.admin import (
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.aggregates.subject import SubjectLookup, SubjectMetricsReader
@@ -63,11 +62,6 @@ from neurosphere_core.errors import CapabilityUnavailableError, ForbiddenError
 from neurosphere_core.governance.policy import (
     AuditDecisionRecorder,
     BindingStore,
-    CosmosBindingStore,
-    CosmosEvaluationStatusStore,
-    CosmosExceptionStore,
-    CosmosPolicyDefinitionStore,
-    CosmosViolationStore,
     EvaluationStatusStore,
     ExceptionRequester,
     ExceptionStore,
@@ -93,6 +87,7 @@ from neurosphere_core.governance.policy.rules import (
     build_rule_registry,
 )
 from neurosphere_core.hitl import HitlService
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.scope import IdentityScope
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -103,6 +98,7 @@ from neurosphere_api.governance.policy.deps import (
 )
 from neurosphere_api.governance.policy.models import PolicyCreateBody
 from neurosphere_api.governance.policy.service import GovernancePolicyService, principal_id_of
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AGGREGATE_READER,
     AUDIT_REPOSITORY,
@@ -314,24 +310,21 @@ def _memory_stores(ctx: BuildContext) -> _Stores:
 
 
 def _cosmos_stores(ctx: BuildContext) -> _Stores:
-    client = ctx.cosmos_client()  # ComponentUnavailableError("cosmos_unconfigured")
-    database = ctx.store_settings().database
+    client = ctx.port(ApiPortName.cosmos_client)  # ComponentUnavailableError("cosmos_unconfigured")
     cloud = ctx.settings.cloud_profile.cloud.value
-    admin = CosmosAdminConfigRepository.from_client(
-        client,
-        database=database,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
+    admin = ctx.port(PortName.admin_config_store, cloud=cloud)
     override = ctx.overrides.backend("admin_config_repository")
     bindings = (
-        _binding_repository(ctx, admin) if override is not None else CosmosBindingStore(admin)
+        _binding_repository(ctx, admin)
+        if override is not None
+        else ctx.port(ApiPortName.binding_store, admin=admin)
     )
     return _Stores(
-        policies=CosmosPolicyDefinitionStore.from_client(client, database=database),
-        violations=CosmosViolationStore.from_client(client, database=database),
-        exceptions=CosmosExceptionStore.from_client(client, database=database),
+        policies=ctx.port(ApiPortName.policy_definition_store),
+        violations=ctx.port(ApiPortName.violation_store),
+        exceptions=ctx.port(ApiPortName.exception_store),
         bindings=bindings,
-        statuses=CosmosEvaluationStatusStore.from_client(client, database=database),
+        statuses=ctx.port(ApiPortName.evaluation_status_store),
         cosmos_client=client,
     )
 

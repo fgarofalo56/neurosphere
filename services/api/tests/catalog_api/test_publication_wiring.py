@@ -142,6 +142,24 @@ class FakeContext:
     def cosmos_client(self) -> FakeCosmos:
         return self.cosmos
 
+    def port(self, name: Any, **options: Any) -> Any:
+        """The Azure provider's own factory for ``name`` over this fake client (as ``ctx.port``)."""
+        from neurosphere_api.runtime.backends.azure import AZURE_API_FACTORIES
+        from neurosphere_core.platform.azure import AzureBackendContext
+        from neurosphere_core.platform.azure.stores import AZURE_FACTORIES
+
+        factories: Mapping[Any, Any] = {**AZURE_FACTORIES, **AZURE_API_FACTORIES}
+        return factories[name](
+            AzureBackendContext(
+                settings=self.settings,
+                platform_profile=self.settings.platform_profile,
+                environ=self.environ,
+                options=options,
+                cosmos_client=self.cosmos_client,
+                database_name=lambda: DATABASE,
+            )
+        )
+
     def store_settings(self) -> Any:
         return SimpleNamespace(database=DATABASE)
 

@@ -25,10 +25,10 @@ from neurosphere_core.admin import (
     ADMIN_CONFIG_CONTAINER,
     MAX_LIST_LIMIT,
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.admin.producers import PRODUCER_KIND, ProducerAdmin
+from neurosphere_core.platform.registry import PortName
 
 from neurosphere_api.admin.sources.producers import ProducerAdminPlane, configure_producer_admin
 from neurosphere_api.ingest.producer_store import (
@@ -58,17 +58,12 @@ def _repository(ctx: BuildContext) -> AdminConfigRepository:
             raise ComponentUnavailableError("admin_config_override_invalid")
         return override
     try:
-        client = ctx.cosmos_client()
-    except ComponentUnavailableError:
-        if ctx.settings.env != "local":
+        return ctx.port(PortName.admin_config_store, container=ADMIN_CONFIG_CONTAINER, cloud=cloud)
+    except ComponentUnavailableError as exc:
+        # Local without a store client falls back to memory; a platform with no backend does not.
+        if ctx.settings.env != "local" or exc.reason == "platform_backend_missing":
             raise
         return InMemoryAdminConfigRepository(cloud=cloud)  # type: ignore[arg-type]
-    return CosmosAdminConfigRepository.from_client(
-        client,
-        database=ctx.store_settings().database,
-        container=ADMIN_CONFIG_CONTAINER,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
 
 
 def _build_producers(ctx: BuildContext, store: StoreProducerRegistry) -> None:

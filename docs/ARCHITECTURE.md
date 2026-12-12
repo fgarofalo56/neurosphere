@@ -3,12 +3,12 @@
 Azure Commercial/Government are deployment boundaries; third-party providers are approved connector targets. Start modular API plus ingestion/action/evaluation workers. API and domain contracts are independent of analytics vendor or optional managed agent orchestration.
 | Layer | Baseline | Retained alternative / gate |
 |---|---|---|
-| Catalog/relationships | Cosmos DB NoSQL versioned documents and adjacency, bounded query service | Neo4j for justified deep graph workloads; residency/license/operations benchmark required. Gremlin considered but not baseline due traversal/partition limits. No unverified Cosmos PostgreSQL/Apache AGE dependency. |
+| Catalog/relationships | Cosmos DB NoSQL versioned documents and adjacency, bounded query service | Non-Azure targets (ADR-0010): PostgreSQL via DocBackend. Neo4j for justified deep graph workloads; residency/license/operations benchmark required. Gremlin considered but not baseline due traversal/partition limits. No unverified Cosmos PostgreSQL/Apache AGE dependency. |
 | Analytics | Deployment-selected Fabric, Synapse or Azure Databricks | Capability manifests and equivalent query results; availability/security approval per cloud/region/feature. ClickHouse is historical, not a default. |
-| Events | Azure Event Hubs plus durable quarantine and redacted archive | Local fixture transport; standalone Kafka/PubSub/Kinesis are historical comparisons, not supported hosting promises. |
-| Search | Azure AI Search with server-side scope filters | Offline fixture index; Pinecone/Qdrant are historical options, not required deployment dependencies. |
+| Events | Azure Event Hubs plus durable quarantine and redacted archive | Local fixture transport. Non-Azure targets (ADR-0010): Kafka API. Pub/Sub and Kinesis are historical comparisons, not supported hosting promises. |
+| Search | Azure AI Search with server-side scope filters | Non-Azure targets (ADR-0010): PostgreSQL full-text. Offline fixture index; Pinecone/Qdrant are historical options, not required deployment dependencies. |
 | Copilot | Application-owned authorized query/action tools; approved model endpoint | Foundry Agent Service adapter only for validated features/regions; same action contract on fallback. |
-| Compute | AKS enterprise, App Service smaller supported profile | No assumption App Service runs Helm; same container/domain code, different IaC modules. |
+| Compute | AKS enterprise, App Service smaller supported profile | Non-Azure targets (ADR-0010): any conformant Kubernetes via the Helm chart (EKS, GKE, on-prem). No assumption App Service runs Helm; same container/domain code, different IaC modules. |
 Operational graph stores entities/edge evidence references and rollups; raw events/traces/cost ledger live outside it. Indexes and projections are rebuildable. Domain/shard partitioning, precomputed cross-domain summaries and bounded fan-out avoid whole-enterprise traversal on each request.
 ## 1. Component and trust-boundary flow
 ```mermaid

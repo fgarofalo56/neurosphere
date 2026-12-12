@@ -39,9 +39,16 @@ Build context
 * ``ctx.auth_settings()`` / ``ctx.store_settings()``: the ``NS_AUTH_`` / ``NS_STORE_`` settings,
   read once; invalid -> ``ComponentUnavailableError`` with reason ``auth_settings_invalid`` or
   ``store_settings_invalid``.
+* ``ctx.backends`` / ``ctx.port(name, **options)`` (PRP-87): the ``Backends`` of the active
+  ``NS_PLATFORM`` and the one way a builder obtains a store, client or credential. ``name`` is a
+  core ``PortName`` or an API-local ``ApiPortName``; ``options`` are the constructor arguments the
+  builder passes today. An unavailable port raises ``ComponentUnavailableError`` carrying the
+  port's reason code (``platform_backend_missing`` when no backend serves it on this platform).
 * ``ctx.cosmos_client()``: the ONE shared aio Cosmos client (``overrides.cosmos_client_factory``
-  or ``neurosphere_core.clients.create_cosmos_client``; owned by the composition lifetime and
-  closed at shutdown). Not configured -> ``ComponentUnavailableError("cosmos_unconfigured")``.
+  or ``neurosphere_core.clients.create_cosmos_client``; owned by the Azure provider and the
+  composition lifetime, closed at shutdown). Not configured ->
+  ``ComponentUnavailableError("cosmos_unconfigured")``; off Azure ->
+  ``ComponentUnavailableError("platform_backend_missing")`` without building anything.
   ``ctx.cosmos_database()`` is the ``NS_STORE_DATABASE`` database proxy. Container names and keys
   come from ``neurosphere_core.stores`` (the registry); builders never create containers (the
   composition does that once, only when ``NS_ENV=local``).
@@ -93,11 +100,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final, TypeVar, cast
 
 from fastapi import FastAPI
 from neurosphere_core.cloud import Settings
-from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.platform.errors import PortUnavailableError
+from neurosphere_core.platform.registry import BackendContext
 from pydantic import ValidationError
 from pydantic_settings import BaseSettings
 
@@ -127,6 +136,7 @@ if TYPE_CHECKING:
 
     from neurosphere_api.audit.search_store import AuditSearchStore
     from neurosphere_api.authz import ScopeSource, TokenAuthenticator
+    from neurosphere_api.runtime.backends import AnyPort, ApiBackends
 
 #: Module-level type variable: CodeQL reads a PEP 695 ``[T]`` used inside ``cast(T, ...)`` as
 #: an uninitialized local (py/uninitialized-local-variable, which fails the PR).
@@ -229,9 +239,9 @@ class CompositionState:
     owners: dict[str, str] = field(default_factory=dict)
     startup: list[tuple[str, StartupHook]] = field(default_factory=list)
     shutdown: list[StartupHook] = field(default_factory=list)
-    cosmos: Any | None = None
-    cosmos_error: str | None = None
-    cosmos_overridden: bool = False
+    #: The active platform's backends; ``compose_app`` selects them, a hand-made state gets them
+    #: on first use. Held here, never on ``app.state``.
+    backends: ApiBackends | None = None
     _auth: AuthSettings | None = None
     _store: StoreSettings | None = None
     _settings_errors: set[str] = field(default_factory=set)
@@ -255,27 +265,49 @@ class CompositionState:
             self._settings_errors.add(reason)
             raise ComponentUnavailableError(reason) from None
 
+    def get_backends(self) -> ApiBackends:
+        if self.backends is None:
+            # Local import: ``runtime.backends`` imports this module (import cycle).
+            from neurosphere_api.runtime.backends import select_backends
+
+            self.backends = select_backends(self.settings, self.overrides)
+        return self.backends
+
     def cosmos_client(self) -> Any:
-        """The shared client, built once; the failure reason is cached too."""
-        if self.cosmos is not None:
-            return self.cosmos
-        if self.cosmos_error is not None:
-            raise ComponentUnavailableError(self.cosmos_error)
-        try:
-            if self.overrides.cosmos_client_factory is not None:
-                self.cosmos_overridden = True
-                self.cosmos = self.overrides.cosmos_client_factory()
-            elif self.cosmos_factory is not None:
-                self.cosmos = self.cosmos_factory()
-            else:
-                raise ComponentUnavailableError("cosmos_unconfigured")
-        except ComponentUnavailableError as exc:
-            self.cosmos_error = exc.reason
-            raise
-        except InvalidSchemaError:
-            self.cosmos_error = "cosmos_unconfigured"
-            raise ComponentUnavailableError("cosmos_unconfigured") from None
-        return self.cosmos
+        """The Azure provider's shared client; off Azure, ``platform_backend_missing``."""
+        azure = self.get_backends().azure
+        if azure is None:
+            raise ComponentUnavailableError("platform_backend_missing")
+        return azure.cosmos_client(self.cosmos_factory)
+
+    def backend_context(self, options: Mapping[str, Any]) -> BackendContext:
+        """The context one ``ctx.port`` call hands its factory."""
+        # Local imports: ``runtime.backends`` imports this module (import cycle).
+        from neurosphere_core.platform.azure import AzureBackendContext
+
+        from neurosphere_api.runtime.backends import ApiBackendContext
+
+        frozen = MappingProxyType(dict(options))
+        if self.get_backends().azure is None:
+            return ApiBackendContext(
+                settings=self.settings,
+                platform_profile=self.settings.platform_profile,
+                environ=self.environ,
+                lifetime=self.lifetime,
+                options=frozen,
+            )
+        return AzureBackendContext(
+            settings=self.settings,
+            platform_profile=self.settings.platform_profile,
+            environ=self.environ,
+            lifetime=self.lifetime,
+            options=frozen,
+            cosmos_client=self.cosmos_client,
+            database_name=self._database_name,
+        )
+
+    def _database_name(self) -> str:
+        return self.store_settings().database
 
 
 class BuildContext:
@@ -316,6 +348,24 @@ class BuildContext:
 
     def store_settings(self) -> StoreSettings:
         return self._state.store_settings()
+
+    @property
+    def backends(self) -> ApiBackends:
+        """The ``Backends`` of the active ``NS_PLATFORM`` (PRP-87)."""
+        return self._state.get_backends()
+
+    def port(self, name: AnyPort, **options: Any) -> Any:
+        """Build the port ``name`` (a core ``PortName`` or an ``ApiPortName``) with ``options``.
+
+        ``ComponentUnavailableError`` carries the port's reason code: ``platform_backend_missing``
+        when no backend serves it on this platform, or the provider's own (for example
+        ``cosmos_unconfigured``).
+        """
+        state = self._state
+        try:
+            return state.get_backends().create(name, state.backend_context(options))
+        except PortUnavailableError as exc:
+            raise ComponentUnavailableError(exc.reason or "platform_backend_missing") from None
 
     def cosmos_client(self) -> Any:
         """The shared aio Cosmos client; ``ComponentUnavailableError("cosmos_unconfigured")``."""

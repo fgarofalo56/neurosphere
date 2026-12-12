@@ -74,6 +74,10 @@ def _deprecate(client: seed.Client, report: seed.Report, item: str, entity_id: s
     if found.status == 404:
         report.add(item, "absent")
         return
+    if found.status == 403:
+        # Catalog entity reads answer 403, never 404, for a missing id (no existence oracle).
+        report.add(item, "absent", "lookup answered 403: missing, or not visible to this caller")
+        return
     if found.status != 200:
         report.add(item, "failed", f"lookup answered {found.status}")
         return

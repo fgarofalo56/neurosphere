@@ -11,6 +11,11 @@ dependencies = [
   "neurosphere-connector-foundry-actions",
   "neurosphere-connector-foundry",
   "neurosphere-connector-azure-billing",
+  "neurosphere-adapters-postgres",
+  "neurosphere-adapters-kafka",
+  "neurosphere-adapters-objectstore",
+  "neurosphere-adapters-cloudauth",
+  "neurosphere-adapters-models",
   "pydantic>=2.14,<3",
   "aiohttp>=3.9,<4",
   "httpx>=0.28,<0.30",
@@ -24,6 +29,11 @@ neurosphere-connector-apim-gateway = { workspace = true }
 neurosphere-connector-foundry-actions = { workspace = true }
 neurosphere-connector-foundry = { workspace = true }
 neurosphere-connector-azure-billing = { workspace = true }
+neurosphere-adapters-postgres = { workspace = true }
+neurosphere-adapters-kafka = { workspace = true }
+neurosphere-adapters-objectstore = { workspace = true }
+neurosphere-adapters-cloudauth = { workspace = true }
+neurosphere-adapters-models = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
