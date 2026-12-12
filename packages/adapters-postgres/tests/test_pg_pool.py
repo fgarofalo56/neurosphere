@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -159,6 +160,25 @@ async def test_close_before_first_use(opened: list[FakePool]) -> None:
     with pytest.raises(DependencyTransientError):
         await db._open()
     assert opened == []
+
+
+async def test_missing_ca_file_is_a_configuration_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``verify-full`` without a CA file fails before any network use; retrying cannot help."""
+    monkeypatch.delenv("PGSSLROOTCERT", raising=False)
+    # A developer machine may have a CA file in the default place.
+    monkeypatch.setattr(
+        "asyncpg.connect_utils._dot_postgresql_path",
+        lambda name: tmp_path / "ns-marker-home" / name,
+    )
+    db = PgDatabase(_local_settings().model_copy(update={"sslmode": "verify-full"}))
+    with pytest.raises(PortUnavailableError) as caught:
+        async with db.connection():
+            pytest.fail("connected without a CA file")
+    await db.close()
+    assert caught.value.reason == "postgres_config"
+    assert "ns-marker-home" not in f"{caught.value} {caught.value!r}"
 
 
 async def test_unreachable_server_is_transient_and_names_nothing() -> None:

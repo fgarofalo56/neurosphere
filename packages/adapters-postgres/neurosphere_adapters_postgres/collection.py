@@ -338,14 +338,18 @@ class StatementBuilder:
     def delete(
         self, partition: Partition, document_id: str, *, if_match: str | None = None
     ) -> Statement:
-        """One row: ``found`` and ``etag`` of the deleted document (NULL when stale)."""
+        """One row: ``found`` and ``etag`` of the deleted document (NULL when stale).
+
+        Never join on ``locked."etag"``: after a lock wait ``locked`` holds the new etag while
+        ``t`` is still scanned from the older snapshot, so an unconditional delete matched nothing.
+        """
         args = _Args()
         where = self._where_key(args, partition, document_id)
         match = "" if if_match is None else f' AND t."etag" = {args.add(_etag(if_match))}'
         sql = (
             f"{self._locked(where)}, changed AS ("  # noqa: S608
             f"DELETE FROM {self._from} USING locked"
-            f' WHERE {where} AND t."etag" = locked."etag"{match} RETURNING t."etag")'
+            f' WHERE {where}{match} RETURNING t."etag")'
             ' SELECT s."found", changed."etag"'
             ' FROM (SELECT count(*) > 0 AS "found" FROM locked) AS s LEFT JOIN changed ON true'
         )

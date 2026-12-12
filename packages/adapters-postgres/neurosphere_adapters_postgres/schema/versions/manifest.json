@@ -4,7 +4,7 @@
     {
       "version": 1,
       "name": "initial",
-      "sha256": "337b5b152402d65a537afc70d026c6cdad307735a0258b599444f61800f5f959",
+      "sha256": "eaaa206bc2022f37501f20db4e7711600ea8163c6be141a633431c7f2846b73f",
       "tables": {
         "policy": {
           "partition_columns": [

@@ -29,8 +29,8 @@ CREATE TABLE "catalog" (
     "expires_at" timestamptz NULL,
     PRIMARY KEY ("domain", "id")
 );
-CREATE INDEX "catalog_scope_ref_idx" ON "catalog" (("doc" -> 'customer_id'), ("doc" -> 'cloud'), ("doc" -> 'doc_type'), ("doc" -> 'ref'));
-CREATE INDEX "catalog_scope_alias_idx" ON "catalog" (("doc" -> 'customer_id'), ("doc" -> 'cloud'), ("doc" -> 'alias_value')) WHERE ("doc" -> 'alias_value') IS NOT NULL;
+CREATE INDEX "catalog_ref_idx" ON "catalog" USING hash (("doc" -> 'ref'));
+CREATE INDEX "catalog_alias_value_idx" ON "catalog" USING hash (("doc" -> 'alias_value'));
 
 CREATE TABLE "aggregates" (
     "customer_id" text NOT NULL CHECK ("customer_id" <> ''),

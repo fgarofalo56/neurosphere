@@ -13,7 +13,13 @@ from typing import TYPE_CHECKING, Any, Final
 
 from neurosphere_adapters_postgres.errors import SchemaDriftError
 from neurosphere_adapters_postgres.schema.migrations import Migration, load_migrations
-from neurosphere_adapters_postgres.schema.tables import AUDIT_TRIGGERS, PgTable, declared_tables
+from neurosphere_adapters_postgres.schema.tables import (
+    APPEND_ONLY_BODY,
+    AUDIT_TRIGGERS,
+    PgTable,
+    append_only_function,
+    declared_tables,
+)
 
 if TYPE_CHECKING:
     from neurosphere_adapters_postgres.pool import PgConnection, PgDatabase
@@ -62,12 +68,18 @@ JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
 WHERE n.nspname = $1 AND i.indisunique AND i.indisvalid AND i.indpred IS NULL
 GROUP BY c.relname, i.indexrelid, i.indisprimary
 """
+#: Enabled ALWAYS, unconditional (no WHEN, no UPDATE OF column list), and calling a plpgsql
+#: function of the same schema.
 _ALWAYS_TRIGGERS: Final = """
-SELECT c.relname::text AS "table", t.tgname::text AS "trigger"
+SELECT c.relname::text AS "table", t.tgname::text AS "trigger",
+       t.tgtype::int AS "type", p.proname::text AS "function", p.prosrc AS "body"
 FROM pg_trigger t
 JOIN pg_class c ON c.oid = t.tgrelid
 JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_proc p ON p.oid = t.tgfoid AND p.pronamespace = n.oid
+JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
 WHERE n.nspname = $1 AND NOT t.tgisinternal AND t.tgenabled = 'A'
+  AND t.tgqual IS NULL AND cardinality(t.tgattr::int2[]) = 0
 """
 
 
@@ -139,6 +151,14 @@ def _expected_columns(table: PgTable) -> dict[str, tuple[str, bool]]:
     return columns
 
 
+def _expected_triggers(table: PgTable) -> set[tuple[str, str, int, str, str]]:
+    function = append_only_function(table)
+    return {
+        (table.name, name, kind, function, APPEND_ONLY_BODY)
+        for name, (_, kind) in AUDIT_TRIGGERS.items()
+    }
+
+
 async def _check_structure(
     connection: PgConnection, schema: str, tables: Iterable[PgTable]
 ) -> None:
@@ -154,7 +174,8 @@ async def _check_structure(
         if row["primary"]:
             primary[row["table"]] = key
     triggers = {
-        (row["table"], row["trigger"]) for row in await connection.fetch(_ALWAYS_TRIGGERS, schema)
+        (row["table"], row["trigger"], row["type"], row["function"], row["body"])
+        for row in await connection.fetch(_ALWAYS_TRIGGERS, schema)
     }
     for table in tables:
         if columns.get(table.name) != _expected_columns(table):
@@ -163,7 +184,7 @@ async def _check_structure(
             raise SchemaDriftError(f"table {table.name} has another primary key")
         if table.append_only and (
             (table.name, (*table.partition_columns, "sequence")) not in unique
-            or any((table.name, name) not in triggers for name in AUDIT_TRIGGERS)
+            or not _expected_triggers(table) <= triggers
         ):
             raise SchemaDriftError(f"table {table.name} lost an append-only guard")
 

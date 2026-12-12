@@ -8,6 +8,7 @@ import traceback
 
 import asyncpg
 import pytest
+from asyncpg.exceptions import ClientConfigurationError
 from neurosphere_adapters_postgres.errors import (
     SchemaDriftError,
     translate_pg_error,
@@ -38,6 +39,7 @@ CASES: list[tuple[BaseException, type[NeuroSphereError], str | None]] = [
     (asyncpg.LockNotAvailableError(LEAK), *TRANSIENT),
     (asyncpg.ReadOnlySQLTransactionError(LEAK), *TRANSIENT),
     (asyncpg.InterfaceError(LEAK), *TRANSIENT),
+    (ClientConfigurationError(LEAK), PortUnavailableError, "postgres_config"),
     (asyncpg.InternalClientError(LEAK), *TRANSIENT),
     (ConnectionRefusedError(LEAK), *TRANSIENT),
     (OSError(LEAK), *TRANSIENT),

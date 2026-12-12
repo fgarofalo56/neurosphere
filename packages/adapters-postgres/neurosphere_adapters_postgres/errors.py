@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from typing import Final
 
 import asyncpg
+from asyncpg.exceptions import ClientConfigurationError
 from neurosphere_core.errors import (
     DependencyTransientError,
     ForbiddenError,
@@ -27,6 +28,7 @@ from neurosphere_core.platform.errors import AlreadyExistsError, PortUnavailable
 
 __all__ = [
     "REASON_AUTH_MISSING",
+    "REASON_CONFIG",
     "REASON_SCHEMA_DRIFT",
     "REASON_UNAVAILABLE",
     "SchemaDriftError",
@@ -37,6 +39,8 @@ __all__ = [
 REASON_UNAVAILABLE: Final = "postgres_unavailable"
 REASON_SCHEMA_DRIFT: Final = "postgres_schema_drift"
 REASON_AUTH_MISSING: Final = "postgres_auth_missing"
+#: Permanent: the client settings are unusable. ``load_postgres_settings`` uses the same reason.
+REASON_CONFIG: Final = "postgres_config"
 
 #: connection, read-only server (failover), rollback (deadlock, serialization), resources,
 #: lock not available, operator intervention (shutdown, cancelled), system error, no such database
@@ -78,6 +82,10 @@ def translate_pg_error(exc: BaseException) -> NeuroSphereError | None:
         return exc
     if isinstance(exc, asyncpg.PostgresError):
         return _from_sqlstate(str(getattr(exc, "sqlstate", None) or "XX000"))
+    if isinstance(exc, ClientConfigurationError):  # an InterfaceError, but retrying cannot help
+        return PortUnavailableError(
+            REASON_CONFIG, "the database connection settings cannot be used (check the CA file)"
+        )
     if isinstance(exc, asyncpg.DataError):
         return InvalidSchemaError("the database cannot store or compare this value")
     if isinstance(

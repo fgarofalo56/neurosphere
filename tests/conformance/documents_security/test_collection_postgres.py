@@ -251,8 +251,8 @@ async def test_cross_partition_query_stays_in_one_customer_and_cloud(
 @pytest.mark.parametrize(
     ("eq", "index"),
     [
-        ((("doc_type", "alias"), ("ref", "x")), "catalog_scope_ref_idx"),
-        ((("alias_value", "x"),), "catalog_scope_alias_idx"),
+        ((("doc_type", "alias"), ("ref", "x")), "catalog_ref_idx"),
+        ((("alias_value", "x"),), "catalog_alias_value_idx"),
     ],
 )
 async def test_cross_partition_query_can_use_its_index(
@@ -266,6 +266,25 @@ async def test_cross_partition_query_can_use_its_index(
         await connection.execute("SET LOCAL enable_seqscan = off")
         plan = await connection.fetch(f"EXPLAIN {statement.sql}", *statement.args)
     assert index in "".join(row[0] for row in plan)
+
+
+async def test_long_refs_and_aliases_are_stored_and_found(pg_database: PgDatabase) -> None:
+    """A btree index on these fields would refuse the write (about 2,700 bytes)."""
+    catalog = PgCollection(
+        pg_database, "catalog", fields=("ref", "alias_value"), allow_cross_partition=True
+    )
+    customer_id, partition = _unique("cust"), {"domain": _unique("domain")}
+    # Not repetitive: PostgreSQL would compress a repeated character below the limit.
+    ref, alias = ("".join(uuid.uuid4().hex for _ in range(313))[:10_000] for _ in range(2))
+    scope = {"cloud": "commercial", "customer_id": customer_id}
+    stored = await catalog.insert(
+        partition, {"id": "a", **partition, **scope, "ref": ref, "alias_value": alias}
+    )
+    for field, value in (("ref", ref), ("alias_value", alias)):
+        query = PgQuery(limit=2, eq=((field, value),))
+        assert await catalog.query_across_partitions(**scope, query=query) == [stored]
+        other = PgQuery(limit=2, eq=((field, value[:-1]),))
+        assert await catalog.query_across_partitions(**scope, query=other) == []
 
 
 # --------------------------------------------------------------------------- queries
@@ -446,6 +465,41 @@ async def test_replace_waiting_on_a_delete_reports_missing(
         assert not waiting.done()
     with pytest.raises(NotFoundError):
         await waiting
+
+
+async def _wait_until_blocked_by(db: PgDatabase, pid: int) -> None:
+    """Return once another session waits for a lock that backend ``pid`` holds."""
+    async with db.connection() as connection:
+        for _ in range(500):
+            if await connection.fetchval(
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity a"
+                " WHERE $1 = ANY(pg_blocking_pids(a.pid)))",
+                pid,
+            ):
+                return
+            await asyncio.sleep(0.01)
+    pytest.fail("no session waits for the row lock")
+
+
+@pytest.mark.parametrize("conditional", [False, True])
+async def test_delete_waiting_on_an_update(
+    pg_database: PgDatabase, policy: PgCollection, customer: dict[str, str], conditional: bool
+) -> None:
+    """Without ``if_match`` the updated row is deleted; with the old etag the delete is stale."""
+    row = await policy.insert(customer, {"id": "a", **customer, "v": 1})
+    if_match = row["_etag"] if conditional else None
+    async with policy.transaction(customer) as tx:
+        updated = await tx.upsert({"id": "a", **customer, "v": 2})
+        waiting = asyncio.create_task(policy.delete(customer, "a", if_match=if_match))
+        await _wait_until_blocked_by(pg_database, tx._connection.get_server_pid())
+        assert not waiting.done()
+    if conditional:
+        with pytest.raises(StaleVersionError):
+            await waiting
+        assert await policy.get(customer, "a") == updated
+    else:
+        await waiting
+        assert await policy.get(customer, "a") is None
 
 
 # --------------------------------------------------------------------------- transactions
@@ -664,12 +718,34 @@ async def test_a_failing_migration_leaves_nothing_behind(pg_scratch_database: Pg
     assert exists is False
 
 
+#: Replaces a guard with one of the same name that is enabled the same way.
+_NO_CHANGE = (
+    "DROP TRIGGER ns_audit_no_change ON audit;"
+    " CREATE TRIGGER ns_audit_no_change {when} ON audit FOR EACH STATEMENT {condition}"
+    " EXECUTE FUNCTION ns_audit_refuse_change();"
+    " ALTER TABLE audit ENABLE ALWAYS TRIGGER ns_audit_no_change;"
+)
+_REFUSE = (
+    "CREATE OR REPLACE FUNCTION {name}() RETURNS trigger LANGUAGE plpgsql"
+    " AS $$ BEGIN RETURN NULL; END $$;"
+)
+
+
 @pytest.mark.parametrize(
     "change",
     [
         "ALTER TABLE audit DISABLE TRIGGER ns_audit_no_change",
         "ALTER TABLE audit ENABLE TRIGGER ns_audit_no_truncate",
         "DROP TRIGGER ns_audit_no_change ON audit",
+        _NO_CHANGE.format(when="BEFORE DELETE", condition=""),
+        _NO_CHANGE.format(when="AFTER UPDATE OR DELETE", condition=""),
+        _NO_CHANGE.format(when="BEFORE UPDATE OF etag OR DELETE", condition=""),
+        _NO_CHANGE.format(when="BEFORE UPDATE OR DELETE", condition="WHEN (false)"),
+        _REFUSE.format(name="ns_audit_refuse_change"),
+        _REFUSE.format(name="other")
+        + _NO_CHANGE.format(when="BEFORE UPDATE OR DELETE", condition="").replace(
+            "ns_audit_refuse_change", "other"
+        ),
         "ALTER TABLE audit DROP CONSTRAINT audit_chain_id_sequence_key",
         "ALTER TABLE policy DROP CONSTRAINT policy_pkey",
         "ALTER TABLE policy DROP CONSTRAINT policy_doc_check, ALTER COLUMN doc TYPE json",
@@ -684,6 +760,14 @@ async def test_hand_made_changes_are_drift(pg_scratch_database: PgDatabase, chan
     with pytest.raises(SchemaDriftError) as caught:
         await verify_schema(pg_scratch_database)
     assert caught.value.reason == "postgres_schema_drift"
+
+
+async def test_a_recreated_guard_is_not_drift(pg_scratch_database: PgDatabase) -> None:
+    """The control of the cases above: the same statement with the migrated definition."""
+    await apply_migrations(pg_scratch_database)
+    async with pg_scratch_database.connection() as connection:
+        await connection.execute(_NO_CHANGE.format(when="BEFORE UPDATE OR DELETE", condition=""))
+    await verify_schema(pg_scratch_database)
 
 
 async def test_missing_tables_have_the_drift_reason(pg_scratch_database: PgDatabase) -> None:

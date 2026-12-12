@@ -71,7 +71,7 @@ def _credential_source(
             raise
         except Exception:
             raise DependencyTransientError(
-                "the database token provider failed", reason=REASON_UNAVAILABLE
+                "the database sign-in provider failed", reason=REASON_UNAVAILABLE
             ) from None
         return access.token.get_secret_value()
 

@@ -20,12 +20,14 @@ from typing import Any, Final
 from neurosphere_core.stores.containers import CONTAINERS, ContainerSpec
 
 __all__ = [
+    "APPEND_ONLY_BODY",
     "APPEND_ONLY_CONTAINERS",
     "AUDIT_TRIGGERS",
     "DOCUMENT_LEDGER",
     "IDENTIFIER",
     "INTERNAL_PREFIX",
     "PgTable",
+    "append_only_function",
     "create_table_sql",
     "declared_tables",
     "table_for",
@@ -36,7 +38,18 @@ IDENTIFIER: Final = re.compile(r"[a-z][a-z0-9_]{0,62}")
 #: Tables this package owns; no container may use the prefix.
 INTERNAL_PREFIX: Final = "ns_"
 APPEND_ONLY_CONTAINERS: Final = frozenset({"audit"})
-AUDIT_TRIGGERS: Final = ("ns_audit_no_change", "ns_audit_no_truncate")
+#: Trigger -> the events it fires on and the same thing as ``pg_trigger.tgtype``:
+#: 2 BEFORE, 8 DELETE, 16 UPDATE, 32 TRUNCATE; without 1 (ROW) it is statement-level.
+AUDIT_TRIGGERS: Final[dict[str, tuple[str, int]]] = {
+    "ns_audit_no_change": ("UPDATE OR DELETE", 2 | 8 | 16),
+    "ns_audit_no_truncate": ("TRUNCATE", 2 | 32),
+}
+#: The body of the trigger function, exactly as ``pg_proc.prosrc`` stores it.
+APPEND_ONLY_BODY: Final = """
+BEGIN
+    RAISE EXCEPTION 'this table is append-only' USING ERRCODE = 'insufficient_privilege';
+END
+"""
 _RESERVED_COLUMNS: Final = frozenset({"doc", "etag", "expires_at", "sequence"})
 
 #: Ledger of the document-migration runner. Cosmos has no declared container for it either, so it
@@ -45,15 +58,11 @@ DOCUMENT_LEDGER: Final = ContainerSpec(
     "ns_document_migrations", ("/id",), "neurosphere_adapters_postgres.schema.documents"
 )
 
-#: Expression indexes: container -> (suffix, fields, field that must be present). The catalog
-#: engine looks up refs and aliases across the domains of one customer
-#: (``ScopeFilter.domains=None``), which no primary key prefix serves.
-_SCOPE_INDEXES: Final[dict[str, tuple[tuple[str, tuple[str, ...], str | None], ...]]] = {
-    "catalog": (
-        ("scope_ref", ("customer_id", "cloud", "doc_type", "ref"), None),
-        ("scope_alias", ("customer_id", "cloud", "alias_value"), "alias_value"),
-    )
-}
+#: Document fields with an equality index. The catalog engine looks up refs and aliases across
+#: the domains of one customer (``ScopeFilter.domains=None``), which no primary key prefix
+#: serves. Hash indexes, because they store a hash code: a btree entry is limited to about
+#: 2,700 bytes, so a long value would make the write fail.
+_LOOKUP_FIELDS: Final[dict[str, tuple[str, ...]]] = {"catalog": ("ref", "alias_value")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,31 +148,36 @@ def create_table_sql(table: PgTable) -> str:
             f'CREATE INDEX "{table.name}_expiry_idx" ON "{table.name}" ("expires_at")'
             ' WHERE "expires_at" IS NOT NULL;'
         )
-    for suffix, fields, present in _SCOPE_INDEXES.get(table.container, ()):
-        expressions = ", ".join(f"(\"doc\" -> '{f}')" for f in fields)
-        where = f" WHERE (\"doc\" -> '{present}') IS NOT NULL" if present else ""
+    for field in _LOOKUP_FIELDS.get(table.container, ()):
         statements.append(
-            f'CREATE INDEX "{table.name}_{suffix}_idx" ON "{table.name}" ({expressions}){where};'
+            f'CREATE INDEX "{table.name}_{field}_idx" ON "{table.name}"'
+            f" USING hash ((\"doc\" -> '{field}'));"
         )
     if table.append_only:
         statements.append(_append_only_triggers(table))
     return "\n".join(statements) + "\n"
 
 
+def append_only_function(table: PgTable) -> str:
+    """The name of the trigger function that guards ``table``."""
+    return f"ns_{table.name}_refuse_change"
+
+
 def _append_only_triggers(table: PgTable) -> str:
     """Statement-level triggers: they fire even when no row matches. ``ENABLE ALWAYS`` keeps them
     on in sessions that set ``session_replication_role`` to ``replica``.
     """
-    function = f"ns_{table.name}_refuse_change"
-    change, truncate = AUDIT_TRIGGERS
-    return f"""CREATE FUNCTION "{function}"() RETURNS trigger LANGUAGE plpgsql AS $body$
-BEGIN
-    RAISE EXCEPTION 'this table is append-only' USING ERRCODE = 'insufficient_privilege';
-END
-$body$;
-CREATE TRIGGER "{change}" BEFORE UPDATE OR DELETE ON "{table.name}"
-    FOR EACH STATEMENT EXECUTE FUNCTION "{function}"();
-CREATE TRIGGER "{truncate}" BEFORE TRUNCATE ON "{table.name}"
-    FOR EACH STATEMENT EXECUTE FUNCTION "{function}"();
-ALTER TABLE "{table.name}" ENABLE ALWAYS TRIGGER "{change}";
-ALTER TABLE "{table.name}" ENABLE ALWAYS TRIGGER "{truncate}";"""
+    function = append_only_function(table)
+    statements = [
+        f'CREATE FUNCTION "{function}"() RETURNS trigger LANGUAGE plpgsql'
+        f" AS $body${APPEND_ONLY_BODY}$body$;"
+    ]
+    statements += [
+        f'CREATE TRIGGER "{name}" BEFORE {events} ON "{table.name}"\n'
+        f'    FOR EACH STATEMENT EXECUTE FUNCTION "{function}"();'
+        for name, (events, _) in AUDIT_TRIGGERS.items()
+    ]
+    statements += [
+        f'ALTER TABLE "{table.name}" ENABLE ALWAYS TRIGGER "{name}";' for name in AUDIT_TRIGGERS
+    ]
+    return "\n".join(statements)

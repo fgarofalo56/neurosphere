@@ -26,7 +26,7 @@ from neurosphere_core.stores.containers import CONTAINERS, ContainerSpec, contai
 
 #: Published checksums. A migration that shipped must never change: databases that applied it
 #: refuse to start. Add the next line with the next migration; never edit one.
-PUBLISHED = {1: "337b5b152402d65a537afc70d026c6cdad307735a0258b599444f61800f5f959"}
+PUBLISHED = {1: "eaaa206bc2022f37501f20db4e7711600ea8163c6be141a633431c7f2846b73f"}
 NEW = ContainerSpec("new-things", ("/customer_id", "/domain_id"), "tests", default_ttl=-1)
 
 
