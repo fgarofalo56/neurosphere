@@ -240,9 +240,9 @@ async def test_billing_export_runs_from_the_stored_config_with_the_pinned_identi
         def __init__(self, **kwargs: Any) -> None:
             seen["source"] = kwargs
 
-    monkeypatch.setattr(f, "DefaultAzureCredential", fake_credential)
-    monkeypatch.setattr(f, "AzureBlobExportSource", _Source)
-    monkeypatch.setattr(f, "AzureBillingConnector", Capture)
+    monkeypatch.setattr(backends_azure, "DefaultAzureCredential", fake_credential)
+    monkeypatch.setattr(backends_azure, "AzureBlobExportSource", _Source)
+    monkeypatch.setattr(backends_azure, "AzureBillingConnector", Capture)
     monkeypatch.setattr(f, "BillingExportPoller", Capture)
     monkeypatch.setattr(ClientLifetime, "register", lambda self, obj: obj)
     repository = repo()
@@ -278,7 +278,7 @@ async def test_foundry_discovery_runs_from_the_stored_config(
     monkeypatch.setattr(
         f, "_database", lambda *_: SimpleNamespace(get_container_client=lambda name: object())
     )
-    monkeypatch.setattr(f, "CosmosCatalogRepository", lambda *a, **k: object())
+    monkeypatch.setattr(backends_azure, "CosmosCatalogRepository", lambda *a, **k: object())
     monkeypatch.setattr(f, "FoundryDiscoveryPoller", Capture)
     repository = repo()
     await store(repository, foundry(interval_seconds=120))

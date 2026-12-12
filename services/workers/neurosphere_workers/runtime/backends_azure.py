@@ -27,10 +27,13 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.identity import DefaultAzureCredential as SyncDefaultAzureCredential
 from azure.identity.aio import DefaultAzureCredential
 from azure.storage.blob.aio import ContainerClient
+from neurosphere_connector_azure_billing import AzureBillingConnector, AzureBlobExportSource
 from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
 from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
 from neurosphere_core.audit.cosmos_store import CosmosAuditStore
+from neurosphere_core.auth.revocation import CosmosRevocationStore
+from neurosphere_core.auth.scope import CosmosPolicyRepository
 from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
 from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
@@ -67,9 +70,12 @@ from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.pricing.cosmos_store import CosmosPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
 from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
+from neurosphere_core.search.azure import azure_search_capability
+from neurosphere_core.search.azure.client import create_search_client
 from neurosphere_core.stores import DEFAULT_DATABASE, ensure_local_containers
 
 from neurosphere_workers.archive.settings import ArchiveSettings
+from neurosphere_workers.ingestion.azure_monitor_ai import AzureMonitorAiPoller
 from neurosphere_workers.ingestion.cosmos_stores import (
     CosmosAcceptedMarkerStore,
     CosmosWatermarkStore,
@@ -617,6 +623,101 @@ def _platform_control_backends(ctx: BackendContext) -> object:
     )
 
 
+def new_credential(authority: str, **options: Any) -> Any:
+    """One aio ``DefaultAzureCredential`` for ``authority`` (the caller registers it for close).
+
+    The one place the workers build the Azure default credential for the runtime wiring
+    (write targets, Azure search); ``options`` are the credential's own keywords
+    (``managed_identity_client_id``).
+    """
+    return DefaultAzureCredential(authority=authority, **options)
+
+
+def search_capability(cloud: str, region: str) -> Any:
+    """The Azure AI Search capability of ``region`` (the worker's search write-through gate)."""
+    return azure_search_capability(cloud, region)
+
+
+def new_search_client(profile: Any, *, service: str, index_name: str, credential: Any) -> Any:
+    """The Azure AI Search ``SearchClient`` (upload/delete slice); the caller registers it."""
+    return create_search_client(
+        profile, service=service, index_name=index_name, credential=credential
+    )
+
+
+def _policy_stack_stores(ctx: BackendContext) -> object:
+    """``(policy repository, revocation store)`` over the shared Cosmos client."""
+    options = _options(
+        ctx,
+        ("policy_container", "revocation_container", "retention_seconds"),
+        "policy_stack_stores",
+    )
+    azure = _azure(ctx)
+    client, database = azure.cosmos_client(), azure.database_name()
+    policy = CosmosPolicyRepository(
+        client, database=database, container=options["policy_container"]
+    )
+    revocation = CosmosRevocationStore.from_client(
+        client,
+        database=database,
+        container=options["revocation_container"],
+        retention_seconds=options["retention_seconds"],
+    )
+    return policy, revocation
+
+
+def _billing_reader(ctx: BackendContext) -> object:
+    """The Azure billing export reader (credential and blob source registered for close)."""
+    options = _options(ctx, ("export",), "billing_reader")
+    export = options["export"]
+    lifetime = _lifetime(ctx)
+    identity_options: dict[str, Any] = {}
+    client_id = getattr(export, "managed_identity_client_id", None)
+    if client_id is not None:
+        # A stored config may pin a user-assigned identity for the blob read.
+        identity_options["managed_identity_client_id"] = client_id
+    credential = lifetime.register(
+        DefaultAzureCredential(authority=ctx.settings.cloud_profile.login_host, **identity_options)
+    )
+    source = lifetime.register(
+        AzureBlobExportSource(
+            account_url=export.storage_account_url,
+            container=export.container,
+            manifest_blob=export.manifest_blob,
+            credential=credential,
+        )
+    )
+    return AzureBillingConnector(source=source, basis=export.basis, amount_kind="invoiced")
+
+
+def _azure_monitor_poller(ctx: BackendContext) -> object:
+    """The Azure Monitor GenAI poller (Azure by nature: the workspaces are Log Analytics)."""
+    options = _options(
+        ctx,
+        (
+            "ingest",
+            "checkpoints",
+            "poller_settings",
+            "customer_id",
+            "domain_id",
+            "cloud",
+            "connector_factory",
+        ),
+        "azure_monitor_poller",
+    )
+    # ``settings`` is the port's own positional parameter, so the poller's settings travel as
+    # ``poller_settings``.
+    return AzureMonitorAiPoller(
+        ingest=options["ingest"],
+        checkpoints=options["checkpoints"],
+        settings=options["poller_settings"],
+        customer_id=options["customer_id"],
+        domain_id=options["domain_id"],
+        cloud=options["cloud"],
+        connector_factory=options["connector_factory"],
+    )
+
+
 def register(registry: WorkerBackendRegistry) -> None:
     """Register the core Azure ports and the worker ports for ``DeploymentTarget.AZURE``."""
     core_azure.register(registry)
@@ -644,3 +745,6 @@ def register(registry: WorkerBackendRegistry) -> None:
     registry.register(target, WorkerPortName.recommendation_store, _recommendation_store)
     registry.register(target, WorkerPortName.evaluation_store, _evaluation_store)
     registry.register(target, WorkerPortName.admin_config, _admin_config)
+    registry.register(target, WorkerPortName.policy_stack_stores, _policy_stack_stores)
+    registry.register(target, WorkerPortName.billing_reader, _billing_reader)
+    registry.register(target, WorkerPortName.azure_monitor_poller, _azure_monitor_poller)
