@@ -74,6 +74,39 @@ async def test_a_row_that_fails_validation_is_refused(pg_database: PgDatabase, c
         assert "fabrikam" not in str(caught.value)
 
 
+@pytest.mark.parametrize("other_exists", [False, True])
+async def test_a_document_in_the_row_of_another_id_is_refused(
+    pg_database: PgDatabase, other_exists: bool
+) -> None:
+    """The document is valid in itself: only the ``id`` column shows that it was moved."""
+    store, customer = PostgresAdminConfigRepository(pg_database), checks.new_customer()
+    by = checks.actor(customer)
+    body = checks.domain_body(customer)
+    created = await store.create(customer, "domain", "fin", body, updated_by=by)
+    setting = await store.create(
+        customer, "system_setting", "mcp_server", checks.setting_body(), updated_by=by
+    )
+    async with pg_database.connection() as connection:
+        await connection.execute(
+            "UPDATE admin_config SET id = 'domain:moved'"
+            " WHERE customer_id = $1 AND id = 'domain:fin'",
+            customer,
+        )
+    if other_exists:
+        await store.create(customer, "domain", "fin", body, updated_by=by)
+    etag = created.etag.root
+    for call in (
+        store.get(customer, "domain", "moved"),
+        store.list_by_kind(customer, "domain"),
+        store.replace(customer, "domain", "moved", body, if_match=etag, updated_by=by),
+        store.retire(customer, "domain", "moved", if_match=etag, updated_by=by),
+    ):
+        with pytest.raises(DependencyTransientError) as caught:
+            await call
+        assert (caught.value.reason, caught.value.status) == ("admin_config_document_invalid", 502)
+    assert await store.list_by_kind(customer, "system_setting") == [setting]
+
+
 async def test_database_failures_have_the_store_reason(
     pg_settings: PostgresSettings, pg_scratch_database: PgDatabase
 ) -> None:

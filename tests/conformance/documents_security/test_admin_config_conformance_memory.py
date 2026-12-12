@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import uuid
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -15,6 +16,7 @@ from neurosphere_adapters_postgres.foundation import admin_config as postgres_mo
 from neurosphere_contracts.admin.v1.admin_config_document import AdminConfigDocument
 from neurosphere_core.admin import cosmos_store
 from neurosphere_core.admin.store import InMemoryAdminConfigRepository
+from neurosphere_core.errors import StaleVersionError
 
 _CHECKS = Path(__file__).resolve().with_name("admin_config_checks.py")
 
@@ -58,24 +60,53 @@ class IgnoresCustomer(InMemoryAdminConfigRepository):
         return [d for (_, k, _), d in self._docs.items() if k == kind][:limit]
 
 
+class BareEtag(InMemoryAdminConfigRepository):
+    """Broken: the etag has no quotes, so the one the API sends is never the stored one."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(**options, etag_factory=lambda: uuid.uuid4().hex)
+
+
 @pytest.mark.parametrize("name", sorted(checks.CHECKS))
 async def test_admin_config_memory_passes(name: str) -> None:
     await checks.CHECKS[name](InMemoryAdminConfigRepository)
 
 
 @pytest.mark.parametrize(
-    ("broken", "name"),
+    ("broken", "name", "failing"),
     [
-        (IgnoresEtag, "storage_decides_the_etag"),
-        (Overwrites, "create_only"),
-        (Overwrites, "retired_is_final"),
-        (IgnoresCustomer, "customers_and_kinds_are_isolated"),
-        (IgnoresCustomer, "list_order_limit_and_status"),
+        (
+            IgnoresEtag,
+            "storage_decides_the_etag",
+            "with pytest.raises(StaleVersionError) as caught: await store._replace(first,",
+        ),
+        (Overwrites, "create_only", "assert len(etags) == 1"),
+        (
+            Overwrites,
+            "retired_is_final",
+            "with pytest.raises(StaleVersionError) as caught: await store.create(",
+        ),
+        (
+            IgnoresCustomer,
+            "customers_and_kinds_are_isolated",
+            'assert await store.list_by_kind(customer, "domain") == [mine]',
+        ),
+        (
+            IgnoresCustomer,
+            "list_order_limit_and_status",
+            'assert _ids(await store.list_by_kind(customer, "domain")) == active',
+        ),
+        (BareEtag, "etag_survives_the_http_headers", "current = await store.replace("),
     ],
 )
-async def test_broken_admin_config_store_fails(broken: type[Any], name: str) -> None:
-    with pytest.raises((AssertionError, pytest.fail.Exception)):
+async def test_broken_admin_config_store_fails(broken: type[Any], name: str, failing: str) -> None:
+    """The check fails, and at the statement that is there to catch this defect."""
+    expected = (AssertionError, pytest.fail.Exception, StaleVersionError)
+    with pytest.raises(expected) as caught:
         await checks.CHECKS[name](broken)
+    function, code = checks.failing_code(caught)
+    assert function == f"check_{name}"
+    assert code.startswith(failing)
 
 
 async def test_postgres_stores_the_cosmos_row() -> None:

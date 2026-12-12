@@ -8,12 +8,17 @@ check makes read the same storage, except on the in-memory twin: make one store 
 from __future__ import annotations
 
 import asyncio
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import Response
+from neurosphere_api.admin.platform.deps import set_etag as set_platform_etag
+from neurosphere_api.admin.system.deps import set_etag as set_system_etag
 from neurosphere_core.admin.store import AdminConfigRepository, AdminConfigStoreBase
 from neurosphere_core.errors import InvalidSchemaError, NotFoundError, StaleVersionError
 
@@ -30,6 +35,16 @@ class StepClock:
     def __call__(self) -> datetime:
         self.now += timedelta(seconds=1)
         return self.now
+
+
+def failing_code(caught: pytest.ExceptionInfo[BaseException]) -> tuple[str, str]:
+    """Where a check failed: the function, and the failing line of this file with the next one."""
+    frames = [f for f in traceback.extract_tb(caught.tb) if Path(f.filename) == Path(__file__)]
+    assert frames
+    line = frames[-1].lineno
+    assert line is not None
+    source = Path(__file__).read_text(encoding="utf-8").splitlines()
+    return frames[-1].name, " ".join(text.strip() for text in source[line - 1 : line + 1])
 
 
 def new_customer() -> str:
@@ -159,6 +174,27 @@ async def check_stale_etag(make: Make) -> None:
             await store.retire(customer, "domain", "fin", if_match=etag, updated_by=by)
         assert caught.value.reason == "admin_config_modified"
     assert await store.get(customer, "domain", "fin") == second
+
+
+async def check_etag_survives_the_http_headers(make: Make) -> None:
+    """The admin routes send the etag through ``set_etag`` and use ``If-Match`` as it comes."""
+    store, customer = make(cloud="commercial"), new_customer()
+    by, body = actor(customer), domain_body(customer)
+    current = await store.create(customer, "domain", "fin", body, updated_by=by)
+    for set_etag in (set_platform_etag, set_system_etag):
+        response = Response()
+        set_etag(response, current.etag.root)
+        current = await store.replace(
+            customer, "domain", "fin", body, if_match=response.headers["ETag"], updated_by=by
+        )
+    read = await store.get(customer, "domain", "fin")
+    assert read == current
+    response = Response()
+    set_platform_etag(response, current.etag.root)
+    retired = await store.retire(
+        customer, "domain", "fin", if_match=response.headers["ETag"], updated_by=by
+    )
+    assert (retired.version.root, retired.status) == (4, "retired")
 
 
 async def check_storage_decides_the_etag(make: Make) -> None:
@@ -309,6 +345,7 @@ CHECKS: dict[str, Check] = {
     "retired_is_final": check_retired_is_final,
     "create_only": check_create_only,
     "stale_etag": check_stale_etag,
+    "etag_survives_the_http_headers": check_etag_survives_the_http_headers,
     "storage_decides_the_etag": check_storage_decides_the_etag,
     "one_winner_per_etag": check_one_winner_per_etag,
     "missing_is_not_found": check_missing_is_not_found,

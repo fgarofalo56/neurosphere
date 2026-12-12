@@ -61,6 +61,7 @@ __all__ = [
     "Scalar",
     "Statement",
     "StatementBuilder",
+    "new_etag",
 ]
 
 Document = dict[str, Any]
@@ -136,6 +137,15 @@ def _checked_text(value: Any, what: str, reason: str) -> str:
     if not _is_storable_text(value):
         raise InvalidSchemaError(f"{what} must be a non-empty string", reason=reason)
     return value
+
+
+def new_etag() -> str:
+    """A new concurrency token, in double quotes as Cosmos and the in-memory twins return it.
+
+    The API routes quote a bare etag for the ``ETag`` header and compare ``If-Match`` as it comes,
+    so a token stored without quotes would never match again.
+    """
+    return f'"{uuid.uuid4().hex}"'
 
 
 def _etag(value: Any) -> str:
@@ -263,7 +273,7 @@ class StatementBuilder:
         args = _Args()
         columns = self.table.key_columns
         values = [args.add(value) for value in self._key_values(partition, document_id)]
-        values += [f"{args.add(body)}::jsonb", f"{args.add(uuid.uuid4().hex)}::text"]
+        values += [f"{args.add(body)}::jsonb", f"{args.add(new_etag())}::text"]
         values.append(self._expiry(args, ttl_seconds))
         names = ", ".join(f'"{c}"' for c in (*columns, "doc", "etag", "expires_at"))
         keys = ", ".join(f'"{c}"' for c in columns)
@@ -322,7 +332,7 @@ class StatementBuilder:
         where = self._where_key(args, partition, document_id)
         match = args.add(_etag(if_match))
         assignments = (
-            f'"doc" = {args.add(body)}::jsonb, "etag" = {args.add(uuid.uuid4().hex)}::text,'
+            f'"doc" = {args.add(body)}::jsonb, "etag" = {args.add(new_etag())}::text,'
             f' "expires_at" = {self._expiry(args, ttl_seconds)}'
         )
         sql = (

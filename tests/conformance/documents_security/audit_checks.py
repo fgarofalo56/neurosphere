@@ -11,6 +11,7 @@ import asyncio
 import importlib.util
 import json
 import sys
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
@@ -47,6 +48,16 @@ def _load_helpers() -> ModuleType:
 
 
 helpers: Any = _load_helpers()
+
+
+def failing_code(caught: pytest.ExceptionInfo[BaseException]) -> tuple[str, str]:
+    """Where a check failed: the function, and the failing line of this file with the next one."""
+    frames = [f for f in traceback.extract_tb(caught.tb) if Path(f.filename) == Path(__file__)]
+    assert frames
+    line = frames[-1].lineno
+    assert line is not None
+    source = Path(__file__).read_text(encoding="utf-8").splitlines()
+    return frames[-1].name, " ".join(text.strip() for text in source[line - 1 : line + 1])
 
 
 def new_chain() -> str:
@@ -278,7 +289,7 @@ async def check_lagging_tail_is_repaired(store: AuditStore) -> None:
     repo = repository(store)
     await repo.append(chain, helpers.mixed_drafts(1)[0])
     lagging = await stored_tail(store, chain)
-    crashed = _TailNeverMoves(store)
+    crashed = TailNeverMoves(store)
     await repository(crashed).append(chain, helpers.mixed_drafts(2)[1])
     assert (await stored_tail(store, chain)) == lagging
     record = await repo.append(chain, helpers.mixed_drafts(3)[2])
@@ -287,7 +298,7 @@ async def check_lagging_tail_is_repaired(store: AuditStore) -> None:
     assert (result.ok, result.records_checked) == (True, 3)
 
 
-class _TailNeverMoves:
+class TailNeverMoves:
     """Delegates to ``store`` and loses every tail write."""
 
     def __init__(self, store: AuditStore) -> None:

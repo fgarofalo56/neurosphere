@@ -12,15 +12,17 @@ sequence, which ``jsonb`` refuses) all come back, whatever the encoding of the d
 chain therefore verifies from what was stored. Nothing is added to the document: ``id`` is a
 column, and Cosmos's ``doc_type`` is not needed in a table that holds records only.
 
-A row whose document names another chain or sequence than its key columns is not a record of that
-slot, so reads leave it out. Only somebody who bypassed the triggers can make one. It then counts
-as a missing record: verification reports the gap, and no document of another chain is returned.
+A row whose document or ``id`` disagrees with its chain and sequence columns is not a record of that
+slot. Only somebody who bypassed the triggers can make one. Reads return a stub for it that holds
+the chain and the sequence and nothing of the document. A stub is not a valid record, so the
+repository reports it everywhere: verification as ``invalid_record``, reads as
+``audit_record_invalid`` and an append onto the slot as ``audit_chain_broken``. Leaving the row out
+instead would hide it past the tail, where no gap shows.
 """
 
 from __future__ import annotations
 
 import json
-import uuid
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final
 
@@ -35,7 +37,7 @@ from neurosphere_core.audit.store import (
 )
 from neurosphere_core.errors import StaleVersionError
 
-from neurosphere_adapters_postgres.collection import ETAG_FIELD, PgCollection
+from neurosphere_adapters_postgres.collection import ETAG_FIELD, PgCollection, new_etag
 
 if TYPE_CHECKING:
     from neurosphere_adapters_postgres.pool import PgDatabase
@@ -48,26 +50,34 @@ _CREATE: Final = (
     " VALUES ($1::text, $2::text, $3::bigint, $4::text::json, $5::text)"
     ' ON CONFLICT DO NOTHING RETURNING "sequence"'
 )
+#: Either key blocks the slot for a writer, so either one finds the row that does.
 _READ: Final = (
-    'SELECT "sequence", "doc"::text AS "body" FROM "audit"'
-    ' WHERE "chain_id" = $1::text AND "id" = $2::text'
+    'SELECT "id", "sequence", "doc"::text AS "body" FROM "audit"'
+    ' WHERE "chain_id" = $1::text AND ("id" = $2::text OR "sequence" = $3::bigint)'
 )
 _RANGE: Final = (
-    'SELECT "sequence", "doc"::text AS "body" FROM "audit"'
+    'SELECT "id", "sequence", "doc"::text AS "body" FROM "audit"'
     ' WHERE "chain_id" = $1::text AND "sequence" >= $2::bigint AND "sequence" < $3::bigint'
     ' ORDER BY "sequence"'
 )
 
 
-def _record(row: Any, chain_id: str) -> dict[str, Any] | None:
-    """The stored document, or ``None`` when it does not belong to the slot it is in."""
+def _stub(chain_id: str, sequence: int) -> dict[str, Any]:
+    """Stands for a row that is no record of its slot. Never valid, and shows no content."""
+    return {"chain_id": chain_id, "sequence": sequence}
+
+
+def _record(row: Any, chain_id: str, sequence: int) -> dict[str, Any]:
+    """The document of the slot ``sequence``, or a stub when the row does not belong there."""
     document = json.loads(row["body"])
     if (
         not isinstance(document, dict)
         or document.get("chain_id") != chain_id
-        or document.get("sequence") != row["sequence"]
+        or document.get("sequence") != sequence
+        or row["sequence"] != sequence
+        or row["id"] != record_document_id(sequence)
     ):
-        return None
+        return _stub(chain_id, sequence)
     return document
 
 
@@ -101,7 +111,7 @@ class PostgresAuditStore:
         body = json.dumps(dict(document), ensure_ascii=True, allow_nan=False)
         async with self._db.connection() as connection:
             created = await connection.fetchval(
-                _CREATE, chain_id, record_id, sequence, body, uuid.uuid4().hex
+                _CREATE, chain_id, record_id, sequence, body, new_etag()
             )
         if created is None:
             raise SequenceTakenError(record_id)
@@ -109,10 +119,12 @@ class PostgresAuditStore:
     async def read_record(self, chain_id: str, sequence: int) -> dict[str, Any] | None:
         record_id = record_document_id(sequence)
         async with self._db.connection() as connection:
-            row = await connection.fetchrow(_READ, chain_id, record_id)
-        if row is None or row["sequence"] != sequence:
+            rows = await connection.fetch(_READ, chain_id, record_id, sequence)
+        if not rows:
             return None
-        return _record(row, chain_id)
+        if len(rows) > 1:  # one row has the id and another one the sequence
+            return _stub(chain_id, sequence)
+        return _record(rows[0], chain_id, sequence)
 
     async def write_tail(self, tail: TailPointer, *, if_match: str | None) -> None:
         partition = {"chain_id": tail.chain_id}
@@ -128,5 +140,4 @@ class PostgresAuditStore:
     async def query_range(self, chain_id: str, start: int, stop: int) -> list[dict[str, Any]]:
         async with self._db.connection() as connection:
             rows = await connection.fetch(_RANGE, chain_id, start, stop)
-        records = (_record(row, chain_id) for row in rows)
-        return [record for record in records if record is not None]
+        return [_record(row, chain_id, row["sequence"]) for row in rows]

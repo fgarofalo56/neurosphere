@@ -94,7 +94,8 @@ async def test_a_tail_that_vanishes_during_an_append_fails_closed(
     assert caught.value.reason == "audit_write_failed"
 
     repo = checks.repository(store)
-    assert (await repo.append(chain, drafts[2])).sequence == 2
+    record = await repo.append(chain, drafts[2])
+    assert record.sequence == 2
     assert (await repo.verify(chain)).ok
 
 
@@ -132,7 +133,8 @@ def test_every_statement_binds_the_chain() -> None:
         if isinstance(value, str) and '"audit"' in value and not name.startswith("__")
     }
     assert set(statements) == {"_CREATE", "_READ", "_RANGE"}
-    assert statements.pop("_CREATE").startswith(
+    create = statements.pop("_CREATE")
+    assert create.startswith(
         'INSERT INTO "audit" ("chain_id", "id", "sequence", "doc", "etag") VALUES ($1::text,'
     )
     assert all(' WHERE "chain_id" = $1::text AND ' in sql for sql in statements.values())
@@ -349,19 +351,204 @@ async def test_tampering_is_detected(
     await verify_schema(pg_scratch_database)  # the schema check cannot tell; the chain can
 
 
-async def test_a_record_moved_into_another_chain_is_not_returned(
+async def _slot_holds_another_sequence(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    """Links to the tail, so only the slot gives it away."""
+    forged = {**records[2], "sequence": 99, "previous_hash": records[2]["record_hash"]}
+    await _insert(connection, chain, 3, {**forged, "record_hash": compute_record_hash(forged)})
+
+
+async def _slot_holds_another_chain(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _insert(connection, chain, 3, {**records[2], "sequence": 3, "chain_id": "foreign"})
+
+
+async def _slot_holds_no_object(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _insert(connection, chain, 3, ["foreign"])
+
+
+async def _slot_has_another_id(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _insert(connection, chain, 3, {**records[2], "sequence": 3})
+    await connection.execute(
+        "UPDATE audit SET id = 'rec-99' WHERE chain_id = $1 AND sequence = 3", chain
+    )
+
+
+async def _id_has_another_slot(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _insert(connection, chain, 3, {**records[2], "sequence": 99})
+    await connection.execute(
+        "UPDATE audit SET sequence = 99 WHERE chain_id = $1 AND sequence = 3", chain
+    )
+
+
+async def _unanchored_record_is_renumbered(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _rewrite(connection, chain, 3, {**records[3], "sequence": 99})
+
+
+async def _unanchored_record_changes_chain(
+    connection: PgConnection, chain: str, records: list[dict[str, Any]]
+) -> None:
+    await _rewrite(connection, chain, 3, {**records[3], "chain_id": "foreign"})
+
+
+async def _search(repo: AuditRepository, chain: str) -> list[int]:
+    everything = AuditSearchFilter(
+        since=datetime(2020, 1, 1, tzinfo=UTC), until=datetime(2100, 1, 1, tzinfo=UTC)
+    )
+    store = RepositoryAuditSearchStore(repo)
+    return [r.sequence for r in await store.search(chain, everything, before=None, limit=100)]
+
+
+async def _chain_with_lost_tail_write(store: PostgresAuditStore, chain: str) -> None:
+    """Records 0 to 3, and a tail that still names record 2."""
+    drafts = checks.helpers.mixed_drafts(4)
+    for draft in drafts[:3]:
+        await checks.repository(store).append(chain, draft)
+    await checks.repository(checks.TailNeverMoves(store)).append(chain, drafts[3])
+
+
+@pytest.mark.parametrize(
+    ("tamper", "lost_tail_write", "column"),
+    [
+        (_slot_holds_another_sequence, False, 3),
+        (_slot_holds_another_chain, False, 3),
+        (_slot_holds_no_object, False, 3),
+        (_slot_has_another_id, False, 3),
+        (_id_has_another_slot, False, 99),
+        (_unanchored_record_is_renumbered, True, 3),
+        (_unanchored_record_changes_chain, True, 3),
+    ],
+)
+async def test_tampering_past_the_tail_is_visible(
+    pg_scratch_database: PgDatabase, tamper: Any, lost_tail_write: bool, column: int
+) -> None:
+    """The tail names record 2, so only the row in the next slot can give the change away."""
+    await apply_migrations(pg_scratch_database)
+    store = PostgresAuditStore(pg_scratch_database)
+    repo, chain = checks.repository(store, max_attempts=3), checks.new_chain()
+    if lost_tail_write:
+        await _chain_with_lost_tail_write(store, chain)
+    else:
+        for draft in checks.helpers.mixed_drafts(3):
+            await repo.append(chain, draft)
+    records = await store.query_range(chain, 0, 100)
+    tail = await store.read_tail(chain)
+    async with _triggers_off(pg_scratch_database) as connection:
+        await tamper(connection, chain, records)
+
+    result = await repo.verify(chain)
+    assert (result.ok, result.reason, result.first_invalid_index) == (False, "invalid_record", 3)
+    # The slot is reported, and nothing of the document in it.
+    assert await store.read_record(chain, 3) == {"chain_id": chain, "sequence": 3}
+    stub = {"chain_id": chain, "sequence": column}
+    assert await store.query_range(chain, 0, 100) == [*records[:3], stub]
+    with pytest.raises(DependencyTransientError) as unreadable:
+        await repo.read_range(chain)
+    assert unreadable.value.reason == "audit_record_invalid"
+    with pytest.raises(DependencyTransientError) as blocked:
+        await repo.append(chain, checks.helpers.mixed_drafts(1)[0])
+    assert blocked.value.reason == "audit_chain_broken"
+    assert await store.read_tail(chain) == tail
+    # This search starts at the tail, whatever the store: it never reaches the slot.
+    assert await _search(repo, chain) == [2, 1, 0]
+
+
+async def test_two_rows_that_block_one_slot_are_reported(
+    pg_scratch_database: PgDatabase,
+) -> None:
+    """One row has the id of slot 0 and another one its sequence."""
+    await apply_migrations(pg_scratch_database)
+    store, chain = PostgresAuditStore(pg_scratch_database), checks.new_chain()
+    for sequence in (0, 1):
+        await store.create_record(chain, sequence, checks.document(chain, sequence))
+    async with _triggers_off(pg_scratch_database) as connection:
+        for old, new in ((0, 2), (1, 0)):
+            await connection.execute(
+                "UPDATE audit SET sequence = $3 WHERE chain_id = $1 AND sequence = $2",
+                chain,
+                old,
+                new,
+            )
+    stubs = [checks.document(chain, sequence) for sequence in (0, 2)]
+    assert await store.read_record(chain, 0) == stubs[0]
+    assert await store.query_range(chain, 0, 10) == stubs
+    repo = checks.repository(store)
+    result = await repo.verify(chain)
+    assert (result.ok, result.reason, result.first_invalid_index) == (False, "invalid_record", 0)
+    with pytest.raises(DependencyTransientError) as blocked:
+        await repo.append(chain, checks.helpers.mixed_drafts(1)[0])
+    assert blocked.value.reason == "audit_chain_broken"
+
+
+async def test_an_unanchored_record_with_changed_content_never_verifies(
+    pg_scratch_database: PgDatabase,
+) -> None:
+    """It is in its own slot, so the store returns it. The hash gives it away."""
+    await apply_migrations(pg_scratch_database)
+    store = PostgresAuditStore(pg_scratch_database)
+    repo, chain = checks.repository(store), checks.new_chain()
+    await _chain_with_lost_tail_write(store, chain)
+    altered = {**(await store.query_range(chain, 3, 4))[0], "operation": "nothing.happened"}
+    async with _triggers_off(pg_scratch_database) as connection:
+        await _rewrite(connection, chain, 3, altered)
+    assert await store.read_record(chain, 3) == altered
+    for _ in range(2):  # the second time, an append has moved the tail past the record
+        result = await repo.verify(chain)
+        assert (result.ok, result.reason) == (False, "record_hash_mismatch")
+        assert result.first_invalid_index == 3
+        await repo.append(chain, checks.helpers.mixed_drafts(1)[0])
+
+
+async def test_tampering_below_the_tail_stops_reads_and_search(
     pg_scratch_database: PgDatabase,
 ) -> None:
     await apply_migrations(pg_scratch_database)
     store = PostgresAuditStore(pg_scratch_database)
-    chain, other = checks.new_chain(), checks.new_chain()
-    await store.create_record(other, 0, checks.document(other, 0))
+    repo, chain = checks.repository(store), checks.new_chain()
+    for draft in checks.helpers.mixed_drafts(3):
+        await repo.append(chain, draft)
+    foreign = {**(await store.query_range(chain, 1, 2))[0], "chain_id": "foreign"}
+    async with _triggers_off(pg_scratch_database) as connection:
+        await _rewrite(connection, chain, 1, foreign)
+
+    result = await repo.verify(chain)
+    assert (result.ok, result.reason, result.first_invalid_index) == (False, "invalid_record", 1)
+    assert await store.read_record(chain, 1) == {"chain_id": chain, "sequence": 1}
+    for call in (repo.read_range(chain), _search(repo, chain)):
+        with pytest.raises(DependencyTransientError) as caught:
+            await call
+        assert caught.value.reason == "audit_record_invalid"
+
+
+async def test_a_record_moved_into_another_chain_is_reported_without_its_content(
+    pg_scratch_database: PgDatabase,
+) -> None:
+    """The chain it lands in is empty and has no tail."""
+    await apply_migrations(pg_scratch_database)
+    store = PostgresAuditStore(pg_scratch_database)
+    repo, chain, other = checks.repository(store), checks.new_chain(), checks.new_chain()
+    await repo.append(other, checks.helpers.mixed_drafts(1)[0])
     async with _triggers_off(pg_scratch_database) as connection:
         await connection.execute("UPDATE audit SET chain_id = $1 WHERE chain_id = $2", chain, other)
-    assert await store.query_range(chain, 0, 10) == []
-    assert await store.read_record(chain, 0) is None
-    with pytest.raises(SequenceTakenError):  # the slot stays blocked, so appends fail closed
-        await store.create_record(chain, 0, checks.document(chain, 0))
+    stub = {"chain_id": chain, "sequence": 0}
+    assert await store.query_range(chain, 0, 10) == [stub]
+    assert await store.read_record(chain, 0) == stub
+    landed, left = await repo.verify(chain), await repo.verify(other)
+    assert (landed.ok, landed.reason) == (False, "invalid_record")
+    assert (left.ok, left.reason) == (False, "tail_mismatch")
+    with pytest.raises(DependencyTransientError) as blocked:
+        await repo.append(chain, checks.helpers.mixed_drafts(1)[0])
+    assert blocked.value.reason == "audit_chain_broken"
 
 
 # --------------------------------------------------------------------------- audit search

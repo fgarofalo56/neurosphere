@@ -10,7 +10,11 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from neurosphere_core.audit import InMemoryAuditStore, TailConflictError, TailPointer
+from neurosphere_core.audit import (
+    InMemoryAuditStore,
+    TailConflictError,
+    TailPointer,
+)
 from neurosphere_core.audit.store import TAIL_ID
 
 _CHECKS = Path(__file__).resolve().with_name("audit_checks.py")
@@ -63,25 +67,46 @@ async def test_audit_memory_passes(name: str) -> None:
     if name not in checks.KNOWN_MEMORY_DIFFERENCES:
         await checks.CHECKS[name](InMemoryAuditStore())
         return
-    with pytest.raises(pytest.fail.Exception):  # when this stops failing, drop the exception
+    with pytest.raises(pytest.fail.Exception) as caught:  # if it passes, drop the exception
         await checks.CHECKS[name](InMemoryAuditStore())
+    function, code = checks.failing_code(caught)
+    assert function == f"check_{name}"
+    assert code.startswith('with pytest.raises(ValueError, match="do not match"):')
 
 
 @pytest.mark.parametrize(
-    ("broken", "name"),
+    ("broken", "name", "failing"),
     [
-        (OverwritingStore, "create_only"),
-        (OverwritingStore, "one_winner_per_sequence"),
-        (OverwritingStore, "concurrent_appends_leave_no_gap"),
-        (UnguardedTailStore, "tail_compare_and_swap"),
-        (UnguardedTailStore, "one_winner_per_tail_etag"),
-        (UnguardedTailStore, "missing_tail_is_never_created_by_a_replace"),
-        (LeakingStore, "chains_are_isolated"),
+        (OverwritingStore, "create_only", "with pytest.raises(SequenceTakenError):"),
+        (OverwritingStore, "one_winner_per_sequence", "assert len(winners) == 1"),
+        (
+            OverwritingStore,
+            "concurrent_appends_leave_no_gap",
+            "assert sorted(r.sequence for r in records) == list(range(18))",
+        ),
+        (
+            UnguardedTailStore,
+            "tail_compare_and_swap",
+            "with pytest.raises(TailConflictError):",
+        ),
+        (UnguardedTailStore, "one_winner_per_tail_etag", "assert len(moved) == 1"),
+        (UnguardedTailStore, "missing_tail_is_never_created_by_a_replace", "assert refused"),
+        (
+            LeakingStore,
+            "chains_are_isolated",
+            'assert await store.query_range(chain, 0, 100) == [document(chain, 0, owner="a")]',
+        ),
     ],
 )
-async def test_broken_audit_store_fails(broken: type[InMemoryAuditStore], name: str) -> None:
-    with pytest.raises((AssertionError, pytest.fail.Exception)):
+async def test_broken_audit_store_fails(
+    broken: type[InMemoryAuditStore], name: str, failing: str
+) -> None:
+    """The check fails, and at the statement that is there to catch this defect."""
+    with pytest.raises((AssertionError, pytest.fail.Exception)) as caught:
         await checks.CHECKS[name](broken())
+    function, code = checks.failing_code(caught)
+    assert function == f"check_{name}"
+    assert code.startswith(failing)
 
 
 async def test_memory_reports_a_missing_tail_as_a_conflict() -> None:

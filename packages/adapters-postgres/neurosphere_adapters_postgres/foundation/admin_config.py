@@ -7,10 +7,10 @@ four storage primitives. The stored document is the row ``CosmosAdminConfigRepos
 row etag is the contract ``etag``.
 
 Errors have the Cosmos store's reasons: ``admin_config_exists``, ``admin_config_modified``,
-``admin_config_document_invalid`` (a stored row that fails validation) and
-``admin_config_unavailable`` for every database failure, with the specific one as its cause. One
-difference: a string with ``U+0000`` is refused as ``invalid_schema``, because ``jsonb`` cannot
-hold it.
+``admin_config_document_invalid`` (a stored row that fails validation, or whose ``id`` column is
+not the id in its document) and ``admin_config_unavailable`` for every database failure, with the
+specific one as its cause. One difference: a string with ``U+0000`` is refused as
+``invalid_schema``, because ``jsonb`` cannot hold it.
 
 Importing ``neurosphere_core.admin`` loads its Cosmos module as well; nothing here uses it.
 """
@@ -49,6 +49,14 @@ __all__ = ["PostgresAdminConfigRepository"]
 
 #: ``neurosphere_core.admin.cosmos_store.ADMIN_CONFIG_DOC_TYPE``; a test pins the two.
 _DOC_TYPE: Final = "admin_config"
+
+#: ``PgCollection`` returns documents without their key columns, so a list asks for this as well.
+#: Writes keep the two ids equal: a row found here was changed outside this store.
+_HAS_MOVED_ROW: Final = (
+    'SELECT EXISTS (SELECT 1 FROM "admin_config" WHERE "customer_id" = $1::text'
+    " AND \"doc\" ->> 'doc_type' = $2::text AND \"doc\" ->> 'kind' = $3::text"
+    ' AND "doc" ->> \'id\' IS DISTINCT FROM "id")'
+)
 
 
 def _item_id(kind: str, config_id: str) -> str:
@@ -111,6 +119,7 @@ class PostgresAdminConfigRepository(AdminConfigStoreBase):
         self, db: PgDatabase, *, cloud: CloudName | None = None, clock: Clock | None = None
     ) -> None:
         super().__init__(cloud=cloud, clock=clock)
+        self._db = db
         self._rows = PgCollection(
             db, ADMIN_CONFIG_CONTAINER, fields=("id", "doc_type", "kind", "status")
         )
@@ -118,10 +127,13 @@ class PostgresAdminConfigRepository(AdminConfigStoreBase):
     async def _read(
         self, customer_id: str, kind: str, config_id: str
     ) -> AdminConfigDocument | None:
+        item_id = _item_id(kind, config_id)
         with _database_errors():
-            row = await self._rows.get({"customer_id": customer_id}, _item_id(kind, config_id))
+            row = await self._rows.get({"customer_id": customer_id}, item_id)
         if row is None or row.get("doc_type") != _DOC_TYPE:
             return None
+        if row.get("id") != item_id:
+            raise _invalid_row()
         return _from_row(row, customer_id)
 
     async def _insert(self, document: AdminConfigDocument) -> AdminConfigDocument:
@@ -155,4 +167,8 @@ class PostgresAdminConfigRepository(AdminConfigStoreBase):
         query = PgQuery(limit=limit, eq=tuple(match), order="id")
         with _database_errors():
             rows = await self._rows.query({"customer_id": customer_id}, query)
+            async with self._db.connection() as connection:
+                moved = await connection.fetchval(_HAS_MOVED_ROW, customer_id, _DOC_TYPE, kind)
+        if moved:
+            raise _invalid_row()
         return [_from_row(row, customer_id) for row in rows]
