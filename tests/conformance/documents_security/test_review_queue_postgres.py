@@ -16,7 +16,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from neurosphere_adapters_postgres.collection import PgCollection
+from neurosphere_adapters_postgres.collection import MAX_PARTITIONS, PgCollection
 from neurosphere_adapters_postgres.foundation import review_queue as review_queue_module
 from neurosphere_adapters_postgres.foundation.review_queue import (
     REVIEW_QUEUE_CONTAINER,
@@ -24,7 +24,10 @@ from neurosphere_adapters_postgres.foundation.review_queue import (
     PostgresReviewQueue,
 )
 from neurosphere_adapters_postgres.pool import PgDatabase
+from neurosphere_adapters_postgres.settings import PostgresSettings
 from neurosphere_core.catalog import ReviewItem
+from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.scope import IdentityScope
 
 pytestmark = pytest.mark.portable
 
@@ -245,3 +248,137 @@ async def test_list_open_is_ordered_and_bounded_across_domains(
     assert [i.id for i in await queue.list_open(scope)] == ids
     assert [i.id for i in await queue.list_open(scope, limit=4)] == ids[:4]
     assert [i.id for i in await queue.list_open(scope, limit=10_000)] == ids  # clamped to 500
+
+
+async def _resolve(queue: PostgresReviewQueue, scope: IdentityScope, item_id: str) -> ReviewItem:
+    return await queue.resolve(
+        scope,
+        item_id,
+        resolved_by=STEWARD,
+        resolution="kept_curation",
+        resolved_at="2026-10-18T09:00:00Z",
+    )
+
+
+async def test_a_late_resolve_leaves_the_marker_of_a_newer_item(
+    queue: PostgresReviewQueue,
+) -> None:
+    customer = "late-resolve"
+    domain = _domain(customer, "finance")
+    scope = contract.make_scope([domain], customer=customer)
+    one, two, three = (_item(f"review:late-{n}", customer, domain) for n in (1, 2, 3))
+    assert await queue.enqueue(scope, one) is True
+    await _resolve(queue, scope, one.id)
+    assert await queue.enqueue(scope, two) is True
+    late = await _resolve(queue, scope, one.id)  # the second steward still had item 1 on screen
+    assert late.status == "resolved"
+    assert await queue.enqueue(scope, three) is False
+    assert [i.id for i in await queue.list_open(scope)] == [two.id]
+
+    await _resolve(queue, scope, two.id)  # the owner of the marker does release it
+    assert await queue.enqueue(scope, three) is True
+
+
+async def test_concurrent_resolves_and_enqueues_keep_one_open_item_without_deadlock(
+    queue: PostgresReviewQueue, rows: PgCollection
+) -> None:
+    customer = "mixed-race"
+    domain = _domain(customer, "finance")
+    scope = contract.make_scope([domain], customer=customer)
+    partition = {"customer_id": customer, "domain_id": domain}
+    first = _item("review:mix-first", customer, domain)
+    marker_id = review_queue_module._marker_id(first)  # pyright: ignore[reportPrivateUsage]
+    assert await queue.enqueue(scope, first) is True
+    accepted = [first]
+
+    for turn in range(25):
+        known = accepted[-4:]
+        fresh = [_item(f"review:mix-{turn}-{n}", customer, domain) for n in range(6)]
+        # Late and current resolves, new items, and replays of stored items, all at once. A
+        # deadlock would surface as an error from gather.
+        enqueues = [queue.enqueue(scope, item) for item in (*fresh, *known)]
+        resolves = [_resolve(queue, scope, item.id) for item in (*known, *known)]
+        added, _ = await asyncio.wait_for(
+            asyncio.gather(asyncio.gather(*enqueues), asyncio.gather(*resolves)), timeout=30
+        )
+        assert not any(added[len(fresh) :])  # a stored id is never accepted again
+        accepted += [item for item, won in zip(fresh, added, strict=False) if won]
+
+        still_open = await queue.list_open(scope)
+        marker = await rows.get(partition, marker_id)
+        assert len(still_open) <= 1
+        assert [i.id for i in still_open] == ([] if marker is None else [marker["item_id"]])
+
+    assert len(accepted) > 5  # the conflict really was reopened during the mix
+
+
+async def test_a_scope_with_more_domains_than_one_partition_list_holds(
+    queue: PostgresReviewQueue,
+) -> None:
+    customer = "wide"
+    domains = [_domain(customer, f"d{n}") for n in range(MAX_PARTITIONS + 5)]
+    wide = contract.make_scope(domains, customer=customer)
+    outside = _domain(customer, "outside")
+    outside_scope = contract.make_scope([outside], customer=customer)
+    foreign_scope = contract.make_scope(domains[:1], customer="wide-other")
+    first = _item("review:wide-first", customer, domains[0], at="2026-10-17T10:00:00Z")
+    last = _item("review:wide-last", customer, domains[-1], at="2026-10-17T11:00:00Z")
+    hidden = _item("review:wide-hidden", customer, outside, at="2026-10-17T09:00:00Z")
+    foreign = _item("review:wide-foreign", "wide-other", domains[0], at="2026-10-17T09:00:00Z")
+    for scope, item in (
+        (wide, last),
+        (wide, first),
+        (outside_scope, hidden),
+        (foreign_scope, foreign),
+    ):
+        assert await queue.enqueue(scope, item) is True
+
+    assert [i.id for i in await queue.list_open(wide)] == [first.id, last.id]
+    assert [i.id for i in await queue.list_open(wide, limit=1)] == [first.id]
+    assert await queue.get(wide, last.id) == last
+    for item in (hidden, foreign):
+        assert await queue.get(wide, item.id) is None
+        with pytest.raises(contract.ForbiddenError):
+            await _resolve(queue, wide, item.id)
+    assert (await _resolve(queue, wide, last.id)).status == "resolved"
+    assert [i.id for i in await queue.list_open(wide)] == [first.id]
+
+
+@pytest.mark.parametrize("extra_domains", [0, MAX_PARTITIONS])
+async def test_an_item_of_another_cloud_is_neither_visible_nor_resolvable(
+    queue: PostgresReviewQueue, extra_domains: int
+) -> None:
+    customer = "two-clouds"
+    domain = _domain(customer, "finance")  # the same customer and domain strings in both clouds
+    domains = [domain, *(_domain(customer, f"d{n}") for n in range(extra_domains))]
+    commercial = contract.make_scope(domains, customer=customer)
+    government = IdentityScope._from_verified_contract(  # pyright: ignore[reportPrivateUsage]
+        commercial.to_contract().model_copy(update={"cloud": "government"})
+    )
+    item = _item("review:gov", customer, domain).model_copy(update={"cloud": "government"})
+    assert await queue.enqueue(government, item) is True
+
+    assert await queue.get(commercial, item.id) is None
+    assert await queue.list_open(commercial) == ()
+    with pytest.raises(contract.ForbiddenError):
+        await _resolve(queue, commercial, item.id)
+    with pytest.raises(contract.ForbiddenError):
+        await queue.enqueue(commercial, item)
+
+    assert await queue.get(government, item.id) == item  # untouched and still open
+    assert [i.id for i in await queue.list_open(government)] == [item.id]
+
+
+async def test_a_credential_refusal_is_not_reported_as_a_scope_refusal(
+    pg_settings: PostgresSettings,
+) -> None:
+    """Cosmos reports its 401 and 403 as an unavailable queue, never as ``forbidden``."""
+    customer = "refused"
+    scope = contract.make_scope([_domain(customer, "finance")], customer=customer)
+    db = PgDatabase(pg_settings.model_copy(update={"user": "ns_no_such_role"}))
+    try:
+        with pytest.raises(DependencyTransientError) as caught:
+            await PostgresReviewQueue(db).list_open(scope)
+    finally:
+        await db.close()
+    assert caught.value.reason == "review_queue_unavailable"
