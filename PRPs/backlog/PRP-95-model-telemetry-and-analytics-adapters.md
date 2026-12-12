@@ -1,7 +1,7 @@
 ---
 name: PRP-95-model-telemetry-and-analytics-adapters
 status: backlog
-priority: P2
+priority: P3
 order: 86
 review: required
 created: 2026-11-16

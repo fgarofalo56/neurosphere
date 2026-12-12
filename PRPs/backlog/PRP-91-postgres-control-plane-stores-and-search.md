@@ -1,7 +1,7 @@
 ---
 name: PRP-91-postgres-control-plane-stores-and-search
 status: backlog
-priority: P1
+priority: P3
 order: 82
 review: required
 created: 2026-11-16
