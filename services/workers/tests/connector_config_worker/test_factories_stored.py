@@ -15,7 +15,7 @@ from neurosphere_workers.connector_config import (
     loader,
     resolve,
 )
-from neurosphere_workers.runtime import RoleConfigError
+from neurosphere_workers.runtime import RoleConfigError, backends_azure
 from neurosphere_workers.runtime import factories as f
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
@@ -77,8 +77,8 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(f, "_cosmos", _cosmos)
     monkeypatch.setattr(f, "_database", lambda *_: object())
-    monkeypatch.setattr(f, "create_gateway_container", _create)
-    monkeypatch.setattr(f, "CosmosGatewayStore", _Store)
+    monkeypatch.setattr(backends_azure, "create_gateway_container", _create)
+    monkeypatch.setattr(backends_azure, "CosmosGatewayStore", _Store)
     monkeypatch.setattr(f, "GatewayPoller", Capture)
     monkeypatch.setattr(f, "IngestClient", Capture)
 

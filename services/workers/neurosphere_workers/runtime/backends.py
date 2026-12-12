@@ -47,6 +47,7 @@ __all__ = [
     "AnyPort",
     "IngestionStores",
     "PipelineConstructors",
+    "PlatformControlBackends",
     "WorkerBackendContext",
     "WorkerBackendRegistry",
     "WorkerBackends",
@@ -78,6 +79,33 @@ class WorkerPortName(StrEnum):
     lifecycle_stores = "worker_lifecycle_stores"
     #: ``(index, content)`` of the lifecycle ``interaction_content`` target, or ``(None, None)``.
     interaction_backends = "worker_interaction_backends"
+    #: PRP-88 item 6b. Container-level ports take the database handle as the ``db`` option.
+    #: ``(aggregate_store, ledger_store)`` over one database.
+    aggregate_stores = "worker_aggregate_stores"
+    #: The outbox reader (outbox store plus its checkpoint store) over one database.
+    outbox_reader = "worker_outbox_reader"
+    #: The catalog repository over one database.
+    catalog_store = "worker_catalog_store"
+    #: ``(review_queue, quarantine)`` of the catalog projection.
+    projection_stores = "worker_projection_stores"
+    #: The audit chain store (``AuditRepository`` wraps it).
+    audit_chain = "worker_audit_chain"
+    #: ``(hitl_store, decision_store)``.
+    hitl_stores = "worker_hitl_stores"
+    #: ``(intent_store, execution_control)`` of the actions role.
+    action_stores = "worker_action_stores"
+    #: Async: the gateway registry (the container is created first when ``create`` is true).
+    gateway_store = "worker_gateway_store"
+    #: A ``records_for(registration)`` factory of APIM apply-record stores.
+    apim_records = "worker_apim_records"
+    #: The platform-control stores (see :class:`PlatformControlBackends`).
+    platform_control_backends = "worker_platform_control_backends"
+    #: The apply-record lookup of the publication recorder.
+    apply_records = "worker_apply_records"
+    recommendation_store = "worker_recommendation_store"
+    evaluation_store = "worker_evaluation_store"
+    #: The stored-settings repository (own client when ``documents`` is not given).
+    admin_config = "worker_admin_config"
 
 
 AnyPort = PortName | WorkerPortName
@@ -130,6 +158,19 @@ class IngestionStores:
     outbox_store: Any
     archive: Any
     quarantine: Any
+
+
+@dataclass(frozen=True)
+class PlatformControlBackends:
+    """The stores the ``platform_control_backends`` port returns (neutral wiring composes them)."""
+
+    policies: Any
+    bindings: Any
+    capture_policies: Any
+    snapshots: Any
+    violations: Any
+    catalog: Any
+    metrics: Any
 
 
 class WorkerBackendRegistry(BackendRegistry):

@@ -25,13 +25,19 @@ from neurosphere_workers.runtime.factories import (
     role_factories,
 )
 from neurosphere_workers.runtime.health import HealthServer
-from neurosphere_workers.runtime.roles import UnknownRoleError, parse_roles
+from neurosphere_workers.runtime.roles import (
+    PlatformBackendMissingError,
+    UnknownRoleError,
+    parse_roles,
+)
 from neurosphere_workers.runtime.signals import install_signal_handlers
 from neurosphere_workers.runtime.supervisor import RoleSupervisor
 
 logger = logging.getLogger("neurosphere.workers.runtime")
 
 EXIT_USAGE = 2
+#: A configured role has no backend on the active ``NS_PLATFORM`` (PRP-88 clarification 15).
+EXIT_BACKEND_MISSING = 3
 
 
 async def _stop_on(stop: asyncio.Event, supervisor: RoleSupervisor) -> None:
@@ -68,6 +74,17 @@ async def run_roles(
         if uninstall is not None:
             uninstall()
         await health.stop()
+    if supervisor.backend_missing:
+        logger.error(
+            "worker exiting: no backend for a configured role on this platform",
+            extra={
+                "event": "worker.platform_backend_missing",
+                "code": PlatformBackendMissingError.code,
+                "reason": "platform_backend_missing",
+                "roles": list(supervisor.backend_missing),
+            },
+        )
+        return EXIT_BACKEND_MISSING
     logger.info("worker stopped", extra={"event": "worker.stopped"})
     return 0
 

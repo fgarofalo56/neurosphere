@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, ClassVar
 
 import pytest
@@ -121,6 +122,37 @@ async def test_a_rewired_role_refuses_to_build_off_azure(
         with pytest.raises(PortUnavailableError) as info:
             await factories.BUILDERS[role](_config(target), lifetime)
     assert isinstance(info.value, CapabilityUnavailableError)
+    assert info.value.code == "capability_unavailable"
+    assert info.value.reason == "platform_backend_missing"
+    assert called == []
+
+
+ROLES_6B = (
+    "actions",
+    "hitl_timers",
+    "recommendations",
+    "evaluation",
+    "gateway_poll",
+    "gateway_poll_configured",
+)
+
+
+@pytest.mark.parametrize("target", NON_AZURE)
+@pytest.mark.parametrize("role", ROLES_6B)
+async def test_an_item_6b_role_refuses_to_build_off_azure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, target: DeploymentTarget, role: str
+) -> None:
+    monkeypatch.setenv("NS_WORKER_REC_SOURCE", "archive")
+    monkeypatch.setenv("NS_WORKER_EVAL_DATA_DIR", str(tmp_path))
+    if role == "gateway_poll_configured":
+        monkeypatch.setenv("NS_GATEWAY_POLL_DOMAIN_IDS", "d1")
+        monkeypatch.setenv("NS_GATEWAY_POLL_PRODUCER_SECRET", "x")
+        monkeypatch.setenv("NS_API_BASE_URL", "http://api.test")
+    called = _no_azure_clients(monkeypatch)
+    builder = factories.BUILDERS[role.removesuffix("_configured")]
+    async with ClientLifetime() as lifetime:
+        with pytest.raises(PortUnavailableError) as info:
+            await builder(_config(target), lifetime)
     assert info.value.code == "capability_unavailable"
     assert info.value.reason == "platform_backend_missing"
     assert called == []

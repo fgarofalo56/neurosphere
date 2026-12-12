@@ -11,7 +11,7 @@ from neurosphere_core.clients import ClientLifetime
 from neurosphere_workers.agent_identity import ResolvingRecordSource, ResolvingTraceEventSource
 from neurosphere_workers.agent_identity.wiring import CountersRole
 from neurosphere_workers.projections.outbox import SINK_AGGREGATES
-from neurosphere_workers.runtime import factories
+from neurosphere_workers.runtime import backends_azure, factories
 
 from .fakes import CUSTOMER, doc, loaded
 from .wiring_support import (
@@ -66,12 +66,12 @@ async def test_evaluation_gets_a_resolving_record_source(
     monkeypatch.setenv("NS_WORKER_EVAL_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(factories, "ResolvingRecordSource", Capture)
     monkeypatch.setattr(
-        factories,
+        backends_azure,
         "CosmosAdminConfigRepository",
         SimpleNamespace(from_client=lambda *a, **k: object()),
     )
     monkeypatch.setattr(factories, "load_stored_settings", no_settings)
-    monkeypatch.setattr(factories, "create_cosmos_client", lambda *_a, **_k: object())
+    monkeypatch.setattr(backends_azure, "create_cosmos_client", lambda *_a, **_k: object())
     monkeypatch.setattr(
         factories, "_evaluation_registry", lambda *_a: (object(), object(), object())
     )
@@ -79,7 +79,9 @@ async def test_evaluation_gets_a_resolving_record_source(
     monkeypatch.setattr(factories, "_pilot_datasets", lambda *_a: [])
     monkeypatch.setattr(factories, "ArchiveRecordSource", lambda _reader, _customer: object())
     monkeypatch.setattr(
-        factories, "CosmosEvaluationStore", SimpleNamespace(from_client=lambda *a, **k: object())
+        backends_azure,
+        "CosmosEvaluationStore",
+        SimpleNamespace(from_client=lambda *a, **k: object()),
     )
     async with ClientLifetime() as lifetime:
         role = await factories.build_evaluation(config(), lifetime)

@@ -54,21 +54,16 @@ from neurosphere_connector_foundry import (
 from neurosphere_connector_foundry_actions import create_swap_connector
 from neurosphere_core.actions import ActionAuditor, ActionService
 from neurosphere_core.actions.audit import AuditRepositoryActionAuditor
-from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
 from neurosphere_core.actions.targets import (
     ACTION_CONNECTORS,
     APIM_GATEWAY_CONNECTOR,
     PLATFORM_CONTROL_CONNECTOR,
 )
-from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.admin.runtime import judge_init_args, load_stored_settings
-from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
-from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.capabilities import load_matrix
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
 from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
-from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
     ClientLifetime,
     arm_client,
@@ -80,7 +75,6 @@ from neurosphere_core.deploy.fabric import FabricProvisioner
 from neurosphere_core.deploy.register import CustomerScopedRegister, LiveInventory, RegisterStore
 from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError, ValidationIssue
 from neurosphere_core.evaluation.calibration import LabelSet, ingest_labels
-from neurosphere_core.evaluation.cosmos_store import CosmosEvaluationStore
 from neurosphere_core.evaluation.endpoint_judge import EndpointJudge
 from neurosphere_core.evaluation.judge import Judge, RecordedFixtureJudge
 from neurosphere_core.evaluation.registry import (
@@ -93,17 +87,13 @@ from neurosphere_core.evaluation.registry import (
 )
 from neurosphere_core.evaluation.store import EvaluationStore
 from neurosphere_core.gateway import (
-    CosmosGatewayStore,
     GatewayRegistration,
     GatewayStore,
-    create_gateway_container,
 )
 from neurosphere_core.gateway.models import GATEWAY_ID_PATTERN
 from neurosphere_core.hitl import HitlService
 from neurosphere_core.hitl.decisions import DecisionLog
-from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.ledger import PriceTable
-from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from neurosphere_core.lifecycle import TargetRegistry
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from neurosphere_core.objectstore import ObjectStore
@@ -111,7 +101,6 @@ from neurosphere_core.platform.errors import PortUnavailableError
 from neurosphere_core.platform.registry import PortName
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
-from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
 from neurosphere_core.scope import IdentityScope
 from neurosphere_core.search.fixture import FixtureSearchIndex
 from pydantic import Field, ValidationError
@@ -128,7 +117,6 @@ from neurosphere_workers.actions.apim import (
     GatewayArm,
     PublicationRecorder,
     PublicationRecordingExecutor,
-    apim_record_store,
     build_apim_gateway_connector,
     build_http_apim_gateway_connector,
 )
@@ -196,17 +184,14 @@ from neurosphere_workers.ingestion.wiring import build_pipeline_deps
 from neurosphere_workers.lifecycle.assembly import LifecycleParts, assemble, build_targets
 from neurosphere_workers.policy_eval.assembly import build_policy_eval
 from neurosphere_workers.projections.catalog import CatalogProjection
-from neurosphere_workers.projections.catalog.quarantine_cosmos import CosmosCandidateQuarantine
 from neurosphere_workers.projections.catalog.scope import ScopeProvider
 from neurosphere_workers.projections.outbox import (
     SINK_AGGREGATES,
     SINK_CATALOG,
-    CosmosCheckpointStore,
-    CosmosOutboxStore,
     OutboxReader,
     SinkHandler,
 )
-from neurosphere_workers.publication import CatalogPublicationRecorder, CosmosApplyRecordLookup
+from neurosphere_workers.publication import CatalogPublicationRecorder
 from neurosphere_workers.recommendations.pipeline import run_pipeline, run_pipeline_archive
 from neurosphere_workers.recommendations.projection.models import CandidatePairConfig
 from neurosphere_workers.runtime.adapters import (
@@ -224,6 +209,7 @@ from neurosphere_workers.runtime.archive_reader import (
 )
 from neurosphere_workers.runtime.backends import (
     AnyPort,
+    PlatformControlBackends,
     WorkerBackends,
     WorkerPortName,
     select_worker_backends,
@@ -232,7 +218,7 @@ from neurosphere_workers.runtime.checkpoint import CheckpointStore
 from neurosphere_workers.runtime.identity import PolicyStack, build_identity, build_policy_stack
 from neurosphere_workers.runtime.price_refresh import PriceTableRefresher
 from neurosphere_workers.runtime.rechecker import build_permission_rechecker
-from neurosphere_workers.runtime.roles import RoleConfigError
+from neurosphere_workers.runtime.roles import PlatformBackendMissingError, RoleConfigError
 from neurosphere_workers.runtime.search_wiring import wrap_catalog_for_search
 from neurosphere_workers.runtime.settings import (
     ApimWriteSettings,
@@ -449,6 +435,13 @@ def _store(cfg: RuntimeConfig, port: AnyPort, cosmos: CosmosClient, **options: A
     )
 
 
+async def _astore(cfg: RuntimeConfig, port: AnyPort, cosmos: CosmosClient, **options: Any) -> Any:
+    """:func:`_store` for an async port."""
+    return await _backends(cfg).aport(
+        port, cfg.settings, documents=cosmos, database=cfg.store.database, **options
+    )
+
+
 def _lazy_scopes(cfg: RuntimeConfig, cosmos: CosmosClient) -> LazyScopeProvider:
     """The worker's scope provider, built on first use so a role that never needed a tenant at
     build time still builds (a missing tenant then fails the lookup, which retries)."""
@@ -465,28 +458,38 @@ def _lazy_scopes(cfg: RuntimeConfig, cosmos: CosmosClient) -> LazyScopeProvider:
     return LazyScopeProvider(build)
 
 
-def _identity_resolver(db: DatabaseProxy, scopes: ScopeProvider) -> Any:
+def _catalog(cfg: RuntimeConfig, cosmos: CosmosClient) -> Any:
+    """The catalog repository over the shared client's database."""
+    return _store(cfg, WorkerPortName.catalog_store, cosmos, db=_database(cfg, cosmos))
+
+
+def _identity_resolver(cfg: RuntimeConfig, cosmos: CosmosClient, scopes: ScopeProvider) -> Any:
     """PRP-137: one alias resolver per role, over the catalog in the worker's own scope."""
-    repo = CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER))
-    return build_agent_identity_resolver(repo, scopes)
+    return build_agent_identity_resolver(_catalog(cfg, cosmos), scopes)
 
 
-def _outbox_reader(db: DatabaseProxy) -> OutboxReader:
-    return OutboxReader(
-        CosmosOutboxStore(db.get_container_client(_OUTBOX_CONTAINER)),
-        CosmosCheckpointStore(db.get_container_client(_OUTBOX_CHECKPOINT_CONTAINER)),
+def _outbox_reader(cfg: RuntimeConfig, cosmos: CosmosClient) -> OutboxReader:
+    reader: OutboxReader = _store(
+        cfg, WorkerPortName.outbox_reader, cosmos, db=_database(cfg, cosmos)
     )
+    return reader
+
+
+def _aggregate_stores(cfg: RuntimeConfig, cosmos: CosmosClient) -> tuple[Any, StoreLedgerSource]:
+    """``(aggregate store, ledger source)`` of the aggregates projection."""
+    store, ledger = _store(cfg, WorkerPortName.aggregate_stores, cosmos, db=_database(cfg, cosmos))
+    return store, StoreLedgerSource(ledger)
 
 
 async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(cfg.settings, stack=stack, worker=cfg.worker, customer_id=customer)
-    resolver = _identity_resolver(db, identity.scope_provider)
+    resolver = _identity_resolver(cfg, cosmos, identity.scope_provider)
+    review_queue, quarantine = _store(cfg, WorkerPortName.projection_stores, cosmos)
     source = ResolvingTraceEventSource(
         ArchiveTraceEventSource(ArchiveReader(_archive_container(cfg, lifetime))), resolver
     )
@@ -495,15 +498,15 @@ async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
             cfg.cloud,
             cfg.settings.cloud_profile,
             lifetime,
-            CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            _catalog(cfg, cosmos),
         ),
-        review_queue=CosmosReviewQueue.from_client(cosmos, database=cfg.store.database),
+        review_queue=review_queue,
         source=source,
         scope_provider=identity.scope_provider,
-        quarantine=CosmosCandidateQuarantine.from_client(cosmos, database=cfg.store.database),
+        quarantine=quarantine,
         quarantine_warn=CatalogProjectionSettings().quarantine_warn,
     )
-    tick = _drain_tick(_outbox_reader(db), SINK_CATALOG, customer, projection.handle)
+    tick = _drain_tick(_outbox_reader(cfg, cosmos), SINK_CATALOG, customer, projection.handle)
     drafts = projection.stats
     return CountersRole(
         _tick_role("projections", tick, cfg),
@@ -521,15 +524,13 @@ async def build_projections(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
 async def build_aggregates(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     initial = await _list_price_snapshots(cfg)
     refresher = PriceTableRefresher(
         partial(_list_price_snapshots, cfg), initial, cfg.worker.price_refresh_seconds
     )
-    reader = _outbox_reader(db)
-    store = CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER))
-    ledger = StoreLedgerSource(CosmosLedgerStore(db.get_container_client(_LEDGER_CONTAINER)))
-    resolver = _identity_resolver(db, _lazy_scopes(cfg, cosmos))
+    reader = _outbox_reader(cfg, cosmos)
+    store, ledger = _aggregate_stores(cfg, cosmos)
+    resolver = _identity_resolver(cfg, cosmos, _lazy_scopes(cfg, cosmos))
     events = ResolvingTraceEventSource(
         ArchiveTraceEventSource(ArchiveReader(_archive_container(cfg, lifetime))), resolver
     )
@@ -560,7 +561,7 @@ class ResolvingHandlers:
     """The aggregates and catalog handlers over resolving sources (PRP-137 re-resolution job)."""
 
     reader: ArchiveReader
-    store: CosmosAggregateStore
+    store: Any
     aggregates: AggregateProjection
     catalog: CatalogProjection
     resolver: Any
@@ -571,14 +572,14 @@ async def build_resolving_handlers(
 ) -> ResolvingHandlers:
     """Public for ``python -m neurosphere_workers.agent_identity``: same wiring as the roles."""
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(
         cfg.settings, stack=stack, worker=cfg.worker, customer_id=cfg.customer_id
     )
-    resolver = _identity_resolver(db, identity.scope_provider)
+    resolver = _identity_resolver(cfg, cosmos, identity.scope_provider)
+    review_queue, quarantine = _store(cfg, WorkerPortName.projection_stores, cosmos)
     reader = ArchiveReader(_archive_container(cfg, lifetime))
     events = ResolvingTraceEventSource(ArchiveTraceEventSource(reader), resolver)
     refresher = PriceTableRefresher(
@@ -586,8 +587,7 @@ async def build_resolving_handlers(
         await _list_price_snapshots(cfg),
         cfg.worker.price_refresh_seconds,
     )
-    store = CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER))
-    ledger = StoreLedgerSource(CosmosLedgerStore(db.get_container_client(_LEDGER_CONTAINER)))
+    store, ledger = _aggregate_stores(cfg, cosmos)
     aggregates = AggregateProjection(
         store=store, ledger=ledger, events=events, prices=refresher.table
     )
@@ -596,12 +596,12 @@ async def build_resolving_handlers(
             cfg.cloud,
             cfg.settings.cloud_profile,
             lifetime,
-            CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            _catalog(cfg, cosmos),
         ),
-        review_queue=CosmosReviewQueue.from_client(cosmos, database=cfg.store.database),
+        review_queue=review_queue,
         source=events,
         scope_provider=identity.scope_provider,
-        quarantine=CosmosCandidateQuarantine.from_client(cosmos, database=cfg.store.database),
+        quarantine=quarantine,
         quarantine_warn=CatalogProjectionSettings().quarantine_warn,
     )
     return ResolvingHandlers(reader, store, aggregates, catalog, resolver)
@@ -625,14 +625,7 @@ class _NoReviewerAuthorizer:
 
 
 def _audit(cfg: RuntimeConfig, cosmos: CosmosClient) -> AuditRepository:
-    return AuditRepository(
-        CosmosAuditStore.from_client(
-            cosmos,
-            database=cfg.store.database,
-            container=_AUDIT_CONTAINER,
-            tail_container=_AUDIT_TAIL_CONTAINER,
-        )
-    )
+    return AuditRepository(_store(cfg, WorkerPortName.audit_chain, cosmos))
 
 
 async def _hitl_service(
@@ -643,9 +636,10 @@ async def _hitl_service(
     # py/unsafe-cyclic-import).
     from neurosphere_workers.notifications.wiring import build_outbox_notifier
 
+    hitl_store, decision_store = _store(cfg, WorkerPortName.hitl_stores, cosmos)
     return HitlService(
-        CosmosHitlStore.from_client(cosmos, database=cfg.store.database),
-        DecisionLog(audit, CosmosDecisionStore.from_client(cosmos, database=cfg.store.database)),
+        hitl_store,
+        DecisionLog(audit, decision_store),
         audit,
         # PRP-44: the stored review policy over the built-in defaults (applied at startup).
         await load_review_policies(cfg, cosmos),
@@ -690,8 +684,7 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
     )
     audit = _audit(cfg, cosmos)
     auditor = AuditRepositoryActionAuditor(audit)
-    store = CosmosIntentStore.from_client(cosmos, database=cfg.store.database)
-    control = CosmosExecutionControl.from_client(cosmos, database=cfg.store.database)
+    store, control = _store(cfg, WorkerPortName.action_stores, cosmos)
     rechecker = build_permission_rechecker(cfg.settings, stack)
     service = ActionService(store, auditor=auditor, rechecker=rechecker, execution_control=control)
     # Write connectors come ONLY from NS_FOUNDRY_*/NS_APIM_* (see register_write_targets). With
@@ -753,39 +746,28 @@ def _platform_control_stores(
     emulator under ``NS_ENV=local``): PRP-105 definitions, bindings and ``PolicyLifecycle``,
     PRP-103 capture policies, the catalog, the ``platform_control_snapshots`` container, the
     audit chain and the worker's OWN derived scope (built on first use)."""
-    from neurosphere_core.actions.platform_control import CosmosPriorStateStore
     from neurosphere_core.catalog.graph.access import AccessEngine
-    from neurosphere_core.governance.policy import (
-        CosmosBindingStore,
-        CosmosPolicyDefinitionStore,
-        CosmosViolationStore,
-        PolicyLifecycle,
-    )
+    from neurosphere_core.governance.policy import PolicyLifecycle
     from neurosphere_core.governance.policy.rules import RuleBuildContext, build_rule_registry
-    from neurosphere_core.interactions import (
-        DEFAULT_CAPTURE_POLICY_CONTAINER,
-        CosmosCapturePolicyStore,
-    )
 
     from neurosphere_workers.actions.platform_control import PlatformControlStores
     from neurosphere_workers.policy_eval.assembly import interaction_finding_reader
 
-    database = cfg.store.database
-    db = _database(cfg, cosmos)
-    catalog = CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER))
-    scopes = _lazy_scopes(cfg, cosmos)
-    policies = CosmosPolicyDefinitionStore.from_client(cosmos, database=database)
-    bindings = CosmosBindingStore(
-        CosmosAdminConfigRepository.from_client(
-            cosmos,
-            database=database,
-            cloud=cfg.cloud,  # type: ignore[arg-type]
-        )
+    backends: PlatformControlBackends = _store(
+        cfg,
+        WorkerPortName.platform_control_backends,
+        cosmos,
+        db=_database(cfg, cosmos),
+        cloud=cfg.cloud,
     )
+    catalog = backends.catalog
+    scopes = _lazy_scopes(cfg, cosmos)
+    policies = backends.policies
+    bindings = backends.bindings
     rules = build_rule_registry(
         RuleBuildContext(
             catalog=catalog,
-            metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+            metrics=backends.metrics,
             access=AccessEngine(catalog, RepositoryGraphQuery(catalog, FixtureSearchIndex([]))),
             cosmos_client=cosmos,
             cloud=cfg.cloud,
@@ -798,16 +780,14 @@ def _platform_control_stores(
         policies=policies,
         bindings=bindings,
         lifecycle=PolicyLifecycle(policies, bindings, audit, rules, catalog),
-        capture_policies=CosmosCapturePolicyStore.from_client(
-            cosmos, database=database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
-        ),
+        capture_policies=backends.capture_policies,
         catalog=catalog,
-        snapshots=CosmosPriorStateStore.from_client(cosmos, database=database),
+        snapshots=backends.snapshots,
         audit=audit,
         scopes=scopes,
         deployment_cloud=cfg.cloud,
         # PRP-109 item 4c: a verified agent_version_suspend resolves the violations it names.
-        violations=CosmosViolationStore.from_client(cosmos, database=database),
+        violations=backends.violations,
     )
 
 
@@ -847,10 +827,10 @@ def _publication_recorder(
         cfg.settings, stack=stack, worker=cfg.worker, customer_id=cfg.customer_id
     )
     return CatalogPublicationRecorder(
-        CosmosCatalogRepository(_database(cfg, cosmos).get_container_client(_CATALOG_CONTAINER)),
+        _catalog(cfg, cosmos),
         audit,
         identity.scope_provider,
-        records=CosmosApplyRecordLookup(cosmos, database=cfg.store.database),
+        records=_store(cfg, WorkerPortName.apply_records, cosmos),
     )
 
 
@@ -886,7 +866,7 @@ def actions_role(
 
 async def _action_write_targets(
     cfg: RuntimeConfig, lifetime: ClientLifetime, cosmos: CosmosClient
-) -> tuple[WriteTargetRegistry, CosmosGatewayStore | None]:
+) -> tuple[WriteTargetRegistry, GatewayStore | None]:
     """The executor's registry, plus the gateway registry its APIM binding check reads."""
     try:
         foundry, apim = load_write_target_settings()
@@ -897,13 +877,17 @@ async def _action_write_targets(
     # PRP-54: stored entries define the targets only behind the explicit switch and only when
     # the store holds at least one; otherwise exactly the env path.
     entries = await load_write_target_entries(cfg, lifetime) if from_store else ()
-    gateways: CosmosGatewayStore | None = None
+    gateways: GatewayStore | None = None
     sources = WriteTargetSources()
     if apim.enabled or any(e.target_kind == "apim" for e in entries):
-        gateways = CosmosGatewayStore.from_client(cosmos, database=cfg.store.database)
+        gateways = await _astore(
+            cfg, WorkerPortName.gateway_store, cosmos, db=_database(cfg, cosmos), create=False
+        )
+        make_records = _store(cfg, WorkerPortName.apim_records, cosmos)
 
         def records_for(registration: GatewayRegistration) -> ApplyRecords:
-            return apim_record_store(cosmos, database=cfg.store.database, registration=registration)
+            records: ApplyRecords = make_records(registration)
+            return records
 
         sources = WriteTargetSources(gateway_store=gateways, records_for=records_for)
     if deploy.enabled:
@@ -1076,18 +1060,16 @@ async def build_recommendations(cfg: RuntimeConfig, lifetime: ClientLifetime) ->
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(cfg.settings, stack=stack, worker=cfg.worker, customer_id=customer)
-    store = CosmosRecommendationStore.from_client(cosmos, database=cfg.store.database)
+    store = _store(cfg, WorkerPortName.recommendation_store, cosmos)
     pairs = _pairs(rec.pairs_file)
     data_dir = rec.data_dir
     container: ObjectStore | None = None
-    catalog: CosmosCatalogRepository | None = None
+    catalog: Any | None = None
     if archive_mode:
         # Read-only inputs: the redacted archive and the live catalog. The duplicate detector
         # never searches, so the graph gets an empty in-scope index.
         container = _archive_container(cfg, lifetime)
-        catalog = CosmosCatalogRepository(
-            _database(cfg, cosmos).get_container_client(_CATALOG_CONTAINER)
-        )
+        catalog = _catalog(cfg, cosmos)
 
     async def job() -> None:
         scope = await identity.scope_provider.get()
@@ -1362,10 +1344,15 @@ async def build_evaluation(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Role
     # NOT applied here: ``_evaluation_judge`` refuses a cross-cloud endpoint with its existing
     # ``evaluation_judge_*`` reason, so the role fails and no call is ever made.
     try:
-        admin_config: Any = CosmosAdminConfigRepository.from_client(
-            create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account),
+        admin_config: Any = _backends(cfg).port(
+            WorkerPortName.admin_config,
+            cfg.settings,
+            lifetime=lifetime,
             database=cfg.store.database,
+            cosmos_account=cfg.store.cosmos_account,
         )
+    except PortUnavailableError:
+        raise
     except Exception:
         admin_config = None
     if admin_config is not None:
@@ -1383,8 +1370,8 @@ async def build_evaluation(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Role
     pilot = _pilot_datasets(registry, evaluation)
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    results = CosmosEvaluationStore.from_client(cosmos, database=cfg.store.database)
-    resolver = _identity_resolver(_database(cfg, cosmos), _lazy_scopes(cfg, cosmos))
+    results = _store(cfg, WorkerPortName.evaluation_store, cosmos)
+    resolver = _identity_resolver(cfg, cosmos, _lazy_scopes(cfg, cosmos))
     source = ResolvingRecordSource(
         ArchiveRecordSource(ArchiveReader(_archive_container(cfg, lifetime)), customer), resolver
     )
@@ -1481,7 +1468,21 @@ class _ClosableHttp:
         await self.client.aclose()
 
 
+def _require_backend(cfg: RuntimeConfig, port: AnyPort) -> None:
+    """Refuse before any settings read when the platform has no backend for ``port``.
+
+    The idle path of a role never builds a store, so without this check a platform with no
+    backend would "build" it and fail on every tick instead of exiting (clarification 15).
+    """
+    if not _backends(cfg).supports(port):
+        raise PortUnavailableError(
+            "platform_backend_missing",
+            f"no backend for {port.value} on {cfg.settings.platform.value}",
+        )
+
+
 async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    _require_backend(cfg, WorkerPortName.documents)
     poll = await resolve_gateway_poll_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(poll, ConnectorIdle) or poll.unconfigured:
@@ -1502,8 +1503,13 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
         raise RoleConfigError("gateway_poll_producer_secret_missing")
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    if cfg.settings.env == "local":
-        await create_gateway_container(_database(cfg, cosmos))
+    gateway_store = await _astore(
+        cfg,
+        WorkerPortName.gateway_store,
+        cosmos,
+        db=_database(cfg, cosmos),
+        create=cfg.settings.env == "local",
+    )
     http = lifetime.register(_ClosableHttp(httpx.AsyncClient(timeout=httpx.Timeout(30.0))))
     metrics_app_id = poll.metrics_app_id
     if metrics_app_id is not None and cfg.cloud == "government":
@@ -1513,9 +1519,7 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
             extra={"event": "worker.gateway_poll_metrics_government_skipped"},
         )
         metrics_app_id = None
-    observed = ObservedGatewayStore(
-        CosmosGatewayStore.from_client(cosmos, database=cfg.store.database)
-    )
+    observed = ObservedGatewayStore(gateway_store)
     poller = GatewayPoller(
         metrics_app_id=metrics_app_id,
         store=observed,
@@ -1880,11 +1884,16 @@ async def load_write_target_entries(
 ) -> tuple[WriteTargetEntry, ...]:
     """One bounded read of the stored entries; empty (env applies) on any failure."""
     try:
-        repository = CosmosAdminConfigRepository.from_client(
-            create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account),
+        repository = _backends(cfg).port(
+            WorkerPortName.admin_config,
+            cfg.settings,
+            lifetime=lifetime,
             database=cfg.store.database,
+            cosmos_account=cfg.store.cosmos_account,
         )
         snapshot = await load_stored_settings(repository, cfg.customer_id, cloud=None)
+    except PortUnavailableError:
+        raise
     except Exception:
         _skipped("store", "write_targets_store_unavailable")
         return ()
@@ -2266,4 +2275,4 @@ async def _refusing(
     try:
         return await builder(cfg, lifetime)
     except PortUnavailableError as exc:
-        raise RoleConfigError(exc.reason or "platform_backend_missing") from None
+        raise PlatformBackendMissingError(exc.reason or "platform_backend_missing") from None

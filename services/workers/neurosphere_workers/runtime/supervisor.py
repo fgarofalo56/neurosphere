@@ -26,7 +26,7 @@ from neurosphere_core.clients import ClientLifetime
 
 from neurosphere_workers.runtime.backoff import BackoffPolicy, Random, compute_delay
 from neurosphere_workers.runtime.health import HealthStatus
-from neurosphere_workers.runtime.roles import RoleConfigError
+from neurosphere_workers.runtime.roles import PlatformBackendMissingError, RoleConfigError
 
 __all__ = ["RoleFactory", "RoleRunnable", "RoleState", "RoleSupervisor"]
 
@@ -81,6 +81,7 @@ class RoleSupervisor:
         self._rng = rng
         self._clock = clock
         self._stop = asyncio.Event()
+        self._backend_missing: list[str] = []
 
     # -- state ------------------------------------------------------------------------------
 
@@ -92,6 +93,11 @@ class RoleSupervisor:
         # A crash-looping role is briefly ``running`` between restarts; it is never ready.
         # ``idle`` (idle by configuration, with an enumerated reason) does not block readiness.
         return role.state in ("running", "idle") and role.streak < self._threshold
+
+    @property
+    def backend_missing(self) -> tuple[str, ...]:
+        """Roles that refused to build for lack of a platform backend (the process must exit)."""
+        return tuple(self._backend_missing)
 
     @property
     def ready(self) -> bool:
@@ -168,10 +174,19 @@ class RoleSupervisor:
                 role.reason = _UNEXPECTED_EXIT
             except RoleConfigError as exc:
                 role.state, role.reason, role.runnable = "failed", exc.reason, None
-                logger.error(
-                    "role cannot start: configuration",
-                    extra={"event": "worker.role_config", "role": role.name, "reason": exc.reason},
-                )
+                extra: dict[str, Any] = {
+                    "event": "worker.role_config",
+                    "role": role.name,
+                    "reason": exc.reason,
+                }
+                if isinstance(exc, PlatformBackendMissingError):
+                    # Clarification 15: no backend on this platform ends the whole process.
+                    extra["code"] = exc.code
+                    self._backend_missing.append(role.name)
+                    logger.error("role cannot start: no backend on this platform", extra=extra)
+                    self.request_shutdown()
+                    return
+                logger.error("role cannot start: configuration", extra=extra)
                 return
             except asyncio.CancelledError:
                 raise

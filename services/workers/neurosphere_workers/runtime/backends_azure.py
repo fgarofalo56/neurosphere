@@ -27,6 +27,12 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.identity import DefaultAzureCredential as SyncDefaultAzureCredential
 from azure.identity.aio import DefaultAzureCredential
 from azure.storage.blob.aio import ContainerClient
+from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
+from neurosphere_core.admin import CosmosAdminConfigRepository
+from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
+from neurosphere_core.audit.cosmos_store import CosmosAuditStore
+from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
+from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
     ClientLifetime,
     blob_account_url,
@@ -42,6 +48,9 @@ from neurosphere_core.clients.factories import (
 )
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
+from neurosphere_core.evaluation.cosmos_store import CosmosEvaluationStore
+from neurosphere_core.gateway import CosmosGatewayStore, create_gateway_container
+from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.interactions import BlobInteractionContent, CosmosInteractionIndex
 from neurosphere_core.ledger.cosmos import CosmosLedgerStore
 from neurosphere_core.lifecycle.cosmos import (
@@ -57,6 +66,7 @@ from neurosphere_core.platform.registry import BackendContext, PortName
 from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.pricing.cosmos_store import CosmosPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
+from neurosphere_core.recommendations.cosmos_store import CosmosRecommendationStore
 from neurosphere_core.stores import DEFAULT_DATABASE, ensure_local_containers
 
 from neurosphere_workers.archive.settings import ArchiveSettings
@@ -65,12 +75,16 @@ from neurosphere_workers.ingestion.cosmos_stores import (
     CosmosWatermarkStore,
     ensure_containers,
 )
+from neurosphere_workers.projections.catalog.quarantine_cosmos import CosmosCandidateQuarantine
+from neurosphere_workers.projections.outbox import CosmosCheckpointStore, OutboxReader
 from neurosphere_workers.projections.outbox.cosmos_stores import CosmosOutboxStore
+from neurosphere_workers.publication import CosmosApplyRecordLookup
 from neurosphere_workers.quarantine import QuarantineSettings
 from neurosphere_workers.runtime.backends import (
     OBJECT_PURPOSES,
     IngestionStores,
     PipelineConstructors,
+    PlatformControlBackends,
     WorkerBackendRegistry,
     WorkerPortName,
     check_options,
@@ -88,6 +102,12 @@ __all__ = [
 logger = logging.getLogger("neurosphere.workers.runtime")
 
 _OUTBOX_CHECKPOINT_CONTAINER: Final = "outbox-checkpoints"
+_OUTBOX_CONTAINER: Final = "outbox"
+_CATALOG_CONTAINER: Final = "catalog"
+_AGGREGATES_CONTAINER: Final = "aggregates"
+_LEDGER_CONTAINER: Final = "cost-ledger"
+_AUDIT_CONTAINER: Final = "audit"
+_AUDIT_TAIL_CONTAINER: Final = "audit_tail"
 _LOCAL_COSMOS_DEFAULT: Final = "http://localhost:8081"
 _ENV_INTERACTION_CONTAINER: Final = "NS_INTERACTION_CONTENT_CONTAINER"
 _ENV_INTERACTION_ACCOUNT: Final = "NS_INTERACTION_CONTENT_STORAGE_ACCOUNT"
@@ -438,6 +458,165 @@ def _interaction_backends(ctx: BackendContext) -> object:
     return index, content
 
 
+# -- document stores of the remaining roles (item 6b) --------------------------------------------
+
+
+def _outbox_reader(db: Any) -> OutboxReader:
+    return OutboxReader(
+        CosmosOutboxStore(db.get_container_client(_OUTBOX_CONTAINER)),
+        CosmosCheckpointStore(db.get_container_client(_OUTBOX_CHECKPOINT_CONTAINER)),
+    )
+
+
+def _outbox_reader_port(ctx: BackendContext) -> object:
+    options = _options(ctx, ("db",), "outbox_reader")
+    return _outbox_reader(options["db"])
+
+
+def _aggregate_stores(ctx: BackendContext) -> object:
+    options = _options(ctx, ("db",), "aggregate_stores")
+    db = options["db"]
+    return (
+        CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+        CosmosLedgerStore(db.get_container_client(_LEDGER_CONTAINER)),
+    )
+
+
+def _catalog_store(ctx: BackendContext) -> object:
+    options = _options(ctx, ("db",), "catalog_store")
+    return CosmosCatalogRepository(options["db"].get_container_client(_CATALOG_CONTAINER))
+
+
+def _projection_stores(ctx: BackendContext) -> object:
+    _options(ctx, (), "projection_stores")
+    azure = _azure(ctx)
+    client, database = azure.cosmos_client(), azure.database_name()
+    return (
+        CosmosReviewQueue.from_client(client, database=database),
+        CosmosCandidateQuarantine.from_client(client, database=database),
+    )
+
+
+def _audit_chain(ctx: BackendContext) -> object:
+    _options(ctx, (), "audit_chain")
+    azure = _azure(ctx)
+    return CosmosAuditStore.from_client(
+        azure.cosmos_client(),
+        database=azure.database_name(),
+        container=_AUDIT_CONTAINER,
+        tail_container=_AUDIT_TAIL_CONTAINER,
+    )
+
+
+def _hitl_stores(ctx: BackendContext) -> object:
+    _options(ctx, (), "hitl_stores")
+    azure = _azure(ctx)
+    client, database = azure.cosmos_client(), azure.database_name()
+    return (
+        CosmosHitlStore.from_client(client, database=database),
+        CosmosDecisionStore.from_client(client, database=database),
+    )
+
+
+def _action_stores(ctx: BackendContext) -> object:
+    _options(ctx, (), "action_stores")
+    azure = _azure(ctx)
+    client, database = azure.cosmos_client(), azure.database_name()
+    return (
+        CosmosIntentStore.from_client(client, database=database),
+        CosmosExecutionControl.from_client(client, database=database),
+    )
+
+
+async def _gateway_store(ctx: BackendContext) -> object:
+    """The gateway registry; its container is created first only when ``create`` is true."""
+    options = _options(ctx, ("db", "create"), "gateway_store")
+    if options.get("create"):
+        await create_gateway_container(options["db"])
+    azure = _azure(ctx)
+    return CosmosGatewayStore.from_client(azure.cosmos_client(), database=azure.database_name())
+
+
+def _apim_records(ctx: BackendContext) -> object:
+    """``records_for(registration)``: the APIM apply-record store of one gateway."""
+    _options(ctx, (), "apim_records")
+    from neurosphere_workers.actions.apim import apim_record_store
+
+    azure = _azure(ctx)
+    client, database = azure.cosmos_client(), azure.database_name()
+
+    def records_for(registration: Any) -> Any:
+        return apim_record_store(client, database=database, registration=registration)
+
+    return records_for
+
+
+def _apply_records(ctx: BackendContext) -> object:
+    _options(ctx, (), "apply_records")
+    azure = _azure(ctx)
+    return CosmosApplyRecordLookup(azure.cosmos_client(), database=azure.database_name())
+
+
+def _recommendation_store(ctx: BackendContext) -> object:
+    _options(ctx, (), "recommendation_store")
+    azure = _azure(ctx)
+    return CosmosRecommendationStore.from_client(
+        azure.cosmos_client(), database=azure.database_name()
+    )
+
+
+def _evaluation_store(ctx: BackendContext) -> object:
+    _options(ctx, (), "evaluation_store")
+    azure = _azure(ctx)
+    return CosmosEvaluationStore.from_client(azure.cosmos_client(), database=azure.database_name())
+
+
+def _admin_config(ctx: BackendContext) -> object:
+    """The stored-settings repository: over the shared client, else over a client of its own."""
+    options = _options(ctx, ("shared", "cosmos_account"), "admin_config")
+    azure = _azure(ctx)
+    if options.get("shared"):
+        client = azure.cosmos_client()
+    else:
+        client = create_cosmos_client(
+            ctx.settings, lifetime=_lifetime(ctx), account=options.get("cosmos_account")
+        )
+    return CosmosAdminConfigRepository.from_client(client, database=azure.database_name())
+
+
+def _platform_control_backends(ctx: BackendContext) -> object:
+    """The Cosmos stores of the ``platform-control`` write target (PRP-108)."""
+    options = _options(ctx, ("db", "cloud"), "platform_control_backends")
+    from neurosphere_core.actions.platform_control import CosmosPriorStateStore
+    from neurosphere_core.governance.policy import (
+        CosmosBindingStore,
+        CosmosPolicyDefinitionStore,
+        CosmosViolationStore,
+    )
+    from neurosphere_core.interactions import (
+        DEFAULT_CAPTURE_POLICY_CONTAINER,
+        CosmosCapturePolicyStore,
+    )
+
+    azure = _azure(ctx)
+    client, database, db = azure.cosmos_client(), azure.database_name(), options["db"]
+    return PlatformControlBackends(
+        policies=CosmosPolicyDefinitionStore.from_client(client, database=database),
+        bindings=CosmosBindingStore(
+            CosmosAdminConfigRepository.from_client(
+                client, database=database, cloud=options["cloud"]
+            )
+        ),
+        capture_policies=CosmosCapturePolicyStore.from_client(
+            client, database=database, container=DEFAULT_CAPTURE_POLICY_CONTAINER
+        ),
+        snapshots=CosmosPriorStateStore.from_client(client, database=database),
+        violations=CosmosViolationStore.from_client(client, database=database),
+        catalog=CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+        metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+    )
+
+
 def register(registry: WorkerBackendRegistry) -> None:
     """Register the core Azure ports and the worker ports for ``DeploymentTarget.AZURE``."""
     core_azure.register(registry)
@@ -451,3 +630,17 @@ def register(registry: WorkerBackendRegistry) -> None:
     registry.register(target, WorkerPortName.price_snapshot_loader, _price_snapshot_loader)
     registry.register(target, WorkerPortName.lifecycle_stores, _lifecycle_stores)
     registry.register(target, WorkerPortName.interaction_backends, _interaction_backends)
+    registry.register(target, WorkerPortName.aggregate_stores, _aggregate_stores)
+    registry.register(target, WorkerPortName.outbox_reader, _outbox_reader_port)
+    registry.register(target, WorkerPortName.catalog_store, _catalog_store)
+    registry.register(target, WorkerPortName.projection_stores, _projection_stores)
+    registry.register(target, WorkerPortName.audit_chain, _audit_chain)
+    registry.register(target, WorkerPortName.hitl_stores, _hitl_stores)
+    registry.register(target, WorkerPortName.action_stores, _action_stores)
+    registry.register(target, WorkerPortName.gateway_store, _gateway_store)
+    registry.register(target, WorkerPortName.apim_records, _apim_records)
+    registry.register(target, WorkerPortName.platform_control_backends, _platform_control_backends)
+    registry.register(target, WorkerPortName.apply_records, _apply_records)
+    registry.register(target, WorkerPortName.recommendation_store, _recommendation_store)
+    registry.register(target, WorkerPortName.evaluation_store, _evaluation_store)
+    registry.register(target, WorkerPortName.admin_config, _admin_config)

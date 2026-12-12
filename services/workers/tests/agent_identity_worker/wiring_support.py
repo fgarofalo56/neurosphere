@@ -20,7 +20,7 @@ from neurosphere_workers.projections.outbox import (
     OutboxEntry,
     OutboxReader,
 )
-from neurosphere_workers.runtime import factories
+from neurosphere_workers.runtime import backends_azure, factories
 from neurosphere_workers.runtime.factories import RuntimeConfig
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
@@ -145,8 +145,17 @@ def install(monkeypatch: pytest.MonkeyPatch) -> Rig:
         "_outbox_reader": lambda _db: rig.reader(),
         "_tick_role": lambda name, tick, _cfg: TickHolder(name, tick),
     }
+    # PRP-88 item 6b: the Cosmos constructions live in the Azure provider module.
+    provider = {
+        "CosmosCatalogRepository",
+        "CosmosReviewQueue",
+        "CosmosCandidateQuarantine",
+        "CosmosAggregateStore",
+        "CosmosLedgerStore",
+        "_outbox_reader",
+    }
     for name, value in patches.items():
-        monkeypatch.setattr(factories, name, value)
+        monkeypatch.setattr(backends_azure if name in provider else factories, name, value)
     return rig
 
 
