@@ -633,6 +633,73 @@ def new_credential(authority: str, **options: Any) -> Any:
     return DefaultAzureCredential(authority=authority, **options)
 
 
+def new_archive_container(
+    settings: Settings,
+    archive: ArchiveSettings,
+    *,
+    lifetime: ClientLifetime,
+    credential: Any | None = None,
+) -> Any:
+    """The archive ``ContainerClient`` (moved from ``archive/factory.create_archive_sink``).
+
+    A connection string only when ``NS_ENV=local``; managed identity everywhere else. The caller
+    registers the client with the lifetime.
+    """
+    if settings.env == "local":
+        conn = os.environ.get(ENV_BLOB_CONNECTION_STRING)
+        if not conn:
+            raise _config_error("/connection_string", f"{ENV_BLOB_CONNECTION_STRING} is required")
+        return ContainerClient.from_connection_string(conn, archive.container)
+    if not archive.storage_account:
+        raise _config_error("/storage_account", "NS_ARCHIVE_STORAGE_ACCOUNT is required")
+    if credential is None:
+        credential = lifetime.register(
+            DefaultAzureCredential(authority=settings.cloud_profile.login_host)
+        )
+    url = blob_account_url(settings.cloud_profile, archive.storage_account)
+    return ContainerClient(url, archive.container, credential=credential)
+
+
+def new_quarantine_container(
+    settings: Settings,
+    quarantine: QuarantineSettings,
+    *,
+    lifetime: ClientLifetime,
+    credential: Any | None = None,
+    connection_string: str | None = None,
+) -> Any:
+    """The quarantine ``ContainerClient`` (moved from ``quarantine/blob``); keys only when local."""
+    if settings.env == "local":
+        conn = connection_string or os.environ.get(ENV_BLOB_CONNECTION_STRING)
+        if not conn:
+            raise InvalidSchemaError(
+                f"{ENV_BLOB_CONNECTION_STRING} is required",
+                errors=[ValidationIssue("/connection_string", "required")],
+                reason="config",
+            )
+        return ContainerClient.from_connection_string(conn, quarantine.container)
+    if connection_string is not None:
+        raise InvalidSchemaError(
+            "connection_string is only allowed when NS_ENV=local; use managed identity",
+            errors=[ValidationIssue("/connection_string", "local only")],
+            reason="config",
+        )
+    if not quarantine.storage_account:
+        raise InvalidSchemaError(
+            "storage account is required",
+            errors=[ValidationIssue("/storage_account", "required")],
+            reason="config",
+        )
+    cred = credential or lifetime.register(
+        DefaultAzureCredential(authority=settings.cloud_profile.login_host)
+    )
+    return ContainerClient(
+        blob_account_url(settings.cloud_profile, quarantine.storage_account),
+        quarantine.container,
+        credential=cred,
+    )
+
+
 def search_capability(cloud: str, region: str) -> Any:
     """The Azure AI Search capability of ``region`` (the worker's search write-through gate)."""
     return azure_search_capability(cloud, region)

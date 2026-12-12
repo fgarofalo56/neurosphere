@@ -37,15 +37,9 @@ CHECKED_GLOBS = (
     "admin_platform/prices.py",
 )
 
-#: Named Azure adapter modules that may build Azure clients. Each entry carries its reason.
-NAMED_EXCEPTIONS: dict[str, str] = {
-    # The Azure blob container clients live here; callers reach them through the object_store
-    # port in create_archive_sink/create_quarantine_container's callers, but these two
-    # construction functions keep their public signatures (clarification 14) and are the
-    # blob adapter of the archive and quarantine sinks.
-    "archive/factory.py": "create_archive_sink builds the blob container client (public signature)",
-    "quarantine/blob.py": "create_quarantine_container builds the blob container client",
-}
+#: Excluded by file name only: the Azure adapters (``*cosmos*`` and ``backends_azure.py``).
+#: ``archive/factory.py`` and ``quarantine/blob.py`` are checked: their client construction
+#: lives in the provider (``new_archive_container`` / ``new_quarantine_container``).
 
 _AZURE_SEGMENT = re.compile(r"azure|cosmos|eventhubs")
 
@@ -93,22 +87,13 @@ def _checked_files() -> list[Path]:
         files.update(PACKAGE.glob(pattern))
     files.update(CORE_PACKAGE / name for name in CORE_MODULES)
     return sorted(
-        path
-        for path in files
-        if "cosmos" not in path.name
-        and path.name != "backends_azure.py"
-        and path.relative_to(PACKAGE.parent if PACKAGE in path.parents else CORE_PACKAGE.parent)
-        .as_posix()
-        .removeprefix("neurosphere_workers/")
-        not in NAMED_EXCEPTIONS
+        path for path in files if "cosmos" not in path.name and path.name != "backends_azure.py"
     )
 
 
 def test_every_glob_matches_a_module() -> None:
     for pattern in CHECKED_GLOBS:
         assert list(PACKAGE.glob(pattern)), pattern
-    for name in NAMED_EXCEPTIONS:
-        assert (PACKAGE / name).is_file(), name
     for name in CORE_MODULES:
         assert (CORE_PACKAGE / name).is_file(), name
 

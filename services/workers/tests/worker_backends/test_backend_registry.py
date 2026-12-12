@@ -26,7 +26,16 @@ from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, Wo
 REWIRED_ROLES = ("ingestion", "projections", "aggregates", "lifecycle")
 NON_AZURE = (DeploymentTarget.AWS, DeploymentTarget.GCP, DeploymentTarget.KUBERNETES)
 #: Every Azure client constructor the workers reach; each is replaced by a tripwire off Azure.
-CONSTRUCTORS = ("create_cosmos_client", "create_eventhub_consumer", "create_checkpoint_store")
+CONSTRUCTORS = (
+    "create_cosmos_client",
+    "create_eventhub_consumer",
+    "create_checkpoint_store",
+    "DefaultAzureCredential",
+    "AzureBlobExportSource",
+    "AzureBillingConnector",
+    "AzureMonitorAiPoller",
+    "CosmosCatalogRepository",
+)
 
 
 def _config(platform: DeploymentTarget = DeploymentTarget.AZURE) -> factories.RuntimeConfig:
@@ -155,6 +164,56 @@ async def test_an_item_6b_role_refuses_to_build_off_azure(
             await builder(_config(target), lifetime)
     assert info.value.code == "capability_unavailable"
     assert info.value.reason == "platform_backend_missing"
+    assert called == []
+
+
+#: PRP-88 item 6c: idle and configured paths of the six remaining roles.
+ROLES_6C = (
+    "foundry_discovery",
+    "foundry_discovery_configured",
+    "billing_export",
+    "billing_export_configured",
+    "azure_monitor_ai",
+    "azure_monitor_ai_configured",
+    "detections",
+    "policy_eval",
+    "notifications",
+)
+#: Roles whose builder module is not owned by the runtime: refused by ``role_factories``
+#: before the builder runs (the builder objects themselves are pinned by their own tests).
+ROLES_REFUSED_BY_FACTORY = ("detections", "policy_eval")
+
+
+@pytest.mark.parametrize("target", NON_AZURE)
+@pytest.mark.parametrize("role", ROLES_6C)
+async def test_an_item_6c_role_refuses_to_build_off_azure(
+    monkeypatch: pytest.MonkeyPatch, target: DeploymentTarget, role: str
+) -> None:
+    base = role.removesuffix("_configured")
+    if role == "foundry_discovery_configured":
+        monkeypatch.setenv("NS_FOUNDRY_DISCOVERY_PROJECTS", "res/proj")
+        monkeypatch.setenv("NS_FOUNDRY_DISCOVERY_DOMAIN_ID", "d1")
+    if role == "billing_export_configured":
+        monkeypatch.setenv(
+            "NS_BILLING_EXPORT_STORAGE_ACCOUNT_URL", "https://x.blob.core.windows.net"
+        )
+        monkeypatch.setenv("NS_BILLING_EXPORT_CONTAINER", "c")
+        monkeypatch.setenv("NS_BILLING_EXPORT_MANIFEST_BLOB", "m.json")
+    if role == "azure_monitor_ai_configured":
+        monkeypatch.setenv("NS_AZURE_MONITOR_AI_DOMAIN_ID", "d1")
+    called = _no_azure_clients(monkeypatch)
+    cfg = _config(target)
+    async with ClientLifetime() as lifetime:
+        if base in ROLES_REFUSED_BY_FACTORY:
+            factory = factories.role_factories(cfg, (base,))[base]
+            with pytest.raises(RoleConfigError) as config_info:
+                await factory(lifetime)
+            assert config_info.value.reason == "platform_backend_missing"
+        else:
+            with pytest.raises(PortUnavailableError) as info:
+                await factories.BUILDERS[base](cfg, lifetime)
+            assert info.value.code == "capability_unavailable"
+            assert info.value.reason == "platform_backend_missing"
     assert called == []
 
 
