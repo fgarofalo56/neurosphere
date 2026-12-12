@@ -6,7 +6,7 @@ managed identity everywhere else. Not used by tests (they inject a fake containe
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Any
 
 from neurosphere_core.clients.lifetime import ClientLifetime
 from neurosphere_core.cloud import CloudName, Settings
@@ -16,8 +16,8 @@ from neurosphere_workers.archive.settings import ArchiveSettings, resolve_pseudo
 from neurosphere_workers.archive.sink import BlobArchiveSink
 from neurosphere_workers.runtime.backends import provider_module
 
-if TYPE_CHECKING:
-    from azure.core.credentials_async import AsyncTokenCredential
+# Vendor-neutral alias: the async token credential is created by the caller, passed opaquely.
+type AsyncTokenCredential = Any
 
 
 def _config_error(pointer: str, detail: str) -> InvalidSchemaError:

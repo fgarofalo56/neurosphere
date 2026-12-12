@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator, Mapping
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Any, Protocol
 
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
@@ -43,9 +43,10 @@ from neurosphere_workers.ingestion.models import QuarantineRecord
 from neurosphere_workers.ingestion.reasons import QuarantineReason
 from neurosphere_workers.runtime.backends import provider_module
 
-if TYPE_CHECKING:
-    from azure.core.credentials_async import AsyncTokenCredential
-    from azure.storage.blob.aio import ContainerClient
+# Vendor-neutral aliases: the credential is created by the caller and the container client by the
+# provider backend; both are passed opaquely.
+type AsyncTokenCredential = Any
+type ContainerClient = Any
 
 RECORDS_PREFIX = "records/"
 REPLAYED_PREFIX = "replayed/"
