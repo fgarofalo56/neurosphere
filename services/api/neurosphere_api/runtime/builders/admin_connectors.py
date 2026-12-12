@@ -20,11 +20,11 @@ from typing import Final
 
 from neurosphere_core.admin import (
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.admin.connectors import ConnectorConfigAdmin
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
+from neurosphere_core.platform.registry import PortName
 from neurosphere_workers.connector_config import VALIDATORS
 
 from neurosphere_api.admin.sources.connectors.service import (
@@ -55,11 +55,7 @@ def _repository(ctx: BuildContext) -> AdminConfigRepository:
     if isinstance(ctx.overrides.policy_repository, InMemoryPolicyRepository):
         # Tests and the local sandbox composed on an in-memory policy store: same for this one.
         return InMemoryAdminConfigRepository(cloud=cloud)  # type: ignore[arg-type]
-    return CosmosAdminConfigRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
+    return ctx.port(PortName.admin_config_store, cloud=cloud)
 
 
 def _plane(ctx: BuildContext) -> ConnectorAdminPlane:

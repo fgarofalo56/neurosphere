@@ -4,7 +4,7 @@ Non-streaming POST to an Azure OpenAI-style deployment; the rubric verdict is re
 object and parsed strictly. The endpoint must belong to the deployment cloud (a Government judge
 never calls a Commercial host and vice versa); that check runs at construction, before any
 request. The payload is redacted before transmission. Identity is a caller-supplied
-``AsyncTokenCredential`` (managed identity), never a key. The transport is injectable so tests
+``TokenSource`` (managed identity), never a key. The transport is injectable so tests
 replay recorded HTTP fixtures and never open a socket.
 
 A verdict that is not valid JSON, or does not match the schema, is an abstention with a recorded
@@ -23,7 +23,6 @@ import logging
 from typing import Any, Final
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from neurosphere_core.copilot.models.endpoints import (
@@ -34,7 +33,12 @@ from neurosphere_core.copilot.models.endpoints import (
 )
 from neurosphere_core.copilot.models.normalize import invalid_response
 from neurosphere_core.copilot.models.redaction import redact_value
-from neurosphere_core.copilot.models.rest import REQUEST_TIMEOUT, bearer_headers, error_for_status
+from neurosphere_core.copilot.models.rest import (
+    REQUEST_TIMEOUT,
+    TokenSource,
+    bearer_headers,
+    error_for_status,
+)
 from neurosphere_core.errors import CapabilityUnavailableError
 from neurosphere_core.evaluation.judge import JudgeRequest, JudgeResponse
 
@@ -78,7 +82,7 @@ class EndpointJudge:
         config: AdapterConfig,
         *,
         cloud: Cloud,
-        credential: AsyncTokenCredential,
+        credential: TokenSource,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if config.kind != "approved_endpoint":

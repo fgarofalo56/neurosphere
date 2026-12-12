@@ -56,6 +56,8 @@ class FakeApi:
         self.interactions = 0
         self.fail: set[tuple[str, str]] = set()
         self.unconfigured_channels = False
+        # Entities that exist but the caller cannot read (the real API answers 403 for them too).
+        self.hidden_entities: set[str] = set()
 
     def __call__(
         self, method: str, url: str, headers: Mapping[str, str], body: bytes | None
@@ -86,6 +88,8 @@ class FakeApi:
             return r(200, tag, doc) if doc else r(404)
         entities = "/api/v1/catalog/entities"
         if path == entities and method == "POST":
+            if data["id"] in self.entities:
+                return r(409, {}, {"code": "conflict"})
             self.entities[data["id"]] = dict(data)
             return r(201, tag, data)
         if path.startswith(entities + "/"):
@@ -94,7 +98,10 @@ class FakeApi:
                 self.entities[rest[: -len("/deprecate")]]["lifecycle_status"] = "deprecated"
                 return r(200, tag, {})
             doc = self.entities.get(rest)
-            return r(200, tag, doc) if doc else r(404)
+            # Like the real API: a missing (or out-of-scope) entity is 403, never 404.
+            if doc is None or rest in self.hidden_entities:
+                return r(403, {}, {"code": "forbidden"})
+            return r(200, tag, doc)
         m = re.fullmatch(r"/api/v1/governance/policy/domains/(.+)/policies(?:/(.+))?", path)
         if m:
             if method == "POST":
@@ -309,6 +316,34 @@ def test_seed_is_idempotent(tmp_path: Path) -> None:
     assert first > 0
     assert _run_seed(api, _full_args(tmp_path)) == seed.EXIT_OK
     assert len(api.writes()) == first  # a second run writes nothing
+
+
+def test_a_catalog_entity_that_exists_but_reads_as_403_is_reported_as_existing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The catalog answers 403 (not 404) for a missing id, so the seed tries the create; a 409 then
+    # means the entity was there all along (PRP-66 item 11b: first hosted run).
+    api = FakeApi()
+    assert _run_seed(api, _full_args(tmp_path)) == seed.EXIT_OK
+    api.hidden_entities.update(api.entities)
+    capsys.readouterr()
+    assert _run_seed(api, _full_args(tmp_path)) == seed.EXIT_OK
+    out = capsys.readouterr().out
+    assert "failed" not in out
+    assert "exists   agent " in out or "exists   agent\n" in out
+
+
+class _CreateRefusedApi(FakeApi):
+    def _route(self, method: str, path: str, data: Any) -> Any:
+        if method == "POST" and path == "/api/v1/catalog/entities":
+            return seed.ApiResponse(403, {}, {"code": "forbidden"})
+        return super()._route(method, path, data)
+
+
+def test_a_refused_catalog_create_after_a_403_lookup_fails_the_run(tmp_path: Path) -> None:
+    api = _CreateRefusedApi()
+    assert _run_seed(api, _full_args(tmp_path)) != seed.EXIT_OK
+    assert not api.entities
 
 
 def test_the_webhook_channel_holds_references_never_a_url(tmp_path: Path) -> None:

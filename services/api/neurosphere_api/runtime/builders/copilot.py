@@ -49,7 +49,6 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
 
-from azure.identity.aio import DefaultAzureCredential
 from fastapi import Request
 from neurosphere_core.admin.runtime import copilot_init_args
 from neurosphere_core.copilot.models import (
@@ -61,15 +60,17 @@ from neurosphere_core.copilot.models import (
 )
 from neurosphere_core.copilot.models.endpoints import require_endpoint
 from neurosphere_core.errors import CapabilityUnavailableError, DependencyTransientError
+from neurosphere_core.platform.registry import PortName
 from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neurosphere_api.admin.system.stored import STORED_SETTINGS
-from neurosphere_api.copilot import CosmosConversationStore, configure_copilot
+from neurosphere_api.copilot import configure_copilot
 from neurosphere_api.copilot.dependencies import get_copilot
 from neurosphere_api.copilot.evidence import StoreEvidenceReader
 from neurosphere_api.copilot.store import ConversationStore
 from neurosphere_api.copilot.tooling import CopilotToolAuditor, build_tool_ports
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AGGREGATE_READER,
     CATALOG_REPOSITORY,
@@ -172,14 +173,20 @@ def _reason(code: str | None, fallback: str) -> str:
     return code if code is not None and is_reason_code(code) else fallback
 
 
-def _credential(ctx: BuildContext) -> DefaultAzureCredential:
+def _credential(ctx: BuildContext) -> Any:
     """Managed / workload identity; the developer chain only when ``NS_ENV=local``."""
-    credential = DefaultAzureCredential(
+    credential = ctx.port(
+        ApiPortName.credential,
         authority=ctx.settings.cloud_profile.login_host,
         exclude_environment_credential=ctx.settings.env != "local",
     )
     ctx.lifetime.register(credential)  # type: ignore[arg-type]  # closes via close()
     return credential
+
+
+def _token_provider(ctx: BuildContext) -> Any:
+    """A ``TokenProvider`` over the credential above; the credential stays the closing owner."""
+    return ctx.port(PortName.token_provider, credential=_credential(ctx))
 
 
 def _adapter(ctx: BuildContext, settings: CopilotRuntimeSettings) -> ModelAdapter:
@@ -195,7 +202,7 @@ def _adapter(ctx: BuildContext, settings: CopilotRuntimeSettings) -> ModelAdapte
     if not entry.enabled:
         raise ComponentUnavailableError(_reason(entry.reason_code, "capability_unavailable"))
     try:
-        return create_adapter(entry, cloud=cloud, credential=_credential(ctx))
+        return create_adapter(entry, cloud=cloud, credential=_token_provider(ctx))
     except CapabilityUnavailableError as exc:
         raise ComponentUnavailableError(_reason(exc.reason, "capability_unavailable")) from None
 
@@ -206,9 +213,7 @@ def _conversation_store(ctx: BuildContext) -> ConversationStore:
         if not isinstance(override, ConversationStore):
             raise ComponentUnavailableError("copilot_conversation_store_invalid")
         return override
-    return CosmosConversationStore.from_client(
-        ctx.cosmos_client(), database=ctx.store_settings().database
-    )
+    return ctx.port(ApiPortName.conversation_store)
 
 
 def _date_clock(ctx: BuildContext) -> Callable[[], datetime] | None:

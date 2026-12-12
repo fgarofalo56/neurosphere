@@ -19,12 +19,10 @@ repository is read per request: without it every mutation fails closed.
 from __future__ import annotations
 
 import logging
-import os
-from typing import Any, Final
+from typing import Final
 
 from neurosphere_core.admin import (
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.admin.platform import (
@@ -36,11 +34,11 @@ from neurosphere_core.admin.platform import (
     ReviewPolicyAdmin,
 )
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
-from neurosphere_core.clients.factories import ENV_COSMOS_ENDPOINT, ENV_COSMOS_KEY
+from neurosphere_core.platform.registry import PortName
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore, PriceSnapshotStore
-from neurosphere_core.pricing.cosmos_store import CosmosPriceSnapshotStore
 
 from neurosphere_api.admin.platform.service import PlatformAdminPlane, configure_admin_platform
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     DOMAIN_REGISTRY,
@@ -53,7 +51,6 @@ from neurosphere_api.runtime.builders import (
 __all__ = ["BUILDER", "COMPONENTS", "build"]
 
 COMPONENTS: Final = ("admin_platform",)
-_LOCAL_COSMOS_DEFAULT: Final = "https://127.0.0.1:8081"
 
 _log = logging.getLogger("neurosphere_api.runtime")
 
@@ -71,31 +68,7 @@ def _repository(ctx: BuildContext) -> AdminConfigRepository:
         return override
     if _in_memory(ctx):
         return InMemoryAdminConfigRepository(cloud=cloud)  # type: ignore[arg-type]
-    return CosmosAdminConfigRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
-
-
-def _sync_client(ctx: BuildContext) -> Any:
-    """A sync Cosmos client for the price store (never used on the event loop)."""
-    from azure.cosmos import CosmosClient
-    from azure.identity import DefaultAzureCredential
-
-    if ctx.settings.env == "local":
-        key = os.environ.get(ENV_COSMOS_KEY)
-        if not key:
-            raise ComponentUnavailableError("cosmos_key_missing")
-        endpoint = os.environ.get(ENV_COSMOS_ENDPOINT, _LOCAL_COSMOS_DEFAULT)
-        return CosmosClient(endpoint, key, enable_endpoint_discovery=False)
-    account = ctx.store_settings().cosmos_account
-    if not account:
-        raise ComponentUnavailableError("cosmos_account_missing")
-    profile = ctx.settings.cloud_profile
-    return CosmosClient(
-        profile.cosmos_endpoint(account), DefaultAzureCredential(authority=profile.login_host)
-    )
+    return ctx.port(PortName.admin_config_store, cloud=cloud)
 
 
 def _price_store(ctx: BuildContext) -> PriceSnapshotStore:
@@ -106,8 +79,8 @@ def _price_store(ctx: BuildContext) -> PriceSnapshotStore:
         return override
     if _in_memory(ctx):
         return InMemoryPriceSnapshotStore()
-    ctx.cosmos_client()  # same availability gate as every other Cosmos-backed component
-    client = _sync_client(ctx)
+    ctx.port(ApiPortName.cosmos_client)  # same availability gate as every other Cosmos component
+    client = ctx.port(ApiPortName.sync_cosmos_client, account=ctx.store_settings().cosmos_account)
 
     async def close() -> None:
         close_sync = getattr(client, "close", None)
@@ -115,7 +88,7 @@ def _price_store(ctx: BuildContext) -> PriceSnapshotStore:
             close_sync()
 
     ctx.on_shutdown(close)
-    return CosmosPriceSnapshotStore.from_client(client, database=ctx.store_settings().database)
+    return ctx.port(PortName.price_snapshot_store, client=client)
 
 
 def _plane(ctx: BuildContext) -> tuple[PlatformAdminPlane, DomainRegistry, AdminConfigRepository]:

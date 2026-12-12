@@ -16,6 +16,7 @@ dependencies = [
   "azure-identity>=1.26,<2",
   "azure-monitor-opentelemetry>=1.8,<2",
   "opentelemetry-sdk>=1.30,<2",
+  "opentelemetry-exporter-otlp-proto-http>=1.30,<2",
   "aiohttp>=3.9,<4",
   "httpx>=0.28,<0.29",
   "pyjwt[crypto]>=2.15,<3",

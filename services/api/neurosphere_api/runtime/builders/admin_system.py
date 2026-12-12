@@ -19,11 +19,11 @@ from typing import Final
 
 from neurosphere_core.admin import (
     AdminConfigRepository,
-    CosmosAdminConfigRepository,
     InMemoryAdminConfigRepository,
 )
 from neurosphere_core.admin.runtime import STORED_SETTINGS_UNCONFIGURED, StoredSettingsSnapshot
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
+from neurosphere_core.platform.registry import PortName
 
 from neurosphere_api.admin.system.service import SystemAdminPlane, configure_admin_system
 from neurosphere_api.admin.system.stored import STORED_SETTINGS
@@ -50,11 +50,7 @@ def _repository(ctx: BuildContext) -> AdminConfigRepository:
         return override
     if isinstance(ctx.overrides.policy_repository, InMemoryPolicyRepository):
         return InMemoryAdminConfigRepository(cloud=cloud)  # type: ignore[arg-type]
-    return CosmosAdminConfigRepository.from_client(
-        ctx.cosmos_client(),
-        database=ctx.store_settings().database,
-        cloud=cloud,  # type: ignore[arg-type]
-    )
+    return ctx.port(PortName.admin_config_store, cloud=cloud)
 
 
 def _customer_binding(ctx: BuildContext) -> str:
