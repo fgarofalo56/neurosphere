@@ -277,6 +277,81 @@ async def check_one_group_member_per_partition(h: StreamHarness) -> None:
     assert not overlaps, f"a partition was read by two members at once: {overlaps}"
 
 
+async def check_on_committed_runs_after_the_commit(h: StreamHarness) -> None:
+    """``on_committed`` fires for a handled batch, and only once its position is committed.
+
+    The callback blocks forever after reporting, and the consumer is then cancelled while it is
+    stuck in there. A consumer that notified BEFORE committing has committed nothing at that
+    point, so the group's next consumer would be handed the same events again. Observed only
+    through what that next consumer receives.
+    """
+    pid = h.partitions[0]
+    await h.publish(pid, _bodies("k", 2))
+    handled: list[bytes] = []
+    notified: list[bytes] = []
+    reported = asyncio.Event()
+
+    async def handler(batch: EventBatch) -> None:
+        handled.extend(e.body for e in batch.events)
+
+    async def on_committed(batch: EventBatch) -> None:
+        notified.extend(e.body for e in batch.events)
+        if len(notified) >= 2:
+            reported.set()
+        await asyncio.Event().wait()
+
+    task = asyncio.create_task(
+        h.new_consumer("notify").run(
+            handler, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT, on_committed=on_committed
+        )
+    )
+    try:
+        try:
+            await asyncio.wait_for(reported.wait(), _timeout(h))
+        except TimeoutError:
+            raise AssertionError("on_committed was never called for handled events") from None
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, _FailureError):
+            await task
+    assert notified == _bodies("k", 2), "on_committed must see every handled event once"
+    assert handled[: len(notified)] == notified, "on_committed saw events the handler had not"
+    later = _bodies("l", 2)
+    await h.publish(pid, later)
+    collector = _Collector(len(later))
+    await _drain(h.new_consumer("notify"), collector, _timeout(h))
+    assert collector.bodies == later, "on_committed was called before the position was committed"
+
+
+async def check_on_committed_not_called_when_the_handler_fails(h: StreamHarness) -> None:
+    """A batch whose handler raised is not committed, so ``on_committed`` must not fire for it."""
+    pid = h.partitions[0]
+    await h.publish(pid, _bodies("f", 2))
+    attempted = asyncio.Event()
+    notified: list[EventBatch] = []
+
+    async def handler(batch: EventBatch) -> None:
+        attempted.set()
+        await _raise_failure()
+
+    async def on_committed(batch: EventBatch) -> None:
+        notified.append(batch)
+
+    task = asyncio.create_task(
+        h.new_consumer("notify-fail").run(
+            handler, max_batch_size=MAX_BATCH, max_wait_seconds=MAX_WAIT, on_committed=on_committed
+        )
+    )
+    try:
+        await asyncio.wait_for(attempted.wait(), _timeout(h))
+        await asyncio.sleep(0.3)  # time for a wrong notification (or a redelivery) to show up
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, _FailureError):
+            await task
+    assert not notified, "on_committed was called for a batch whose handler failed"
+
+
 CHECKS: dict[str, Check] = {
     "delivers_in_order_per_partition": check_delivers_in_order_per_partition,
     "commit_only_after_handler_returns": check_commit_only_after_handler_returns,
@@ -284,4 +359,8 @@ CHECKS: dict[str, Check] = {
     "restart_resumes_from_committed_position": check_restart_resumes_from_committed_position,
     "groups_are_independent": check_groups_are_independent,
     "one_group_member_per_partition": check_one_group_member_per_partition,
+    "on_committed_runs_after_the_commit": check_on_committed_runs_after_the_commit,
+    "on_committed_not_called_when_the_handler_fails": (
+        check_on_committed_not_called_when_the_handler_fails
+    ),
 }

@@ -133,7 +133,7 @@ async def test_sdk_clients_are_configured_from_the_government_profile() -> None:
             credential=credential,  # type: ignore[arg-type]
         )
         assert archive.cloud == "government"
-        assert archive._container.url.startswith(  # type: ignore[attr-defined]
+        assert archive._store._container.url.startswith(  # type: ignore[attr-defined]
             "https://stgov.blob.core.usgovcloudapi.net/"
         )
 

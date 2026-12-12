@@ -15,8 +15,10 @@ from typing import Any
 
 import pytest
 from neurosphere_core.eventstream import (
+    BatchCommitted,
     BatchHandler,
     ConsumedEvent,
+    EventBatch,
     EventConsumer,
     InMemoryEventConsumer,
     InMemoryEventStream,
@@ -59,15 +61,65 @@ class CommitFirstConsumer(InMemoryEventConsumer):
     """Broken twin: advances the committed position before the handler runs."""
 
     async def _process(
-        self, handler: BatchHandler, partition_id: str, events: list[ConsumedEvent]
+        self,
+        handler: BatchHandler,
+        partition_id: str,
+        events: list[ConsumedEvent],
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         self._stream._commit(self._group, partition_id, events[-1])
-        await super()._process(handler, partition_id, events)
+        await super()._process(handler, partition_id, events, on_committed)
 
 
 class BrokenHarness(MemoryHarness):
     def new_consumer(self, group: str) -> EventConsumer:
         return CommitFirstConsumer(self.stream, group)
+
+
+class NotifyFirstConsumer(InMemoryEventConsumer):
+    """Broken twin: tells ``on_committed`` before it commits."""
+
+    async def _process(
+        self,
+        handler: BatchHandler,
+        partition_id: str,
+        events: list[ConsumedEvent],
+        on_committed: BatchCommitted | None = None,
+    ) -> None:
+        batch = EventBatch(partition_id=partition_id, events=tuple(events))
+        await handler(batch)
+        if on_committed is not None:
+            await on_committed(batch)
+        self._stream._commit(self._group, partition_id, events[-1])
+
+
+class NotifyAlwaysConsumer(InMemoryEventConsumer):
+    """Broken twin: tells ``on_committed`` even when the handler failed."""
+
+    async def _process(
+        self,
+        handler: BatchHandler,
+        partition_id: str,
+        events: list[ConsumedEvent],
+        on_committed: BatchCommitted | None = None,
+    ) -> None:
+        batch = EventBatch(partition_id=partition_id, events=tuple(events))
+        try:
+            await handler(batch)
+        finally:
+            if on_committed is not None:
+                await on_committed(batch)
+        self._stream._commit(self._group, partition_id, events[-1])
+
+
+class NotifyFirstHarness(MemoryHarness):
+    def new_consumer(self, group: str) -> EventConsumer:
+        return NotifyFirstConsumer(self.stream, group)
+
+
+class NotifyAlwaysHarness(MemoryHarness):
+    def new_consumer(self, group: str) -> EventConsumer:
+        return NotifyAlwaysConsumer(self.stream, group)
 
 
 class NoLeaseStream(InMemoryEventStream):
@@ -96,6 +148,19 @@ async def test_commit_first_twin_fails(name: str, monkeypatch: pytest.MonkeyPatc
         await checks.CHECKS[name](BrokenHarness())
 
 
+async def test_notify_first_twin_fails_the_after_commit_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checks, "TIMEOUT", 1.0)
+    with pytest.raises(AssertionError, match="before the position was committed"):
+        await checks.CHECKS["on_committed_runs_after_the_commit"](NotifyFirstHarness())
+
+
+async def test_notify_always_twin_fails_the_handler_failure_check() -> None:
+    with pytest.raises(AssertionError, match="handler failed"):
+        await checks.CHECKS["on_committed_not_called_when_the_handler_fails"](NotifyAlwaysHarness())
+
+
 async def test_no_lease_twin_fails_the_group_member_check() -> None:
     with pytest.raises(AssertionError, match="read by two members at once"):
         await checks.CHECKS["one_group_member_per_partition"](NoLeaseHarness())
@@ -116,4 +181,6 @@ def test_checks_table_is_complete() -> None:
         "restart_resumes_from_committed_position",
         "groups_are_independent",
         "one_group_member_per_partition",
+        "on_committed_runs_after_the_commit",
+        "on_committed_not_called_when_the_handler_fails",
     }

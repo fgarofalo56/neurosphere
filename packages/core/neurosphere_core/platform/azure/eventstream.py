@@ -5,7 +5,8 @@ owns partition load balancing, ownership and its blob checkpoint store, so this 
 machinery and adds the port's delivery contract on top:
 
 * every non-empty SDK batch becomes one ``EventBatch`` (events of one partition, in order);
-* ``update_checkpoint(events[-1])`` is called only after the handler returned;
+* ``update_checkpoint(events[-1])`` is called only after the handler returned, then
+  ``on_committed`` (when given) is awaited; its errors are logged and swallowed;
 * a handler exception checkpoints nothing and is re-raised into the SDK, which behaves exactly as
   it always has: it releases the partition, re-claims it on the next load-balancing pass and
   redelivers from the last checkpoint, while ``receive_batch`` (and so ``run``) keeps running;
@@ -28,7 +29,13 @@ from azure.eventhub import EventData
 from azure.eventhub.aio import EventHubConsumerClient, PartitionContext
 
 from neurosphere_core.errors import DependencyTransientError
-from neurosphere_core.eventstream import BatchHandler, ConsumedEvent, EventBatch
+from neurosphere_core.eventstream import (
+    BatchCommitted,
+    BatchHandler,
+    ConsumedEvent,
+    EventBatch,
+    notify_committed,
+)
 
 __all__ = ["EventHubsEventConsumer", "to_consumed_event"]
 
@@ -57,7 +64,12 @@ class EventHubsEventConsumer:
         self._receiver: asyncio.Task[None] | None = None
 
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         if max_batch_size < 1:
             raise ValueError("max_batch_size must be at least 1")
@@ -72,6 +84,8 @@ class EventHubsEventConsumer:
             await handler(batch)  # an exception goes to the SDK: no checkpoint, redelivery
             # Only reached when the handler returned.
             await partition_context.update_checkpoint(events[-1])
+            # Committed: a callback error is logged, never raised into the SDK (no redelivery).
+            await notify_committed(on_committed, batch)
 
         receiver = asyncio.create_task(
             self._client.receive_batch(

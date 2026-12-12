@@ -8,12 +8,14 @@ consumer): no SDK object appears anywhere.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from neurosphere_core.errors import DependencyTransientError
 from neurosphere_core.eventstream import (
+    BatchCommitted,
     BatchHandler,
     ConsumedEvent,
     EventBatch,
@@ -80,7 +82,12 @@ class _ScriptedConsumer:
         self.committed_all = asyncio.Event()
 
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         for batch in self._batches:
             await handler(batch)
@@ -91,6 +98,8 @@ class _ScriptedConsumer:
                     len(self._sinks.quarantine.effects),
                 )
             )
+            if on_committed is not None:
+                await on_committed(batch)
         self.committed_all.set()
         if not self._end_after:
             await self._closed.wait()
@@ -101,6 +110,14 @@ class _ScriptedConsumer:
 
 def _garbage(seq: int) -> ConsumedEvent:
     return ConsumedEvent(body=_GARBAGE, offset=str(seq), sequence_number=seq, enqueued_time=_T0)
+
+
+def _event(record: logging.LogRecord) -> object:
+    return getattr(record, "event", None)
+
+
+def _checkpoint_logs(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if _event(r) == "ingestion.batch_checkpointed"]
 
 
 async def _until(predicate: Any, *, seconds: float = 5.0) -> None:
@@ -178,9 +195,15 @@ class _RedeliveringConsumer:
         self.committed = False
         self.attempts = 0
         self.failures = 0
+        self.redeliver = asyncio.Event()  # the test opens the gate once it has asserted
 
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         while not self._closed.is_set():
             if self.committed:
@@ -191,15 +214,20 @@ class _RedeliveringConsumer:
                 await handler(self._batch)
             except DependencyTransientError:
                 self.failures += 1
-                await asyncio.sleep(0.005)  # partition released and re-claimed
+                await self.redeliver.wait()  # released and re-claimed, on the test's cue
                 continue
             self.committed = True
+            if on_committed is not None:
+                await on_committed(self._batch)
 
     async def close(self) -> None:
         self._closed.set()
 
 
-async def test_a_pipeline_failure_does_not_end_run_and_the_batch_is_redelivered() -> None:
+async def test_a_pipeline_failure_does_not_end_run_and_the_batch_is_redelivered(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="neurosphere.workers.ingestion")
     sinks = _Sinks()
     sinks.quarantine.fail_transient(1)
     batch = EventBatch(partition_id="0", events=(_garbage(0),))
@@ -210,7 +238,9 @@ async def test_a_pipeline_failure_does_not_end_run_and_the_batch_is_redelivered(
     await _until(lambda: redelivering.failures == 1)
     assert not redelivering.committed, "a failed batch must not be checkpointed"
     assert not task.done(), "a transient pipeline error must not end the ingestion process"
+    assert not _checkpoint_logs(caplog), "a failed batch must not log as checkpointed"
 
+    redelivering.redeliver.set()  # only now may the double redeliver
     await _until(lambda: redelivering.committed)  # redelivered, processed, checkpointed
     assert redelivering.attempts == 2
     assert not task.done()
@@ -218,6 +248,49 @@ async def test_a_pipeline_failure_does_not_end_run_and_the_batch_is_redelivered(
 
     assert await asyncio.wait_for(task, 5) == 0
     assert len(sinks.quarantine.effects) == 1
+    assert len(_checkpoint_logs(caplog)) == 1
+
+
+async def test_a_committed_batch_logs_batch_checkpointed_once_after_the_commit(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="neurosphere.workers.ingestion")
+    sinks = _Sinks()
+    scripted = _ScriptedConsumer([EventBatch(partition_id="3", events=(_garbage(0),))], sinks)
+    consumer = IngestionConsumer(scripted, sinks.deps(), _settings())
+
+    task = asyncio.create_task(consumer.run(handle_signals=False))
+    await asyncio.wait_for(scripted.committed_all.wait(), 5)
+    consumer.request_shutdown()
+    assert await asyncio.wait_for(task, 5) == 0
+
+    (record,) = _checkpoint_logs(caplog)
+    assert record.levelno == logging.INFO
+    assert record.getMessage() == "batch checkpointed"
+    assert not [r for r in caplog.records if _event(r) == "ingestion.batch_processed"]
+    assert record.__dict__["quarantined"] == 1
+    assert (record.__dict__["accepted"], record.__dict__["duplicates"]) == (0, 0)
+    assert "outcome" in record.__dict__
+    assert "late" in record.__dict__
+
+
+async def test_batches_of_two_partitions_each_log_their_own_result(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="neurosphere.workers.ingestion")
+    sinks = _Sinks()
+    stream = InMemoryEventStream(("0", "1"))
+    stream.publish("0", _GARBAGE)
+    stream.publish("1", _GARBAGE)
+    stream.publish("1", _GARBAGE)
+    consumer = IngestionConsumer(stream.consumer("normalizer"), sinks.deps(), _settings())
+
+    task = asyncio.create_task(consumer.run(handle_signals=False))
+    await _until(lambda: len(_checkpoint_logs(caplog)) == 2)
+    consumer.request_shutdown()
+    assert await asyncio.wait_for(task, 5) == 0
+
+    assert sorted(r.__dict__["quarantined"] for r in _checkpoint_logs(caplog)) == [1, 2]
 
 
 class _GatedConsumer(IngestionConsumer):
@@ -264,7 +337,12 @@ async def test_an_unexpected_end_of_the_receiver_exits_one() -> None:
 async def test_a_receiver_crash_propagates() -> None:
     class Crashing:
         async def run(
-            self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+            self,
+            handler: BatchHandler,
+            *,
+            max_batch_size: int,
+            max_wait_seconds: float,
+            on_committed: BatchCommitted | None = None,
         ) -> None:
             raise DependencyTransientError("receiver died")
 
