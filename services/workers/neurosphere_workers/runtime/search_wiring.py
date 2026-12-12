@@ -96,5 +96,5 @@ def wrap_catalog_for_search(
         except ValueError:
             _log.warning("worker search service invalid; catalog writes are not indexed")
             return repository
-    indexer = CatalogIndexer(repository, AzureIndexSink(backend))
+    indexer = CatalogIndexer(repository, AzureIndexSink(cast(Any, backend)))
     return cast(CatalogRepository, IndexingCatalogRepository(repository, indexer))

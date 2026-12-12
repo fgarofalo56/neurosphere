@@ -1953,9 +1953,11 @@ class _LazyCredential:
     def get(self) -> AsyncTokenCredential:
         if self._value is None:
             # The Azure provider builds the credential (loaded by name, never imported here).
-            self._value = self._lifetime.register(
+            created: AsyncTokenCredential = self._lifetime.register(
                 provider_module().new_credential(self._settings.cloud_profile.login_host)
             )
+            self._value = created
+            return created
         return self._value
 
 
