@@ -264,11 +264,11 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 | Item | Status | Branch/worktree | Model | Evidence | Updated |
 |---|---|---|---|---|---|
 | 1 | merged | worktree-agent-a20d2dc2 + rework aba67bb9 | opus | 720fb84a, e4723729, 11451ca3, merge e945b23d; review CHANGES REQUIRED (unconditional delete racing an update) -> rework -> Haiku CONFIRMED; 624 passed, portable 73 passed, ruff, pyright 0, Snyk 0 medium+; asyncpg 0.32.0 Apache-2.0 (uv.lock, docs/licenses.md, ADR-0002) | 2026-12-12 |
-| 2 | review | worktree-agent-ad147ac5 | sonnet | a6b9211d, 70130998; orchestrator rerun: 796 passed, runner 104 passed exit 0, ruff, pyright 0, Snyk 1 false positive (XML parser, Python < 3.11 only); review pending | 2026-12-12 |
-| 3 | in-progress | agent worktree | opus | dispatched | 2026-12-12 |
-| 4 | in-progress | agent worktree | opus | dispatched | 2026-12-12 |
-| 5 | in-progress | worktree-agent-ae3aef93 | sonnet | 4b1e0506; orchestrator rerun: 779 passed, portable 87 passed, ruff, pyright 0, Snyk 0; review CHANGES REQUIRED (late second resolve deletes another item marker); rework dispatched | 2026-12-12 |
-| 6 | todo | | opus | | 2026-12-12 |
+| 2 | merged | ad147ac5 + follow-up a310d87c | sonnet | a6b9211d, 70130998, ad20f201, merges 46906f5f, 72a30791; review APPROVE (runner teardown rule and --list done as follow-up); 2026-12-12 | 2026-12-12 |
+| 3 | merged | a84068c4 | opus | 4703e8b3, merge c34e3b49; review APPROVE (137 tests rerun, 3 mutations caught, two-pool stress); Cosmos twin green on the emulator | 2026-12-12 |
+| 4 | merged | a8bb3cbf + rework aad37987 | opus | 4fd31e09, 18b9a8cc, 6cacddf7, merge 60e0eacf; review CHANGES REQUIRED (bare etags broke If-Match over HTTP; tampered row past the tail was omitted) -> rework -> Haiku CONFIRMED; Cosmos twin green, 1 strict xfail (the emulator returns bare etags) | 2026-12-12 |
+| 5 | merged | ae3aef93 + rework a2426a51 | sonnet, opus rework | 4b1e0506, d4ec97d8, merge dbd93cb8; review CHANGES REQUIRED (late second resolve deleted another item marker) -> rework -> Haiku CONFIRMED | 2026-12-12 |
+| 6 | in-progress | agent worktree | opus | dispatched; items 1 to 5 together: 1704 passed, portable 260, Cosmos 55 + 1 xfail | 2026-12-12 |
 | 7 | todo | | orchestrator | | 2026-12-12 |
 
 ## Completion note (filled at ship)

@@ -65,6 +65,19 @@ async def make(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Any]:
             await client.delete_database(name)
 
 
-@pytest.mark.parametrize("name", sorted(checks.CHECKS))
+#: The vNext emulator returns a bare ``_etag``; the Cosmos DB service returns it in double quotes.
+#: The admin routes quote a bare etag and do not strip the quotes from ``If-Match`` again.
+_EMULATOR_BARE_ETAG = "etag_survives_the_http_headers"
+
+
+def _cases() -> list[Any]:
+    quirk = pytest.mark.xfail(strict=True, reason="the emulator returns etags without quotes")
+    return [
+        pytest.param(name, marks=quirk) if name == _EMULATOR_BARE_ETAG else name
+        for name in sorted(checks.CHECKS)
+    ]
+
+
+@pytest.mark.parametrize("name", _cases())
 async def test_admin_config_cosmos_passes(name: str, make: Any) -> None:
     await checks.CHECKS[name](make)
