@@ -2,7 +2,7 @@
 name: PRP-117-connector-runner-and-estate-foundation
 status: backlog
 priority: P1
-order: 117
+order: 107
 review: required
 created: 2026-11-16
 model: sonnet

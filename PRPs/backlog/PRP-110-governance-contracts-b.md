@@ -2,7 +2,7 @@
 name: PRP-110-governance-contracts-b
 status: backlog
 priority: P1
-order: 110
+order: 106
 review: required
 created: 2026-11-16
 model: opus

@@ -1,7 +1,7 @@
 ---
 name: PRP-97-terraform-reference-for-aws-and-gcp
 status: backlog
-priority: P2
+priority: P3
 order: 88
 review: required
 created: 2026-11-16

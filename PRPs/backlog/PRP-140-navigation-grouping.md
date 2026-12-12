@@ -2,7 +2,7 @@
 name: PRP-140-navigation-grouping
 status: backlog
 priority: P1
-order: 140
+order: 105
 review: none
 created: 2026-11-17
 model: sonnet

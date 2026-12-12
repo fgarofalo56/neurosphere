@@ -1,7 +1,7 @@
 ---
 name: PRP-98-conformance-matrix-dr-and-multicloud-live-gates
 status: backlog
-priority: P2
+priority: P3
 order: 89
 review: required
 created: 2026-11-16

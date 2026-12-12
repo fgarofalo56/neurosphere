@@ -1,7 +1,7 @@
 ---
 name: PRP-90-postgres-data-plane-stores
 status: backlog
-priority: P1
+priority: P3
 order: 81
 review: required
 created: 2026-11-16

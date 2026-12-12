@@ -1,7 +1,7 @@
 ---
 name: PRP-96-helm-for-four-platforms-and-on-prem-reference
 status: backlog
-priority: P1
+priority: P3
 order: 87
 review: required
 created: 2026-11-16
