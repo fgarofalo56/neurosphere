@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-88-worker-composition-seam-event-and-object-ports](active/PRP-88-worker-composition-seam-event-and-object-ports.md) | P1 | 8/11 (72%) | todo 2, in-progress 1, merged 8 | sonnet / sonnet | required |
+| [PRP-88-worker-composition-seam-event-and-object-ports](active/PRP-88-worker-composition-seam-event-and-object-ports.md) | P1 | 9/12 (75%) | todo 2, in-progress 1, merged 9 | sonnet / sonnet | required |
 
 ## Backlog
 
