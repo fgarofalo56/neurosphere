@@ -1,6 +1,7 @@
 ---
 name: PRP-89-postgres-foundation-catalog-and-security-stores
-status: backlog
+status: active
+started: 2026-12-12
 priority: P1
 order: 80
 review: required
@@ -8,6 +9,8 @@ created: 2026-11-16
 model: opus
 orchestrator_model: opus
 implementer_model: sonnet
+execution: session
+max_lanes: 4
 phase: 8
 ns: NS-02, NS-07, NS-08
 depends_on: [PRP-85-deployment-target-ports-and-adapter-boundary, PRP-87-api-composition-seam-and-adapter-packages, PRP-102-encrypted-interaction-store-and-retention]
@@ -42,7 +45,7 @@ Out of scope: data-plane stores (ledger, aggregates, outbox, ingestion markers, 
 - [ ] No generated SQL: every statement is a fixed, parameterised template; field names come only from the existing allowlists (`catalog/repo/backend.py` `FIELDS`); a test feeds hostile field names and values and asserts refusal or parameter binding.
 - [ ] Governance-core containers: the schema generator and migrations cover every container in `CONTAINERS` at execution, including the governance-core ones declared by earlier waves (`interaction_index`, `interaction_capture_policies` (PRP-102), `policy_definitions`, `policy_violations`, `policy_exceptions` (PRP-102), `notification_outbox` (PRP-102), `connector_status`, `estate_usage` (PRP-117), `ai_systems`, `risk_determinations`, `impact_assessments`, `alert_rules`, `incidents`, `attestations`, `attestation_campaigns` (PRP-127), `safety_evaluation_records` (PRP-131); `catalog_revisions` and `recommendation_feedback` likewise if declared), with the declared partition columns; a parity test fails when a declared container has no table, so `--check` has no drift. The store implementations for them are PRP-90 and PRP-91.
 - [ ] Schema: `python -m neurosphere_adapters_postgres.schema --check` reports no drift between `CONTAINERS` and the versioned migrations; applying the migrations twice is a no-op; an unknown applied migration refuses startup with a reason code.
-- [ ] Selecting PostgreSQL through the PRP-87 backend selector (`NS_PLATFORM` other than `azure`, resolved by `select_backends`) composes the API with every store of this PRP on PostgreSQL and the authz component ready; with the selector unset, behaviour and goldens on Azure are unchanged (existing suites and `services/api/tests/test_openapi_drift.py` pass).
+- [ ] Selecting PostgreSQL through the PRP-87 backend selector (`NS_PLATFORM` other than `azure`, resolved by `select_backends`) composes the API with every store of this PRP on PostgreSQL: the components `authz`, `policy_store`, `revocation`, `catalog`, `audit`, `policy_admin` and `revocation_service` are `ok`, the `postgres` startup step is `ok`, an authenticated catalog read and an audited policy write succeed (clarification 11: `/readyz` as a whole stays 503 until PRP-90 and PRP-91 supply the other required stores); with the selector unset, behaviour and goldens on Azure are unchanged (existing suites and `services/api/tests/test_openapi_drift.py` pass).
 - [ ] No password or DSN with credentials appears in logs, exceptions, readiness reasons or settings `repr`; outside `NS_ENV=local` a password setting is refused (credential comes from the token-provider hook, PRP-94).
 - PRP exit: touched suites and the portable conformance run pass locally with output recorded, ruff, pyright, `validate_planning.py` pass; PR open with CI green.
 
@@ -59,6 +62,15 @@ Out of scope: data-plane stores (ledger, aggregates, outbox, ingestion markers, 
 | 8 | TTL | native; read filter plus sweeper | Read-time filter `expires_at IS NULL OR expires_at > now()` plus a bounded sweeper tick (design 3.2) |
 | 9 | Schema migration | ORM tool; plain versioned SQL | Versioned SQL migrations generated from `CONTAINERS`, a ledger table `ns_schema_migrations`, applied by an explicit CLI step, never implicitly at request time |
 | 10 | Real managed database | run now; OPEN | OPEN: RDS, Aurora, Cloud SQL and AlloyDB runs need `NS_LIVE_APPROVED=1`; handed to PRP-98 / PRP-64 |
+| 11 | `/readyz` ready on PostgreSQL (item 6) | keep; replace | Owner 2026-12-12: replaced. `REQUIRED_COMPONENTS` includes ledger, aggregates, evaluation, recommendations, HITL, reports and others that only PRP-90 and PRP-91 provide. The proof is component level (criterion 9) |
+| 12 | `register_worker`, backend kinds | as written; the PRP-88 shape | PRP-88 dropped both. Worker ports are registered by the same `registration.register(registry)`, under the string values of `WorkerPortName` (`worker_documents`, `worker_catalog_store`, `worker_audit_chain`, `worker_admin_config`, `worker_policy_stack_stores`) and the core names. The adapter imports neither `services/api` nor `services/workers` |
+| 13 | Audit search port and the startup step | builder edit; composition seam edit | Owner 2026-12-12: edit the seam, no builder. New neutral `neurosphere_core/platform/startup.py` (key `platform_startup`, Protocol with a step name and `prepare()`); `runtime/compose.py` runs it as a startup step named by the adapter (`postgres`), declared only when a non-Azure target registers one, so no Azure golden and no line of `runtime/status.py` changes; `runtime/backends/` supplies `RepositoryAuditSearchStore` over the registered `audit_store` when a target registers no search store of its own |
+| 14 | Existing tests that pin the empty stub | keep; update | Owner 2026-12-12: `packages/adapters-postgres/tests/test_adapters_postgres_skeleton.py` and `services/workers/tests/worker_backends/test_backend_registry.py` are updated by item 6 |
+| 15 | Catalog reads with `ScopeFilter.domains=None` (engine-internal alias uniqueness) | refuse; scope predicate | The only read without a partition value. `PgCollection` has a separate, explicitly named cross-partition query that refuses to build unless `cloud` and `customer_id` are bound. Every other call without its partition columns is refused before SQL |
+| 16 | PostgreSQL major | 18; 19 | Owner 2026-12-12: 18 is the minimum; tested on `postgres:18.7-alpine`. One-row ADR-0002 edit in item 7 |
+| 17 | Transport security | operator choice; enforced floor | `NS_POSTGRES_SSLMODE` defaults to `verify-full` outside local and refuses anything weaker than `require` there. With passwords refused outside local, a non-local install is unusable until PRP-94 supplies the token provider (`PortName.token_provider`) |
+| 18 | Cosmos twin runs | skip; run | Owner 2026-12-12: only the Cosmos emulator service may be started, by the orchestrator, and it is stopped afterwards |
+| 19 | Shared fixture location | item 2; item 1 | `tests/conformance/conftest.py` moves to item 1 so items 2 to 5 run in parallel. No `tests/conformance/__init__.py`: the existing `eventstream` and `objectstore` suites use unique basenames and load `checks.py` by path |
 
 ## Context manifest
 
@@ -119,16 +131,23 @@ owns:
   - packages/adapters-postgres/neurosphere_adapters_postgres/registry/**
   - packages/adapters-postgres/tests/**
   - tests/conformance/conftest.py
-  - tests/conformance/__init__.py
   - tests/conformance/catalog_backend/**
   - tests/conformance/documents_security/**
   - infra/compose/portable/postgres.yml
   - scripts/portable/**
   - docs/runbooks/postgres.md
+  - packages/core/neurosphere_core/platform/startup.py
+  - packages/core/tests/platform_startup/**
+  - services/api/neurosphere_api/runtime/backends/neutral.py
+  - services/api/tests/runtime_backends/test_platform_startup.py
+  - services/api/tests/runtime_backends/test_neutral_defaults.py
 tier1:
   - .github/workflows/portable-conformance.yml
+  - services/api/neurosphere_api/runtime/compose.py
+  - services/api/neurosphere_api/runtime/backends/__init__.py
+  - services/workers/tests/worker_backends/test_backend_registry.py
+  - docs/adr/0002-stack-pins.md
 tier2_appends:
-  - services/api/neurosphere_api/runtime/status.py
   - packages/core/neurosphere_core/platform/inventory.py
   - mkdocs.yml
 must_not_touch:
@@ -148,11 +167,11 @@ must_not_touch:
 
 ## Implementation blueprint
 
-Parallelization: item 1 first. Items 2, 3 and 4 [P] after item 1 (disjoint files). Item 5 after 2. Item 6 after 2-5. Item 7 last.
+Parallelization: item 1 first. Items 2, 3, 4 and 5 [P] after item 1 (disjoint files). Item 6 after 2-5. Item 7 last. Implementer models (owner 2026-12-12): opus for 1, 3, 4 and 6; sonnet for 2 and 5. Clarifications 11 to 19 override the item text below where they differ.
 
 ### Item 1 - Foundation: settings, pool, collection helper, schema, migrations, compose fragment
-- Deliverable: first step, record in the PR description the `asyncpg` version and licence as found in `uv.lock`, `docs/licenses.md` and ADR-0002 (if absent, stop and add a `[serial-after: PRP-87]` dependency item; do not edit `uv.lock` here). Then `PostgresSettings`, `create_pool` with the token-provider hook and JSON codecs, `PgCollection` (partition arguments mandatory, fixed parameterised templates, keyset paging, single-partition `transaction()`), `translate_pg_error` into the PRP-85 neutral errors, the `schema` package (tables generated from `CONTAINERS`, versioned migrations, `ns_schema_migrations` ledger, `--check`/`--apply` CLI, audit table with `json` column and an UPDATE/DELETE-refusing trigger), `TtlSweeper`, `PostgresDocumentStore`/`PostgresLedgerStore`, the compose fragment.
-- Owned files: `settings.py`, `pool.py`, `collection.py`, `errors.py`, `schema/**`, `ttl.py`, `infra/compose/portable/postgres.yml`, `packages/adapters-postgres/tests/test_collection.py`, `test_schema.py`, `test_settings.py`.
+- Deliverable: first step, record in the PR description the `asyncpg` version and licence as found in `uv.lock`, `docs/licenses.md` and ADR-0002 (if absent, stop and add a `[serial-after: PRP-87]` dependency item; do not edit `uv.lock` here). Then `PostgresSettings`, `create_pool` with the token-provider hook and JSON codecs, `PgCollection` (partition arguments mandatory, fixed parameterised templates, keyset paging, single-partition `transaction()`), `translate_pg_error` into the PRP-85 neutral errors, the `schema` package (tables generated from `CONTAINERS`, versioned migrations, `ns_schema_migrations` ledger, `--check`/`--apply` CLI, audit table with `json` column and an UPDATE/DELETE-refusing trigger), `TtlSweeper`, `PostgresDocumentStore`/`PostgresLedgerStore`, the compose fragment, the shared `tests/conformance/conftest.py` fixture (clarification 19).
+- Owned files: `tests/conformance/conftest.py`, `settings.py`, `pool.py`, `collection.py`, `errors.py`, `schema/**`, `ttl.py`, `infra/compose/portable/postgres.yml`, `packages/adapters-postgres/tests/test_collection.py`, `test_schema.py`, `test_settings.py`.
 - Must NOT touch: `containers.py`, `pyproject.toml` files, `uv.lock`.
 - Depends on: PRP-85, PRP-87 merged.
 - Acceptance criteria: criteria 6, 7, 8 and 10 at helper level; password refused outside local; DSN never in `repr`; a statement builder test enumerates every template and asserts partition placeholders.
@@ -160,8 +179,8 @@ Parallelization: item 1 first. Items 2, 3 and 4 [P] after item 1 (disjoint files
 - Pattern references: `stores/__main__.py`, `mcp/cosmos_store.py:86-140`.
 
 ### Item 2 - Conformance harness and the catalog backend  [P]
-- Deliverable: `tests/conformance/conftest.py` (database fixture, unique schema per run), `scripts/portable/run_conformance.py` (discovers fragments and suites, brings one fragment up, runs `pytest -m portable` on the matching directories, tears down), `tests/conformance/catalog_backend/` reusing `repo_conformance.CHECKS` by file path against `CatalogEngine` over `PostgresDocBackend` for both `PartitionKeyShape` values, plus a broken backend that ignores `if_match`; `PostgresDocBackend` in `foundation/catalog.py`.
-- Owned files: `foundation/catalog.py`, `tests/conformance/conftest.py`, `tests/conformance/__init__.py`, `tests/conformance/catalog_backend/**`, `scripts/portable/**`.
+- Deliverable: `scripts/portable/run_conformance.py` (discovers fragments and suites, brings one fragment up, runs `pytest -m portable` on the matching directories, tears down), `tests/conformance/catalog_backend/` reusing `repo_conformance.CHECKS` by file path against `CatalogEngine` over `PostgresDocBackend` for both `PartitionKeyShape` values, plus a broken backend that ignores `if_match`; `PostgresDocBackend` in `foundation/catalog.py`.
+- Owned files: `foundation/catalog.py`, `tests/conformance/catalog_backend/**`, `scripts/portable/**`.
 - Must NOT touch: `packages/core/tests/catalog/repo_conformance.py` (load it, do not fork it).
 - Depends on: item 1.
 - Acceptance criteria: all catalog CHECKS pass on PostgreSQL and in-memory; the broken backend fails `check_stale_etag`; graph budgets suite (`packages/core/tests/catalog/test_graph_scope.py` checks reused where they take a repository) shows no cross-domain edge.
@@ -189,7 +208,7 @@ Parallelization: item 1 first. Items 2, 3 and 4 [P] after item 1 (disjoint files
 ### Item 5 - Review queue
 - Deliverable: `foundation/review_queue.py` (`PostgresReviewQueue`), run through the existing shared contract `packages/core/tests/review_queue_cosmos/contract.py` loaded by file path.
 - Owned files: `foundation/review_queue.py`, `tests/conformance/documents_security/review_queue_*.py`.
-- Depends on: item 2 (harness).
+- Depends on: item 1.
 - Acceptance criteria: the existing contract passes on PostgreSQL; enqueue is idempotent per item id; scope isolation by customer and domain.
 - Tests: `tests/conformance/documents_security/test_review_queue_postgres.py`.
 - Pattern references: `catalog/review_queue_cosmos.py:131`.
@@ -242,15 +261,15 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 - [ ] All clarification questions are decided, not guessed (D-1 and D-2 were decided by the owner 2026-11-16; rows 5, 6 and 7 are ASSUMPTIONS for plan approval; rows 5 and 6 are owner decision D-7 in PRP-85; PRP-85 and PRP-87 interface names must be confirmed against their merged text)
 
 ## Execution state
-| Item | Status | Branch/worktree | Notes |
-|---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| Item | Status | Branch/worktree | Model | Evidence | Updated |
+|---|---|---|---|---|---|
+| 1 | todo | | opus | | 2026-12-12 |
+| 2 | todo | | sonnet | | 2026-12-12 |
+| 3 | todo | | opus | | 2026-12-12 |
+| 4 | todo | | opus | | 2026-12-12 |
+| 5 | todo | | sonnet | | 2026-12-12 |
+| 6 | todo | | opus | | 2026-12-12 |
+| 7 | todo | | orchestrator | | 2026-12-12 |
 
 ## Completion note (filled at ship)
 - Date and PR:

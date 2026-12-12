@@ -171,7 +171,7 @@ Gate before the next wave: API and worker composition go through the backend sea
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-89: PostgreSQL foundation, catalog and the security-critical stores](backlog/PRP-89-postgres-foundation-catalog-and-security-stores.md) | opus | required | none | PRP-87 | - | `prp-89-postgres-foundation` |
+| 1 | [PRP-89: PostgreSQL foundation, catalog and the security-critical stores](active/PRP-89-postgres-foundation-catalog-and-security-stores.md) | opus | required | none | PRP-87 | - | `prp-89-postgres-foundation` |
 | 2 | [PRP-92: Kafka event streaming and S3 and GCS object storage](backlog/PRP-92-kafka-and-object-store-adapters.md) | sonnet | required | none | PRP-87, PRP-89 | - | `prp-92-kafka-and-object-store-adapters` |
 | 3 | [PRP-93: Generic OIDC identity beside Entra (API, workers and frontend)](backlog/PRP-93-generic-oidc-identity.md) | opus | required | none | PRP-87, PRP-89 | - | `prp-93-generic-oidc` |
 | 4 | [PRP-95: Model endpoints, OTLP telemetry and portable analytics](backlog/PRP-95-model-telemetry-and-analytics-adapters.md) | sonnet | required | PRP-86 | PRP-87 | - | `prp-95-model-telemetry-and-analytics-adapters` |
@@ -379,7 +379,7 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 | W32 | PRP-131 | `packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
 | W33 | PRP-135 | `services/api/neurosphere_api/runtime/builders/search.py` |
 | W35 | PRP-86 | `packages/contracts/schemas/**` |
-| W36 | PRP-89 | `.github/workflows/portable-conformance.yml` |
+| W36 | PRP-89 | `.github/workflows/portable-conformance.yml`<br>`services/api/neurosphere_api/runtime/compose.py`<br>`services/api/neurosphere_api/runtime/backends/__init__.py`<br>`services/workers/tests/worker_backends/test_backend_registry.py`<br>`docs/adr/0002-stack-pins.md` |
 | W36 | PRP-93 | `frontend/src/app/Providers.tsx`<br>`frontend/src/app/App.tsx`<br>`frontend/tests/mock-api/server.ts`<br>`frontend/package.json`<br>`pnpm-lock.yaml`<br>`docs/licenses.md`<br>`docs/adr/0002-stack-pins.md` |
 | W37 | PRP-91 | `services/api/neurosphere_api/runtime/builders/search.py` |
 | W38 | PRP-96 | `infra/helm/**`<br>`docker-compose.yml`<br>`Makefile` |
@@ -647,7 +647,7 @@ Context for this run: wave W35 of PRPs/EXECUTION-PLAN.md, branch prp-86-contract
 ### PRP-89 (W36)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-89-postgres-foundation-catalog-and-security-stores.md
+/prp:prp-execute PRPs/active/PRP-89-postgres-foundation-catalog-and-security-stores.md
 
 Context for this run: wave W36 of PRPs/EXECUTION-PLAN.md, branch prp-89-postgres-foundation cut from origin/main, implementer model opus, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
