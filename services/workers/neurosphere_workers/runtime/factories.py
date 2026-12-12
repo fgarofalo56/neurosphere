@@ -233,12 +233,14 @@ from neurosphere_workers.sources_status import (
 )
 
 if TYPE_CHECKING:
-    # Annotation-only names: the Azure SDK types are never imported at run time here.
-    from azure.core.credentials_async import AsyncTokenCredential
-    from azure.cosmos.aio import CosmosClient, DatabaseProxy
-
     # PRP-108: annotation only; the module itself is imported lazily (cyclic-import rule).
     from neurosphere_workers.actions.platform_control import PlatformControlStores
+
+# Vendor-neutral annotation aliases: the concrete SDK objects (a Cosmos client and its database
+# proxy, an async token credential) are built by the provider backend and passed through opaquely.
+type AsyncTokenCredential = Any
+type CosmosClient = Any
+type DatabaseProxy = Any
 
 __all__ = [
     "BUILDERS",

@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from neurosphere_core.auth.jwt import VerifiedClaims
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
@@ -47,8 +47,10 @@ from neurosphere_workers.runtime.roles import RoleConfigError
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
 if TYPE_CHECKING:
-    from azure.cosmos.aio import CosmosClient
     from neurosphere_core.auth.scope import CosmosPolicyRepository
+
+# Vendor-neutral alias: the document-store client is built by the provider backend, passed opaquely.
+type CosmosClient = Any
 
 __all__ = [
     "EnvClaimsSource",
