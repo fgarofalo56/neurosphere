@@ -1,0 +1,55 @@
+{
+  "api_status": {
+    "admin_sources_status": 200,
+    "catalog": 200,
+    "gateways": 200,
+    "me_domains": 200,
+    "reconciliation": 200,
+    "sources_status": 200
+  },
+  "catalog_truncated": false,
+  "cloud": "AzureCloud",
+  "data_mode": "real-tenant",
+  "gate": "hosted_real_tenant_verify",
+  "overall": "FAIL",
+  "propagation_waited_seconds": 584,
+  "recorded": "2026-12-08",
+  "sources": {
+    "azure_monitor": {
+      "counts": {
+        "events_posted": 0
+      },
+      "reason": "not_configured",
+      "result": "OPEN"
+    },
+    "billing": {
+      "counts": {
+        "billing_lines": 0
+      },
+      "reason": "source_not_connected",
+      "result": "OPEN"
+    },
+    "foundry": {
+      "counts": {
+        "foundry_entities": 0
+      },
+      "reason": "source_failing",
+      "result": "FAIL"
+    },
+    "gateway": {
+      "counts": {
+        "gateways": 0
+      },
+      "reason": "source_not_connected",
+      "result": "OPEN"
+    }
+  },
+  "synthetic": {
+    "counts": {
+      "catalog_entities": 0,
+      "synthetic_records": 0
+    },
+    "reason": "no_synthetic_records",
+    "result": "PASS"
+  }
+}

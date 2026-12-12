@@ -17,10 +17,9 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
-from azure.cosmos.exceptions import CosmosResourceNotFoundError
-
 from neurosphere_core.catalog.partitioning import PartitionKeyShape, partition_key_paths
 from neurosphere_core.clients import translating
+from neurosphere_core.clients.errors import is_not_found
 from neurosphere_core.errors import CapabilityUnavailableError
 from neurosphere_core.lifecycle.adapters import CatalogTarget
 from neurosphere_core.lifecycle.rules import is_audit_container
@@ -115,8 +114,10 @@ class CatalogLifecycleBackend:
         with translating():
             try:
                 await self._container.delete_item(item=record_id, partition_key=key)
-            except CosmosResourceNotFoundError:
-                return
+            except Exception as exc:
+                if is_not_found(exc):
+                    return
+                raise
 
     async def page(self, data_class: str, limit: int, after: str | None) -> list[Mapping[str, Any]]:
         if not data_class.startswith(DATA_CLASS_PREFIX):

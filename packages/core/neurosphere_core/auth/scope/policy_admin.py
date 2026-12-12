@@ -24,36 +24,39 @@ record are the caller's job (PRP-39): this layer is storage and pure transformat
 from __future__ import annotations
 
 import builtins
-import re
-from collections.abc import Callable, Mapping, Sequence
+import importlib
+from collections.abc import Callable
 from datetime import datetime
 from itertools import count
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Final, Protocol, runtime_checkable
 
-from azure.cosmos.aio import ContainerProxy, CosmosClient
-from azure.cosmos.exceptions import CosmosBatchOperationError, CosmosResourceNotFoundError
 from neurosphere_contracts.admin.v1.domain_membership_change import DomainMembershipChange
 from neurosphere_contracts.admin.v1.resource_grant_change import ResourceGrantChange
 from neurosphere_contracts.admin.v1.role_assignment_change import RoleAssignmentChange
 from pydantic import ValidationError
 
-from neurosphere_core.auth.scope.cosmos_repository import DEFAULT_POLICY_CONTAINER
 from neurosphere_core.auth.scope.memory import InMemoryPolicyRepository
 from neurosphere_core.auth.scope.permissions import Role
 from neurosphere_core.auth.scope.policy import (
-    POLICY_HEAD_ID,
     PolicyGrant,
     PolicyHead,
     PolicyRoleAssignment,
     PrincipalPolicy,
     principal_document_id,
 )
+from neurosphere_core.auth.scope.policy_admin_common import (  # noqa: F401
+    DEFAULT_LIST_LIMIT,
+    FIRST_POLICY_VERSION,
+    MAX_LIST_LIMIT,
+    _check_limit,  # pyright: ignore[reportPrivateUsage]
+    _stale,  # pyright: ignore[reportPrivateUsage]
+    _unavailable,  # pyright: ignore[reportPrivateUsage]
+    next_policy_version,
+)
 from neurosphere_core.errors import (
-    DependencyTransientError,
     ForbiddenError,
     InvalidSchemaError,
     NotFoundError,
-    StaleVersionError,
     ValidationIssue,
 )
 
@@ -73,38 +76,7 @@ __all__ = [
 ]
 
 #: Version written when a customer has no policy head yet.
-FIRST_POLICY_VERSION: Final = "admin-1"
-DEFAULT_LIST_LIMIT: Final = 200
-MAX_LIST_LIMIT: Final = 1000
-_MAX_VERSION_LENGTH: Final = 64
-_TRAILING_NUMBER: Final = re.compile(r"^(.*?)(\d+)$")
-_PRINCIPAL_DOC_TYPE: Final = "principal_policy"
-#: Head-only conflicts (another principal written concurrently) are retried this many times.
-_HEAD_RETRIES: Final = 3
-
-
 # ---------------------------------------------------------------------------- versions
-
-
-def next_policy_version(current: str | None) -> str:
-    """The head version after ``current``: its trailing number plus one, prefix kept.
-
-    ``local-3`` -> ``local-4`` (the sandbox writer's form), ``2026.10.01-1`` -> ``2026.10.01-2``,
-    ``None`` -> ``admin-1``; a version with no trailing number gains ``-1``. The result always
-    differs from ``current`` and matches the ``PolicyHead`` grammar (refused if it would exceed
-    64 characters, rather than wrapping back to a version an old cache entry may still carry).
-    """
-    if current is None:
-        return FIRST_POLICY_VERSION
-    match = _TRAILING_NUMBER.fullmatch(current)
-    candidate = f"{match.group(1)}{int(match.group(2)) + 1}" if match else f"{current}-1"
-    if len(candidate) > _MAX_VERSION_LENGTH:
-        raise InvalidSchemaError(
-            "policy version cannot be advanced",
-            errors=[ValidationIssue("/policy_version", "next version exceeds 64 characters")],
-            reason="policy_version_exhausted",
-        )
-    return candidate
 
 
 # ---------------------------------------------------------------------------- pure changes
@@ -314,26 +286,6 @@ class PolicyAdminRepository(Protocol):
         ...
 
 
-def _check_limit(limit: int) -> int:
-    if not 1 <= limit <= MAX_LIST_LIMIT:
-        raise InvalidSchemaError(
-            "limit out of range",
-            errors=[ValidationIssue("/limit", f"limit must be 1..{MAX_LIST_LIMIT}")],
-            reason="limit_out_of_range",
-        )
-    return limit
-
-
-def _stale() -> StaleVersionError:
-    return StaleVersionError(
-        "the policy document changed since it was read", reason="policy_modified"
-    )
-
-
-def _unavailable() -> DependencyTransientError:
-    return DependencyTransientError("policy store unavailable", reason="policy_store_unavailable")
-
-
 class InMemoryPolicyAdminRepository:
     """Twin of :class:`CosmosPolicyAdminRepository` over an :class:`InMemoryPolicyRepository`.
 
@@ -422,153 +374,14 @@ class InMemoryPolicyAdminRepository:
         return etag
 
 
-def _strip_system_properties(raw: Mapping[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in raw.items() if not k.startswith("_")}
+if TYPE_CHECKING:
+    from neurosphere_core.auth.scope.policy_admin_cosmos import CosmosPolicyAdminRepository
+
+_MOVED: Final = frozenset({"CosmosPolicyAdminRepository"})
 
 
-def _validated(raw: Mapping[str, Any]) -> PrincipalPolicy:
-    try:
-        return PrincipalPolicy.model_validate(_strip_system_properties(raw))
-    except ValidationError as exc:
-        raise DependencyTransientError(
-            "policy document failed validation",
-            reason="policy_document_invalid",
-            upstream_invalid=True,
-        ) from exc
-
-
-class CosmosPolicyAdminRepository:
-    """:class:`PolicyAdminRepository` on the ``policy`` container (partition ``/customer_id``).
-
-    The principal write and the head bump are one transactional batch in the customer's
-    partition. The head is replaced under its own ETag (or created when absent), so two admins
-    writing different principals at once cannot both bump from the same version: the loser's
-    batch fails as a whole and is retried (head conflicts only, a bounded number of times). A
-    principal precondition failure is never retried: it is ``stale_version`` to the caller.
-    """
-
-    def __init__(self, container: ContainerProxy) -> None:
-        self._container = container
-
-    @classmethod
-    def from_client(
-        cls, client: CosmosClient, *, database: str, container: str = DEFAULT_POLICY_CONTAINER
-    ) -> CosmosPolicyAdminRepository:
-        return cls(client.get_database_client(database).get_container_client(container))
-
-    async def _read_raw(self, item_id: str, customer_id: str) -> dict[str, Any] | None:
-        try:
-            return await self._container.read_item(item=item_id, partition_key=customer_id)
-        except CosmosResourceNotFoundError:
-            return None
-        except Exception as exc:
-            raise _unavailable() from exc
-
-    async def get_with_etag(
-        self, customer_id: str, principal_id: str
-    ) -> tuple[PrincipalPolicy, str] | None:
-        raw = await self._read_raw(principal_document_id(principal_id), customer_id)
-        if raw is None:
-            return None
-        doc = _validated(raw)
-        if doc.customer_id != customer_id or doc.principal_id != principal_id:
-            raise DependencyTransientError(
-                "policy document does not belong to the requested principal",
-                reason="policy_document_invalid",
-                upstream_invalid=True,
-            )
-        return doc, str(raw.get("_etag", ""))
-
-    async def list_principals(
-        self, customer_id: str, *, limit: int = DEFAULT_LIST_LIMIT
-    ) -> builtins.list[PrincipalPolicy]:
-        _check_limit(limit)
-        sql = "SELECT TOP @limit * FROM c WHERE c.doc_type = @doc_type ORDER BY c.id ASC"
-        params: builtins.list[dict[str, Any]] = [
-            {"name": "@limit", "value": limit},
-            {"name": "@doc_type", "value": _PRINCIPAL_DOC_TYPE},
-        ]
-        try:
-            rows = [
-                row
-                async for row in self._container.query_items(
-                    sql, parameters=params, partition_key=customer_id
-                )
-            ]
-        except Exception as exc:
-            raise _unavailable() from exc
-        docs = [_validated(row) for row in rows]
-        if any(d.customer_id != customer_id for d in docs):
-            raise DependencyTransientError(
-                "policy document partition mismatch",
-                reason="policy_document_invalid",
-                upstream_invalid=True,
-            )
-        return docs
-
-    async def _head(self, customer_id: str) -> tuple[PolicyHead | None, str | None]:
-        raw = await self._read_raw(POLICY_HEAD_ID, customer_id)
-        if raw is None:
-            return None, None
-        try:
-            head = PolicyHead.model_validate(_strip_system_properties(raw))
-        except ValidationError as exc:
-            raise DependencyTransientError(
-                "policy head failed validation",
-                reason="policy_document_invalid",
-                upstream_invalid=True,
-            ) from exc
-        return head, str(raw.get("_etag", "")) or None
-
-    def _operations(
-        self,
-        policy: PrincipalPolicy,
-        if_match: str | None,
-        head: PolicyHead,
-        head_etag: str | None,
-    ) -> Sequence[Any]:
-        body = policy.model_dump(mode="json")
-        head_body = head.model_dump(mode="json")
-        principal_op: tuple[Any, ...] = (
-            ("create", (body,))
-            if if_match is None
-            else ("replace", (policy.id, body), {"if_match_etag": if_match})
-        )
-        head_op: tuple[Any, ...] = (
-            ("create", (head_body,))
-            if head_etag is None
-            else ("replace", (POLICY_HEAD_ID, head_body), {"if_match_etag": head_etag})
-        )
-        return [principal_op, head_op]
-
-    async def put_principal_policy(self, policy: PrincipalPolicy, *, if_match: str | None) -> str:
-        for _ in range(_HEAD_RETRIES):
-            current, head_etag = await self._head(policy.customer_id)
-            new_head = PolicyHead(
-                customer_id=policy.customer_id,
-                policy_version=next_policy_version(current.policy_version if current else None),
-            )
-            operations = self._operations(policy, if_match, new_head, head_etag)
-            try:
-                results = await self._container.execute_item_batch(
-                    batch_operations=operations, partition_key=policy.customer_id
-                )
-            except CosmosBatchOperationError as exc:
-                if exc.error_index == 0 and exc.status_code in (404, 409, 412):
-                    raise _stale() from exc
-                if exc.error_index == 1 and exc.status_code in (409, 412):
-                    continue  # the head moved under us: re-read it and try again
-                raise _unavailable() from exc
-            except Exception as exc:
-                raise _unavailable() from exc
-            etag = str(results[0].get("eTag", "")) if results else ""
-            if not etag:
-                raise DependencyTransientError(
-                    "policy store returned no ETag",
-                    reason="policy_document_invalid",
-                    upstream_invalid=True,
-                )
-            return etag
-        raise StaleVersionError(
-            "the policy head kept changing; retry the request", reason="policy_head_contended"
-        )
+def __getattr__(name: str) -> Any:
+    """PEP 562 shim: the moved implementation loads on first access (PRP-87 item 6)."""
+    if name in _MOVED:
+        return getattr(importlib.import_module(__name__ + "_cosmos"), name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
