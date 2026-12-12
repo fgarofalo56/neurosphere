@@ -192,11 +192,16 @@ def test_text_order_uses_the_c_collation() -> None:
     assert f'ORDER BY {key} DESC, t."id" COLLATE "C" DESC' in descending
 
 
-def test_every_write_has_a_new_etag() -> None:
+def test_every_write_has_a_new_quoted_etag() -> None:
     builder = _builder(table_for(container_spec("policy")))
-    document = {"id": "a", "customer_id": "c"}
-    etags = {builder.upsert({"customer_id": "c"}, document).args[3] for _ in range(50)}
-    assert len(etags) == 50
+    partition, document = {"customer_id": "c"}, {"id": "a", "customer_id": "c"}
+    values: list[Any] = []
+    for _ in range(50):
+        values += builder.insert(partition, document).args
+        values += builder.upsert(partition, document).args
+        values += builder.replace(partition, document, if_match=ETAG).args
+    etags = [v for v in values if isinstance(v, str) and re.fullmatch('"[0-9a-f]{32}"', v)]
+    assert len(etags) == len(set(etags)) == 150
 
 
 # --------------------------------------------------------------------------- refusals

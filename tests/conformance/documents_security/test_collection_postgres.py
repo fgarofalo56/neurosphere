@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -117,6 +118,39 @@ async def test_document_round_trip(policy: PgCollection, customer: dict[str, str
     assert len({etag, replaced["_etag"], upserted["_etag"]}) == 3
     await policy.delete(customer, "Zoë/日本語:🚀", if_match=upserted["_etag"])
     assert await policy.get(customer, "Zoë/日本語:🚀") is None
+
+
+async def test_every_write_returns_a_quoted_etag_that_matches(
+    pg_database: PgDatabase, expiring: PgCollection, customer: dict[str, str]
+) -> None:
+    """Quoted, as from Cosmos: an HTTP ``ETag`` header that comes back as ``If-Match`` matches."""
+    document = {"id": "a", **customer}
+
+    async def usable(written: dict[str, Any]) -> dict[str, Any]:
+        assert re.fullmatch('"[0-9a-f]{32}"', written["_etag"])
+        assert await expiring.get(customer, "a") == written
+        assert await expiring.query(customer, PgQuery(limit=5)) == [written]
+        return await expiring.replace(customer, document, if_match=written["_etag"])
+
+    await usable(await usable(await expiring.insert(customer, document)))
+    await usable(await expiring.upsert(customer, document))
+    await _expire(pg_database, expiring, customer)
+    await usable(await expiring.insert(customer, document))  # takes over the expired row
+    await _expire(pg_database, expiring, customer)
+    created = await usable(await expiring.upsert(customer, document))
+    await expiring.delete(customer, "a", if_match=created["_etag"])
+
+    async with expiring.transaction(customer) as tx:
+        inserted = await tx.insert(document)
+        replaced = await tx.replace(document, if_match=inserted["_etag"])
+        upserted = await tx.upsert(document)
+        assert await tx.get_for_update("a") == upserted
+    for written in (inserted, replaced):
+        assert re.fullmatch('"[0-9a-f]{32}"', written["_etag"])
+    last = await usable(upserted)
+    async with expiring.transaction(customer) as tx:
+        await tx.delete("a", if_match=last["_etag"])
+    assert await expiring.get(customer, "a") is None
 
 
 async def test_create_is_create_only(policy: PgCollection, customer: dict[str, str]) -> None:
