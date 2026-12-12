@@ -103,7 +103,8 @@ async def test_document_round_trip(policy: PgCollection, customer: dict[str, str
         "ttl": 1,
     }
     created = await policy.insert(customer, {**document, "_etag": "ignored", "_ts": 5})
-    assert created.pop("_etag") not in ("", "ignored")
+    created_etag = created.pop("_etag")
+    assert created_etag not in ("", "ignored")
     assert created == document
     read = await policy.get(customer, "Zoë/日本語:🚀")
     assert read is not None
@@ -513,11 +514,14 @@ async def test_transaction_commits_both_or_neither(
     class FaultError(Exception):
         pass
 
+    def fail() -> None:
+        raise FaultError
+
     with pytest.raises(FaultError):
         async with policy.transaction(customer) as tx:
             await tx.insert({"id": "principal", **customer})
             await tx.replace({"id": "head", **customer, "v": 2}, if_match=head["_etag"])
-            raise FaultError
+            fail()
     assert await policy.get(customer, "principal") is None
     assert await policy.get(customer, "head") == head
 

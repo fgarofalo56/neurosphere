@@ -57,6 +57,10 @@ CASES: list[tuple[BaseException, type[NeuroSphereError], str | None]] = [
 ]
 
 
+def _raise(exc: BaseException) -> None:
+    raise exc
+
+
 @pytest.mark.parametrize(
     ("raised", "expected", "reason"), CASES, ids=[type(case[0]).__name__ for case in CASES]
 )
@@ -64,7 +68,7 @@ def test_mapping_without_driver_text(
     raised: BaseException, expected: type[NeuroSphereError], reason: str | None
 ) -> None:
     with pytest.raises(NeuroSphereError) as caught, translating_pg():
-        raise raised
+        _raise(raised)
     error = caught.value
     assert type(error) is expected
     assert error.reason == reason
@@ -83,10 +87,10 @@ def test_other_errors_pass_through_unchanged() -> None:
     assert translate_pg_error(KeyError("x")) is None
     original = ForbiddenError("mine")
     with pytest.raises(ForbiddenError) as caught, translating_pg():
-        raise original
+        _raise(original)
     assert caught.value is original
     with pytest.raises(KeyError), translating_pg():
-        raise KeyError("x")
+        _raise(KeyError("x"))
 
 
 def test_importing_the_adapter_keeps_the_azure_translator_lazy() -> None:
