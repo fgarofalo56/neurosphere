@@ -1,0 +1,50 @@
+name: portable-conformance
+
+# PRP-89: the shared store checks against the portable backends in containers (PostgreSQL first).
+# ci.yml deselects the `portable` marker, so nothing else runs them. The job runs every fragment in
+# infra/compose/portable: a later PRP adds a fragment and test files and never edits this file. The
+# runner fails when a backend has no suite, when no test ran, and when a database is unreachable.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - ".github/workflows/portable-conformance.yml"
+      - "infra/compose/portable/**"
+      - "scripts/portable/**"
+      - "tests/conformance/**"
+      - "packages/**"
+      - "services/api/**"
+      - "pyproject.toml"
+      - "uv.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable-conformance:
+    name: portable-conformance (store checks on containers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Sync workspace
+        run: uv sync --frozen --group dev
+      - name: List suites and fragments
+        run: uv run python scripts/portable/run_conformance.py --list
+      - name: PostgreSQL migrations match the declared containers
+        run: uv run python -m neurosphere_adapters_postgres.schema --check
+      - name: Conformance suites, one run per backend
+        run: |
+          set -euo pipefail
+          for fragment in infra/compose/portable/*.yml; do
+            uv run python scripts/portable/run_conformance.py --backend "$(basename "$fragment" .yml)"
+          done
