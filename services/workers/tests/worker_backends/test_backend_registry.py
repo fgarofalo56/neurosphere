@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, ClassVar
 
+import neurosphere_core.platform.registry as registry_module
 import pytest
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
@@ -51,6 +52,8 @@ def _config(platform: DeploymentTarget = DeploymentTarget.AZURE) -> factories.Ru
 def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("NS_PLATFORM", raising=False)
     monkeypatch.delenv("NS_INTERACTION_CONTENT_CONTAINER", raising=False)
+    # These tests are about a platform with NO adapter; the installed ones register ports (PRP-89).
+    monkeypatch.setattr(registry_module, "entry_points", lambda *, group: [])
 
 
 def _no_azure_clients(monkeypatch: pytest.MonkeyPatch) -> list[str]:
