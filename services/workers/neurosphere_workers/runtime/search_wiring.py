@@ -18,17 +18,16 @@ from __future__ import annotations
 import logging
 from typing import Any, Final, Literal, cast
 
-from azure.identity.aio import DefaultAzureCredential
 from neurosphere_core.capabilities import CapabilityResult
 from neurosphere_core.catalog import CatalogRepository
 from neurosphere_core.clients.lifetime import ClientLifetime
 from neurosphere_core.cloud import CloudProfile
-from neurosphere_core.search.azure import azure_search_capability
-from neurosphere_core.search.azure.client import create_search_client
 from neurosphere_core.search.indexer import AzureIndexSink, CatalogIndexer
 from neurosphere_core.search.write_hook import IndexingCatalogRepository
 from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from neurosphere_workers.runtime.backends import provider_module
 
 __all__ = ["WorkerSearchSettings", "wrap_catalog_for_search"]
 
@@ -74,7 +73,7 @@ def wrap_catalog_for_search(
     if search.provider != "azure" or not search.region:
         return repository
     try:
-        capability: CapabilityResult = azure_search_capability(cloud, search.region)
+        capability: CapabilityResult = provider_module().search_capability(cloud, search.region)
     except (ValidationError, ValueError):
         _log.warning("worker search region invalid; catalog writes are not indexed")
         return repository
@@ -84,10 +83,10 @@ def wrap_catalog_for_search(
     if backend is None:
         if not search.service:
             return repository
-        credential = lifetime.register(DefaultAzureCredential(authority=profile.login_host))
+        credential = lifetime.register(provider_module().new_credential(profile.login_host))
         try:
             backend = lifetime.register(
-                create_search_client(
+                provider_module().new_search_client(
                     profile,
                     service=search.service,
                     index_name=search.index,
@@ -97,5 +96,5 @@ def wrap_catalog_for_search(
         except ValueError:
             _log.warning("worker search service invalid; catalog writes are not indexed")
             return repository
-    indexer = CatalogIndexer(repository, AzureIndexSink(backend))
+    indexer = CatalogIndexer(repository, AzureIndexSink(cast(Any, backend)))
     return cast(CatalogRepository, IndexingCatalogRepository(repository, indexer))

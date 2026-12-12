@@ -40,11 +40,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 import httpx
-from azure.core.credentials_async import AsyncTokenCredential
-from azure.cosmos.aio import CosmosClient, DatabaseProxy
-from azure.identity.aio import DefaultAzureCredential
 from neurosphere_connector.write import WriteTargetRegistry
-from neurosphere_connector_azure_billing import AzureBillingConnector, AzureBlobExportSource
 from neurosphere_connector_foundry import (
     FoundryDiscoveryConnector,
     RestProjectReader,
@@ -63,12 +59,7 @@ from neurosphere_core.admin.runtime import judge_init_args, load_stored_settings
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.capabilities import load_matrix
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
-from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
-from neurosphere_core.clients import (
-    ClientLifetime,
-    arm_client,
-    create_cosmos_client,
-)
+from neurosphere_core.clients import ClientLifetime, arm_client
 from neurosphere_core.cloud import CloudName, Settings, load_settings
 from neurosphere_core.copilot.models.endpoints import AdapterConfig, endpoint_problem
 from neurosphere_core.deploy.fabric import FabricProvisioner
@@ -165,7 +156,6 @@ from neurosphere_workers.evaluation.service import (
     OnlineRunConfig,
 )
 from neurosphere_workers.hitl_timers.worker import HitlTimerWorker
-from neurosphere_workers.ingestion.azure_monitor_ai import AzureMonitorAiPoller
 from neurosphere_workers.ingestion.billing_export import (
     BillingExportPoller,
 )
@@ -212,6 +202,7 @@ from neurosphere_workers.runtime.backends import (
     PlatformControlBackends,
     WorkerBackends,
     WorkerPortName,
+    provider_module,
     select_worker_backends,
 )
 from neurosphere_workers.runtime.checkpoint import CheckpointStore
@@ -242,6 +233,10 @@ from neurosphere_workers.sources_status import (
 )
 
 if TYPE_CHECKING:
+    # Annotation-only names: the Azure SDK types are never imported at run time here.
+    from azure.core.credentials_async import AsyncTokenCredential
+    from azure.cosmos.aio import CosmosClient, DatabaseProxy
+
     # PRP-108: annotation only; the module itself is imported lazily (cyclic-import rule).
     from neurosphere_workers.actions.platform_control import PlatformControlStores
 
@@ -323,14 +318,12 @@ def _backends(cfg: RuntimeConfig) -> WorkerBackends:
 
 
 async def _cosmos(cfg: RuntimeConfig, lifetime: ClientLifetime) -> CosmosClient:
-    # client_factory: this module's name for create_cosmos_client is the injection seam.
     client: CosmosClient = await _backends(cfg).aport(
         WorkerPortName.documents,
         cfg.settings,
         lifetime=lifetime,
         database=cfg.store.database,
         cosmos_account=cfg.store.cosmos_account,
-        client_factory=create_cosmos_client,
     )
     return client
 
@@ -653,6 +646,7 @@ async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> R
     """The ``notifications`` role (PRP-107); its builder is imported lazily, as above."""
     from neurosphere_workers.notifications.builder import build_notifications as _build
 
+    _require_backend(cfg, WorkerPortName.documents)
     return await _build(cfg, lifetime)
 
 
@@ -1551,6 +1545,7 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
 
 
 async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    _require_backend(cfg, WorkerPortName.azure_monitor_poller)
     settings = await resolve_azure_monitor_ai_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(settings, ConnectorIdle) or settings.unconfigured:
@@ -1573,7 +1568,10 @@ async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
     http = lifetime.register(_ClosableHttp(httpx.AsyncClient(timeout=httpx.Timeout(30.0))))
-    poller = AzureMonitorAiPoller(
+    poller = _backends(cfg).port(
+        WorkerPortName.azure_monitor_poller,
+        cfg.settings,
+        lifetime=lifetime,
         ingest=IngestClient(
             http.client,
             base_url=settings.api_base_url,
@@ -1581,7 +1579,7 @@ async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -
             secret=settings.producer_secret.get_secret_value(),
         ),
         checkpoints=_runtime_checkpoints(cfg, cosmos),
-        settings=settings,
+        poller_settings=settings,
         customer_id=customer,
         domain_id=settings.domain_id,
         cloud="government" if cfg.cloud == "government" else "commercial",
@@ -1603,6 +1601,7 @@ async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -
 
 
 async def build_foundry_discovery(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    _require_backend(cfg, WorkerPortName.documents)
     disc = await resolve_foundry_discovery_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(disc, ConnectorIdle) or disc.unconfigured:
@@ -1644,7 +1643,6 @@ async def build_foundry_discovery(cfg: RuntimeConfig, lifetime: ClientLifetime) 
         targets.append(ProjectTarget(project=f"{resource}/{project}", connector=connector))
     customer = cfg.customer_id
     cosmos = await _cosmos(cfg, lifetime)
-    db = _database(cfg, cosmos)
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
@@ -1655,7 +1653,7 @@ async def build_foundry_discovery(cfg: RuntimeConfig, lifetime: ClientLifetime) 
             cfg.cloud,
             cfg.settings.cloud_profile,
             lifetime,
-            CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            _catalog(cfg, cosmos),
         ),
         scope_provider=identity.scope_provider,
         customer_id=customer,
@@ -1677,6 +1675,7 @@ async def build_foundry_discovery(cfg: RuntimeConfig, lifetime: ClientLifetime) 
 
 
 async def build_billing_export(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    _require_backend(cfg, WorkerPortName.billing_reader)
     export = await resolve_billing_export_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(export, ConnectorIdle) or export.unconfigured:
@@ -1706,25 +1705,13 @@ async def build_billing_export(cfg: RuntimeConfig, lifetime: ClientLifetime) -> 
     if cfg.cloud != "commercial":
         # The billing connector is Commercial-only (Government export availability is unverified).
         raise RoleConfigError("billing_export_cloud_unsupported")
-    identity_options: dict[str, Any] = {}
-    client_id = getattr(export, "managed_identity_client_id", None)
-    if client_id is not None:
-        # A stored config may pin a user-assigned identity for the blob read.
-        identity_options["managed_identity_client_id"] = client_id
-    credential = lifetime.register(
-        DefaultAzureCredential(authority=cfg.settings.cloud_profile.login_host, **identity_options)
-    )
-    source = lifetime.register(
-        AzureBlobExportSource(
-            account_url=export.storage_account_url,
-            container=export.container,
-            manifest_blob=export.manifest_blob,
-            credential=credential,
-        )
+    # The provider builds the credential, the blob source and the connector (registered for close).
+    reader = _backends(cfg).port(
+        WorkerPortName.billing_reader, cfg.settings, lifetime=lifetime, export=export
     )
     http = lifetime.register(_ClosableHttp(httpx.AsyncClient(timeout=httpx.Timeout(30.0))))
     poller = BillingExportPoller(
-        reader=AzureBillingConnector(source=source, basis=export.basis, amount_kind="invoiced"),
+        reader=reader,
         ingest=IngestClient(
             http.client,
             base_url=export.api_base_url,
@@ -1965,9 +1952,12 @@ class _LazyCredential:
 
     def get(self) -> AsyncTokenCredential:
         if self._value is None:
-            self._value = self._lifetime.register(
-                DefaultAzureCredential(authority=self._settings.cloud_profile.login_host)
+            # The Azure provider builds the credential (loaded by name, never imported here).
+            created: AsyncTokenCredential = self._lifetime.register(
+                provider_module().new_credential(self._settings.cloud_profile.login_host)
             )
+            self._value = created
+            return created
         return self._value
 
 
@@ -2260,11 +2250,21 @@ def role_factories(
     builders: Mapping[str, RoleBuilder] = BUILDERS,
 ) -> dict[str, RoleFactory]:
     """One supervisor factory per role, bound to ``cfg``."""
-    return {name: partial(_refusing, builders[name], cfg) for name in roles}
+    return {name: partial(_refusing, builders[name], cfg, _ROLE_PORTS.get(name)) for name in roles}
+
+
+#: Roles whose builder module (not owned by the runtime) builds its own Azure clients: the port
+#: the platform must offer, checked here BEFORE the builder runs so a non-Azure platform refuses
+#: without reaching that module (the module keeps its construction until its own follow-up).
+_ROLE_PORTS: Final[Mapping[str, AnyPort]] = {
+    "detections": WorkerPortName.documents,
+    "policy_eval": WorkerPortName.documents,
+    "notifications": WorkerPortName.documents,
+}
 
 
 async def _refusing(
-    builder: RoleBuilder, cfg: RuntimeConfig, lifetime: ClientLifetime
+    builder: RoleBuilder, cfg: RuntimeConfig, port: AnyPort | None, lifetime: ClientLifetime
 ) -> RoleRunnable:
     """Run builder; a platform with no backend for a port ends the role as a config failure.
 
@@ -2273,6 +2273,8 @@ async def _refusing(
     log line, instead of restarting a role that can never build.
     """
     try:
+        if port is not None:
+            _require_backend(cfg, port)
         return await builder(cfg, lifetime)
     except PortUnavailableError as exc:
         raise PlatformBackendMissingError(exc.reason or "platform_backend_missing") from None

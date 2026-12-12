@@ -17,16 +17,11 @@ filter without downloading every record. It is never trusted over the record its
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import AsyncIterator, Mapping
 from datetime import UTC, datetime
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from azure.core.credentials_async import AsyncTokenCredential
-from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import ContainerClient
 from neurosphere_core.clients import ClientLifetime
-from neurosphere_core.clients.factories import ENV_BLOB_CONNECTION_STRING, blob_account_url
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import (
     DependencyTransientError,
@@ -46,6 +41,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from neurosphere_workers.ingestion.models import QuarantineRecord
 from neurosphere_workers.ingestion.reasons import QuarantineReason
+from neurosphere_workers.runtime.backends import provider_module
+
+if TYPE_CHECKING:
+    from azure.core.credentials_async import AsyncTokenCredential
+    from azure.storage.blob.aio import ContainerClient
 
 RECORDS_PREFIX = "records/"
 REPLAYED_PREFIX = "replayed/"
@@ -215,34 +215,12 @@ def create_quarantine_container(
 ) -> ContainerClient:
     """Build the real container client (wiring only). Keys are refused outside NS_ENV=local."""
     conf = quarantine or QuarantineSettings()
-    if settings.env == "local":
-        conn = connection_string or os.environ.get(ENV_BLOB_CONNECTION_STRING)
-        if not conn:
-            raise InvalidSchemaError(
-                f"{ENV_BLOB_CONNECTION_STRING} is required",
-                errors=[ValidationIssue("/connection_string", "required")],
-                reason="config",
-            )
-        client = ContainerClient.from_connection_string(conn, conf.container)
-    else:
-        if connection_string is not None:
-            raise InvalidSchemaError(
-                "connection_string is only allowed when NS_ENV=local; use managed identity",
-                errors=[ValidationIssue("/connection_string", "local only")],
-                reason="config",
-            )
-        if not conf.storage_account:
-            raise InvalidSchemaError(
-                "storage account is required",
-                errors=[ValidationIssue("/storage_account", "required")],
-                reason="config",
-            )
-        cred = credential or lifetime.register(
-            DefaultAzureCredential(authority=settings.cloud_profile.login_host)
-        )
-        client = ContainerClient(
-            blob_account_url(settings.cloud_profile, conf.storage_account),
-            conf.container,
-            credential=cred,
-        )
+    # The Azure provider builds the container client (loaded by name; no Azure import here).
+    client = provider_module().new_quarantine_container(
+        settings,
+        conf,
+        lifetime=lifetime,
+        credential=credential,
+        connection_string=connection_string,
+    )
     return lifetime.register(client)

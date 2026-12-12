@@ -106,6 +106,12 @@ class WorkerPortName(StrEnum):
     evaluation_store = "worker_evaluation_store"
     #: The stored-settings repository (own client when ``documents`` is not given).
     admin_config = "worker_admin_config"
+    #: PRP-88 item 6c. ``(policy repository, revocation store)`` of the worker identity.
+    policy_stack_stores = "worker_policy_stack_stores"
+    #: The billing export reader of the ``billing_export`` role (option ``export``).
+    billing_reader = "worker_billing_reader"
+    #: The Azure Monitor GenAI poller (Azure by nature; refused on every other platform).
+    azure_monitor_poller = "worker_azure_monitor_poller"
 
 
 AnyPort = PortName | WorkerPortName

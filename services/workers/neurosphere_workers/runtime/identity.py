@@ -22,19 +22,16 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
-from azure.cosmos.aio import CosmosClient
 from neurosphere_core.auth.jwt import VerifiedClaims
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
 from neurosphere_core.auth.revocation import (
     DEFAULT_REVOCATION_CONTAINER,
     CachedRevocationChecker,
-    CosmosRevocationStore,
     load_revocation_settings,
 )
 from neurosphere_core.auth.scope import (
-    CosmosPolicyRepository,
     PrincipalPseudonymizer,
     PseudonymKey,
     ScopeDerivationConfig,
@@ -45,8 +42,13 @@ from neurosphere_core.cloud import Settings
 from pydantic import ValidationError
 
 from neurosphere_workers.projections.catalog import WorkloadScopeProvider
+from neurosphere_workers.runtime.backends import WorkerPortName, select_worker_backends
 from neurosphere_workers.runtime.roles import RoleConfigError
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
+
+if TYPE_CHECKING:
+    from azure.cosmos.aio import CosmosClient
+    from neurosphere_core.auth.scope import CosmosPolicyRepository
 
 __all__ = [
     "EnvClaimsSource",
@@ -144,13 +146,14 @@ def build_policy_stack(
         revocation_settings = load_revocation_settings()
     except ValidationError:
         raise RoleConfigError("revocation_settings_invalid") from None
-    policy = CosmosPolicyRepository(
-        cosmos, database=store.database, container=auth.policy_container
-    )
-    revocation_store = CosmosRevocationStore.from_client(
-        cosmos,
+    # The platform backend builds the stores (Cosmos on Azure; refuses elsewhere).
+    policy, revocation_store = select_worker_backends(settings).port(
+        WorkerPortName.policy_stack_stores,
+        settings,
+        documents=cosmos,
         database=store.database,
-        container=DEFAULT_REVOCATION_CONTAINER,
+        policy_container=auth.policy_container,
+        revocation_container=DEFAULT_REVOCATION_CONTAINER,
         retention_seconds=revocation_settings.retention_seconds,
     )
     checker = CachedRevocationChecker.from_settings(revocation_store, revocation_settings)
