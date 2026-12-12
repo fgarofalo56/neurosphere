@@ -45,14 +45,29 @@ class EventBatch:
 
 
 BatchHandler = Callable[[EventBatch], Awaitable[None]]
+BatchCommitted = Callable[[EventBatch], Awaitable[None]]
 
 
 @runtime_checkable
 class EventConsumer(Protocol):
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
-        """Deliver batches until ``close()``; a handler error commits nothing."""
+        """Deliver batches until ``close()``; a handler error commits nothing.
+
+        ``on_committed`` (optional, async) is awaited with the same ``EventBatch`` the handler got,
+        AFTER the batch's position was committed. It is never called for a batch whose handler or
+        commit failed (that batch is redelivered, and the callback fires for the redelivery once it
+        commits). It is a notification only: an exception it raises (``Exception``, not
+        cancellation) is logged by the consumer and swallowed, so it neither redelivers a
+        committed batch nor stops ``run``. It runs on the consumer's delivery path, so it should
+        be quick; the next batch of that partition waits for it.
+        """
         ...
 
     async def close(self) -> None:

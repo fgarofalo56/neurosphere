@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from neurosphere_core.eventstream.coerce import as_event_consumer
 from neurosphere_core.eventstream.memory import InMemoryEventConsumer, InMemoryEventStream
+from neurosphere_core.eventstream.notify import notify_committed
 from neurosphere_core.eventstream.ports import (
+    BatchCommitted,
     BatchHandler,
     ConsumedEvent,
     EventBatch,
@@ -12,6 +14,7 @@ from neurosphere_core.eventstream.ports import (
 )
 
 __all__ = [
+    "BatchCommitted",
     "BatchHandler",
     "ConsumedEvent",
     "EventBatch",
@@ -19,4 +22,5 @@ __all__ = [
     "InMemoryEventConsumer",
     "InMemoryEventStream",
     "as_event_consumer",
+    "notify_committed",
 ]

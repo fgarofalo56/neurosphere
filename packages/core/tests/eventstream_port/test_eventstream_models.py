@@ -84,3 +84,40 @@ def test_import_loads_no_vendor_sdk() -> None:
         [sys.executable, "-c", code], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+async def test_a_failing_on_committed_callback_is_logged_and_does_not_stop_run(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import asyncio
+
+    stream = InMemoryEventStream(("a",))
+    stream.publish("a", b"one")
+    consumer = stream.consumer("g")
+    seen_commit: list[str | None] = []
+
+    async def handler(batch: EventBatch) -> None:
+        return None
+
+    async def failing(batch: EventBatch) -> None:
+        seen_commit.append(stream.committed_offset("g", "a"))
+        raise RuntimeError("callback bug")
+
+    task = asyncio.create_task(
+        consumer.run(handler, max_batch_size=5, max_wait_seconds=0.01, on_committed=failing)
+    )
+    for _ in range(500):
+        if seen_commit:
+            break
+        await asyncio.sleep(0.01)
+    stream.publish("a", b"two")
+    for _ in range(500):
+        if len(seen_commit) == 2:
+            break
+        await asyncio.sleep(0.01)
+    assert not task.done(), "a failing callback must not stop run"
+    assert seen_commit == ["0", "1"]  # the commit was already visible inside the callback
+    assert "on_committed callback failed" in caplog.text
+    await consumer.close()
+    await asyncio.wait_for(task, 5)
+    assert stream.committed_offset("g", "a") == "1"  # never redelivered

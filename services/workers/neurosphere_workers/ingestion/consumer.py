@@ -116,44 +116,35 @@ class IngestionConsumer:
         result = await self.handle_batch(batch)
         assert result is not None  # a non-empty batch always yields a result
         await partition_context.update_checkpoint(events[-1])
-        logger.info(
-            "batch checkpointed",
-            extra={
-                "event": "ingestion.batch_checkpointed",
-                "outcome": result.outcome.value,
-                "accepted": result.accepted,
-                "duplicates": result.duplicates,
-                "late": result.late,
-                "quarantined": result.quarantined_total,
-            },
-        )
+        _log_checkpointed(result)
         return result
 
     async def run(self, *, handle_signals: bool = True) -> int:
         """Consume until shutdown; return the process exit code (0 on a clean stop)."""
         consumer = as_event_consumer(self._client)
         uninstall = install_signal_handlers(self.request_shutdown) if handle_signals else None
+        # Result of the batch in flight per partition, carried to its on_committed callback. A
+        # partition has one batch in flight at a time and a redelivery overwrites the entry, so
+        # the map never outgrows the partition count (a failed batch leaves nothing behind that
+        # the redelivery does not replace).
+        pending: dict[str, BatchResult] = {}
 
         async def _handler(batch: EventBatch) -> None:
             result = await self.handle_batch(batch)
             if result is not None:
-                logger.info(
-                    "batch processed",
-                    extra={
-                        "event": "ingestion.batch_processed",
-                        "outcome": result.outcome.value,
-                        "accepted": result.accepted,
-                        "duplicates": result.duplicates,
-                        "late": result.late,
-                        "quarantined": result.quarantined_total,
-                    },
-                )
+                pending[batch.partition_id] = result
+
+        async def _committed(batch: EventBatch) -> None:
+            result = pending.pop(batch.partition_id, None)
+            if result is not None:
+                _log_checkpointed(result)
 
         receiver = asyncio.create_task(
             consumer.run(
                 _handler,
                 max_batch_size=self._settings.max_batch_size,
                 max_wait_seconds=self._settings.max_wait_seconds,
+                on_committed=_committed,
             )
         )
         stopper = asyncio.create_task(self._shutdown.wait())
@@ -162,18 +153,13 @@ class IngestionConsumer:
             if receiver in done:
                 receiver.result()  # surfaces a receiver crash
                 return 1  # a consumer only ends on its own when closed unexpectedly
-            # One bound for the whole drain: close (lets the receiver return after the in-flight
-            # batch), then wait for it. TimeoutError: a receiver can sit in its load-balancing
-            # sleep (up to 30 s) after close; a slow drain is still a clean stop (the ``finally``
-            # cancels it).
+            await consumer.close()  # lets the receiver return after the in-flight batch
+            # TimeoutError: a receiver can sit in its load-balancing sleep (up to 30 s) after
+            # close(); a slow drain is still a clean stop (the ``finally`` cancels it).
             with contextlib.suppress(
                 asyncio.CancelledError, DependencyTransientError, TimeoutError
             ):
-                async with asyncio.timeout(_CLOSE_TIMEOUT_SECONDS):
-                    await consumer.close()
-                    await asyncio.wait({receiver})
-                    if not receiver.cancelled():
-                        receiver.result()
+                await asyncio.wait_for(receiver, timeout=_CLOSE_TIMEOUT_SECONDS)
             return 0
         finally:
             stopper.cancel()
@@ -181,6 +167,21 @@ class IngestionConsumer:
                 receiver.cancel()
             if uninstall is not None:
                 uninstall()
+
+
+def _log_checkpointed(result: BatchResult) -> None:
+    """The per-batch log line; emitted only after the batch's position was committed."""
+    logger.info(
+        "batch checkpointed",
+        extra={
+            "event": "ingestion.batch_checkpointed",
+            "outcome": result.outcome.value,
+            "accepted": result.accepted,
+            "duplicates": result.duplicates,
+            "late": result.late,
+            "quarantined": result.quarantined_total,
+        },
+    )
 
 
 def _consumed_from_sdk(event: EventLike) -> ConsumedEvent:

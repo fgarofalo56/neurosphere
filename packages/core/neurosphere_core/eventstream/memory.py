@@ -12,7 +12,13 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from neurosphere_core.eventstream.ports import BatchHandler, ConsumedEvent, EventBatch
+from neurosphere_core.eventstream.notify import notify_committed
+from neurosphere_core.eventstream.ports import (
+    BatchCommitted,
+    BatchHandler,
+    ConsumedEvent,
+    EventBatch,
+)
 
 _POLL_SECONDS = 0.005
 
@@ -78,7 +84,12 @@ class InMemoryEventConsumer:
         self._closed = asyncio.Event()
 
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         if max_batch_size < 1:
             raise ValueError("max_batch_size must be at least 1")
@@ -93,7 +104,7 @@ class InMemoryEventConsumer:
                         continue
                     events = self._stream._read(self._group, partition_id, max_batch_size)
                     if events:
-                        await self._process(handler, partition_id, events)
+                        await self._process(handler, partition_id, events, on_committed)
                         delivered = True
                     await asyncio.sleep(0)  # yield between partitions, like a real receiver
                 if not delivered:
@@ -105,11 +116,17 @@ class InMemoryEventConsumer:
         self._closed.set()
 
     async def _process(
-        self, handler: BatchHandler, partition_id: str, events: list[ConsumedEvent]
+        self,
+        handler: BatchHandler,
+        partition_id: str,
+        events: list[ConsumedEvent],
+        on_committed: BatchCommitted | None = None,
     ) -> None:
         """Handler first; commit only when it returned (an exception skips the commit)."""
-        await handler(EventBatch(partition_id=partition_id, events=tuple(events)))
+        batch = EventBatch(partition_id=partition_id, events=tuple(events))
+        await handler(batch)
         self._stream._commit(self._group, partition_id, events[-1])
+        await notify_committed(on_committed, batch)
 
     async def _wait(self, seconds: float) -> None:
         try:

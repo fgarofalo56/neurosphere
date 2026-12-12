@@ -49,6 +49,7 @@ from neurosphere_core.clients import (
 )
 from neurosphere_core.cloud import Settings
 from neurosphere_core.eventstream import (
+    BatchCommitted,
     BatchHandler,
     ConsumedEvent,
     EventBatch,
@@ -119,10 +120,15 @@ class _MarkedConsumer:
         self._marker = marker + b"|"
 
     async def run(
-        self, handler: BatchHandler, *, max_batch_size: int, max_wait_seconds: float
+        self,
+        handler: BatchHandler,
+        *,
+        max_batch_size: int,
+        max_wait_seconds: float,
+        on_committed: BatchCommitted | None = None,
     ) -> None:
-        async def filtered(batch: EventBatch) -> None:
-            ours = [
+        def ours(batch: EventBatch) -> EventBatch | None:
+            mine = [
                 ConsumedEvent(
                     body=e.body[len(self._marker) :],
                     offset=e.offset,
@@ -132,11 +138,23 @@ class _MarkedConsumer:
                 for e in batch.events
                 if e.body.startswith(self._marker)
             ]
-            if ours:
-                await handler(EventBatch(partition_id=batch.partition_id, events=tuple(ours)))
+            return EventBatch(partition_id=batch.partition_id, events=tuple(mine)) if mine else None
+
+        async def filtered(batch: EventBatch) -> None:
+            mine = ours(batch)
+            if mine is not None:
+                await handler(mine)
+
+        async def filtered_committed(batch: EventBatch) -> None:
+            mine = ours(batch)
+            if mine is not None and on_committed is not None:
+                await on_committed(mine)
 
         await self._inner.run(
-            filtered, max_batch_size=max_batch_size, max_wait_seconds=max_wait_seconds
+            filtered,
+            max_batch_size=max_batch_size,
+            max_wait_seconds=max_wait_seconds,
+            on_committed=filtered_committed if on_committed is not None else None,
         )
 
     async def close(self) -> None:
@@ -212,7 +230,17 @@ async def harness() -> AsyncIterator[EventHubsEmulatorHarness]:
         # Checkpoint containers are created up front for every logical group a check can use.
         names = [
             f"ns-conf-{h._run}-{g}".lower()
-            for g in ("order", "crash", "errors", "resume", "group-one", "group-two", "shared")
+            for g in (
+                "order",
+                "crash",
+                "errors",
+                "resume",
+                "group-one",
+                "group-two",
+                "shared",
+                "notify",
+                "notify-fail",
+            )
         ]
         await h.create_containers(names)
         try:

@@ -372,8 +372,8 @@ class CountingConsumer(IngestionConsumer):
     def processed(self) -> int:
         return self.accepted + self.duplicates + sum(self.quarantined.values())
 
-    async def on_event_batch(self, partition_context: Any, events: Any) -> BatchResult | None:
-        result = await super().on_event_batch(partition_context, events)
+    async def handle_batch(self, batch: Any) -> BatchResult | None:
+        result = await super().handle_batch(batch)
         if result is not None:
             self.accepted += result.accepted
             self.duplicates += result.duplicates
