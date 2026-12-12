@@ -263,11 +263,11 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 ## Execution state
 | Item | Status | Branch/worktree | Model | Evidence | Updated |
 |---|---|---|---|---|---|
-| 1 | in-progress | worktree-agent-a20d2dc2 | opus | 720fb84a, e4723729; orchestrator rerun: 622 passed, portable 63 passed, ruff, pyright 0, schema --check clean; review CHANGES REQUIRED (unconditional delete racing an update raised stale and kept the row); rework dispatched | 2026-12-12 |
-| 2 | todo | | sonnet | | 2026-12-12 |
-| 3 | todo | | opus | | 2026-12-12 |
-| 4 | todo | | opus | | 2026-12-12 |
-| 5 | todo | | sonnet | | 2026-12-12 |
+| 1 | merged | worktree-agent-a20d2dc2 + rework aba67bb9 | opus | 720fb84a, e4723729, 11451ca3, merge e945b23d; review CHANGES REQUIRED (unconditional delete racing an update) -> rework -> Haiku CONFIRMED; 624 passed, portable 73 passed, ruff, pyright 0, Snyk 0 medium+; asyncpg 0.32.0 Apache-2.0 (uv.lock, docs/licenses.md, ADR-0002) | 2026-12-12 |
+| 2 | in-progress | agent worktree | sonnet | dispatched | 2026-12-12 |
+| 3 | in-progress | agent worktree | opus | dispatched | 2026-12-12 |
+| 4 | in-progress | agent worktree | opus | dispatched | 2026-12-12 |
+| 5 | in-progress | agent worktree | sonnet | dispatched | 2026-12-12 |
 | 6 | todo | | opus | | 2026-12-12 |
 | 7 | todo | | orchestrator | | 2026-12-12 |
 
