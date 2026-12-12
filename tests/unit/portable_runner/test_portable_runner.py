@@ -1,4 +1,5 @@
-"""Tests for scripts/portable/run_conformance.py: discovery, zero-test failure, teardown rule.
+"""Tests for scripts/portable/run_conformance.py: discovery, zero-test failure, teardown rule,
+existing-container safety, ``--list`` and unmatched portable files.
 
 No Docker and no database: ``docker`` and ``pytest`` are replaced by a recording fake.
 """
@@ -54,8 +55,14 @@ class FakeTools:
         skipped: int = 0,
         up_code: int = 0,
         pytest_raises: bool = False,
+        exists: bool | None = None,
+        ps_code: int = 0,
+        down_code: int = 0,
     ) -> None:
         self.running = running
+        self.exists = running if exists is None else exists
+        self.ps_code = ps_code
+        self.down_code = down_code
         self.pytest_code = pytest_code
         self.tests = tests
         self.skipped = skipped
@@ -68,6 +75,10 @@ class FakeTools:
         self.calls.append(list(command))
         if "config" in command:
             return 0, "postgres\n"
+        if "-a" in command:  # ps -a -q: container ids, running or not
+            if self.ps_code != 0:
+                return self.ps_code, ""
+            return 0, "abc123\n" if self.exists else ""
         return 0, "postgres\n" if self.running else ""
 
     def run(self, command: Sequence[str], env: Mapping[str, str] | None = None) -> int:
@@ -81,7 +92,9 @@ class FakeTools:
                 JUNIT.format(tests=self.tests, skipped=self.skipped), encoding="utf-8"
             )
             return self.pytest_code
-        return self.up_code if "up" in command else 0
+        if "up" in command:
+            return self.up_code
+        return self.down_code if "down" in command else 0
 
     def verbs(self) -> list[str]:
         """``up``, ``down`` and ``pytest`` in the order they ran (queries left out)."""
@@ -214,3 +227,105 @@ def test_a_missing_junit_file_counts_as_zero(tmp_path: Path) -> None:
     broken = tmp_path / "broken.xml"
     broken.write_text("<not xml", encoding="utf-8")
     assert runner.tests_run(broken) == 0
+
+
+# ------------------------------------------------------------------ existing containers
+
+
+def test_a_partly_running_fragment_is_brought_up_but_never_torn_down(tree: Path) -> None:
+    tools = FakeTools(running=False, exists=True)
+    assert run(tree, tools) == 0
+    assert tools.verbs() == ["up", "pytest"]
+
+
+def test_an_exited_init_service_counts_as_existing_and_is_not_torn_down(tree: Path) -> None:
+    tools = FakeTools(running=False, exists=True, pytest_code=1)
+    assert run(tree, tools) == 1
+    assert "down" not in tools.verbs()
+
+
+def test_a_failed_up_on_existing_containers_does_not_tear_them_down(tree: Path) -> None:
+    tools = FakeTools(running=False, exists=True, up_code=9)
+    assert run(tree, tools) == 9
+    assert tools.verbs() == ["up"]
+
+
+def test_a_failing_ps_aborts_and_starts_and_stops_nothing(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tools = FakeTools(running=False, ps_code=1)
+    assert run(tree, tools) == 3
+    assert tools.verbs() == []
+    assert "nothing was started or stopped" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ teardown failure
+
+
+def test_a_failing_teardown_is_printed_and_fails_a_passing_run(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tools = FakeTools(running=False, down_code=4)
+    assert run(tree, tools) == 1
+    assert "down -v failed with exit code 4" in capsys.readouterr().err
+
+
+def test_a_failing_teardown_keeps_the_test_failure_code(tree: Path) -> None:
+    assert run(tree, FakeTools(running=False, pytest_code=5, down_code=4)) == 5
+
+
+# ------------------------------------------------------------------ --list and unmatched files
+
+MARKED = "import pytest\n\npytestmark = pytest.mark.portable\n"
+
+
+def test_list_shows_directories_backends_and_fragments(tree: Path) -> None:
+    text = "\n".join(runner.list_report(tree))
+    assert "catalog_backend: postgres" in text
+    assert "documents_security: postgres, redis" in text
+    assert "empty_suite: (no backend suite)" in text
+    assert "postgres: infra/compose/portable/postgres.yml" in text
+    assert "unmatched" not in text
+
+
+def test_list_flags_a_marked_file_that_matches_no_fragment(tree: Path) -> None:
+    folder = tree / "tests" / "conformance" / "catalog_backend"
+    (folder / "test_catalog_postgress.py").write_text(MARKED, encoding="utf-8")
+    (folder / "test_other_mysql.py").write_text("# only the word portable\n", encoding="utf-8")
+    text = "\n".join(runner.list_report(tree))
+    assert "unmatched" in text
+    assert "tests/conformance/catalog_backend/test_catalog_postgress.py" in text
+    assert "test_other_mysql" not in text
+
+
+def test_the_marker_is_found_without_importing_the_module(tree: Path) -> None:
+    boom = tree / "tests" / "conformance" / "empty_suite" / "test_boom_mysql.py"
+    boom.write_text(
+        "raise RuntimeError('imported')\n@pytest.mark.portable\ndef f(): ...\n", encoding="utf-8"
+    )
+    assert runner.unmatched_portable_files(tree, ["postgres", "redis"]) == [boom]
+
+
+def test_a_run_warns_about_an_unmatched_marked_file(
+    tree: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    stray = tree / "tests" / "conformance" / "catalog_backend" / "test_catalog_postgress.py"
+    stray.write_text(MARKED, encoding="utf-8")
+    assert run(tree, FakeTools(running=True)) == 0
+    assert "test_catalog_postgress.py uses the portable marker" in capsys.readouterr().err
+
+
+def test_main_list_needs_no_docker_and_backend_is_otherwise_required(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert runner.main(["--list"]) == 0
+    assert "fragments" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        runner.main([])
+    assert exc.value.code == 2
+
+
+def test_the_repository_conformance_directories_are_listed() -> None:
+    text = "\n".join(runner.list_report(ROOT))
+    assert "catalog_backend: postgres" in text
+    assert "documents_security: postgres" in text
