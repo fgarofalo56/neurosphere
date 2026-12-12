@@ -42,8 +42,8 @@ checks: Any = _load_checks()
 
 
 class MemoryHarness:
-    def __init__(self) -> None:
-        self.stream = InMemoryEventStream(("0", "1"))
+    def __init__(self, stream: InMemoryEventStream | None = None) -> None:
+        self.stream = InMemoryEventStream(("0", "1")) if stream is None else stream
 
     @property
     def partitions(self) -> Sequence[str]:
@@ -131,7 +131,7 @@ class NoLeaseStream(InMemoryEventStream):
 
 class NoLeaseHarness(MemoryHarness):
     def __init__(self) -> None:
-        self.stream = NoLeaseStream(("0", "1"))
+        super().__init__(NoLeaseStream(("0", "1")))
 
 
 @pytest.mark.parametrize("name", sorted(checks.CHECKS))
