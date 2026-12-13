@@ -14,8 +14,11 @@ import type { ActionView } from "../../actions/types";
 export type { ActionView, EnforcementBinding, PolicyDefinition, PolicyException, PolicyViolation };
 
 export type PolicyRule = PolicyDefinition["rules"][number];
-/** Open-ended on the wire: PRP-110 adds `identity_entitlement`; readers tolerate unknown kinds. */
-export type KnownRuleKind = PolicyRule["kind"];
+/**
+ * Kinds with an editor form. Open-ended on the wire: readers tolerate unknown kinds.
+ * `identity_entitlement` is a contract kind without a form until PRP-119 adds it.
+ */
+export type KnownRuleKind = Exclude<PolicyRule["kind"], "identity_entitlement">;
 export type PolicyStatus = PolicyDefinition["status"];
 export type PolicySeverity = PolicyDefinition["severity"];
 export type EnforcementMode = NonNullable<PolicyDefinition["mode"]>;

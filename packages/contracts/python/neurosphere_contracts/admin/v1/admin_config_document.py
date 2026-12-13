@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from ...catalog.v1 import label_mapping
 from ...notifications.v1 import notification_channel, notification_subscription
 from ...policy.v1 import enforcement_binding
 from . import (
@@ -61,6 +62,7 @@ class AdminConfigDocument(BaseModel):
         | notification_channel.NotificationChannel
         | notification_subscription.NotificationSubscription
         | enforcement_binding.EnforcementBinding
+        | label_mapping.LabelMapping
     )
     """
     The kind's contract document; allOf below pins which one. Never a credential value.

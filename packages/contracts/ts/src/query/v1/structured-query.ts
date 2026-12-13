@@ -30,7 +30,8 @@ export type CatalogEntity =
   | "recommendation"
   | "run_reference"
   | "grant"
-  | "mcp_server";
+  | "mcp_server"
+  | "workload_identity";
 /**
  * This interface was referenced by `StructuredQuery`'s JSON-Schema
  * via the `definition` "filter".
@@ -339,7 +340,7 @@ export interface Traversal {
    * NS-02 relation names in lowercase snake_case.
    *
    * @minItems 1
-   * @maxItems 10
+   * @maxItems 12
    */
   relations: [
     (
@@ -353,6 +354,8 @@ export interface Traversal {
       | "depends_on"
       | "supersedes"
       | "grants_access_to"
+      | "runs_as"
+      | "entitled_to"
     ),
     ...(
       | "invokes"
@@ -365,6 +368,8 @@ export interface Traversal {
       | "depends_on"
       | "supersedes"
       | "grants_access_to"
+      | "runs_as"
+      | "entitled_to"
     )[],
   ];
   direction: "outgoing" | "incoming" | "both";

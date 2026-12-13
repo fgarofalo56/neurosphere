@@ -10,7 +10,7 @@
  */
 export type EnforcementMode = "off" | "audit" | "enforce";
 /**
- * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 adds identity_entitlement).
+ * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 added identity_entitlement).
  */
 export type PolicyRuleKind =
   | "model_allow_list"
@@ -21,7 +21,8 @@ export type PolicyRuleKind =
   | "required_attestation"
   | "required_approval"
   | "content_rule"
-  | "registration_required";
+  | "registration_required"
+  | "identity_entitlement";
 
 /**
  * The answer to a PolicyDecisionRequest (PRP-99). cache_ttl_seconds is 0 to 3600: how long the caller may reuse it. degraded is true when the engine answered from a stale or partial policy set.

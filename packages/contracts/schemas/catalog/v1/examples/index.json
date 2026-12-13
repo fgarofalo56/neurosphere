@@ -857,6 +857,104 @@
       "instance_path": "/approval/state",
       "reason": "approval state is a closed enum at v1.x",
       "derived_from": "valid/agent_version.approved.json"
+    },
+    {
+      "file": "valid/workload_identity.managed-identity-user.json",
+      "schema": "workload_identity.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/runs_as.agent-version.json",
+      "schema": "runs_as.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/entitlement.data-read.json",
+      "schema": "entitlement.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/entitled_to.two-entitlements.json",
+      "schema": "entitled_to.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "invalid/workload_identity.client-id-uppercase.json",
+      "schema": "workload_identity.schema.json",
+      "expect": "invalid",
+      "keyword": "anyOf",
+      "instance_path": "/client_id",
+      "reason": "client_id must be a lowercase GUID or null",
+      "derived_from": "valid/workload_identity.managed-identity-user.json"
+    },
+    {
+      "file": "invalid/runs_as.grounding-source-source.json",
+      "schema": "runs_as.schema.json",
+      "expect": "invalid",
+      "keyword": "pattern",
+      "instance_path": "/source_id",
+      "reason": "RUNS_AS starts at an agent, agent version, tool, service or MCP server",
+      "derived_from": "valid/runs_as.agent-version.json"
+    },
+    {
+      "file": "invalid/entitlement.access-owner.json",
+      "schema": "entitlement.schema.json",
+      "expect": "invalid",
+      "keyword": "enum",
+      "instance_path": "/access",
+      "reason": "access is read, write or admin",
+      "derived_from": "valid/entitlement.data-read.json"
+    },
+    {
+      "file": "invalid/entitled_to.no-entitlements.json",
+      "schema": "entitled_to.schema.json",
+      "expect": "invalid",
+      "keyword": "required",
+      "instance_path": "",
+      "reason": "an ENTITLED_TO edge carries 1 to 32 entitlements",
+      "derived_from": "valid/entitled_to.two-entitlements.json"
+    },
+    {
+      "file": "valid/grounding_source.external-labels.json",
+      "schema": "grounding_source.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/label_mapping.purview-finance.json",
+      "schema": "label_mapping.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/lineage_edge_export.purview.json",
+      "schema": "lineage_edge_export.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "invalid/grounding_source.label-name-too-long.json",
+      "schema": "grounding_source.schema.json",
+      "expect": "invalid",
+      "keyword": "maxLength",
+      "instance_path": "/external_labels/0/label_name",
+      "reason": "label name over 256 characters",
+      "derived_from": "valid/grounding_source.external-labels.json"
+    },
+    {
+      "file": "invalid/label_mapping.unknown-category.json",
+      "schema": "label_mapping.schema.json",
+      "expect": "invalid",
+      "keyword": "enum",
+      "instance_path": "/entries/0/sensitivity_categories/0",
+      "reason": "unknown sensitivity category",
+      "derived_from": "valid/label_mapping.purview-finance.json"
+    },
+    {
+      "file": "invalid/lineage_edge_export.bad-relation.json",
+      "schema": "lineage_edge_export.schema.json",
+      "expect": "invalid",
+      "keyword": "enum",
+      "instance_path": "/edges/0/relation_type",
+      "reason": "only reads and writes can be pushed",
+      "derived_from": "valid/lineage_edge_export.purview.json"
     }
   ]
 }

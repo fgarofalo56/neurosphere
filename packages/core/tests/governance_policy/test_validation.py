@@ -69,10 +69,12 @@ def test_unknown_rule_kind_is_refused() -> None:
     assert [i.pointer for i in error.errors or ()] == ["/rules/0/kind"]
 
 
-def test_identity_entitlement_is_not_in_the_closed_list_yet() -> None:
+def test_identity_entitlement_is_a_known_kind_with_its_own_params() -> None:
     document = draft()
     document["rules"][0]["kind"] = "identity_entitlement"
-    _refused(document, "unknown_rule_kind")
+    # The kind is in the closed list (PRP-110); another kind's parameters are still refused.
+    error = _refused(document, "invalid_policy")
+    assert all(i.pointer.startswith("/rules/0/params") for i in error.errors or ())
 
 
 def test_params_of_another_kind_are_refused() -> None:

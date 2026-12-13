@@ -154,7 +154,7 @@ export interface AgentMatchSignal {
  */
 export interface Relation {
   /**
-   * Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO).
+   * Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO, RUNS_AS, ENTITLED_TO).
    */
   relation_type:
     | "invokes"
@@ -166,7 +166,9 @@ export interface Relation {
     | "owned_by"
     | "depends_on"
     | "supersedes"
-    | "grants_access_to";
+    | "grants_access_to"
+    | "runs_as"
+    | "entitled_to";
   entity_id: CanonicalId;
   direction: "outgoing" | "incoming";
 }

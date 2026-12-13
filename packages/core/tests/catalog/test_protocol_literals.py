@@ -33,14 +33,14 @@ def _max_length(model: type, field: str) -> int:
 
 def test_entity_type_literal_equals_the_contract_enum() -> None:
     assert get_args(EntityTypeName) == CONTRACT_ENTITY_TYPES
-    assert len(CONTRACT_ENTITY_TYPES) == 14
-    assert {"grant", "mcp_server"} <= set(CONTRACT_ENTITY_TYPES)
+    assert len(CONTRACT_ENTITY_TYPES) == 15
+    assert {"grant", "mcp_server", "workload_identity"} <= set(CONTRACT_ENTITY_TYPES)
 
 
 def test_relation_type_literal_equals_the_contract_enum() -> None:
     assert get_args(RelationTypeName) == CONTRACT_RELATION_TYPES
-    assert len(CONTRACT_RELATION_TYPES) == 10
-    assert "grants_access_to" in CONTRACT_RELATION_TYPES
+    assert len(CONTRACT_RELATION_TYPES) == 12
+    assert {"grants_access_to", "runs_as", "entitled_to"} <= set(CONTRACT_RELATION_TYPES)
 
 
 def test_filter_caps_track_the_enums() -> None:

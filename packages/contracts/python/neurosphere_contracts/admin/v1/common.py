@@ -38,6 +38,7 @@ class AdminKind(
             "notification_channel",
             "notification_subscription",
             "enforcement_binding",
+            "label_mapping",
         ]
     ]
 ):
@@ -52,6 +53,7 @@ class AdminKind(
         "notification_channel",
         "notification_subscription",
         "enforcement_binding",
+        "label_mapping",
     ]
     """
     Kind of a versioned operator configuration document (AdminConfigDocument.kind). Each kind's body is validated in core by ADMIN_KIND_MODELS (PRP-65). Open-ended: readers must tolerate unknown values.

@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "mapping_id": "purview-finance",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:finance",
+  "system": "purview",
+  "entries": [
+    {
+      "label_kind": "sensitivity_label",
+      "label_id": "00000000-0000-4000-8000-0000000000c1",
+      "sensitivity_categories": [
+        "secret_sauce"
+      ],
+      "classification": "confidential"
+    },
+    {
+      "label_kind": "tag",
+      "label_id": "public-data",
+      "sensitivity_categories": [
+        "other"
+      ],
+      "classification": null
+    }
+  ],
+  "version": 1
+}

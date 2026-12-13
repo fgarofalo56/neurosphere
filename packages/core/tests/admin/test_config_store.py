@@ -67,7 +67,7 @@ OTHER_ACTOR = "commercial:contoso:entra:person:p-" + "1d" * 32
 # PRP-105 registers its member; these examples are asserted refused separately.
 # (interaction_capture joined in PRP-109 item 1b.)
 PENDING_SETTING_KEYS = frozenset({"enforcement"})
-PENDING_ADMIN_KINDS: frozenset[str] = frozenset()
+PENDING_ADMIN_KINDS: frozenset[str] = frozenset({"label_mapping"})
 
 
 def _examples(

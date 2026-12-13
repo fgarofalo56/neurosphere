@@ -155,5 +155,6 @@ export interface WriteSupport {
     | "governance_policy_publish"
     | "enforcement_mode_change"
     | "gateway_policy_apply"
+    | "lineage_push"
   )[];
 }

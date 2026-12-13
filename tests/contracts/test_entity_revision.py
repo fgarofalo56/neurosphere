@@ -2,7 +2,7 @@
 
 The body pin by ``entity_type`` is an ``if/then`` rule, which JSON Schema enforces and the
 generated Pydantic model cannot (ADR-0004 shape projection). The Pydantic projection of
-``body`` is therefore a plain union of the 14 entity models: a body of another entity type is
+``body`` is therefore a plain union of the 15 entity models: a body of another entity type is
 still accepted by Pydantic, and core must validate it again against the entity's own model
 (PRP-76). The tests below assert the JSON Schema behaviour and document the projection by
 construction rather than asserting it.
@@ -39,6 +39,7 @@ ENTITY_SCHEMAS = {
     "run_reference": "run_reference",
     "grant": "grant",
     "mcp_server": "mcp_server",
+    "workload_identity": "workload_identity",
 }
 
 
@@ -50,7 +51,7 @@ def _diff() -> dict[str, Any]:
     return load_json(EXAMPLES / "valid" / "entity_revision_diff.agent-capabilities.json")
 
 
-def test_fourteen_entity_types_map_to_body_schemas() -> None:
+def test_every_entity_type_map_to_body_schemas() -> None:
     enum = load_json(COMMON)["$defs"]["entity_type"]["enum"]
     assert sorted(enum) == sorted(ENTITY_SCHEMAS)
     schema = load_json(SCHEMA_ROOT / REVISION)

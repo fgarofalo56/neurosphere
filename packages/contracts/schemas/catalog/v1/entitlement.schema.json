@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/catalog/v1/entitlement.schema.json",
+  "title": "Entitlement",
+  "x-ns-name": "Entitlement",
+  "description": "One entitlement a workload identity holds on a target, carried on an ENTITLED_TO edge (1 to 32 per edge). A fragment: it has no schema_version of its own. It records a role, permission grant, ACL or declared access as observed or declared, never a claim that the identity's access is complete (data-plane permissions inside a data service are mostly out of reach) and never a credential. valid_to is set when a later complete collection run no longer sees the entitlement; access_reason explains a conservative mapping.",
+  "type": "object",
+  "properties": {
+    "grant_kind": {
+      "type": "string",
+      "enum": [
+        "azure_role_assignment",
+        "app_role_assignment",
+        "delegated_permission_grant",
+        "directory_role",
+        "data_plane_acl",
+        "declared"
+      ],
+      "description": "How the entitlement is held. Open-ended: readers must tolerate unknown values."
+    },
+    "role_or_permission": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._:/()-]{0,255}$",
+      "description": "Role or permission name as the source system states it."
+    },
+    "role_definition_ref": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Reference to the role definition in the source system; null when none."
+    },
+    "scope_ref": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Scope the entitlement applies to (a resource or container reference); null when it is tenant-wide or unknown."
+    },
+    "plane": {
+      "type": "string",
+      "enum": [
+        "control",
+        "data"
+      ],
+      "description": "control: manages the resource. data: reads or writes the data inside it."
+    },
+    "access": {
+      "type": "string",
+      "enum": [
+        "read",
+        "write",
+        "admin"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "entra_graph",
+        "azure_resource_graph",
+        "arm",
+        "declared",
+        "connector"
+      ]
+    },
+    "first_observed": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "last_observed": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    },
+    "valid_to": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Set when a later complete run no longer sees the entitlement; null while it is still observed."
+    },
+    "access_reason": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Machine reason code (snake_case, never free text), for example unmapped_role when an unknown role maps conservatively to admin; null when the mapping is direct."
+    }
+  },
+  "required": [
+    "grant_kind",
+    "role_or_permission",
+    "plane",
+    "access",
+    "source",
+    "first_observed",
+    "last_observed"
+  ],
+  "additionalProperties": false
+}

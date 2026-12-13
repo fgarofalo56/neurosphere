@@ -26,6 +26,7 @@ from . import (
     run_reference,
     service,
     tool,
+    workload_identity,
 )
 
 
@@ -120,6 +121,7 @@ class EntityRevision(BaseModel):
         | run_reference.RunReference
         | grant.Grant
         | mcp_server.McpServer
+        | workload_identity.WorkloadIdentity
     )
     """
     The full entity document at entity_version; allOf below pins which entity schema it must satisfy. Never a credential value.

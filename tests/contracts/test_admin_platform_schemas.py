@@ -58,6 +58,7 @@ CROSS_AREA_KIND_SCHEMAS = {
     "notification_channel": "../../notifications/v1/notification-channel.schema.json",
     "notification_subscription": "../../notifications/v1/notification-subscription.schema.json",
     "enforcement_binding": "../../policy/v1/enforcement-binding.schema.json",
+    "label_mapping": "../../catalog/v1/label_mapping.schema.json",
 }
 
 

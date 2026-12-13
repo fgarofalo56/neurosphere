@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.2.0",
+  "policy_id": "identity-governance",
+  "policy_version": 2,
+  "previous_version": 1,
+  "cloud": "commercial",
+  "customer_id": "acme",
+  "domain_id": "commercial:acme:neurosphere:domain:support",
+  "display_name": "Identity governance",
+  "document_url": null,
+  "status": "published",
+  "mode": "audit",
+  "severity": "medium",
+  "content_sha256": "sha256:abababababababababababababababababababababababababababababababab",
+  "created_by": "commercial:acme:entra:person:p-1111111111111111111111111111111111111111111111111111111111111111",
+  "created_at": "2026-11-01T10:00:00Z",
+  "published_at": "2026-11-02T10:00:00Z",
+  "published_intent_id": "00000001-0000-4000-8000-000000000001",
+  "published_audit_id": "00000002-0000-4000-8000-000000000002",
+  "rules": [
+    {
+      "rule_id": "least-privilege-identity",
+      "kind": "identity_entitlement",
+      "severity": null,
+      "applies_to": {
+        "entity_types": [],
+        "tags": [],
+        "environments": [],
+        "entity_ids": []
+      },
+      "params": {
+        "access": "write",
+        "plane": "data",
+        "sensitivity_categories": [
+          "pii",
+          "phi"
+        ],
+        "allowed_when": "agent_version_approved",
+        "unused_for_days": 90
+      }
+    }
+  ]
+}

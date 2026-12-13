@@ -74,7 +74,8 @@ export interface AdminConfigDocument {
     | "system_setting"
     | "notification_channel"
     | "notification_subscription"
-    | "enforcement_binding";
+    | "enforcement_binding"
+    | "label_mapping";
   /**
    * Monotonic version of an operator configuration document, incremented on every accepted write.
    */
@@ -108,7 +109,8 @@ export interface AdminConfigDocument {
     | SystemSetting
     | NotificationChannel
     | NotificationSubscription
-    | EnforcementBinding;
+    | EnforcementBinding
+    | LabelMapping;
 }
 /**
  * One registered ingest producer (PRP-41). Carries every field of the ingest edge's ProducerRegistration (services/api ingest/auth.py) so the registry can be loaded from the admin_config store: the producer authenticates with Authorization: Bearer <producer_id>.<secret> and the edge compares SHA-256(secret) with secret_sha256 in constant time. Only the hash is stored; the secret is returned once, in ProducerSecretIssued. A disabled producer is refused at the edge. Rules JSON Schema cannot express (source_id values are unique) are checked by tests/contracts/validators.py::check_producer_sources_unique.
@@ -842,4 +844,89 @@ export interface TargetRef {
    * Catalog entity type of the target, lowercase snake_case (for example `model_deployment`, `agent_version`).
    */
   entity_type: string;
+}
+/**
+ * Operator configuration that maps the labels of one customer catalog system (Microsoft Purview, Databricks Unity Catalog or manual) onto NeuroSphere sensitivity categories and classification; the body of admin_kind label_mapping (PRP-110; core refuses the kind until PRP-120 registers it). A mapping only translates label identifiers; it never copies asset content. Precedence (owner decision GD-11): a steward-curated, locked value wins over a customer label mapped here, and a mapped customer label wins over a NeuroSphere inference; PRP-120 implements the rule.
+ */
+export interface LabelMapping {
+  /**
+   * Contract version of the document; major 1 for every catalog v1 schema.
+   */
+  schema_version: string;
+  /**
+   * Lowercase operator-chosen identifier, unique per customer.
+   */
+  mapping_id: string;
+  /**
+   * Sovereign cloud boundary. Government data is never bridged to Commercial.
+   */
+  cloud: "commercial" | "government";
+  /**
+   * Customer segment of the canonical ID grammar.
+   */
+  customer_id: string;
+  /**
+   * Owning domain; authorization scope anchor. Canonical ID (canonical_id.schema.json) whose type segment is 'domain'.
+   */
+  domain_id: string;
+  /**
+   * Customer catalog the labels come from. Open-ended: readers must tolerate unknown values.
+   */
+  system: "purview" | "unity_catalog" | "manual";
+  /**
+   * One entry per source label; at most 512.
+   *
+   * @maxItems 512
+   */
+  entries: LabelMappingEntry[];
+  /**
+   * Version of this mapping document, incremented on every accepted write.
+   */
+  version: number;
+}
+/**
+ * Maps one source label to NeuroSphere sensitivity categories and, optionally, a classification.
+ *
+ * This interface was referenced by `LabelMapping`'s JSON-Schema
+ * via the `definition` "entry".
+ */
+export interface LabelMappingEntry {
+  label_kind: "sensitivity_label" | "classification" | "tag";
+  label_id: string;
+  /**
+   * @minItems 1
+   * @maxItems 10
+   *
+   * Items: Kind of sensitive data a data asset holds; sits beside classification, not instead of it. Open-ended: readers must tolerate unknown values.
+   */
+  sensitivity_categories: [
+    (
+      | "pii"
+      | "phi"
+      | "cui"
+      | "pci"
+      | "financial"
+      | "biometric"
+      | "credentials"
+      | "export_controlled"
+      | "legal_privileged"
+      | "other"
+    ),
+    ...(
+      | "pii"
+      | "phi"
+      | "cui"
+      | "pci"
+      | "financial"
+      | "biometric"
+      | "credentials"
+      | "export_controlled"
+      | "legal_privileged"
+      | "other"
+    )[],
+  ];
+  /**
+   * Classification the label implies; null leaves the classification unchanged.
+   */
+  classification?: ("public" | "internal" | "confidential" | "restricted" | "unknown") | null;
 }

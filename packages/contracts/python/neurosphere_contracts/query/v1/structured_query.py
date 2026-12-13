@@ -85,6 +85,7 @@ class CatalogEntity(
             "run_reference",
             "grant",
             "mcp_server",
+            "workload_identity",
         ]
     ]
 ):
@@ -103,6 +104,7 @@ class CatalogEntity(
         "run_reference",
         "grant",
         "mcp_server",
+        "workload_identity",
     ]
 
 
@@ -383,9 +385,11 @@ class Traversal(BaseModel):
                 "depends_on",
                 "supersedes",
                 "grants_access_to",
+                "runs_as",
+                "entitled_to",
             ]
         ],
-        Field(max_length=10, min_length=1),
+        Field(max_length=12, min_length=1),
     ]
     """
     NS-02 relation names in lowercase snake_case.

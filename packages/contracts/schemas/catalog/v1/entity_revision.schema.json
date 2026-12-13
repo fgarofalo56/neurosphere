@@ -106,7 +106,8 @@
         { "$ref": "recommendation_reference.schema.json" },
         { "$ref": "run_reference.schema.json" },
         { "$ref": "grant.schema.json" },
-        { "$ref": "mcp_server.schema.json" }
+        { "$ref": "mcp_server.schema.json" },
+        { "$ref": "workload_identity.schema.json" }
       ]
     }
   },
@@ -184,6 +185,13 @@
         "required": ["entity_type"]
       },
       "then": { "properties": { "body": { "$ref": "mcp_server.schema.json" } } }
+    },
+    {
+      "if": {
+        "properties": { "entity_type": { "const": "workload_identity" } },
+        "required": ["entity_type"]
+      },
+      "then": { "properties": { "body": { "$ref": "workload_identity.schema.json" } } }
     }
   ]
 }

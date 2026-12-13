@@ -22,7 +22,8 @@
         "system_setting",
         "notification_channel",
         "notification_subscription",
-        "enforcement_binding"
+        "enforcement_binding",
+        "label_mapping"
       ]
     },
     "config_version": {

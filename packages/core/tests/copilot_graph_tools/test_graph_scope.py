@@ -227,12 +227,17 @@ async def test_impact_nodes_carry_their_path() -> None:
     assert node.data["path_node_ids"] == [_aid("a1"), _aid("d")]
 
 
-def test_relation_allowlist_is_the_contract_enum_minus_grants_access_to() -> None:
-    assert COPILOT_RELATIONS == set(get_args(RelationTypeName)) - {"grants_access_to"}
-    assert "grants_access_to" not in COPILOT_RELATIONS
+#: Who may access what is not a copilot answer. PRP-110 added the two identity relations; they
+#: stay refused until PRP-118 or PRP-119 allows them on purpose.
+ACCESS_RELATIONS = {"grants_access_to", "runs_as", "entitled_to"}
 
 
-@pytest.mark.parametrize("relation", ["grants_access_to"])
+def test_relation_allowlist_is_the_contract_enum_minus_the_access_relations() -> None:
+    assert COPILOT_RELATIONS == set(get_args(RelationTypeName)) - ACCESS_RELATIONS
+    assert not ACCESS_RELATIONS & COPILOT_RELATIONS
+
+
+@pytest.mark.parametrize("relation", sorted(ACCESS_RELATIONS))
 async def test_disallowed_relation_is_refused_before_any_read(relation: str) -> None:
     rig = await _rig()
     with pytest.raises(ToolBudgetError) as info:

@@ -50,6 +50,7 @@ class PolicyRuleKind(
             "required_approval",
             "content_rule",
             "registration_required",
+            "identity_entitlement",
         ]
     ]
 ):
@@ -64,11 +65,12 @@ class PolicyRuleKind(
             "required_approval",
             "content_rule",
             "registration_required",
+            "identity_entitlement",
         ],
         Field(title="PolicyRuleKind"),
     ]
     """
-    Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 adds identity_entitlement).
+    Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 added identity_entitlement).
     """
 
 
@@ -271,6 +273,25 @@ class RegistrationRequiredParams(BaseModel):
     grace_period_hours: Annotated[StrictInt | None, Field(ge=0, le=720)] = 24
 
 
+class UnusedForDays(RootModel[StrictInt]):
+    root: Annotated[StrictInt, Field(ge=1, le=365)] = None
+
+
+class IdentityEntitlementParams(BaseModel):
+    """
+    A workload identity that runs an agent must not hold entitlements of the given access and plane over data of the listed sensitivity categories unless the agent version is approved or an exception applies; an entitlement unused for the given number of days is also reported. Detective only: no enforcement point evaluates it (PRP-119 evaluates it).
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    access: Literal["read", "write", "admin"]
+    plane: Literal["control", "data", "any"]
+    sensitivity_categories: Annotated[list[common.SensitivityCategory], Field(max_length=10)]
+    allowed_when: Literal["agent_version_approved", "exception_only"]
+    unused_for_days: UnusedForDays | None = None
+
+
 class PolicyRule(BaseModel):
     """
     One typed rule. params is pinned by kind (anyOf plus allOf if/then, the AdminConfigDocument pattern); core validates it again because the generated Pydantic model cannot express the per-kind rule (ADR-0004). There is no expression, code, query or free-text condition field.
@@ -296,6 +317,7 @@ class PolicyRule(BaseModel):
         | RequiredApprovalParams
         | ContentRuleParams
         | RegistrationRequiredParams
+        | IdentityEntitlementParams
     )
     """
     The kind's parameter object; allOf below pins which one.
