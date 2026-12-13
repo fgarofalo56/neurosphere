@@ -269,8 +269,8 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 | 3 | merged | a84068c4 | opus | 4703e8b3, merge c34e3b49; review APPROVE (137 tests rerun, 3 mutations caught, two-pool stress); Cosmos twin green on the emulator | 2026-12-12 |
 | 4 | merged | a8bb3cbf + rework aad37987 | opus | 4fd31e09, 18b9a8cc, 6cacddf7, merge 60e0eacf; review CHANGES REQUIRED (bare etags broke If-Match over HTTP; tampered row past the tail was omitted) -> rework -> Haiku CONFIRMED; Cosmos twin green, 1 strict xfail (the emulator returns bare etags) | 2026-12-12 |
 | 5 | merged | ae3aef93 + rework a2426a51 | sonnet, opus rework | 4b1e0506, d4ec97d8, merge dbd93cb8; review CHANGES REQUIRED (late second resolve deleted another item marker) -> rework -> Haiku CONFIRMED | 2026-12-12 |
-| 6 | in-progress | acdb0f8c, rework dispatched | opus | 3933895e, a6755ba7; review CHANGES REQUIRED (audit search and export silently stop after 20,000 records); owner decision: hold back `worker_documents` (clarification 20) | 2026-12-12 |
-| 7 | todo | | orchestrator | | 2026-12-12 |
+| 6 | merged | acdb0f8c + rework a3ddfd18 | opus | 3933895e, a6755ba7, 7ac90e63, 30eb529a, merge bdf80487; review CHANGES REQUIRED (audit search and export silently stopped after 20,000 records) -> rework -> Haiku CONFIRMED; `worker_documents` held back (clarification 20) | 2026-12-12 |
+| 7 | in-progress | integration branch | orchestrator | workflow, inventory, ADR-0002 row, runbook and changelog done; CI and close-out pending | 2026-12-12 |
 
 ## Completion note (filled at ship)
 - Date and PR:

@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-89-postgres-foundation-catalog-and-security-stores](active/PRP-89-postgres-foundation-catalog-and-security-stores.md) | P1 | 5/7 (71%) | todo 1, in-progress 1, merged 5 | opus / sonnet | required |
+| [PRP-89-postgres-foundation-catalog-and-security-stores](active/PRP-89-postgres-foundation-catalog-and-security-stores.md) | P1 | 6/7 (85%) | in-progress 1, merged 6 | opus / sonnet | required |
 
 ## Backlog
 
