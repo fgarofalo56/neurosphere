@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-140-navigation-grouping](active/PRP-140-navigation-grouping.md) | P1 | 1/3 (33%) | todo 1, in-progress 1, merged 1 | sonnet / sonnet | none |
+| [PRP-140-navigation-grouping](active/PRP-140-navigation-grouping.md) | P1 | 2/3 (66%) | in-progress 1, merged 2 | sonnet / sonnet | none |
 
 ## Backlog
 

@@ -247,8 +247,8 @@ New pages, routes, permissions or labels; an icon rail or a collapsible whole si
 | Item | Status | Branch | Model | Evidence | Updated |
 |---|---|---|---|---|---|
 | 1 | merged | worktree-agent-a955995e | sonnet | d6808cbf, merge c84c440b; vitest 138 passed, tsc and eslint clean, Snyk 0 | 2026-12-12 |
-| 2 | in-progress | | sonnet | | 2026-12-12 |
-| 3 | todo | | sonnet | | |
+| 2 | merged | worktree-agent-ac266fdc | sonnet | 91e39c9f, merge 216d71a5, header alignment 17dc9b60 (orchestrator); vitest 169 passed (app, workspaces, sandbox, static), tsc and eslint clean, Snyk 0, axe themes spec clean; disclosure via Fluent Button, not NavCategory | 2026-12-12 |
+| 3 | in-progress | | sonnet | | 2026-12-12 |
 
 ## Completion note (filled at ship)
 - Date, PR:
