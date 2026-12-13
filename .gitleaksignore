@@ -51,3 +51,5 @@ c762d354a7995d55ed779b706c26ec0e597650d8:frontend/tests/mock-api/features/govern
 04f45dcfa80d222d55cc869657c5d89ed91aaf01:infra/demo/modules/governance-rbac.bicep:generic-api-key:33
 # PRP-109 squash merge (PR 467): the same built-in Key Vault Crypto User role definition id, new commit.
 b254eeb94830e73600238a744efc954b900f2116:infra/demo/modules/governance-rbac.bicep:generic-api-key:33
+# PRP-89 item 1: an error message containing the word token next to the constant REASON_UNAVAILABLE in the PostgreSQL pool, not a credential. The tree no longer contains the line.
+720fb84a41623f831342769b3cc02ddef9a59849:packages/adapters-postgres/neurosphere_adapters_postgres/pool.py:generic-api-key:74
