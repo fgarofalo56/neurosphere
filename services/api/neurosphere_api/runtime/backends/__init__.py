@@ -5,8 +5,9 @@
 * ``azure`` (the default): the Azure provider, built from static registrations. Entry points
   are NEVER loaded on this path, so a broken third-party adapter cannot affect an Azure
   deployment.
-* any other target: that target's view of a fresh registry after ``load_entry_points()``. With no
-  adapter package installed the view is empty and every ``ctx.port`` call reports
+* any other target: that target's view of a fresh registry after ``load_entry_points()``, plus the
+  vendor-neutral defaults of ``neutral`` over the ports the adapters registered. With no adapter
+  package installed the view is empty and every ``ctx.port`` call reports
   ``platform_backend_missing``.
 
 Builders reach it through ``BuildContext.backends`` and ``ctx.port(name, **options)``.
@@ -20,6 +21,7 @@ from neurosphere_core.platform.target import DeploymentTarget
 
 from neurosphere_api.runtime.backends import azure as api_azure
 from neurosphere_api.runtime.backends.azure import AzureRuntime
+from neurosphere_api.runtime.backends.neutral import register_neutral_defaults
 from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.backends.registry import (
     AnyPort,
@@ -51,4 +53,5 @@ def select_backends(
         api_azure.register(registry)
         return ApiBackends(registry.for_target(target), AzureRuntime(overrides))
     registry.load_entry_points()
+    register_neutral_defaults(registry, target)
     return ApiBackends(registry.for_target(target), None)
