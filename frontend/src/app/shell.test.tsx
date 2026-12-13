@@ -1,6 +1,7 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { useNavGroupStore } from "./navGroupStore";
 import {
   NAV_GROUPS,
   groupNavItems,
@@ -21,6 +22,7 @@ import { buildAppNavItems } from "./workspaceNav";
 beforeAll(stubResizeObserver);
 afterEach(() => {
   cleanup();
+  useNavGroupStore.setState({ choices: {} });
   window.localStorage.clear();
   reloadStoredTheme();
 });
@@ -66,7 +68,8 @@ describe("app shell", () => {
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const groups = within(nav).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-labelledby") !== null)).not.toContain(false);
-    const labels = groups.map((g) => within(g).getAllByText(/./)[0]?.textContent);
+    // Each group is labelled by its header button (not a heading).
+    const labels = groups.map((g) => within(g).getAllByRole("button")[0]?.textContent);
     // A Viewer holds no permission for any Platform or Admin entry, so those groups are absent.
     expect(labels).toEqual(NAV_GROUPS.filter((g) => g !== "Platform" && g !== "Admin"));
     const names = (group: string) =>
@@ -91,6 +94,29 @@ describe("app shell", () => {
       "Policy exceptions",
     ]);
     expect(names("Reports")).toEqual(["Reports"]);
+  });
+
+  it("shows all nine group headers, in order, to an Admin who holds config.manage", async () => {
+    renderShell({
+      account: accountWith(`home-${crypto.randomUUID()}`, ["Admin"]),
+      respond: () =>
+        new Response(
+          JSON.stringify({
+            items: [domainEntry("d:1", "One", "catalog", ["data.read", "config.manage"])],
+          }),
+        ),
+      path: "/",
+      routes: { navItems: buildAppNavItems(), extraRoutes: [] },
+    });
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    await waitFor(() => {
+      expect(nav.querySelectorAll("button[data-nav-group]")).toHaveLength(NAV_GROUPS.length);
+    });
+    const names = Array.from(nav.querySelectorAll("button[data-nav-group]")).map(
+      (b) => b.textContent,
+    );
+    expect(names).toEqual([...NAV_GROUPS]);
+    expect(within(nav).getAllByRole("group")).toHaveLength(NAV_GROUPS.length);
   });
 
   it("does not add group labels to the page heading outline", () => {
