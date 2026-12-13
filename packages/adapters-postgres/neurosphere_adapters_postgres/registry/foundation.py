@@ -6,7 +6,8 @@ on Azure. ``graph_query`` and every port of another store stay unregistered, so 
 ``platform_backend_missing``.
 
 Worker ports are registered under their string values, because this package must not import
-``services/workers``. The API's ``api_audit_search_store`` is supplied by the API itself over the
+``services/workers``. ``worker_documents`` is not one of them: ``registry.dataplane`` says why, and
+what PRP-90 registers. The API's ``api_audit_search_store`` is supplied by the API itself over the
 ``audit_store`` registered here.
 """
 
@@ -48,7 +49,6 @@ STEP: Final = "postgres"
 class WorkerPort(StrEnum):
     """``WorkerPortName`` values of ``neurosphere_workers.runtime.backends``; a test pins them."""
 
-    documents = "worker_documents"
     catalog_store = "worker_catalog_store"
     audit_chain = "worker_audit_chain"
     admin_config = "worker_admin_config"
@@ -170,16 +170,6 @@ def _admin_config_store(ctx: BackendContext, backends: Backends) -> object:
 # -- worker ports ----------------------------------------------------------------------------------
 
 
-async def _worker_documents(ctx: BackendContext, backends: Backends) -> PgDocuments:
-    """The handle later calls carry. It creates nothing: the operator applies the schema.
-
-    Ignored options: ``cosmos_account`` names a Cosmos DB account and ``client_factory`` builds a
-    Cosmos client. Neither exists here; the database comes from ``NS_POSTGRES_*``.
-    """
-    options_of(ctx, ("cosmos_account", "client_factory"), "worker_documents")
-    return PgDocuments(shared_database(ctx, backends))
-
-
 def _worker_catalog_store(ctx: BackendContext, backends: Backends) -> object:
     """``db`` is what ``PgDocuments.get_database_client`` returned."""
     from neurosphere_adapters_postgres.foundation.catalog import PostgresCatalogRepository
@@ -274,7 +264,6 @@ _FACTORIES: Final[Mapping[PortName, _Factory]] = {
     PortName.audit_store: _audit_store,
     PortName.admin_config_store: _admin_config_store,
     # The registry keys on the string value, so a worker name shares the table.
-    cast(PortName, WorkerPort.documents): _worker_documents,
     cast(PortName, WorkerPort.catalog_store): _worker_catalog_store,
     cast(PortName, WorkerPort.audit_chain): _worker_audit_chain,
     cast(PortName, WorkerPort.admin_config): _worker_admin_config,

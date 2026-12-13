@@ -27,7 +27,7 @@ from neurosphere_adapters_postgres.foundation.review_queue import PostgresReview
 from neurosphere_adapters_postgres.foundation.revocation import PostgresRevocationStore
 from neurosphere_adapters_postgres.pool import PgDatabase
 from neurosphere_adapters_postgres.registration import register
-from neurosphere_adapters_postgres.registry.composition import PgDocuments
+from neurosphere_adapters_postgres.registry.composition import PgDocuments, shared_database
 from neurosphere_adapters_postgres.registry.foundation import WorkerPort
 from neurosphere_core.clients.lifetime import ClientLifetime
 from neurosphere_core.cloud import Settings
@@ -59,7 +59,6 @@ OPTIONS: Mapping[str, Mapping[str, Any]] = {
     "revocation_store": {"container": "revocations", "retention_seconds": 60},
     "audit_store": {"container": "audit", "tail_container": "audit_tail"},
     "admin_config_store": {"container": "admin_config", "cloud": "commercial", "clock": None},
-    "worker_documents": {"cosmos_account": None, "client_factory": object},
     "worker_admin_config": {"shared": True, "cosmos_account": "ignored"},
     "worker_policy_stack_stores": {
         "policy_container": "policy",
@@ -136,6 +135,20 @@ def test_the_foundation_ports_are_registered_and_no_others(target: DeploymentTar
     assert backends.supports(PLATFORM_STARTUP)
 
 
+@pytest.mark.parametrize("target", TARGETS)
+def test_no_worker_port_beyond_the_four_is_registered(target: DeploymentTarget) -> None:
+    """Above all not ``worker_documents``, which tells the workers that their roles can run."""
+    from neurosphere_workers.runtime.backends import WorkerPortName
+
+    backends = _backends(target)
+    assert {port.value for port in WorkerPortName if backends.supports(cast(PortName, port))} == {
+        "worker_catalog_store",
+        "worker_audit_chain",
+        "worker_admin_config",
+        "worker_policy_stack_stores",
+    }
+
+
 def test_azure_gets_nothing() -> None:
     backends = _backends(DeploymentTarget.AZURE)
     names = (*PortName, *map(_worker, WorkerPort), PLATFORM_STARTUP)
@@ -171,9 +184,7 @@ async def test_the_retention_option_reaches_the_revocation_store() -> None:
 async def test_an_unknown_option_is_refused_by_name(port: PortName) -> None:
     async with ClientLifetime() as lifetime:
         with pytest.raises(TypeError, match="contaner"):
-            built: Any = _backends().create(port, _context(lifetime, contaner="x"))
-            if port == WorkerPort.documents:
-                await built
+            _backends().create(port, _context(lifetime, contaner="x"))
 
 
 @pytest.mark.parametrize(
@@ -209,15 +220,10 @@ async def test_every_port_of_one_composition_shares_one_database() -> None:
 
 
 async def test_the_worker_ports_take_the_database_of_the_documents_handle() -> None:
+    """With the handle PRP-90's ``worker_documents`` returns (see ``registry.dataplane``)."""
     backends = _backends()
     async with ClientLifetime() as lifetime:
-        documents: Any = await cast(
-            Any,
-            backends.create(
-                _worker(WorkerPort.documents), _context(lifetime, **OPTIONS["worker_documents"])
-            ),
-        )
-        assert isinstance(documents, PgDocuments)
+        documents = PgDocuments(shared_database(_context(lifetime), backends))
         database = documents.get_database_client("neurosphere")
         # As ``runtime.factories._store``: no lifetime, only the handle.
         catalog = backends.create(

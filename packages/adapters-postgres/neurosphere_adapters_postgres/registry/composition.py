@@ -42,7 +42,8 @@ class PgDocuments:
     """The workers' ``documents`` handle: the composition's database behind the client slice the
     role builders use.
 
-    Builders call ``get_database_client(name)`` and pass the result on as the ``db`` option.
+    Builders call ``get_database_client(name)`` and pass the result on as the ``db`` option. The
+    worker ports accept this handle; the port that returns it is PRP-90's (``registry.dataplane``).
     """
 
     def __init__(self, db: PgDatabase) -> None:

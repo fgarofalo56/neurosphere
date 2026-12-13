@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, ClassVar
 
+import azure.cosmos
+import azure.cosmos.aio
+import azure.eventhub.aio
+import azure.identity
+import azure.identity.aio
+import azure.storage.blob.aio
 import neurosphere_core.platform.registry as registry_module
 import pytest
 from neurosphere_core.clients import ClientLifetime
@@ -310,3 +317,71 @@ async def test_each_purpose_maps_to_its_container_settings(
 
 def test_the_purposes_are_the_documented_four() -> None:
     assert set(OBJECT_PURPOSES) == {"archive", "quarantine", "replay", "lifecycle_archive"}
+
+
+# -- the installed adapters ------------------------------------------------------------------------
+
+#: Every Azure client class a role could build, wherever its module imported it from.
+AZURE_CLIENT_CLASSES = (
+    azure.cosmos.CosmosClient,
+    azure.cosmos.aio.CosmosClient,
+    azure.eventhub.aio.EventHubConsumerClient,
+    azure.identity.DefaultAzureCredential,
+    azure.identity.aio.DefaultAzureCredential,
+    azure.storage.blob.aio.ContainerClient,
+)
+#: Roles that only the missing ``worker_documents`` port stops: each would build, or construct its
+#: own Cosmos client, if an adapter registered it.
+ROLES_GATED_BY_DOCUMENTS = (
+    "policy_eval",
+    "notifications",
+    "detections",
+    "gateway_poll",
+    "foundry_discovery",
+)
+
+
+@pytest.mark.parametrize("target", NON_AZURE)
+@pytest.mark.parametrize("role", (*REWIRED_ROLES, *ROLES_GATED_BY_DOCUMENTS))
+async def test_a_role_still_refuses_with_the_real_adapters_and_a_database(
+    monkeypatch: pytest.MonkeyPatch, target: DeploymentTarget, role: str
+) -> None:
+    """A registered ``worker_documents`` reads as "this platform can run the role" (the factories
+    check only that port), so no adapter may register it before every store of the roles exists
+    (PRP-90 and PRP-91)."""
+    monkeypatch.setattr(registry_module, "entry_points", entry_points)  # undo ``_env``
+    for name in ("SCHEMA", "SSLMODE"):
+        monkeypatch.delenv(f"NS_POSTGRES_{name}", raising=False)
+    for name, value in {
+        "HOST": "127.0.0.1",
+        "PORT": "1",
+        "DATABASE": "neurosphere",
+        "USER": "nobody",
+        "AUTH": "password",
+        "PASSWORD": "unused",
+    }.items():
+        monkeypatch.setenv(f"NS_POSTGRES_{name}", value)
+    monkeypatch.setenv("NS_COSMOS_KEY", "unused")
+    constructed: list[str] = []
+
+    def tripwire(self: object, *_args: Any, **_kwargs: Any) -> None:
+        constructed.append(type(self).__qualname__)
+        raise AssertionError("an Azure client must not be built off Azure")
+
+    for cls in AZURE_CLIENT_CLASSES:
+        monkeypatch.setattr(cls, "__init__", tripwire)
+
+    cfg = _config(target)
+    async with ClientLifetime() as lifetime:
+        # The adapter is loaded and its configuration is complete: a port it has does build.
+        backends = select_worker_backends(cfg.settings)
+        store = backends.port(WorkerPortName.admin_config, cfg.settings, lifetime=lifetime)
+        assert store is not None
+        refusal: BaseException | None = None
+        try:
+            await factories.role_factories(cfg, (role,))[role](lifetime)
+        except Exception as exc:
+            refusal = exc
+    assert constructed == []
+    assert isinstance(refusal, RoleConfigError)
+    assert refusal.reason == "platform_backend_missing"
