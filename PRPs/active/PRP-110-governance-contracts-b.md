@@ -1,6 +1,9 @@
 ---
 name: PRP-110-governance-contracts-b
-status: backlog
+status: active
+started: 2026-12-13
+execution: session
+max_lanes: 1
 priority: P1
 order: 106
 review: required
@@ -61,6 +64,10 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 | 10 | Entra Agent ID | model now; verify first | `identity_kind` value `entra_agent_id` exists but is documented "used only if PRP-118's verification finds a documented API" (U-9) |
 | 11 | CI caller role for the registration check | `ci` role value; read-class roles | Decided by the owner 2026-11-16 (GD-45): no dedicated CI role: `registration.check` is granted to the read-class roles (viewer, analyst, domain_steward, admin). Here: no role value is added; if the owner chooses a `ci` role, the next contracts owner adds it |
 | 12 | Late event classes and dataset reference | leave to consumers; add here | Added here because W26 to W32 have no contracts owner: three `NotificationEventClass` values for PRP-114 and PRP-115, and an optional `SafetyEvaluationRecord.dataset` for PRP-131. Attestation campaigns stay core-local in PRP-130 (no schema) |
+| 13 | Parity edits outside contracts (execution delta, owner-approved 2026-12-13) | Grow ownership; defer the rule kind | Grow ownership for parity only: core `governance/policy/models.py` registers `identity_entitlement` in the closed lists as a known, unevaluated kind (`LATER_KIND_OWNERS` names PRP-119; params model; no enforcement points, detective only) with its test pins; `services/api/neurosphere_api/governance/policy/service.py` drops the now duplicate `ANNOUNCED_RULE_KINDS` entry; frontend `governance/policy/types.ts` excludes the kind from the editable `KnownRuleKind` set until PRP-119 adds a form; core admin tests list `label_mapping` in `PENDING_ADMIN_KINDS` (core refuses it until PRP-120). No new behaviour |
+| 14 | Downstream field gaps (execution delta, owner-approved 2026-12-13) | Add now; leave to consumers | Add now, because no contracts owner is scheduled before W35: the fields marked "(delta)" in Interfaces provided, taken from the acceptance criteria of PRP-118, PRP-127, PRP-131 and PRP-132 |
+| 15 | Body-guard name in `ImpactAssessment` (execution delta, owner-approved 2026-12-13) | Keep `response`; rename | Rename `sections[].response` to `narrative`: `response` is an ingest body-guard name and criterion 9 walks `risk/v1` |
+| 16 | Customer-authored strings over 1024 characters | Shorten; pinned exemption | An exact pinned set in the guard walk (`ImpactAssessment` section `narrative` 8000; `AiSystem.intended_use`, `IncidentTimelineEntry.note` and `SystemCard` field `value` 2000 each): customer-authored text, never captured content (clarification 6) |
 
 ## Context manifest
 
@@ -89,7 +96,7 @@ Identity (`catalog/v1/`):
 - `workload_identity.schema.json` -> `WorkloadIdentity` (common entity fields as `service.schema.json`, plus) {`display_name`, `identity_kind` (`app_registration`|`service_principal`|`managed_identity_system`|`managed_identity_user`|`entra_agent_id`|`other`, open-ended), `client_id` (lowercase GUID or null; an identifier, not a credential), `resource_id` (Azure resource id or null), `discovery` (`declared`|`discovered`), `source_connector_id` (slug or null), `tags`}.
 - `runs_as.schema.json` -> `RunsAs` relation: source `agent|agent_version|tool|service|mcp_server`, target `workload_identity`; standard edge fields.
 - `entitled_to.schema.json` -> `EntitledTo` relation: source `workload_identity`, target `grounding_source|service|model_deployment|mcp_server`; standard edge fields plus `entitlements` (1-32 `Entitlement`).
-- `entitlement.schema.json` (fragment) -> `Entitlement` {`grant_kind` (`azure_role_assignment`|`app_role_assignment`|`delegated_permission_grant`|`directory_role`|`data_plane_acl`|`declared`, open-ended), `role_or_permission` (`^[A-Za-z0-9][A-Za-z0-9 ._:/()-]{0,255}$`), `role_definition_ref` (max 1024 or null), `scope_ref` (max 1024 or null), `plane` (`control`|`data`), `access` (`read`|`write`|`admin`), `source` (`entra_graph`|`azure_resource_graph`|`arm`|`declared`|`connector`), `first_observed`, `last_observed`}.
+- `entitlement.schema.json` (fragment) -> `Entitlement` {`grant_kind` (`azure_role_assignment`|`app_role_assignment`|`delegated_permission_grant`|`directory_role`|`data_plane_acl`|`declared`, open-ended), `role_or_permission` (`^[A-Za-z0-9][A-Za-z0-9 ._:/()-]{0,255}$`), `role_definition_ref` (max 1024 or null), `scope_ref` (max 1024 or null), `plane` (`control`|`data`), `access` (`read`|`write`|`admin`), `source` (`entra_graph`|`azure_resource_graph`|`arm`|`declared`|`connector`), `first_observed`, `last_observed`, (delta, PRP-118) `valid_to` (timestamp or null, default null: set when a later complete run no longer sees it), `access_reason` (reason code or null, default null: for example `unmapped_role` when an unknown role maps conservatively to `admin`)}.
 - `query/v1`: entities add `workload_identity`; traversal relations add `runs_as`, `entitled_to`; `relations.maxItems` 10 to 12 (a loosening; PRP-37 precedent); `FIELD_APPLICABILITY` rows.
 - `entity_revision.schema.json` (PRP-70): `body` anyOf and kind pin add `WorkloadIdentity`.
 - Core mirrors: `EntityTypeName` gains `workload_identity`, `RelationTypeName` gains `runs_as`, `entitled_to` (`packages/core/neurosphere_core/catalog/protocol.py`); no core model is added (PRP-118 adds it; until then the repository refuses such documents).
@@ -107,9 +114,9 @@ Estate (new area `estate/v1/`):
 
 Risk (new area `risk/v1/`; containers `ai_systems`, `impact_assessments` declared by PRP-127):
 - `ai-system.schema.json` -> `AiSystem` {`schema_version`, `ai_system_id` (slug), `version`, `cloud`, `customer_id`, `domain_id`, `display_name`, `member_ids` (1-64 agent, agent_version or model_deployment ids), `owner_ids` (person ids), `intended_use` (0-2000), `state` (`draft`|`registered`|`retired`), `current_determination_id` (or null), `created_at`, `updated_at`}.
-- `risk-tier.schema.json` -> `RiskTierDetermination` {`schema_version`, `determination_id`, `ai_system_id`, `framework` (`eu_ai_act`|`nist_ai_rmf`|`iso_42001`|`internal`, open-ended), `tier` (`prohibited`|`high`|`limited`|`minimal`|`not_determined`, open-ended; these framework tier tokens are placeholders to be verified by PRP-128 against the official sources, not authoritative, and the description says so), `questionnaire_id`, `questionnaire_version`, `answers` (max 100 of {`question_id`, `answer` (`yes`|`no`|`unknown`|`not_applicable`), `note` (0-500)}), `determined_by` (person id, required), `determined_at`, `review_item_id` (or null)}.
-- `impact-assessment.schema.json` -> `ImpactAssessment` {`schema_version`, `assessment_id`, `ai_system_id`, `version`, `status` (`draft`|`in_review`|`approved`|`rejected`|`superseded`), `template_id`, `sections` (max 50 of {`section_id`, `title` (1-200), `response` (0-8000), `control_ids` (max 32)}), `review_item_id`, `approved_at`, `audit_id` (or null)}.
-- `system-card.schema.json` -> `SystemCard` {`schema_version`, `card_id`, `card_kind` (`agent_card`|`model_card`), `subject_id`, `generated_at`, `fields` (max 100 of {`field_id`, `value` (0-2000 or null), `source_kind` (`catalog`|`evaluation`|`safety_evaluation`|`policy`|`risk`|`not_recorded`), `source_ref` (max 512 or null)}), `export_sha256`}.
+- `risk-tier.schema.json` -> `RiskTierDetermination` {`schema_version`, `determination_id`, `ai_system_id`, `framework` (`eu_ai_act`|`nist_ai_rmf`|`iso_42001`|`internal`, open-ended), `tier` (`prohibited`|`high`|`limited`|`minimal`|`not_determined`, open-ended; these framework tier tokens are placeholders to be verified by PRP-128 against the official sources, not authoritative, and the description says so), `questionnaire_id`, `questionnaire_version`, `answers` (max 100 of {`question_id`, `answer` (`yes`|`no`|`unknown`|`not_applicable`), `note` (0-500)}), `determined_by` (person id, required), `determined_at`, `review_item_id` (or null), (delta, PRP-127 partition) `cloud`, `customer_id`, `domain_id`}.
+- `impact-assessment.schema.json` -> `ImpactAssessment` {`schema_version`, `assessment_id`, `ai_system_id`, `version`, `status` (`draft`|`in_review`|`approved`|`rejected`|`superseded`), `template_id`, `sections` (max 50 of {`section_id`, `title` (1-200), `narrative` (0-8000; clarification 15), `control_ids` (max 32)}), `review_item_id`, `approved_at`, `audit_id` (or null), (delta, PRP-127) `cloud`, `customer_id`, `domain_id`, `authored_by` (person id), `created_at`, `updated_at`}.
+- `system-card.schema.json` -> `SystemCard` {`schema_version`, `card_id`, `card_kind` (`agent_card`|`model_card`), `subject_id`, `generated_at`, `fields` (max 100 of {`field_id`, `value` (0-2000 or null), `source_kind` (`catalog`|`evaluation`|`safety_evaluation`|`policy`|`risk`|`not_recorded`), `source_ref` (max 512 or null)}), `export_sha256`, (delta, PRP-131) `scope_note` (reason code or null, default null: set when a source was outside the reader's scope)}.
 - `attestation.schema.json` -> `Attestation` {`schema_version`, `attestation_id`, `cloud`, `customer_id`, `domain_id`, `subject_id`, `attestation_kind` (`owner_recertification`|`agent_attestation`), `campaign_id` (or null), `statement_code` (`still_owned`|`still_needed`|`config_reviewed`|`retire_requested`, open-ended), `status` (`pending`|`attested`|`overdue`|`waived`), `due_at`, `attested_by`, `attested_at` (or null), `evidence_ids`}. No campaign schema: `campaign_id` is an opaque record id and PRP-130 keeps its `AttestationCampaign` model core-local (its own container from PRP-127), because no other PRP reads a campaign over the wire.
 - `policy/v1/registration-check-request.schema.json` -> `RegistrationCheckRequest` {`schema_version`, `agent_id`, `agent_version_id` (one required), `semver` (or null), `config_hash` (or null), `environment`, `pipeline` ({`provider` (`github_actions`|`azure_devops`|`jenkins`|`other`), `run_ref` (`^[A-Za-z0-9._/-]{1,256}$`)})}; `registration-check-response.schema.json` -> `RegistrationCheckResponse` {`schema_version`, `check_id`, `result` (`pass`|`fail`|`warn`), `exit_code` (0 pass, 1 fail, 2 unknown or error), `checks` (max 16 of {`check` (`registered`|`approved`|`policy_clean`|`risk_assessed`|`safety_evaluated`), `status` (`pass`|`fail`|`warn`|`not_applicable`|`unknown`), `reason_code`, `evidence_ref` (or null)}), `decided_at`}.
 
@@ -117,9 +124,9 @@ Safety (`evaluation/v1/`):
 - `safety-evaluation-record.schema.json` -> `SafetyEvaluationRecord` {`schema_version`, `record_id`, `cloud`, `customer_id`, `domain_id`, `subject_id` (agent_version or model_deployment), `method` (`red_team_manual`|`red_team_automated`|`benchmark`|`content_safety_eval`|`other`), `origin` (`imported`|`internal`), `tool_ref` (token or null), `attack_categories` (max 32 tokens), `performed_at`, `performed_by` (person id or null), `findings_by_severity` ({`critical`, `high`, `medium`, `low`, `info`}: int >= 0 or null), `passed` (bool or null), `evidence_refs` (max 50 pointers), `imported_artifact_sha256` (or null), `dataset` ({`dataset_id` (token), `dataset_version` (token)} or null; optional, default null: the evaluation dataset PRP-131 shows on the card), `recorded_by`, `recorded_at`}.
 
 Alerts (new area `incidents/v1/`; containers `alert_rules`, `incidents` declared by PRP-127):
-- `alert-rule.schema.json` -> `AlertRule` {`schema_version`, `alert_rule_id`, `version`, `cloud`, `customer_id`, `domain_id`, `display_name`, `source` (`policy_violation`|`budget_threshold`|`recommendation`|`control_failure`|`capture_failure`, open-ended), `conditions` ({`min_severity`, `policy_ids` (max 32), `recommendation_kinds` (max 16), `control_ids` (max 32), `count_threshold` (1-1000), `window_minutes` (1-10080)}), `on_match` (`notify`|`open_incident`|`notify_and_open_incident`), `enabled`}.
-- `incident.schema.json` -> `Incident` {`schema_version`, `incident_id`, `version`, `cloud`, `customer_id`, `domain_id`, `title` (1-200), `severity` (`PolicySeverity`), `status` (`open`|`acknowledged`|`mitigated`|`resolved`|`closed`), `owner_id` (or null), `alert_rule_id` (or null), `opened_at`, `acknowledged_at`, `resolved_at`, `links` (max 100 of {`link_kind` (`policy_violation`|`recommendation`|`interaction_record`|`audit_record`|`map_node`|`action_intent`|`control`), `ref`}), `affected_entity_ids` (max 100), `ticket_refs` (max 8 `TicketRef`), `correlation_id`}.
-- `incident-timeline-entry.schema.json` -> `IncidentTimelineEntry` {`schema_version`, `entry_id`, `incident_id`, `at`, `entry_kind` (`opened`|`status_changed`|`linked`|`owner_changed`|`note`|`ticket_created`|`notification_sent`|`action_proposed`|`action_executed`), `actor_id` (or null for workers), `status_from`, `status_to`, `ref` (or null), `note` (0-2000)}.
+- `alert-rule.schema.json` -> `AlertRule` {`schema_version`, `alert_rule_id`, `version`, `cloud`, `customer_id`, `domain_id`, `display_name`, `source` (`policy_violation`|`budget_threshold`|`recommendation`|`control_failure`|`capture_failure`, open-ended), `conditions` ({`min_severity`, `policy_ids` (max 32), `recommendation_kinds` (max 16), `control_ids` (max 32), `count_threshold` (1-1000), `window_minutes` (1-10080)}), `on_match` (`notify`|`open_incident`|`notify_and_open_incident`), `enabled`, (delta, PRP-132) `severity` (`PolicySeverity`: the severity the rule sets), `cooldown_minutes` (1-1440, default 15)}.
+- `incident.schema.json` -> `Incident` {`schema_version`, `incident_id`, `version`, `cloud`, `customer_id`, `domain_id`, `title` (1-200), `severity` (`PolicySeverity`), `status` (`open`|`acknowledged`|`mitigated`|`resolved`|`closed`), `owner_id` (or null), `alert_rule_id` (or null), `opened_at`, `acknowledged_at`, `resolved_at`, `links` (max 100 of {`link_kind` (`policy_violation`|`recommendation`|`interaction_record`|`audit_record`|`map_node`|`action_intent`|`control`), `ref`}), `affected_entity_ids` (max 100), `ticket_refs` (max 8 `TicketRef`), `correlation_id`, (delta, PRP-132) `subject_id` (the grouped subject's canonical id, or null), `last_signal_at`, `signal_count` (int >= 1), `previous_incident_id` (or null)}.
+- `incident-timeline-entry.schema.json` -> `IncidentTimelineEntry` {`schema_version`, `entry_id`, `incident_id`, `at`, `entry_kind` (`opened`|`status_changed`|`linked`|`owner_changed`|`note`|`ticket_created`|`notification_sent`|`action_proposed`|`action_executed`, (delta, PRP-132) `signal_repeated`|`signal_cleared`; open-ended), (delta) `cloud`, `customer_id`, `domain_id`, `repeat_count` (int >= 1 or null), `actor_id` (or null for workers), `status_from`, `status_to`, `ref` (or null), `note` (0-2000)}.
 - `ticket-ref.schema.json` (fragment) -> `TicketRef` {`system` (`github_issues`|`servicenow`|`jira`), `ticket_key` (`^[A-Za-z0-9#._/-]{1,128}$`), `url` (`https_url`), `created_at`, `intent_id`, `audit_id`}.
 - `notifications/v1` `NotificationEventClass` adds `incident_opened`, `incident_status_changed`, `attestation_due`, `attestation_overdue`, `ticket_created`, `shadow_ai_detected`, and for PRP-114 and PRP-115 (W26-W27, no contracts owner) `budget_projection_exceeds_limit`, `budget_not_evaluable`, `sdk_guard_fail_open_reported` (`budget_threshold_crossed` is PRP-99's).
 
@@ -146,10 +153,17 @@ owns:
   - connectors/sdk-python/neurosphere_connector/manifest.py
   - frontend/src/features/recommendations/strings.ts
   - packages/core/tests/catalog/test_protocol_literals.py
+  - packages/core/tests/governance_policy/test_models_and_ids.py
+  - packages/core/tests/admin/test_config_store.py
+  - packages/core/tests/admin/test_config_store_roundtrip.py
+  - services/api/tests/governance_policy_api/test_builder.py
+  - frontend/src/features/governance/policy/types.ts
 tier1:
   - packages/contracts/schemas/**
 tier2_appends:
   - packages/core/neurosphere_core/catalog/protocol.py
+  - packages/core/neurosphere_core/governance/policy/models.py
+  - services/api/neurosphere_api/governance/policy/service.py
 must_not_touch:
   - services/**
   - packages/core/neurosphere_core/catalog/repo/**
@@ -166,7 +180,7 @@ Parallelization: items 1 to 6 are serial (shared generated output and `ts/src/in
 
 ### Item 1 - Identity: entity, relations, entitlement, rule kind
 - Deliverable: `workload_identity`, `runs_as`, `entitled_to`, `Entitlement`; query entities and relations; `EntityRevision` pin; `identity_entitlement` with `IdentityEntitlementParams`; core literal mirrors; examples (managed identity; run-as edge; entitled edge with two entitlements; invalid: edge from a grounding source, entitlement with access `owner`, edge without entitlements).
-- Owned files: `packages/contracts/schemas/{catalog,query,policy}/v1/**`, generated output, `packages/core/neurosphere_core/catalog/protocol.py` (two literal appends), `packages/core/tests/catalog/test_protocol_literals.py`, `tests/contracts/test_governance_b_identity.py` (new).
+- Owned files: `packages/contracts/schemas/{catalog,query,policy}/v1/**`, generated output, `packages/core/neurosphere_core/catalog/protocol.py` (two literal appends), `packages/core/tests/catalog/test_protocol_literals.py`, `tests/contracts/test_governance_b_identity.py` (new); parity (clarification 13): `packages/core/neurosphere_core/governance/policy/models.py`, `packages/core/tests/governance_policy/test_models_and_ids.py`, `services/api/neurosphere_api/governance/policy/service.py`, `services/api/tests/governance_policy_api/test_builder.py`, `frontend/src/features/governance/policy/types.ts`.
 - Depends on: PRP-99 merged.
 - Acceptance criteria: criteria 3, 4, 5.
 - Tests: `tests/contracts/test_governance_b_identity.py`, `tests/contracts/test_grant_and_mcp_server.py`, `packages/core/tests/catalog/test_protocol_literals.py`.
@@ -174,7 +188,7 @@ Parallelization: items 1 to 6 are serial (shared generated output and `ts/src/in
 
 ### Item 2 - Labels and lineage
 - Deliverable: `ExternalLabel`, `GroundingSource.external_labels`, `LabelMapping` with `admin_kind: label_mapping` and its body pin, `LineageEdgeExport`, manifest `lineage_push`; examples.
-- Owned files: `packages/contracts/schemas/{catalog,admin,connectors}/v1/**`, `connectors/sdk-python/neurosphere_connector/manifest.py`, generated output, `tests/contracts/test_governance_b_labels.py` (new).
+- Owned files: `packages/contracts/schemas/{catalog,admin,connectors}/v1/**`, `connectors/sdk-python/neurosphere_connector/manifest.py`, generated output, `tests/contracts/test_governance_b_labels.py` (new); parity: `packages/core/tests/admin/test_config_store.py`, `packages/core/tests/admin/test_config_store_roundtrip.py` (`label_mapping` pending).
 - Depends on: item 1.
 - Acceptance criteria: criterion 6; SDK literal test.
 - Tests: that file, `connectors/sdk-python/tests`, `tests/contracts/test_connector_manifest.py`.
@@ -248,13 +262,13 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 3 and 4 are ASSUMPTIONS for plan approval; the GD rows were decided 2026-11-16)
+- [x] All clarification questions are decided, not guessed (rows 3 and 4 confirmed by the owner at plan approval 2026-12-13; rows 13-15 are owner-approved execution deltas, row 16 follows from them)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
+| 1 | in-progress | (dispatching) | sonnet; paired with item 2; 2026-12-13 |
+| 2 | in-progress | (dispatching) | sonnet; paired with item 1; 2026-12-13 |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
