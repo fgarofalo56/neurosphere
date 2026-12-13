@@ -61,13 +61,14 @@ describe("app shell", () => {
     expect(screen.getAllByRole("navigation", { name: "Primary" })).toHaveLength(1);
   });
 
-  it("groups the links under the six section labels, in order", () => {
+  it("groups the links under the section labels, in order", () => {
     renderRealNav(["Viewer"]);
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const groups = within(nav).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-labelledby") !== null)).not.toContain(false);
     const labels = groups.map((g) => within(g).getAllByText(/./)[0]?.textContent);
-    expect(labels).toEqual([...NAV_GROUPS]);
+    // A Viewer holds no permission for any Platform or Admin entry, so those groups are absent.
+    expect(labels).toEqual(NAV_GROUPS.filter((g) => g !== "Platform" && g !== "Admin"));
     const names = (group: string) =>
       within(within(nav).getByRole("group", { name: group }))
         .getAllByRole("link")
@@ -78,11 +79,10 @@ describe("app shell", () => {
       "Coverage dashboard",
       "Reconciliation",
     ]);
-    expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay"]);
-    expect(names("Quality")).toEqual(["Quality", "Recommendations", "Find an agent"]);
+    expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay", "Find an agent"]);
+    expect(names("Quality")).toEqual(["Quality", "Recommendations"]);
+    expect(names("Review & curation")).toEqual(["Review", "Actions"]);
     expect(names("Governance")).toEqual([
-      "Review",
-      "Actions",
       "Gateways",
       "Publication",
       "Interactions",
