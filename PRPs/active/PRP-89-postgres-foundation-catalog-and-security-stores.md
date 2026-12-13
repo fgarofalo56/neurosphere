@@ -1,6 +1,9 @@
 ---
 name: PRP-89-postgres-foundation-catalog-and-security-stores
-status: active
+status: shipped
+shipped: 2026-12-12
+pr: 525
+ac_not_met: [AC2, AC5]
 started: 2026-12-12
 priority: P1
 order: 80
@@ -17,7 +20,7 @@ depends_on: [PRP-85-deployment-target-ports-and-adapter-boundary, PRP-87-api-com
 wave: W36
 branch: prp-89-postgres-foundation
 allow_parallel: true
-issues: []
+issues: [523, 528, 529, 530, 531]
 ---
 
 # PRP-89: PostgreSQL foundation, catalog and the security-critical stores
@@ -36,17 +39,17 @@ Out of scope: data-plane stores (ledger, aggregates, outbox, ingestion markers, 
 - `CONTAINERS` (`packages/core/neurosphere_core/stores/containers.py:98-199`, 30 containers with partition key paths and TTL) is the single schema source to generate PostgreSQL tables from, so no second schema is maintained by hand.
 
 ## Acceptance criteria
-- [ ] Given `docker compose -f infra/compose/portable/postgres.yml up -d --wait`, When `python scripts/portable/run_conformance.py --backend postgres` runs, Then every suite under `tests/conformance/catalog_backend` and `tests/conformance/documents_security` passes on PostgreSQL, the same checks pass on the in-memory implementations under plain `pytest`, and each suite's deliberately broken implementation fails at least one check.
+- [x] Given `docker compose -f infra/compose/portable/postgres.yml up -d --wait`, When `python scripts/portable/run_conformance.py --backend postgres` runs, Then every suite under `tests/conformance/catalog_backend` and `tests/conformance/documents_security` passes on PostgreSQL, the same checks pass on the in-memory implementations under plain `pytest`, and each suite's deliberately broken implementation fails at least one check. Evidence: `scripts/portable/run_conformance.py --backend postgres` 265 passed; in-memory suites and broken implementations in `tests/conformance/{catalog_backend,documents_security}`.
 - [ ] Optimistic concurrency: for catalog, review queue, policy, admin config and the audit tail, a replace with a stale ETag fails with the same neutral error the Cosmos implementation raises (`StaleVersionError` / `DocPreconditionFailedError` / `TailConflictError`), a replace of a missing document is distinguishable from a stale one, and every successful write returns a new ETag.
-- [ ] Policy transaction: `put_principal_policy` writes the principal document and the policy head in one database transaction; Given a concurrent head change, Then the write retries exactly as `CosmosPolicyAdminRepository` does and ends in `policy_head_contended` after the same retry budget; Given a stale principal ETag, Then nothing is written (neither row changes) and the error is `policy_modified`. A fault injected between the two statements leaves both rows unchanged.
-- [ ] Audit chain: `create_record` on an existing `(chain_id, sequence)` raises `SequenceTakenError`; concurrent appenders produce a gap-free, strictly increasing sequence; `query_range` returns records sorted by sequence; records read back verify through the existing chain verification, and a record altered directly in the table fails verification. UPDATE and DELETE on the audit record table are refused by the database, not only by the code.
+- [x] Policy transaction: `put_principal_policy` writes the principal document and the policy head in one database transaction; Given a concurrent head change, Then the write retries exactly as `CosmosPolicyAdminRepository` does and ends in `policy_head_contended` after the same retry budget; Given a stale principal ETag, Then nothing is written (neither row changes) and the error is `policy_modified`. A fault injected between the two statements leaves both rows unchanged. Evidence: `tests/conformance/documents_security/test_policy_conformance_postgres.py` (fault injection, first-ever write, concurrent writers).
+- [x] Audit chain: `create_record` on an existing `(chain_id, sequence)` raises `SequenceTakenError`; concurrent appenders produce a gap-free, strictly increasing sequence; `query_range` returns records sorted by sequence; records read back verify through the existing chain verification, and a record altered directly in the table fails verification. UPDATE and DELETE on the audit record table are refused by the database, not only by the code. Evidence: `tests/conformance/documents_security/test_audit_conformance_postgres.py` (20 writers, tampering, refused UPDATE, DELETE and TRUNCATE).
 - [ ] Revocation: a stored entry is returned until its retention expires, an `until_lifted` entry (no TTL) never expires, an expired entry reads as absent before the sweeper runs, and a store error reaches `CachedRevocationChecker` as a transient error so the existing fail-closed behaviour holds (`packages/core/tests/auth/revocation/test_fail_closed.py` passes against the PostgreSQL store).
-- [ ] Isolation: every statement the collection helper builds binds the partition columns of its container; a query or point read for customer A (or domain D1) never returns a document of customer B (or domain D2) in any conformance check, including keyset paging and catalog graph traversal; a call without a partition value is refused before any SQL runs.
-- [ ] No generated SQL: every statement is a fixed, parameterised template; field names come only from the existing allowlists (`catalog/repo/backend.py` `FIELDS`); a test feeds hostile field names and values and asserts refusal or parameter binding.
-- [ ] Governance-core containers: the schema generator and migrations cover every container in `CONTAINERS` at execution, including the governance-core ones declared by earlier waves (`interaction_index`, `interaction_capture_policies` (PRP-102), `policy_definitions`, `policy_violations`, `policy_exceptions` (PRP-102), `notification_outbox` (PRP-102), `connector_status`, `estate_usage` (PRP-117), `ai_systems`, `risk_determinations`, `impact_assessments`, `alert_rules`, `incidents`, `attestations`, `attestation_campaigns` (PRP-127), `safety_evaluation_records` (PRP-131); `catalog_revisions` and `recommendation_feedback` likewise if declared), with the declared partition columns; a parity test fails when a declared container has no table, so `--check` has no drift. The store implementations for them are PRP-90 and PRP-91.
-- [ ] Schema: `python -m neurosphere_adapters_postgres.schema --check` reports no drift between `CONTAINERS` and the versioned migrations; applying the migrations twice is a no-op; an unknown applied migration refuses startup with a reason code.
-- [ ] Selecting PostgreSQL through the PRP-87 backend selector (`NS_PLATFORM` other than `azure`, resolved by `select_backends`) composes the API with every store of this PRP on PostgreSQL: the components `authz`, `policy_store`, `revocation`, `catalog`, `audit`, `policy_admin` and `revocation_service` are `ok`, the `postgres` startup step is `ok`, an authenticated catalog read and an audited policy write succeed (clarification 11: `/readyz` as a whole stays 503 until PRP-90 and PRP-91 supply the other required stores); with the selector unset, behaviour and goldens on Azure are unchanged (existing suites and `services/api/tests/test_openapi_drift.py` pass).
-- [ ] No password or DSN with credentials appears in logs, exceptions, readiness reasons or settings `repr`; outside `NS_ENV=local` a password setting is refused (credential comes from the token-provider hook, PRP-94).
+- [x] Isolation: every statement the collection helper builds binds the partition columns of its container; a query or point read for customer A (or domain D1) never returns a document of customer B (or domain D2) in any conformance check, including keyset paging and catalog graph traversal; a call without a partition value is refused before any SQL runs. Evidence: `test_pg_collection.py`, `test_collection_postgres.py`, `test_catalog_isolation_postgres.py`; the one exception is clarification 15.
+- [x] No generated SQL: every statement is a fixed, parameterised template; field names come only from the existing allowlists (`catalog/repo/backend.py` `FIELDS`); a test feeds hostile field names and values and asserts refusal or parameter binding. Evidence: statement enumeration and hostile names in `test_pg_collection.py` and `test_catalog_backend_statements.py`.
+- [x] Governance-core containers: the schema generator and migrations cover every container in `CONTAINERS` at execution, including the governance-core ones declared by earlier waves (`interaction_index`, `interaction_capture_policies` (PRP-102), `policy_definitions`, `policy_violations`, `policy_exceptions` (PRP-102), `notification_outbox` (PRP-102), `connector_status`, `estate_usage` (PRP-117), `ai_systems`, `risk_determinations`, `impact_assessments`, `alert_rules`, `incidents`, `attestations`, `attestation_campaigns` (PRP-127), `safety_evaluation_records` (PRP-131); `catalog_revisions` and `recommendation_feedback` likewise if declared), with the declared partition columns; a parity test fails when a declared container has no table, so `--check` has no drift. The store implementations for them are PRP-90 and PRP-91. Evidence: parity test in `test_pg_schema.py`: every entry of `CONTAINERS` has a table; `--check` reports no drift.
+- [x] Schema: `python -m neurosphere_adapters_postgres.schema --check` reports no drift between `CONTAINERS` and the versioned migrations; applying the migrations twice is a no-op; an unknown applied migration refuses startup with a reason code. Evidence: `test_pg_schema.py` and `test_collection_postgres.py` (repeat apply, unknown, missing and changed migration).
+- [x] Selecting PostgreSQL through the PRP-87 backend selector (`NS_PLATFORM` other than `azure`, resolved by `select_backends`) composes the API with every store of this PRP on PostgreSQL: the components `authz`, `policy_store`, `revocation`, `catalog`, `audit`, `policy_admin` and `revocation_service` are `ok`, the `postgres` startup step is `ok`, an authenticated catalog read and an audited policy write succeed (clarification 11: `/readyz` as a whole stays 503 until PRP-90 and PRP-91 supply the other required stores); with the selector unset, behaviour and goldens on Azure are unchanged (existing suites and `services/api/tests/test_openapi_drift.py` pass). Evidence: `test_composed_api_postgres.py`; `composition_snapshot` goldens and `test_openapi_drift.py` unchanged.
+- [x] No password or DSN with credentials appears in logs, exceptions, readiness reasons or settings `repr`; outside `NS_ENV=local` a password setting is refused (credential comes from the token-provider hook, PRP-94). Evidence: `test_pg_settings.py`, `test_pg_errors.py`, `test_pg_registration.py`.
 - PRP exit: touched suites and the portable conformance run pass locally with output recorded, ruff, pyright, `validate_planning.py` pass; PR open with CI green.
 
 ## Clarifications (decided)
@@ -270,13 +273,35 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 | 4 | merged | a8bb3cbf + rework aad37987 | opus | 4fd31e09, 18b9a8cc, 6cacddf7, merge 60e0eacf; review CHANGES REQUIRED (bare etags broke If-Match over HTTP; tampered row past the tail was omitted) -> rework -> Haiku CONFIRMED; Cosmos twin green, 1 strict xfail (the emulator returns bare etags) | 2026-12-12 |
 | 5 | merged | ae3aef93 + rework a2426a51 | sonnet, opus rework | 4b1e0506, d4ec97d8, merge dbd93cb8; review CHANGES REQUIRED (late second resolve deleted another item marker) -> rework -> Haiku CONFIRMED | 2026-12-12 |
 | 6 | merged | acdb0f8c + rework a3ddfd18 | opus | 3933895e, a6755ba7, 7ac90e63, 30eb529a, merge bdf80487; review CHANGES REQUIRED (audit search and export silently stopped after 20,000 records) -> rework -> Haiku CONFIRMED; `worker_documents` held back (clarification 20) | 2026-12-12 |
-| 7 | in-progress | integration branch | orchestrator | workflow, inventory, ADR-0002 row, runbook and changelog done; CI and close-out pending | 2026-12-12 |
+| 7 | merged | integration branch | orchestrator | workflow, inventory, ADR-0002 row 884001f5; runbook and changelog 0cb0dd3f; CI on 76e0cc1f: 36 passed, 2 skipped, 0 failed, including CodeQL and portable-conformance; follow-ups #528 to #531 | 2026-12-12 |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-12, PR #525 (branch `prp-89-postgres-foundation`).
+- Pins found (item 1): `asyncpg` 0.32.0, Apache-2.0, in `uv.lock`, `docs/licenses.md` and ADR-0002. `uv.lock` is unchanged.
+- Provided names (for PRP-90, PRP-91, PRP-92, PRP-94 and PRP-98 authors):
+  - `neurosphere_adapters_postgres`: `settings.load_postgres_settings(env)`; `pool.PgDatabase`; `collection.PgCollection`, `PgQuery` and `new_etag`; `errors.translating_pg`; `schema.table_for`, `apply_migrations` and `verify_schema`; `schema.documents.PostgresDocumentStore` and `PostgresLedgerStore`; `ttl.TtlSweeper`.
+  - Stores in `foundation/`: `PostgresDocBackend`, `PostgresCatalogRepository`, `PostgresReviewQueue`, `PostgresPolicyRepository`, `PostgresPolicyAdminRepository`, `PostgresRevocationStore`, `PostgresAuditStore`, `PostgresAdminConfigRepository`.
+  - Registration: `registry/{foundation,dataplane,controlplane}.py` behind the one entry point `registration.register(registry)`; shared helpers in `registry/composition.py`.
+  - `neurosphere_core.platform.startup`: an adapter can register a startup step that the API waits for.
+  - Conformance: suites are picked by file name, `tests/conformance/*/test_*_<backend>.py`; `run_conformance.py --list` shows them.
+- What works on PostgreSQL: in the composed API, `authz`, `policy_store`, `revocation`, `catalog`, `audit`, `policy_admin` and `revocation_service` are `ok`. `/readyz` is 503 until PRP-90 and PRP-91 supply the rest.
 - Deviations:
-- Descoped items:
+  1. Clarifications 11 to 20 changed the plan: no full `/readyz`, no `register_worker`, edits to the API composition seam, `worker_documents` held back.
+  2. `registry/composition.py` and an internal table `ns_document_migrations` were added.
+  3. Existing tests edited: `test_adapters_postgres_skeleton.py` (the stub now registers stores) and, in `services/workers/tests/worker_backends`, `test_backend_registry.py` and `test_write_target_entries_platform.py` (their fixture now runs with no adapter installed). No assertion about Azure changed and no golden changed.
+  4. The audit table's `UPDATE`, `DELETE` and `TRUNCATE` triggers can be disabled by the table owner. `verify_schema` detects that and the hash chain remains the control.
+  5. Reviews found 5 blocking defects, all fixed in one round each: an unconditional delete lost a race with an update (item 1), bare etags broke `If-Match` over HTTP and a tampered row past the audit tail was hidden (item 4), a late second resolve released another item's marker (item 5), and audit search and export silently stopped after 20,000 records (item 6).
+- Descoped items: none. Item 5 was not cut.
+- Cosmos twin (emulator, 2026-12-12): 55 checks passed. 1 is a strict expected failure, because the emulator returns etags without quotes (#528).
 - OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator configure and use it without editing files or calling raw APIs?):
+  - RDS, Aurora, Cloud SQL and AlloyDB (PRP-98).
+  - Token sign-in against a real server (PRP-94), and an encrypted connection to a real server (PRP-98).
+  - Performance at full scale (PRP-98).
+  - `verify-gates.ps1 -Mode full` was not run. The touched suites, ruff and pyright ran locally, and the full suite ran in CI.
+- Env vars for the operator: `NS_POSTGRES_HOST`, `_PORT`, `_DATABASE`, `_USER`, `_SCHEMA`, `_SSLMODE`, `_AUTH`, `_PASSWORD` (local only), `_POOL_MAX`, `_STATEMENT_TIMEOUT_MS`, and `PGSSLROOTCERT` for the certificate authority file. See `docs/runbooks/postgres.md`. Tests only: `NS_PORTABLE_POSTGRES_REQUIRED`.
+- Follow-up issues: #528 (etags on the local emulator), #529 (stored settings off Azure), #530 (update PRP-90, PRP-91 and PRP-92), #531 (non-blocking review findings), and a comment on #523 (an existing catalog test that fails on the emulator).
+- Product check (can an operator configure and use it without editing files or calling raw APIs?): partly. A local installation needs environment variables and one schema command. A non-local installation cannot connect until PRP-94, and no non-Azure platform is complete until PRP-90 and PRP-91. Azure is unchanged.
+
+### Acceptance criteria not met
+- AC2 (a replace of a missing document is distinguishable from a stale one, for catalog, review queue, policy, admin config and the audit tail). Measured: `PgCollection` and the audit tail distinguish them. The catalog backend raises `DocPreconditionFailedError` and policy administration raises `policy_modified` for both, exactly as the Cosmos stores do. Target: distinguishable in every store. The criterion also asks for the same error as Cosmos, and the two conflict. Operator decision 2026-12-12: accepted. Follow-up issue: none, because matching Cosmos is the intended result.
+- AC5 (`packages/core/tests/auth/revocation/test_fail_closed.py` passes against the PostgreSQL store). Measured: that file builds its own stores, so its cases were rewritten in `test_revocation_conformance_postgres.py` and `test_policy_revocation_failures.py`, and they pass. Every other part of the criterion is met. Target: the file itself. Operator decision 2026-12-12: accepted. Follow-up issue: none.
