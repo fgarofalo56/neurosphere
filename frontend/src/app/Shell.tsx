@@ -146,7 +146,7 @@ const useStyles = makeStyles({
     minHeight: "28px",
     marginBlock: "0",
     paddingBlock: tokens.spacingVerticalXS,
-    paddingInline: tokens.spacingHorizontalM,
+    paddingInline: tokens.spacingHorizontalMNudge, // lines up with the links below
     borderRadius: tokens.borderRadiusMedium,
     backgroundColor: "transparent",
     color: tokens.colorNeutralForeground2,
@@ -182,7 +182,6 @@ const useStyles = makeStyles({
   },
   groupHeaderEnterprise: {
     minHeight: "36px",
-    paddingInline: tokens.spacingHorizontalL,
     fontSize: tokens.fontSizeBase300,
   },
   groupLabel: { minWidth: 0, overflowWrap: "anywhere" },
