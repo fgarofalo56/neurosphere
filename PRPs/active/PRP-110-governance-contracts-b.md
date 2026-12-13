@@ -68,6 +68,8 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 | 14 | Downstream field gaps (execution delta, owner-approved 2026-12-13) | Add now; leave to consumers | Add now, because no contracts owner is scheduled before W35: the fields marked "(delta)" in Interfaces provided, taken from the acceptance criteria of PRP-118, PRP-127, PRP-131 and PRP-132 |
 | 15 | Body-guard name in `ImpactAssessment` (execution delta, owner-approved 2026-12-13) | Keep `response`; rename | Rename `sections[].response` to `narrative`: `response` is an ingest body-guard name and criterion 9 walks `risk/v1` |
 | 16 | Customer-authored strings over 1024 characters | Shorten; pinned exemption | An exact pinned set in the guard walk (`ImpactAssessment` section `narrative` 8000; `AiSystem.intended_use`, `IncidentTimelineEntry.note` and `SystemCard` field `value` 2000 each): customer-authored text, never captured content (clarification 6) |
+| 17 | Further mirror edits (owner-approved 2026-12-13) | Ask per file; standing approval | Standing approval for copying a new contract enum value into a list that mirrors it and for updating a test that pins the old list; behaviour changes go back to the owner. Used so far: `search/protocol.py` (`SearchEntity`, cap 15), `ui_adapters/models.py` (cap 15), `governance_policy/test_validation.py`, `copilot_graph_tools/test_graph_scope.py` |
+| 18 | Copilot traversal of `runs_as` and `entitled_to` | Allow; keep refused | Kept refused, as `grants_access_to` is: the hand-written `COPILOT_RELATIONS` allowlist is unchanged and the test pins the refusal. PRP-118 or PRP-119 may allow them on purpose. Clarification 1 therefore holds for lineage and scope filtering, not yet for copilot traversal |
 
 ## Context manifest
 
@@ -163,6 +165,9 @@ tier1:
 tier2_appends:
   - packages/core/neurosphere_core/catalog/protocol.py
   - packages/core/neurosphere_core/governance/policy/models.py
+  - packages/core/neurosphere_core/search/protocol.py
+  - packages/core/neurosphere_core/copilot/tools/graph.py
+  - services/api/neurosphere_api/ui_adapters/models.py
   - services/api/neurosphere_api/governance/policy/service.py
 must_not_touch:
   - services/**
@@ -267,10 +272,10 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | (dispatching) | sonnet; paired with item 2; 2026-12-13 |
-| 2 | in-progress | (dispatching) | sonnet; paired with item 1; 2026-12-13 |
-| 3 | todo | | |
-| 4 | todo | | |
+| 1 | merged | worktree-agent-ae9462479563c2f23 | sonnet; merged ee2fd694, 2026-12-13; pyright 0, contracts/core/api touched suites green, generate --check OK; Snyk 0 |
+| 2 | merged | worktree-agent-ae9462479563c2f23 | sonnet; merged ee2fd694, 2026-12-13; pyright 0, contracts/core/api touched suites green, generate --check OK; Snyk 0 |
+| 3 | in-progress | (dispatching) | sonnet; paired with item 4; 2026-12-13 |
+| 4 | in-progress | (dispatching) | sonnet; paired with item 3; 2026-12-13 |
 | 5 | todo | | |
 | 6 | todo | | |
 | 7 | todo | | |

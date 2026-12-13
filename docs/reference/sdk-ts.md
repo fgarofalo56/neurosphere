@@ -1,7 +1,7 @@
 # Connector SDK reference (TypeScript)
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `92e2565da049520ef4f76a86b4b17f7ab6b81b8a`. Generated: 2026-12-06.
+> Source commit: `d23e4d6a0848b3e2ffea9c37e1e96e5f4b2a8c94`. Generated: 2026-12-13.
 > Sources: `connectors/sdk-ts/src/`.
 
 Package `@neurosphere/connector-sdk`. Read side only: there is no write surface in the TypeScript SDK; the `WriteConnector` interface lives in the Python SDK. Symbols are the exports of `src/index.ts`, with declaration headers and the first doc-comment paragraph extracted from source.
