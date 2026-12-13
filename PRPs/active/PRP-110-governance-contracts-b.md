@@ -71,6 +71,8 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 | 17 | Further mirror edits (owner-approved 2026-12-13) | Ask per file; standing approval | Standing approval for copying a new contract enum value into a list that mirrors it and for updating a test that pins the old list; behaviour changes go back to the owner. Used so far: `search/protocol.py` (`SearchEntity`, cap 15), `ui_adapters/models.py` (cap 15), `governance_policy/test_validation.py`, `copilot_graph_tools/test_graph_scope.py` |
 | 18 | Copilot traversal of `runs_as` and `entitled_to` | Allow; keep refused | Kept refused, as `grants_access_to` is: the hand-written `COPILOT_RELATIONS` allowlist is unchanged and the test pins the refusal. PRP-118 or PRP-119 may allow them on purpose. Clarification 1 therefore holds for lineage and scope filtering, not yet for copilot traversal |
 | 19 | Consistency pins found at verification (from PRP-129 and PRP-130) | As listed; pin | `Attestation.statement_code`, `attested_by` and `attested_at` are null until `status` is `attested` and required then (a pending obligation must not carry a statement nobody made); its subject is an owner record for `owner_recertification` and an agent or agent version for `agent_attestation`. `RegistrationCheckResponse`: pass exits 0, fail exits 1, warn exits 0 or 2. A `not_recorded` `SystemCard` field has no value or source. These are if/then rules the generated models drop, so PRP-129, PRP-130 and PRP-131 enforce them in core too |
+| 20 | `NotificationSubscription.event_classes` cap | Keep 16; track the enum | Raised from 16 to 25 (a loosening): the cap equalled the enum size, and with nine new classes a subscription could no longer select them all |
+| 21 | Incident reopen (PRP-132 says "reopened") | New status; return to `open` | A reopened incident returns to `open` (a `status_changed` timeline entry records it) and keeps its last `resolved_at`; there is no `reopened` status |
 
 ## Context manifest
 
@@ -277,9 +279,9 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 | 2 | merged | worktree-agent-ae9462479563c2f23 | sonnet; merged ee2fd694, 2026-12-13; pyright 0, contracts/core/api touched suites green, generate --check OK; Snyk 0 |
 | 3 | merged | worktree-agent-ae64806cf19baee26 | sonnet; merged 25cf824f, 2026-12-13; pyright 0, touched suites 4713 passed, ts 231 passed, generate --check OK; Snyk 0 |
 | 4 | merged | worktree-agent-ae64806cf19baee26 | sonnet; merged 25cf824f, 2026-12-13; pyright 0, touched suites 4713 passed, ts 231 passed, generate --check OK; Snyk 0 |
-| 5 | in-progress | (dispatching) | sonnet; items 5 and 6 paired; 2026-12-13 |
-| 6 | in-progress | (dispatching) | sonnet; items 5 and 6 paired; 2026-12-13 |
-| 7 | todo | | |
+| 5 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
+| 6 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
+| 7 | in-progress | (dispatching) | sonnet; 2026-12-13 |
 | 8 | todo | | |
 
 ## Completion note (filled at ship)

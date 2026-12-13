@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-110-governance-contracts-b](active/PRP-110-governance-contracts-b.md) | P1 | 4/8 (50%) | todo 2, in-progress 2, merged 4 | opus / sonnet | required |
+| [PRP-110-governance-contracts-b](active/PRP-110-governance-contracts-b.md) | P1 | 6/8 (75%) | todo 1, in-progress 1, merged 6 | opus / sonnet | required |
 
 ## Backlog
 
