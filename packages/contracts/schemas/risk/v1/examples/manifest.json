@@ -1,0 +1,85 @@
+{
+  "description": "Examples for risk v1 (PRP-110). Each invalid example is a valid example with exactly one mutation (derived_from). Wording is paraphrased product text: no example states a classification, a verdict or a compliance claim (tests/contracts/test_governance_b_risk.py scans them).",
+  "examples": [
+    {
+      "file": "valid/ai-system.support-assistant.json",
+      "schema": "ai-system.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/risk-tier.internal-minimal.json",
+      "schema": "risk-tier.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/impact-assessment.draft.json",
+      "schema": "impact-assessment.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/system-card.agent-card.json",
+      "schema": "system-card.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/attestation.pending.json",
+      "schema": "attestation.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/ai-system.no-members.json",
+      "schema": "ai-system.schema.json",
+      "valid": false,
+      "derived_from": "valid/ai-system.support-assistant.json",
+      "expected_error": {
+        "instance_path": "/member_ids",
+        "keyword": "minItems"
+      },
+      "reason": "a system has at least one member"
+    },
+    {
+      "file": "invalid/risk-tier.no-determined-by.json",
+      "schema": "risk-tier.schema.json",
+      "valid": false,
+      "derived_from": "valid/risk-tier.internal-minimal.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "required"
+      },
+      "reason": "a determination always names the person who made it"
+    },
+    {
+      "file": "invalid/impact-assessment.unknown-status.json",
+      "schema": "impact-assessment.schema.json",
+      "valid": false,
+      "derived_from": "valid/impact-assessment.draft.json",
+      "expected_error": {
+        "instance_path": "/status",
+        "keyword": "enum"
+      },
+      "reason": "status is one of the five recorded states"
+    },
+    {
+      "file": "invalid/system-card.unknown-source-kind.json",
+      "schema": "system-card.schema.json",
+      "valid": false,
+      "derived_from": "valid/system-card.agent-card.json",
+      "expected_error": {
+        "instance_path": "/fields/0/source_kind",
+        "keyword": "enum"
+      },
+      "reason": "a field names a known source kind"
+    },
+    {
+      "file": "invalid/attestation.unknown-status.json",
+      "schema": "attestation.schema.json",
+      "valid": false,
+      "derived_from": "valid/attestation.pending.json",
+      "expected_error": {
+        "instance_path": "/status",
+        "keyword": "enum"
+      },
+      "reason": "status is pending, attested, overdue or waived"
+    }
+  ]
+}

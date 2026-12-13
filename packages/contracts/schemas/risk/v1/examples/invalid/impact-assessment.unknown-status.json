@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "assessment_id": "support-assistant-ia1",
+  "ai_system_id": "support-assistant",
+  "version": 1,
+  "status": "approved_ok",
+  "template_id": "internal-impact-v1",
+  "sections": [
+    {
+      "section_id": "purpose",
+      "title": "Purpose and users",
+      "narrative": "The assistant helps support staff draft replies. Staff review every reply before it is sent.",
+      "control_ids": [
+        "ctrl-human-review"
+      ]
+    },
+    {
+      "section_id": "data",
+      "title": "Data used",
+      "narrative": "",
+      "control_ids": []
+    }
+  ],
+  "review_item_id": null,
+  "approved_at": null,
+  "audit_id": null,
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "authored_by": "commercial:contoso:entra:person:p-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "created_at": "2026-12-01T10:00:00Z",
+  "updated_at": "2026-12-01T11:00:00Z"
+}

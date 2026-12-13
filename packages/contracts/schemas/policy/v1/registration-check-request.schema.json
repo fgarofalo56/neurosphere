@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/policy/v1/registration-check-request.schema.json",
+  "title": "RegistrationCheckRequest",
+  "description": "A CI pipeline's question whether an agent or agent version is registered and in good standing (PRP-110; a policy read, served by PRP-129). Carries no scope field: cloud, customer and domain come from the server-derived identity. At least one of agent_id and agent_version_id must be set (Python validator check_registration_check_subject in tests/contracts/validators.py; JSON Schema anyOf-required rules are dropped by the generator). Nullable fields default to null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "environment",
+    "pipeline"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "agent_id"
+      ]
+    },
+    {
+      "required": [
+        "agent_version_id"
+      ]
+    }
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "agent_id": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/canonical_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Agent canonical id."
+    },
+    "agent_version_id": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/canonical_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Agent version canonical id."
+    },
+    "semver": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.+-]{1,64})?$",
+      "maxLength": 128,
+      "default": null,
+      "description": "Semantic version the pipeline is about to ship."
+    },
+    "config_hash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "default": null,
+      "description": "Digest of the configuration the pipeline is about to ship."
+    },
+    "environment": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/environment"
+    },
+    "pipeline": {
+      "$ref": "#/$defs/pipeline"
+    }
+  },
+  "$defs": {
+    "pipeline": {
+      "title": "RegistrationCheckPipeline",
+      "description": "The CI run that asks.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "run_ref"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "github_actions",
+            "azure_devops",
+            "jenkins",
+            "other"
+          ]
+        },
+        "run_ref": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._/-]{1,256}$"
+        }
+      }
+    }
+  }
+}

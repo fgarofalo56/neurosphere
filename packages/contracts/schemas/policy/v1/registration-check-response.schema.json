@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/policy/v1/registration-check-response.schema.json",
+  "title": "RegistrationCheckResponse",
+  "description": "Answer to a registration check (PRP-110). result and exit_code travel together: 0 is pass, 1 is fail, 2 is unknown or error, so a pipeline can gate on the exit code alone. Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "check_id",
+    "result",
+    "exit_code",
+    "checks",
+    "decided_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "check_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "warn"
+      ]
+    },
+    "exit_code": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ],
+      "description": "0 pass, 1 fail, 2 unknown or error."
+    },
+    "checks": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "$ref": "#/$defs/check"
+      },
+      "description": "Individual checks, at most 16."
+    },
+    "decided_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "check": {
+      "title": "RegistrationCheckItem",
+      "description": "Outcome of one check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check",
+        "status",
+        "reason_code"
+      ],
+      "properties": {
+        "check": {
+          "type": "string",
+          "enum": [
+            "registered",
+            "approved",
+            "policy_clean",
+            "risk_assessed",
+            "safety_evaluated"
+          ],
+          "description": "Open-ended: readers must tolerate unknown values."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail",
+            "warn",
+            "not_applicable",
+            "unknown"
+          ]
+        },
+        "reason_code": {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/reason_code"
+        },
+        "evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 512,
+          "pattern": "^[A-Za-z0-9._:/=#-]{1,512}$",
+          "default": null,
+          "description": "Opaque pointer to the record the check read; null when none."
+        }
+      }
+    }
+  }
+}

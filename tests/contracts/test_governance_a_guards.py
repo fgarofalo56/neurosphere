@@ -93,6 +93,16 @@ GRANDFATHERED_LONG: frozenset[tuple[str, str]] = frozenset(
         ("recommendations/v1/agent-match-request.schema.json", "/properties/task_text"),
     }
 )
+# Customer-authored strings over 1024 characters (PRP-110 clarification 16). Exact (file, pointer)
+# pairs, kept apart from GRANDFATHERED_LONG: these are new fields, not legacy ones. Each is text a
+# customer writes in a risk document (never captured content, never a NeuroSphere verdict).
+CUSTOMER_AUTHORED_LONG: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("risk/v1/impact-assessment.schema.json", "/$defs/section/properties/narrative"),
+        ("risk/v1/ai-system.schema.json", "/properties/intended_use"),
+        ("risk/v1/system-card.schema.json", "/$defs/field/properties/value"),
+    }
+)
 GRANDFATHERED_TEXT: frozenset[tuple[str, str]] = frozenset(
     {("chart/v1/chart-plan.schema.json", "/$defs/encoding")}
 )
@@ -389,7 +399,11 @@ def test_only_the_two_content_schemas_declare_text_or_long_strings() -> None:
                 stray_text.append((rel, pointer))
         for pointer in long_string_findings(schema):
             long_owners.add(rel)
-            if rel not in CONTENT_SCHEMAS and (rel, pointer) not in GRANDFATHERED_LONG:
+            if (
+                rel not in CONTENT_SCHEMAS
+                and (rel, pointer) not in GRANDFATHERED_LONG
+                and (rel, pointer) not in CUSTOMER_AUTHORED_LONG
+            ):
                 stray_long.append((rel, pointer))
     assert stray_text == []
     assert stray_long == []
@@ -411,6 +425,7 @@ def test_grandfathered_entries_still_exist() -> None:
         for pointer in text_property_findings(load_schema(rel))
     }
     assert GRANDFATHERED_LONG <= present_long
+    assert CUSTOMER_AUTHORED_LONG <= present_long
     assert GRANDFATHERED_TEXT <= present_text
 
 

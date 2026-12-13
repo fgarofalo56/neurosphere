@@ -60,6 +60,7 @@ EXPECTED_AREAS = {
     "notifications",
     "query",
     "recommendations",
+    "risk",
     "scope",
     "telemetry",
 }

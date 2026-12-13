@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "determination_id": "support-assistant-d1",
+  "ai_system_id": "support-assistant",
+  "framework": "internal",
+  "tier": "minimal",
+  "questionnaire_id": "internal-intake",
+  "questionnaire_version": "2",
+  "answers": [
+    {
+      "question_id": "q-001",
+      "answer": "no",
+      "note": "No automated decisions about people."
+    },
+    {
+      "question_id": "q-002",
+      "answer": "unknown",
+      "note": ""
+    },
+    {
+      "question_id": "q-003",
+      "answer": "not_applicable"
+    }
+  ],
+  "determined_at": "2026-12-02T08:30:00Z",
+  "review_item_id": null,
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support"
+}
