@@ -1,6 +1,7 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { useNavGroupStore } from "./navGroupStore";
 import {
   NAV_GROUPS,
   groupNavItems,
@@ -21,6 +22,7 @@ import { buildAppNavItems } from "./workspaceNav";
 beforeAll(stubResizeObserver);
 afterEach(() => {
   cleanup();
+  useNavGroupStore.setState({ choices: {} });
   window.localStorage.clear();
   reloadStoredTheme();
 });
@@ -61,13 +63,15 @@ describe("app shell", () => {
     expect(screen.getAllByRole("navigation", { name: "Primary" })).toHaveLength(1);
   });
 
-  it("groups the links under the six section labels, in order", () => {
+  it("groups the links under the section labels, in order", () => {
     renderRealNav(["Viewer"]);
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const groups = within(nav).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-labelledby") !== null)).not.toContain(false);
-    const labels = groups.map((g) => within(g).getAllByText(/./)[0]?.textContent);
-    expect(labels).toEqual([...NAV_GROUPS]);
+    // Each group is labelled by its header button (not a heading).
+    const labels = groups.map((g) => within(g).getAllByRole("button")[0]?.textContent);
+    // A Viewer holds no permission for any Platform or Admin entry, so those groups are absent.
+    expect(labels).toEqual(NAV_GROUPS.filter((g) => g !== "Platform" && g !== "Admin"));
     const names = (group: string) =>
       within(within(nav).getByRole("group", { name: group }))
         .getAllByRole("link")
@@ -78,11 +82,10 @@ describe("app shell", () => {
       "Coverage dashboard",
       "Reconciliation",
     ]);
-    expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay"]);
-    expect(names("Quality")).toEqual(["Quality", "Recommendations", "Find an agent"]);
+    expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay", "Find an agent"]);
+    expect(names("Quality")).toEqual(["Quality", "Recommendations"]);
+    expect(names("Review & curation")).toEqual(["Review", "Actions"]);
     expect(names("Governance")).toEqual([
-      "Review",
-      "Actions",
       "Gateways",
       "Publication",
       "Interactions",
@@ -91,6 +94,29 @@ describe("app shell", () => {
       "Policy exceptions",
     ]);
     expect(names("Reports")).toEqual(["Reports"]);
+  });
+
+  it("shows all nine group headers, in order, to an Admin who holds config.manage", async () => {
+    renderShell({
+      account: accountWith(`home-${crypto.randomUUID()}`, ["Admin"]),
+      respond: () =>
+        new Response(
+          JSON.stringify({
+            items: [domainEntry("d:1", "One", "catalog", ["data.read", "config.manage"])],
+          }),
+        ),
+      path: "/",
+      routes: { navItems: buildAppNavItems(), extraRoutes: [] },
+    });
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    await waitFor(() => {
+      expect(nav.querySelectorAll("button[data-nav-group]")).toHaveLength(NAV_GROUPS.length);
+    });
+    const names = Array.from(nav.querySelectorAll("button[data-nav-group]")).map(
+      (b) => b.textContent,
+    );
+    expect(names).toEqual([...NAV_GROUPS]);
+    expect(within(nav).getAllByRole("group")).toHaveLength(NAV_GROUPS.length);
   });
 
   it("does not add group labels to the page heading outline", () => {

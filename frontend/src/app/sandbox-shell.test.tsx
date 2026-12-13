@@ -1,9 +1,10 @@
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sandboxRoutes } from "../features/sandbox/routes";
 import { STRINGS } from "../features/sandbox/strings";
 import { useSandboxStore } from "../features/sandbox/store";
 import { accountWith, domainEntry, renderShell, stubResizeObserver } from "./test-support";
+import { useAppNavItems } from "./workspaceNav";
 
 beforeAll(stubResizeObserver);
 beforeEach(() => {
@@ -52,6 +53,19 @@ describe("sandbox banner in the shell", () => {
       expect(screen.queryByRole("region", { name: STRINGS.bannerName })).toBeNull();
       cleanup();
     }
+  });
+
+  it("lists Sandbox under Overview while sandbox mode is on", async () => {
+    useSandboxStore.setState({ enabled: true });
+    renderShell({
+      account: accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]),
+      respond: list,
+      path: "/",
+      routes: { useNavItems: useAppNavItems, extraRoutes: [...sandboxRoutes] },
+    });
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const overview = within(nav).getByRole("group", { name: "Overview" });
+    expect(await within(overview).findByRole("link", { name: "Sandbox" })).toBeInTheDocument();
   });
 
   it("appears and disappears live when the mode changes", () => {
