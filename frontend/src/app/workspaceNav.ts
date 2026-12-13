@@ -42,12 +42,25 @@ function inGroup(group: NavGroup, items: readonly NavItem[]): NavItem[] {
   return items.map((item) => ({ ...item, group }));
 }
 
+const FIND_AGENT_PATH = "/recommendations/find";
+
 /**
  * Navigation entries, grouped. Roles come from claims and only suggest which workspaces to show;
  * hiding an entry is NOT authorization, the API decides. Feature entries are always listed: the
  * pages call the API, which answers 403 for a domain the caller cannot read.
+ *
+ * Adding a page is one import line above plus one spread line inside the array of the group it
+ * belongs to (one `inGroup` call per group, in `NAV_GROUPS` order). Placement rules: agents, tools
+ * and the map -> Agents; spend -> Cost & usage; evaluations -> Quality; work a person must decide
+ * -> Review & curation; policy, interaction and audit records -> Governance; generated documents
+ * -> Reports; deployment and tool servers -> Platform; product settings -> Admin.
  */
 export function buildAppNavItems(): readonly NavItem[] {
+  // `recommendationNavItems()` also returns "Find an agent", which is listed under Agents; any
+  // other entry the feature adds stays under Quality.
+  const recommendations = recommendationNavItems();
+  const findAgent = recommendations.filter((i) => i.to === FIND_AGENT_PATH);
+  const otherRecommendations = recommendations.filter((i) => i.to !== FIND_AGENT_PATH);
   return [
     { to: OVERVIEW_PATH, label: "Home", group: "Overview" },
     ...WORKSPACES.map((def): NavItem => ({
@@ -68,31 +81,36 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...replayNavItems(),
       ...catalogExplorerNavItems(),
       { to: `/${CATALOG_ACCESS_ROUTE}`, label: ACCESS_STRINGS.navLabel, permission: "data.read" },
+      ...findAgent,
     ]),
     ...inGroup("Quality", [
       ...qualityNavItems(),
-      ...recommendationNavItems(),
+      ...otherRecommendations,
       ...evaluationsNavItems(),
     ]),
-    ...inGroup("Governance", [
+    ...inGroup("Review & curation", [
       ...reviewNavItems(),
       ...actionsNavItems(),
-      ...gatewaysNavItems(),
-      ...catalogNavItems(),
       ...catalogGovernanceNavItems(),
       ...reviewQueueNavItems(),
+    ]),
+    ...inGroup("Governance", [
+      ...gatewaysNavItems(),
+      ...catalogNavItems(),
       ...auditNavItems(),
       ...interactionsNavItems(),
       ...governancePolicyNavItems(),
       ...governanceTrailNavItems(),
       ...complianceNavItems(),
+    ]),
+    ...inGroup("Reports", [{ to: `/${REPORTS_LIST_ROUTE}`, label: "Reports" }]),
+    ...inGroup("Platform", [
       ...deployNavItems(),
       ...executionControlNavItems(),
-      ...adminCoreNavItems(),
       // Cosmetic: the API requires config.manage on every MCP admin route.
       ...mcpAdminNavItems(),
     ]),
-    ...inGroup("Reports", [{ to: `/${REPORTS_LIST_ROUTE}`, label: "Reports" }]),
+    ...inGroup("Admin", [...adminCoreNavItems()]),
   ];
 }
 

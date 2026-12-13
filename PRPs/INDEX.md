@@ -10,7 +10,6 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-140-navigation-grouping](backlog/PRP-140-navigation-grouping.md) | P1 | 105 | - | - | sonnet / sonnet | none |
 | [PRP-110-governance-contracts-b](backlog/PRP-110-governance-contracts-b.md) | P1 | 106 | PRP-99-governance-contracts-a | - | opus / sonnet | required |
 | [PRP-117-connector-runner-and-estate-foundation](backlog/PRP-117-connector-runner-and-estate-foundation.md) | P1 | 107 | PRP-99-governance-contracts-a, PRP-42-connector-configuration-and-credential-references | - | sonnet / sonnet | required |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](backlog/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | P1 | 111 | PRP-103-interaction-capture-policy-and-edge, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-100-telemetry-tool-service-identity-and-aggregates | - | opus / opus | required |
@@ -60,6 +59,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-140-navigation-grouping](shipped/PRP-140-navigation-grouping.md) | 2026-12-12 | #526 |
 | [PRP-88-worker-composition-seam-event-and-object-ports](shipped/PRP-88-worker-composition-seam-event-and-object-ports.md) | 2026-12-12 | #520 |
 | [PRP-89-postgres-foundation-catalog-and-security-stores](active/PRP-89-postgres-foundation-catalog-and-security-stores.md) | 2026-12-12 | #525 |
 | [PRP-87-api-composition-seam-and-adapter-packages](shipped/PRP-87-api-composition-seam-and-adapter-packages.md) | 2026-12-10 | #517 |

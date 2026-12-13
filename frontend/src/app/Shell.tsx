@@ -1,8 +1,8 @@
 import {
+  Button,
   Hamburger,
   NavDrawer,
   NavItem as FluentNavItem,
-  NavSectionHeader,
   makeStyles,
   mergeClasses,
   tokens,
@@ -32,8 +32,11 @@ import { DomainSwitcher } from "./DomainSwitcher";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { UserMenu } from "./UserMenu";
 import { useDomainData, useSelectedDomain } from "./domain";
+import { useNavGroupStore } from "./navGroupStore";
 import {
   groupNavItems,
+  groupOfPath,
+  isGroupOpen,
   isNavItemVisible,
   selectedNavTo,
   withDomain,
@@ -130,6 +133,61 @@ const useStyles = makeStyles({
     overflowY: "auto",
   },
   group: { display: "flex", flexDirection: "column" },
+  // Disclosure header: a plain button (not a heading) so it adds nothing to the page outline.
+  groupHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: tokens.spacingHorizontalXS,
+    boxSizing: "border-box",
+    width: "100%",
+    minWidth: "0",
+    maxWidth: "none",
+    minHeight: "28px",
+    marginBlock: "0",
+    paddingBlock: tokens.spacingVerticalXS,
+    paddingInline: tokens.spacingHorizontalMNudge, // lines up with the links below
+    borderRadius: tokens.borderRadiusMedium,
+    backgroundColor: "transparent",
+    color: tokens.colorNeutralForeground2,
+    fontFamily: tokens.fontFamilyBase,
+    fontSize: tokens.fontSizeBase200,
+    fontWeight: tokens.fontWeightSemibold,
+    textAlign: "start",
+    cursor: "pointer",
+    ":focus-visible": {
+      outlineStyle: "solid",
+      outlineWidth: "2px",
+      outlineColor: tokens.colorStrokeFocus2,
+      outlineOffset: "-2px",
+    },
+  },
+  groupHeaderHover: {
+    ":hover": {
+      backgroundColor: tokens.colorNeutralBackground2Hover,
+      color: tokens.colorNeutralForeground2Hover,
+    },
+  },
+  // The header of the current page's group does nothing: no hover or pressed look, and not greyed.
+  groupHeaderCurrent: {
+    cursor: "default",
+    ":hover": {
+      backgroundColor: "transparent",
+      color: tokens.colorNeutralForeground2,
+    },
+    ":hover:active": {
+      backgroundColor: "transparent",
+      color: tokens.colorNeutralForeground2,
+    },
+  },
+  groupHeaderEnterprise: {
+    minHeight: "36px",
+    fontSize: tokens.fontSizeBase300,
+  },
+  groupLabel: { minWidth: 0, overflowWrap: "anywhere" },
+  chevron: { flexShrink: 0, width: "12px", height: "12px" },
+  chevronClosed: { transform: "rotate(-90deg)" },
+  groupList: { display: "flex", flexDirection: "column" },
   main: {
     flexGrow: 1,
     minWidth: 0,
@@ -217,7 +275,10 @@ function ShellNav({
   const idBase = useId();
   const { pathname } = useLocation();
   const { domainId } = useSelectedDomain();
+  const choices = useNavGroupStore((s) => s.choices);
+  const setGroupOpen = useNavGroupStore((s) => s.setOpen);
   const selected = selectedNavTo(allItems, pathname);
+  const currentGroup = groupOfPath(sections, selected);
   const onNavKeyDown = useNavArrowKeys();
   return (
     <NavDrawer
@@ -229,7 +290,9 @@ function ShellNav({
       type={compact ? "overlay" : "inline"}
       open={compact ? navOpen : true}
       onOpenChange={(_event, data) => setNavOpen(data.open)}
-      {...(selected === undefined ? {} : { selectedValue: selected })}
+      // Always set: Fluent fixes controlled or uncontrolled on the first render, when the current
+      // page's entry may still be hidden because permissions have not loaded.
+      selectedValue={selected ?? ""}
     >
       <div className={styles.navBody} onKeyDown={onNavKeyDown}>
         {sections.map((section, index) => {
@@ -241,24 +304,60 @@ function ShellNav({
               onNavigate={() => setNavOpen(false)}
             />
           ));
-          if (section.group === undefined) return <div key="ungrouped">{links}</div>;
-          const headingId = `${idBase}-${index}`;
+          const group = section.group;
+          if (group === undefined) return <div key="ungrouped">{links}</div>;
+          const headerId = `${idBase}-h${index}`;
+          const listId = `${idBase}-l${index}`;
+          const open = isGroupOpen(group, { stored: choices[group], currentGroup });
+          const current = currentGroup === group;
           return (
-            <div
-              key={section.group}
-              role="group"
-              aria-labelledby={headingId}
-              className={styles.group}
-            >
-              {/* role=presentation: a visible label for the group without adding a heading to the page outline. */}
-              <NavSectionHeader
-                id={headingId}
-                role="presentation"
-                className={ops ? styles.sectionOps : undefined}
+            <div key={group} role="group" aria-labelledby={headerId} className={styles.group}>
+              {/* A button, not a heading: the group name adds nothing to the page outline. */}
+              <Button
+                appearance="transparent"
+                iconPosition="after"
+                icon={
+                  <svg
+                    aria-hidden="true"
+                    focusable="false"
+                    viewBox="0 0 12 12"
+                    className={mergeClasses(
+                      styles.chevron,
+                      open ? undefined : styles.chevronClosed,
+                    )}
+                  >
+                    <path
+                      d="M2 4l4 4 4-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                }
+                id={headerId}
+                data-nav-group={group}
+                aria-expanded={open}
+                aria-controls={open ? listId : undefined}
+                aria-disabled={current ? true : undefined}
+                className={mergeClasses(
+                  styles.groupHeader,
+                  ops ? styles.sectionOps : styles.groupHeaderEnterprise,
+                  current ? styles.groupHeaderCurrent : styles.groupHeaderHover,
+                )}
+                onClick={() => {
+                  if (current) return;
+                  setGroupOpen(group, !open);
+                }}
               >
-                {section.group}
-              </NavSectionHeader>
-              {links}
+                <span className={styles.groupLabel}>{group}</span>
+              </Button>
+              {open ? (
+                <div id={listId} className={styles.groupList}>
+                  {links}
+                </div>
+              ) : null}
             </div>
           );
         })}
@@ -270,15 +369,17 @@ function ShellNav({
 const NAV_ARROW_KEYS: readonly string[] = ["ArrowDown", "ArrowUp", "Home", "End"];
 
 /**
- * Arrow-key movement between the navigation links (ArrowDown and ArrowUp, Home and End). A plain
- * handler on the container, not a Tabster Mover: Tabster injects aria-hidden focus sentinels that
- * axe reports as aria-hidden-focus. Tab order is unchanged; every link stays a tab stop.
+ * Arrow-key movement between the group headers and links (ArrowDown and ArrowUp, Home and End). A
+ * plain handler on the container, not a Tabster Mover: Tabster injects aria-hidden focus sentinels
+ * that axe reports as aria-hidden-focus. Tab order is unchanged; every header and link is a tab stop.
  */
 function useNavArrowKeys(): (event: KeyboardEvent<HTMLElement>) => void {
   return useCallback((event: KeyboardEvent<HTMLElement>): void => {
     const pressed = event.key;
     if (!NAV_ARROW_KEYS.includes(pressed) || event.altKey || event.ctrlKey || event.metaKey) return;
-    const links = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href]"));
+    const links = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>("a[href], button[data-nav-group]"),
+    );
     const current = links.indexOf(document.activeElement as HTMLElement);
     if (links.length === 0 || current === -1) return;
     const last = links.length - 1;

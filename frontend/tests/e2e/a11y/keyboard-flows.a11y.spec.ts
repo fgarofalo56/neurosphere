@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { DOMAIN_OK, INTENT_EXPIRED } from "../../mock-api/server.ts";
-import { seedPreferences } from "./axe-support.ts";
+import { STYLES, analyze, seedPreferences } from "./axe-support.ts";
 import { Recorder, focusedLabel, tabUntil } from "./precheck-support.ts";
 
 // PRP-24 item 3b: one test per row of docs/accessibility/keyboard-checklist.md "Key flows", driven
@@ -10,7 +10,6 @@ import { Recorder, focusedLabel, tabUntil } from "./precheck-support.ts";
 
 const SCOPE = "keyboard-flow";
 const DOMAIN = encodeURIComponent(DOMAIN_OK);
-
 
 /** True when the focused element is, or sits inside, the given selector. */
 const focusIn = (page: Page, selector: string): Promise<boolean> =>
@@ -87,6 +86,9 @@ test("primary navigation: reachable by Tab, activates with Enter, current page i
       page.evaluate(() => document.activeElement?.closest("[aria-label='Primary']") != null),
     ),
   );
+  await r.check("the first nav stop is a group header button, not a link", () =>
+    expect(nav.getByRole("button", { name: "Overview", exact: true })).toBeFocused(),
+  );
   await r.check("every nav group has a labelled group", async () => {
     await expect(nav.getByRole("group")).not.toHaveCount(0);
   });
@@ -107,6 +109,95 @@ test("primary navigation: reachable by Tab, activates with Enter, current page i
   );
   r.finish();
 });
+
+/** The accessible label of the focused nav stop: "button:Agents" or "link:Map". */
+const navStop = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (el === null) return "(none)";
+    const kind = el.tagName === "BUTTON" ? "button" : el.tagName === "A" ? "link" : "other";
+    return `${kind}:${(el.textContent ?? "").trim()}`;
+  });
+
+for (const styleId of STYLES) {
+  test(`primary navigation groups: Tab, Enter, Space and arrow keys in ${styleId}`, async ({
+    page,
+  }) => {
+    const r = new Recorder(SCOPE, "primary-navigation-groups", styleId);
+    await seedPreferences(page, { mode: "light", styleId });
+    await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(nav).toBeVisible();
+    const agents = nav.getByRole("button", { name: "Agents", exact: true });
+
+    // Tab visits headers and links in document order.
+    const seen: string[] = [];
+    await r.must("Tab walks header, links, header, links down to the Agents header", async () => {
+      for (
+        let i = 0;
+        i < 60 && !(await agents.evaluate((el) => el === document.activeElement));
+        i += 1
+      ) {
+        await page.keyboard.press("Tab");
+        const stop = await navStop(page);
+        if (stop.startsWith("button:") || stop.startsWith("link:")) seen.push(stop);
+      }
+      await expect(agents).toBeFocused();
+    });
+    await r.check("the order is Overview header, its links, then the Cost & usage header", () => {
+      const overview = seen.indexOf("button:Overview");
+      const home = seen.indexOf("link:Home");
+      const cost = seen.indexOf("button:Cost & usage");
+      const costLink = seen.indexOf("link:Cost dashboard");
+      expect(overview).toBeGreaterThanOrEqual(0);
+      expect(home).toBeGreaterThan(overview);
+      expect(cost).toBeGreaterThan(home);
+      expect(costLink).toBeGreaterThan(cost);
+      expect(seen.indexOf("button:Agents")).toBeGreaterThan(costLink);
+    });
+
+    await r.check("Enter on a header collapses it and focus stays on the header", async () => {
+      await page.keyboard.press("Enter");
+      await expect(agents).toHaveAttribute("aria-expanded", "false");
+      await expect(agents).toBeFocused();
+      await expect(nav.getByRole("group", { name: "Agents" }).getByRole("link")).toHaveCount(0);
+    });
+    await r.check("Space on a header opens it again and focus stays on the header", async () => {
+      await page.keyboard.press("Space");
+      await expect(agents).toHaveAttribute("aria-expanded", "true");
+      await expect(agents).toBeFocused();
+      await expect(nav.getByRole("group", { name: "Agents" }).getByRole("link")).not.toHaveCount(0);
+    });
+    await r.check("the current page's header ignores Enter and Space", async () => {
+      const current = nav.getByRole("button", { name: "Cost & usage", exact: true });
+      await current.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      await expect(current).toHaveAttribute("aria-expanded", "true");
+      await expect(current).toBeFocused();
+    });
+    await r.check("arrow keys cross the header between two groups", async () => {
+      await agents.focus();
+      await page.keyboard.press("ArrowUp");
+      expect(await navStop(page)).toBe("link:Federation");
+      await page.keyboard.press("ArrowDown");
+      await expect(agents).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      expect(await navStop(page)).toBe("link:Map");
+    });
+
+    // One group closed, the rest open.
+    await agents.focus();
+    await page.keyboard.press("Enter");
+    await expect(agents).toHaveAttribute("aria-expanded", "false");
+    await r.check("axe finds no serious or critical violation with one group closed", async () => {
+      const { violations } = await analyze(page);
+      const blocking = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+      expect(blocking).toEqual([]);
+    });
+    r.finish();
+  });
+}
 
 test("user menu: theme mode is selectable by keys, Escape closes and returns focus, persists", async ({
   page,

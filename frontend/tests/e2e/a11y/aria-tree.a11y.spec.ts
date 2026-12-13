@@ -14,7 +14,6 @@ import { ROUTE_SAMPLES } from "./route-samples.ts";
 const SCOPE = "sr-flow";
 const DOMAIN = encodeURIComponent(DOMAIN_OK);
 
-
 test("skip link: a link named 'Skip to main content' that lands in the main landmark", async ({
   page,
 }) => {
@@ -42,16 +41,18 @@ test("primary navigation: navigation landmark 'Primary', named groups, current p
   await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
   const nav = page.getByRole("navigation", { name: "Primary" });
   await r.must("navigation landmark named 'Primary'", () => expect(nav).toHaveCount(1));
-  await r.check("six named groups", async () => {
+  await r.check("seven named groups for a Viewer, each headed by a header button", async () => {
     for (const group of [
       "Overview",
       "Cost & usage",
       "Agents",
       "Quality",
+      "Review & curation",
       "Governance",
       "Reports",
     ]) {
       await expect(nav.getByRole("group", { name: group })).toHaveCount(1);
+      await expect(nav.getByRole("button", { name: group, exact: true })).toHaveCount(1);
     }
   });
   await r.check("current page link carries aria-current=page", () =>
@@ -60,15 +61,62 @@ test("primary navigation: navigation landmark 'Primary', named groups, current p
       "page",
     ),
   );
-  await r.check("aria snapshot: the cost group lists its links", () =>
+  await r.check(
+    "the open group's header is an expanded button that controls its list",
+    async () => {
+      const header = nav.getByRole("button", { name: "Cost & usage", exact: true });
+      await expect(header).toHaveAttribute("aria-expanded", "true");
+      // The current page's group cannot be closed, which the header announces as disabled.
+      await expect(header).toHaveAttribute("aria-disabled", "true");
+      const listId = await header.getAttribute("aria-controls");
+      expect(listId).not.toBeNull();
+      await expect(page.locator(`[id="${listId ?? ""}"]`).getByRole("link")).not.toHaveCount(0);
+    },
+  );
+  await r.check("aria snapshot: the cost group is a header button, then its links", () =>
     expect(nav.getByRole("group", { name: "Cost & usage" })).toMatchAriaSnapshot(`
       - group "Cost & usage":
+        - button "Cost & usage" [expanded]
         - link "Cost dashboard"
         - link "Latency dashboard"
         - link "Coverage dashboard"
         - link "Reconciliation"
     `),
   );
+  r.finish();
+});
+
+test("primary navigation: a closed group is a collapsed button with no links", async ({ page }) => {
+  const r = new Recorder(SCOPE, "primary-navigation-closed-group");
+  // The stub is a Viewer, who is not shown Admin: the module the stub role comes from is served
+  // with the Admin role (the API still decides every request).
+  await page.route("**/tests/e2e-support/stubMsal.ts*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replaceAll('["Viewer"]', '["Admin"]');
+    await route.fulfill({ response, body });
+  });
+  await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  const header = nav.getByRole("button", { name: "Admin", exact: true });
+  await r.must("the Admin group is listed", () => expect(header).toHaveCount(1));
+  await r.check("the header is a button that is not expanded and controls nothing", async () => {
+    await expect(header).toHaveAttribute("aria-expanded", "false");
+    await expect(header).not.toHaveAttribute("aria-controls");
+  });
+  await r.check("aria snapshot: the closed group holds the header button and no links", () =>
+    expect(nav.getByRole("group", { name: "Admin" })).toMatchAriaSnapshot(`
+      - group "Admin":
+        - /children: equal
+        - button "Admin"
+    `),
+  );
+  await r.check("opening it lists its links and announces expanded", async () => {
+    await header.click();
+    await expect(header).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      nav.getByRole("group", { name: "Admin" }).getByRole("link", { name: "Admin: System" }),
+    ).toBeVisible();
+  });
   r.finish();
 });
 

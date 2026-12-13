@@ -177,9 +177,11 @@ test("keyboard: the undeclared table and Register work without a pointer", async
   await page.goto(`/catalog/undeclared?domain_id=${D}`);
   await expect(page.getByTestId("undeclared-row")).toHaveCount(2);
   const register = page.getByRole("button", { name: "Register Undeclared alpha" });
-  // Tab from the top of the page until the first Register button has focus.
+  // Tab from the top of the page until the first Register button has focus. The h1 takes no focus,
+  // so the walk starts at the page top and first crosses the nav: its group headers (PRP-140)
+  // add one stop each, hence 80 presses.
   await page.locator("main h1").first().focus();
-  for (let i = 0; i < 40; i += 1) {
+  for (let i = 0; i < 80; i += 1) {
     if (await register.evaluate((el) => el === document.activeElement)) break;
     await page.keyboard.press("Tab");
   }
