@@ -290,7 +290,9 @@ function ShellNav({
       type={compact ? "overlay" : "inline"}
       open={compact ? navOpen : true}
       onOpenChange={(_event, data) => setNavOpen(data.open)}
-      {...(selected === undefined ? {} : { selectedValue: selected })}
+      // Always set: Fluent fixes controlled or uncontrolled on the first render, when the current
+      // page's entry may still be hidden because permissions have not loaded.
+      selectedValue={selected ?? ""}
     >
       <div className={styles.navBody} onKeyDown={onNavKeyDown}>
         {sections.map((section, index) => {

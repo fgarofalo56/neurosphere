@@ -174,9 +174,12 @@ test("a direct visit to a page in a default-closed group opens that group", asyn
   const header = nav.getByRole("button", { name: "Platform", exact: true });
   await expect(header).toHaveAttribute("aria-expanded", "true");
   await expect(header).toHaveAttribute("aria-disabled", "true");
-  await expect(
-    nav.getByRole("group", { name: "Platform" }).getByRole("link", { name: "Deployment" }),
-  ).toBeVisible();
+  const deployment = nav.getByRole("group", { name: "Platform" }).getByRole("link", {
+    name: "Deployment",
+  });
+  await expect(deployment).toBeVisible();
+  // The entry appears only once permissions load; it must still become the current link.
+  await expect(deployment).toHaveAttribute("aria-current", "page");
   // Admin, which holds no current page, is still closed.
   await expect(nav.getByRole("button", { name: "Admin", exact: true })).toHaveAttribute(
     "aria-expanded",

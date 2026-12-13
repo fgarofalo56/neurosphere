@@ -236,6 +236,29 @@ describe("collapsible navigation groups", () => {
     expect(header(nav, "Admin")).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("marks the current link when its entry appears only after permissions load", async () => {
+    // The entry is hidden on the first render, so the nav starts with nothing selected. The
+    // drawer must still be controlled then, or Fluent ignores the selection that follows.
+    renderShell({
+      account: accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]),
+      respond: () =>
+        new Response(
+          JSON.stringify({
+            items: [domainEntry("d:1", "One", "catalog", ["data.read", "config.manage"])],
+          }),
+        ),
+      path: "/plat",
+      routes: {
+        extraRoutes: EXTRA_ROUTES,
+        navItems: ITEMS.map((i) => (i.to === "/plat" ? { ...i, permission: "config.manage" } : i)),
+      },
+    });
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(nav).queryByRole("link", { name: "Platform page" })).toBeNull();
+    const link = await within(nav).findByRole("link", { name: "Platform page" });
+    expect(link).toHaveAttribute("aria-current", "page");
+  });
+
   it("does not render a group with no visible entry", () => {
     const { nav } = renderNav("/page", [
       { to: "/page", label: "Some page", group: "Quality" },
