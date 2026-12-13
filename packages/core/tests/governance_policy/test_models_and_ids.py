@@ -53,7 +53,11 @@ def test_evaluated_kinds_are_the_seven_of_clarification_2() -> None:
         "registration_required",
         "content_rule",
     }
-    assert set(RULE_KINDS) - EVALUATED_KINDS == {"budget", "required_attestation"}
+    assert set(RULE_KINDS) - EVALUATED_KINDS == {
+        "budget",
+        "required_attestation",
+        "identity_entitlement",
+    }
 
 
 def test_every_kind_has_one_params_model_and_a_point_list() -> None:
@@ -62,6 +66,7 @@ def test_every_kind_has_one_params_model_and_a_point_list() -> None:
     for points in POINTS_BY_RULE_KIND.values():
         assert set(points) <= set(CONTRACT_POINTS)
     assert POINTS_BY_RULE_KIND["content_rule"] == ()  # detective only
+    assert POINTS_BY_RULE_KIND["identity_entitlement"] == ()  # detective only (PRP-119)
 
 
 def test_capability_table_covers_every_point_exactly() -> None:

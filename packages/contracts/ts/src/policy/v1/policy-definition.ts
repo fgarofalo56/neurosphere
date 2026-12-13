@@ -17,7 +17,7 @@ export type EnforcementMode = "off" | "audit" | "enforce";
  */
 export type PolicySeverity = "low" | "medium" | "high" | "critical";
 /**
- * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 adds identity_entitlement).
+ * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 added identity_entitlement).
  *
  * This interface was referenced by `PolicyDefinition`'s JSON-Schema
  * via the `definition` "rule_kind".
@@ -31,7 +31,8 @@ export type PolicyRuleKind =
   | "required_attestation"
   | "required_approval"
   | "content_rule"
-  | "registration_required";
+  | "registration_required"
+  | "identity_entitlement";
 /**
  * Canonical ID grammar cloud:customer:source:type:id. cloud is commercial or government; customer, source and type are lowercase [a-z0-9._-]; id is lowercase [a-z0-9._-] plus '/' and '='; no segment may contain ':'. Corpus: id-corpus.json. Python validator validate_canonical_id_fullmatch re-checks with re.fullmatch because Python re.search lets '$' match before a trailing newline.
  */
@@ -176,7 +177,8 @@ export interface PolicyRule {
     | RequiredAttestationParams
     | RequiredApprovalParams
     | ContentRuleParams
-    | RegistrationRequiredParams;
+    | RegistrationRequiredParams
+    | IdentityEntitlementParams;
 }
 /**
  * Which entities a rule covers inside the domain. Every list defaults to empty, and all-empty means every entity in the domain.
@@ -400,6 +402,35 @@ export interface RegistrationRequiredParams {
     ...("agent" | "tool" | "model_deployment" | "mcp_server" | "service")[],
   ];
   grace_period_hours?: number;
+}
+/**
+ * A workload identity that runs an agent must not hold entitlements of the given access and plane over data of the listed sensitivity categories unless the agent version is approved or an exception applies; an entitlement unused for the given number of days is also reported. Detective only: no enforcement point evaluates it (PRP-119 evaluates it).
+ *
+ * This interface was referenced by `PolicyDefinition`'s JSON-Schema
+ * via the `definition` "identity_entitlement_params".
+ */
+export interface IdentityEntitlementParams {
+  access: "read" | "write" | "admin";
+  plane: "control" | "data" | "any";
+  /**
+   * @maxItems 10
+   *
+   * Items: Kind of sensitive data a data asset holds; sits beside classification, not instead of it. Open-ended: readers must tolerate unknown values.
+   */
+  sensitivity_categories: (
+    | "pii"
+    | "phi"
+    | "cui"
+    | "pci"
+    | "financial"
+    | "biometric"
+    | "credentials"
+    | "export_controlled"
+    | "legal_privileged"
+    | "other"
+  )[];
+  allowed_when: "agent_version_approved" | "exception_only";
+  unused_for_days?: number | null;
 }
 /**
  * Which entities a rule covers inside the domain. Every list defaults to empty, and all-empty means every entity in the domain.

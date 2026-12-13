@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "id": "commercial:contoso:entra:workload_identity:support-bot-mi",
+  "entity_type": "workload_identity",
+  "version": 1,
+  "etag": "\"wi-etag-1\"",
+  "lifecycle_status": "active",
+  "created_at": "2026-12-01T08:00:00Z",
+  "updated_at": "2026-12-01T08:00:00Z",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:finance",
+  "display_name": "Support bot managed identity",
+  "identity_kind": "managed_identity_user",
+  "client_id": "00000000-0000-4000-8000-00000000000A",
+  "resource_id": "/subscriptions/00000000-0000-4000-8000-0000000000aa/resourceGroups/rg-support/providers/Microsoft.ManagedIdentity/userAssignedIdentities/support-bot-mi",
+  "discovery": "discovered",
+  "source_connector_id": "entra-identity",
+  "tags": [
+    "support"
+  ]
+}

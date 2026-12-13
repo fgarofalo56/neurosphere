@@ -74,6 +74,7 @@ class Alias(BaseModel):
         "run_reference",
         "grant",
         "mcp_server",
+        "workload_identity",
     ]
     status: Literal["active", "retired"]
     validity: common.Validity

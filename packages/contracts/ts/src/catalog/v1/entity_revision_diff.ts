@@ -36,7 +36,8 @@ export interface EntityRevisionDiff {
     | "recommendation"
     | "run_reference"
     | "grant"
-    | "mcp_server";
+    | "mcp_server"
+    | "workload_identity";
   /**
    * Monotonic document version, incremented on every accepted write.
    */

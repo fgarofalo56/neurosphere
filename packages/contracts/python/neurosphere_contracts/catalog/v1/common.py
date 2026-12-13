@@ -157,6 +157,8 @@ class RelationType(
             "depends_on",
             "supersedes",
             "grants_access_to",
+            "runs_as",
+            "entitled_to",
         ]
     ]
 ):
@@ -171,9 +173,11 @@ class RelationType(
         "depends_on",
         "supersedes",
         "grants_access_to",
+        "runs_as",
+        "entitled_to",
     ]
     """
-    Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO).
+    Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO, RUNS_AS, ENTITLED_TO).
     """
 
 
@@ -194,6 +198,7 @@ class EntityType(
             "run_reference",
             "grant",
             "mcp_server",
+            "workload_identity",
         ]
     ]
 ):
@@ -212,6 +217,7 @@ class EntityType(
         "run_reference",
         "grant",
         "mcp_server",
+        "workload_identity",
     ]
     """
     Catalog entity type; equals the type segment of the entity's canonical ID.

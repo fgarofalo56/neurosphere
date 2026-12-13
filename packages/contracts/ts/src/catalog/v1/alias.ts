@@ -67,7 +67,8 @@ export interface Alias {
     | "recommendation"
     | "run_reference"
     | "grant"
-    | "mcp_server";
+    | "mcp_server"
+    | "workload_identity";
   status: "active" | "retired";
   validity: Validity;
   provenance: Provenance;

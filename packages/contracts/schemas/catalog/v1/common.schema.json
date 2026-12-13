@@ -118,9 +118,11 @@
         "owned_by",
         "depends_on",
         "supersedes",
-        "grants_access_to"
+        "grants_access_to",
+        "runs_as",
+        "entitled_to"
       ],
-      "description": "Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO)."
+      "description": "Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO, RUNS_AS, ENTITLED_TO)."
     },
     "entity_type": {
       "type": "string",
@@ -138,7 +140,8 @@
         "recommendation",
         "run_reference",
         "grant",
-        "mcp_server"
+        "mcp_server",
+        "workload_identity"
       ],
       "description": "Catalog entity type; equals the type segment of the entity's canonical ID."
     },

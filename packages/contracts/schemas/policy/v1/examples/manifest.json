@@ -96,6 +96,11 @@
         "keyword": "enum"
       },
       "reason": "mode is off, audit or enforce"
+    },
+    {
+      "file": "valid/policy-definition.identity-entitlement.json",
+      "schema": "policy-definition.schema.json",
+      "valid": true
     }
   ]
 }

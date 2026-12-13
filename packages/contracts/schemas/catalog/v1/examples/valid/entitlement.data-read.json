@@ -1,0 +1,13 @@
+{
+  "grant_kind": "azure_role_assignment",
+  "role_or_permission": "Storage Blob Data Reader",
+  "role_definition_ref": "/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-0000000000b1",
+  "scope_ref": "/subscriptions/00000000-0000-4000-8000-0000000000aa/resourceGroups/rg-support",
+  "plane": "data",
+  "access": "read",
+  "source": "arm",
+  "first_observed": "2026-12-01T08:00:00Z",
+  "last_observed": "2026-12-01T08:00:00Z",
+  "valid_to": null,
+  "access_reason": null
+}

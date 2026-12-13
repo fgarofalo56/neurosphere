@@ -38,7 +38,10 @@
     "government:dod-army:neurosphere:grant:triage/ops-group-mcp",
     "commercial:contoso:neurosphere:mcp_server:finance/ledger-tools",
     "government:usda:apim:mcp_server:hr/policy-search",
-    "commercial:contoso:neurosphere:grants_access_to:e-grant-0001"
+    "commercial:contoso:neurosphere:grants_access_to:e-grant-0001",
+    "commercial:contoso:entra:workload_identity:support-bot-mi",
+    "commercial:contoso:neurosphere:runs_as:e-runs-0001",
+    "commercial:contoso:neurosphere:entitled_to:e-ent-0001"
   ],
   "invalid": [
     {

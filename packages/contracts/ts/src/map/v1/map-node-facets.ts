@@ -56,6 +56,7 @@ export interface MapNodeFacets {
         | "run_reference"
         | "grant"
         | "mcp_server"
+        | "workload_identity"
       )
     | null;
   /**

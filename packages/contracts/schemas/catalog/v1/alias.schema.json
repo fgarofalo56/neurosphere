@@ -77,7 +77,8 @@
         "recommendation",
         "run_reference",
         "grant",
-        "mcp_server"
+        "mcp_server",
+        "workload_identity"
       ]
     },
     "status": {
