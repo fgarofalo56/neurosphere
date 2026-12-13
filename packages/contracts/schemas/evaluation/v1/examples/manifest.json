@@ -98,6 +98,38 @@
         "keyword": "required"
       },
       "reason": "sampling coverage is explicit (null when unknown)"
+    },
+    {
+      "file": "valid/safety-evaluation-record.imported-red-team.json",
+      "schema": "safety-evaluation-record.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/safety-evaluation-record.internal-benchmark.json",
+      "schema": "safety-evaluation-record.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/safety-evaluation-record.prompt-property.json",
+      "schema": "safety-evaluation-record.schema.json",
+      "valid": false,
+      "derived_from": "valid/safety-evaluation-record.imported-red-team.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "additionalProperties"
+      },
+      "reason": "a record has no field for attack text"
+    },
+    {
+      "file": "invalid/safety-evaluation-record.negative-count.json",
+      "schema": "safety-evaluation-record.schema.json",
+      "valid": false,
+      "derived_from": "valid/safety-evaluation-record.imported-red-team.json",
+      "expected_error": {
+        "instance_path": "/findings_by_severity/high",
+        "keyword": "minimum"
+      },
+      "reason": "a finding count is 0 or more, or null when unknown"
     }
   ]
 }

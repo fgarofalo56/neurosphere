@@ -54,6 +54,7 @@ EXPECTED_AREAS = {
     "errors",
     "estate",
     "evaluation",
+    "incidents",
     "interactions",
     "policy",
     "map",

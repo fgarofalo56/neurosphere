@@ -34,6 +34,15 @@ class NotificationEventClass(
             "enforcement_mode_changed",
             "budget_threshold_crossed",
             "channel_delivery_failed",
+            "incident_opened",
+            "incident_status_changed",
+            "attestation_due",
+            "attestation_overdue",
+            "ticket_created",
+            "shadow_ai_detected",
+            "budget_projection_exceeds_limit",
+            "budget_not_evaluable",
+            "sdk_guard_fail_open_reported",
         ]
     ]
 ):
@@ -55,6 +64,15 @@ class NotificationEventClass(
             "enforcement_mode_changed",
             "budget_threshold_crossed",
             "channel_delivery_failed",
+            "incident_opened",
+            "incident_status_changed",
+            "attestation_due",
+            "attestation_overdue",
+            "ticket_created",
+            "shadow_ai_detected",
+            "budget_projection_exceeds_limit",
+            "budget_not_evaluable",
+            "sdk_guard_fail_open_reported",
         ],
         Field(title="NotificationEventClass"),
     ]
@@ -83,7 +101,7 @@ class NotificationSubscription(BaseModel):
     """
     Channel this subscription delivers to.
     """
-    event_classes: Annotated[list[NotificationEventClass], Field(max_length=16, min_length=1)]
+    event_classes: Annotated[list[NotificationEventClass], Field(max_length=25, min_length=1)]
     audience_roles: Annotated[list[common_1.Role], Field(max_length=6, min_length=1)]
     """
     Roles whose members receive the notification.

@@ -1,0 +1,8 @@
+{
+  "system": "github_issues",
+  "ticket_key": "example-org/example-repo#42",
+  "url": "https://github.example.invalid/example-org/example-repo/issues/42",
+  "created_at": "2026-12-05T10:20:00Z",
+  "intent_id": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8",
+  "audit_id": "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9"
+}

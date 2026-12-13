@@ -101,6 +101,7 @@ CUSTOMER_AUTHORED_LONG: frozenset[tuple[str, str]] = frozenset(
         ("risk/v1/impact-assessment.schema.json", "/$defs/section/properties/narrative"),
         ("risk/v1/ai-system.schema.json", "/properties/intended_use"),
         ("risk/v1/system-card.schema.json", "/$defs/field/properties/value"),
+        ("incidents/v1/incident-timeline-entry.schema.json", "/properties/note"),
     }
 )
 GRANDFATHERED_TEXT: frozenset[tuple[str, str]] = frozenset(

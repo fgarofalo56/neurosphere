@@ -27,7 +27,16 @@ export type NotificationEventClass =
   | "capture_policy_changed"
   | "enforcement_mode_changed"
   | "budget_threshold_crossed"
-  | "channel_delivery_failed";
+  | "channel_delivery_failed"
+  | "incident_opened"
+  | "incident_status_changed"
+  | "attestation_due"
+  | "attestation_overdue"
+  | "ticket_created"
+  | "shadow_ai_detected"
+  | "budget_projection_exceeds_limit"
+  | "budget_not_evaluable"
+  | "sdk_guard_fail_open_reported";
 /**
  * Lowest severity delivered.
  */
@@ -63,7 +72,7 @@ export interface NotificationSubscription {
   channel_id: string;
   /**
    * @minItems 1
-   * @maxItems 16
+   * @maxItems 25
    */
   event_classes: [NotificationEventClass, ...NotificationEventClass[]];
   /**

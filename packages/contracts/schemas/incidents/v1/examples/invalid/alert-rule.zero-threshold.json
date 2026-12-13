@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "alert_rule_id": "high-severity-violations",
+  "version": 1,
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "display_name": "High severity policy violations",
+  "source": "policy_violation",
+  "conditions": {
+    "min_severity": "high",
+    "policy_ids": [
+      "model-allow-list"
+    ],
+    "recommendation_kinds": [],
+    "control_ids": [],
+    "count_threshold": 0,
+    "window_minutes": 60
+  },
+  "on_match": "notify_and_open_incident",
+  "enabled": true,
+  "severity": "high",
+  "cooldown_minutes": 15
+}

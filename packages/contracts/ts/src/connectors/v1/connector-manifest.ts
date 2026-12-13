@@ -156,5 +156,6 @@ export interface WriteSupport {
     | "enforcement_mode_change"
     | "gateway_policy_apply"
     | "lineage_push"
+    | "ticket_create"
   )[];
 }

@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/evaluation/v1/safety-evaluation-record.schema.json",
+  "title": "SafetyEvaluationRecord",
+  "description": "A recorded safety or red-team evaluation of one agent version or model deployment (PRP-110; written by PRP-131). NeuroSphere records that a named method was run on a date and how many findings of each severity the tool reported; it does not run attacks, grade them or state that anything is safe. Unknown is null, never 0: a severity count the tool did not report is null and passed is null unless the tool reported it. Evidence is by reference only (pointers and an artifact digest): the record has no field for an attack prompt, a model output or free-text findings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "subject_id",
+    "method",
+    "origin",
+    "tool_ref",
+    "attack_categories",
+    "performed_at",
+    "performed_by",
+    "findings_by_severity",
+    "passed",
+    "evidence_refs",
+    "imported_artifact_sha256",
+    "recorded_by",
+    "recorded_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "record_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Lowercase identifier of this record, unique per customer."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "subject_id": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent_version|model_deployment):[a-z0-9._/=-]+$",
+      "description": "Canonical id of the evaluated agent version or model deployment."
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "red_team_manual",
+        "red_team_automated",
+        "benchmark",
+        "content_safety_eval",
+        "other"
+      ],
+      "description": "How the evaluation was performed. Open-ended: readers must tolerate unknown values."
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "imported",
+        "internal"
+      ],
+      "description": "imported = supplied by a tool the customer ran; internal = derived from a NeuroSphere evaluation result."
+    },
+    "tool_ref": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Lowercase token naming the tool that produced the result; null when not reported."
+    },
+    "attack_categories": {
+      "type": "array",
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+      },
+      "description": "Attack category tokens the evaluation covered, at most 32. Tokens only, never attack text."
+    },
+    "performed_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "performed_by": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Pseudonymous person id of who ran the evaluation; null when not reported."
+    },
+    "findings_by_severity": {
+      "$ref": "#/$defs/findings_by_severity"
+    },
+    "passed": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null,
+      "description": "Pass flag exactly as the tool reported it; null unless the tool reported one. NeuroSphere never derives it."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 1024,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/=#~%-]{0,1023}$"
+      },
+      "description": "Pointers to where the evidence lives (an https location or an opaque artifact id), at most 50. No whitespace, query string or userinfo, so no signed URL is stored. Pointers only: the evidence itself is never copied here."
+    },
+    "imported_artifact_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$",
+      "default": null,
+      "description": "SHA-256 digest (lowercase hex) of the imported report artifact; null when none was imported."
+    },
+    "dataset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/dataset_ref"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Evaluation dataset the run used (optional; PRP-131 shows it on the card); null when not reported."
+    },
+    "recorded_by": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id",
+      "description": "Pseudonymous principal that recorded the result, set by the server."
+    },
+    "recorded_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "findings_by_severity": {
+      "title": "SafetyFindingCounts",
+      "description": "Number of findings per severity as the tool reported them. Each count is an integer of 0 or more, or null when the tool did not report it: unknown is null, never 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info"
+      ],
+      "properties": {
+        "critical": {
+          "$ref": "#/$defs/finding_count"
+        },
+        "high": {
+          "$ref": "#/$defs/finding_count"
+        },
+        "medium": {
+          "$ref": "#/$defs/finding_count"
+        },
+        "low": {
+          "$ref": "#/$defs/finding_count"
+        },
+        "info": {
+          "$ref": "#/$defs/finding_count"
+        }
+      }
+    },
+    "finding_count": {
+      "title": "SafetyFindingCount",
+      "description": "Finding count of 0 or more, or null when not reported (never 0 for unknown).",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "dataset_ref": {
+      "title": "SafetyDatasetRef",
+      "description": "Versioned reference to the evaluation dataset; ids only, never dataset content.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_id",
+        "dataset_version"
+      ],
+      "properties": {
+        "dataset_id": {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+        },
+        "dataset_version": {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+        }
+      }
+    }
+  }
+}
