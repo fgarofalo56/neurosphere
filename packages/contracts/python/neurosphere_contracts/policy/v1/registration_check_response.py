@@ -38,7 +38,7 @@ class RegistrationCheckItem(BaseModel):
 
 class RegistrationCheckResponse(BaseModel):
     """
-    Answer to a registration check (PRP-110). result and exit_code travel together: 0 is pass, 1 is fail, 2 is unknown or error, so a pipeline can gate on the exit code alone. Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.
+    Answer to a registration check (PRP-110). result and exit_code are pinned together so a pipeline can gate on the exit code alone: pass is always 0, fail is always 1, and warn is 0 (decided, with a warning) or 2 (could not decide, or an error). Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.
     """
 
     model_config = ConfigDict(
@@ -49,7 +49,7 @@ class RegistrationCheckResponse(BaseModel):
     result: Literal["pass", "fail", "warn"]
     exit_code: Literal[0, 1, 2]
     """
-    0 pass, 1 fail, 2 unknown or error.
+    0 pass (or a decided warning), 1 fail, 2 unknown or error.
     """
     checks: Annotated[list[RegistrationCheckItem], Field(max_length=16)]
     """

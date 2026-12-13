@@ -367,14 +367,66 @@ def test_system_card_field_limits_and_digest() -> None:
     _both_reject(CARD, doc)
 
 
+def test_system_card_not_recorded_field_has_no_value_inline() -> None:
+    doc = _card()
+    field = {"field_id": "owner", "value": None, "source_kind": "not_recorded", "source_ref": None}
+    doc["fields"] = [field]
+    assert not _errors(CARD, doc)
+    for name, value in (("value", "Support team"), ("source_ref", "owner:x")):
+        doc["fields"] = [{**field, name: value}]
+        assert _errors(CARD, doc), name
+
+
 # ------------------------------------------------------------------ Attestation
 
 
-def test_attestation_shape() -> None:
-    doc = _attestation()
-    doc["status"] = "attested"
-    doc["attested_at"] = "2026-12-05T09:00:00Z"
+STATEMENT = {
+    "statement_code": "still_owned",
+    "attested_by": "commercial:contoso:entra:person:p-" + "ab" * 32,
+    "attested_at": "2026-12-05T09:00:00Z",
+}
+#: The rules below are if/then pins: the generated model drops them, so PRP-130 enforces them too.
+
+
+def test_attested_record_carries_the_whole_statement_inline() -> None:
+    doc = {**_attestation(), "status": "attested", **STATEMENT}
     assert not _errors(ATTESTATION, doc)
+    model_for(ATTESTATION).model_validate(doc)
+    for name in STATEMENT:
+        assert _errors(ATTESTATION, {**doc, name: None}), name
+
+
+@pytest.mark.parametrize("status", ["pending", "overdue", "waived"])
+def test_unanswered_obligation_never_carries_a_statement_inline(status: str) -> None:
+    doc = {**_attestation(), "status": status}
+    assert not _errors(ATTESTATION, doc)
+    model_for(ATTESTATION).model_validate(doc)
+    for name, value in STATEMENT.items():
+        assert _errors(ATTESTATION, {**doc, name: value}), name
+
+
+@pytest.mark.parametrize(
+    ("kind", "entity", "accepted"),
+    [
+        ("owner_recertification", "owner", True),
+        ("owner_recertification", "agent", False),
+        ("agent_attestation", "agent", True),
+        ("agent_attestation", "agent_version", True),
+        ("agent_attestation", "owner", False),
+    ],
+)
+def test_attestation_subject_follows_the_kind_inline(
+    kind: str, entity: str, accepted: bool
+) -> None:
+    doc = {
+        **_attestation(),
+        "attestation_kind": kind,
+        "subject_id": f"commercial:contoso:neurosphere:{entity}:x",
+    }
+    assert (not _errors(ATTESTATION, doc)) is accepted
+
+
+def test_attestation_shape() -> None:
     for key, bad in (
         ("attestation_kind", "annual"),
         ("status", "done"),
@@ -429,12 +481,21 @@ def test_request_rejects_scope_and_content_keys_and_bad_pipeline() -> None:
     _both_reject(REQUEST, doc)
 
 
+@pytest.mark.parametrize("result", ["pass", "warn", "fail"])
 @pytest.mark.parametrize("code", [0, 1, 2])
-def test_response_exit_code_accepts_exactly_0_1_2(code: int) -> None:
-    doc = _response()
-    doc["exit_code"] = code
-    assert not _errors(RESPONSE, doc)
+def test_response_exit_code_is_pinned_to_the_result_inline(result: str, code: int) -> None:
+    """A failed check can never exit 0 (the generated model drops the pin; PRP-129 repeats it)."""
+    allowed = {"pass": {0}, "warn": {0, 2}, "fail": {1}}[result]
+    doc = {**_response(), "result": result, "exit_code": code}
+    assert (not _errors(RESPONSE, doc)) is (code in allowed)
     model_for(RESPONSE).model_validate(doc)
+
+
+def test_request_ids_are_limited_to_their_entity_type() -> None:
+    for name, entity in (("agent_id", "tool"), ("agent_version_id", "agent")):
+        doc = _request()
+        doc[name] = f"commercial:contoso:foundry:{entity}:x"
+        _both_reject(REQUEST, doc)
 
 
 @pytest.mark.parametrize("code", [-1, 3, 255, 1.5, "0", None, True])

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neurosphere.invalid/schemas/policy/v1/registration-check-response.schema.json",
   "title": "RegistrationCheckResponse",
-  "description": "Answer to a registration check (PRP-110). result and exit_code travel together: 0 is pass, 1 is fail, 2 is unknown or error, so a pipeline can gate on the exit code alone. Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.",
+  "description": "Answer to a registration check (PRP-110). result and exit_code are pinned together so a pipeline can gate on the exit code alone: pass is always 0, fail is always 1, and warn is 0 (decided, with a warning) or 2 (could not decide, or an error). Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -35,7 +35,7 @@
         1,
         2
       ],
-      "description": "0 pass, 1 fail, 2 unknown or error."
+      "description": "0 pass (or a decided warning), 1 fail, 2 unknown or error."
     },
     "checks": {
       "type": "array",
@@ -49,6 +49,71 @@
       "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "pass"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "enum": [
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "fail"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "enum": [
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "warn"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "then": {
+        "properties": {
+          "exit_code": {
+            "not": {
+              "const": 1
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "check": {
       "title": "RegistrationCheckItem",

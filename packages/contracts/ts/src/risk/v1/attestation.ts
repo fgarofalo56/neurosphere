@@ -6,7 +6,7 @@
  */
 
 /**
- * One owner's recorded statement about one agent or agent version (PRP-110; written by PRP-130). It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.
+ * One attestation obligation and, once made, the statement that answers it (PRP-110; written by PRP-130). The subject is an owner record for owner_recertification and an agent or agent version for agent_attestation. Until status is attested, statement_code, attested_by and attested_at are null: a pending, overdue or waived obligation never carries a statement nobody made. It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.
  */
 export interface Attestation {
   /**
@@ -30,7 +30,7 @@ export interface Attestation {
    */
   domain_id: string;
   /**
-   * Canonical id of the agent or agent version the statement is about.
+   * Canonical id of the agent, agent version or owner record the obligation is about.
    */
   subject_id: string;
   attestation_kind: "owner_recertification" | "agent_attestation";
@@ -39,18 +39,18 @@ export interface Attestation {
    */
   campaign_id: string | null;
   /**
-   * Statement the owner made. Open-ended: readers must tolerate unknown values.
+   * Statement the person made; null until status is attested. Open-ended: readers must tolerate unknown values.
    */
-  statement_code: "still_owned" | "still_needed" | "config_reviewed" | "retire_requested";
+  statement_code: ("still_owned" | "still_needed" | "config_reviewed" | "retire_requested") | null;
   status: "pending" | "attested" | "overdue" | "waived";
   /**
    * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
    */
   due_at: string;
   /**
-   * Pseudonymous person id of the owner asked to attest.
+   * Pseudonymous person id of the person who made the statement, derived by the server; null until status is attested.
    */
-  attested_by: string;
+  attested_by: string | null;
   /**
    * When the statement was made; null until then.
    */

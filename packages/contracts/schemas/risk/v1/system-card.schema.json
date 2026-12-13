@@ -108,6 +108,26 @@
           "default": null,
           "description": "Pointer to the source record; null when not recorded."
         }
+      },
+      "if": {
+        "properties": {
+          "source_kind": {
+            "const": "not_recorded"
+          }
+        },
+        "required": [
+          "source_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "type": "null"
+          },
+          "source_ref": {
+            "type": "null"
+          }
+        }
       }
     }
   }

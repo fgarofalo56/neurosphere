@@ -29,7 +29,9 @@
     "agent_id": {
       "anyOf": [
         {
-          "$ref": "../../catalog/v1/common.schema.json#/$defs/canonical_id"
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent:[a-z0-9._/=-]+$"
         },
         {
           "type": "null"
@@ -41,7 +43,9 @@
     "agent_version_id": {
       "anyOf": [
         {
-          "$ref": "../../catalog/v1/common.schema.json#/$defs/canonical_id"
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent_version:[a-z0-9._/=-]+$"
         },
         {
           "type": "null"

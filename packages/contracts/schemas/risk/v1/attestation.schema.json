@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neurosphere.invalid/schemas/risk/v1/attestation.schema.json",
   "title": "Attestation",
-  "description": "One owner's recorded statement about one agent or agent version (PRP-110; written by PRP-130). It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.",
+  "description": "One attestation obligation and, once made, the statement that answers it (PRP-110; written by PRP-130). The subject is an owner record for owner_recertification and an agent or agent version for agent_attestation. Until status is attested, statement_code, attested_by and attested_at are null: a pending, overdue or waived obligation never carries a statement nobody made. It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -40,8 +40,8 @@
     "subject_id": {
       "type": "string",
       "maxLength": 512,
-      "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$",
-      "description": "Canonical id of the agent or agent version the statement is about."
+      "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|owner):[a-z0-9._/=-]+$",
+      "description": "Canonical id of the agent, agent version or owner record the obligation is about."
     },
     "attestation_kind": {
       "type": "string",
@@ -60,14 +60,21 @@
       "description": "Opaque campaign record id; null for an attestation outside a campaign."
     },
     "statement_code": {
-      "type": "string",
-      "enum": [
-        "still_owned",
-        "still_needed",
-        "config_reviewed",
-        "retire_requested"
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "still_owned",
+            "still_needed",
+            "config_reviewed",
+            "retire_requested"
+          ]
+        },
+        {
+          "type": "null"
+        }
       ],
-      "description": "Statement the owner made. Open-ended: readers must tolerate unknown values."
+      "description": "Statement the person made; null until status is attested. Open-ended: readers must tolerate unknown values."
     },
     "status": {
       "type": "string",
@@ -82,8 +89,15 @@
       "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
     },
     "attested_by": {
-      "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id",
-      "description": "Pseudonymous person id of the owner asked to attest."
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Pseudonymous person id of the person who made the statement, derived by the server; null until status is attested."
     },
     "attested_at": {
       "anyOf": [
@@ -106,5 +120,71 @@
       },
       "description": "Opaque ids of evidence the owner cited, at most 50."
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "attested"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "statement_code": {
+            "type": "string"
+          },
+          "attested_by": {
+            "type": "string"
+          },
+          "attested_at": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "statement_code": {
+            "type": "null"
+          },
+          "attested_by": {
+            "type": "null"
+          },
+          "attested_at": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "attestation_kind": {
+            "const": "owner_recertification"
+          }
+        },
+        "required": [
+          "attestation_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:owner:[a-z0-9._/=-]+$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$"
+          }
+        }
+      }
+    }
+  ]
 }

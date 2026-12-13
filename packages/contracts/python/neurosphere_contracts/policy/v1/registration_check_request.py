@@ -13,6 +13,32 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictStr
 from ...catalog.v1 import common
 
 
+class AgentId(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=512,
+            pattern="^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent:[a-z0-9._/=-]+$",
+        ),
+    ] = None
+    """
+    Agent canonical id.
+    """
+
+
+class AgentVersionId(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=512,
+            pattern="^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent_version:[a-z0-9._/=-]+$",
+        ),
+    ] = None
+    """
+    Agent version canonical id.
+    """
+
+
 class RegistrationCheckPipeline(BaseModel):
     """
     The CI run that asks.
@@ -34,11 +60,11 @@ class RegistrationCheckRequest1(BaseModel):
         extra="forbid",
     )
     schema_version: common.SchemaVersion
-    agent_id: common.CanonicalId | None
+    agent_id: AgentId | None
     """
     Agent canonical id.
     """
-    agent_version_id: common.CanonicalId | None = None
+    agent_version_id: AgentVersionId | None = None
     """
     Agent version canonical id.
     """
@@ -69,11 +95,11 @@ class RegistrationCheckRequest2(BaseModel):
         extra="forbid",
     )
     schema_version: common.SchemaVersion
-    agent_id: common.CanonicalId | None = None
+    agent_id: AgentId | None = None
     """
     Agent canonical id.
     """
-    agent_version_id: common.CanonicalId | None
+    agent_version_id: AgentVersionId | None
     """
     Agent version canonical id.
     """

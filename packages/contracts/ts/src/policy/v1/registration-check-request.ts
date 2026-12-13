@@ -18,11 +18,11 @@ export type RegistrationCheckRequest = {
   /**
    * Agent canonical id.
    */
-  agent_id?: CanonicalId | null;
+  agent_id?: string | null;
   /**
    * Agent version canonical id.
    */
-  agent_version_id?: CanonicalId | null;
+  agent_version_id?: string | null;
   /**
    * Semantic version the pipeline is about to ship.
    */
@@ -37,10 +37,6 @@ export type RegistrationCheckRequest = {
   environment: "production" | "staging" | "development" | "test" | "sandbox" | "unknown";
   pipeline: RegistrationCheckPipeline;
 };
-/**
- * Canonical ID grammar cloud:customer:source:type:id. cloud is commercial or government; customer, source and type are lowercase [a-z0-9._-]; id is lowercase [a-z0-9._-] plus '/' and '='; no segment may contain ':'. Corpus: id-corpus.json. Python validator validate_canonical_id_fullmatch re-checks with re.fullmatch because Python re.search lets '$' match before a trailing newline.
- */
-export type CanonicalId = string;
 
 /**
  * The CI run that asks.
