@@ -153,6 +153,8 @@ export type { DeploymentManifest } from "./deployment/v1/deployment-manifest.js"
 export type * as DeploymentDeploymentManifestV1 from "./deployment/v1/deployment-manifest.js";
 export type { ProblemDetails } from "./errors/v1/problem-details.js";
 export type * as ErrorsProblemDetailsV1 from "./errors/v1/problem-details.js";
+export type { UsageReport } from "./estate/v1/usage-report.js";
+export type * as EstateUsageReportV1 from "./estate/v1/usage-report.js";
 export type { EvaluationResult } from "./evaluation/v1/evaluation-result.js";
 export type * as EvaluationEvaluationResultV1 from "./evaluation/v1/evaluation-result.js";
 export type { CapturePolicy } from "./interactions/v1/capture-policy.js";

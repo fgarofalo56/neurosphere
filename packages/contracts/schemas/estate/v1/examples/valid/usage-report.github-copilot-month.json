@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0.0",
+  "report_id": "github-copilot-2026-11",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:engineering",
+  "source_system": "github_copilot",
+  "connector_id": "github-copilot-estate",
+  "period_start": "2026-11-01T00:00:00Z",
+  "period_end": "2026-12-01T00:00:00Z",
+  "granularity": "month",
+  "metrics": [
+    {
+      "metric": "seats_assigned",
+      "feature": null,
+      "value": 120,
+      "unit": "count",
+      "currency": null
+    },
+    {
+      "metric": "seats_active",
+      "feature": null,
+      "value": null,
+      "unit": "count",
+      "currency": null
+    },
+    {
+      "metric": "suggestions_accepted",
+      "feature": "code-completion",
+      "value": 0,
+      "unit": "count",
+      "currency": null
+    },
+    {
+      "metric": "cost",
+      "feature": null,
+      "value": 2280.5,
+      "unit": "currency",
+      "currency": "USD"
+    }
+  ],
+  "per_user_available": true,
+  "collected_at": "2026-12-01T06:00:00Z"
+}
