@@ -14,10 +14,12 @@
 4. wraps the lifespan: at startup, when a Cosmos client was built from settings, ``NS_ENV=local``
    runs ``ensure_local_containers`` on the emulator and every other env only checks that the
    declared containers exist (step ``cosmos_containers``; it never creates anything); then the
-   builders' startup hooks run. All of that runs in a BACKGROUND task (PRP-51): the step is
-   ``pending`` (blocking ``/readyz``) until it ends, and the lifespan waits at most
-   ``STARTUP_GRACE_SECONDS`` for it. At shutdown the task is cancelled, the hooks run and the
-   composition's clients close.
+   builders' startup hooks run. Off Azure, when the selected backends register a
+   ``platform_startup``, its step (for example ``postgres``) runs in the same place and gates
+   readiness in the same way; on Azure no such step exists. All of that runs in a BACKGROUND
+   task (PRP-51): the step is ``pending`` (blocking ``/readyz``) until it ends, and the lifespan
+   waits at most ``STARTUP_GRACE_SECONDS`` for it. At shutdown the task is cancelled, the hooks
+   run and the composition's clients close.
 
 It adds no route, so the exported OpenAPI document is unchanged.
 """
@@ -29,11 +31,13 @@ import logging
 import os
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from fastapi import FastAPI
 from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.cloud import Settings
+from neurosphere_core.platform.errors import PortUnavailableError
+from neurosphere_core.platform.startup import PLATFORM_STARTUP, PlatformStartup
 
 from neurosphere_api.authz.routes import verify_route_permissions
 from neurosphere_api.deprecation import install_alias_headers
@@ -51,7 +55,7 @@ from neurosphere_api.runtime.cors import install_cors
 from neurosphere_api.runtime.errors import StartupRefusedError
 from neurosphere_api.runtime.overrides import CompositionOverrides, refuse_overrides_outside_local
 from neurosphere_api.runtime.readiness import install_readiness
-from neurosphere_api.runtime.status import ComponentRegistry
+from neurosphere_api.runtime.status import STARTUP_STEPS, ComponentRegistry, is_reason_code
 
 __all__ = [
     "CONTAINER_STEP",
@@ -133,8 +137,36 @@ def _container_step_will_run(state: CompositionState) -> bool:
     return azure is not None and azure.provisions
 
 
-async def _run_startup(state: CompositionState) -> None:
+def _platform_startup(state: CompositionState) -> PlatformStartup | None:
+    """The selected backends' own startup step; ``None`` on Azure and without an adapter."""
+    backends = state.get_backends()
+    if backends.azure is not None or not backends.supports(PLATFORM_STARTUP):
+        return None
+    built = backends.create(PLATFORM_STARTUP, state.backend_context({}))
+    return cast(PlatformStartup, built)
+
+
+async def _platform_step(state: CompositionState, platform: PlatformStartup) -> None:
+    registry = state.registry
+    try:
+        async with asyncio.timeout(CONTAINER_STEP_TIMEOUT_SECONDS):
+            await platform.prepare()
+    except PortUnavailableError as exc:
+        # The registry refuses anything but a reason code, which would leave the step pending.
+        reason = exc.reason if exc.reason and is_reason_code(exc.reason) else "unavailable"
+        registry.failed(platform.step, reason)
+        _log.warning("platform startup step %s failed: %s", platform.step, reason)
+    except Exception as exc:
+        registry.failed(platform.step, classify(exc))
+        _log.warning("platform startup step %s failed: %s", platform.step, type(exc).__name__)
+    else:
+        registry.ok(platform.step)
+
+
+async def _run_startup(state: CompositionState, platform: PlatformStartup | None) -> None:
     await _container_step(state)
+    if platform is not None:
+        await _platform_step(state, platform)
     registry = state.registry
     for builder_name, hook in state.startup:
         try:
@@ -146,7 +178,7 @@ async def _run_startup(state: CompositionState) -> None:
                     registry.failed(component, "startup_failed")
 
 
-def _wrap_lifespan(app: FastAPI, state: CompositionState) -> None:
+def _wrap_lifespan(app: FastAPI, state: CompositionState, platform: PlatformStartup | None) -> None:
     original = app.router.lifespan_context
 
     @asynccontextmanager
@@ -156,7 +188,9 @@ def _wrap_lifespan(app: FastAPI, state: CompositionState) -> None:
                 # PRP-51: the verify runs in the background; readiness is blocked (pending)
                 # from the first request, liveness never waits for it.
                 state.registry.pending(CONTAINER_STEP)
-            task = asyncio.create_task(_run_startup(state), name="ns-composition-startup")
+            if platform is not None:
+                state.registry.pending(platform.step)
+            task = asyncio.create_task(_run_startup(state, platform), name="ns-composition-startup")
             try:
                 await asyncio.wait({task}, timeout=STARTUP_GRACE_SECONDS)
                 async with original(application) as inner:
@@ -195,16 +229,20 @@ def compose_app(
     env = dict(os.environ if environ is None else environ)
     install_cors(app)
     install_alias_headers(app)
-    registry = ComponentRegistry()
     state = CompositionState(
         app=app,
         settings=settings,
         overrides=overrides or CompositionOverrides(),
-        registry=registry,
+        registry=ComponentRegistry(),
         environ=env,
         lifetime=ClientLifetime(),
         backends=select_backends(settings, overrides),
     )
+    platform = _platform_startup(state)
+    if platform is not None:
+        # Before any builder reports: the platform's step is declared next to the fixed ones.
+        state.registry = ComponentRegistry(steps=(*STARTUP_STEPS, platform.step))
+    registry = state.registry
     state.cosmos_factory = lambda: _cosmos_from_settings(state)
     # PRP-45: the ONE network read before the builders (bounded; env on any failure, A5).
     # Imported here: ``admin.system.stored`` imports ``runtime.builders`` (import cycle).
@@ -223,7 +261,7 @@ def compose_app(
         probes_for_platform(settings.platform, env) if env_probes is None else tuple(env_probes)
     )
     install_readiness(app, registry, probes)
-    _wrap_lifespan(app, state)
+    _wrap_lifespan(app, state, platform)
     for status in registry.blocking():
         _log.info("composition: %s is %s", status.name, status.code)
     return registry
