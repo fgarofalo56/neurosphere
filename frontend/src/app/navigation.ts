@@ -6,10 +6,29 @@ export const NAV_GROUPS = [
   "Cost & usage",
   "Agents",
   "Quality",
+  "Review & curation",
   "Governance",
   "Reports",
+  "Platform",
+  "Admin",
 ] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
+
+/** Groups that start closed on a first visit (configuration areas most users rarely need). */
+export const DEFAULT_CLOSED_GROUPS: readonly NavGroup[] = ["Platform", "Admin"];
+
+/**
+ * Whether a group's links are shown. The group holding the current page is always open; otherwise
+ * the user's stored choice (when it is a boolean) wins over the default.
+ */
+export function isGroupOpen(
+  group: NavGroup,
+  state: { readonly stored?: unknown; readonly currentGroup?: NavGroup | undefined },
+): boolean {
+  if (state.currentGroup === group) return true;
+  if (typeof state.stored === "boolean") return state.stored;
+  return !DEFAULT_CLOSED_GROUPS.includes(group);
+}
 
 export interface NavItem {
   readonly to: string;
@@ -77,4 +96,18 @@ export function selectedNavTo(items: readonly NavItem[], pathname: string): stri
     if (hit && (best === undefined || base.length > best.length)) best = base;
   }
   return best;
+}
+
+/** The group of the entry `selectedTo` (from `selectedNavTo`, no query string) points at. */
+export function groupOfPath(
+  sections: readonly NavSection[],
+  selectedTo: string | undefined,
+): NavGroup | undefined {
+  if (selectedTo === undefined) return undefined;
+  for (const section of sections) {
+    if (section.items.some((i) => (i.to.split("?")[0] ?? i.to) === selectedTo)) {
+      return section.group;
+    }
+  }
+  return undefined;
 }
