@@ -161,6 +161,7 @@ nav:
       - runbooks/governance-policy.md
       - runbooks/notifications.md
       - runbooks/platform-control.md
+      - runbooks/postgres.md
       - runbooks/new-user-test.md
   - Walkthroughs:
       - walkthroughs/admin.md

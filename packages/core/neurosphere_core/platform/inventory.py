@@ -56,11 +56,13 @@ def _spec(
     *,
     owner: str,
     what: str,
+    portable: tuple[str, ...] = (),
     required: bool = True,
     introduced_by: str | None = None,
     azure_reason: str | None = None,
 ) -> PortSpec:
-    """Build an entry whose non-Azure targets are all pending under ``owner``."""
+    """Build an entry. ``portable`` implementations serve AWS, GCP and Kubernetes alike; without
+    any, those targets are pending under ``owner``."""
     reasons = {t: f"{owner}: {what} not yet implemented" for t in _NON_AZURE}
     if azure_reason is not None:
         reasons[_AZ] = azure_reason
@@ -69,7 +71,7 @@ def _spec(
         protocol=protocol,
         required=required,
         family=family,
-        implementations={_AZ: azure},
+        implementations={_AZ: azure, **({t: portable for t in _NON_AZURE} if portable else {})},
         disabled_reason=reasons,
         introduced_by=introduced_by,
     )
@@ -77,6 +79,7 @@ def _spec(
 
 _PG = "PostgreSQL store"
 _CS = "neurosphere_core."
+_PGS = "neurosphere_adapters_postgres.foundation."
 
 PORTS: tuple[PortSpec, ...] = (
     _spec(
@@ -86,6 +89,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "catalog.repo.cosmos.CosmosBackend",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "catalog.PostgresDocBackend",),
     ),
     _spec(
         PortName.catalog_repository,
@@ -94,6 +98,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "catalog.repo.cosmos.CosmosCatalogRepository",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "catalog.PostgresCatalogRepository",),
     ),
     _spec(
         PortName.graph_query,
@@ -102,6 +107,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "catalog.repo.cosmos.CosmosCatalogRepository",),
         owner="PRP-89",
         what="PostgreSQL graph query",
+        portable=(_PGS + "catalog.PostgresCatalogRepository",),
     ),
     _spec(
         PortName.review_queue,
@@ -110,6 +116,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "catalog.review_queue_cosmos.CosmosReviewQueue",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "review_queue.PostgresReviewQueue",),
     ),
     _spec(
         PortName.policy_store,
@@ -118,6 +125,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "auth.scope.cosmos_repository.CosmosPolicyRepository",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "policy.PostgresPolicyRepository",),
     ),
     _spec(
         PortName.policy_admin_store,
@@ -126,6 +134,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "auth.scope.policy_admin.CosmosPolicyAdminRepository",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "policy.PostgresPolicyAdminRepository",),
     ),
     _spec(
         PortName.revocation_store,
@@ -134,6 +143,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "auth.revocation.cosmos_store.CosmosRevocationStore",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "revocation.PostgresRevocationStore",),
     ),
     _spec(
         PortName.revocation_reader,
@@ -142,6 +152,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "auth.revocation.cosmos_store.CosmosRevocationStore",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "revocation.PostgresRevocationStore",),
     ),
     _spec(
         PortName.audit_store,
@@ -150,6 +161,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "audit.cosmos_store.CosmosAuditStore",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "audit.PostgresAuditStore",),
     ),
     _spec(
         PortName.intent_store,
@@ -238,6 +250,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "admin.cosmos_store.CosmosAdminConfigRepository",),
         owner="PRP-89",
         what=_PG,
+        portable=(_PGS + "admin_config.PostgresAdminConfigRepository",),
     ),
     _spec(
         PortName.mcp_server_store,

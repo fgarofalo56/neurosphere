@@ -1,0 +1,314 @@
+{
+  "manifest_version": 1,
+  "migrations": [
+    {
+      "version": 1,
+      "name": "initial",
+      "sha256": "eaaa206bc2022f37501f20db4e7711600ea8163c6be141a633431c7f2846b73f",
+      "tables": {
+        "policy": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "revocations": {
+          "partition_columns": [
+            "principal_id"
+          ],
+          "ttl": true,
+          "append_only": false
+        },
+        "catalog": {
+          "partition_columns": [
+            "domain"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "aggregates": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "cost_ledger": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "outbox": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "outbox_checkpoints": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "ingestion_accepted": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "ingestion_watermarks": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "action_intents": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "action_execution_control": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "audit": {
+          "partition_columns": [
+            "chain_id"
+          ],
+          "ttl": false,
+          "append_only": true
+        },
+        "audit_tail": {
+          "partition_columns": [
+            "chain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "copilot_conversations": {
+          "partition_columns": [
+            "owner"
+          ],
+          "ttl": true,
+          "append_only": false
+        },
+        "reports": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "mcp_servers": {
+          "partition_columns": [
+            "id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "deploy_register": {
+          "partition_columns": [
+            "deployment_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "deploy_plan_approvals": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "recommendations": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "recommendation_feedback": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": true,
+          "append_only": false
+        },
+        "evaluation_runs": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "evaluation_results": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "price_snapshots": {
+          "partition_columns": [
+            "snapshot_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "hitl_items": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "hitl_decisions": {
+          "partition_columns": [
+            "review_item_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "catalog_review_queue": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "catalog_quarantine": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "catalog_revisions": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "lifecycle_requests": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "lifecycle_holds": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "lifecycle_mappings": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "gateways": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "admin_config": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "interaction_index": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "interaction_capture_policies": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "policy_definitions": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "policy_violations": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "policy_exceptions": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "notification_outbox": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": true,
+          "append_only": false
+        },
+        "platform_control_snapshots": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": true,
+          "append_only": false
+        },
+        "ns_document_migrations": {
+          "partition_columns": [
+            "id"
+          ],
+          "ttl": false,
+          "append_only": false
+        }
+      }
+    }
+  ]
+}

@@ -15,14 +15,15 @@ def test_module_imports() -> None:
     assert importlib.import_module(MODULE + ".registration") is not None
 
 
-def test_register_leaves_empty_registry_empty() -> None:
+def test_register_serves_every_target_but_azure() -> None:
     registration = importlib.import_module(MODULE + ".registration")
     assert callable(registration.register)
     registry = BackendRegistry()
     registration.register(registry)
     for target in importlib.import_module("neurosphere_core.platform._names").DeploymentTarget:
         backends = registry.for_target(target)
-        assert not any(backends.supports(port) for port in PortName)
+        served = any(backends.supports(port) for port in PortName)
+        assert served is (target.value != "azure")
 
 
 def test_entry_point_is_declared() -> None:
@@ -35,6 +36,8 @@ def test_import_loads_no_vendor_sdk() -> None:
     vendors = {"asyncpg", "aiokafka", "aiobotocore", "botocore", "boto3"}
     code = (
         "import sys, " + MODULE + ", " + MODULE + ".registration;"
+        "from neurosphere_core.platform.registry import BackendRegistry;" + MODULE + ""
+        ".registration.register(BackendRegistry());"
         "bad = sorted(m for m in sys.modules if m.split('.')[0] in " + repr(vendors) + " "
         "or m.startswith('google.cloud') or m.startswith('google.auth'));"
         "print(bad[:5]); raise SystemExit(1 if bad else 0)"
