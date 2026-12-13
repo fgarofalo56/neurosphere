@@ -157,6 +157,8 @@ export type { UsageReport } from "./estate/v1/usage-report.js";
 export type * as EstateUsageReportV1 from "./estate/v1/usage-report.js";
 export type { EvaluationResult } from "./evaluation/v1/evaluation-result.js";
 export type * as EvaluationEvaluationResultV1 from "./evaluation/v1/evaluation-result.js";
+export type { SafetyEvaluationRecord } from "./evaluation/v1/safety-evaluation-record.js";
+export type * as EvaluationSafetyEvaluationRecordV1 from "./evaluation/v1/safety-evaluation-record.js";
 export type { CapturePolicy } from "./interactions/v1/capture-policy.js";
 export type * as InteractionsCapturePolicyV1 from "./interactions/v1/capture-policy.js";
 export type { DetectionFinding } from "./interactions/v1/detection-finding.js";
