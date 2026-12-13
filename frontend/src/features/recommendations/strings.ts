@@ -55,6 +55,9 @@ export const KIND_LABELS: Record<RecommendationKind, string> = {
   model_right_sizing: "Model right-sizing",
   configuration_finding: "Configuration finding",
   unregistered_ai_resource: "Unregistered AI resource",
+  shadow_ai_finding: "Shadow AI finding",
+  unused_entitlement: "Unused entitlement",
+  excess_write_entitlement: "Write entitlement used read-only",
 };
 
 /** Null, undefined and blank all render the literal "unknown", never 0 or an empty cell. */

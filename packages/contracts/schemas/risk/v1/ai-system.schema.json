@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/risk/v1/ai-system.schema.json",
+  "title": "AiSystem",
+  "description": "A customer-declared AI system in the risk register (PRP-110; container ai_systems, declared by PRP-127): a named group of agents, agent versions and model deployments with an owner and an intended use. The grouping, the owners and the intended use are the customer's own statements; NeuroSphere does not verify them and attaches no verdict to the system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ai_system_id",
+    "version",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "display_name",
+    "member_ids",
+    "owner_ids",
+    "intended_use",
+    "state",
+    "current_determination_id",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "ai_system_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Lowercase operator-chosen identifier, unique per customer."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this record, incremented on every accepted write."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "display_name": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/display_name"
+    },
+    "member_ids": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 512,
+        "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|model_deployment):[a-z0-9._/=-]+$"
+      },
+      "description": "Canonical ids of the member agents, agent versions and model deployments (1 to 64)."
+    },
+    "owner_ids": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+      },
+      "description": "Pseudonymous person ids of the owners; never a name, UPN or email address."
+    },
+    "intended_use": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Customer-authored statement of the intended use, at most 2000 characters. Never captured content and never a NeuroSphere verdict."
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "registered",
+        "retired"
+      ]
+    },
+    "current_determination_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "default": null,
+      "description": "Identifier of the RiskTierDetermination that is current for this system; null before one is recorded."
+    },
+    "created_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    }
+  }
+}

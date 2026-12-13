@@ -52,6 +52,7 @@ EXPECTED_AREAS = {
     "cost",
     "deployment",
     "errors",
+    "estate",
     "evaluation",
     "interactions",
     "policy",
@@ -59,6 +60,7 @@ EXPECTED_AREAS = {
     "notifications",
     "query",
     "recommendations",
+    "risk",
     "scope",
     "telemetry",
 }

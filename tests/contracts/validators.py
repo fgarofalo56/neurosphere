@@ -1439,6 +1439,7 @@ def single_document_validators(
             "interactions/v1/interaction-export-manifest.schema.json": (check_encrypted_ref_cloud,),
             "policy/v1/policy-exception.schema.json": (check_policy_exception_window,),
             "policy/v1/policy-decision-request.schema.json": (check_decision_request_subject,),
+            "policy/v1/registration-check-request.schema.json": (check_registration_check_subject,),
         }
     )
     return table
@@ -1570,3 +1571,14 @@ def check_decision_request_subject(doc: Doc) -> Problems:
     if any(doc.get(name) for name in _DECISION_SUBJECT_FIELDS) or doc.get("data_asset_ids"):
         return []
     return ["request names no subject: set an agent, tool, MCP server, model or data asset"]
+
+
+def check_registration_check_subject(doc: Doc) -> Problems:
+    """A RegistrationCheckRequest names an agent or an agent version (PRP-110).
+
+    The generator drops the schema's ``anyOf``-required rule and the nullable members default to
+    null, so a null counts as absent here.
+    """
+    if doc.get("agent_id") or doc.get("agent_version_id"):
+        return []
+    return ["request names no subject: set agent_id or agent_version_id"]

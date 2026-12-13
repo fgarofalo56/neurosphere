@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "agent_id": null,
+  "agent_version_id": "commercial:contoso:foundry:agent_version:support-bot/v3",
+  "semver": "3.1.0",
+  "config_hash": "sha256:abababababababababababababababababababababababababababababababab",
+  "environment": "production",
+  "pipeline": {
+    "provider": "github_actions",
+    "run_ref": "contoso/support-bot/runs/1042"
+  }
+}
