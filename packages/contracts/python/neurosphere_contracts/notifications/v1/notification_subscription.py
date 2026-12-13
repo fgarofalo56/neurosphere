@@ -34,6 +34,15 @@ class NotificationEventClass(
             "enforcement_mode_changed",
             "budget_threshold_crossed",
             "channel_delivery_failed",
+            "incident_opened",
+            "incident_status_changed",
+            "attestation_due",
+            "attestation_overdue",
+            "ticket_created",
+            "shadow_ai_detected",
+            "budget_projection_exceeds_limit",
+            "budget_not_evaluable",
+            "sdk_guard_fail_open_reported",
         ]
     ]
 ):
@@ -55,6 +64,15 @@ class NotificationEventClass(
             "enforcement_mode_changed",
             "budget_threshold_crossed",
             "channel_delivery_failed",
+            "incident_opened",
+            "incident_status_changed",
+            "attestation_due",
+            "attestation_overdue",
+            "ticket_created",
+            "shadow_ai_detected",
+            "budget_projection_exceeds_limit",
+            "budget_not_evaluable",
+            "sdk_guard_fail_open_reported",
         ],
         Field(title="NotificationEventClass"),
     ]

@@ -121,9 +121,10 @@ def test_titles() -> None:
     assert load_schema(DELIVERY)["title"] == "NotificationDelivery"
 
 
-def test_event_classes_are_the_sixteen() -> None:
+def test_event_classes_keep_the_original_sixteen_first() -> None:
     values = load_schema(SUBSCRIPTION)["$defs"]["event_class"]["enum"]
-    assert len(values) == 16
+    assert len(values) == 25  # 16 from PRP-99 plus 9 from PRP-110
+    assert values[15] == "channel_delivery_failed"
     assert "channel_delivery_failed" in values
     assert "policy_violation_opened" in values
 

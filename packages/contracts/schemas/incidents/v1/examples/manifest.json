@@ -1,0 +1,74 @@
+{
+  "description": "Examples for incidents v1 (PRP-110). Each invalid example is a valid example with exactly one mutation (derived_from). Wording is paraphrased product text with synthetic identifiers only.",
+  "examples": [
+    {
+      "file": "valid/alert-rule.high-severity-violations.json",
+      "schema": "alert-rule.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/incident.acknowledged.json",
+      "schema": "incident.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/incident-timeline-entry.status-changed.json",
+      "schema": "incident-timeline-entry.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/incident-timeline-entry.signal-repeated.json",
+      "schema": "incident-timeline-entry.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/ticket-ref.github-issue.json",
+      "schema": "ticket-ref.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/alert-rule.zero-threshold.json",
+      "schema": "alert-rule.schema.json",
+      "valid": false,
+      "derived_from": "valid/alert-rule.high-severity-violations.json",
+      "expected_error": {
+        "instance_path": "/conditions/count_threshold",
+        "keyword": "minimum"
+      },
+      "reason": "a rule needs a threshold of at least 1"
+    },
+    {
+      "file": "invalid/incident.unknown-status.json",
+      "schema": "incident.schema.json",
+      "valid": false,
+      "derived_from": "valid/incident.acknowledged.json",
+      "expected_error": {
+        "instance_path": "/status",
+        "keyword": "enum"
+      },
+      "reason": "status is one of the five recorded states"
+    },
+    {
+      "file": "invalid/incident-timeline-entry.bad-ref.json",
+      "schema": "incident-timeline-entry.schema.json",
+      "valid": false,
+      "derived_from": "valid/incident-timeline-entry.status-changed.json",
+      "expected_error": {
+        "instance_path": "/ref",
+        "keyword": "pattern"
+      },
+      "reason": "a ref is an opaque id, never free text"
+    },
+    {
+      "file": "invalid/ticket-ref.url-with-query.json",
+      "schema": "ticket-ref.schema.json",
+      "valid": false,
+      "derived_from": "valid/ticket-ref.github-issue.json",
+      "expected_error": {
+        "instance_path": "/url",
+        "keyword": "pattern"
+      },
+      "reason": "a ticket url has no query string, so no signed link is stored"
+    }
+  ]
+}

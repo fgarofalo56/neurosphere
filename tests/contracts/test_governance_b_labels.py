@@ -266,9 +266,8 @@ def test_lineage_edge_export_endpoints_and_target_system() -> None:
 # ------------------------------------------------------------------ lineage_push action kind
 
 
-def test_connector_manifest_and_sdk_gain_lineage_push_only() -> None:
+def test_connector_manifest_and_sdk_gain_lineage_push_then_ticket_create() -> None:
     actions = load_schema(MANIFEST)["$defs"]["write_support"]["properties"]["actions"]
     schema_enum = actions["items"]["enum"]
-    assert schema_enum[-1] == "lineage_push"
-    assert "ticket_create" not in schema_enum  # belongs to a later item
+    assert schema_enum[-2:] == ["lineage_push", "ticket_create"]
     assert list(get_args(WriteAction)) == schema_enum

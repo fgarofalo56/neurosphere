@@ -60,6 +60,7 @@ WriteAction = Literal[
     "enforcement_mode_change",
     "gateway_policy_apply",
     "lineage_push",
+    "ticket_create",
 ]
 Cloud = Literal["commercial", "government"]
 

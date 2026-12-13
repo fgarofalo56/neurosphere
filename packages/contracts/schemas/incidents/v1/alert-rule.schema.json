@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/incidents/v1/alert-rule.schema.json",
+  "title": "AlertRule",
+  "description": "An operator-defined rule that turns a governance signal into a notification, an incident or both (PRP-110; container alert_rules, declared by PRP-127; evaluated by PRP-132). A rule names a signal source, the conditions that must hold within a time window, and what to do on a match. It carries no recipients (subscriptions decide who is told) and no captured content. severity is the severity the rule sets on the incident it opens; cooldown_minutes is how long after an incident resolves before the same subject may open a new one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "alert_rule_id",
+    "version",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "display_name",
+    "source",
+    "conditions",
+    "on_match",
+    "enabled",
+    "severity"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "alert_rule_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Lowercase operator-chosen identifier, unique per customer."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this record, incremented on every accepted write."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "display_name": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/display_name"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "policy_violation",
+        "budget_threshold",
+        "recommendation",
+        "control_failure",
+        "capture_failure"
+      ],
+      "description": "Signal source the rule watches. Open-ended: readers must tolerate unknown values."
+    },
+    "conditions": {
+      "$ref": "#/$defs/conditions"
+    },
+    "on_match": {
+      "type": "string",
+      "enum": [
+        "notify",
+        "open_incident",
+        "notify_and_open_incident"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "severity": {
+      "$ref": "../../policy/v1/policy-definition.schema.json#/$defs/severity",
+      "description": "Severity the rule sets on the incident it opens; a signal source may raise it."
+    },
+    "cooldown_minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440,
+      "default": 15,
+      "description": "Minutes after an incident resolves before the same subject may open a new one, 1 to 1440 (default 15)."
+    }
+  },
+  "$defs": {
+    "conditions": {
+      "title": "AlertRuleConditions",
+      "description": "What must hold within the window for the rule to match. The list filters narrow the source and default to empty, which means every policy, kind or control.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_severity",
+        "count_threshold",
+        "window_minutes"
+      ],
+      "properties": {
+        "min_severity": {
+          "$ref": "../../policy/v1/policy-definition.schema.json#/$defs/severity",
+          "description": "Lowest signal severity that counts toward the threshold."
+        },
+        "policy_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+          },
+          "description": "Policy ids the rule is limited to, at most 32; empty means every policy."
+        },
+        "recommendation_kinds": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "description": "Recommendation kinds the rule is limited to, at most 16; empty means every kind."
+        },
+        "control_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+          },
+          "description": "Control ids the rule is limited to, at most 32; empty means every control."
+        },
+        "count_threshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Number of matching signals within the window that triggers the rule, 1 to 1000."
+        },
+        "window_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080,
+          "description": "Length of the evaluation window in minutes, 1 to 10080 (one week)."
+        }
+      }
+    }
+  }
+}

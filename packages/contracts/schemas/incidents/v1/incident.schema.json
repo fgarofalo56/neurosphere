@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/incidents/v1/incident.schema.json",
+  "title": "Incident",
+  "description": "A group of repeated governance signals that a team owns and closes (PRP-110; container incidents, declared by PRP-127; written by PRP-132). One incident is open per alert rule and subject; a repeat of the signal moves last_signal_at and raises signal_count instead of opening another. An incident carries ids and links only: never captured content, never a prompt or a model output. title is a short label built from a fixed template. subject_id is the canonical id of the grouped subject, or null for a signal with no single subject. An incident opened after an earlier one resolved names it in previous_incident_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "incident_id",
+    "version",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "title",
+    "severity",
+    "status",
+    "owner_id",
+    "alert_rule_id",
+    "opened_at",
+    "acknowledged_at",
+    "resolved_at",
+    "links",
+    "affected_entity_ids",
+    "ticket_refs",
+    "correlation_id",
+    "subject_id",
+    "last_signal_at",
+    "signal_count"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "incident_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/record_id"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this record, incremented on every accepted write."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+      "description": "Short label built from a fixed template, 1 to 200 characters, no control characters. Never captured content."
+    },
+    "severity": {
+      "$ref": "../../policy/v1/policy-definition.schema.json#/$defs/severity"
+    },
+    "status": {
+      "$ref": "#/$defs/status"
+    },
+    "owner_id": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Pseudonymous person id of the owner; null while unassigned."
+    },
+    "alert_rule_id": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Rule that opened the incident; null for an incident opened by hand."
+    },
+    "opened_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "acknowledged_at": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the incident was first acknowledged; null before that."
+    },
+    "resolved_at": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the incident was last resolved; required once status is resolved or closed."
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/link"
+      },
+      "description": "Links to the evidence behind the incident, at most 100. Ids only."
+    },
+    "affected_entity_ids": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../../admin/v1/common.schema.json#/$defs/canonical_id"
+      },
+      "description": "Canonical ids of the catalog entities the incident affects, at most 100."
+    },
+    "ticket_refs": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "ticket-ref.schema.json"
+      },
+      "description": "Tickets created for the incident in external trackers, at most 8."
+    },
+    "correlation_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$",
+      "description": "Correlation id propagated to audit records."
+    },
+    "subject_id": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/canonical_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Canonical id of the subject the signals are grouped by; null when the signal has no single subject."
+    },
+    "last_signal_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp",
+      "description": "When the most recent matching signal was seen; equal to opened_at until a repeat."
+    },
+    "signal_count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of signals grouped into this incident, at least 1 (the one that opened it)."
+    },
+    "previous_incident_id": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/record_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Incident for the same rule and subject that resolved before this one opened; null otherwise."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "resolved",
+              "closed"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "resolved_at": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "status": {
+      "title": "IncidentStatus",
+      "description": "Lifecycle state of an incident. A reopened incident returns to open.",
+      "type": "string",
+      "enum": [
+        "open",
+        "acknowledged",
+        "mitigated",
+        "resolved",
+        "closed"
+      ]
+    },
+    "link": {
+      "title": "IncidentLink",
+      "description": "A link from an incident to one piece of evidence: a kind and an opaque id, never the evidence itself.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "link_kind",
+        "ref"
+      ],
+      "properties": {
+        "link_kind": {
+          "type": "string",
+          "enum": [
+            "policy_violation",
+            "recommendation",
+            "interaction_record",
+            "audit_record",
+            "map_node",
+            "action_intent",
+            "control"
+          ],
+          "description": "What the ref points at. Open-ended: readers must tolerate unknown values."
+        },
+        "ref": {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/evidence_id"
+        }
+      }
+    }
+  }
+}
