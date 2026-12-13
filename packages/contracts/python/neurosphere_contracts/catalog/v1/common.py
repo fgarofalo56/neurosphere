@@ -440,6 +440,41 @@ class SensitivityCategory(
     """
 
 
+class SourceAssetRef(RootModel[StrictStr]):
+    root: Annotated[StrictStr, Field(max_length=1024, min_length=1)] = None
+    """
+    Reference to the asset in the source system; a pointer, never fetched.
+    """
+
+
+class ExternalLabel(BaseModel):
+    """
+    A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    system: Literal["purview", "unity_catalog", "manual"]
+    """
+    Where the label came from. Open-ended: readers must tolerate unknown values.
+    """
+    label_kind: Literal["sensitivity_label", "classification", "tag"]
+    label_id: Annotated[StrictStr, Field(max_length=256, min_length=1)]
+    """
+    Identifier of the label in the source system.
+    """
+    label_name: Annotated[StrictStr, Field(max_length=256, min_length=1)]
+    """
+    Display name of the label in the source system.
+    """
+    source_asset_ref: SourceAssetRef | None = None
+    """
+    Reference to the asset in the source system; a pointer, never fetched.
+    """
+    observed_at: Timestamp
+
+
 class AgentVersionApprovalState(
     RootModel[Literal["not_required", "pending", "approved", "rejected", "suspended"]]
 ):

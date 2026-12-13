@@ -120,6 +120,12 @@ export interface GroundingSource {
   environment?: "production" | "staging" | "development" | "test" | "sandbox" | "unknown";
   sensitivity_categories?: SensitivityCategories;
   /**
+   * Labels from a customer catalog or an operator, by reference (PRP-110). Empty when none. A steward-curated, locked value wins over a customer label, and a customer label wins over a NeuroSphere inference.
+   *
+   * @maxItems 32
+   */
+  external_labels?: ExternalLabel[];
+  /**
    * Coarse geography of the authoritative copy; null when not declared (consumers derive it from residency_region).
    */
   residency_geography?:
@@ -145,4 +151,30 @@ export interface Attributes {
    * via the `patternProperty` "^[a-z][a-z0-9_]{0,63}$".
    */
   [k: string]: string | number | boolean | null | undefined;
+}
+/**
+ * A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.
+ */
+export interface ExternalLabel {
+  /**
+   * Where the label came from. Open-ended: readers must tolerate unknown values.
+   */
+  system: "purview" | "unity_catalog" | "manual";
+  label_kind: "sensitivity_label" | "classification" | "tag";
+  /**
+   * Identifier of the label in the source system.
+   */
+  label_id: string;
+  /**
+   * Display name of the label in the source system.
+   */
+  label_name: string;
+  /**
+   * Reference to the asset in the source system; a pointer, never fetched.
+   */
+  source_asset_ref?: string | null;
+  /**
+   * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
+   */
+  observed_at: string;
 }

@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/catalog/v1/lineage_edge_export.schema.json",
+  "title": "LineageEdgeExport",
+  "x-ns-name": "LineageEdgeExport",
+  "description": "The proposed diff of a lineage_push action: the agent-to-data lineage edges NeuroSphere would write into a customer's Microsoft Purview or Databricks Unity Catalog (PRP-110). It names edges by canonical id and external reference only, never asset content, and records a proposal, not a write; push-back happens only where a verified API accepts it and only through the shared action executor after confirmation and approval. At most 500 edges per export; the relation is reads or writes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "export_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "target_system",
+    "edges",
+    "generated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "export_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "Lowercase identifier of this export, unique per customer."
+    },
+    "cloud": {
+      "$ref": "common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "common.schema.json#/$defs/domain_id"
+    },
+    "target_system": {
+      "type": "string",
+      "enum": [
+        "purview",
+        "unity_catalog"
+      ],
+      "description": "Customer catalog the edges are proposed for."
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "generated_at": {
+      "$ref": "common.schema.json#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "edge": {
+      "title": "LineageEdgeExportEdge",
+      "description": "One agent-to-data lineage edge to push.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "target_id",
+        "relation_type",
+        "external_target_ref"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$",
+          "description": "Canonical ID (canonical_id.schema.json) whose type segment is 'agent' or 'agent_version'."
+        },
+        "target_id": {
+          "type": "string",
+          "maxLength": 512,
+          "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:grounding_source:[a-z0-9._/=-]+$",
+          "description": "Canonical ID (canonical_id.schema.json) whose type segment is 'grounding_source'."
+        },
+        "relation_type": {
+          "type": "string",
+          "enum": [
+            "reads",
+            "writes"
+          ]
+        },
+        "external_target_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024,
+          "description": "Reference to the target asset in the customer catalog; a pointer, never fetched."
+        },
+        "evidence_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 20,
+          "items": {
+            "$ref": "common.schema.json#/$defs/evidence_id"
+          },
+          "default": [],
+          "description": "Evidence references supporting the edge."
+        }
+      }
+    }
+  }
+}

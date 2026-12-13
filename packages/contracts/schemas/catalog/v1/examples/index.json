@@ -913,6 +913,48 @@
       "instance_path": "",
       "reason": "an ENTITLED_TO edge carries 1 to 32 entitlements",
       "derived_from": "valid/entitled_to.two-entitlements.json"
+    },
+    {
+      "file": "valid/grounding_source.external-labels.json",
+      "schema": "grounding_source.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/label_mapping.purview-finance.json",
+      "schema": "label_mapping.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "valid/lineage_edge_export.purview.json",
+      "schema": "lineage_edge_export.schema.json",
+      "expect": "valid"
+    },
+    {
+      "file": "invalid/grounding_source.label-name-too-long.json",
+      "schema": "grounding_source.schema.json",
+      "expect": "invalid",
+      "keyword": "maxLength",
+      "instance_path": "/external_labels/0/label_name",
+      "reason": "label name over 256 characters",
+      "derived_from": "valid/grounding_source.external-labels.json"
+    },
+    {
+      "file": "invalid/label_mapping.unknown-category.json",
+      "schema": "label_mapping.schema.json",
+      "expect": "invalid",
+      "keyword": "enum",
+      "instance_path": "/entries/0/sensitivity_categories/0",
+      "reason": "unknown sensitivity category",
+      "derived_from": "valid/label_mapping.purview-finance.json"
+    },
+    {
+      "file": "invalid/lineage_edge_export.bad-relation.json",
+      "schema": "lineage_edge_export.schema.json",
+      "expect": "invalid",
+      "keyword": "enum",
+      "instance_path": "/edges/0/relation_type",
+      "reason": "only reads and writes can be pushed",
+      "derived_from": "valid/lineage_edge_export.purview.json"
     }
   ]
 }

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/catalog/v1/label_mapping.schema.json",
+  "title": "LabelMapping",
+  "x-ns-name": "LabelMapping",
+  "description": "Operator configuration that maps the labels of one customer catalog system (Microsoft Purview, Databricks Unity Catalog or manual) onto NeuroSphere sensitivity categories and classification; the body of admin_kind label_mapping (PRP-110; core refuses the kind until PRP-120 registers it). A mapping only translates label identifiers; it never copies asset content. Precedence (owner decision GD-11): a steward-curated, locked value wins over a customer label mapped here, and a mapped customer label wins over a NeuroSphere inference; PRP-120 implements the rule.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "mapping_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "system",
+    "entries",
+    "version"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "common.schema.json#/$defs/schema_version"
+    },
+    "mapping_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "Lowercase operator-chosen identifier, unique per customer."
+    },
+    "cloud": {
+      "$ref": "common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "common.schema.json#/$defs/domain_id"
+    },
+    "system": {
+      "type": "string",
+      "enum": [
+        "purview",
+        "unity_catalog",
+        "manual"
+      ],
+      "description": "Customer catalog the labels come from. Open-ended: readers must tolerate unknown values."
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "description": "One entry per source label; at most 512."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this mapping document, incremented on every accepted write."
+    }
+  },
+  "$defs": {
+    "entry": {
+      "title": "LabelMappingEntry",
+      "description": "Maps one source label to NeuroSphere sensitivity categories and, optionally, a classification.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label_kind",
+        "label_id",
+        "sensitivity_categories"
+      ],
+      "properties": {
+        "label_kind": {
+          "type": "string",
+          "enum": [
+            "sensitivity_label",
+            "classification",
+            "tag"
+          ]
+        },
+        "label_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "sensitivity_categories": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/sensitivity_category"
+          }
+        },
+        "classification": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/classification"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Classification the label implies; null leaves the classification unchanged."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0.0",
+  "id": "commercial:contoso:foundry:grounding_source:index/eu-claims",
+  "entity_type": "grounding_source",
+  "version": 3,
+  "etag": "\"0000a1b2-0000-0800-0000-6705a1b20000\"",
+  "lifecycle_status": "active",
+  "created_at": "2026-10-01T08:00:00Z",
+  "updated_at": "2026-10-09T17:30:00.125Z",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:finance",
+  "classification": "restricted",
+  "display_name": "EU claims index",
+  "asset_kind": "search_index",
+  "source_id": "ai-search-eastus",
+  "resource_ref": "search/hr-policies",
+  "contains_personal_data": true,
+  "residency_region": "westeurope",
+  "sensitivity_categories": [
+    "pii",
+    "phi"
+  ],
+  "residency_geography": "eu_eea",
+  "tags": [
+    "claims"
+  ],
+  "environment": "production",
+  "external_labels": [
+    {
+      "system": "purview",
+      "label_kind": "sensitivity_label",
+      "label_id": "00000000-0000-4000-8000-0000000000c1",
+      "label_name": "Confidential - Finance",
+      "source_asset_ref": "purview://asset/synthetic-claims-index",
+      "observed_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "system": "unity_catalog",
+      "label_kind": "tag",
+      "label_id": "pii",
+      "label_name": "pii",
+      "source_asset_ref": null,
+      "observed_at": "2026-12-01T08:00:00Z"
+    }
+  ]
+}

@@ -119,6 +119,15 @@
       "$ref": "common.schema.json#/$defs/sensitivity_categories",
       "default": []
     },
+    "external_labels": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/external_label"
+      },
+      "maxItems": 32,
+      "default": [],
+      "description": "Labels from a customer catalog or an operator, by reference (PRP-110). Empty when none. A steward-curated, locked value wins over a customer label, and a customer label wins over a NeuroSphere inference."
+    },
     "residency_geography": {
       "anyOf": [
         {
