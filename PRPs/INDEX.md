@@ -61,7 +61,7 @@ _none_
 |---|---|---|
 | [PRP-140-navigation-grouping](shipped/PRP-140-navigation-grouping.md) | 2026-12-12 | #526 |
 | [PRP-88-worker-composition-seam-event-and-object-ports](shipped/PRP-88-worker-composition-seam-event-and-object-ports.md) | 2026-12-12 | #520 |
-| [PRP-89-postgres-foundation-catalog-and-security-stores](active/PRP-89-postgres-foundation-catalog-and-security-stores.md) | 2026-12-12 | #525 |
+| [PRP-89-postgres-foundation-catalog-and-security-stores](shipped/PRP-89-postgres-foundation-catalog-and-security-stores.md) | 2026-12-12 | #525 |
 | [PRP-87-api-composition-seam-and-adapter-packages](shipped/PRP-87-api-composition-seam-and-adapter-packages.md) | 2026-12-10 | #517 |
 | [PRP-66-operations-and-sign-off-gates](shipped/PRP-66-operations-and-sign-off-gates.md) | 2026-12-09 | #506 |
 | [PRP-85-deployment-target-ports-and-adapter-boundary](shipped/PRP-85-deployment-target-ports-and-adapter-boundary.md) | 2026-12-09 | #516 |
