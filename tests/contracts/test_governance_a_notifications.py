@@ -132,7 +132,7 @@ def test_event_classes_keep_the_original_sixteen_first() -> None:
 def test_subscription_bounds_and_default() -> None:
     props = load_schema(SUBSCRIPTION)["properties"]
     assert props["event_classes"]["minItems"] == 1
-    assert props["event_classes"]["maxItems"] == 16
+    assert props["event_classes"]["maxItems"] == 25  # every event class (PRP-110)
     assert props["audience_roles"]["minItems"] == 1
     assert props["audience_roles"]["maxItems"] == 6
     assert props["min_severity"]["default"] == "medium"
