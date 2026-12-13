@@ -22,10 +22,11 @@ Rules held here:
   read never appears, not even as a path intermediate).
 * A clause the tool does not implement is refused, never dropped: a dropped filter would widen
   the query the model asked for.
-* Relation allowlist (``COPILOT_RELATIONS``): every contract relation except ``grants_access_to``.
-  That relation carries who holds access to what, which is authorization data rather than lineage;
-  the copilot answers access questions through the ``reads``/``writes`` access query instead. It
-  stays refused until a later PRP gives it a dedicated, audited tool.
+* Relation allowlist (``COPILOT_RELATIONS``): every contract relation except the access
+  relations ``grants_access_to``, ``runs_as`` and ``entitled_to``.
+  Those relations carry who holds access to what, which is authorization data rather than lineage;
+  the copilot answers access questions through the ``reads``/``writes`` access query instead. They
+  stay refused until a later PRP gives them a dedicated, audited tool.
 * Messages and logs carry fixed reasons only, never argument values.
 """
 
@@ -119,7 +120,8 @@ COPILOT_RELATIONS: Final[frozenset[str]] = frozenset(
         "supersedes",
     }
 )
-"""Relations the copilot may traverse: the contract enum minus ``grants_access_to``."""
+"""Relations the copilot may traverse: the contract enum minus the access relations
+(``grants_access_to``, ``runs_as``, ``entitled_to``)."""
 
 _GRAPH_OPERATIONS: Final = ("neighbors", "impact_paths")
 _COMMON_UNSUPPORTED: Final = (

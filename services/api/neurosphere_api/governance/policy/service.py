@@ -507,8 +507,8 @@ class GovernancePolicyService:
         return BindingList(items=items)
 
     def rule_kind_statuses(self) -> list[RuleKindStatusView]:
-        """Every contract kind and anything a plugin registered or
-        reported, in that order without repeats."""
+        """Every contract kind and anything a plugin registered or reported, in that order
+        without repeats."""
         registry = self._plane.registry
         kinds = dict.fromkeys(
             (
