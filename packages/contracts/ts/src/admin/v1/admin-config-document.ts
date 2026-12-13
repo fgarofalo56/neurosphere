@@ -758,7 +758,7 @@ export interface NotificationSubscription {
   channel_id: string;
   /**
    * @minItems 1
-   * @maxItems 16
+   * @maxItems 25
    */
   event_classes: [NotificationEventClass, ...NotificationEventClass[]];
   /**

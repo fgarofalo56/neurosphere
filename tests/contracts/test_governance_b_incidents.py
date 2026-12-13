@@ -609,3 +609,10 @@ def test_notification_event_classes_gain_the_nine_in_order() -> None:
     assert event["enum"][-10] == "channel_delivery_failed"
     assert len(event["enum"]) == len(set(event["enum"]))
     assert OPEN_ENDED in event["description"].lower()
+
+
+def test_a_subscription_can_select_every_event_class() -> None:
+    """The cap tracks the enum (16 before PRP-110): a subscription to everything stays valid."""
+    schema = load_schema("notifications/v1/notification-subscription.schema.json")
+    classes = schema["$defs"]["event_class"]["enum"]
+    assert schema["properties"]["event_classes"]["maxItems"] == len(classes) == 25

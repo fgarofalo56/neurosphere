@@ -40,7 +40,7 @@
     "event_classes": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 16,
+      "maxItems": 25,
       "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/event_class"

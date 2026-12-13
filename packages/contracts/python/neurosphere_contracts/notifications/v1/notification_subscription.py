@@ -101,7 +101,7 @@ class NotificationSubscription(BaseModel):
     """
     Channel this subscription delivers to.
     """
-    event_classes: Annotated[list[NotificationEventClass], Field(max_length=16, min_length=1)]
+    event_classes: Annotated[list[NotificationEventClass], Field(max_length=25, min_length=1)]
     audience_roles: Annotated[list[common_1.Role], Field(max_length=6, min_length=1)]
     """
     Roles whose members receive the notification.
