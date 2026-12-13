@@ -246,8 +246,8 @@ New pages, routes, permissions or labels; an icon rail or a collapsible whole si
 ## Execution state
 | Item | Status | Branch | Model | Evidence | Updated |
 |---|---|---|---|---|---|
-| 1 | in-progress | | sonnet | | 2026-12-12 |
-| 2 | todo | | sonnet | | |
+| 1 | merged | worktree-agent-a955995e | sonnet | d6808cbf, merge c84c440b; vitest 138 passed, tsc and eslint clean, Snyk 0 | 2026-12-12 |
+| 2 | in-progress | | sonnet | | 2026-12-12 |
 | 3 | todo | | sonnet | | |
 
 ## Completion note (filled at ship)
