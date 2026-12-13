@@ -1,6 +1,8 @@
 ---
 name: PRP-140-navigation-grouping
-status: active
+status: shipped
+shipped: 2026-12-12
+pr: 526
 started: 2026-12-12
 execution: session
 max_lanes: 1
@@ -36,17 +38,17 @@ Out of scope: any new page, route or permission; changing which role or permissi
 - The mock-up frame carries its own copy of the grouped nav (`frontend/src/app/demo/mockups/MockupFrame.tsx:286-310`, data in `fixtures.ts:11-18`); it is a static demonstration with six sample groups and no state.
 
 ## Acceptance criteria
-- [ ] Given the full entry list, When it is grouped, Then the groups appear in this order with these counts: Overview 7 (with Sandbox, otherwise 6), Cost & usage 6, Agents 6, Quality 3, Review & curation 6, Governance 9, Reports 1, Platform 4, Admin 14 (56 entries with Sandbox, 55 without; updated 2026-12-12); every current entry appears once, none is lost, and every label and route path is unchanged (`Admin: ` prefix kept).
-- [ ] Given the signed-in user holds no role or permission for any entry of a group, When the nav renders, Then that group is not rendered at all (no empty header, no empty button); entry visibility is still decided only by `isNavItemVisible` and the API still answers 403 for a deep link to a hidden entry.
-- [ ] Given a first visit with no stored choice, When the nav renders, Then Platform and Admin are closed, every other group is open, and the group that holds the current page is open whatever the stored choice.
-- [ ] Given a closed group, When the user presses Enter or Space on its header button, Then it opens, `aria-expanded` changes from `false` to `true`, and the links appear; pressing again closes it and the links leave the DOM.
-- [ ] Given the current page is in group G, When G was closed and the user navigates there by URL, a link elsewhere, or the browser Back button, Then G opens without a click; the header of G is `aria-disabled="true"` while it holds the current page and a click does nothing.
-- [ ] Given the user opens or closes groups and reloads, When the app loads again in the same browser, Then those choices are restored; clearing site data restores the defaults; a stored value with an unknown group name or a wrong type is ignored without an error.
-- [ ] Given keyboard use only, Then Tab reaches each header button and each visible link in order, ArrowDown, ArrowUp, Home and End move through the visible headers and links (the existing behaviour, extended to headers), focus is never lost when a group closes (focus stays on its header), and the focus ring is visible in both UI styles.
-- [ ] Given a screen reader, Then each header is a `button` with its group name and `aria-expanded`, `aria-controls` pointing at the list it opens (set only while open), the list sits inside a `role="group"` named by the header, the current link keeps `aria-current="page"`, the `Primary` navigation landmark stays unique, and the group headers add no entry to the page heading outline.
-- [ ] Given each UI style (`ops-console`, `enterprise-fluent`) and the narrow overlay (under 720 px), Then headers, chevron, open and closed states render without overflow, touch targets are at least 24 by 24 px (WCAG 2.2 SC 2.5.8), contrast passes the repo's axe suite, and choosing a link in the overlay still closes the drawer.
-- [ ] Adding a page later is one import line and one spread line in `workspaceNav.ts`, inside the array of the group it belongs to; no edit to `Shell.tsx`; a test fails if an entry is placed under an unknown group.
-- [ ] The nav writes to `localStorage` only when the user toggles a group (the shell e2e test asserts that the domain key is the only stored key after a domain change).
+- [x] Given the full entry list, When it is grouped, Then the groups appear in this order with these counts: Overview 7 (with Sandbox, otherwise 6), Cost & usage 6, Agents 6, Quality 3, Review & curation 6, Governance 9, Reports 1, Platform 4, Admin 14 (56 entries with Sandbox, 55 without; updated 2026-12-12); every current entry appears once, none is lost, and every label and route path is unchanged (`Admin: ` prefix kept).
+- [x] Given the signed-in user holds no role or permission for any entry of a group, When the nav renders, Then that group is not rendered at all (no empty header, no empty button); entry visibility is still decided only by `isNavItemVisible` and the API still answers 403 for a deep link to a hidden entry.
+- [x] Given a first visit with no stored choice, When the nav renders, Then Platform and Admin are closed, every other group is open, and the group that holds the current page is open whatever the stored choice.
+- [x] Given a closed group, When the user presses Enter or Space on its header button, Then it opens, `aria-expanded` changes from `false` to `true`, and the links appear; pressing again closes it and the links leave the DOM.
+- [x] Given the current page is in group G, When G was closed and the user navigates there by URL, a link elsewhere, or the browser Back button, Then G opens without a click; the header of G is `aria-disabled="true"` while it holds the current page and a click does nothing.
+- [x] Given the user opens or closes groups and reloads, When the app loads again in the same browser, Then those choices are restored; clearing site data restores the defaults; a stored value with an unknown group name or a wrong type is ignored without an error.
+- [x] Given keyboard use only, Then Tab reaches each header button and each visible link in order, ArrowDown, ArrowUp, Home and End move through the visible headers and links (the existing behaviour, extended to headers), focus is never lost when a group closes (focus stays on its header), and the focus ring is visible in both UI styles.
+- [x] Given a screen reader, Then each header is a `button` with its group name and `aria-expanded`, `aria-controls` pointing at the list it opens (set only while open), the list sits inside a `role="group"` named by the header, the current link keeps `aria-current="page"`, the `Primary` navigation landmark stays unique, and the group headers add no entry to the page heading outline.
+- [x] Given each UI style (`ops-console`, `enterprise-fluent`) and the narrow overlay (under 720 px), Then headers, chevron, open and closed states render without overflow, touch targets are at least 24 by 24 px (WCAG 2.2 SC 2.5.8), contrast passes the repo's axe suite, and choosing a link in the overlay still closes the drawer.
+- [x] Adding a page later is one import line and one spread line in `workspaceNav.ts`, inside the array of the group it belongs to; no edit to `Shell.tsx`; a test fails if an entry is placed under an unknown group.
+- [x] The nav writes to `localStorage` only when the user toggles a group (the shell e2e test asserts that the domain key is the only stored key after a domain change).
 - PRP exit: touched frontend suites (unit, component, e2e on the mock API, a11y) and lint, typecheck, format pass; visual baselines regenerated in Docker and committed; `validate_planning.py` passes; PR open with CI green; the proposed group table is confirmed or corrected by the owner and the final table is in the completion note.
 
 ## Owner decisions (2026-12-12, before item 1)
@@ -251,9 +253,25 @@ New pages, routes, permissions or labels; an icon rail or a collapsible whole si
 | 3 | merged | worktree-agent-a9484ee1 | sonnet | eccef81f, merge 9385a470, aria-current fix a5ec996a (orchestrator); e2e 197 passed (shell, aria-tree, keyboard, themes, registration, map-table), vitest 170 passed; 94 baselines rewritten | 2026-12-12 |
 
 ## Completion note (filled at ship)
-- Date, PR:
+- Date, PR: 2026-12-12, PR #526. Item merges into the integration branch: c84c440b (item 1), 216d71a5 (item 2), 9385a470 (item 3). The PR merges only on green CI.
+- Final group table: as in "Mapping" above, confirmed by the owner on 2026-12-12 (Overview 7, Cost & usage 6, Agents 6, Quality 3, Review & curation 6, Governance 9, Reports 1, Platform 4, Admin 14 = 56).
+- Evidence for the acceptance criteria:
+  - Grouping, counts, labels, unknown group, one-line addition: `frontend/src/app/navGroups.test.ts`.
+  - Empty groups, defaults, toggle, `aria-expanded`, `aria-controls`, current-page group, restore, corrupt value, focus, headings, both UI styles, overlay: `frontend/src/app/nav-groups.test.tsx`, `nav-keys.test.tsx`, `shell.test.tsx`.
+  - 403 on a deep link to a hidden entry: `frontend/tests/e2e/hidden-route.spec.ts` (unchanged).
+  - Reload, direct visit, single storage key, overlay: `frontend/tests/e2e/shell.spec.ts`. Keyboard, aria tree and axe in both styles: `keyboard-flows`, `aria-tree` and `themes` a11y specs.
+  - Sizes measured in Chromium in both styles at 1280 and 480 px: headers 30 px (ops-console) and 36 px (enterprise-fluent) high, no overflow.
+- Control shipped (clarification 3): a Fluent `Button` as a WAI-ARIA disclosure, not `NavCategory`. The trial was a source review, not a build: `NavCategoryItem` sets no `aria-controls`, always emits `aria-current`, animates its chevron, and `NavSubItemGroup` keeps links mounted during the exit motion. A native `<button>` is refused by `tests/static/no-native-controls.test.ts`.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+  - The table grew from 45 to 56 entries before item 1 (see Owner decisions).
+  - `aria-current` fix in `Shell.tsx`: links that appear only after permissions load were never marked as current, because `selectedValue` was absent on the first render and Fluent stayed uncontrolled. The defect is older than this PRP; a unit test and an e2e assertion cover it.
+  - `frontend/tests/e2e/catalog-registration/registration.spec.ts`: Tab budget 40 to 80, because group headers are Tab stops.
+  - `.gitleaksignore`: one entry copied from the PRP-89 branch, approved by the owner on 2026-12-12. The full-history scan covers all pushed branches and flagged an error message in a PRP-89 commit.
+  - `docs/runbooks/catalog-review-queue.md`: the page's group name.
+  - All 94 visual baselines were rewritten by deleting them first; the plain update rewrote only 3 (#527).
+  - The package-wide `format` gate still fails on files this PRP did not touch (#447); every touched source and spec file is formatted.
+  - `verify-gates.ps1 -Mode full` was not run. The touched suites ran locally and the full suites run in CI.
+- Descoped items: none.
+- OPEN gates: a look at the hosted app as an Admin and as a Viewer (next hosted build); a manual screen reader pass over the navigation (NVDA or Narrator).
+- Env vars for the operator: none.
+- Follow-up issues: #527 (`visual:update` keeps stale baselines under the 1 percent tolerance). The mock-up frame keeps its six sample groups (clarification 10).

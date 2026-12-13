@@ -4,9 +4,7 @@
 
 ## Active
 
-| PRP | Priority | Progress | Items | Models | Review |
-|---|---|---|---|---|---|
-| [PRP-140-navigation-grouping](active/PRP-140-navigation-grouping.md) | P1 | 3/3 (100%) | merged 3 | sonnet / sonnet | none |
+_none_
 
 ## Backlog
 
@@ -62,6 +60,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-140-navigation-grouping](shipped/PRP-140-navigation-grouping.md) | 2026-12-12 | #526 |
 | [PRP-88-worker-composition-seam-event-and-object-ports](shipped/PRP-88-worker-composition-seam-event-and-object-ports.md) | 2026-12-12 | #520 |
 | [PRP-87-api-composition-seam-and-adapter-packages](shipped/PRP-87-api-composition-seam-and-adapter-packages.md) | 2026-12-10 | #517 |
 | [PRP-66-operations-and-sign-off-gates](shipped/PRP-66-operations-and-sign-off-gates.md) | 2026-12-09 | #506 |
