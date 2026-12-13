@@ -55,7 +55,7 @@ from neurosphere_api.runtime.cors import install_cors
 from neurosphere_api.runtime.errors import StartupRefusedError
 from neurosphere_api.runtime.overrides import CompositionOverrides, refuse_overrides_outside_local
 from neurosphere_api.runtime.readiness import install_readiness
-from neurosphere_api.runtime.status import STARTUP_STEPS, ComponentRegistry
+from neurosphere_api.runtime.status import STARTUP_STEPS, ComponentRegistry, is_reason_code
 
 __all__ = [
     "CONTAINER_STEP",
@@ -152,7 +152,8 @@ async def _platform_step(state: CompositionState, platform: PlatformStartup) -> 
         async with asyncio.timeout(CONTAINER_STEP_TIMEOUT_SECONDS):
             await platform.prepare()
     except PortUnavailableError as exc:
-        reason = exc.reason or "unavailable"
+        # The registry refuses anything but a reason code, which would leave the step pending.
+        reason = exc.reason if exc.reason and is_reason_code(exc.reason) else "unavailable"
         registry.failed(platform.step, reason)
         _log.warning("platform startup step %s failed: %s", platform.step, reason)
     except Exception as exc:

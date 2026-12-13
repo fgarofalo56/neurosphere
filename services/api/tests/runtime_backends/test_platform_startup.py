@@ -100,6 +100,8 @@ def test_a_successful_step_is_ok_and_runs_before_the_startup_hooks(
     ("failure", "code"),
     [
         (PortUnavailableError("fakestore_schema_drift", "secret-text"), "fakestore_schema_drift"),
+        (PortUnavailableError("Not a code: secret-text", "x"), "unavailable"),
+        (PortUnavailableError("", "secret-text"), "unavailable"),
         (InternalError("secret-text", reason="other"), "unavailable"),
         (ConnectionRefusedError("secret-text"), "connection_refused"),
     ],

@@ -11,6 +11,7 @@ imports the audit modules on first use, so selecting backends does not load them
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -27,6 +28,10 @@ __all__ = ["register_neutral_defaults"]
 
 #: What the data builder passes to ``api_audit_search_store`` (as on Azure).
 _SEARCH_OPTIONS: Final = ("container",)
+#: No cap. The store stops at its ``max_scan`` without a signal and every page starts again at the
+#: tail, so a cap drops the older matches of a longer chain from search and from an export that
+#: still says it is complete. The ``since`` filter, which every caller sets, ends the scan.
+_MAX_SCAN: Final = sys.maxsize
 
 
 def _options(ctx: BackendContext) -> Mapping[str, Any]:
@@ -54,6 +59,6 @@ def register_neutral_defaults(registry: ApiBackendRegistry, target: DeploymentTa
         # ``container`` goes on to the audit store, which refuses a name that is not its own.
         _options(ctx)
         store = cast("AuditStore", backends.create(PortName.audit_store, ctx))
-        return RepositoryAuditSearchStore(AuditRepository(store))
+        return RepositoryAuditSearchStore(AuditRepository(store), max_scan=_MAX_SCAN)
 
     registry.register(target, ApiPortName.audit_search_store, audit_search_store)
