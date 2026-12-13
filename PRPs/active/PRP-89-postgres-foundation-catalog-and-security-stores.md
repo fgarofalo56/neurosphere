@@ -71,6 +71,7 @@ Out of scope: data-plane stores (ledger, aggregates, outbox, ingestion markers, 
 | 17 | Transport security | operator choice; enforced floor | `NS_POSTGRES_SSLMODE` defaults to `verify-full` outside local and refuses anything weaker than `require` there. With passwords refused outside local, a non-local install is unusable until PRP-94 supplies the token provider (`PortName.token_provider`) |
 | 18 | Cosmos twin runs | skip; run | Owner 2026-12-12: only the Cosmos emulator service may be started, by the orchestrator, and it is stopped afterwards |
 | 19 | Shared fixture location | item 2; item 1 | `tests/conformance/conftest.py` moves to item 1 so items 2 to 5 run in parallel. No `tests/conformance/__init__.py`: the existing `eventstream` and `objectstore` suites use unique basenames and load `checks.py` by path |
+| 20 | `worker_documents` port | register; hold back | Owner 2026-12-12: held back. The worker guard in `runtime/factories.py` reads a registered `worker_documents` as "this platform can run the role", so registering it here made five roles stop refusing off Azure, and two of them would build a Cosmos client. PRP-90 registers it with the stores the roles need. The other four worker ports of clarification 12 are registered |
 
 ## Context manifest
 
@@ -268,7 +269,7 @@ Data-plane and control-plane stores; PostgreSQL search; row-level security; a SQ
 | 3 | merged | a84068c4 | opus | 4703e8b3, merge c34e3b49; review APPROVE (137 tests rerun, 3 mutations caught, two-pool stress); Cosmos twin green on the emulator | 2026-12-12 |
 | 4 | merged | a8bb3cbf + rework aad37987 | opus | 4fd31e09, 18b9a8cc, 6cacddf7, merge 60e0eacf; review CHANGES REQUIRED (bare etags broke If-Match over HTTP; tampered row past the tail was omitted) -> rework -> Haiku CONFIRMED; Cosmos twin green, 1 strict xfail (the emulator returns bare etags) | 2026-12-12 |
 | 5 | merged | ae3aef93 + rework a2426a51 | sonnet, opus rework | 4b1e0506, d4ec97d8, merge dbd93cb8; review CHANGES REQUIRED (late second resolve deleted another item marker) -> rework -> Haiku CONFIRMED | 2026-12-12 |
-| 6 | in-progress | agent worktree | opus | dispatched; items 1 to 5 together: 1704 passed, portable 260, Cosmos 55 + 1 xfail | 2026-12-12 |
+| 6 | in-progress | acdb0f8c, rework dispatched | opus | 3933895e, a6755ba7; review CHANGES REQUIRED (audit search and export silently stop after 20,000 records); owner decision: hold back `worker_documents` (clarification 20) | 2026-12-12 |
 | 7 | todo | | orchestrator | | 2026-12-12 |
 
 ## Completion note (filled at ship)
