@@ -18,7 +18,9 @@ Refusals raise :class:`EgressRefusedError` with a fixed message: no URL, host or
 
 from __future__ import annotations
 
+import logging
 import ssl
+from collections import Counter
 from collections.abc import AsyncIterable, AsyncIterator, Iterable, Sequence
 from typing import Any, Final, cast
 
@@ -37,6 +39,40 @@ __all__ = [
     "host_allowed",
     "normalize_host",
 ]
+
+_LOGGERS: Final = (
+    "httpx",
+    "httpcore",
+    "httpcore.connection",
+    "httpcore.http11",
+    "httpcore.http2",
+    "httpcore.proxy",
+)
+#: Hosts of the live guarded transports (reference counted). Only records that name one of them
+#: are dropped, so other users of httpx in the process keep their logging.
+_ACTIVE_HOSTS: Final[Counter[str]] = Counter()
+
+
+class _DropRunnerRequests(logging.Filter):
+    """httpx logs ``HTTP Request: GET <full URL>`` at INFO, and vendor URLs can carry user ids.
+
+    Nothing from a connector's request is logged but kind, config id and a reason code, so a record
+    that names a host the runner may call is dropped (httpx and the httpcore trace loggers).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if not _ACTIVE_HOSTS:
+            return True
+        try:
+            text = record.getMessage().lower()
+        except Exception:
+            return False
+        return not any(host in text for host in _ACTIVE_HOSTS)
+
+
+_FILTER: Final = _DropRunnerRequests()
+for _name in _LOGGERS:
+    logging.getLogger(_name).addFilter(_FILTER)
 
 _REDIRECTS: Final = frozenset({301, 302, 303, 307, 308})
 REFUSED_HOST: Final = "egress_host_not_allowed"
@@ -177,6 +213,8 @@ class EgressGuardedTransport(httpx.AsyncBaseTransport):
         self._dns_timeout = dns_timeout_seconds
         self._pools: dict[str, tuple[tuple[str, ...], httpcore.AsyncConnectionPool]] = {}
         self.refusals: list[str] = []
+        self._registered = True
+        _ACTIVE_HOSTS.update(h for h in set(self._allowed) if h)
 
     def _refuse(self, reason: str) -> EgressRefusedError:
         self.refusals.append(reason)
@@ -277,6 +315,11 @@ class EgressGuardedTransport(httpx.AsyncBaseTransport):
             raise self._refuse(REFUSED_REDIRECT)
 
     async def aclose(self) -> None:
+        if self._registered:
+            self._registered = False
+            _ACTIVE_HOSTS.subtract(h for h in set(self._allowed) if h)
+            for host in [h for h, n in _ACTIVE_HOSTS.items() if n <= 0]:
+                del _ACTIVE_HOSTS[host]
         pools = [pool for _, pool in self._pools.values()]
         self._pools.clear()
         for pool in pools:

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Sequence
 from typing import Any
 
@@ -207,3 +208,28 @@ async def test_changed_dns_answer_builds_a_new_pinned_pool() -> None:
         await client.get("https://api.github.com/")
     connects = [c[1][0] for c in backend.log if c[0] == "connect"]
     assert connects == ["93.184.216.34", "93.184.216.35"]
+
+
+async def test_no_request_url_reaches_a_log_at_any_level(caplog: pytest.LogCaptureFixture) -> None:
+    client = _client(FakeBackend(), FakeResolver())
+    try:
+        with caplog.at_level(logging.DEBUG):
+            response = await client.get("https://api.github.com/users/user-1234567/x?uid=u-98765")
+    finally:
+        await client.aclose()
+    assert response.status_code == 200
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    for fragment in ("user-1234567", "u-98765", "api.github.com"):
+        assert fragment not in text
+
+
+async def test_other_httpx_users_still_log(caplog: pytest.LogCaptureFixture) -> None:
+    other = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    guarded = _client(FakeBackend(), FakeResolver())
+    try:
+        with caplog.at_level(logging.INFO, logger="httpx"):
+            await other.get("https://elsewhere.example.test/x")
+    finally:
+        await other.aclose()
+        await guarded.aclose()
+    assert any("elsewhere.example.test" in r.getMessage() for r in caplog.records)
