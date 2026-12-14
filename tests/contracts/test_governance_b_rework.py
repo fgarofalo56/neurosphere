@@ -591,7 +591,7 @@ REF_BAD_CHARS = [
     "a\x00b",
     "a\x7fb",
 ]
-REF_BAD_USERINFO = ["mssql://user:password@server/db", "https://u:p@h/x", "x//a:b@c"]
+REF_BAD_USERINFO = ["mssql://user:password@server/db", "https://u:p@h/x", "x//a:b@c", "svc:pw@host"]
 
 
 def _entitlement_with(key: str, value: str) -> dict[str, Any]:
