@@ -4320,11 +4320,12 @@
                     "recommendation",
                     "run_reference",
                     "grant",
-                    "mcp_server"
+                    "mcp_server",
+                    "workload_identity"
                   ],
                   "type": "string"
                 },
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array"
               },
               {
@@ -4361,7 +4362,8 @@
           "recommendation",
           "run_reference",
           "grant",
-          "mcp_server"
+          "mcp_server",
+          "workload_identity"
         ],
         "title": "CatalogEntity",
         "type": "string"
@@ -4415,7 +4417,8 @@
               "recommendation",
               "run_reference",
               "grant",
-              "mcp_server"
+              "mcp_server",
+              "workload_identity"
             ],
             "title": "Entity Type",
             "type": "string"
@@ -7275,11 +7278,13 @@
                     "owned_by",
                     "depends_on",
                     "supersedes",
-                    "grants_access_to"
+                    "grants_access_to",
+                    "runs_as",
+                    "entitled_to"
                   ],
                   "type": "string"
                 },
-                "maxItems": 10,
+                "maxItems": 12,
                 "type": "array"
               },
               {
@@ -7378,7 +7383,9 @@
               "owned_by",
               "depends_on",
               "supersedes",
-              "grants_access_to"
+              "grants_access_to",
+              "runs_as",
+              "entitled_to"
             ],
             "title": "Relation Type",
             "type": "string"
@@ -7870,11 +7877,12 @@
                     "recommendation",
                     "run_reference",
                     "grant",
-                    "mcp_server"
+                    "mcp_server",
+                    "workload_identity"
                   ],
                   "type": "string"
                 },
-                "maxItems": 14,
+                "maxItems": 15,
                 "type": "array"
               },
               {
@@ -8157,7 +8165,8 @@
           "recommendation",
           "run_reference",
           "grant",
-          "mcp_server"
+          "mcp_server",
+          "workload_identity"
         ],
         "title": "EntityType",
         "type": "string"
@@ -9007,6 +9016,71 @@
         "minLength": 1,
         "title": "ExternalAgentId",
         "type": "string"
+      },
+      "ExternalAssetRef": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^[^?\\x00-\\x1f\\x7f]+$",
+        "title": "ExternalAssetRef",
+        "type": "string"
+      },
+      "ExternalLabel": {
+        "additionalProperties": false,
+        "description": "A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.",
+        "properties": {
+          "label_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Label Id",
+            "type": "string"
+          },
+          "label_kind": {
+            "enum": [
+              "sensitivity_label",
+              "classification",
+              "tag"
+            ],
+            "title": "Label Kind",
+            "type": "string"
+          },
+          "label_name": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Label Name",
+            "type": "string"
+          },
+          "observed_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "source_asset_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExternalAssetRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "system": {
+            "enum": [
+              "purview",
+              "unity_catalog",
+              "manual"
+            ],
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "label_kind",
+          "label_id",
+          "label_name",
+          "observed_at"
+        ],
+        "title": "ExternalLabel",
+        "type": "object"
       },
       "FeatureRequest": {
         "additionalProperties": false,
@@ -10866,6 +10940,22 @@
           },
           "etag": {
             "$ref": "#/components/schemas/Etag"
+          },
+          "external_labels": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExternalLabel"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": [],
+            "title": "External Labels"
           },
           "id": {
             "maxLength": 512,
@@ -16257,7 +16347,9 @@
               "owned_by",
               "depends_on",
               "supersedes",
-              "grants_access_to"
+              "grants_access_to",
+              "runs_as",
+              "entitled_to"
             ],
             "title": "Relation Type",
             "type": "string"
@@ -18066,7 +18158,7 @@
       },
       "Recommendation": {
         "additionalProperties": false,
-        "description": "An evidence-backed suggestion (NS-03): kind, evidence window, coverage, uncertainty, prerequisites, projected estimate and owner. Recommendations are insights, not actions: executing one goes through the shared action executor (schemas/actions/v1). Cold start uses bounded rules rather than fabricated scores: when evidence_status is insufficient_evidence, score must be absent; when score is absent, evidence_status must be insufficient_evidence. A projected_estimate always cites price_version. candidate_duplicate is always advisory (consolidation review, never an automatic merge). configuration_finding and unregistered_ai_resource (PRP-61) are deterministic rule findings: always advisory, method rule, and evidence_status sufficient is valid without a score (a deterministic check has no confidence to fabricate); they state that a configuration differs from the declared expectation, never that a deployment is safe or compliant. Unknown numeric values are null, never 0. Rules JSON Schema cannot express: evidence_window.start < evidence_window.end (tests/contracts/validators.py::check_time_range_order); uncertainty.lower <= score <= uncertainty.upper when both present (tests/contracts/validators.py::check_recommendation_score_interval); every subject_ids and owner_id belongs to the same cloud and customer as the document (tests/contracts/validators.py::check_recommendation_same_boundary).",
+        "description": "An evidence-backed suggestion (NS-03): kind, evidence window, coverage, uncertainty, prerequisites, projected estimate and owner. Recommendations are insights, not actions: executing one goes through the shared action executor (schemas/actions/v1). Cold start uses bounded rules rather than fabricated scores: when evidence_status is insufficient_evidence, score must be absent; when score is absent, evidence_status must be insufficient_evidence. A projected_estimate always cites price_version. candidate_duplicate is always advisory (consolidation review, never an automatic merge). configuration_finding and unregistered_ai_resource (PRP-61), and shadow_ai_finding, unused_entitlement and excess_write_entitlement (PRP-110), are deterministic rule findings: always advisory, method rule, and evidence_status sufficient is valid without a score (a deterministic check has no confidence to fabricate); they state that a configuration differs from the declared expectation, never that a deployment is safe or compliant. Unknown numeric values are null, never 0. Rules JSON Schema cannot express: evidence_window.start < evidence_window.end (tests/contracts/validators.py::check_time_range_order); uncertainty.lower <= score <= uncertainty.upper when both present (tests/contracts/validators.py::check_recommendation_score_interval); every subject_ids and owner_id belongs to the same cloud and customer as the document (tests/contracts/validators.py::check_recommendation_same_boundary).",
         "properties": {
           "advisory": {
             "title": "Advisory",
@@ -18142,7 +18234,10 @@
               "candidate_duplicate",
               "model_right_sizing",
               "configuration_finding",
-              "unregistered_ai_resource"
+              "unregistered_ai_resource",
+              "shadow_ai_finding",
+              "unused_entitlement",
+              "excess_write_entitlement"
             ],
             "title": "Kind",
             "type": "string"
@@ -18781,7 +18876,9 @@
           "owned_by",
           "depends_on",
           "supersedes",
-          "grants_access_to"
+          "grants_access_to",
+          "runs_as",
+          "entitled_to"
         ],
         "title": "RelationType",
         "type": "string"
@@ -23828,11 +23925,13 @@
                 "owned_by",
                 "depends_on",
                 "supersedes",
-                "grants_access_to"
+                "grants_access_to",
+                "runs_as",
+                "entitled_to"
               ],
               "type": "string"
             },
-            "maxItems": 10,
+            "maxItems": 12,
             "minItems": 1,
             "title": "Relations",
             "type": "array"
@@ -32003,11 +32102,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -32354,11 +32454,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -32574,11 +32675,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -33223,11 +33325,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -41194,11 +41297,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -41849,11 +41953,12 @@
                       "recommendation",
                       "run_reference",
                       "grant",
-                      "mcp_server"
+                      "mcp_server",
+                      "workload_identity"
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {

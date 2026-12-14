@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "entry_id": "inc-2026-12-0001-e3",
+  "incident_id": "inc-2026-12-0001",
+  "at": "2026-12-05T09:10:00Z",
+  "entry_kind": "signal_repeated",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "repeat_count": 51,
+  "actor_id": null,
+  "status_from": null,
+  "status_to": null,
+  "ref": "violation-0002",
+  "note": ""
+}

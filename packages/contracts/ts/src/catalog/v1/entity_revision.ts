@@ -82,6 +82,10 @@ export type SensitivityCategories = (
   | "other"
 )[];
 /**
+ * Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.
+ */
+export type ExternalAssetRef = string;
+/**
  * Free-form lowercase labels; at most 32, no duplicates.
  *
  * @maxItems 32
@@ -113,6 +117,14 @@ export type Tags5 = string[];
  * Items: Lowercase label token used for grouping and filtering catalog entities.
  */
 export type Tags6 = string[];
+/**
+ * Free-form lowercase labels; at most 32, no duplicates.
+ *
+ * @maxItems 32
+ *
+ * Items: Lowercase label token used for grouping and filtering catalog entities.
+ */
+export type Tags7 = string[];
 
 /**
  * One immutable, retained revision of a catalog entity (PRP-70; the revision store and writer are PRP-76). revision_id is '<entity canonical id>@<entity_version>'; JSON Schema checks only that it is a canonical id followed by '@' and a positive integer, and core must also check that the id and version equal entity_id and entity_version (documented for PRP-76). body holds the full entity document as it was at that version; JSON Schema pins it to the schema named by entity_type (allOf below, the AdminConfigDocument precedent) and the generated Pydantic model cannot express that pin (ADR-0004 shape projection), so core validates body again against the entity's own model. body_sha256 is a 'sha256:' digest of body; the canonical serialization the digest covers is defined by the revision writer (PRP-76), not by this contract, which fixes the shape only. Nullable members are optional and default to null, as on the catalog entities. Python validators: check_revision_version_order (previous_version < entity_version when previous_version is not null).
@@ -144,7 +156,8 @@ export interface EntityRevision {
     | "recommendation"
     | "run_reference"
     | "grant"
-    | "mcp_server";
+    | "mcp_server"
+    | "workload_identity";
   /**
    * The entity's own version recorded by this revision.
    */
@@ -207,7 +220,8 @@ export interface EntityRevision {
     | RecommendationReference
     | RunReference
     | Grant
-    | McpServer;
+    | McpServer
+    | WorkloadIdentity;
 }
 /**
  * Person as a pseudonymous principal only. There is deliberately no email, name, UPN, display_name, free-text or attributes field; re-identification is a policy-store concern, not a contract field. The id segment of the canonical ID is the pseudonym. Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at), validate_person_id_is_pseudonym (id segment equals principal_pseudonym).
@@ -634,6 +648,12 @@ export interface GroundingSource {
   environment?: "production" | "staging" | "development" | "test" | "sandbox" | "unknown";
   sensitivity_categories?: SensitivityCategories;
   /**
+   * Labels from a customer catalog or an operator, by reference (PRP-110). Empty when none. A steward-curated, locked value wins over a customer label, and a customer label wins over a NeuroSphere inference.
+   *
+   * @maxItems 32
+   */
+  external_labels?: ExternalLabel[];
+  /**
    * Coarse geography of the authoritative copy; null when not declared (consumers derive it from residency_region).
    */
   residency_geography?:
@@ -649,6 +669,32 @@ export interface GroundingSource {
         | "other"
       )
     | null;
+}
+/**
+ * A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.
+ */
+export interface ExternalLabel {
+  /**
+   * Where the label came from. Open-ended: readers must tolerate unknown values.
+   */
+  system: "purview" | "unity_catalog" | "manual";
+  label_kind: "sensitivity_label" | "classification" | "tag";
+  /**
+   * Identifier of the label in the source system.
+   */
+  label_id: string;
+  /**
+   * Display name of the label in the source system.
+   */
+  label_name: string;
+  /**
+   * Reference to the asset in the source system; a pointer, never fetched.
+   */
+  source_asset_ref?: ExternalAssetRef | null;
+  /**
+   * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
+   */
+  observed_at: string;
 }
 /**
  * Callable tool exposed to agents (function, API, MCP tool, search, code interpreter). Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at).
@@ -1394,4 +1440,90 @@ export interface McpServer {
    * Deployment environment; the same vocabulary as TelemetryEvent.environment.
    */
   environment?: "production" | "staging" | "development" | "test" | "sandbox" | "unknown";
+}
+/**
+ * Workload identity an agent, tool, service or MCP server runs as (an Entra app registration, service principal or managed identity). It records who the workload is and where the record came from; the access it holds is carried on ENTITLED_TO edges. client_id is an identifier, never a credential: no secret, certificate or token is stored. attributes holds collection state written by the identity connector (PRP-118). Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at).
+ */
+export interface WorkloadIdentity {
+  /**
+   * Contract version of the document; major 1 for every catalog v1 schema.
+   */
+  schema_version: string;
+  /**
+   * Stable canonical ID of this entity. Canonical ID (canonical_id.schema.json) whose type segment is 'workload_identity'.
+   */
+  id: string;
+  entity_type: "workload_identity";
+  /**
+   * Monotonic document version, incremented on every accepted write.
+   */
+  version: number;
+  /**
+   * Opaque optimistic-concurrency token. A mismatch on write returns the stale_version error.
+   */
+  etag: string;
+  /**
+   * Entity lifecycle state.
+   */
+  lifecycle_status: "draft" | "active" | "deprecated" | "retired";
+  /**
+   * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
+   */
+  created_at: string;
+  /**
+   * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
+   */
+  updated_at: string;
+  /**
+   * Sovereign cloud boundary. Government data is never bridged to Commercial.
+   */
+  cloud: "commercial" | "government";
+  /**
+   * Customer segment of the canonical ID grammar.
+   */
+  customer_id: string;
+  /**
+   * Owning domain; authorization scope anchor. Canonical ID (canonical_id.schema.json) whose type segment is 'domain'.
+   */
+  domain_id: string;
+  /**
+   * Data classification label; unknown when not yet classified.
+   */
+  classification?: "public" | "internal" | "confidential" | "restricted" | "unknown";
+  /**
+   * Azure region holding the authoritative copy; null when unknown.
+   */
+  residency_region?: string | null;
+  attributes?: Attributes;
+  /**
+   * Human-readable label for a non-person entity. Never a person's name.
+   */
+  display_name: string;
+  /**
+   * Kind of identity. Open-ended: readers must tolerate unknown values. entra_agent_id is used only if PRP-118's verification finds a documented API.
+   */
+  identity_kind:
+    | "app_registration"
+    | "service_principal"
+    | "managed_identity_system"
+    | "managed_identity_user"
+    | "entra_agent_id"
+    | "other";
+  /**
+   * Application (client) ID, lowercase hyphenated GUID, or null when unknown. An identifier, not a credential.
+   */
+  client_id?: string | null;
+  /**
+   * Azure resource ID of the identity or of the resource it belongs to; null when it has none.
+   */
+  resource_id?: string | null;
+  /**
+   * declared: stated by an operator or a registered manifest. discovered: found by a connector.
+   */
+  discovery: "declared" | "discovered";
+  /**
+   * Connector that discovered the identity; null when declared.
+   */
+  source_connector_id?: string | null;
+  tags?: Tags7;
 }

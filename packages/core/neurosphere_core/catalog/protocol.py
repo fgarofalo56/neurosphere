@@ -83,6 +83,7 @@ EntityTypeName = Literal[
     "run_reference",
     "grant",
     "mcp_server",
+    "workload_identity",
 ]
 RelationTypeName = Literal[
     "invokes",
@@ -95,6 +96,8 @@ RelationTypeName = Literal[
     "depends_on",
     "supersedes",
     "grants_access_to",
+    "runs_as",
+    "entitled_to",
 ]
 LifecycleName = Literal["draft", "active", "deprecated", "retired"]
 Direction = Literal["out", "in", "both"]
@@ -143,7 +146,7 @@ class EntityFilter(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    entity_types: Annotated[list[EntityTypeName] | None, Field(max_length=14)] = None
+    entity_types: Annotated[list[EntityTypeName] | None, Field(max_length=15)] = None
     domain_ids: Annotated[list[CanonicalIdStr] | None, Field(max_length=100)] = None
     lifecycle_statuses: Annotated[list[LifecycleName] | None, Field(max_length=4)] = None
 
@@ -153,7 +156,7 @@ class EdgeFilter(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    relation_types: Annotated[list[RelationTypeName] | None, Field(max_length=10)] = None
+    relation_types: Annotated[list[RelationTypeName] | None, Field(max_length=12)] = None
     statuses: Annotated[
         list[Literal["asserted", "inferred", "curated"]] | None, Field(max_length=3)
     ] = None

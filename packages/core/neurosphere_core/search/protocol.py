@@ -38,6 +38,7 @@ SearchEntity = Literal[
     "run_reference",
     "grant",
     "mcp_server",
+    "workload_identity",
 ]
 
 
@@ -46,7 +47,7 @@ class SearchFilters(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    entities: Annotated[list[SearchEntity] | None, Field(max_length=14)] = None
+    entities: Annotated[list[SearchEntity] | None, Field(max_length=15)] = None
     domain_ids: Annotated[list[CanonicalIdStr] | None, Field(max_length=100)] = None
 
 

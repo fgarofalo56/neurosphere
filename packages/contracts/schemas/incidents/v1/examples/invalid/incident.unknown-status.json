@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0.0",
+  "incident_id": "inc-2026-12-0001",
+  "version": 3,
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "title": "Policy violation on support-bot",
+  "severity": "high",
+  "status": "reopened",
+  "owner_id": "commercial:contoso:entra:person:p-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "alert_rule_id": "high-severity-violations",
+  "opened_at": "2026-12-05T09:00:00Z",
+  "acknowledged_at": "2026-12-05T09:10:00Z",
+  "resolved_at": null,
+  "links": [
+    {
+      "link_kind": "policy_violation",
+      "ref": "violation-0001"
+    },
+    {
+      "link_kind": "map_node",
+      "ref": "commercial:contoso:foundry:agent:support-bot"
+    }
+  ],
+  "affected_entity_ids": [
+    "commercial:contoso:foundry:agent:support-bot"
+  ],
+  "ticket_refs": [
+    {
+      "system": "github_issues",
+      "ticket_key": "example-org/example-repo#42",
+      "url": "https://github.example.invalid/example-org/example-repo/issues/42",
+      "created_at": "2026-12-05T10:20:00Z",
+      "intent_id": "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8",
+      "audit_id": "1c2d3e4f-5061-4b72-9c83-a4b5c6d7e8f9"
+    }
+  ],
+  "correlation_id": "corr-0001",
+  "subject_id": "commercial:contoso:foundry:agent:support-bot",
+  "last_signal_at": "2026-12-05T09:45:00Z",
+  "signal_count": 4,
+  "previous_incident_id": null
+}

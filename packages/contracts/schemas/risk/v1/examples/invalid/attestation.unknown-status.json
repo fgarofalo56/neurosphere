@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "attestation_id": "support-bot-owner-2026q4",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "subject_id": "commercial:contoso:neurosphere:owner:support-team",
+  "attestation_kind": "owner_recertification",
+  "campaign_id": "campaign-2026q4",
+  "statement_code": null,
+  "status": "done",
+  "due_at": "2026-12-31T00:00:00Z",
+  "attested_by": null,
+  "attested_at": null,
+  "evidence_ids": []
+}

@@ -106,6 +106,17 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/=-]{0,255}$",
       "description": "Reference to an evidence record (trace, span, access log, audit record or steward decision). A pointer, never the evidence payload."
     },
+    "external_asset_ref": {
+      "title": "ExternalAssetRef",
+      "description": "Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^?\\x00-\\x1f\\x7f]+$",
+      "not": {
+        "pattern": ":[^/@]*@"
+      }
+    },
     "relation_type": {
       "type": "string",
       "enum": [
@@ -118,9 +129,11 @@
         "owned_by",
         "depends_on",
         "supersedes",
-        "grants_access_to"
+        "grants_access_to",
+        "runs_as",
+        "entitled_to"
       ],
-      "description": "Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO)."
+      "description": "Relation name in wire form (lowercase snake_case of INVOKES, DELEGATES_TO, USES_MODEL, READS, WRITES, GROUNDED_BY, OWNED_BY, DEPENDS_ON, SUPERSEDES, GRANTS_ACCESS_TO, RUNS_AS, ENTITLED_TO)."
     },
     "entity_type": {
       "type": "string",
@@ -138,7 +151,8 @@
         "recommendation",
         "run_reference",
         "grant",
-        "mcp_server"
+        "mcp_server",
+        "workload_identity"
       ],
       "description": "Catalog entity type; equals the type segment of the entity's canonical ID."
     },
@@ -435,6 +449,65 @@
         "other"
       ],
       "description": "Kind of sensitive data a data asset holds; sits beside classification, not instead of it. Open-ended: readers must tolerate unknown values."
+    },
+    "external_label": {
+      "title": "ExternalLabel",
+      "description": "A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "system",
+        "label_kind",
+        "label_id",
+        "label_name",
+        "observed_at"
+      ],
+      "properties": {
+        "system": {
+          "type": "string",
+          "enum": [
+            "purview",
+            "unity_catalog",
+            "manual"
+          ],
+          "description": "Where the label came from. Open-ended: readers must tolerate unknown values."
+        },
+        "label_kind": {
+          "type": "string",
+          "enum": [
+            "sensitivity_label",
+            "classification",
+            "tag"
+          ]
+        },
+        "label_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Identifier of the label in the source system."
+        },
+        "label_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Display name of the label in the source system."
+        },
+        "source_asset_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/external_asset_ref"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Reference to the asset in the source system; a pointer, never fetched."
+        },
+        "observed_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
     },
     "approval_state": {
       "title": "AgentVersionApprovalState",

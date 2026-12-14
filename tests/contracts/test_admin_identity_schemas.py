@@ -66,6 +66,8 @@ def test_common_patterns_match_core() -> None:
         "notification_channel",
         "notification_subscription",
         "enforcement_binding",
+        # PRP-110 item 2: additive, open-ended.
+        "label_mapping",
     ]
 
 

@@ -151,7 +151,8 @@
         "recommendation",
         "run_reference",
         "grant",
-        "mcp_server"
+        "mcp_server",
+        "workload_identity"
       ]
     },
     "entity": {
@@ -464,7 +465,7 @@
           "description": "NS-02 relation names in lowercase snake_case.",
           "type": "array",
           "minItems": 1,
-          "maxItems": 10,
+          "maxItems": 12,
           "uniqueItems": true,
           "items": {
             "enum": [
@@ -477,7 +478,9 @@
               "owned_by",
               "depends_on",
               "supersedes",
-              "grants_access_to"
+              "grants_access_to",
+              "runs_as",
+              "entitled_to"
             ]
           }
         },

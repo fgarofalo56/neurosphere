@@ -40,6 +40,7 @@ from neurosphere_contracts.policy.v1.policy_definition import (
     ContentRuleParams,
     DataSensitivityAccessParams,
     EnforcementMode,
+    IdentityEntitlementParams,
     ModelAllowListParams,
     PolicyAppliesTo,
     PolicyDefinition,
@@ -82,6 +83,7 @@ __all__ = [
     "EvaluationStatus",
     "EvaluationTrigger",
     "ExceptionStatusName",
+    "IdentityEntitlementParams",
     "ModelAllowListParams",
     "PolicyAppliesTo",
     "PolicyDecisionMatch",
@@ -122,6 +124,7 @@ RuleKindName = Literal[
     "required_approval",
     "content_rule",
     "registration_required",
+    "identity_entitlement",
 ]
 EnforcementPointName = Literal[
     "gateway", "tool_call", "mcp_server", "mcp_client", "sdk", "budget", "registration"
@@ -141,6 +144,7 @@ RuleParams = (
     | RequiredApprovalParams
     | ContentRuleParams
     | RegistrationRequiredParams
+    | IdentityEntitlementParams
 )
 
 #: The closed rule-kind list, in contract order (PRP-99 ``PolicyRuleKind``; a test pins it).
@@ -154,6 +158,7 @@ RULE_KINDS: Final[tuple[RuleKindName, ...]] = (
     "required_approval",
     "content_rule",
     "registration_required",
+    "identity_entitlement",
 )
 
 #: The seven kinds PRP-105 evaluates (clarification 2).
@@ -171,7 +176,11 @@ EVALUATED_KINDS: Final[frozenset[RuleKindName]] = frozenset(
 
 #: Kinds in the contract whose evaluator a later PRP registers through ``rule_plugins``.
 LATER_KIND_OWNERS: Final[Mapping[str, str]] = MappingProxyType(
-    {"budget": "PRP-115", "required_attestation": "PRP-130"}
+    {
+        "budget": "PRP-115",
+        "required_attestation": "PRP-130",
+        "identity_entitlement": "PRP-119",
+    }
 )
 
 #: kind -> the parameter model its ``params`` must validate against (the schema's allOf).
@@ -186,6 +195,7 @@ PARAMS_MODEL_BY_KIND: Final[Mapping[str, type[BaseModel]]] = MappingProxyType(
         "required_approval": RequiredApprovalParams,
         "content_rule": ContentRuleParams,
         "registration_required": RegistrationRequiredParams,
+        "identity_entitlement": IdentityEntitlementParams,
     }
 )
 
@@ -202,6 +212,7 @@ POINTS_BY_RULE_KIND: Final[Mapping[str, tuple[EnforcementPointName, ...]]] = Map
         "required_approval": ("registration",),
         "content_rule": (),
         "registration_required": ("registration",),
+        "identity_entitlement": (),
     }
 )
 

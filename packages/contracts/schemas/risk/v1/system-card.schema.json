@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/risk/v1/system-card.schema.json",
+  "title": "SystemCard",
+  "description": "A generated agent or model card (PRP-110; written by PRP-131). Every field names where its value came from; a value that was not recorded is null with source_kind not_recorded, never an invented default. The card describes what is recorded in NeuroSphere and states no verdict. scope_note is a reason code set when a source was outside the reader's scope, so the card is incomplete for that reader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "card_id",
+    "card_kind",
+    "subject_id",
+    "generated_at",
+    "fields",
+    "export_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "card_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+    },
+    "card_kind": {
+      "type": "string",
+      "enum": [
+        "agent_card",
+        "model_card"
+      ]
+    },
+    "subject_id": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|model_deployment):[a-z0-9._/=-]+$",
+      "description": "Canonical id of the agent, agent version or model deployment the card describes."
+    },
+    "generated_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "fields": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/field"
+      },
+      "description": "Card fields, at most 100."
+    },
+    "export_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "SHA-256 digest of the exported card document, lowercase hex."
+    },
+    "scope_note": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/reason_code"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Reason code set when a source was outside the reader's scope; null otherwise."
+    }
+  },
+  "$defs": {
+    "field": {
+      "title": "SystemCardField",
+      "description": "One card field with its provenance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field_id",
+        "value",
+        "source_kind"
+      ],
+      "properties": {
+        "field_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,63}$"
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000,
+          "description": "Field text, 0 to 2000 characters, or null when not recorded. Recorded metadata only, never captured content."
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "catalog",
+            "evaluation",
+            "safety_evaluation",
+            "policy",
+            "risk",
+            "not_recorded"
+          ]
+        },
+        "source_ref": {
+          "anyOf": [
+            {
+              "$ref": "../../admin/v1/common.schema.json#/$defs/record_pointer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pointer to the source record: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null only when source_kind is not_recorded."
+        }
+      },
+      "if": {
+        "properties": {
+          "source_kind": {
+            "const": "not_recorded"
+          }
+        },
+        "required": [
+          "source_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "type": "null"
+          },
+          "source_ref": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "card_kind": {
+            "const": "model_card"
+          }
+        },
+        "required": [
+          "card_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:model_deployment:[a-z0-9._/=-]+$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$"
+          }
+        }
+      }
+    }
+  ]
+}

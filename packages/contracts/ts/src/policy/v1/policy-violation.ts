@@ -6,7 +6,7 @@
  */
 
 /**
- * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 adds identity_entitlement).
+ * Closed typed rule kind that selects the parameter object; open-ended: readers must tolerate unknown values (PRP-110 added identity_entitlement).
  */
 export type PolicyRuleKind =
   | "model_allow_list"
@@ -17,7 +17,8 @@ export type PolicyRuleKind =
   | "required_attestation"
   | "required_approval"
   | "content_rule"
-  | "registration_required";
+  | "registration_required"
+  | "identity_entitlement";
 /**
  * How serious a violation of the policy or rule is.
  */

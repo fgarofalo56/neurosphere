@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "entry_id": "inc-2026-12-0001-e2",
+  "incident_id": "inc-2026-12-0001",
+  "at": "2026-12-05T09:10:00Z",
+  "entry_kind": "status_changed",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "repeat_count": null,
+  "actor_id": "commercial:contoso:entra:person:p-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "status_from": "open",
+  "status_to": "acknowledged",
+  "ref": null,
+  "note": ""
+}

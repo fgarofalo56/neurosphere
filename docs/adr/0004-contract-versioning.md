@@ -318,3 +318,42 @@ conditionals, the generated Pydantic models do not enforce these rules: a writer
 
 **Snapshot.** `tests/contracts/fixtures/v1-baseline/` was refreshed in this change and
 `ALLOWED_TIGHTENINGS` is empty.
+
+## Amendment note (2026-12-13, PRP-110)
+
+Governance contracts B, additive inside `v1`. Nothing reads or writes the new shapes yet; the
+consuming PRPs (PRP-114 to PRP-134) do.
+
+- New area `estate/v1`: `UsageReport` (aggregates only, no per-user rows).
+- New area `risk/v1`: `AiSystem`, `RiskTierDetermination`, `ImpactAssessment`, `Attestation`
+  and `SystemCard`. The tier values are placeholders the customer records, never a legal
+  classification made by the product.
+- New area `incidents/v1`: `AlertRule`, `Incident`, `IncidentTimelineEntry` and `TicketRef`.
+- `evaluation/v1`: `SafetyEvaluationRecord`. `policy/v1`: `RegistrationCheckRequest` and
+  `RegistrationCheckResponse`.
+- `catalog/v1`: entity `workload_identity`, relations `runs_as` and `entitled_to` with their
+  `Entitlement` values, `ExternalLabel`, `LabelMapping`, `LineageEdgeExport`; optional
+  `GroundingSource.external_labels`.
+- `admin/v1` common: `person_id` (a person, never a service principal) and `record_pointer`.
+- Enum values: policy rule kind `identity_entitlement`, `admin_kind` `label_mapping`, manifest
+  write actions `lineage_push` and `ticket_create`, three recommendation kinds and nine
+  `NotificationEventClass` values.
+
+**Open-ended enums.** Every new enum that says so in its description is open-ended: readers
+must tolerate unknown values.
+
+**Loosened bounds.** The query `relations` filter accepts 12 relation types instead of 10, and
+`NotificationSubscription.event_classes` accepts 25 classes instead of 16. Both bounds equal the
+size of the enum they select from and must grow with it.
+
+**Unknown, withheld and zero are different.** Counts and figures are null when unknown, never 0.
+`UsageMetric.suppressed_below` marks a figure that exists but is withheld because the group is
+too small; `value` is null in that case too.
+
+**Rules the generated models do not enforce.** The conditional rules of these schemas (status
+against timestamps, result against exit code, currency against unit, cloud against the prefix of
+`domain_id`, and userinfo in asset references) exist in JSON Schema only. A writer must validate
+against the JSON Schema or repeat the rule in core. PRP-110's completion note lists them.
+
+**Snapshot.** `tests/contracts/fixtures/v1-baseline/` was refreshed in this change, after the
+independent review, and `ALLOWED_TIGHTENINGS` is empty.

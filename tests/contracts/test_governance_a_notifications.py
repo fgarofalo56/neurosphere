@@ -121,9 +121,10 @@ def test_titles() -> None:
     assert load_schema(DELIVERY)["title"] == "NotificationDelivery"
 
 
-def test_event_classes_are_the_sixteen() -> None:
+def test_event_classes_keep_the_original_sixteen_first() -> None:
     values = load_schema(SUBSCRIPTION)["$defs"]["event_class"]["enum"]
-    assert len(values) == 16
+    assert len(values) == 25  # 16 from PRP-99 plus 9 from PRP-110
+    assert values[15] == "channel_delivery_failed"
     assert "channel_delivery_failed" in values
     assert "policy_violation_opened" in values
 
@@ -131,7 +132,7 @@ def test_event_classes_are_the_sixteen() -> None:
 def test_subscription_bounds_and_default() -> None:
     props = load_schema(SUBSCRIPTION)["properties"]
     assert props["event_classes"]["minItems"] == 1
-    assert props["event_classes"]["maxItems"] == 16
+    assert props["event_classes"]["maxItems"] == 25  # every event class (PRP-110)
     assert props["audience_roles"]["minItems"] == 1
     assert props["audience_roles"]["maxItems"] == 6
     assert props["min_severity"]["default"] == "medium"

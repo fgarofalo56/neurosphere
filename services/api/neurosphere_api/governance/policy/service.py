@@ -98,7 +98,6 @@ from neurosphere_api.governance.policy.models import (
 )
 
 __all__ = [
-    "ANNOUNCED_RULE_KINDS",
     "MAX_STATUS_DOMAINS",
     "OPERATION_DRAFT_CREATE",
     "OPERATION_DRAFT_REPLACE",
@@ -112,10 +111,6 @@ OPERATION_DRAFT_REPLACE: Final = "govpolicy.draft_replace"
 #: At most this many domains get a run-status read per ``GET /status`` (bounded; the view says
 #: ``runs_truncated`` when the caller can read more).
 MAX_STATUS_DOMAINS: Final = 50
-#: Rule kinds announced by later PRPs that are not yet in the PRP-99 closed list
-#: (``identity_entitlement``: PRP-110 adds the kind, PRP-119 its evaluator). ``GET /status``
-#: reports them ``evaluator_unavailable`` so nobody mistakes them for evaluated.
-ANNOUNCED_RULE_KINDS: Final = ("identity_entitlement",)
 
 
 def _timestamp(moment: datetime) -> str:
@@ -512,13 +507,12 @@ class GovernancePolicyService:
         return BindingList(items=items)
 
     def rule_kind_statuses(self) -> list[RuleKindStatusView]:
-        """Every contract kind, every announced kind and anything a plugin registered or
-        reported, in that order without repeats."""
+        """Every contract kind and anything a plugin registered or reported, in that order
+        without repeats."""
         registry = self._plane.registry
         kinds = dict.fromkeys(
             (
                 *RULE_KINDS,
-                *ANNOUNCED_RULE_KINDS,
                 *registry.available_kinds,
                 *(u.kind for u in registry.unavailable_kinds),
             )

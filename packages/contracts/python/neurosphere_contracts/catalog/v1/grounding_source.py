@@ -85,6 +85,12 @@ class GroundingSource(BaseModel):
     sensitivity_categories: Annotated[
         common.SensitivityCategories | None, Field(validate_default=True)
     ] = []
+    external_labels: Annotated[
+        list[common.ExternalLabel] | None, Field(max_length=32, validate_default=True)
+    ] = []
+    """
+    Labels from a customer catalog or an operator, by reference (PRP-110). Empty when none. A steward-curated, locked value wins over a customer label, and a customer label wins over a NeuroSphere inference.
+    """
     residency_geography: common.ResidencyGeography | None = None
     """
     Coarse geography of the authoritative copy; null when not declared (consumers derive it from residency_region).

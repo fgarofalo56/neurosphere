@@ -96,6 +96,43 @@
         "keyword": "enum"
       },
       "reason": "mode is off, audit or enforce"
+    },
+    {
+      "file": "valid/policy-definition.identity-entitlement.json",
+      "schema": "policy-definition.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/registration-check-request.pipeline.json",
+      "schema": "registration-check-request.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/registration-check-response.warn.json",
+      "schema": "registration-check-response.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/registration-check-request.bad-run-ref.json",
+      "schema": "registration-check-request.schema.json",
+      "valid": false,
+      "derived_from": "valid/registration-check-request.pipeline.json",
+      "expected_error": {
+        "instance_path": "/pipeline/run_ref",
+        "keyword": "pattern"
+      },
+      "reason": "run_ref is a short reference without spaces or query characters"
+    },
+    {
+      "file": "invalid/registration-check-response.exit-code-3.json",
+      "schema": "registration-check-response.schema.json",
+      "valid": false,
+      "derived_from": "valid/registration-check-response.warn.json",
+      "expected_error": {
+        "instance_path": "/exit_code",
+        "keyword": "enum"
+      },
+      "reason": "exit_code is exactly 0, 1 or 2"
     }
   ]
 }

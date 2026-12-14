@@ -1,0 +1,21 @@
+{
+  "description": "Examples for estate v1 (PRP-110). Each invalid example is a valid example with exactly one mutation (derived_from).",
+  "examples": [
+    {
+      "file": "valid/usage-report.github-copilot-month.json",
+      "schema": "usage-report.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/usage-report.negative-value.json",
+      "schema": "usage-report.schema.json",
+      "valid": false,
+      "derived_from": "valid/usage-report.github-copilot-month.json",
+      "expected_error": {
+        "instance_path": "/metrics/0/value",
+        "keyword": "minimum"
+      },
+      "reason": "a metric value is >= 0 or null; unknown is null, never a negative number"
+    }
+  ]
+}

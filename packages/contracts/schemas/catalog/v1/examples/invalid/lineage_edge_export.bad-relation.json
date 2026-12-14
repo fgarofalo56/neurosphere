@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "export_id": "lineage-finance-001",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:finance",
+  "target_system": "purview",
+  "edges": [
+    {
+      "source_id": "commercial:contoso:foundry:agent_version:support-bot/v3",
+      "target_id": "commercial:contoso:foundry:grounding_source:index/hr-policies",
+      "relation_type": "invokes",
+      "status": "asserted",
+      "external_target_ref": "purview://asset/synthetic-hr-policies",
+      "evidence_ids": [
+        "trace-0001"
+      ]
+    },
+    {
+      "source_id": "commercial:contoso:foundry:agent:support-bot",
+      "target_id": "commercial:contoso:foundry:grounding_source:index/eu-claims",
+      "relation_type": "writes",
+      "status": "curated",
+      "external_target_ref": "purview://asset/synthetic-eu-claims",
+      "evidence_ids": []
+    }
+  ],
+  "generated_at": "2026-12-01T08:00:00Z"
+}

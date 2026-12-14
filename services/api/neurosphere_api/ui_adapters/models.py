@@ -62,7 +62,7 @@ class CatalogDomainSearchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     term: Annotated[StrictStr, Field(max_length=256)]
-    entity_types: Annotated[list[EntityTypeName] | None, Field(max_length=14)] = None
+    entity_types: Annotated[list[EntityTypeName] | None, Field(max_length=15)] = None
     budget: Budget
 
 

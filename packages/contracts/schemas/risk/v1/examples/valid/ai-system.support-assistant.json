@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "ai_system_id": "support-assistant",
+  "version": 1,
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:support",
+  "display_name": "Support assistant",
+  "member_ids": [
+    "commercial:contoso:foundry:agent:support-bot",
+    "commercial:contoso:foundry:agent_version:support-bot/v3",
+    "commercial:contoso:foundry:model_deployment:contoso-aoai-eus/gpt-4o-prod"
+  ],
+  "owner_ids": [
+    "commercial:contoso:entra:person:p-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  ],
+  "intended_use": "Answers customer support questions from the published knowledge base for the support team.",
+  "state": "registered",
+  "current_determination_id": "support-assistant-d1",
+  "created_at": "2026-12-01T09:00:00Z",
+  "updated_at": "2026-12-02T09:00:00Z"
+}

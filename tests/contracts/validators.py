@@ -656,7 +656,15 @@ _CATALOG_FIELDS = _ALL_ID_FIELDS | {
     "has_owner",
 }
 # PRP-70 item 1: restored-scope fields apply only to the catalog entities that carry them.
-_RESTORED_TAGGED = ("agent", "agent_version", "tool", "service", "mcp_server", "model_deployment")
+_RESTORED_TAGGED = (
+    "agent",
+    "agent_version",
+    "tool",
+    "service",
+    "mcp_server",
+    "model_deployment",
+    "workload_identity",
+)
 _RESTORED_FIELDS: Mapping[str, frozenset[str]] = {
     **{entity: frozenset({"tag"}) for entity in _RESTORED_TAGGED},
     "agent": frozenset({"tag", "capability"}),
@@ -687,6 +695,7 @@ _RESIDENCY_REGION_ENTITIES = frozenset(
         "run_reference",
         "grant",
         "mcp_server",
+        "workload_identity",
     }
 )
 _RECOMMENDATION_EXTRA = frozenset({"score", "baseline_amount", "projected_amount", "advisory"})
@@ -715,6 +724,8 @@ FIELD_APPLICABILITY: Mapping[str, frozenset[str]] = {
             # PRP-37 (#148 item 1): grants and MCP servers are queryable catalog entities.
             "grant",
             "mcp_server",
+            # PRP-110: workload identities are queryable catalog entities.
+            "workload_identity",
         )
     },
     "recommendation": frozenset(_CATALOG_FIELDS | _RECOMMENDATION_EXTRA),
@@ -1175,15 +1186,18 @@ _ENTITIES = (
     "run_reference",
     "service",
     "tool",
+    "workload_identity",
 )
 _RELATIONS = (
     "delegates_to",
     "depends_on",
+    "entitled_to",
     "grants_access_to",
     "grounded_by",
     "invokes",
     "owned_by",
     "reads",
+    "runs_as",
     "uses_model",
     "writes",
 )
@@ -1425,6 +1439,7 @@ def single_document_validators(
             "interactions/v1/interaction-export-manifest.schema.json": (check_encrypted_ref_cloud,),
             "policy/v1/policy-exception.schema.json": (check_policy_exception_window,),
             "policy/v1/policy-decision-request.schema.json": (check_decision_request_subject,),
+            "policy/v1/registration-check-request.schema.json": (check_registration_check_subject,),
         }
     )
     return table
@@ -1556,3 +1571,14 @@ def check_decision_request_subject(doc: Doc) -> Problems:
     if any(doc.get(name) for name in _DECISION_SUBJECT_FIELDS) or doc.get("data_asset_ids"):
         return []
     return ["request names no subject: set an agent, tool, MCP server, model or data asset"]
+
+
+def check_registration_check_subject(doc: Doc) -> Problems:
+    """A RegistrationCheckRequest names an agent or an agent version (PRP-110).
+
+    The generator drops the schema's ``anyOf``-required rule and the nullable members default to
+    null, so a null counts as absent here.
+    """
+    if doc.get("agent_id") or doc.get("agent_version_id"):
+        return []
+    return ["request names no subject: set agent_id or agent_version_id"]

@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/risk/v1/attestation.schema.json",
+  "title": "Attestation",
+  "description": "One attestation obligation and, once made, the statement that answers it (PRP-110; written by PRP-130). The subject is an owner record for owner_recertification and an agent or agent version for agent_attestation. Until status is attested, statement_code, attested_by and attested_at are null: a pending, overdue or waived obligation never carries a statement nobody made. It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "attestation_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "subject_id",
+    "attestation_kind",
+    "campaign_id",
+    "statement_code",
+    "status",
+    "due_at",
+    "attested_by",
+    "attested_at",
+    "evidence_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "attestation_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "subject_id": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|owner):[a-z0-9._/=-]+$",
+      "description": "Canonical id of the agent, agent version or owner record the obligation is about."
+    },
+    "attestation_kind": {
+      "type": "string",
+      "enum": [
+        "owner_recertification",
+        "agent_attestation"
+      ]
+    },
+    "campaign_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9._-]{1,128}$",
+      "default": null,
+      "description": "Opaque campaign record id; null for an attestation outside a campaign."
+    },
+    "statement_code": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "still_owned",
+            "still_needed",
+            "config_reviewed",
+            "retire_requested"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Statement the person made; null until status is attested. Open-ended: readers must tolerate unknown values."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "attested",
+        "overdue",
+        "waived"
+      ]
+    },
+    "due_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "attested_by": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/person_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Pseudonymous person id of the person who made the statement, derived by the server; null until status is attested."
+    },
+    "attested_at": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the statement was made; null until then."
+    },
+    "evidence_ids": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._:/=#-]{1,256}$"
+      },
+      "description": "Opaque ids of evidence the owner cited, at most 50."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "attested"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "statement_code": {
+            "type": "string"
+          },
+          "attested_by": {
+            "type": "string"
+          },
+          "attested_at": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "statement_code": {
+            "type": "null"
+          },
+          "attested_by": {
+            "type": "null"
+          },
+          "attested_at": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "attestation_kind": {
+            "const": "owner_recertification"
+          }
+        },
+        "required": [
+          "attestation_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:owner:[a-z0-9._/=-]+$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          },
+          "subject_id": {
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          },
+          "subject_id": {
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ]
+}

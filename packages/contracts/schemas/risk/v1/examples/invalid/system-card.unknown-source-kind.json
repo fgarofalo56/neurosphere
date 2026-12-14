@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0.0",
+  "card_id": "support-bot-v3-card",
+  "card_kind": "agent_card",
+  "subject_id": "commercial:contoso:foundry:agent_version:support-bot/v3",
+  "generated_at": "2026-12-03T09:00:00Z",
+  "fields": [
+    {
+      "field_id": "display_name",
+      "value": "Support bot",
+      "source_kind": "guess",
+      "source_ref": "catalog/agent_version/support-bot-v3"
+    },
+    {
+      "field_id": "safety_evaluation",
+      "value": null,
+      "source_kind": "not_recorded",
+      "source_ref": null
+    }
+  ],
+  "export_sha256": "abababababababababababababababababababababababababababababababab",
+  "scope_note": null
+}

@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/risk/v1/impact-assessment.schema.json",
+  "title": "ImpactAssessment",
+  "description": "A customer-authored impact assessment for one AI system (PRP-110; container impact_assessments, declared by PRP-127). Section narratives are customer-authored text of at most 8000 characters: never captured content and never a NeuroSphere verdict. The narrative member is named narrative, not response, so the ingest body guard is not tripped. Approval is a recorded review outcome, not a statement about the system.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "assessment_id",
+    "ai_system_id",
+    "version",
+    "status",
+    "template_id",
+    "sections",
+    "review_item_id",
+    "approved_at",
+    "audit_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "authored_by",
+    "created_at",
+    "updated_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "assessment_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+    },
+    "ai_system_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of this assessment, incremented on every accepted write."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in_review",
+        "approved",
+        "rejected",
+        "superseded"
+      ]
+    },
+    "template_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Template the sections follow."
+    },
+    "sections": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/section"
+      },
+      "description": "Assessment sections, at most 50."
+    },
+    "review_item_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[A-Za-z0-9._-]{1,128}$",
+      "description": "Review item that decides the assessment; null before review."
+    },
+    "approved_at": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the assessment was approved; null until then."
+    },
+    "audit_id": {
+      "anyOf": [
+        {
+          "$ref": "../../audit/v1/audit-record.schema.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Audit record of the approval; null until approved."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "authored_by": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/person_id",
+      "description": "Pseudonymous person id of the author."
+    },
+    "created_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "updated_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "review_item_id": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": "string"
+          },
+          "audit_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approved_at": {
+            "type": "null"
+          },
+          "audit_id": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "section": {
+      "title": "ImpactAssessmentSection",
+      "description": "One assessment section with customer-authored narrative text.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "section_id",
+        "title",
+        "narrative",
+        "control_ids"
+      ],
+      "properties": {
+        "section_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "narrative": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Customer-authored text, 0 to 8000 characters. Never captured content and never a NeuroSphere verdict."
+        },
+        "control_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
+          },
+          "description": "Control ids the section addresses (the control_id grammar of compliance/v1 Control), at most 32."
+        }
+      }
+    }
+  }
+}

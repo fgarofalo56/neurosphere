@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/estate/v1/usage-report.schema.json",
+  "title": "UsageReport",
+  "description": "Aggregate usage of one SaaS or developer AI assistant over one reporting period, as the vendor declares it (PRP-110; written by the estate connectors PRP-122 to PRP-126). Only aggregates are stored: no per-user rows, no prompts, no completions. A metric value is a number >= 0, or null when the vendor did not report it: unknown is null, never 0. Granularity is whatever the vendor declares and is never re-bucketed here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "report_id",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "source_system",
+    "connector_id",
+    "period_start",
+    "period_end",
+    "granularity",
+    "metrics",
+    "per_user_available",
+    "collected_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "report_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Report identifier, unique per customer."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "source_system": {
+      "type": "string",
+      "enum": [
+        "m365_copilot",
+        "copilot_studio",
+        "github_copilot",
+        "cursor",
+        "openai_enterprise",
+        "anthropic_claude",
+        "claude_code",
+        "other"
+      ],
+      "description": "Assistant the report describes. Open-ended: readers must tolerate unknown values. Connector build order is decided by the connector PRPs, not by this list."
+    },
+    "connector_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/slug",
+      "description": "Connector that collected the report."
+    },
+    "period_start": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "period_end": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "granularity": {
+      "type": "string",
+      "enum": [
+        "day",
+        "week",
+        "month",
+        "period_total"
+      ],
+      "description": "Bucket size as declared by the vendor."
+    },
+    "metrics": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "$ref": "#/$defs/metric"
+      },
+      "description": "Aggregate metrics; at most 64."
+    },
+    "per_user_available": {
+      "type": "boolean",
+      "description": "True when the vendor can report per-user figures. Aggregates only are stored whatever this says."
+    },
+    "collected_at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "metric": {
+      "title": "UsageMetric",
+      "description": "One aggregate figure. Unknown is null, never 0.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "metric",
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": [
+            "seats_assigned",
+            "seats_active",
+            "active_users",
+            "interactions",
+            "suggestions_shown",
+            "suggestions_accepted",
+            "lines_accepted",
+            "agents_published",
+            "cost",
+            "sign_ins",
+            "consent_grants_admin",
+            "consent_grants_user",
+            "tokens"
+          ],
+          "description": "Open-ended: readers must tolerate unknown values."
+        },
+        "feature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "default": null,
+          "description": "Vendor feature the figure belongs to, as a lowercase token; null for the whole product."
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Figure as reported, or null when unknown. Never 0 for unknown."
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "count",
+            "currency",
+            "tokens"
+          ]
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]{3}$",
+          "default": null,
+          "description": "ISO 4217 code when the unit is currency and a value is present; null for every other unit."
+        },
+        "suppressed_below": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 2,
+          "maximum": 1000,
+          "default": null,
+          "description": "Set when the vendor withholds a figure for privacy: the figure exists but is smaller than this number (2 to 1000), so value is null. Unknown stays null in both fields: a null value with a null suppressed_below means the vendor did not report it."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "cost"
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "currency"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "tokens"
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "tokens"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "count",
+                  "tokens"
+                ]
+              }
+            },
+            "required": [
+              "unit"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "const": "currency"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "unit",
+              "value"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "suppressed_below": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "suppressed_below"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ]
+}

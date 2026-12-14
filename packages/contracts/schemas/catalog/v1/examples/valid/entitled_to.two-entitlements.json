@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "id": "commercial:contoso:neurosphere:entitled_to:e-ent-0001",
+  "relation_type": "entitled_to",
+  "version": 1,
+  "etag": "\"entitled_to-etag-1\"",
+  "source_id": "commercial:contoso:entra:workload_identity:support-bot-mi",
+  "target_id": "commercial:contoso:foundry:grounding_source:index/hr-policies",
+  "cloud": "commercial",
+  "customer_id": "contoso",
+  "domain_id": "commercial:contoso:neurosphere:domain:finance",
+  "provenance": {
+    "method": "import",
+    "source_id": "entra-identity",
+    "recorded_at": "2026-12-01T08:00:00Z"
+  },
+  "evidence_ids": [],
+  "security_evidence_ids": [],
+  "confidence": 1,
+  "first_observed": "2026-12-01T08:00:00Z",
+  "last_observed": "2026-12-01T08:00:00Z",
+  "validity": {
+    "valid_from": "2026-12-01T08:00:00Z",
+    "valid_to": null
+  },
+  "status": "asserted",
+  "lock": {
+    "locked": false
+  },
+  "created_at": "2026-12-01T08:00:00Z",
+  "updated_at": "2026-12-01T08:00:00Z",
+  "entitlements": [
+    {
+      "grant_kind": "azure_role_assignment",
+      "role_or_permission": "Storage Blob Data Reader",
+      "role_definition_ref": "/providers/Microsoft.Authorization/roleDefinitions/00000000-0000-4000-8000-0000000000b1",
+      "scope_ref": "/subscriptions/00000000-0000-4000-8000-0000000000aa/resourceGroups/rg-support",
+      "plane": "data",
+      "access": "read",
+      "source": "arm",
+      "first_observed": "2026-12-01T08:00:00Z",
+      "last_observed": "2026-12-01T08:00:00Z",
+      "valid_to": null,
+      "access_reason": null
+    },
+    {
+      "grant_kind": "app_role_assignment",
+      "role_or_permission": "Mail.ReadWrite",
+      "role_definition_ref": null,
+      "scope_ref": null,
+      "plane": "data",
+      "access": "admin",
+      "source": "entra_graph",
+      "first_observed": "2026-12-01T08:00:00Z",
+      "last_observed": "2026-12-02T08:00:00Z",
+      "valid_to": null,
+      "access_reason": "unmapped_role"
+    }
+  ]
+}
