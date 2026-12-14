@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurosphere.invalid/schemas/incidents/v1/incident-timeline-entry.schema.json",
+  "title": "IncidentTimelineEntry",
+  "description": "One append-only entry in an incident's timeline (PRP-110; written by PRP-132). Entries carry ids, a kind and, for a person's comment, bounded customer-authored text in note; never captured content. signal_repeated records a repeat of the grouped signal (repeat_count is the running count once repeats are summarised, null otherwise) and signal_cleared records that the source stopped reporting it; neither resolves the incident, a person does. cloud, customer_id and domain_id repeat the incident's partition so the entry can be scope-filtered on its own.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "entry_id",
+    "incident_id",
+    "at",
+    "entry_kind",
+    "cloud",
+    "customer_id",
+    "domain_id",
+    "repeat_count",
+    "actor_id",
+    "status_from",
+    "status_to",
+    "ref",
+    "note"
+  ],
+  "properties": {
+    "schema_version": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/schema_version"
+    },
+    "entry_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/record_id"
+    },
+    "incident_id": {
+      "$ref": "../../admin/v1/common.schema.json#/$defs/record_id"
+    },
+    "at": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
+    },
+    "entry_kind": {
+      "type": "string",
+      "enum": [
+        "opened",
+        "status_changed",
+        "linked",
+        "owner_changed",
+        "note",
+        "ticket_created",
+        "notification_sent",
+        "action_proposed",
+        "action_executed",
+        "signal_repeated",
+        "signal_cleared"
+      ],
+      "description": "What happened. Open-ended: readers must tolerate unknown values."
+    },
+    "cloud": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/cloud"
+    },
+    "customer_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/customer_id"
+    },
+    "domain_id": {
+      "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
+    },
+    "repeat_count": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "default": null,
+      "description": "Running number of repeats this entry summarises (1 or more); null unless entry_kind is signal_repeated."
+    },
+    "actor_id": {
+      "anyOf": [
+        {
+          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Pseudonymous principal that caused the entry; null for a worker."
+    },
+    "status_from": {
+      "anyOf": [
+        {
+          "$ref": "incident.schema.json#/$defs/status"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Status before the change; set for status_changed, null otherwise."
+    },
+    "status_to": {
+      "anyOf": [
+        {
+          "$ref": "incident.schema.json#/$defs/status"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Status after the change; set for status_changed, null otherwise."
+    },
+    "ref": {
+      "anyOf": [
+        {
+          "$ref": "../../catalog/v1/common.schema.json#/$defs/evidence_id"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Opaque id of the thing the entry is about (a linked record, a ticket key, an intent id); null when there is none."
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Plain-text comment written by a person, 0 to 2000 characters (empty for system entries). Customer-authored text, never captured content and never a NeuroSphere verdict; never rendered as markup."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "entry_kind": {
+            "const": "status_changed"
+          }
+        },
+        "required": [
+          "entry_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "status_from": {
+            "type": "string"
+          },
+          "status_to": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_kind": {
+            "const": "signal_repeated"
+          }
+        },
+        "required": [
+          "entry_kind"
+        ]
+      },
+      "else": {
+        "properties": {
+          "repeat_count": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_kind": {
+            "const": "status_changed"
+          }
+        },
+        "required": [
+          "entry_kind"
+        ]
+      },
+      "else": {
+        "properties": {
+          "status_from": {
+            "type": "null"
+          },
+          "status_to": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ]
+}

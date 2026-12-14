@@ -9017,6 +9017,13 @@
         "title": "ExternalAgentId",
         "type": "string"
       },
+      "ExternalAssetRef": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^[^?\\x00-\\x1f\\x7f]+$",
+        "title": "ExternalAssetRef",
+        "type": "string"
+      },
       "ExternalLabel": {
         "additionalProperties": false,
         "description": "A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.",
@@ -9048,7 +9055,7 @@
           "source_asset_ref": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SourceAssetRef"
+                "$ref": "#/components/schemas/ExternalAssetRef"
               },
               {
                 "type": "null"
@@ -22056,12 +22063,6 @@
         "title": "SortKey",
         "type": "object"
       },
-      "SourceAssetRef": {
-        "maxLength": 1024,
-        "minLength": 1,
-        "title": "SourceAssetRef",
-        "type": "string"
-      },
       "SourceLine": {
         "additionalProperties": false,
         "properties": {
@@ -32106,7 +32107,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -32458,7 +32459,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -32679,7 +32680,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -33329,7 +33330,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -41301,7 +41302,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {
@@ -41957,7 +41958,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 14,
+                  "maxItems": 15,
                   "type": "array"
                 },
                 {

@@ -76,6 +76,7 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 | 22 | Independent review (Opus, 2026-12-13): CHANGES REQUIRED, 3 blocking | Fix; defer | One rework round before the baseline refresh. Blocking: `SafetyEvaluationRecord.evidence_refs` accepts `javascript:`, `file:`, `http:` and token-bearing fragments; its `dataset` refuses ids that `evaluation-result` accepts; `determined_by` and the other person fields accept a service principal. The state and pattern tightenings are fixed in the same round, because they cannot be made after the freeze |
 | 23 | Review tightenings not taken | Take all; reject some | Not taken: `WorkloadIdentity` needing `client_id` or `resource_id` (an AWS or on-prem identity has neither an Azure client id nor an Azure resource id, ADR-0010; PRP-118 core enforces it for Entra), and `declared` refusing a connector id (a registered manifest may declare one). Reshaped: `RiskTierDetermination.answers` needs one answer unless the tier is `not_determined`; asset references refuse query strings, control characters and passwords, but keep `container@account` because storage URIs use it |
 | 24 | Consumer gaps found by the review | Add now; leave for later PRPs | Owner, 2026-12-13: add all four. `LineageEdgeExport.edges[].status` (PRP-121); `UsageReport` metrics `sign_ins`, `consent_grants_admin`, `consent_grants_user` and `tokens`, and `UsageMetric.suppressed_below` (PRP-126, GD-28); `IncidentLink.link_kind` `budget` (PRP-132) |
+| 25 | Confirmation pass (Haiku, 2026-12-13) | Take both leftovers; judge each | Taken: asset references also refuse `user:password@host` without a scheme. Not taken: a required `repeat_count` on `signal_repeated`, because PRP-132 criterion 4 appends one entry per repeat and counts only after 50, so null is the normal value for the first 50 |
 
 ## Context manifest
 
@@ -285,14 +286,29 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 | 5 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
 | 6 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
 | 7 | merged | worktree-agent-ad2548d4f9bf6c2a0 | sonnet; merged e7187877, 2026-12-13; contracts 4518 passed (orchestrator); sweep by the implementer: core 6455, api 3618, workers 1336, security/unit/sandbox 4418 passed; 1 core and 4 vitest load flakes passed on re-run |
-| 8 | in-progress | prp-110-governance-contracts-b | orchestrator; 2026-12-13; review returned CHANGES REQUIRED (clarification 22), rework round dispatching before the baseline refresh |
+| 8 | in-progress | prp-110-governance-contracts-b | orchestrator; 2026-12-13; review findings fixed (merged ad1343a9 and 92d4e9fd; confirmation pass: all 3 blockers closed), baseline refreshed after review; contracts 4691 passed, touched suites 5359 passed, 93 orchestrator probes, Snyk 0; final gates and CI running |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Provided names (for PRP-117 to PRP-134 authors):
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: none expected.
-- Follow-up issues:
-- Product check (can an operator use it without editing files): no, by design; contracts only.
+- Date and PR: 2026-12-13, PR #532.
+- Provided names (for PRP-114 to PRP-134 authors), in `neurosphere_contracts.<area>.v1.<module>`; the package `__init__` files re-export nothing, so import from the module (for example `neurosphere_contracts.risk.v1.risk_tier`):
+  - `catalog.v1`: `WorkloadIdentity`, `RunsAsRelation` (module `runs_as`), `EntitledToRelation` (module `entitled_to`), `Entitlement`, `ExternalLabel` (module `common`), `LabelMapping`, `LineageEdgeExport` (edges carry a required `status`); `GroundingSource.external_labels`; `common` fragment `external_asset_ref`.
+  - `policy.v1`: rule kind `identity_entitlement` with its parameters; `RegistrationCheckRequest`, `RegistrationCheckResponse`.
+  - `estate.v1`: `UsageReport` (metrics include `sign_ins`, `consent_grants_admin`, `consent_grants_user`, `tokens`; `UsageMetric.suppressed_below`).
+  - `risk.v1`: `AiSystem`, `RiskTierDetermination` (module `risk_tier`), `ImpactAssessment`, `Attestation`, `SystemCard`.
+  - `evaluation.v1`: `SafetyEvaluationRecord`. `incidents.v1`: `AlertRule`, `Incident`, `IncidentTimelineEntry`, `TicketRef`.
+  - `recommendations.v1`: kinds `shadow_ai_finding`, `unused_entitlement` and `excess_write_entitlement`. `notifications.v1`: nine event classes. `admin.v1`: `admin_kind` `label_mapping`; `common` fragments `person_id` and `record_pointer`. `connectors.v1`: write actions `lineage_push` and `ticket_create`.
+- Rules that exist in JSON Schema only, because the generator drops conditionals. The consuming PRP must validate against the schema or repeat the rule in core:
+  - PRP-121: cloud prefix of every edge; userinfo in `external_target_ref`. PRP-118 and PRP-120: userinfo in `scope_ref`, `role_definition_ref` and `source_asset_ref`; an Entra identity needs a client id or a resource id.
+  - PRP-122 to PRP-126: cost needs a currency, `tokens` needs unit `tokens`, a suppressed figure has no value.
+  - PRP-127: approval fields against assessment status; an answer unless the tier is `not_determined`.
+  - PRP-129: `pass` is exit 0 with at least one check, `fail` is exit 1 with a failed check, `warn` is never exit 1; a request names at least one id.
+  - PRP-130: statement, person and time are set only when `attested`; subject type follows the attestation kind.
+  - PRP-131: value and `source_ref` are set unless `not_recorded`; subject type follows `card_kind`. Evaluation ids in pointers are written `evaluation:<id>`.
+  - PRP-132: timestamps against incident status, `status_from`/`status_to` only on `status_changed`, condition filters only for their source. A reopened incident returns to `open`; there is no `reopened` status.
+  - Every stored document: `cloud` agrees with the prefix of `domain_id`.
+- Deviations: clarifications 13 to 25 (owner-approved parity edits, field additions and the `narrative` rename; consistency pins; review outcome; two review suggestions rejected with reasons).
+- Descoped items: none.
+- OPEN gates: none live. Vendor fields stay UNVERIFIED until each connector PRP verifies them.
+- Env vars for the operator: none.
+- Follow-up issues: see the PR.
+- Product check (can an operator use it without editing files): no, by design; contracts only. Nothing reads or writes these shapes yet.
