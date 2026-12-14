@@ -28,6 +28,7 @@ from typing import Any
 
 import pytest
 from neurosphere_api.admin.sources.coverage import CoveragePlane, configure_coverage
+from neurosphere_api.admin.sources.coverage.service import CoverageConfig
 from neurosphere_core.admin.estate import (
     ConnectorStatus,
     InMemoryConnectorLeaseStore,
@@ -59,6 +60,7 @@ def _status(customer: str, config_id: str, **over: Any) -> ConnectorStatus:
         "state": "healthy",
         "verification_file": "docs/connectors/verification/m365-copilot.md",
         "updated_at": NOW,
+        "last_run_at": NOW,
         "last_success_at": NOW,
         "resume_watermark": NOW,
     }
@@ -66,12 +68,25 @@ def _status(customer: str, config_id: str, **over: Any) -> ConnectorStatus:
     return ConnectorStatus(**body)
 
 
+def _lister(customer: str) -> Any:
+    """The customer's active configs (one m365 config each, named after the customer)."""
+
+    async def configs(customer_id: str) -> list[CoverageConfig]:
+        assert customer_id == customer, "the lister is asked for the caller's customer only"
+        return [CoverageConfig(f"{customer}-cfg", "m365_copilot", True, None)]
+
+    return configs
+
+
 @pytest.fixture
 def cworld(world: World) -> tuple[World, dict[str, InMemoryConnectorStatusRepository]]:
     repos: dict[str, InMemoryConnectorStatusRepository] = {}
     for name, dep in world.deployments.items():
         repos[name] = InMemoryConnectorStatusRepository(InMemoryConnectorLeaseStore())
-        configure_coverage(dep.app, CoveragePlane(statuses=repos[name]))
+        configure_coverage(
+            dep.app,
+            CoveragePlane(statuses=repos[name], configs=_lister(dep.customer), clock=lambda: NOW),
+        )
         _seed(dep, CONTROL_ADMIN_OID, expires_in=7 * 24 * 3600)
         _seed(dep, EXPIRED_CONTROL_OID, expires_in=10)
     return world, repos
@@ -161,7 +176,7 @@ def test_a_customer_level_admin_reads_every_installed_connector_merged(
     kinds = [i["connector_kind"] for i in items]
     assert kinds == sorted(kinds) and "cursor" in kinds
     assert [i["state"] for i in items if i["connector_kind"] == "m365_copilot"] == ["healthy"]
-    assert next(i for i in items if i["connector_kind"] == "cursor")["state"] == "not_configured"
+    assert next(i for i in items if i["connector_kind"] == "cursor")["state"] == "not_built"
 
 
 def test_the_answer_leaks_nothing_it_should_not(

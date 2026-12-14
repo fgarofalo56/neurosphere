@@ -18,7 +18,16 @@ __all__ = ["MAX_ENTRIES", "CoverageEntry", "CoveragePage", "CoverageState"]
 MAX_ENTRIES: Final = 200
 
 CoverageState = Literal[
-    "healthy", "degraded", "rate_limited", "failing", "not_built", "idle", "not_configured"
+    "healthy",
+    "degraded",
+    "rate_limited",
+    "failing",
+    "not_built",
+    "idle",
+    "not_configured",
+    "awaiting_first_run",
+    "disabled",
+    "stale",
 ]
 
 
@@ -29,7 +38,9 @@ class CoverageEntry(BaseModel):
     display_name: str
     #: The stored configuration this row belongs to; ``None`` when none exists.
     config_id: str | None
-    #: ``not_configured``: an installed connector with neither a config nor a status.
+    #: ``not_configured`` / ``not_built``: an installed connector with no config.
+    #: ``awaiting_first_run``: an active config the worker has not run yet. ``disabled``: the
+    #: config is switched off. ``stale``: the last run is older than the allowed age.
     state: CoverageState
     reason: str | None
     #: The descriptor's static one-line reason when the connector is not built.

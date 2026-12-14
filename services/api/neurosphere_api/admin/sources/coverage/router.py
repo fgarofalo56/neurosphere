@@ -34,10 +34,13 @@ ControlScope = Annotated[IdentityScope, Depends(require_customer_control(Permiss
 Plane = Annotated[CoveragePlane, Depends(get_plane)]
 
 _DESCRIPTION: Final = (
-    "What each installed estate connector covers and how fresh it is: every installed connector "
-    "(a scaffold with no configuration shows `not_configured` or its `not_built_reason`) merged "
-    "with the stored status of the caller's customer. Unknown values are null, never 0. "
-    "Customer-level `config.manage` only."
+    "What each installed estate connector covers and how fresh it is. Rows come from the "
+    "customer's active connector configurations and the installed connectors: a config with a "
+    "status shows it, one never run is `awaiting_first_run`, a switched-off one is `disabled`, a "
+    "connector with no config is `not_built` (with its reason) or `not_configured`. A run state "
+    "whose last run is older than three intervals (at least two hours) is `stale` with reason "
+    "`connector_runner_not_reporting`. Statuses of retired configurations are not listed. "
+    "Unknown values are null, never 0. Customer-level `config.manage` only."
 )
 
 
