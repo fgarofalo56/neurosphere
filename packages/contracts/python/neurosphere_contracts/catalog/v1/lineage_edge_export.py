@@ -42,9 +42,13 @@ class LineageEdgeExportEdge(BaseModel):
     Canonical ID (canonical_id.schema.json) whose type segment is 'grounding_source'.
     """
     relation_type: Literal["reads", "writes"]
-    external_target_ref: Annotated[StrictStr, Field(max_length=1024, min_length=1)]
+    external_target_ref: common.ExternalAssetRef
     """
     Reference to the target asset in the customer catalog; a pointer, never fetched.
+    """
+    status: common.RelationStatus
+    """
+    How the edge is known in NeuroSphere: asserted, inferred or curated. The customer sees it before approving the push, so an inferred edge is never presented as a fact.
     """
     evidence_ids: Annotated[
         list[common.EvidenceId] | None, Field(max_length=20, validate_default=True)

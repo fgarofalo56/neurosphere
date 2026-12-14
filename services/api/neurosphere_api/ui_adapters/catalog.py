@@ -61,7 +61,7 @@ Graph = Annotated[GraphQuery, Depends(get_graph)]
 Service = Annotated[CatalogService, Depends(get_service)]
 PageSize = Annotated[int, Query(ge=1, le=500)]
 CursorParam = Annotated[str | None, Query(max_length=2048)]
-EntityTypes = Annotated[list[EntityTypeName] | None, Query(max_length=14)]
+EntityTypes = Annotated[list[EntityTypeName] | None, Query(max_length=15)]
 Lifecycles = Annotated[list[LifecycleName] | None, Query(max_length=4)]
 
 

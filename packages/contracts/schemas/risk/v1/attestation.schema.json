@@ -91,7 +91,7 @@
     "attested_by": {
       "anyOf": [
         {
-          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+          "$ref": "../../admin/v1/common.schema.json#/$defs/person_id"
         },
         {
           "type": "null"
@@ -182,6 +182,52 @@
         "properties": {
           "subject_id": {
             "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          },
+          "subject_id": {
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          },
+          "subject_id": {
+            "pattern": "^government:"
           }
         }
       }

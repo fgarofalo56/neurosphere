@@ -317,6 +317,13 @@ def test_rule_condition_ranges(key: str, good: tuple[int, ...], bad: tuple[int, 
         _both_reject(RULE, doc)
 
 
+RULE_SOURCE_FOR = {
+    "policy_ids": "policy_violation",
+    "recommendation_kinds": "recommendation",
+    "control_ids": "control_failure",
+}
+
+
 def test_rule_condition_list_limits() -> None:
     for key, limit, item in (
         ("policy_ids", 32, "policy-{i}"),
@@ -324,6 +331,9 @@ def test_rule_condition_list_limits() -> None:
         ("control_ids", 32, "control.{i}"),
     ):
         doc = _rule()
+        doc["source"] = RULE_SOURCE_FOR[key]
+        for other in RULE_SOURCE_FOR:
+            doc["conditions"][other] = []
         doc["conditions"][key] = [item.format(i=i) for i in range(limit)]
         assert not _errors(RULE, doc)
         doc["conditions"][key].append(item.format(i=limit))
@@ -466,6 +476,7 @@ def test_incident_link_kinds_and_refs() -> None:
         "map_node",
         "action_intent",
         "control",
+        "budget",
     ]
     for bad in ({"link_kind": "email", "ref": "x"}, {"link_kind": "control", "ref": "has space"}):
         doc = _incident()

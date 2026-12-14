@@ -59,9 +59,9 @@ class RiskTierDetermination(BaseModel):
     """
     answers: Annotated[list[QuestionnaireAnswer], Field(max_length=100)]
     """
-    The customer's answers, at most 100.
+    The customer's answers, at most 100; at least one unless the tier is not_determined.
     """
-    determined_by: common_1.PrincipalId
+    determined_by: common_1.PersonId
     """
     Pseudonymous person id of the person who made the determination.
     """

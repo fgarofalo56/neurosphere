@@ -6,6 +6,11 @@
  */
 
 /**
+ * Reference to the target asset in the customer catalog; a pointer, never fetched.
+ */
+export type ExternalAssetRef = string;
+
+/**
  * The proposed diff of a lineage_push action: the agent-to-data lineage edges NeuroSphere would write into a customer's Microsoft Purview or Databricks Unity Catalog (PRP-110). It names edges by canonical id and external reference only, never asset content, and records a proposal, not a write; push-back happens only where a verified API accepts it and only through the shared action executor after confirmation and approval. At most 500 edges per export; the relation is reads or writes.
  */
 export interface LineageEdgeExport {
@@ -59,10 +64,11 @@ export interface LineageEdgeExportEdge {
    */
   target_id: string;
   relation_type: "reads" | "writes";
+  external_target_ref: ExternalAssetRef;
   /**
-   * Reference to the target asset in the customer catalog; a pointer, never fetched.
+   * How the edge is known in NeuroSphere: asserted, inferred or curated. The customer sees it before approving the push, so an inferred edge is never presented as a fact.
    */
-  external_target_ref: string;
+  status: "asserted" | "inferred" | "curated";
   /**
    * Evidence references supporting the edge.
    *

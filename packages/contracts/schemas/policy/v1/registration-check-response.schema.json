@@ -67,6 +67,9 @@
             "enum": [
               0
             ]
+          },
+          "checks": {
+            "minItems": 1
           }
         }
       }
@@ -88,6 +91,18 @@
             "enum": [
               1
             ]
+          },
+          "checks": {
+            "contains": {
+              "properties": {
+                "status": {
+                  "const": "fail"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
           }
         }
       }
@@ -151,14 +166,16 @@
           "$ref": "../../admin/v1/common.schema.json#/$defs/reason_code"
         },
         "evidence_ref": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "../../admin/v1/common.schema.json#/$defs/record_pointer"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "maxLength": 512,
-          "pattern": "^[A-Za-z0-9._:/=#-]{1,512}$",
           "default": null,
-          "description": "Opaque pointer to the record the check read; null when none."
+          "description": "Pointer to the record the check read: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null when none."
         }
       }
     }

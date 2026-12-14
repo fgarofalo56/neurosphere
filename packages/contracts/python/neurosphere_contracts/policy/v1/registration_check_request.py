@@ -26,6 +26,13 @@ class AgentId(RootModel[StrictStr]):
     """
 
 
+class AgentId3(RootModel[None]):
+    root: Annotated[None, Field(None)] = None
+    """
+    Agent canonical id.
+    """
+
+
 class AgentVersionId(RootModel[StrictStr]):
     root: Annotated[
         StrictStr,
@@ -34,6 +41,26 @@ class AgentVersionId(RootModel[StrictStr]):
             pattern="^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent_version:[a-z0-9._/=-]+$",
         ),
     ] = None
+    """
+    Agent version canonical id.
+    """
+
+
+class AgentId4(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=512,
+            pattern="^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent:[a-z0-9._/=-]+$",
+        ),
+    ] = None
+    """
+    Agent canonical id.
+    """
+
+
+class AgentVersionId4(RootModel[None]):
+    root: Annotated[None, Field(None)] = None
     """
     Agent version canonical id.
     """
@@ -60,7 +87,7 @@ class RegistrationCheckRequest1(BaseModel):
         extra="forbid",
     )
     schema_version: common.SchemaVersion
-    agent_id: AgentId | None
+    agent_id: AgentId | AgentId3 | None
     """
     Agent canonical id.
     """
@@ -95,11 +122,11 @@ class RegistrationCheckRequest2(BaseModel):
         extra="forbid",
     )
     schema_version: common.SchemaVersion
-    agent_id: AgentId | None = None
+    agent_id: AgentId4 | None = None
     """
     Agent canonical id.
     """
-    agent_version_id: AgentVersionId | None
+    agent_version_id: AgentVersionId | AgentVersionId4 | None
     """
     Agent version canonical id.
     """

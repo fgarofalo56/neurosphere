@@ -6,6 +6,11 @@
  */
 
 /**
+ * Canonical pseudonymous person id minted by the PRP-06 pseudonymizer: cloud:customer:entra:person:p-<64 hex>. The principal_id grammar restricted to the person kind, for fields where a service principal is never a valid value (owners, authors, attesters, determiners). Never a UPN, email address or raw directory object id.
+ */
+export type PersonId = string;
+
+/**
  * A customer-declared AI system in the risk register (PRP-110; container ai_systems, declared by PRP-127): a named group of agents, agent versions and model deployments with an owner and an intended use. The grouping, the owners and the intended use are the customer's own statements; NeuroSphere does not verify them and attaches no verdict to the system.
  */
 export interface AiSystem {
@@ -48,10 +53,8 @@ export interface AiSystem {
    * Pseudonymous person ids of the owners; never a name, UPN or email address.
    *
    * @maxItems 16
-   *
-   * Items: Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer: cloud:customer:entra:(person|principal):p-<64 hex>. Never a UPN, email address or raw directory object id.
    */
-  owner_ids: string[];
+  owner_ids: PersonId[];
   /**
    * Customer-authored statement of the intended use, at most 2000 characters. Never captured content and never a NeuroSphere verdict.
    */

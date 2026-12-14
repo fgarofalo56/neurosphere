@@ -91,7 +91,11 @@ export interface UsageMetric {
     | "suggestions_accepted"
     | "lines_accepted"
     | "agents_published"
-    | "cost";
+    | "cost"
+    | "sign_ins"
+    | "consent_grants_admin"
+    | "consent_grants_user"
+    | "tokens";
   /**
    * Vendor feature the figure belongs to, as a lowercase token; null for the whole product.
    */
@@ -102,7 +106,11 @@ export interface UsageMetric {
   value: number | null;
   unit: "count" | "currency" | "tokens";
   /**
-   * ISO 4217 code when the unit is currency; otherwise null.
+   * ISO 4217 code when the unit is currency and a value is present; null for every other unit.
    */
   currency?: string | null;
+  /**
+   * Set when the vendor withholds a figure for privacy: the figure exists but is smaller than this number (2 to 1000), so value is null. Unknown stays null in both fields: a null value with a null suppressed_below means the vendor did not report it.
+   */
+  suppressed_below?: number | null;
 }

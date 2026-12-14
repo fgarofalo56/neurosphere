@@ -6,6 +6,11 @@
  */
 
 /**
+ * Pseudonymous person id of the author.
+ */
+export type PersonId = string;
+
+/**
  * A customer-authored impact assessment for one AI system (PRP-110; container impact_assessments, declared by PRP-127). Section narratives are customer-authored text of at most 8000 characters: never captured content and never a NeuroSphere verdict. The narrative member is named narrative, not response, so the ingest body guard is not tripped. Approval is a recorded review outcome, not a statement about the system.
  */
 export interface ImpactAssessment {
@@ -60,10 +65,7 @@ export interface ImpactAssessment {
    * Owning domain; authorization scope anchor. Canonical ID (canonical_id.schema.json) whose type segment is 'domain'.
    */
   domain_id: string;
-  /**
-   * Pseudonymous person id of the author.
-   */
-  authored_by: string;
+  authored_by: PersonId;
   /**
    * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
    */
@@ -87,7 +89,7 @@ export interface ImpactAssessmentSection {
    */
   narrative: string;
   /**
-   * Control ids the section addresses, at most 32.
+   * Control ids the section addresses (the control_id grammar of compliance/v1 Control), at most 32.
    *
    * @maxItems 32
    */

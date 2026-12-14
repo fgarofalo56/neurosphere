@@ -66,10 +66,10 @@
       "items": {
         "$ref": "#/$defs/answer"
       },
-      "description": "The customer's answers, at most 100."
+      "description": "The customer's answers, at most 100; at least one unless the tier is not_determined."
     },
     "determined_by": {
-      "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id",
+      "$ref": "../../admin/v1/common.schema.json#/$defs/person_id",
       "description": "Pseudonymous person id of the person who made the determination."
     },
     "determined_at": {
@@ -94,6 +94,67 @@
       "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tier": {
+            "const": "not_determined"
+          }
+        },
+        "required": [
+          "tier"
+        ]
+      },
+      "else": {
+        "properties": {
+          "answers": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "answer": {
       "title": "QuestionnaireAnswer",

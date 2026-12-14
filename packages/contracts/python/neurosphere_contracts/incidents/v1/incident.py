@@ -42,6 +42,7 @@ class IncidentLink(BaseModel):
         "map_node",
         "action_intent",
         "control",
+        "budget",
     ]
     """
     What the ref points at. Open-ended: readers must tolerate unknown values.
@@ -75,7 +76,7 @@ class Incident(BaseModel):
     """
     severity: policy_definition.PolicySeverity
     status: IncidentStatus
-    owner_id: common_1.PrincipalId | None
+    owner_id: common_1.PersonId | None
     """
     Pseudonymous person id of the owner; null while unassigned.
     """

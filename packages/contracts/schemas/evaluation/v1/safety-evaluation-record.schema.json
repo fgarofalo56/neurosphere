@@ -94,7 +94,7 @@
     "performed_by": {
       "anyOf": [
         {
-          "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+          "$ref": "../../admin/v1/common.schema.json#/$defs/person_id"
         },
         {
           "type": "null"
@@ -119,11 +119,23 @@
       "maxItems": 50,
       "uniqueItems": true,
       "items": {
-        "type": "string",
-        "maxLength": 1024,
-        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/=#~%-]{0,1023}$"
+        "anyOf": [
+          {
+            "$ref": "../../admin/v1/common.schema.json#/$defs/https_url"
+          },
+          {
+            "$ref": "../../admin/v1/common.schema.json#/$defs/record_pointer"
+          },
+          {
+            "title": "SafetyDatasetPointer",
+            "description": "Pointer to an evaluation dataset version, written dataset:<dataset id>@<version>.",
+            "type": "string",
+            "maxLength": 400,
+            "pattern": "^dataset:[a-z0-9][a-z0-9._:/=-]{0,255}@[A-Za-z0-9._+-]{1,64}$"
+          }
+        ]
       },
-      "description": "Pointers to where the evidence lives (an https location or an opaque artifact id), at most 50. No whitespace, query string or userinfo, so no signed URL is stored. Pointers only: the evidence itself is never copied here."
+      "description": "Pointers to where the evidence lives, at most 50: an https location without query string, fragment or userinfo; evaluation:<evaluation id>; dataset:<dataset id>@<version>; a canonical id (commercial: or government: prefix); or an opaque artifact id with no colon. Any other scheme, whitespace or control character is refused, so no signed URL or token is stored. Pointers only: the evidence itself is never copied here."
     },
     "imported_artifact_sha256": {
       "type": [
@@ -206,12 +218,60 @@
       ],
       "properties": {
         "dataset_id": {
-          "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+          "$ref": "evaluation-result.schema.json#/$defs/opaque_id"
         },
         "dataset_version": {
-          "$ref": "../../catalog/v1/common.schema.json#/$defs/token"
+          "$ref": "evaluation-result.schema.json#/$defs/version"
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          },
+          "subject_id": {
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          },
+          "subject_id": {
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ]
 }

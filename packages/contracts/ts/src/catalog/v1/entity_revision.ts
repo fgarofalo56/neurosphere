@@ -82,6 +82,10 @@ export type SensitivityCategories = (
   | "other"
 )[];
 /**
+ * Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.
+ */
+export type ExternalAssetRef = string;
+/**
  * Free-form lowercase labels; at most 32, no duplicates.
  *
  * @maxItems 32
@@ -686,7 +690,7 @@ export interface ExternalLabel {
   /**
    * Reference to the asset in the source system; a pointer, never fetched.
    */
-  source_asset_ref?: string | null;
+  source_asset_ref?: ExternalAssetRef | null;
   /**
    * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
    */

@@ -13,20 +13,6 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel, StrictStr
 from . import common
 
 
-class RoleDefinitionRef(RootModel[StrictStr]):
-    root: Annotated[StrictStr, Field(max_length=1024, min_length=1)] = None
-    """
-    Reference to the role definition in the source system; null when none.
-    """
-
-
-class ScopeRef(RootModel[StrictStr]):
-    root: Annotated[StrictStr, Field(max_length=1024, min_length=1)] = None
-    """
-    Scope the entitlement applies to (a resource or container reference); null when it is tenant-wide or unknown.
-    """
-
-
 class AccessReason(RootModel[StrictStr]):
     root: Annotated[StrictStr, Field(pattern="^[a-z][a-z0-9_]{0,63}$")] = None
     """
@@ -59,11 +45,11 @@ class Entitlement(BaseModel):
     """
     Role or permission name as the source system states it.
     """
-    role_definition_ref: RoleDefinitionRef | None = None
+    role_definition_ref: common.ExternalAssetRef | None = None
     """
     Reference to the role definition in the source system; null when none.
     """
-    scope_ref: ScopeRef | None = None
+    scope_ref: common.ExternalAssetRef | None = None
     """
     Scope the entitlement applies to (a resource or container reference); null when it is tenant-wide or unknown.
     """

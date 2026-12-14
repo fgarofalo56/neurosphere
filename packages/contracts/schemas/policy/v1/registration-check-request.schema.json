@@ -14,12 +14,24 @@
     {
       "required": [
         "agent_id"
-      ]
+      ],
+      "properties": {
+        "agent_id": {
+          "type": "string",
+          "maxLength": 512
+        }
+      }
     },
     {
       "required": [
         "agent_version_id"
-      ]
+      ],
+      "properties": {
+        "agent_version_id": {
+          "type": "string",
+          "maxLength": 512
+        }
+      }
     }
   ],
   "properties": {

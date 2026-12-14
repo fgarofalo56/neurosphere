@@ -6,6 +6,11 @@
  */
 
 /**
+ * Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.
+ */
+export type ExternalAssetRef = string;
+
+/**
  * One entitlement a workload identity holds on a target, carried on an ENTITLED_TO edge (1 to 32 per edge). A fragment: it has no schema_version of its own. It records a role, permission grant, ACL or declared access as observed or declared, never a claim that the identity's access is complete (data-plane permissions inside a data service are mostly out of reach) and never a credential. valid_to is set when a later complete collection run no longer sees the entitlement; access_reason explains a conservative mapping.
  */
 export interface Entitlement {
@@ -26,11 +31,11 @@ export interface Entitlement {
   /**
    * Reference to the role definition in the source system; null when none.
    */
-  role_definition_ref?: string | null;
+  role_definition_ref?: ExternalAssetRef | null;
   /**
    * Scope the entitlement applies to (a resource or container reference); null when it is tenant-wide or unknown.
    */
-  scope_ref?: string | null;
+  scope_ref?: ExternalAssetRef | null;
   /**
    * control: manages the resource. data: reads or writes the data inside it.
    */

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...admin.v1 import common
 from ...catalog.v1 import common as common_1
@@ -28,11 +28,9 @@ class RegistrationCheckItem(BaseModel):
     """
     status: Literal["pass", "fail", "warn", "not_applicable", "unknown"]
     reason_code: common.ReasonCode
-    evidence_ref: Annotated[
-        StrictStr | None, Field(max_length=512, pattern="^[A-Za-z0-9._:/=#-]{1,512}$")
-    ] = None
+    evidence_ref: common.RecordPointer | None = None
     """
-    Opaque pointer to the record the check read; null when none.
+    Pointer to the record the check read: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null when none.
     """
 
 

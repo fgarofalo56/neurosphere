@@ -163,6 +163,68 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "entry_kind": {
+            "const": "status_changed"
+          }
+        },
+        "required": [
+          "entry_kind"
+        ]
+      },
+      "else": {
+        "properties": {
+          "status_from": {
+            "type": "null"
+          },
+          "status_to": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
     }
   ]
 }

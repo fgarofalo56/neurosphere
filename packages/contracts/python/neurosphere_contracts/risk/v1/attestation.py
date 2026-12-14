@@ -54,7 +54,7 @@ class Attestation(BaseModel):
     """
     status: Literal["pending", "attested", "overdue", "waived"]
     due_at: common.Timestamp
-    attested_by: common_1.PrincipalId | None
+    attested_by: common_1.PersonId | None
     """
     Pseudonymous person id of the person who made the statement, derived by the server; null until status is attested.
     """

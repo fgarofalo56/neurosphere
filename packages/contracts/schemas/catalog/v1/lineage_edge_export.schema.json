@@ -54,6 +54,76 @@
       "$ref": "common.schema.json#/$defs/timestamp"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          },
+          "edges": {
+            "items": {
+              "properties": {
+                "source_id": {
+                  "type": "string",
+                  "pattern": "^commercial:"
+                },
+                "target_id": {
+                  "type": "string",
+                  "pattern": "^commercial:"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          },
+          "edges": {
+            "items": {
+              "properties": {
+                "source_id": {
+                  "type": "string",
+                  "pattern": "^government:"
+                },
+                "target_id": {
+                  "type": "string",
+                  "pattern": "^government:"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "edge": {
       "title": "LineageEdgeExportEdge",
@@ -64,6 +134,7 @@
         "source_id",
         "target_id",
         "relation_type",
+        "status",
         "external_target_ref"
       ],
       "properties": {
@@ -87,10 +158,12 @@
           ]
         },
         "external_target_ref": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1024,
+          "$ref": "common.schema.json#/$defs/external_asset_ref",
           "description": "Reference to the target asset in the customer catalog; a pointer, never fetched."
+        },
+        "status": {
+          "$ref": "common.schema.json#/$defs/relation_status",
+          "description": "How the edge is known in NeuroSphere: asserted, inferred or curated. The customer sees it before approving the push, so an inferred edge is never presented as a fact."
         },
         "evidence_ids": {
           "type": "array",
