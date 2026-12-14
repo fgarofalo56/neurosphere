@@ -66,6 +66,13 @@ def _tier() -> dict[str, Any]:
     return _ex("risk-tier.internal-minimal.json")
 
 
+_APPROVAL = {
+    "review_item_id": "review-0001",
+    "approved_at": "2026-12-02T09:00:00Z",
+    "audit_id": "0b6c1a52-5d7e-4c3a-9a55-2f0c2f1e8d11",
+}
+
+
 def _assessment() -> dict[str, Any]:
     return _ex("impact-assessment.draft.json")
 
@@ -116,7 +123,7 @@ def test_titles_and_closed_objects(rel: str) -> None:
     assert schema["title"] == TITLES[rel]
     for sub in iter_subschemas(schema):
         if sub.node.get("type") == "object" or "properties" in sub.node:
-            if not sub.under_conditional:
+            if not sub.under_conditional and not sub.pointer.startswith("/anyOf/"):
                 assert sub.node.get("additionalProperties") is False, (rel, sub.pointer)
     for name, node in schema.get("$defs", {}).items():
         assert node.get("title"), (rel, name)
@@ -275,6 +282,8 @@ def test_assessment_section_and_status_limits() -> None:
     for status in ("draft", "in_review", "approved", "rejected", "superseded"):
         doc = _assessment()
         doc["status"] = status
+        if status == "approved":
+            doc.update(_APPROVAL)
         assert not _errors(ASSESSMENT, doc)
     doc = _assessment()
     doc["status"] = "done"
@@ -487,6 +496,8 @@ def test_response_exit_code_is_pinned_to_the_result_inline(result: str, code: in
     """A failed check can never exit 0 (the generated model drops the pin; PRP-129 repeats it)."""
     allowed = {"pass": {0}, "warn": {0, 2}, "fail": {1}}[result]
     doc = {**_response(), "result": result, "exit_code": code}
+    if result == "fail":
+        doc["checks"] = [{**doc["checks"][0], "status": "fail"}]
     assert (not _errors(RESPONSE, doc)) is (code in allowed)
     model_for(RESPONSE).model_validate(doc)
 

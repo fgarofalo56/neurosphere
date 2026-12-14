@@ -26,9 +26,7 @@
     "role_definition_ref": {
       "anyOf": [
         {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1024
+          "$ref": "common.schema.json#/$defs/external_asset_ref"
         },
         {
           "type": "null"
@@ -40,9 +38,7 @@
     "scope_ref": {
       "anyOf": [
         {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1024
+          "$ref": "common.schema.json#/$defs/external_asset_ref"
         },
         {
           "type": "null"

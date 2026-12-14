@@ -57,6 +57,48 @@
       "description": "Version of this mapping document, incremented on every accepted write."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "entry": {
       "title": "LabelMappingEntry",

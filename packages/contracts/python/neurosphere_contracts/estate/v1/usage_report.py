@@ -8,7 +8,15 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictFloat, StrictStr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    StrictStr,
+)
 
 from ...admin.v1 import common as common_1
 from ...catalog.v1 import common
@@ -32,6 +40,10 @@ class UsageMetric(BaseModel):
         "lines_accepted",
         "agents_published",
         "cost",
+        "sign_ins",
+        "consent_grants_admin",
+        "consent_grants_user",
+        "tokens",
     ]
     """
     Open-ended: readers must tolerate unknown values.
@@ -47,7 +59,11 @@ class UsageMetric(BaseModel):
     unit: Literal["count", "currency", "tokens"]
     currency: Annotated[StrictStr | None, Field(pattern="^[A-Z]{3}$")] = None
     """
-    ISO 4217 code when the unit is currency; otherwise null.
+    ISO 4217 code when the unit is currency and a value is present; null for every other unit.
+    """
+    suppressed_below: Annotated[StrictInt | None, Field(ge=2, le=1000)] = None
+    """
+    Set when the vendor withholds a figure for privacy: the figure exists but is smaller than this number (2 to 1000), so value is null. Unknown stays null in both fields: a null value with a null suppressed_below means the vendor did not report it.
     """
 
 

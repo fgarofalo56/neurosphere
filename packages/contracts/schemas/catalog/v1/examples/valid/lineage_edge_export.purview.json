@@ -10,6 +10,7 @@
       "source_id": "commercial:contoso:foundry:agent_version:support-bot/v3",
       "target_id": "commercial:contoso:foundry:grounding_source:index/hr-policies",
       "relation_type": "reads",
+      "status": "asserted",
       "external_target_ref": "purview://asset/synthetic-hr-policies",
       "evidence_ids": [
         "trace-0001"
@@ -19,6 +20,7 @@
       "source_id": "commercial:contoso:foundry:agent:support-bot",
       "target_id": "commercial:contoso:foundry:grounding_source:index/eu-claims",
       "relation_type": "writes",
+      "status": "curated",
       "external_target_ref": "purview://asset/synthetic-eu-claims",
       "evidence_ids": []
     }

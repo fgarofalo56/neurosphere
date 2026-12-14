@@ -100,7 +100,7 @@
       "$ref": "../../catalog/v1/common.schema.json#/$defs/domain_id"
     },
     "authored_by": {
-      "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id",
+      "$ref": "../../admin/v1/common.schema.json#/$defs/person_id",
       "description": "Pseudonymous person id of the author."
     },
     "created_at": {
@@ -110,6 +110,99 @@
       "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "review_item_id": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": "string"
+          },
+          "audit_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approved_at": {
+            "type": "null"
+          },
+          "audit_id": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "section": {
       "title": "ImpactAssessmentSection",
@@ -143,9 +236,9 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$"
           },
-          "description": "Control ids the section addresses, at most 32."
+          "description": "Control ids the section addresses (the control_id grammar of compliance/v1 Control), at most 32."
         }
       }
     }

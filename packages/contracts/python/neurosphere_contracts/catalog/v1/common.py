@@ -144,6 +144,21 @@ class EvidenceId(RootModel[StrictStr]):
     """
 
 
+class ExternalAssetRef(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=1024,
+            min_length=1,
+            pattern="^[^?\\x00-\\x1f\\x7f]+$",
+            title="ExternalAssetRef",
+        ),
+    ]
+    """
+    Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.
+    """
+
+
 class RelationType(
     RootModel[
         Literal[
@@ -440,13 +455,6 @@ class SensitivityCategory(
     """
 
 
-class SourceAssetRef(RootModel[StrictStr]):
-    root: Annotated[StrictStr, Field(max_length=1024, min_length=1)] = None
-    """
-    Reference to the asset in the source system; a pointer, never fetched.
-    """
-
-
 class ExternalLabel(BaseModel):
     """
     A label a customer's own catalog (Microsoft Purview, Databricks Unity Catalog) or an operator applied to a data asset, copied by reference: identifiers and names only, never the asset's content. Precedence when NeuroSphere derives a sensitivity or classification (owner decision GD-11): a steward-curated value (locked) wins over a customer label, and a customer label wins over a NeuroSphere inference. A label never overrides a locked steward value; PRP-120 implements the rule.
@@ -468,7 +476,7 @@ class ExternalLabel(BaseModel):
     """
     Display name of the label in the source system.
     """
-    source_asset_ref: SourceAssetRef | None = None
+    source_asset_ref: ExternalAssetRef | None = None
     """
     Reference to the asset in the source system; a pointer, never fetched.
     """

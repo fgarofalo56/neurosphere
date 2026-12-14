@@ -106,6 +106,17 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/=-]{0,255}$",
       "description": "Reference to an evidence record (trace, span, access log, audit record or steward decision). A pointer, never the evidence payload."
     },
+    "external_asset_ref": {
+      "title": "ExternalAssetRef",
+      "description": "Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^?\\x00-\\x1f\\x7f]+$",
+      "not": {
+        "pattern": "//[^/@]*:[^/@]*@"
+      }
+    },
     "relation_type": {
       "type": "string",
       "enum": [
@@ -484,9 +495,7 @@
         "source_asset_ref": {
           "anyOf": [
             {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1024
+              "$ref": "#/$defs/external_asset_ref"
             },
             {
               "type": "null"

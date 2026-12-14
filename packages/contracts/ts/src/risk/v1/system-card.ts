@@ -6,6 +6,11 @@
  */
 
 /**
+ * Pointer to a NeuroSphere record or an opaque artifact, never a URL: a canonical id (commercial: or government: prefix), an evaluation id written with the evaluation: prefix (evaluation:<evaluation id>), or an opaque id that contains no colon. Anything with a scheme, a query string, a fragment, userinfo, whitespace or a control character is refused, so no link, signed URL or token can be stored.
+ */
+export type RecordPointer = string;
+
+/**
  * A generated agent or model card (PRP-110; written by PRP-131). Every field names where its value came from; a value that was not recorded is null with source_kind not_recorded, never an invented default. The card describes what is recorded in NeuroSphere and states no verdict. scope_note is a reason code set when a source was outside the reader's scope, so the card is incomplete for that reader.
  */
 export interface SystemCard {
@@ -55,7 +60,7 @@ export interface SystemCardField {
   value: string | null;
   source_kind: "catalog" | "evaluation" | "safety_evaluation" | "policy" | "risk" | "not_recorded";
   /**
-   * Pointer to the source record; null when not recorded.
+   * Pointer to the source record: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null only when source_kind is not_recorded.
    */
-  source_ref?: string | null;
+  source_ref?: RecordPointer | null;
 }

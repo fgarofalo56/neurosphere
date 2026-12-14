@@ -81,6 +81,117 @@
       "description": "Minutes after an incident resolves before the same subject may open a new one, 1 to 1440 (default 15)."
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "policy_violation"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "else": {
+        "properties": {
+          "conditions": {
+            "properties": {
+              "policy_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "recommendation"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "else": {
+        "properties": {
+          "conditions": {
+            "properties": {
+              "recommendation_kinds": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "control_failure"
+          }
+        },
+        "required": [
+          "source"
+        ]
+      },
+      "else": {
+        "properties": {
+          "conditions": {
+            "properties": {
+              "control_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "conditions": {
       "title": "AlertRuleConditions",

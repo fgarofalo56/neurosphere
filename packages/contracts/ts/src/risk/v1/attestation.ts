@@ -6,6 +6,11 @@
  */
 
 /**
+ * Canonical pseudonymous person id minted by the PRP-06 pseudonymizer: cloud:customer:entra:person:p-<64 hex>. The principal_id grammar restricted to the person kind, for fields where a service principal is never a valid value (owners, authors, attesters, determiners). Never a UPN, email address or raw directory object id.
+ */
+export type PersonId = string;
+
+/**
  * One attestation obligation and, once made, the statement that answers it (PRP-110; written by PRP-130). The subject is an owner record for owner_recertification and an agent or agent version for agent_attestation. Until status is attested, statement_code, attested_by and attested_at are null: a pending, overdue or waived obligation never carries a statement nobody made. It records that a named person made a statement on a date, not that the statement is true. campaign_id is an opaque record id: the campaign model stays core-local in PRP-130 because no other consumer reads it over the wire.
  */
 export interface Attestation {
@@ -50,7 +55,7 @@ export interface Attestation {
   /**
    * Pseudonymous person id of the person who made the statement, derived by the server; null until status is attested.
    */
-  attested_by: string | null;
+  attested_by: PersonId | null;
   /**
    * When the statement was made; null until then.
    */

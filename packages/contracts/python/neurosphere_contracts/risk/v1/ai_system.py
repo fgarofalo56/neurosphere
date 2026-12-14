@@ -49,7 +49,7 @@ class AiSystem(BaseModel):
     """
     Canonical ids of the member agents, agent versions and model deployments (1 to 64).
     """
-    owner_ids: Annotated[list[common_1.PrincipalId], Field(max_length=16)]
+    owner_ids: Annotated[list[common_1.PersonId], Field(max_length=16)]
     """
     Pseudonymous person ids of the owners; never a name, UPN or email address.
     """

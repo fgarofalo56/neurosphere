@@ -6,6 +6,11 @@
  */
 
 /**
+ * Pointer to a NeuroSphere record or an opaque artifact, never a URL: a canonical id (commercial: or government: prefix), an evaluation id written with the evaluation: prefix (evaluation:<evaluation id>), or an opaque id that contains no colon. Anything with a scheme, a query string, a fragment, userinfo, whitespace or a control character is refused, so no link, signed URL or token can be stored.
+ */
+export type RecordPointer = string;
+
+/**
  * Answer to a registration check (PRP-110). result and exit_code are pinned together so a pipeline can gate on the exit code alone: pass is always 0, fail is always 1, and warn is 0 (decided, with a warning) or 2 (could not decide, or an error). Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.
  */
 export interface RegistrationCheckResponse {
@@ -50,7 +55,7 @@ export interface RegistrationCheckItem {
    */
   reason_code: string;
   /**
-   * Opaque pointer to the record the check read; null when none.
+   * Pointer to the record the check read: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null when none.
    */
-  evidence_ref?: string | null;
+  evidence_ref?: RecordPointer | null;
 }

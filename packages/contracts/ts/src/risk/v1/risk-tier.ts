@@ -6,6 +6,11 @@
  */
 
 /**
+ * Pseudonymous person id of the person who made the determination.
+ */
+export type PersonId = string;
+
+/**
  * The customer's recorded risk-tier determination for one AI system, with the questionnaire it was made from as evidence (PRP-110, owner decision GD-15). The tier is the customer's own recorded determination: the product never states a legal classification, and no field here is a verdict. determined_by, questionnaire_id and questionnaire_version are required so every determination names who made it and from which questionnaire. The framework tier tokens are placeholders to be verified by PRP-128 against the official sources; they are not authoritative.
  */
 export interface RiskTierDetermination {
@@ -38,15 +43,12 @@ export interface RiskTierDetermination {
    */
   questionnaire_version: string;
   /**
-   * The customer's answers, at most 100.
+   * The customer's answers, at most 100; at least one unless the tier is not_determined.
    *
    * @maxItems 100
    */
   answers: QuestionnaireAnswer[];
-  /**
-   * Pseudonymous person id of the person who made the determination.
-   */
-  determined_by: string;
+  determined_by: PersonId;
   /**
    * RFC 3339 timestamp in UTC (Z suffix required; no offsets).
    */

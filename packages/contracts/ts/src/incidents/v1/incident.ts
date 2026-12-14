@@ -16,6 +16,10 @@ export type PolicySeverity = "low" | "medium" | "high" | "critical";
  * via the `definition` "status".
  */
 export type IncidentStatus = "open" | "acknowledged" | "mitigated" | "resolved" | "closed";
+/**
+ * Canonical pseudonymous person id minted by the PRP-06 pseudonymizer: cloud:customer:entra:person:p-<64 hex>. The principal_id grammar restricted to the person kind, for fields where a service principal is never a valid value (owners, authors, attesters, determiners). Never a UPN, email address or raw directory object id.
+ */
+export type PersonId = string;
 
 /**
  * A group of repeated governance signals that a team owns and closes (PRP-110; container incidents, declared by PRP-127; written by PRP-132). One incident is open per alert rule and subject; a repeat of the signal moves last_signal_at and raises signal_count instead of opening another. An incident carries ids and links only: never captured content, never a prompt or a model output. title is a short label built from a fixed template. subject_id is the canonical id of the grouped subject, or null for a signal with no single subject. An incident opened after an earlier one resolved names it in previous_incident_id.
@@ -54,7 +58,7 @@ export interface Incident {
   /**
    * Pseudonymous person id of the owner; null while unassigned.
    */
-  owner_id: string | null;
+  owner_id: PersonId | null;
   /**
    * Rule that opened the incident; null for an incident opened by hand.
    */
@@ -129,7 +133,8 @@ export interface IncidentLink {
     | "audit_record"
     | "map_node"
     | "action_intent"
-    | "control";
+    | "control"
+    | "budget";
   /**
    * Reference to an evidence record (trace, span, access log, audit record or steward decision). A pointer, never the evidence payload.
    */

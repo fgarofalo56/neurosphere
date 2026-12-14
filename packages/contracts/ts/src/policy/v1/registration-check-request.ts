@@ -8,9 +8,14 @@
 /**
  * A CI pipeline's question whether an agent or agent version is registered and in good standing (PRP-110; a policy read, served by PRP-129). Carries no scope field: cloud, customer and domain come from the server-derived identity. At least one of agent_id and agent_version_id must be set (Python validator check_registration_check_subject in tests/contracts/validators.py; JSON Schema anyOf-required rules are dropped by the generator). Nullable fields default to null.
  */
-export type RegistrationCheckRequest = {
-  [k: string]: unknown | undefined;
-} & {
+export type RegistrationCheckRequest = (
+  | {
+      agent_id: string;
+    }
+  | {
+      agent_version_id: string;
+    }
+) & {
   /**
    * Contract version of the document; major 1 for every catalog v1 schema.
    */

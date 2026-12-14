@@ -110,7 +110,11 @@
             "suggestions_accepted",
             "lines_accepted",
             "agents_published",
-            "cost"
+            "cost",
+            "sign_ins",
+            "consent_grants_admin",
+            "consent_grants_user",
+            "tokens"
           ],
           "description": "Open-ended: readers must tolerate unknown values."
         },
@@ -146,9 +150,168 @@
           ],
           "pattern": "^[A-Z]{3}$",
           "default": null,
-          "description": "ISO 4217 code when the unit is currency; otherwise null."
+          "description": "ISO 4217 code when the unit is currency and a value is present; null for every other unit."
+        },
+        "suppressed_below": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 2,
+          "maximum": 1000,
+          "default": null,
+          "description": "Set when the vendor withholds a figure for privacy: the figure exists but is smaller than this number (2 to 1000), so value is null. Unknown stays null in both fields: a null value with a null suppressed_below means the vendor did not report it."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "cost"
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "currency"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "metric": {
+                "const": "tokens"
+              }
+            },
+            "required": [
+              "metric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "tokens"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "enum": [
+                  "count",
+                  "tokens"
+                ]
+              }
+            },
+            "required": [
+              "unit"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "unit": {
+                "const": "currency"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "unit",
+              "value"
+            ]
+          },
+          "then": {
+            "properties": {
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "suppressed_below": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "suppressed_below"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          }
         }
       }
     }
-  }
+  ]
 }

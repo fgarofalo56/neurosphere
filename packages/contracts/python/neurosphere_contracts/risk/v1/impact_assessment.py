@@ -16,7 +16,7 @@ from ...catalog.v1 import common
 
 
 class ControlId(RootModel[StrictStr]):
-    root: Annotated[StrictStr, Field(pattern="^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")]
+    root: Annotated[StrictStr, Field(pattern="^[a-z0-9][a-z0-9._-]{0,95}$")]
 
 
 class ImpactAssessmentSection(BaseModel):
@@ -35,7 +35,7 @@ class ImpactAssessmentSection(BaseModel):
     """
     control_ids: Annotated[list[ControlId], Field(max_length=32)]
     """
-    Control ids the section addresses, at most 32.
+    Control ids the section addresses (the control_id grammar of compliance/v1 Control), at most 32.
     """
 
 
@@ -78,7 +78,7 @@ class ImpactAssessment(BaseModel):
     cloud: common.Cloud
     customer_id: common.CustomerId
     domain_id: common.DomainId
-    authored_by: common_1.PrincipalId
+    authored_by: common_1.PersonId
     """
     Pseudonymous person id of the author.
     """

@@ -6,12 +6,24 @@
  */
 
 /**
+ * Canonical pseudonymous person id minted by the PRP-06 pseudonymizer: cloud:customer:entra:person:p-<64 hex>. The principal_id grammar restricted to the person kind, for fields where a service principal is never a valid value (owners, authors, attesters, determiners). Never a UPN, email address or raw directory object id.
+ */
+export type PersonId = string;
+/**
  * Finding count of 0 or more, or null when not reported (never 0 for unknown).
  *
  * This interface was referenced by `SafetyEvaluationRecord`'s JSON-Schema
  * via the `definition` "finding_count".
  */
 export type SafetyFindingCount = number | null;
+/**
+ * Pointer to a NeuroSphere record or an opaque artifact, never a URL: a canonical id (commercial: or government: prefix), an evaluation id written with the evaluation: prefix (evaluation:<evaluation id>), or an opaque id that contains no colon. Anything with a scheme, a query string, a fragment, userinfo, whitespace or a control character is refused, so no link, signed URL or token can be stored.
+ */
+export type RecordPointer = string;
+/**
+ * Pointer to an evaluation dataset version, written dataset:<dataset id>@<version>.
+ */
+export type SafetyDatasetPointer = string;
 
 /**
  * A recorded safety or red-team evaluation of one agent version or model deployment (PRP-110; written by PRP-131). NeuroSphere records that a named method was run on a date and how many findings of each severity the tool reported; it does not run attacks, grade them or state that anything is safe. Unknown is null, never 0: a severity count the tool did not report is null and passed is null unless the tool reported it. Evidence is by reference only (pointers and an artifact digest): the record has no field for an attack prompt, a model output or free-text findings.
@@ -68,18 +80,18 @@ export interface SafetyEvaluationRecord {
   /**
    * Pseudonymous person id of who ran the evaluation; null when not reported.
    */
-  performed_by: string | null;
+  performed_by: PersonId | null;
   findings_by_severity: SafetyFindingCounts;
   /**
    * Pass flag exactly as the tool reported it; null unless the tool reported one. NeuroSphere never derives it.
    */
   passed: boolean | null;
   /**
-   * Pointers to where the evidence lives (an https location or an opaque artifact id), at most 50. No whitespace, query string or userinfo, so no signed URL is stored. Pointers only: the evidence itself is never copied here.
+   * Pointers to where the evidence lives, at most 50: an https location without query string, fragment or userinfo; evaluation:<evaluation id>; dataset:<dataset id>@<version>; a canonical id (commercial: or government: prefix); or an opaque artifact id with no colon. Any other scheme, whitespace or control character is refused, so no signed URL or token is stored. Pointers only: the evidence itself is never copied here.
    *
    * @maxItems 50
    */
-  evidence_refs: string[];
+  evidence_refs: (RecordPointer | SafetyDatasetPointer)[];
   /**
    * SHA-256 digest (lowercase hex) of the imported report artifact; null when none was imported.
    */
@@ -89,7 +101,7 @@ export interface SafetyEvaluationRecord {
    */
   dataset?: SafetyDatasetRef | null;
   /**
-   * Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer: cloud:customer:entra:(person|principal):p-<64 hex>. Never a UPN, email address or raw directory object id.
+   * Pseudonymous principal that recorded the result, set by the server.
    */
   recorded_by: string;
   /**
@@ -117,12 +129,6 @@ export interface SafetyFindingCounts {
  * via the `definition` "dataset_ref".
  */
 export interface SafetyDatasetRef {
-  /**
-   * Lowercase identifier token (source IDs, platforms, providers, kinds).
-   */
   dataset_id: string;
-  /**
-   * Lowercase identifier token (source IDs, platforms, providers, kinds).
-   */
   dataset_version: string;
 }

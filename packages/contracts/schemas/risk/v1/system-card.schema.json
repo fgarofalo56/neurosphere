@@ -99,14 +99,16 @@
           ]
         },
         "source_ref": {
-          "type": [
-            "string",
-            "null"
+          "anyOf": [
+            {
+              "$ref": "../../admin/v1/common.schema.json#/$defs/record_pointer"
+            },
+            {
+              "type": "null"
+            }
           ],
-          "maxLength": 512,
-          "pattern": "^[A-Za-z0-9._:/=#-]{1,512}$",
           "default": null,
-          "description": "Pointer to the source record; null when not recorded."
+          "description": "Pointer to the source record: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null only when source_kind is not_recorded."
         }
       },
       "if": {
@@ -128,7 +130,45 @@
             "type": "null"
           }
         }
+      },
+      "else": {
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "source_ref": {
+            "type": "string"
+          }
+        }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "card_kind": {
+            "const": "model_card"
+          }
+        },
+        "required": [
+          "card_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:model_deployment:[a-z0-9._/=-]+$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "subject_id": {
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version):[a-z0-9._/=-]+$"
+          }
+        }
+      }
+    }
+  ]
 }

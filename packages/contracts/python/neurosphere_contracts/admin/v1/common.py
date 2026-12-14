@@ -87,6 +87,20 @@ class PrincipalId(RootModel[StrictStr]):
     """
 
 
+class PersonId(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=512,
+            pattern="^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$",
+            title="PersonId",
+        ),
+    ]
+    """
+    Canonical pseudonymous person id minted by the PRP-06 pseudonymizer: cloud:customer:entra:person:p-<64 hex>. The principal_id grammar restricted to the person kind, for fields where a service principal is never a valid value (owners, authors, attesters, determiners). Never a UPN, email address or raw directory object id.
+    """
+
+
 class CustomerId(RootModel[StrictStr]):
     root: Annotated[StrictStr, Field(pattern="^[a-z0-9._-]{1,128}$")]
     """
@@ -230,6 +244,20 @@ class HttpsUrl(RootModel[StrictStr]):
     ]
     """
     HTTPS URL with no query string, fragment or userinfo (so no SAS or signed URL can be stored).
+    """
+
+
+class RecordPointer(RootModel[StrictStr]):
+    root: Annotated[
+        StrictStr,
+        Field(
+            max_length=512,
+            pattern="^((commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._/=-]+|evaluation:[a-z0-9][a-z0-9._:/=-]{0,255}|[A-Za-z0-9][A-Za-z0-9._/=-]{0,255})$",
+            title="RecordPointer",
+        ),
+    ]
+    """
+    Pointer to a NeuroSphere record or an opaque artifact, never a URL: a canonical id (commercial: or government: prefix), an evaluation id written with the evaluation: prefix (evaluation:<evaluation id>), or an opaque id that contains no colon. Anything with a scheme, a query string, a fragment, userinfo, whitespace or a control character is refused, so no link, signed URL or token can be stored.
     """
 
 

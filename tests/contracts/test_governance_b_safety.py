@@ -69,6 +69,8 @@ def test_title_and_closed_objects() -> None:
     assert schema["title"] == "SafetyEvaluationRecord"
     for sub in iter_subschemas(schema):
         if sub.node.get("type") == "object" or "properties" in sub.node:
+            if sub.under_conditional or sub.pointer.startswith("/allOf/"):
+                continue
             assert sub.node.get("additionalProperties") is False, sub.pointer
     for name, node in schema["$defs"].items():
         assert node.get("title"), name

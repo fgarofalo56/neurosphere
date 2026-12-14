@@ -10,8 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 
-from ...admin.v1 import common as common_1
-from ...catalog.v1 import common
+from ...admin.v1 import common
+from ...catalog.v1 import common as common_1
 
 
 class SystemCardField(BaseModel):
@@ -30,11 +30,9 @@ class SystemCardField(BaseModel):
     source_kind: Literal[
         "catalog", "evaluation", "safety_evaluation", "policy", "risk", "not_recorded"
     ]
-    source_ref: Annotated[
-        StrictStr | None, Field(max_length=512, pattern="^[A-Za-z0-9._:/=#-]{1,512}$")
-    ] = None
+    source_ref: common.RecordPointer | None = None
     """
-    Pointer to the source record; null when not recorded.
+    Pointer to the source record: a canonical id, an evaluation id written evaluation:<evaluation id>, or an opaque id without a colon; never a URL. Null only when source_kind is not_recorded.
     """
 
 
@@ -46,8 +44,8 @@ class SystemCard(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    schema_version: common.SchemaVersion
-    card_id: common_1.Slug
+    schema_version: common_1.SchemaVersion
+    card_id: common.Slug
     card_kind: Literal["agent_card", "model_card"]
     subject_id: Annotated[
         StrictStr,
@@ -59,7 +57,7 @@ class SystemCard(BaseModel):
     """
     Canonical id of the agent, agent version or model deployment the card describes.
     """
-    generated_at: common.Timestamp
+    generated_at: common_1.Timestamp
     fields: Annotated[list[SystemCardField], Field(max_length=100)]
     """
     Card fields, at most 100.
@@ -68,7 +66,7 @@ class SystemCard(BaseModel):
     """
     SHA-256 digest of the exported card document, lowercase hex.
     """
-    scope_note: common_1.ReasonCode | None = None
+    scope_note: common.ReasonCode | None = None
     """
     Reason code set when a source was outside the reader's scope; null otherwise.
     """

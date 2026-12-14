@@ -6,6 +6,11 @@
  */
 
 /**
+ * Reference to a role, scope or asset in a customer system (an Azure resource id, a storage or database URI, a catalog qualified name or a plain name); a pointer, never fetched. A query string, a control character and a user:password@ userinfo are refused, so no SAS token, signed URL or embedded credential can be stored. The user:password@ rule is a not clause that the generated models drop; the character rule is kept.
+ */
+export type ExternalAssetRef = string;
+
+/**
  * ENTITLED_TO relation. Source WorkloadIdentity holds one or more entitlements (role assignments, permission grants, ACLs or declared access) on the target (a grounding source, a service, a model deployment or an MCP server). The entitlements are carried on the edge, 1 to 32 per edge. It records observed or declared access, never enforcement or a complete permission inventory. Every edge carries provenance, evidence_ids, confidence, first/last observation, validity interval, status and lock. Only curated edges may be locked; a curated edge carries its curation decision. Python validators: validate_canonical_id_fullmatch, validate_customer_segment_matches, validate_observation_order (first_observed <= last_observed), validate_validity_interval, validate_security_evidence_subset (security_evidence_ids is a subset of evidence_ids), validate_override_preserves_security_evidence (a new edge version keeps every prior security_evidence_ids entry), validate_lock_expiry_after_decision.
  */
 export interface EntitledToRelation {
@@ -189,11 +194,11 @@ export interface Entitlement {
   /**
    * Reference to the role definition in the source system; null when none.
    */
-  role_definition_ref?: string | null;
+  role_definition_ref?: ExternalAssetRef | null;
   /**
    * Scope the entitlement applies to (a resource or container reference); null when it is tenant-wide or unknown.
    */
-  scope_ref?: string | null;
+  scope_ref?: ExternalAssetRef | null;
   /**
    * control: manages the resource. data: reads or writes the data inside it.
    */

@@ -20,13 +20,21 @@ from pydantic import (
 
 from ...admin.v1 import common as common_1
 from ...catalog.v1 import common
+from . import evaluation_result
 
 
-class EvidenceRef(RootModel[StrictStr]):
+class SafetyDatasetPointer(RootModel[StrictStr]):
     root: Annotated[
         StrictStr,
-        Field(max_length=1024, pattern="^[A-Za-z0-9][A-Za-z0-9._:/=#~%-]{0,1023}$"),
+        Field(
+            max_length=400,
+            pattern="^dataset:[a-z0-9][a-z0-9._:/=-]{0,255}@[A-Za-z0-9._+-]{1,64}$",
+            title="SafetyDatasetPointer",
+        ),
     ]
+    """
+    Pointer to an evaluation dataset version, written dataset:<dataset id>@<version>.
+    """
 
 
 class SafetyFindingCount(RootModel[StrictInt | None]):
@@ -44,8 +52,8 @@ class SafetyDatasetRef(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    dataset_id: common.Token
-    dataset_version: common.Token
+    dataset_id: evaluation_result.OpaqueId
+    dataset_version: evaluation_result.Version
 
 
 class SafetyFindingCounts(BaseModel):
@@ -108,7 +116,7 @@ class SafetyEvaluationRecord(BaseModel):
     Attack category tokens the evaluation covered, at most 32. Tokens only, never attack text.
     """
     performed_at: common.Timestamp
-    performed_by: common_1.PrincipalId | None
+    performed_by: common_1.PersonId | None
     """
     Pseudonymous person id of who ran the evaluation; null when not reported.
     """
@@ -117,9 +125,12 @@ class SafetyEvaluationRecord(BaseModel):
     """
     Pass flag exactly as the tool reported it; null unless the tool reported one. NeuroSphere never derives it.
     """
-    evidence_refs: Annotated[list[EvidenceRef], Field(max_length=50)]
+    evidence_refs: Annotated[
+        list[common_1.HttpsUrl | common_1.RecordPointer | SafetyDatasetPointer],
+        Field(max_length=50),
+    ]
     """
-    Pointers to where the evidence lives (an https location or an opaque artifact id), at most 50. No whitespace, query string or userinfo, so no signed URL is stored. Pointers only: the evidence itself is never copied here.
+    Pointers to where the evidence lives, at most 50: an https location without query string, fragment or userinfo; evaluation:<evaluation id>; dataset:<dataset id>@<version>; a canonical id (commercial: or government: prefix); or an opaque artifact id with no colon. Any other scheme, whitespace or control character is refused, so no signed URL or token is stored. Pointers only: the evidence itself is never copied here.
     """
     imported_artifact_sha256: Annotated[StrictStr | None, Field(pattern="^[a-f0-9]{64}$")]
     """

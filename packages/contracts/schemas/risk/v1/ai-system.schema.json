@@ -63,7 +63,7 @@
       "maxItems": 16,
       "uniqueItems": true,
       "items": {
-        "$ref": "../../admin/v1/common.schema.json#/$defs/principal_id"
+        "$ref": "../../admin/v1/common.schema.json#/$defs/person_id"
       },
       "description": "Pseudonymous person ids of the owners; never a name, UPN or email address."
     },
@@ -95,5 +95,57 @@
     "updated_at": {
       "$ref": "../../catalog/v1/common.schema.json#/$defs/timestamp"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "commercial"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^commercial:"
+          },
+          "member_ids": {
+            "items": {
+              "pattern": "^commercial:"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cloud": {
+            "const": "government"
+          }
+        },
+        "required": [
+          "cloud"
+        ]
+      },
+      "then": {
+        "properties": {
+          "domain_id": {
+            "type": "string",
+            "pattern": "^government:"
+          },
+          "member_ids": {
+            "items": {
+              "pattern": "^government:"
+            }
+          }
+        }
+      }
+    }
+  ]
 }
