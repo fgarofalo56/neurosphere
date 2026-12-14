@@ -66,7 +66,11 @@ class ConnectorStatus(BaseModel):
     coverage_answered: int | None = Field(default=None, ge=0)
     coverage_partial: bool | None = None
     freshness_lag_ms: int | None = Field(default=None, ge=0)
+    #: Reported freshness only (what the connector says its data is current to).
     freshness_watermark: datetime | None = None
+    #: The run's resume point: becomes the next run's ``since``. Set only from
+    #: ``RunResult.watermark`` of a run whose events were flushed; carried forward otherwise.
+    resume_watermark: datetime | None = None
     last_run_at: datetime | None = None
     last_success_at: datetime | None = None
     consecutive_failures: int = Field(default=0, ge=0)

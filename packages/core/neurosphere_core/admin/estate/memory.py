@@ -23,6 +23,10 @@ __all__ = [
 ]
 
 
+def _collected(report: UsageReport) -> datetime:
+    return datetime.fromisoformat(report.collected_at.root.replace("Z", "+00:00"))
+
+
 def _bounded(limit: int) -> int:
     if limit < 1:
         raise ValueError("limit must be positive")
@@ -122,12 +126,17 @@ class InMemoryUsageReportRepository(UsageReportRepository):
         self._leases = leases
         self._docs: dict[tuple[str, str], UsageReport] = {}
 
-    async def put(self, report: UsageReport, *, lease: ConnectorLease, now: datetime) -> None:
+    async def put(self, report: UsageReport, *, lease: ConnectorLease, now: datetime) -> bool:
         if lease.customer_id != report.customer_id.root:
             raise LeaseLostError
         if not await self._leases.holds(lease, now=now):
             raise LeaseLostError
-        self._docs[(report.customer_id.root, report.report_id.root)] = report
+        key = (report.customer_id.root, report.report_id.root)
+        current = self._docs.get(key)
+        if current is not None and _collected(current) > _collected(report):
+            return False
+        self._docs[key] = report
+        return True
 
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None:
         return self._docs.get((customer_id, report_id))

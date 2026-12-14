@@ -2,7 +2,15 @@
 
 No vendor import here. Cosmos classes (PRP-117 item 4) subclass these over two containers,
 ``connector_status`` (status and lease documents) and ``estate_usage``, both partitioned by
-``/customer_id``, so a fenced write is one transactional batch inside one partition.
+``/customer_id``. A Cosmos transactional batch covers ONE container, so the two fences differ:
+
+* status: the status write and the lease check are ONE transactional batch (both documents live in
+  ``connector_status``);
+* usage: the lease is checked first (a read of the lease document), then the report is written
+  with an ETag-conditional replace (create when absent). The write never replaces a stored report
+  whose ``collected_at`` is newer than the incoming one (see :meth:`UsageReportRepository.put`).
+  The lease check and the write are not atomic: a lease lost in between can let one stale write
+  through, which the monotonic rule makes harmless (the newer holder's report wins on its write).
 
 Every read and write takes the customer id explicitly (it is the partition key); nothing infers it.
 ``now`` is passed in by the caller (the runner's clock) so tests run on a fake clock.
@@ -96,8 +104,14 @@ class UsageReportRepository(ABC):
     """Aggregate usage reports, one document per ``(customer_id, report_id)`` (idempotent)."""
 
     @abstractmethod
-    async def put(self, report: UsageReport, *, lease: ConnectorLease, now: datetime) -> None:
-        """Upsert under the lease fence (:class:`LeaseLostError` when it is no longer held)."""
+    async def put(self, report: UsageReport, *, lease: ConnectorLease, now: datetime) -> bool:
+        """Upsert under the lease fence (:class:`LeaseLostError` when it is no longer held).
+
+        Monotonic: a stored report with a NEWER ``collected_at`` is kept and the incoming one is
+        ignored; an equal or newer incoming report replaces it. Returns ``True`` when the report
+        was stored and ``False`` when it was ignored as older (never an error). The write is
+        ETag-conditional: a concurrent change retries the comparison, never overwrites blindly.
+        """
 
     @abstractmethod
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None: ...

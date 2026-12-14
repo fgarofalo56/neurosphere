@@ -147,3 +147,25 @@ async def test_release_expires_the_lease_for_the_next_holder() -> None:
     assert a is not None
     await leases.release(a, now=T0 + timedelta(seconds=1))
     assert await leases.acquire("acme", "cfg-a", "B", now=T0 + timedelta(seconds=2), ttl=TTL)
+
+
+async def test_usage_put_is_monotonic_on_collected_at() -> None:
+    leases = InMemoryConnectorLeaseStore()
+    usage = InMemoryUsageReportRepository(leases)
+    lease = await leases.acquire("acme", "cfg-a", "A", now=T0, ttl=TTL)
+    assert lease is not None
+    newer = _report().model_copy(
+        update={
+            "collected_at": _report().collected_at.model_copy(
+                update={"root": "2026-12-03T01:00:00Z"}
+            )
+        }
+    )
+    assert await usage.put(_report(), lease=lease, now=T0) is True
+    assert await usage.put(newer, lease=lease, now=T0) is True
+    # an older report is ignored (False), never an error, and never replaces the newer one
+    assert await usage.put(_report(), lease=lease, now=T0) is False
+    stored = await usage.get("acme", "r-1")
+    assert stored is not None and stored.collected_at.root == "2026-12-03T01:00:00Z"
+    # an equal report replaces (idempotent re-put)
+    assert await usage.put(newer, lease=lease, now=T0) is True
