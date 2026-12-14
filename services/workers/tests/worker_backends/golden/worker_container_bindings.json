@@ -137,6 +137,9 @@
       "admin_config"
     ]
   },
+  "connector_runner": {
+    "unbuildable": "platform_backend_missing"
+  },
   "detections": {
     "blob_requested": [],
     "bound": [],

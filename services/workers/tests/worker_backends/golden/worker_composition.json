@@ -302,6 +302,10 @@
       "neurosphere_workers:WorkerSettings"
     ]
   },
+  "connector_runner": {
+    "class": "unbuildable",
+    "reason": "platform_backend_missing"
+  },
   "detections": {
     "class": "neurosphere_workers:WorkerRole",
     "factory_calls": {

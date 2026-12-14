@@ -38,6 +38,7 @@ from neurosphere_contracts.connectors.v1.connector_manifest import CredentialRef
 from neurosphere_core.admin.estate import UsageReportRepository
 from neurosphere_core.audit import AuditRepository
 from neurosphere_core.catalog.protocol import CatalogRepository
+from neurosphere_core.cloud import CloudName
 from neurosphere_core.errors import CapabilityUnavailableError
 
 from neurosphere_workers.connector_config.keyvault import SecretReader
@@ -58,6 +59,7 @@ from neurosphere_workers.connector_runner.sink_events import EventPoster, Runner
 from neurosphere_workers.connector_runner.sink_inventory import RunnerInventorySink
 from neurosphere_workers.connector_runner.sink_usage import RunnerUsageSink
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
+from neurosphere_workers.connector_runner.tokens import CredentialFactory, ManagedIdentityTokens
 
 __all__ = [
     "PRODUCER_VAULT_KEY",
@@ -93,6 +95,8 @@ class RunnerPorts:
     poster_factory: PosterFactory | None = None
     #: Override of the guarded HTTP client (tests); production builds ``EgressGuardedTransport``.
     http_factory: HttpFactory | None = None
+    #: Override of the managed-identity credential (tests); production: ``DefaultAzureCredential``.
+    credential_factory: CredentialFactory | None = None
 
 
 @dataclass
@@ -296,6 +300,13 @@ class RunContextFactory:
             clock=clock,
             since=since,
             extras=extras,
+            tokens=ManagedIdentityTokens(
+                config=config,
+                descriptor=descriptor,
+                cloud=CloudName(ports.cloud),
+                clock=clock,
+                credential_factory=ports.credential_factory,
+            ),
         )
         return BuiltRun(ctx, http, usage, inventory, event_sink, binding_reason)
 

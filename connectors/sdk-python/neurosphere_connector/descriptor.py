@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from neurosphere_connector.write import WriteConnector
 
 __all__ = [
+    "MAX_INTERVAL_SECONDS",
     "RESERVED_SETTING_KEYS",
     "ConnectorDescriptor",
     "SettingSpec",
@@ -37,6 +38,10 @@ CredentialKind = Literal["key_vault_secret", "managed_identity"]
 RESERVED_SETTING_KEYS = frozenset(
     {"pseudonym_salt_uri", "producer_vault_uri", "interval_seconds", "producer_id", "source_id"}
 )
+
+#: Longest ``interval_seconds`` the runner schedules (the worker's ``schedule`` module holds the
+#: same number; a test keeps them equal). Here so the API-side validator needs no worker import.
+MAX_INTERVAL_SECONDS = 7 * 86400
 
 _KIND = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
