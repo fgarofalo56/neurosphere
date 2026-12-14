@@ -4,6 +4,8 @@ Status date: 2026-10-17 (runtime composition section 2026-11-13). Every "observe
 writing this file. Rule for this document: **no invented APIs**. A target is "built" only if it
 cites a documented API here; otherwise it is a documented gap.
 
+The generated estate connector page, with status, clouds, hosts and verification link per descriptor, is [estate-coverage.md](estate-coverage.md).
+
 ## Gate status
 
 **G04 (provider/API/license coverage) remains OPEN.** This file is the coverage inventory. No
