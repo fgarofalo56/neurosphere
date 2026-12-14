@@ -233,7 +233,7 @@ async def test_write_profile_fails_an_advisory_write_connector() -> None:
     assert "manifest_advisory" in codes
 
 
-def test_all_six_reference_connectors_are_covered() -> None:
+def test_every_reference_connector_dir_is_covered() -> None:
     # PRP-62: aws-bedrock needs no shared fakes and is run through the kit in its own file,
     # test_aws_bedrock_conformance.py.
     # PRP-117: packages that register a descriptor through the neurosphere.connectors entry point
