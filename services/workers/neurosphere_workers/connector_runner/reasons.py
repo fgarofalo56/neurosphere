@@ -29,6 +29,7 @@ __all__ = [
     "SALT_UNAVAILABLE",
     "WRITE_NOT_SCHEDULED",
     "EgressRefusedError",
+    "is_hard_failure",
     "reason_of",
 ]
 
@@ -68,6 +69,13 @@ class EgressRefusedError(httpx.TransportError):
     def __init__(self, reason: str = EGRESS_REFUSED) -> None:
         super().__init__("egress refused")
         self.reason = reason
+
+
+def is_hard_failure(exc: BaseException) -> bool:
+    """A refusal that will not heal by waiting: non-retryable taxonomy error or egress refusal."""
+    if isinstance(exc, EgressRefusedError):
+        return True
+    return isinstance(exc, NeuroSphereError) and not exc.retryable
 
 
 def reason_of(exc: BaseException) -> str:

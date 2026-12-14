@@ -40,6 +40,7 @@ from neurosphere_workers.connector_runner.reasons import (
     LEASE_LOST,
     NOT_BUILT,
     WRITE_NOT_SCHEDULED,
+    is_hard_failure,
     reason_of,
 )
 from neurosphere_workers.connector_runner.schedule import Schedule, interval_seconds
@@ -301,7 +302,7 @@ class ConnectorRunner:
         except (LeaseLostError, asyncio.CancelledError):
             raise
         except Exception as exc:
-            return classify_failure(reason_of(exc), failures + 1)
+            return classify_failure(reason_of(exc), failures + 1, hard=is_hard_failure(exc))
         finally:
             if built is not None:
                 await built.http.aclose()

@@ -48,11 +48,11 @@ def classify_result(result: RunResult) -> RunOutcome:
     return RunOutcome("healthy", None, True, result)
 
 
-def classify_failure(reason: str, consecutive_failures: int) -> RunOutcome:
-    """A connector that raised: hard codes fail at once, others degrade until the third in a row."""
+def classify_failure(reason: str, consecutive_failures: int, *, hard: bool = False) -> RunOutcome:
+    """A connector that raised: hard failures fail at once, others degrade until the third."""
     if reason == RATE_LIMITED:
         return RunOutcome("rate_limited", reason, False)
-    failing = reason in HARD_FAILURE_REASONS or consecutive_failures >= FAILING_AFTER
+    failing = hard or reason in HARD_FAILURE_REASONS or consecutive_failures >= FAILING_AFTER
     return RunOutcome("failing" if failing else "degraded", reason, False)
 
 
