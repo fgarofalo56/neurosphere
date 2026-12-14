@@ -350,11 +350,11 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
-| 2 | todo | | |
+| 1 | merged | worktree-agent-acbb1ff6a9cbc40d4 | sonnet; merged 24e7f3b8, follow-up 9f9f0d00, 2026-12-14; item gates plus worker_roles 429 passed, pyright 0, lock adds only the ten members; Docker image builds not run locally |
+| 2 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
 | 3 | todo | | |
 | 4 | todo | | |
-| 5 | todo | | |
+| 5 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
 | 6 | todo | | |
 | 7 | todo | | |
 | 8 | todo | | |
