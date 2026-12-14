@@ -1,7 +1,7 @@
 # Connector SDK reference (Python)
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `9d4ab877b2fbff9bda85b0a6dc49098e19cab0e7`. Generated: 2026-12-14.
+> Source commit: `f618ed7819d7a6a6ad5b0005effe59c52b78faf8`. Generated: 2026-12-14.
 > Sources: `connectors/sdk-python/neurosphere_connector/`.
 
 Package `neurosphere_connector` (connector SDK, read side) and `neurosphere_connector.write` (write path, imported explicitly; it is advisory by default and carries no Azure SDK import). Symbols are the `__all__` of each package, extracted from source with `ast`. Public methods are listed under each class.
