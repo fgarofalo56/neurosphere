@@ -1,7 +1,9 @@
 ---
 name: PRP-110-governance-contracts-b
-status: active
+status: shipped
 started: 2026-12-13
+shipped: 2026-12-13
+pr: 532
 execution: session
 max_lanes: 1
 priority: P1
@@ -36,17 +38,17 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 - Alerts: no incident model and no ticket reference anywhere (design G-g).
 
 ## Acceptance criteria
-- [ ] Every schema and `$defs` entry in "Interfaces provided" exists with the exact name and title, generates Python and TypeScript bindings, and has at least one valid and one invalid example; `python packages/contracts/scripts/generate.py --check` passes.
-- [ ] Additive only: `tests/contracts/test_additive_only.py` passes with an EMPTY `ALLOWED_TIGHTENINGS`; every existing example validates; a `GroundingSource` or `PolicyDefinition` written before this PRP validates unchanged.
-- [ ] Given a `WorkloadIdentity` of kind `managed_identity_user` with a lowercase client id, it validates; a `RunsAs` edge from an `agent_version` to it validates and from a `grounding_source` is rejected; an `EntitledTo` edge with an `Entitlement` (plane `data`, access `read`) validates and one without `entitlements` is rejected; `EntityRevision` accepts a `workload_identity` body.
-- [ ] `packages/core/tests/catalog/test_protocol_literals.py` passes with the core `EntityTypeName` and `RelationTypeName` literals extended (15 entity types, 12 relation types).
-- [ ] A `PolicyDefinition` with an `identity_entitlement` rule validates; its params pinned to that kind; every PRP-99 rule example still validates.
-- [ ] `ExternalLabel` rejects an unknown `system` key shape and a label name over 256 characters; `LabelMapping` rejects a mapping to an unknown `sensitivity_category`; `LineageEdgeExport` rejects more than 500 edges and a relation other than `reads` or `writes`.
-- [ ] A recommendation of kind `shadow_ai_finding`, `unused_entitlement` or `excess_write_entitlement` with `evidence_status: sufficient` validates without `score` and is rejected with `advisory: false` or `method: statistical`; `cost_spike` without `score` is still rejected.
-- [ ] `RiskTierDetermination` requires `determined_by` (a person) and a questionnaire reference, and no example or description states a legal classification or compliance (the PRP-56 claims scanner pattern); `RegistrationCheckResponse.exit_code` is exactly 0, 1 or 2.
-- [ ] `SafetyEvaluationRecord` carries findings by severity and evidence by reference only (no prompt or attack text field; the PRP-99 guard walk extended to `evaluation/v1`, `risk/v1`, `incidents/v1`, `estate/v1` finds no body-field or credential-segment property name).
-- [ ] `TicketRef.url` has no query string or userinfo; `Incident` and `IncidentTimelineEntry` carry ids and links, never captured content (no property refs `RedactedContent` or `ContentEnvelope`).
-- [ ] The SDK `WriteAction` literal test passes with `ticket_create` and `lineage_push`; `pnpm --filter @neurosphere/frontend typecheck` passes with labels for the three new kinds in `KIND_LABELS`.
+- [x] Every schema and `$defs` entry in "Interfaces provided" exists with the exact name and title, generates Python and TypeScript bindings, and has at least one valid and one invalid example; `python packages/contracts/scripts/generate.py --check` passes. Evidence: 19 new schemas, each with a valid and an invalid example; `generate.py --check` OK (161 Python, 117 TypeScript).
+- [x] Additive only: `tests/contracts/test_additive_only.py` passes with an EMPTY `ALLOWED_TIGHTENINGS`; every existing example validates; a `GroundingSource` or `PolicyDefinition` written before this PRP validates unchanged. Evidence: `test_additive_only.py` passed before and after the baseline refresh; `ALLOWED_TIGHTENINGS` is empty.
+- [x] Given a `WorkloadIdentity` of kind `managed_identity_user` with a lowercase client id, it validates; a `RunsAs` edge from an `agent_version` to it validates and from a `grounding_source` is rejected; an `EntitledTo` edge with an `Entitlement` (plane `data`, access `read`) validates and one without `entitlements` is rejected; `EntityRevision` accepts a `workload_identity` body. Evidence: `test_governance_b_identity.py`; repeated on the merged schemas.
+- [x] `packages/core/tests/catalog/test_protocol_literals.py` passes with the core `EntityTypeName` and `RelationTypeName` literals extended (15 entity types, 12 relation types). Evidence: `test_protocol_literals.py` passes.
+- [x] A `PolicyDefinition` with an `identity_entitlement` rule validates; its params pinned to that kind; every PRP-99 rule example still validates. Evidence: `test_governance_b_identity.py` (`params_are_pinned_to_the_kind`, `pr99_example_still_validates`).
+- [x] `ExternalLabel` rejects an unknown `system` key shape and a label name over 256 characters; `LabelMapping` rejects a mapping to an unknown `sensitivity_category`; `LineageEdgeExport` rejects more than 500 edges and a relation other than `reads` or `writes`. Evidence: `test_governance_b_labels.py`; 501 edges and relation `uses` refused on the merged schemas.
+- [x] A recommendation of kind `shadow_ai_finding`, `unused_entitlement` or `excess_write_entitlement` with `evidence_status: sufficient` validates without `score` and is rejected with `advisory: false` or `method: statistical`; `cost_spike` without `score` is still rejected. Evidence: `test_governance_b_estate.py`.
+- [x] `RiskTierDetermination` requires `determined_by` (a person) and a questionnaire reference, and no example or description states a legal classification or compliance (the PRP-56 claims scanner pattern); `RegistrationCheckResponse.exit_code` is exactly 0, 1 or 2. Evidence: `test_governance_b_risk.py`; `determined_by` accepts a person id only.
+- [x] `SafetyEvaluationRecord` carries findings by severity and evidence by reference only (no prompt or attack text field; the PRP-99 guard walk extended to `evaluation/v1`, `risk/v1`, `incidents/v1`, `estate/v1` finds no body-field or credential-segment property name). Evidence: `test_governance_a_guards.py` walks the four areas; `TicketRef.ticket_key` is the one named exemption, bound to its file, property and pattern.
+- [x] `TicketRef.url` has no query string or userinfo; `Incident` and `IncidentTimelineEntry` carry ids and links, never captured content (no property refs `RedactedContent` or `ContentEnvelope`). Evidence: `test_governance_b_incidents.py`; transitive reference test in the guard walk.
+- [x] The SDK `WriteAction` literal test passes with `ticket_create` and `lineage_push`; `pnpm --filter @neurosphere/frontend typecheck` passes with labels for the three new kinds in `KIND_LABELS`. Evidence: SDK tests pass; frontend typecheck exit 0.
 - PRP exit: touched suites, `generate.py --check`, ruff, pyright, contracts TS tests, frontend typecheck and `validate_planning.py` pass; PR open with CI green including `contracts`; Tier-3 regenerated at merge.
 
 ## Clarifications (decided)
@@ -286,7 +288,7 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 | 5 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
 | 6 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
 | 7 | merged | worktree-agent-ad2548d4f9bf6c2a0 | sonnet; merged e7187877, 2026-12-13; contracts 4518 passed (orchestrator); sweep by the implementer: core 6455, api 3618, workers 1336, security/unit/sandbox 4418 passed; 1 core and 4 vitest load flakes passed on re-run |
-| 8 | in-progress | prp-110-governance-contracts-b | orchestrator; 2026-12-13; review findings fixed (merged ad1343a9 and 92d4e9fd; confirmation pass: all 3 blockers closed), baseline refreshed after review; contracts 4691 passed, touched suites 5359 passed, 93 orchestrator probes, Snyk 0; final gates and CI running |
+| 8 | merged | prp-110-governance-contracts-b | orchestrator; a1a6e2c5, 2026-12-13; CI on a1a6e2c5 36 passed, 2 skipped; PRP pytest gate 5355 passed; review: 3 blockers fixed and confirmed closed; baseline refreshed after review; Snyk 0 |
 
 ## Completion note (filled at ship)
 - Date and PR: 2026-12-13, PR #532.
@@ -310,5 +312,6 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 - Descoped items: none.
 - OPEN gates: none live. Vendor fields stay UNVERIFIED until each connector PRP verifies them.
 - Env vars for the operator: none.
-- Follow-up issues: see the PR.
+- Follow-up issues: #533 (real-stack flake), #534 (rules and decisions for the consuming PRPs).
+- Local frontend run: 8 tests timed out and 6 files did not start while the machine was busy; those 12 files passed alone (93 tests) and CI's frontend job passed on the same commit.
 - Product check (can an operator use it without editing files): no, by design; contracts only. Nothing reads or writes these shapes yet.
