@@ -1,9 +1,10 @@
 """Runner-built ``EntityFieldSink`` (PRP-117): set named fields on an EXISTING entity.
 
-Never creates. Identity, tenancy, lifecycle and version fields are refused. The update is
-ETag-checked (a caller ``expected_etag`` must equal the stored one, else ``stale_version``), the
-entity must belong to the config's customer, cloud and ``domain_ids``, the result is revalidated
-against the entity model, and the mutation is fenced by the lease and audited.
+Never creates. Only the allow-listed fields of an entity type (``governed.UPDATABLE_FIELDS``) can
+change; every other field, governance fields included, is refused before any store call. The
+update is ETag-checked (a caller ``expected_etag`` must equal the stored one, else
+``stale_version``), the entity must belong to the config's customer, cloud and ``domain_ids``, the
+result is revalidated against the entity model, and the mutation is fenced by the lease and audited.
 """
 
 from __future__ import annotations
@@ -19,8 +20,8 @@ from neurosphere_core.errors import InvalidSchemaError, StaleVersionError
 from pydantic import ValidationError
 
 from neurosphere_workers.connector_runner.audit import EstateAuditor, ScopeSource
+from neurosphere_workers.connector_runner.governed import check_update, refused
 from neurosphere_workers.connector_runner.lease import LeaseHandle
-from neurosphere_workers.connector_runner.sink_inventory import PROTECTED_FIELDS
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
 
 __all__ = ["FIELD_REFUSED", "RunnerEntityFieldSink"]
@@ -57,14 +58,16 @@ class RunnerEntityFieldSink:
         fields: Mapping[str, object],
         expected_etag: str | None = None,
     ) -> bool:
-        if not fields or any(name in PROTECTED_FIELDS for name in fields):
-            raise _refused()
+        # Deny by default: only the per-type allow-list passes, before any store or audit call.
+        expected_type = check_update(entity_id, fields)
         self._guard.check_canonical_id(entity_id)
         self._handle.ensure()
         scope = await self._scopes.get()
         current = await self._repo.get_entity(scope, entity_id)
         if current is None:
             return False
+        if _text(current.entity_type) != expected_type:
+            raise refused()
         domain_id: Any = getattr(current, "domain_id", None)
         domain = getattr(domain_id, "root", domain_id)
         if not isinstance(domain, str):

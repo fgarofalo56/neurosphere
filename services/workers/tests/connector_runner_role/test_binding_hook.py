@@ -19,7 +19,8 @@ from neurosphere_workers.connector_runner import discover_bindings, discover_des
 from .connector_runner_support import (
     CUSTOMER,
     World,
-    agent_doc,
+    grounding_doc,
+    label,
     make_config,
     make_descriptor,
     run_once,
@@ -94,7 +95,7 @@ async def test_a_registered_binding_reaches_its_kind_with_no_runner_edit(
         seen["extras"] = dict(ctx.extras)
         update = ctx.extras["update_fields"]
         seen["updated"] = await update.update_fields(  # type: ignore[attr-defined]
-            entity_id=agent_doc()["id"], fields={"display_name": "Renamed bot"}
+            entity_id=grounding_doc()["id"], fields={"external_labels": [label("renamed")]}
         )
         seen["created"] = await ctx.inventory.create(
             entity_kind="agent",
@@ -111,7 +112,7 @@ async def test_a_registered_binding_reaches_its_kind_with_no_runner_edit(
     world = World()
     from neurosphere_core.catalog.repo.documents import parse_entity
 
-    await world.catalog.create_entity(await world.scopes.get(), parse_entity(agent_doc()))
+    await world.catalog.create_entity(await world.scopes.get(), parse_entity(grounding_doc()))
     runner = world.runner(
         [make_descriptor(collect=collect)], [make_config(settings={})], bindings=bindings
     )
@@ -126,8 +127,9 @@ async def test_a_registered_binding_reaches_its_kind_with_no_runner_edit(
     assert status.reason is None, status.reason
     assert seen["updated"] is True
     assert seen["created"] is True
-    stored = await world.catalog.get_entity(await world.scopes.get(), agent_doc()["id"])
-    assert stored is not None and stored.display_name.root == "Renamed bot"  # type: ignore[union-attr]
+    stored = await world.catalog.get_entity(await world.scopes.get(), grounding_doc()["id"])
+    assert stored is not None
+    assert [x.label_id for x in stored.external_labels] == ["renamed"]  # type: ignore[union-attr]
 
 
 async def test_a_kind_without_a_binding_gets_the_create_only_sink_and_nothing_else() -> None:

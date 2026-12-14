@@ -223,6 +223,31 @@ def agent_doc(name: str = "support-bot", domain: str = DOMAIN, **over: Any) -> d
     return raw
 
 
+def grounding_doc(name: str = "idx-1", domain: str = DOMAIN, **over: Any) -> dict[str, Any]:
+    path = _CATALOG_EXAMPLES / "grounding_source.external-labels.json"
+    raw = json.loads(path.read_text("utf-8"))
+    raw.update(
+        id=f"commercial:{CUSTOMER}:foundry:grounding_source:{name}",
+        customer_id=CUSTOMER,
+        domain_id=domain,
+        version=1,
+        etag="caller-etag",
+    )
+    raw.update(over)
+    return raw
+
+
+def label(label_id: str = "pii", observed_at: str = "2026-12-02T08:00:00Z") -> dict[str, Any]:
+    return {
+        "system": "purview",
+        "label_kind": "tag",
+        "label_id": label_id,
+        "label_name": label_id,
+        "source_asset_ref": None,
+        "observed_at": observed_at,
+    }
+
+
 def edge_doc(name: str = "e-1", domain: str = DOMAIN, **over: Any) -> dict[str, Any]:
     raw = json.loads((_CATALOG_EXAMPLES / "depends_on.asserted.json").read_text("utf-8"))
     raw.update(
@@ -233,6 +258,11 @@ def edge_doc(name: str = "e-1", domain: str = DOMAIN, **over: Any) -> dict[str, 
         domain_id=domain,
         version=1,
         etag="caller-etag",
+        provenance={
+            "method": "import",
+            "source_id": "cfg-a",
+            "recorded_at": "2026-12-01T08:00:00Z",
+        },
     )
     raw.update(over)
     return raw

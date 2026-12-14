@@ -2,13 +2,17 @@
 
 The connector never holds a store client. Every edge (id, both endpoints, domain, customer, cloud)
 is checked against the config's tenancy; an update is ETag-checked and keeps prior evidence
-(evidence is append-only); an edge whose content did not change is left alone (``unchanged``,
+(evidence is append-only); only the relations and provenance ``governed`` allows are written, and
+an existing edge that is not this connector's own (declared, another source, curated, locked or
+curated by a steward) is never changed or end-dated: ``upsert`` returns ``protected`` and counts
+it; an edge whose content did not change is left alone (``unchanged``,
 only ``last_observed`` moved). Mutations are fenced by the lease and audited.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 
@@ -19,14 +23,21 @@ from neurosphere_core.errors import InvalidSchemaError
 from pydantic import ValidationError
 
 from neurosphere_workers.connector_runner.audit import EstateAuditor, ScopeSource
+from neurosphere_workers.connector_runner.governed import check_incoming_edge, owns_edge
 from neurosphere_workers.connector_runner.lease import LeaseHandle
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
 
-__all__ = ["EDGE_INVALID", "RunnerEdgeSink"]
+__all__ = ["EDGE_INVALID", "EdgeStats", "RunnerEdgeSink"]
 
 EDGE_INVALID: Final = "edge_invalid"
 _VOLATILE = frozenset({"last_observed", "updated_at", "version", "etag"})
 _OVERLAID = ("confidence", "attributes", "status", "provenance", "last_observed")
+
+
+@dataclass(slots=True)
+class EdgeStats:
+    #: writes skipped because the stored edge is not this connector's own
+    protected: int = 0
 
 
 def _invalid() -> InvalidSchemaError:
@@ -47,6 +58,7 @@ class RunnerEdgeSink:
         handle: LeaseHandle,
         auditor: EstateAuditor,
         clock: Callable[[], datetime],
+        connector_kind: str | None = None,
     ) -> None:
         self._repo = repository
         self._scopes = scopes
@@ -54,6 +66,9 @@ class RunnerEdgeSink:
         self._handle = handle
         self._auditor = auditor
         self._clock = clock
+        # Provenance sources a connector edge may carry: this config id or the connector kind.
+        self._sources = (guard.connector_id, connector_kind)
+        self.stats = EdgeStats()
 
     def _check(self, body: Mapping[str, Any]) -> None:
         for key in ("id", "source_id", "target_id"):
@@ -70,6 +85,7 @@ class RunnerEdgeSink:
             normalised: dict[str, Any] = parse_edge(dict(body)).model_dump(mode="json")
         except (ValidationError, InvalidSchemaError):
             raise _invalid() from None
+        incoming_source = check_incoming_edge(normalised, self._sources)
         self._check(body)
         self._handle.ensure()
         scope = await self._scopes.get()
@@ -80,6 +96,9 @@ class RunnerEdgeSink:
         if existing is not None:
             old: dict[str, Any] = existing.model_dump(mode="json")
             self._check(old)
+            if not owns_edge(old, self._sources, incoming_source):
+                self.stats.protected += 1
+                return "protected"
             merged = dict(old)
             for key in _OVERLAID:
                 if key in normalised:
@@ -127,6 +146,9 @@ class RunnerEdgeSink:
             return False
         old: dict[str, Any] = existing.model_dump(mode="json")
         self._check(old)
+        if not owns_edge(old, self._sources):
+            self.stats.protected += 1
+            return False
         if old["validity"].get("valid_to") is not None:
             return False
         try:
