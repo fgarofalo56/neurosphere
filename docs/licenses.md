@@ -16,7 +16,7 @@ fail unless allowlisted with a reason (ADR-0002, PRP-00 Clarification 10).
 
 Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002)
 
-## Python (uv.lock) - 175 packages
+## Python (uv.lock) - 185 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
@@ -103,13 +103,23 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | neurosphere-agent | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-api | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-anthropic-claude | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-apim-gateway | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-aws-bedrock | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-azure-billing | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-azure-monitor | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-cursor | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-entra-identity | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-entra-shadow-ai | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-foundry | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-foundry-actions | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-github-copilot | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-github-issues | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-m365-copilot | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-openai-enterprise | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-connector-otel-generic | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-purview | 0.0.0 | first-party | first-party | workspace member |
+| neurosphere-connector-unity-catalog | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-contracts | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-core | 0.0.0 | first-party | first-party | workspace member |
 | neurosphere-docs-assistant | 0.0.0 | first-party | first-party | workspace member |

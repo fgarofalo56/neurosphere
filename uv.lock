@@ -12,13 +12,23 @@ members = [
     "neurosphere-agent",
     "neurosphere-api",
     "neurosphere-connector",
+    "neurosphere-connector-anthropic-claude",
     "neurosphere-connector-apim-gateway",
     "neurosphere-connector-aws-bedrock",
     "neurosphere-connector-azure-billing",
     "neurosphere-connector-azure-monitor",
+    "neurosphere-connector-cursor",
+    "neurosphere-connector-entra-identity",
+    "neurosphere-connector-entra-shadow-ai",
     "neurosphere-connector-foundry",
     "neurosphere-connector-foundry-actions",
+    "neurosphere-connector-github-copilot",
+    "neurosphere-connector-github-issues",
+    "neurosphere-connector-m365-copilot",
+    "neurosphere-connector-openai-enterprise",
     "neurosphere-connector-otel-generic",
+    "neurosphere-connector-purview",
+    "neurosphere-connector-unity-catalog",
     "neurosphere-contracts",
     "neurosphere-core",
     "neurosphere-docs-assistant",
@@ -1521,6 +1531,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "neurosphere-connector-anthropic-claude"
+version = "0.0.0"
+source = { editable = "connectors/reference/anthropic-claude" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
 name = "neurosphere-connector-apim-gateway"
 version = "0.0.0"
 source = { editable = "connectors/reference/apim-gateway" }
@@ -1585,6 +1606,39 @@ requires-dist = [
 ]
 
 [[package]]
+name = "neurosphere-connector-cursor"
+version = "0.0.0"
+source = { editable = "connectors/reference/cursor" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-entra-identity"
+version = "0.0.0"
+source = { editable = "connectors/reference/entra-identity" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-entra-shadow-ai"
+version = "0.0.0"
+source = { editable = "connectors/reference/entra-shadow-ai" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
 name = "neurosphere-connector-foundry"
 version = "0.0.0"
 source = { editable = "connectors/reference/foundry" }
@@ -1619,6 +1673,50 @@ requires-dist = [
 ]
 
 [[package]]
+name = "neurosphere-connector-github-copilot"
+version = "0.0.0"
+source = { editable = "connectors/reference/github-copilot" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-github-issues"
+version = "0.0.0"
+source = { editable = "connectors/reference/github-issues" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-m365-copilot"
+version = "0.0.0"
+source = { editable = "connectors/reference/m365-copilot" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-openai-enterprise"
+version = "0.0.0"
+source = { editable = "connectors/reference/openai-enterprise" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
 name = "neurosphere-connector-otel-generic"
 version = "0.0.0"
 source = { editable = "connectors/reference/otel-generic" }
@@ -1638,6 +1736,28 @@ requires-dist = [
     { name = "opentelemetry-sdk", specifier = ">=1.45,<2" },
     { name = "pydantic", specifier = ">=2.14,<3" },
 ]
+
+[[package]]
+name = "neurosphere-connector-purview"
+version = "0.0.0"
+source = { editable = "connectors/reference/purview" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
+
+[[package]]
+name = "neurosphere-connector-unity-catalog"
+version = "0.0.0"
+source = { editable = "connectors/reference/unity-catalog" }
+dependencies = [
+    { name = "neurosphere-connector" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "neurosphere-connector", editable = "connectors/sdk-python" }]
 
 [[package]]
 name = "neurosphere-contracts"
@@ -1745,11 +1865,21 @@ dependencies = [
     { name = "neurosphere-adapters-objectstore" },
     { name = "neurosphere-adapters-postgres" },
     { name = "neurosphere-connector" },
+    { name = "neurosphere-connector-anthropic-claude" },
     { name = "neurosphere-connector-apim-gateway" },
     { name = "neurosphere-connector-azure-billing" },
     { name = "neurosphere-connector-azure-monitor" },
+    { name = "neurosphere-connector-cursor" },
+    { name = "neurosphere-connector-entra-identity" },
+    { name = "neurosphere-connector-entra-shadow-ai" },
     { name = "neurosphere-connector-foundry" },
     { name = "neurosphere-connector-foundry-actions" },
+    { name = "neurosphere-connector-github-copilot" },
+    { name = "neurosphere-connector-github-issues" },
+    { name = "neurosphere-connector-m365-copilot" },
+    { name = "neurosphere-connector-openai-enterprise" },
+    { name = "neurosphere-connector-purview" },
+    { name = "neurosphere-connector-unity-catalog" },
     { name = "neurosphere-core" },
     { name = "pydantic" },
 ]
@@ -1764,11 +1894,21 @@ requires-dist = [
     { name = "neurosphere-adapters-objectstore", editable = "packages/adapters-objectstore" },
     { name = "neurosphere-adapters-postgres", editable = "packages/adapters-postgres" },
     { name = "neurosphere-connector", editable = "connectors/sdk-python" },
+    { name = "neurosphere-connector-anthropic-claude", editable = "connectors/reference/anthropic-claude" },
     { name = "neurosphere-connector-apim-gateway", editable = "connectors/reference/apim-gateway" },
     { name = "neurosphere-connector-azure-billing", editable = "connectors/reference/azure-billing" },
     { name = "neurosphere-connector-azure-monitor", editable = "connectors/reference/azure-monitor" },
+    { name = "neurosphere-connector-cursor", editable = "connectors/reference/cursor" },
+    { name = "neurosphere-connector-entra-identity", editable = "connectors/reference/entra-identity" },
+    { name = "neurosphere-connector-entra-shadow-ai", editable = "connectors/reference/entra-shadow-ai" },
     { name = "neurosphere-connector-foundry", editable = "connectors/reference/foundry" },
     { name = "neurosphere-connector-foundry-actions", editable = "connectors/reference/foundry-actions" },
+    { name = "neurosphere-connector-github-copilot", editable = "connectors/reference/github-copilot" },
+    { name = "neurosphere-connector-github-issues", editable = "connectors/reference/github-issues" },
+    { name = "neurosphere-connector-m365-copilot", editable = "connectors/reference/m365-copilot" },
+    { name = "neurosphere-connector-openai-enterprise", editable = "connectors/reference/openai-enterprise" },
+    { name = "neurosphere-connector-purview", editable = "connectors/reference/purview" },
+    { name = "neurosphere-connector-unity-catalog", editable = "connectors/reference/unity-catalog" },
     { name = "neurosphere-core", editable = "packages/core" },
     { name = "pydantic", specifier = ">=2.14,<3" },
 ]
@@ -1793,13 +1933,23 @@ dev = [
     { name = "neurosphere-agent" },
     { name = "neurosphere-api" },
     { name = "neurosphere-connector" },
+    { name = "neurosphere-connector-anthropic-claude" },
     { name = "neurosphere-connector-apim-gateway" },
     { name = "neurosphere-connector-aws-bedrock" },
     { name = "neurosphere-connector-azure-billing" },
     { name = "neurosphere-connector-azure-monitor" },
+    { name = "neurosphere-connector-cursor" },
+    { name = "neurosphere-connector-entra-identity" },
+    { name = "neurosphere-connector-entra-shadow-ai" },
     { name = "neurosphere-connector-foundry" },
     { name = "neurosphere-connector-foundry-actions" },
+    { name = "neurosphere-connector-github-copilot" },
+    { name = "neurosphere-connector-github-issues" },
+    { name = "neurosphere-connector-m365-copilot" },
+    { name = "neurosphere-connector-openai-enterprise" },
     { name = "neurosphere-connector-otel-generic" },
+    { name = "neurosphere-connector-purview" },
+    { name = "neurosphere-connector-unity-catalog" },
     { name = "neurosphere-contracts" },
     { name = "neurosphere-core" },
     { name = "neurosphere-workers" },
@@ -1828,13 +1978,23 @@ dev = [
     { name = "neurosphere-agent", editable = "connectors/agent-sdk-python" },
     { name = "neurosphere-api", editable = "services/api" },
     { name = "neurosphere-connector", editable = "connectors/sdk-python" },
+    { name = "neurosphere-connector-anthropic-claude", editable = "connectors/reference/anthropic-claude" },
     { name = "neurosphere-connector-apim-gateway", editable = "connectors/reference/apim-gateway" },
     { name = "neurosphere-connector-aws-bedrock", editable = "connectors/reference/aws-bedrock" },
     { name = "neurosphere-connector-azure-billing", editable = "connectors/reference/azure-billing" },
     { name = "neurosphere-connector-azure-monitor", editable = "connectors/reference/azure-monitor" },
+    { name = "neurosphere-connector-cursor", editable = "connectors/reference/cursor" },
+    { name = "neurosphere-connector-entra-identity", editable = "connectors/reference/entra-identity" },
+    { name = "neurosphere-connector-entra-shadow-ai", editable = "connectors/reference/entra-shadow-ai" },
     { name = "neurosphere-connector-foundry", editable = "connectors/reference/foundry" },
     { name = "neurosphere-connector-foundry-actions", editable = "connectors/reference/foundry-actions" },
+    { name = "neurosphere-connector-github-copilot", editable = "connectors/reference/github-copilot" },
+    { name = "neurosphere-connector-github-issues", editable = "connectors/reference/github-issues" },
+    { name = "neurosphere-connector-m365-copilot", editable = "connectors/reference/m365-copilot" },
+    { name = "neurosphere-connector-openai-enterprise", editable = "connectors/reference/openai-enterprise" },
     { name = "neurosphere-connector-otel-generic", editable = "connectors/reference/otel-generic" },
+    { name = "neurosphere-connector-purview", editable = "connectors/reference/purview" },
+    { name = "neurosphere-connector-unity-catalog", editable = "connectors/reference/unity-catalog" },
     { name = "neurosphere-contracts", editable = "packages/contracts/python" },
     { name = "neurosphere-core", editable = "packages/core" },
     { name = "neurosphere-workers", editable = "services/workers" },

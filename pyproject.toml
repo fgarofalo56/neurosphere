@@ -36,6 +36,16 @@ dev = [
   "neurosphere-connector-azure-billing",
   "neurosphere-connector-apim-gateway",
   "neurosphere-connector-aws-bedrock",
+  "neurosphere-connector-entra-identity",
+  "neurosphere-connector-purview",
+  "neurosphere-connector-unity-catalog",
+  "neurosphere-connector-m365-copilot",
+  "neurosphere-connector-github-copilot",
+  "neurosphere-connector-cursor",
+  "neurosphere-connector-openai-enterprise",
+  "neurosphere-connector-anthropic-claude",
+  "neurosphere-connector-entra-shadow-ai",
+  "neurosphere-connector-github-issues",
   "neurosphere-agent",
   "neurosphere-adapters-postgres",
   "neurosphere-adapters-kafka",
@@ -57,6 +67,16 @@ neurosphere-connector-foundry-actions = { workspace = true }
 neurosphere-connector-azure-billing = { workspace = true }
 neurosphere-connector-apim-gateway = { workspace = true }
 neurosphere-connector-aws-bedrock = { workspace = true }
+neurosphere-connector-entra-identity = { workspace = true }
+neurosphere-connector-purview = { workspace = true }
+neurosphere-connector-unity-catalog = { workspace = true }
+neurosphere-connector-m365-copilot = { workspace = true }
+neurosphere-connector-github-copilot = { workspace = true }
+neurosphere-connector-cursor = { workspace = true }
+neurosphere-connector-openai-enterprise = { workspace = true }
+neurosphere-connector-anthropic-claude = { workspace = true }
+neurosphere-connector-entra-shadow-ai = { workspace = true }
+neurosphere-connector-github-issues = { workspace = true }
 neurosphere-agent = { workspace = true }
 neurosphere-adapters-postgres = { workspace = true }
 neurosphere-adapters-kafka = { workspace = true }

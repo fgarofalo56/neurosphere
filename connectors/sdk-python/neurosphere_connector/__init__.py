@@ -5,6 +5,13 @@
 
 from neurosphere_connector.connector import BaseConnector
 from neurosphere_connector.contract_kit import Violation, check_connector_contract
+from neurosphere_connector.descriptor import (
+    RESERVED_SETTING_KEYS,
+    ConnectorDescriptor,
+    SettingSpec,
+    not_built_descriptor,
+)
+from neurosphere_connector.estate import EstateConnector, NotBuiltConnector, RunContext, RunResult
 from neurosphere_connector.health import (
     CoverageReport,
     FreshnessReport,
@@ -15,6 +22,7 @@ from neurosphere_connector.health import (
     tracked,
 )
 from neurosphere_connector.manifest import build_manifest, manifest_issues, validate_manifest
+from neurosphere_connector.sinks import EventSink, InventorySink, Pseudonymizer, UsageSink
 from neurosphere_connector.vault import (
     CredentialBroker,
     CredentialResolver,
@@ -24,22 +32,34 @@ from neurosphere_connector.vault import (
 )
 
 __all__ = [
+    "RESERVED_SETTING_KEYS",
     "BaseConnector",
+    "ConnectorDescriptor",
     "CoverageReport",
     "CredentialBroker",
     "CredentialResolver",
+    "EstateConnector",
+    "EventSink",
     "FreshnessReport",
     "HealthReport",
     "HealthState",
     "HealthTracker",
+    "InventorySink",
+    "NotBuiltConnector",
+    "Pseudonymizer",
     "RateLimitStatus",
     "RotationSource",
+    "RunContext",
+    "RunResult",
     "SecretValue",
+    "SettingSpec",
     "StaticCredentialResolver",
+    "UsageSink",
     "Violation",
     "build_manifest",
     "check_connector_contract",
     "manifest_issues",
+    "not_built_descriptor",
     "tracked",
     "validate_manifest",
 ]
