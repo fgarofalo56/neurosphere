@@ -17,10 +17,12 @@ from neurosphere_core.errors import NeuroSphereError, RateLimitedError
 __all__ = [
     "BINDING_UNAVAILABLE",
     "CLOUD_UNSUPPORTED",
+    "CONFIG_OUTSIDE_DEPLOYMENT",
     "CONNECTOR_ERROR",
     "CONNECTOR_NOT_INSTALLED",
     "CONNECTOR_UNREACHABLE",
     "EGRESS_REFUSED",
+    "EVENTS_REJECTED",
     "HARD_FAILURE_REASONS",
     "LEASE_LOST",
     "NOT_BUILT",
@@ -45,6 +47,8 @@ CONNECTOR_ERROR: Final = "connector_error"
 CONNECTOR_UNREACHABLE: Final = "connector_unreachable"
 EGRESS_REFUSED: Final = "egress_refused"
 LEASE_LOST: Final = "connector_lease_lost"
+EVENTS_REJECTED: Final = "events_rejected"
+CONFIG_OUTSIDE_DEPLOYMENT: Final = "config_outside_deployment"
 
 #: Codes that will not heal by waiting: the state goes straight to ``failing``.
 HARD_FAILURE_REASONS: Final = frozenset(

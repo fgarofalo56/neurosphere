@@ -78,7 +78,15 @@ class Schedule:
         wait = max(float(interval), self.backoff_seconds(failures))
         self._entries[config_id] = _Entry(self._clock() + self._jittered(wait), failures)
 
-    def deferred(self, config_id: str, interval: int) -> None:
-        """Another replica holds the lease: look again after an interval (no failure counted)."""
+    def deferred(self, config_id: str, wait_seconds: float) -> None:
+        """Another replica holds the lease: look again soon (no failure counted).
+
+        The caller passes at most the lease lifetime, so a holder that died is replaced quickly;
+        the stored status (not this entry) decides whether a run is really due.
+        """
         failures = self.failures(config_id)
-        self._entries[config_id] = _Entry(self._clock() + self._jittered(interval), failures)
+        self._entries[config_id] = _Entry(self._clock() + self._jittered(wait_seconds), failures)
+
+    def not_due_until(self, config_id: str, due: datetime) -> None:
+        """The stored status says the config is not due yet: wait the real remaining time."""
+        self._entries[config_id] = _Entry(due, self.failures(config_id))

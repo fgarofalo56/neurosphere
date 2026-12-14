@@ -202,7 +202,8 @@ async def test_a_failing_binding_falls_back_to_the_default_sink(
     await run_once(runner)
     assert seen["extras"] == {}
     status = await world.statuses.get(CUSTOMER, "cfg-a")
-    assert status is not None and status.state == "healthy"
+    assert status is not None
+    assert (status.state, status.reason) == ("degraded", "binding_unavailable")
 
 
 def test_one_broken_descriptor_package_does_not_stop_the_others(

@@ -282,8 +282,9 @@ class World:
         bindings: BindingDiscovery | None = None,
         settings: RunnerSettings | None = None,
         refused: dict[str, str] | None = None,
+        source: Callable[[], Awaitable[Sequence[ConnectorConfig]]] | None = None,
     ) -> ConnectorRunner:
-        async def source() -> Sequence[ConnectorConfig]:
+        async def listed() -> Sequence[ConnectorConfig]:
             return list(configs)
 
         return ConnectorRunner(
@@ -294,7 +295,7 @@ class World:
                 found={d.kind: d for d in descriptors}, refused=refused or {}
             ),
             bindings=bindings or BindingDiscovery(found={}),
-            configs=source,
+            configs=source or listed,
             settings=settings or RunnerSettings(jitter_percent=0),
             worker_id=worker_id,
             clock=self.clock,

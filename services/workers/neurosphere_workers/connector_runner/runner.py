@@ -36,7 +36,9 @@ from neurosphere_workers.connector_runner.discovery import BindingDiscovery, Des
 from neurosphere_workers.connector_runner.lease import LeaseHandle, Sleep, run_with_lease
 from neurosphere_workers.connector_runner.reasons import (
     CLOUD_UNSUPPORTED,
+    CONFIG_OUTSIDE_DEPLOYMENT,
     CONNECTOR_NOT_INSTALLED,
+    EVENTS_REJECTED,
     LEASE_LOST,
     NOT_BUILT,
     WRITE_NOT_SCHEDULED,
@@ -50,6 +52,7 @@ from neurosphere_workers.connector_runner.status import (
     StatusWriter,
     classify_failure,
     classify_result,
+    with_reason,
 )
 
 __all__ = ["NON_ESTATE_KINDS", "ConfigSource", "ConnectorRunner"]
@@ -60,6 +63,8 @@ NON_ESTATE_KINDS: Final = frozenset(
 )
 STATIC_RECHECK_SECONDS: Final = 300
 STORE_UNAVAILABLE: Final = "connector_config_store_unavailable"
+#: At most one config store outage warning per this many seconds.
+STORE_WARN_SECONDS: Final = 300
 _log = logging.getLogger("neurosphere.workers.connector_runner")
 
 ConfigSource = Callable[[], Awaitable[Sequence[ConnectorConfig]]]
@@ -101,12 +106,15 @@ class ConnectorRunner:
         self._configs: list[ConnectorConfig] | None = None
         self._inflight: dict[str, asyncio.Task[None]] = {}
         self._idle_logged = False
+        self._store_warned_at: datetime | None = None
 
     # -- public ---------------------------------------------------------------------------
 
     async def tick(self) -> None:
         """Start a run for every due config. Returns without waiting for the runs."""
         configs = await self._load()
+        if configs is None:  # the config store is down: not the same thing as "no configs"
+            return
         if not configs:
             if not self._idle_logged:
                 self._idle_logged = True
@@ -138,28 +146,41 @@ class ConnectorRunner:
 
     # -- configs --------------------------------------------------------------------------
 
-    async def _load(self) -> list[ConnectorConfig]:
+    async def _load(self) -> list[ConnectorConfig] | None:
+        """The enabled estate configs of this deployment; ``None`` while the store is down."""
         if self._configs is not None:
             return self._configs
         try:
             found = await self._source()
         except Exception:
-            _log.warning(
-                "connector config store unavailable",
-                extra={"event": "worker.connector_runner_store", "reason": STORE_UNAVAILABLE},
-            )
-            return []
+            now = self._clock()
+            warned = self._store_warned_at
+            if warned is None or now - warned >= timedelta(seconds=STORE_WARN_SECONDS):
+                self._store_warned_at = now
+                _log.warning(
+                    "connector config store unavailable",
+                    extra={"event": "worker.connector_runner_store", "reason": STORE_UNAVAILABLE},
+                )
+            return None
+        self._store_warned_at = None
         prefix = f"{self._ports.cloud}:{self._ports.customer_id}:"
-        self._configs = sorted(
-            (
-                c
-                for c in found
-                if c.enabled
-                and c.connector_kind not in NON_ESTATE_KINDS
-                and all(d.root.startswith(prefix) for d in c.domain_ids)
-            ),
-            key=lambda c: c.connector_id.root,
-        )
+        kept: list[ConnectorConfig] = []
+        for c in found:
+            if not c.enabled or c.connector_kind in NON_ESTATE_KINDS:
+                continue
+            if all(d.root.startswith(prefix) for d in c.domain_ids):
+                kept.append(c)
+                continue
+            _log.warning(
+                "connector config is outside this deployment's cloud or customer; ignored",
+                extra={
+                    "event": "worker.connector_runner_config_ignored",
+                    "connector_kind": c.connector_kind,
+                    "config_id": c.connector_id.root,
+                    "reason": CONFIG_OUTSIDE_DEPLOYMENT,
+                },
+            )
+        self._configs = sorted(kept, key=lambda c: c.connector_id.root)
         return self._configs
 
     # -- dispatch -------------------------------------------------------------------------
@@ -234,11 +255,19 @@ class ConnectorRunner:
             self._ports.customer_id, config_id, self._worker_id, now=self._clock(), ttl=ttl
         )
         if lease is None:
-            self._schedule.deferred(config_id, interval)
+            # Another replica holds it: look again within the lease lifetime, so a holder that
+            # died is replaced soon. The stored status decides whether a run is due.
+            self._schedule.deferred(config_id, min(interval, self._settings.lease_seconds))
             return
         handle = LeaseHandle(self._leases, lease, clock=self._clock, ttl=ttl)
         try:
             previous = await self._writer.previous(config_id)
+            due = self._due_at(previous, interval)
+            if due is not None and self._clock() < due:
+                # Another replica (or an earlier life of this one) already ran this config:
+                # write nothing, give the lease back and wait the real remaining time.
+                self._schedule.not_due_until(config_id, due)
+                return
             failures = max(
                 self._schedule.failures(config_id), previous.consecutive_failures if previous else 0
             )
@@ -256,7 +285,7 @@ class ConnectorRunner:
                     "reason": LEASE_LOST,
                 },
             )
-            self._schedule.deferred(config_id, interval)
+            self._schedule.deferred(config_id, min(interval, self._settings.lease_seconds))
             return
         finally:
             await handle.release()
@@ -275,6 +304,21 @@ class ConnectorRunner:
             },
         )
 
+    def _due_at(self, previous: ConnectorStatus | None, interval: int) -> datetime | None:
+        """When the stored status says the next run is due (no jitter): ``last_run_at`` plus the
+        interval, or plus the backoff implied by ``consecutive_failures`` after a failed run."""
+        if previous is None or previous.last_run_at is None:
+            return None
+        failures = previous.consecutive_failures
+        wait = float(interval)
+        if failures > 0:
+            wait = max(wait, self._schedule.backoff_seconds(failures))
+        # A replica whose clock runs ahead must not park a config for longer than one wait.
+        return min(
+            previous.last_run_at + timedelta(seconds=wait),
+            self._clock() + timedelta(seconds=wait),
+        )
+
     async def _execute(
         self,
         config: ConnectorConfig,
@@ -285,7 +329,7 @@ class ConnectorRunner:
     ) -> RunOutcome:
         built: BuiltRun | None = None
         try:
-            since = previous.freshness_watermark if previous is not None else None
+            since = previous.resume_watermark if previous is not None else None
             built = await self._factory.build(config, descriptor, handle, since=since)
             if descriptor.build is None:
                 raise LookupError("descriptor has no build callable")
@@ -296,9 +340,27 @@ class ConnectorRunner:
                 renew_every=self._settings.lease_seconds / 3,
                 sleep=self._sleep,
             )
-            if built.event_sink is not None:
-                await built.event_sink.flush()
-            return classify_result(result)
+            outcome = classify_result(result)
+            sink = built.event_sink
+            if sink is not None:
+                # A failed flush raises and the run is a failure: the watermark does not advance.
+                await sink.flush()
+                if sink.rejected:
+                    # The ingest API refused these events for good (validation), so the watermark
+                    # still advances: re-sending them forever would not help. Counts only.
+                    _log.warning(
+                        "ingest rejected connector events",
+                        extra={
+                            "event": "worker.connector_events",
+                            "connector_kind": descriptor.kind,
+                            "config_id": config.connector_id.root,
+                            "reason": EVENTS_REJECTED,
+                            "accepted": sink.posted,
+                            "rejected": sink.rejected,
+                        },
+                    )
+                    outcome = with_reason(outcome, EVENTS_REJECTED)
+            return with_reason(outcome, built.binding_reason)
         except (LeaseLostError, asyncio.CancelledError):
             raise
         except Exception as exc:

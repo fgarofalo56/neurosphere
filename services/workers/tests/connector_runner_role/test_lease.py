@@ -188,6 +188,7 @@ async def test_a_finished_run_releases_the_lease_for_the_next_runner() -> None:
     b = world.runner([descriptor], [make_config()], worker_id="runner-b")
     await a.tick()
     await a.drain()
+    world.clock.advance(1)  # the stored status says the next run is due after the interval
     await b.tick()
     await b.drain()
     assert calls == ["run", "run"]

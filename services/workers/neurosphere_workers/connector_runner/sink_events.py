@@ -62,7 +62,12 @@ class IngestPoster:
             raise DependencyTransientError(reason=INGEST_FAILED) from None
         if response.status_code != 202:
             raise DependencyTransientError(reason=INGEST_FAILED)
-        return len(events)
+        try:
+            body = response.json()
+            accepted = int(body.get("accepted", 0))
+        except (ValueError, AttributeError, TypeError):
+            return len(events)  # an unreadable body of a 202: nothing says anything was refused
+        return max(0, min(accepted, len(events)))
 
 
 def _invalid() -> InvalidSchemaError:
@@ -79,6 +84,8 @@ class RunnerEventSink:
         self._source = f"neurosphere/connector/{connector_kind}"
         self._buffer: list[dict[str, Any]] = []
         self.posted = 0
+        #: Events the ingest API refused (a permanent validation refusal, never re-sent).
+        self.rejected = 0
 
     async def emit(self, event: Mapping[str, object]) -> None:
         try:
@@ -107,4 +114,6 @@ class RunnerEventSink:
         while self._buffer:
             self._handle.ensure()
             batch, self._buffer = self._buffer[:BATCH_SIZE], self._buffer[BATCH_SIZE:]
-            self.posted += await self._poster.post(batch)
+            accepted = max(0, min(await self._poster.post(batch), len(batch)))
+            self.posted += accepted
+            self.rejected += len(batch) - accepted

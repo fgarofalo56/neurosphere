@@ -20,7 +20,14 @@ from neurosphere_core.admin.estate import ConnectorState, ConnectorStatus, Conne
 from neurosphere_workers.connector_runner.lease import LeaseHandle
 from neurosphere_workers.connector_runner.reasons import HARD_FAILURE_REASONS, RATE_LIMITED
 
-__all__ = ["FAILING_AFTER", "RunOutcome", "StatusWriter", "classify_failure", "classify_result"]
+__all__ = [
+    "FAILING_AFTER",
+    "RunOutcome",
+    "StatusWriter",
+    "classify_failure",
+    "classify_result",
+    "with_reason",
+]
 
 FAILING_AFTER: Final = 3
 
@@ -46,6 +53,16 @@ def classify_result(result: RunResult) -> RunOutcome:
     if partial or result.reason is not None:
         return RunOutcome("degraded", result.reason, True, result)
     return RunOutcome("healthy", None, True, result)
+
+
+def with_reason(outcome: RunOutcome, reason: str | None) -> RunOutcome:
+    """Degrade a run that would be healthy (or degraded without a reason) with ``reason``.
+
+    A more specific reason, a rate limit or a failure always wins.
+    """
+    if reason is None or outcome.reason is not None or outcome.state not in ("healthy", "degraded"):
+        return outcome
+    return RunOutcome("degraded", reason, outcome.success, outcome.result)
 
 
 def classify_failure(reason: str, consecutive_failures: int, *, hard: bool = False) -> RunOutcome:
@@ -102,7 +119,11 @@ class StatusWriter:
         if state == "not_built" and descriptor is not None:
             doc["not_built_reason"] = descriptor.not_built_reason
         if previous is not None:
-            doc.update(last_run_at=previous.last_run_at, last_success_at=previous.last_success_at)
+            doc.update(
+                last_run_at=previous.last_run_at,
+                last_success_at=previous.last_success_at,
+                resume_watermark=previous.resume_watermark,
+            )
         await self._repo.save_static(ConnectorStatus.model_validate(doc))
 
     async def record(
@@ -125,6 +146,12 @@ class StatusWriter:
             last_success_at=now if outcome.success else _last_success(previous),
             consecutive_failures=0 if outcome.success else failures,
         )
+        # The resume point comes only from a returned RunResult.watermark; a failed run (which
+        # includes a failed event flush) and a rate limit without one carry the previous point.
+        resume = previous.resume_watermark if previous is not None else None
+        if outcome.result is not None and outcome.result.watermark is not None:
+            resume = outcome.result.watermark
+        doc["resume_watermark"] = resume
         if outcome.result is not None and outcome.state != "rate_limited":
             cov = outcome.result.coverage
             fresh = outcome.result.freshness

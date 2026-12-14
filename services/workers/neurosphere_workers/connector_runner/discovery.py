@@ -67,6 +67,18 @@ def _warn(event: str, name: str, reason: str) -> None:
     )
 
 
+def _module_is_missing(exc: Exception, entry: EntryPoint) -> bool:
+    """True when the entry point's OWN module (or a parent package) does not exist.
+
+    A dependency missing inside an existing module has another ``ModuleNotFoundError.name`` and
+    stays a warning.
+    """
+    if not isinstance(exc, ModuleNotFoundError) or not exc.name:
+        return False
+    target = entry.module
+    return target == exc.name or target.startswith(exc.name + ".")
+
+
 def discover_descriptors(source: Iterable[EntryPoint] | None = None) -> DescriptorDiscovery:
     entries = _entries(DESCRIPTOR_GROUP, source)
     duplicated = _duplicates(entries)
@@ -98,6 +110,7 @@ def discover_bindings(source: Iterable[EntryPoint] | None = None) -> BindingDisc
     duplicated = _duplicates(entries)
     found: dict[str, ConnectorBinding] = {}
     unavailable: dict[str, str] = {}
+    quiet: set[str] = set()
     for entry in entries:
         name = entry.name
         if name in duplicated:
@@ -105,8 +118,10 @@ def discover_bindings(source: Iterable[EntryPoint] | None = None) -> BindingDisc
             continue
         try:
             obj = entry.load()
-        except Exception:  # ModuleNotFoundError for a module not written yet, or a broken import
+        except Exception as exc:  # a module not written yet, or a broken import
             unavailable[name] = BINDING_UNAVAILABLE
+            if _module_is_missing(exc, entry):
+                quiet.add(name)  # expected for a connector whose binding is still to come
             continue
         if not isinstance(obj, ConnectorBinding):
             unavailable[name] = "binding_invalid"
@@ -115,5 +130,6 @@ def discover_bindings(source: Iterable[EntryPoint] | None = None) -> BindingDisc
         else:
             found[name] = obj
     for name, reason in unavailable.items():
-        _warn("worker.connector_runner_binding_refused", name, reason)
+        if name not in quiet:
+            _warn("worker.connector_runner_binding_refused", name, reason)
     return BindingDiscovery(found=found, unavailable=unavailable)
