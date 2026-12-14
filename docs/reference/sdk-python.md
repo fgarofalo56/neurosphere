@@ -1,7 +1,7 @@
 # Connector SDK reference (Python)
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `9f9f0d0064605235d31184dc94e977180b762327`. Generated: 2026-12-14.
+> Source commit: `9d4ab877b2fbff9bda85b0a6dc49098e19cab0e7`. Generated: 2026-12-14.
 > Sources: `connectors/sdk-python/neurosphere_connector/`.
 
 Package `neurosphere_connector` (connector SDK, read side) and `neurosphere_connector.write` (write path, imported explicitly; it is advisory by default and carries no Azure SDK import). Symbols are the `__all__` of each package, extracted from source with `ast`. Public methods are listed under each class.
@@ -26,6 +26,35 @@ Methods:
 - `async def credential(self, name: str) -> SecretValue`
 - `async def guarded_call(self, operation: Callable[[], Awaitable[T]], *, freshness: Callable[[T], FreshnessReport | None] | None=None, coverage: Callable[[T], CoverageReport | None] | None=None) -> T`
 - `async def close(self) -> None`
+
+### `BindingEnvironment`
+
+```python
+class BindingEnvironment
+```
+
+What a binding hook sees. ``sinks`` are the runner-built, guarded ports for this config.
+
+### `CatalogReadView`
+
+```python
+class CatalogReadView(Protocol)
+```
+
+A bounded read view of the catalog in the worker's derived scope (never a write path).
+
+Methods:
+
+- `async def get_entity(self, entity_id: str) -> CatalogEntity | None`
+- `async def list_entities(self, *, entity_type: str, domain_ids: Sequence[str] | None=None, limit: int=200) -> Sequence[CatalogEntity]`
+
+### `ConnectorBinding`
+
+```python
+class ConnectorBinding
+```
+
+Optional per-kind ports. ``kind`` must equal the entry name or the runner refuses it.
 
 ### `ConnectorDescriptor`
 
@@ -75,6 +104,31 @@ Injected by the host; resolves a vault reference (managed identity) to its value
 Methods:
 
 - `async def resolve(self, ref: CredentialRef) -> SecretValue`
+
+### `EdgeUpsertSink`
+
+```python
+class EdgeUpsertSink(Protocol)
+```
+
+Upserts and end-dates catalog edges; the connector never holds a store client.
+
+Methods:
+
+- `async def upsert(self, edge: Mapping[str, object]) -> str`
+- `async def end_date(self, *, edge_id: str, ended_at: str) -> bool`
+
+### `EntityFieldSink`
+
+```python
+class EntityFieldSink(Protocol)
+```
+
+Sets named fields on an EXISTING entity; never creates one. ETag checked.
+
+Methods:
+
+- `async def update_fields(self, *, entity_id: str, fields: Mapping[str, object], expected_etag: str | None=None) -> bool`
 
 ### `EstateConnector`
 
@@ -135,6 +189,14 @@ Methods:
 - `def record_error(self, exc: BaseException) -> None`
 - `def snapshot(self) -> HealthReport`
 
+### `InventoryPorts`
+
+```python
+class InventoryPorts
+```
+
+The inventory ports of one run. ``create`` is always present (create-only).
+
 ### `InventorySink`
 
 ```python
@@ -172,7 +234,7 @@ Maps a vendor user identifier to the catalog ``person_id`` form.
 ### `RESERVED_SETTING_KEYS`
 
 ```python
-RESERVED_SETTING_KEYS = frozenset({'pseudonym_salt_uri', 'producer_vault_uri'})
+RESERVED_SETTING_KEYS = frozenset({'pseudonym_salt_uri', 'producer_vault_uri', 'interval_seconds', 'producer_id', 'source_id'})
 ```
 
 ### `RateLimitStatus`
