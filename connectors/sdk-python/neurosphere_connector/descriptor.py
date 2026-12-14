@@ -34,7 +34,9 @@ Cloud = Literal["commercial", "government"]
 CredentialKind = Literal["key_vault_secret", "managed_identity"]
 
 #: Settings the runner itself reads (clarification 14); a connector may not declare them.
-RESERVED_SETTING_KEYS = frozenset({"pseudonym_salt_uri", "producer_vault_uri"})
+RESERVED_SETTING_KEYS = frozenset(
+    {"pseudonym_salt_uri", "producer_vault_uri", "interval_seconds", "producer_id", "source_id"}
+)
 
 _KIND = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
