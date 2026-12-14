@@ -18,7 +18,7 @@ dependencies = [
   "neurosphere-adapters-models",
   "pydantic>=2.14,<3",
   "aiohttp>=3.9,<4",
-  "httpx>=0.28,<0.29",
+  "httpx>=0.28,<0.30",
 ]
 
 [tool.uv.sources]

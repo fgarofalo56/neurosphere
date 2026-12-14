@@ -5,7 +5,7 @@ description = "APIM AI gateway write connector: digest-bound publish plans appli
 requires-python = ">=3.12"
 dependencies = [
   "neurosphere-connector",
-  "httpx>=0.28,<0.29",
+  "httpx>=0.28,<0.30",
 ]
 
 [tool.uv.sources]
