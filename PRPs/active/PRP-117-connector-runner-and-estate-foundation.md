@@ -350,7 +350,7 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |

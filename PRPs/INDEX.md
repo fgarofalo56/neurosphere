@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-117-connector-runner-and-estate-foundation](active/PRP-117-connector-runner-and-estate-foundation.md) | P1 | 0/8 (0%) | todo 8 | sonnet / sonnet | required |
+| [PRP-117-connector-runner-and-estate-foundation](active/PRP-117-connector-runner-and-estate-foundation.md) | P1 | 0/8 (0%) | todo 7, in-progress 1 | sonnet / sonnet | required |
 
 ## Backlog
 
