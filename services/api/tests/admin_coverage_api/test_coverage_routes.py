@@ -147,7 +147,7 @@ class World:
                 CUSTOMER,
                 "connector_config",
                 config_id,
-                if_match=doc.etag.root,
+                if_match=doc.etag.root if doc is not None else "",
                 updated_by=str(composed_principal_id(CUSTOMER_ADMIN)),
             )
         )
