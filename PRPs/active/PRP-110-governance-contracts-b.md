@@ -73,6 +73,9 @@ Out of scope: connectors, stores, containers, workers, routes and UI that use th
 | 19 | Consistency pins found at verification (from PRP-129 and PRP-130) | As listed; pin | `Attestation.statement_code`, `attested_by` and `attested_at` are null until `status` is `attested` and required then (a pending obligation must not carry a statement nobody made); its subject is an owner record for `owner_recertification` and an agent or agent version for `agent_attestation`. `RegistrationCheckResponse`: pass exits 0, fail exits 1, warn exits 0 or 2. A `not_recorded` `SystemCard` field has no value or source. These are if/then rules the generated models drop, so PRP-129, PRP-130 and PRP-131 enforce them in core too |
 | 20 | `NotificationSubscription.event_classes` cap | Keep 16; track the enum | Raised from 16 to 25 (a loosening): the cap equalled the enum size, and with nine new classes a subscription could no longer select them all |
 | 21 | Incident reopen (PRP-132 says "reopened") | New status; return to `open` | A reopened incident returns to `open` (a `status_changed` timeline entry records it) and keeps its last `resolved_at`; there is no `reopened` status |
+| 22 | Independent review (Opus, 2026-12-13): CHANGES REQUIRED, 3 blocking | Fix; defer | One rework round before the baseline refresh. Blocking: `SafetyEvaluationRecord.evidence_refs` accepts `javascript:`, `file:`, `http:` and token-bearing fragments; its `dataset` refuses ids that `evaluation-result` accepts; `determined_by` and the other person fields accept a service principal. The state and pattern tightenings are fixed in the same round, because they cannot be made after the freeze |
+| 23 | Review tightenings not taken | Take all; reject some | Not taken: `WorkloadIdentity` needing `client_id` or `resource_id` (an AWS or on-prem identity has neither an Azure client id nor an Azure resource id, ADR-0010; PRP-118 core enforces it for Entra), and `declared` refusing a connector id (a registered manifest may declare one). Reshaped: `RiskTierDetermination.answers` needs one answer unless the tier is `not_determined`; asset references refuse query strings, control characters and passwords, but keep `container@account` because storage URIs use it |
+| 24 | Consumer gaps found by the review | Add now; leave for later PRPs | Owner, 2026-12-13: add all four. `LineageEdgeExport.edges[].status` (PRP-121); `UsageReport` metrics `sign_ins`, `consent_grants_admin`, `consent_grants_user` and `tokens`, and `UsageMetric.suppressed_below` (PRP-126, GD-28); `IncidentLink.link_kind` `budget` (PRP-132) |
 
 ## Context manifest
 
@@ -281,8 +284,8 @@ Connectors, stores, routes, workers, UI and core catalog models. No legal risk c
 | 4 | merged | worktree-agent-ae64806cf19baee26 | sonnet; merged 25cf824f, 2026-12-13; pyright 0, touched suites 4713 passed, ts 231 passed, generate --check OK; Snyk 0 |
 | 5 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
 | 6 | merged | worktree-agent-a605a7f794421d2f3 | sonnet; merged 192ad905, 2026-12-13; contracts suites 4446 passed, consumer suites 605 passed, ts 238 passed, pyright 0, Snyk 0 |
-| 7 | in-progress | (dispatching) | sonnet; 2026-12-13 |
-| 8 | todo | | |
+| 7 | merged | worktree-agent-ad2548d4f9bf6c2a0 | sonnet; merged e7187877, 2026-12-13; contracts 4518 passed (orchestrator); sweep by the implementer: core 6455, api 3618, workers 1336, security/unit/sandbox 4418 passed; 1 core and 4 vitest load flakes passed on re-run |
+| 8 | in-progress | prp-110-governance-contracts-b | orchestrator; 2026-12-13; review returned CHANGES REQUIRED (clarification 22), rework round dispatching before the baseline refresh |
 
 ## Completion note (filled at ship)
 - Date and PR:
