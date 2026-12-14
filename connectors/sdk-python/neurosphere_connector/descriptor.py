@@ -78,6 +78,16 @@ def _is_bare_host(host: str) -> bool:
     return not labels[-1].isdigit()
 
 
+_SCOPE_SUFFIX = "/.default"
+
+
+def _is_token_scope(scope: str) -> bool:
+    if not scope.startswith("https://") or not scope.endswith(_SCOPE_SUFFIX):
+        return False
+    host = scope[len("https://") : -len(_SCOPE_SUFFIX)]
+    return "*" not in scope and _is_bare_host(host)
+
+
 @dataclass(frozen=True)
 class SettingSpec:
     """One bounded scalar setting a connector accepts in ``ConnectorConfig.settings``."""
@@ -140,6 +150,9 @@ class ConnectorDescriptor:
     credential_kinds: tuple[CredentialKind, ...]
     build: Callable[[RunContext], EstateConnector] | None
     conformance_factory: Callable[[], EstateConnector | WriteConnector]
+    #: Managed-identity token scopes the connector may ask ``RunContext.tokens`` for
+    #: (clarification 19): each ``https://<bare host>/.default``, no wildcard, unique.
+    token_scopes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not _KIND.fullmatch(self.kind):
@@ -175,6 +188,10 @@ class ConnectorDescriptor:
             raise ValueError("min_interval_seconds must be at least 1")
         if self.min_interval_seconds > self.default_interval_seconds:
             raise ValueError("min_interval_seconds exceeds default_interval_seconds")
+        if len(set(self.token_scopes)) != len(self.token_scopes):
+            raise ValueError("token_scopes must be unique")
+        if len(self.token_scopes) > 8 or not all(_is_token_scope(s) for s in self.token_scopes):
+            raise ValueError("token_scopes must be at most 8 of https://<bare host>/.default")
         if len(self.settings) > 32:
             raise ValueError("at most 32 settings")
         for key, spec in self.settings.items():

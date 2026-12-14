@@ -20,7 +20,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from neurosphere_connector.connector import BaseConnector
 from neurosphere_connector.health import Clock, CoverageReport, FreshnessReport, utc_now
-from neurosphere_connector.sinks import EventSink, InventorySink, Pseudonymizer, UsageSink
+from neurosphere_connector.sinks import (
+    EventSink,
+    InventorySink,
+    NoTokens,
+    Pseudonymizer,
+    TokenSource,
+    UsageSink,
+)
 from neurosphere_connector.vault import CredentialBroker
 
 if TYPE_CHECKING:
@@ -59,6 +66,9 @@ class RunContext:
     content_mode: Literal["off"] = "off"
     since: datetime | None = None
     extras: Mapping[str, object] = field(default_factory=dict)
+    #: Managed-identity tokens for the scopes the descriptor declares (clarification 19). Last and
+    #: defaulted so existing constructions keep working; the default refuses every request.
+    tokens: TokenSource = field(default_factory=NoTokens)
 
     def __post_init__(self) -> None:
         if self.content_mode != "off":
