@@ -15,13 +15,17 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Final, Protocol
+from typing import Final
 
 from neurosphere_connector import ConnectorDescriptor, TokenRefusedError
 from neurosphere_connector.vault import SecretValue
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.cloud import CloudName, profile_for
 
+from neurosphere_workers.connector_runner.keyvault import (
+    CredentialFactory,
+    default_credential_factory,
+)
 from neurosphere_workers.connector_runner.reasons import SCOPE_NOT_DECLARED, TOKEN_UNAVAILABLE
 
 __all__ = ["CredentialFactory", "ManagedIdentityTokens", "default_credential_factory"]
@@ -30,26 +34,6 @@ __all__ = ["CredentialFactory", "ManagedIdentityTokens", "default_credential_fac
 _RENEW_BEFORE_SECONDS: Final = 120
 #: A single token request is abandoned after this long.
 _TOKEN_TIMEOUT_SECONDS: Final = 30.0
-
-
-class _Credential(Protocol):
-    def get_token(self, *scopes: str) -> Any: ...
-
-    def close(self) -> None: ...
-
-
-#: ``(authority, managed_identity_client_id) -> credential``. Called in a worker thread.
-CredentialFactory = Callable[[str, str | None], _Credential]
-
-
-def default_credential_factory(authority: str, client_id: str | None) -> _Credential:
-    """``DefaultAzureCredential`` (workload identity) for the cloud authority."""
-    from azure.identity import DefaultAzureCredential
-
-    options: dict[str, Any] = {"authority": authority}
-    if client_id is not None:
-        options["managed_identity_client_id"] = client_id
-    return DefaultAzureCredential(**options)  # type: ignore[no-any-return]
 
 
 class ManagedIdentityTokens:
