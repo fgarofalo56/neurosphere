@@ -351,7 +351,7 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-acbb1ff6a9cbc40d4 | sonnet; merged 24e7f3b8, follow-up 9f9f0d00, 2026-12-14; item gates plus worker_roles 429 passed, pyright 0, lock adds only the ten members; Docker image builds not run locally |
-| 2 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
+| 2 | in-progress | worktree-agent-a1bacf00c8cb904b2 | sonnet; built at c17d6696, gates green; orchestrator review 2026-12-14 found 11 defects (duplicate runs across replicas, watermark lost on failure, rejected events counted as success); rework dispatched |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | merged | worktree-agent-a826dd6394b03c39d | sonnet; merged e038acbb, 2026-12-14; conformance, estate_check, SDK and docs suites 394 passed, pyright 0; two docs nav lines added at merge |
