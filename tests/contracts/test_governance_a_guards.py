@@ -42,21 +42,40 @@ GUARD_PREFIXES = (
     "policy/v1/",
     "notifications/v1/",
     "audit/v1/",
+    # PRP-110: the four areas added by governance contracts B.
+    "evaluation/v1/",
+    "risk/v1/",
+    "incidents/v1/",
+    "estate/v1/",
 )
+NEW_AREA_PREFIXES = ("evaluation/v1/", "risk/v1/", "incidents/v1/", "estate/v1/")
+TICKET_REF = "incidents/v1/ticket-ref.schema.json"
+SAFETY_RECORD = "evaluation/v1/safety-evaluation-record.schema.json"
+TICKET_KEY_PATTERN = "^[A-Za-z0-9#._/-]{1,128}$"
 GUARDED = tuple(
     rel for rel in schema_files() if rel.startswith(GUARD_PREFIXES) or rel == SYSTEM_SETTING
 )
 CREDENTIAL_AREAS = tuple(
     rel
     for rel in schema_files()
-    if rel.startswith(("interactions/v1/", "policy/v1/", "notifications/v1/"))
+    if rel.startswith(("interactions/v1/", "policy/v1/", "notifications/v1/", *NEW_AREA_PREFIXES))
 )
 # Areas added or extended by PRP-99, held to the "no unbounded string" rule.
 BOUNDED_STRING_AREAS = tuple(
     rel
     for rel in schema_files()
-    if rel.startswith(("interactions/v1/", "policy/v1/", "notifications/v1/", "telemetry/v1/"))
-    or rel == SYSTEM_SETTING
+    if rel.startswith(
+        (
+            "interactions/v1/",
+            "policy/v1/",
+            "notifications/v1/",
+            "telemetry/v1/",
+            "risk/v1/",
+            "incidents/v1/",
+            "estate/v1/",
+        )
+    )
+    or rel in (SYSTEM_SETTING, SAFETY_RECORD)
 )
 
 # Schemas that must carry no `text` property at any depth, own file or referenced.
@@ -68,6 +87,10 @@ NO_TEXT_SCHEMAS = (
     "audit/v1/audit-record.schema.json",
     EVENT,
     SYSTEM_SETTING,
+    "incidents/v1/incident.schema.json",
+    "incidents/v1/incident-timeline-entry.schema.json",
+    SAFETY_RECORD,
+    *(rel for rel in schema_files() if rel.startswith("risk/v1/")),
 )
 
 # Strings longer than 1024 characters and `text` properties that predate PRP-99 and sit outside
@@ -303,6 +326,15 @@ def governance_credential_findings(rel: str, schema: dict[str, Any] | None = Non
             body = _resolve_property(document, pointer)
             if body.get("pattern") == DEDUP_PATTERN:
                 continue
+        # `TicketRef.ticket_key` is an external tracker's issue key (for example `NS-123`), never
+        # a credential. The exemption is bound to the exact file, property and pattern.
+        if (
+            rel == TICKET_REF
+            and name == "ticket_key"
+            and pointer == "/properties/ticket_key"
+            and _resolve_property(document, pointer).get("pattern") == TICKET_KEY_PATTERN
+        ):
+            continue
         remaining.append(finding)
     return remaining
 
@@ -357,8 +389,19 @@ def test_guarded_set_covers_the_governance_areas() -> None:
         "notifications/v1/notification-channel.schema.json",
         "audit/v1/audit-record.schema.json",
         SYSTEM_SETTING,
+        SAFETY_RECORD,
+        "risk/v1/risk-tier.schema.json",
+        "incidents/v1/incident.schema.json",
+        "estate/v1/usage-report.schema.json",
     ):
         assert expected in GUARDED
+    for prefix in NEW_AREA_PREFIXES:
+        assert any(rel.startswith(prefix) for rel in GUARDED), prefix
+        if prefix != "evaluation/v1/":
+            assert any(rel.startswith(prefix) for rel in CREDENTIAL_AREAS), prefix
+            assert any(rel.startswith(prefix) for rel in BOUNDED_STRING_AREAS), prefix
+    assert SAFETY_RECORD in CREDENTIAL_AREAS
+    assert SAFETY_RECORD in BOUNDED_STRING_AREAS
 
 
 def test_system_setting_members_are_walked() -> None:
@@ -436,6 +479,23 @@ def test_no_governance_area_outside_the_content_schemas_is_grandfathered() -> No
         assert rel != SYSTEM_SETTING
 
 
+def test_customer_authored_long_holds_exactly_the_four_pairs() -> None:
+    assert CUSTOMER_AUTHORED_LONG == {
+        ("risk/v1/impact-assessment.schema.json", "/$defs/section/properties/narrative"),
+        ("risk/v1/ai-system.schema.json", "/properties/intended_use"),
+        ("risk/v1/system-card.schema.json", "/$defs/field/properties/value"),
+        ("incidents/v1/incident-timeline-entry.schema.json", "/properties/note"),
+    }
+    assert not (CUSTOMER_AUTHORED_LONG & GRANDFATHERED_LONG)
+    found = {
+        (rel, pointer)
+        for rel in schema_files()
+        if rel.startswith(NEW_AREA_PREFIXES)
+        for pointer in long_string_findings(load_schema(rel))
+    }
+    assert found == CUSTOMER_AUTHORED_LONG
+
+
 def test_containment_walkers_catch_planted_content() -> None:
     def add_text(doc: dict[str, Any]) -> None:
         doc["properties"]["text"] = {"type": "string"}
@@ -495,6 +555,23 @@ def test_content_ref_walker_catches_a_local_fragment_ref_inside_a_content_schema
     )
 
 
+@pytest.mark.parametrize("rel", [r for r in schema_files() if r.startswith(NEW_AREA_PREFIXES)])
+def test_new_areas_never_reach_a_content_schema(rel: str) -> None:
+    """Directly or transitively: nothing in the PRP-110 areas pulls in a content schema."""
+    assert not (set(reachable_from(rel)) & CONTENT_SCHEMAS)
+    assert content_refs(rel, load_schema(rel)) == []
+
+
+def test_transitive_content_reach_is_caught_in_a_new_area() -> None:
+    def edit(doc: dict[str, Any]) -> None:
+        doc["properties"]["embedded"] = {
+            "$ref": "../../interactions/v1/redacted-content.schema.json"
+        }
+
+    rel = "incidents/v1/incident.schema.json"
+    assert content_refs(rel, _plant(rel, edit))
+
+
 @pytest.mark.parametrize("rel", NO_TEXT_SCHEMAS)
 def test_no_text_property_at_any_depth(rel: str) -> None:
     owners = [rel, *sorted(reachable_from(rel))]
@@ -532,11 +609,15 @@ def test_governance_areas_declare_no_credential_like_names(rel: str) -> None:
 def test_dedup_key_is_the_only_raw_walker_finding_and_is_digest_pinned() -> None:
     raw = [f for rel in CREDENTIAL_AREAS for f in credential_findings(rel)]
     assert raw
-    assert all(f.endswith("/properties/dedup_key") for f in raw), raw
+    assert all(
+        f.endswith("/properties/dedup_key") or f == f"{TICKET_REF}/properties/ticket_key"
+        for f in raw
+    ), raw
     for rel in CREDENTIAL_AREAS:
         for finding in credential_findings(rel):
             body = _resolve_property(load_schema(rel), finding.removeprefix(rel))
-            assert body["pattern"] == DEDUP_PATTERN
+            expected = TICKET_KEY_PATTERN if rel == TICKET_REF else DEDUP_PATTERN
+            assert body["pattern"] == expected
 
 
 @pytest.mark.parametrize(
@@ -564,6 +645,67 @@ def test_pinned_dedup_key_is_exempt_but_other_credential_names_are_not() -> None
     findings = governance_credential_findings(rel, _plant(rel, edit))
     assert len(findings) == 2
     assert not any("dedup_key" in f for f in findings)
+
+
+def test_ticket_key_exemption_is_bound_to_its_shape() -> None:
+    rel = TICKET_REF
+    assert credential_findings(rel)
+    assert governance_credential_findings(rel) == []
+
+    def loosened(doc: dict[str, Any]) -> None:
+        doc["properties"]["ticket_key"]["pattern"] = "^.{1,128}$"
+
+    def missing(doc: dict[str, Any]) -> None:
+        del doc["properties"]["ticket_key"]["pattern"]
+
+    def elsewhere(doc: dict[str, Any]) -> None:
+        doc["$defs"] = {
+            "x": {
+                "type": "object",
+                "properties": {"ticket_key": {"type": "string", "pattern": TICKET_KEY_PATTERN}},
+            }
+        }
+
+    assert governance_credential_findings(rel, _plant(rel, loosened))
+    assert governance_credential_findings(rel, _plant(rel, missing))
+    assert governance_credential_findings(rel, _plant(rel, elsewhere))
+    # The same name and pattern in another file is not exempt.
+    other = "incidents/v1/incident.schema.json"
+
+    def other_file(doc: dict[str, Any]) -> None:
+        doc["properties"]["ticket_key"] = {"type": "string", "pattern": TICKET_KEY_PATTERN}
+
+    assert governance_credential_findings(other, _plant(other, other_file))
+
+
+@pytest.mark.parametrize("rel", [SAFETY_RECORD, "risk/v1/risk-tier.schema.json"])
+def test_new_area_walkers_catch_planted_violations(rel: str) -> None:
+    def names(doc: dict[str, Any]) -> None:
+        doc["$defs"] = {"p": {"type": "object", "properties": {"prompt": {"type": "string"}}}}
+
+    def keyvalue(doc: dict[str, Any]) -> None:
+        doc["$defs"] = {
+            "p": {"type": "object", "properties": {"key": {"type": "string"}, "value": {}}}
+        }
+
+    def secret(doc: dict[str, Any]) -> None:
+        doc["properties"]["client_secret"] = {"type": "string", "maxLength": 10}
+
+    def loose(doc: dict[str, Any]) -> None:
+        doc["properties"]["loose"] = {"type": "string"}
+
+    def long(doc: dict[str, Any]) -> None:
+        doc["properties"]["longer"] = {"type": "string", "maxLength": 2000}
+
+    def text(doc: dict[str, Any]) -> None:
+        doc["properties"]["text"] = {"type": "string", "maxLength": 5}
+
+    assert guard_name_findings(_plant(rel, names))
+    assert key_value_findings(_plant(rel, keyvalue))
+    assert governance_credential_findings(rel, _plant(rel, secret))
+    assert unbounded_string_findings(_plant(rel, loose))
+    assert long_string_findings(_plant(rel, long))
+    assert text_property_findings(_plant(rel, text))
 
 
 # ------------------------------------------------------------------ 6. telemetry closed
