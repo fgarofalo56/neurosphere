@@ -30,7 +30,15 @@ from neurosphere_connector.health import (
     tracked,
 )
 from neurosphere_connector.manifest import build_manifest, manifest_issues, validate_manifest
-from neurosphere_connector.sinks import EventSink, InventorySink, Pseudonymizer, UsageSink
+from neurosphere_connector.sinks import (
+    EventSink,
+    InventorySink,
+    NoTokens,
+    Pseudonymizer,
+    TokenRefusedError,
+    TokenSource,
+    UsageSink,
+)
 from neurosphere_connector.vault import (
     CredentialBroker,
     CredentialResolver,
@@ -59,6 +67,7 @@ __all__ = [
     "HealthTracker",
     "InventoryPorts",
     "InventorySink",
+    "NoTokens",
     "NotBuiltConnector",
     "Pseudonymizer",
     "RateLimitStatus",
@@ -68,6 +77,8 @@ __all__ = [
     "SecretValue",
     "SettingSpec",
     "StaticCredentialResolver",
+    "TokenRefusedError",
+    "TokenSource",
     "UsageSink",
     "Violation",
     "build_manifest",

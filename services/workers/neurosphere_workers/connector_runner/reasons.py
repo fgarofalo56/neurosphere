@@ -12,6 +12,7 @@ import re
 from typing import Final
 
 import httpx
+from neurosphere_connector import TokenRefusedError
 from neurosphere_core.errors import NeuroSphereError, RateLimitedError
 
 __all__ = [
@@ -29,6 +30,8 @@ __all__ = [
     "RATE_LIMITED",
     "RUN_TIMEOUT",
     "SALT_UNAVAILABLE",
+    "SCOPE_NOT_DECLARED",
+    "TOKEN_UNAVAILABLE",
     "WRITE_NOT_SCHEDULED",
     "EgressRefusedError",
     "is_hard_failure",
@@ -41,6 +44,8 @@ CLOUD_UNSUPPORTED: Final = "connector_cloud_unsupported"
 BINDING_UNAVAILABLE: Final = "binding_unavailable"
 SALT_UNAVAILABLE: Final = "connector_salt_unavailable"
 WRITE_NOT_SCHEDULED: Final = "write_connector_not_scheduled"
+TOKEN_UNAVAILABLE: Final = "connector_credential_unavailable"  # noqa: S105 - a reason code
+SCOPE_NOT_DECLARED: Final = "connector_scope_not_declared"
 RATE_LIMITED: Final = "rate_limited"
 RUN_TIMEOUT: Final = "connector_run_timeout"
 CONNECTOR_ERROR: Final = "connector_error"
@@ -60,6 +65,7 @@ HARD_FAILURE_REASONS: Final = frozenset(
         "internal_error",
         "connector_credential_unavailable",
         SALT_UNAVAILABLE,
+        SCOPE_NOT_DECLARED,
         EGRESS_REFUSED,
     }
 )
@@ -79,6 +85,8 @@ def is_hard_failure(exc: BaseException) -> bool:
     """A refusal that will not heal by waiting: non-retryable taxonomy error or egress refusal."""
     if isinstance(exc, EgressRefusedError):
         return True
+    if isinstance(exc, TokenRefusedError):
+        return True
     return isinstance(exc, NeuroSphereError) and not exc.retryable
 
 
@@ -86,6 +94,8 @@ def reason_of(exc: BaseException) -> str:
     """The machine reason of ``exc`` (never free text)."""
     if isinstance(exc, EgressRefusedError):
         return exc.reason if _CODE.fullmatch(exc.reason) else EGRESS_REFUSED
+    if isinstance(exc, TokenRefusedError):
+        return exc.reason if _CODE.fullmatch(exc.reason) else TOKEN_UNAVAILABLE
     if isinstance(exc, RateLimitedError):
         return RATE_LIMITED
     if isinstance(exc, NeuroSphereError):

@@ -134,6 +134,7 @@ from neurosphere_workers.connector_config import (
     resolve_foundry_discovery_settings,
     resolve_gateway_poll_settings,
 )
+from neurosphere_workers.connector_runner.build import build_connector_runner
 from neurosphere_workers.detections.role import build_detections
 from neurosphere_workers.evaluation.budget import BudgetLedger, BudgetLimits
 from neurosphere_workers.evaluation.labels import (
@@ -2243,6 +2244,7 @@ BUILDERS: Final[Mapping[str, RoleBuilder]] = {
     "azure_monitor_ai": build_azure_monitor_ai,
     "policy_eval": build_policy_eval,
     "notifications": build_notifications,
+    "connector_runner": build_connector_runner,
 }
 
 

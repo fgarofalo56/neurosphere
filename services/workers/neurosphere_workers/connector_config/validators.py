@@ -22,6 +22,7 @@ from neurosphere_core.admin.models import CloudName as CloudLiteral
 from neurosphere_core.cloud import CloudName
 
 from neurosphere_workers.connector_config import stored
+from neurosphere_workers.connector_config.estate_validators import ESTATE_VALIDATORS
 from neurosphere_workers.connector_config.stored import refuse
 
 __all__ = ["CREDENTIAL_NOT_APPLIED", "VALIDATORS"]
@@ -93,6 +94,8 @@ def _otel(config: ConnectorConfig, *, cloud: CloudLiteral) -> KindCheck:
 
 #: ``connector_kind`` -> validator, for ``ConnectorConfigAdmin(validators=...)``.
 VALIDATORS: Final[dict[str, ConnectorKindValidator]] = {
+    # Installed estate connectors (PRP-117). First, so a shipped kind below always wins.
+    **ESTATE_VALIDATORS,
     "gateway_poll": _gateway_poll,
     "foundry_discovery": _foundry_discovery,
     "billing_export": _billing_export,

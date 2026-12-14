@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from neurosphere_connector.write import WriteConnector
 
 __all__ = [
+    "MAX_INTERVAL_SECONDS",
     "RESERVED_SETTING_KEYS",
     "ConnectorDescriptor",
     "SettingSpec",
@@ -37,6 +38,10 @@ CredentialKind = Literal["key_vault_secret", "managed_identity"]
 RESERVED_SETTING_KEYS = frozenset(
     {"pseudonym_salt_uri", "producer_vault_uri", "interval_seconds", "producer_id", "source_id"}
 )
+
+#: Longest ``interval_seconds`` the runner schedules (the worker's ``schedule`` module holds the
+#: same number; a test keeps them equal). Here so the API-side validator needs no worker import.
+MAX_INTERVAL_SECONDS = 7 * 86400
 
 _KIND = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -76,6 +81,16 @@ def _is_bare_host(host: str) -> bool:
     if len(labels) < 2 or not all(_LABEL.fullmatch(label) for label in labels):
         return False
     return not labels[-1].isdigit()
+
+
+_SCOPE_SUFFIX = "/.default"
+
+
+def _is_token_scope(scope: str) -> bool:
+    if not scope.startswith("https://") or not scope.endswith(_SCOPE_SUFFIX):
+        return False
+    host = scope[len("https://") : -len(_SCOPE_SUFFIX)]
+    return "*" not in scope and _is_bare_host(host)
 
 
 @dataclass(frozen=True)
@@ -140,6 +155,9 @@ class ConnectorDescriptor:
     credential_kinds: tuple[CredentialKind, ...]
     build: Callable[[RunContext], EstateConnector] | None
     conformance_factory: Callable[[], EstateConnector | WriteConnector]
+    #: Managed-identity token scopes the connector may ask ``RunContext.tokens`` for
+    #: (clarification 19): each ``https://<bare host>/.default``, no wildcard, unique.
+    token_scopes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not _KIND.fullmatch(self.kind):
@@ -175,6 +193,10 @@ class ConnectorDescriptor:
             raise ValueError("min_interval_seconds must be at least 1")
         if self.min_interval_seconds > self.default_interval_seconds:
             raise ValueError("min_interval_seconds exceeds default_interval_seconds")
+        if len(set(self.token_scopes)) != len(self.token_scopes):
+            raise ValueError("token_scopes must be unique")
+        if len(self.token_scopes) > 8 or not all(_is_token_scope(s) for s in self.token_scopes):
+            raise ValueError("token_scopes must be at most 8 of https://<bare host>/.default")
         if len(self.settings) > 32:
             raise ValueError("at most 32 settings")
         for key, spec in self.settings.items():
