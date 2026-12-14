@@ -59,6 +59,7 @@ _OPTIONAL_DISABLED = (
     "agent_matcher",
     "sources_status",
     "catalog_revisions",
+    "admin_coverage",
     "agent_identity",
     "interaction_capture",
     "interaction_explorer",
