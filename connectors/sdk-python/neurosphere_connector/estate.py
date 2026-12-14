@@ -32,7 +32,8 @@ __all__ = ["EstateConnector", "NotBuiltConnector", "RunContext", "RunResult"]
 class RunResult(BaseModel):
     """Outcome of one ``collect`` call.
 
-    ``reason`` is a stable code or a fixed one-line text, never exception text or vendor body.
+    ``reason`` is a stable machine code (``rate_limited``), never prose, exception text or
+    vendor output: the runner stores it and the Coverage page shows it.
     ``watermark`` becomes the next run's ``RunContext.since``.
     """
 
@@ -40,7 +41,7 @@ class RunResult(BaseModel):
     coverage: CoverageReport = Field(default_factory=CoverageReport)
     freshness: FreshnessReport = Field(default_factory=FreshnessReport)
     watermark: datetime | None = None
-    reason: str | None = Field(default=None, max_length=200, pattern=r"^[^\x00-\x1f]*$")
+    reason: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
 
 
 @dataclass(frozen=True)
@@ -73,23 +74,24 @@ class EstateConnector(BaseConnector):
 
 
 class NotBuiltConnector(EstateConnector):
-    """Scaffold connector: reports why it is not built and touches nothing."""
+    """Scaffold connector: reports ``not_built`` and touches nothing.
+
+    The human-readable reason is the descriptor's ``not_built_reason``.
+    """
 
     def __init__(
         self,
         manifest: ConnectorManifest,
-        reason: str,
         *,
         credentials: CredentialBroker | None = None,
         clock: Clock = utc_now,
     ) -> None:
         super().__init__(credentials=credentials, clock=clock)
         self._manifest = manifest
-        self._reason = reason
 
     @property
     def manifest(self) -> ConnectorManifest:
         return self._manifest
 
     async def collect(self, ctx: RunContext) -> RunResult:
-        return RunResult(reason=self._reason)
+        return RunResult(reason="not_built")

@@ -89,6 +89,9 @@ def test_valid_descriptor_is_frozen_with_read_only_settings() -> None:
         {"credential_kinds": ("password",)},
         {"min_interval_seconds": 700},
         {"min_interval_seconds": 0},
+        {"kind": "demo_kind\n"},
+        {"allowed_hosts": ("graph.microsoft.com\n",)},
+        {"mode": "read", "build": None},
     ],
 )
 def test_descriptor_refuses_invalid_fields(overrides: dict[str, Any]) -> None:
@@ -106,6 +109,10 @@ def test_built_descriptor_with_valid_hosts_and_credentials_is_accepted() -> None
     assert d.status == "built"
 
 
+def test_a_write_descriptor_needs_no_build_callable() -> None:
+    assert _make(mode="write", build=None).build is None
+
+
 def test_settings_map_key_must_match_spec_key() -> None:
     with pytest.raises(ValueError):
         _make(settings={"a": SettingSpec(key="b", type="string")})
@@ -115,6 +122,7 @@ def test_settings_map_key_must_match_spec_key() -> None:
     "key",
     [
         "Tenant",
+        "tenant_id\n",
         "1tenant",
         "tenant-id",
         "api_key",
@@ -148,11 +156,32 @@ def test_setting_spec_accepts_ordinary_keys_and_refuses_bad_bounds() -> None:
         SettingSpec(key="tenant_id", type="float")  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    "reason", ["HTTP 500 from vendor", "Rate_limited", "", "a" * 65, "rate_limited\n"]
+)
+def test_run_result_reason_is_a_code_never_text(reason: str) -> None:
+    assert RunResult(reason="rate_limited").reason == "rate_limited"
+    with pytest.raises(ValueError):
+        RunResult(reason=reason)
+
+
 def _discovered() -> dict[str, tuple[str, ConnectorDescriptor]]:
     out: dict[str, tuple[str, ConnectorDescriptor]] = {}
     for ep in entry_points(group="neurosphere.connectors"):
         out[ep.name] = (ep.value, cast("ConnectorDescriptor", ep.load()))
     return out
+
+
+def _scaffolds() -> list[ConnectorDescriptor]:
+    """One synthetic scaffold plus every installed package that is still a scaffold.
+
+    A connector PRP turns its package into a built connector without editing this file.
+    """
+    synthetic = not_built_descriptor(
+        kind="demo_kind", display_name="Demo", package_dir="demo", owner_prp="PRP-1"
+    )
+    installed = [d for _, d in _discovered().values() if d.status == "not_built"]
+    return [synthetic, *installed]
 
 
 def test_discovery_finds_the_ten_estate_kinds_with_matching_entry_names() -> None:
@@ -161,12 +190,17 @@ def test_discovery_finds_the_ten_estate_kinds_with_matching_entry_names() -> Non
     for name, (_value, descriptor) in found.items():
         assert descriptor.kind == name
     for kind in EXPECTED_KINDS:
-        d = found[kind][1]
-        assert d.status == "not_built"
+        assert found[kind][1].mode == ("write" if kind == "github_issues" else "read")
+
+
+def test_a_scaffold_claims_nothing() -> None:
+    for d in _scaffolds():
         assert d.not_built_reason
         assert d.allowed_hosts == ()
         assert d.supported_clouds == ("commercial",)
-        assert d.mode == ("write" if kind == "github_issues" else "read")
+        manifest = d.conformance_factory().manifest
+        assert manifest.write_support.supported is False
+        assert [getattr(c, "value", c) for c in manifest.capabilities] == ["health_reporting"]
 
 
 def test_every_scaffold_module_imports() -> None:
@@ -175,14 +209,6 @@ def test_every_scaffold_module_imports() -> None:
     for kind in EXPECTED_KINDS:
         module_name = _discovered()[kind][0].split(":", 1)[0]
         assert importlib.import_module(module_name).DESCRIPTOR.kind == kind
-
-
-def test_github_issues_scaffold_claims_no_write_support() -> None:
-    d = _discovered()["github_issues"][1]
-    manifest = d.conformance_factory().manifest
-    assert manifest.write_support.supported is False
-    assert manifest.write_support.actions == []
-    assert "action_execution" not in manifest.capabilities
 
 
 class _FailingSink:
@@ -197,8 +223,7 @@ class _FailingSink:
 
 async def test_not_built_collect_returns_reason_and_calls_no_sink() -> None:
     sink: Any = _FailingSink()
-    for kind in sorted(EXPECTED_KINDS):
-        descriptor = _discovered()[kind][1]
+    for descriptor in _scaffolds():
         ctx = RunContext(
             config=cast("Any", object()),
             credentials=cast("Any", object()),
@@ -209,11 +234,12 @@ async def test_not_built_collect_returns_reason_and_calls_no_sink() -> None:
             pseudonymize=sink,
             clock=lambda: datetime(2026, 1, 1, tzinfo=UTC),
         )
+        assert descriptor.build is not None
         connector = descriptor.build(ctx)
         assert isinstance(connector, NotBuiltConnector)
         result = await connector.collect(ctx)
         assert isinstance(result, RunResult)
-        assert result.reason == descriptor.not_built_reason
+        assert result.reason == "not_built"
         assert result.coverage.expected_sources is None
         assert result.freshness.lag_ms is None
 
@@ -250,8 +276,9 @@ def test_run_context_extras_default_empty() -> None:
     assert ctx.content_mode == "off"
 
 
-@pytest.mark.parametrize("kind", sorted(EXPECTED_KINDS))
-async def test_scaffold_passes_the_read_contract_kit(kind: str) -> None:
-    connector: EstateConnector = _discovered()[kind][1].conformance_factory()
-    violations = await check_connector_contract(connector)
-    assert violations == [], [(v.code, v.message) for v in violations]
+async def test_every_scaffold_passes_the_read_contract_kit() -> None:
+    for descriptor in _scaffolds():
+        connector = descriptor.conformance_factory()
+        assert isinstance(connector, EstateConnector)
+        violations = await check_connector_contract(connector)
+        assert violations == [], [(v.code, v.message) for v in violations]

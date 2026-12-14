@@ -21,6 +21,7 @@ from neurosphere_connector.manifest import build_manifest
 
 if TYPE_CHECKING:
     from neurosphere_connector.estate import EstateConnector, RunContext
+    from neurosphere_connector.write import WriteConnector
 
 __all__ = [
     "RESERVED_SETTING_KEYS",
@@ -70,7 +71,7 @@ def _is_bare_host(host: str) -> bool:
     else:
         return False
     labels = host.split(".")
-    if len(labels) < 2 or not all(_LABEL.match(label) for label in labels):
+    if len(labels) < 2 or not all(_LABEL.fullmatch(label) for label in labels):
         return False
     return not labels[-1].isdigit()
 
@@ -88,7 +89,7 @@ class SettingSpec:
     max_value: int | None = None
 
     def __post_init__(self) -> None:
-        if not _KEY.match(self.key):
+        if not _KEY.fullmatch(self.key):
             raise ValueError("setting key must match ^[a-z][a-z0-9_]{0,63}$")
         if _REFUSED_KEY.search(self.key):
             raise ValueError("setting key looks like a secret name (refused by the contract)")
@@ -116,8 +117,10 @@ class ConnectorDescriptor:
 
     ``credential_kinds`` lists the ``CredentialReference.kind`` values the connector accepts
     (``key_vault_secret``, ``managed_identity``); an empty tuple means it takes no credential.
-    ``build(ctx)`` returns the connector for a run; ``conformance_factory()`` builds one from
-    fakes only (no network) for the contract kit.
+    ``build(ctx)`` returns the connector for a scheduled run. Only read connectors are scheduled,
+    so it is required for ``mode="read"`` and may be None for ``mode="write"``.
+    ``conformance_factory()`` builds the connector from fakes only (no network) for the contract
+    kit; a built write connector returns its ``WriteConnector``.
     """
 
     kind: str
@@ -133,23 +136,25 @@ class ConnectorDescriptor:
     min_interval_seconds: int
     emits_events: bool
     credential_kinds: tuple[CredentialKind, ...]
-    build: Callable[[RunContext], EstateConnector]
-    conformance_factory: Callable[[], EstateConnector]
+    build: Callable[[RunContext], EstateConnector] | None
+    conformance_factory: Callable[[], EstateConnector | WriteConnector]
 
     def __post_init__(self) -> None:
-        if not _KIND.match(self.kind):
+        if not _KIND.fullmatch(self.kind):
             raise ValueError("kind must be a lowercase token")
         if not self.display_name.strip() or len(self.display_name) > 80:
             raise ValueError("display_name must be 1..80 characters")
         if self.mode not in ("read", "write"):
             raise ValueError("mode must be read or write")
+        if self.mode == "read" and self.build is None:
+            raise ValueError("a read connector needs a build callable")
         if self.status not in ("built", "not_built"):
             raise ValueError("status must be built or not_built")
         if (self.status == "not_built") != bool(self.not_built_reason):
             raise ValueError("not_built_reason is required if and only if status is not_built")
         if self.not_built_reason is not None and len(self.not_built_reason) > 200:
             raise ValueError("not_built_reason must be at most 200 characters")
-        if not _VERIFICATION.match(self.verification_file):
+        if not _VERIFICATION.fullmatch(self.verification_file):
             raise ValueError("verification_file must be docs/connectors/verification/<name>.md")
         if not self.supported_clouds or not set(self.supported_clouds) <= {
             "commercial",
@@ -189,7 +194,7 @@ def not_built_descriptor(
 
     The manifest claims only ``health_reporting``: no read capability, no write action.
     """
-    if not _PACKAGE_DIR.match(package_dir):
+    if not _PACKAGE_DIR.fullmatch(package_dir):
         raise ValueError("package_dir must be the lowercase, dash-separated directory name")
     reason = f"Not built yet: scheduled in {owner_prp}."
     manifest = build_manifest(
@@ -201,7 +206,7 @@ def not_built_descriptor(
     )
 
     def make(*_ctx: object) -> EstateConnector:
-        return NotBuiltConnector(manifest, reason)
+        return NotBuiltConnector(manifest)
 
     return ConnectorDescriptor(
         kind=kind,
