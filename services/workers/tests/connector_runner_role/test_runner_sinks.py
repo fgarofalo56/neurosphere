@@ -27,6 +27,8 @@ from .connector_runner_support import (
     agent_doc,
     audit_text,
     edge_doc,
+    grounding_doc,
+    label,
 )
 
 TTL = timedelta(seconds=120)
@@ -233,7 +235,7 @@ async def test_inventory_refuses_protected_attributes_bad_keys_and_foreign_domai
             await sink.create(entity_kind="agent", natural_key="x", attributes=attrs)
     with pytest.raises(InvalidSchemaError):
         await sink.create(entity_kind="agent", natural_key="Bad Key!", attributes=_agent_attrs())
-    with pytest.raises(InvalidSchemaError):
+    with pytest.raises(ForbiddenError):
         await sink.create(entity_kind="nonsense", natural_key="x", attributes={})
     with pytest.raises(ForbiddenError):
         RunnerInventorySink(
@@ -253,17 +255,15 @@ async def test_inventory_refuses_protected_attributes_bad_keys_and_foreign_domai
 
 async def test_update_fields_sets_named_fields_on_an_existing_entity_only() -> None:
     rig = await _rig()
-    doc = agent_doc()
+    doc = grounding_doc()
     await rig.seed(doc)
     sink = rig.fields()
-    assert await sink.update_fields(entity_id=doc["id"], fields={"display_name": "New name"})
-    assert not await sink.update_fields(entity_id=doc["id"], fields={"display_name": "New name"})
-    assert not await sink.update_fields(
-        entity_id=f"commercial:{CUSTOMER}:foundry:agent:ghost", fields={"display_name": "x"}
-    )
-    ghost = await rig.world.catalog.get_entity(
-        await rig.world.scopes.get(), f"commercial:{CUSTOMER}:foundry:agent:ghost"
-    )
+    labels = {"external_labels": [label("a")]}
+    assert await sink.update_fields(entity_id=doc["id"], fields=labels)
+    assert not await sink.update_fields(entity_id=doc["id"], fields=labels)
+    ghost_id = f"commercial:{CUSTOMER}:foundry:grounding_source:ghost"
+    assert not await sink.update_fields(entity_id=ghost_id, fields=labels)
+    ghost = await rig.world.catalog.get_entity(await rig.world.scopes.get(), ghost_id)
     assert ghost is None  # never creates
     assert "estate.entity.update_fields" in audit_text(rig.world)
 
@@ -271,27 +271,26 @@ async def test_update_fields_sets_named_fields_on_an_existing_entity_only() -> N
 @pytest.mark.parametrize("field", ["id", "etag", "version", "domain_id", "customer_id", "cloud"])
 async def test_update_fields_refuses_protected_fields(field: str) -> None:
     rig = await _rig()
-    doc = agent_doc()
+    doc = grounding_doc()
     await rig.seed(doc)
-    with pytest.raises(InvalidSchemaError):
+    with pytest.raises(ForbiddenError):
         await rig.fields().update_fields(entity_id=doc["id"], fields={field: "x"})
 
 
 async def test_update_fields_is_tenancy_and_etag_checked() -> None:
     rig = await _rig()
-    foreign = agent_doc(name="foreign", domain=OTHER_DOMAIN)
-    mine = agent_doc()
+    foreign = grounding_doc(name="foreign", domain=OTHER_DOMAIN)
+    mine = grounding_doc()
     await rig.seed(foreign)
     await rig.seed(mine)
     sink = rig.fields()
+    labels = {"external_labels": [label("a")]}
     with pytest.raises(ForbiddenError):
-        await sink.update_fields(entity_id=foreign["id"], fields={"display_name": "x"})
+        await sink.update_fields(entity_id=foreign["id"], fields=labels)
     with pytest.raises(StaleVersionError):
-        await sink.update_fields(
-            entity_id=mine["id"], fields={"display_name": "x"}, expected_etag="not-the-etag"
-        )
-    with pytest.raises(InvalidSchemaError):
-        await sink.update_fields(entity_id=mine["id"], fields={"not_a_field": 1})
+        await sink.update_fields(entity_id=mine["id"], fields=labels, expected_etag="not-the-etag")
+    with pytest.raises(InvalidSchemaError):  # revalidated against the entity model
+        await sink.update_fields(entity_id=mine["id"], fields={"external_labels": [{"x": 1}]})
 
 
 # -------------------------------------------------------------------------------- edges

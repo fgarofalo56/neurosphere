@@ -73,11 +73,21 @@ class EdgeUpsertSink(Protocol):
     """Upserts and end-dates catalog edges; the connector never holds a store client."""
 
     async def upsert(self, edge: Mapping[str, object]) -> str:
-        """Create or update one edge document; ``created``, ``updated`` or ``unchanged``."""
+        """Create or update one edge document.
+
+        ``created``, ``updated``, ``unchanged`` or ``protected``. ``protected`` means an edge
+        with this id exists that is not this connector's own (declared, curated, locked, curated
+        by a steward or written by another source): nothing was written. A relation a connector
+        may not observe, a ``curated`` or locked edge, or provenance other than ``import`` or
+        ``observed_access`` from this config or kind is refused (``forbidden``).
+        """
         ...
 
     async def end_date(self, *, edge_id: str, ended_at: str) -> bool:
-        """Set ``validity.valid_to``; False when the edge is absent or already ended."""
+        """Set ``validity.valid_to``.
+
+        False when the edge is absent, already ended, or not this connector's own.
+        """
         ...
 
 

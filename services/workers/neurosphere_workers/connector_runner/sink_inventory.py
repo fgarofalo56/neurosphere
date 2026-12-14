@@ -22,6 +22,10 @@ from neurosphere_core.errors import InvalidSchemaError
 from pydantic import ValidationError
 
 from neurosphere_workers.connector_runner.audit import EstateAuditor, ScopeSource
+from neurosphere_workers.connector_runner.governed import (
+    check_create_attributes,
+    check_create_type,
+)
 from neurosphere_workers.connector_runner.lease import LeaseHandle
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
 
@@ -131,6 +135,8 @@ class RunnerInventorySink:
     async def create(
         self, *, entity_kind: str, natural_key: str, attributes: Mapping[str, Any]
     ) -> bool:
+        check_create_type(entity_kind)
+        check_create_attributes(attributes)
         doc = self._document(entity_kind, natural_key, attributes)
         try:
             entity = parse_entity(doc)
