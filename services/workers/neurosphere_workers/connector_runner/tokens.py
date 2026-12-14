@@ -22,7 +22,7 @@ from neurosphere_connector.vault import SecretValue
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.cloud import CloudName, profile_for
 
-from neurosphere_workers.connector_runner.keyvault import (
+from neurosphere_workers.connector_config.keyvault import (
     CredentialFactory,
     default_credential_factory,
 )

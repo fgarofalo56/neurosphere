@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from neurosphere_connector import ConnectorDescriptor
+from neurosphere_connector.descriptor import MAX_INTERVAL_SECONDS
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 
 from neurosphere_workers.connector_runner.settings import RunnerSettings
@@ -19,7 +20,6 @@ from neurosphere_workers.connector_runner.settings import RunnerSettings
 __all__ = ["INTERVAL_KEY", "MAX_INTERVAL_SECONDS", "Schedule", "interval_seconds"]
 
 INTERVAL_KEY: Final = "interval_seconds"
-MAX_INTERVAL_SECONDS: Final = 7 * 86400
 
 
 def interval_seconds(config: ConnectorConfig, descriptor: ConnectorDescriptor) -> int:
