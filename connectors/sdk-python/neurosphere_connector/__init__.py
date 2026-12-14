@@ -3,6 +3,14 @@
 ``neurosphere_connector.write`` (PRP-09 item 6) is added separately and is not imported here.
 """
 
+from neurosphere_connector.binding import (
+    BindingEnvironment,
+    CatalogReadView,
+    ConnectorBinding,
+    EdgeUpsertSink,
+    EntityFieldSink,
+    InventoryPorts,
+)
 from neurosphere_connector.connector import BaseConnector
 from neurosphere_connector.contract_kit import Violation, check_connector_contract
 from neurosphere_connector.descriptor import (
@@ -34,16 +42,22 @@ from neurosphere_connector.vault import (
 __all__ = [
     "RESERVED_SETTING_KEYS",
     "BaseConnector",
+    "BindingEnvironment",
+    "CatalogReadView",
+    "ConnectorBinding",
     "ConnectorDescriptor",
     "CoverageReport",
     "CredentialBroker",
     "CredentialResolver",
+    "EdgeUpsertSink",
+    "EntityFieldSink",
     "EstateConnector",
     "EventSink",
     "FreshnessReport",
     "HealthReport",
     "HealthState",
     "HealthTracker",
+    "InventoryPorts",
     "InventorySink",
     "NotBuiltConnector",
     "Pseudonymizer",
