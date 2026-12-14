@@ -67,7 +67,7 @@ class RunnerEdgeSink:
     async def upsert(self, edge: Mapping[str, Any]) -> str:
         body = dict(edge)
         try:
-            parse_edge(dict(body))
+            normalised: dict[str, Any] = parse_edge(dict(body)).model_dump(mode="json")
         except (ValidationError, InvalidSchemaError):
             raise _invalid() from None
         self._check(body)
@@ -82,15 +82,15 @@ class RunnerEdgeSink:
             self._check(old)
             merged = dict(old)
             for key in _OVERLAID:
-                if key in body:
-                    merged[key] = body[key]
-            merged["evidence_ids"] = _union(old["evidence_ids"], list(body["evidence_ids"]))
+                if key in normalised:
+                    merged[key] = normalised[key]
+            merged["evidence_ids"] = _union(old["evidence_ids"], normalised["evidence_ids"])
             merged["security_evidence_ids"] = _union(
-                old["security_evidence_ids"], list(body["security_evidence_ids"])
+                old["security_evidence_ids"], normalised["security_evidence_ids"]
             )
             merged["validity"] = {
                 "valid_from": old["validity"]["valid_from"],
-                "valid_to": body["validity"].get("valid_to"),
+                "valid_to": normalised["validity"].get("valid_to"),
             }
             if all(merged.get(k) == old.get(k) for k in set(old) - _VOLATILE):
                 return "unchanged"

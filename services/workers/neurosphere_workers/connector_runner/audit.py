@@ -55,7 +55,10 @@ class EstateAuditor:
     ) -> _T:
         scope = await self._scopes.get()
         ctx = AuditContext.from_scope(
-            scope, correlation_id=str(uuid.uuid4()), operation=operation, channel="worker"
+            scope,
+            correlation_id=f"estate-{uuid.uuid4().hex[:16]}",
+            operation=operation,
+            channel="worker",
         )
         subject = make_subject(canonical_id, entity_type)
 
