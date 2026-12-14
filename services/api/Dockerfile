@@ -24,6 +24,16 @@ COPY connectors/reference/foundry-actions ./connectors/reference/foundry-actions
 COPY connectors/reference/foundry ./connectors/reference/foundry
 COPY connectors/reference/azure-billing ./connectors/reference/azure-billing
 COPY connectors/reference/aws-bedrock ./connectors/reference/aws-bedrock
+COPY connectors/reference/entra-identity ./connectors/reference/entra-identity
+COPY connectors/reference/purview ./connectors/reference/purview
+COPY connectors/reference/unity-catalog ./connectors/reference/unity-catalog
+COPY connectors/reference/m365-copilot ./connectors/reference/m365-copilot
+COPY connectors/reference/github-copilot ./connectors/reference/github-copilot
+COPY connectors/reference/cursor ./connectors/reference/cursor
+COPY connectors/reference/openai-enterprise ./connectors/reference/openai-enterprise
+COPY connectors/reference/anthropic-claude ./connectors/reference/anthropic-claude
+COPY connectors/reference/entra-shadow-ai ./connectors/reference/entra-shadow-ai
+COPY connectors/reference/github-issues ./connectors/reference/github-issues
 RUN uv sync --frozen --no-dev --no-editable --package neurosphere-api
 
 # python:3.12-alpine (Python 3.12.16), digest observed 2026-11-02
