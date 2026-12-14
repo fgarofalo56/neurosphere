@@ -1,0 +1,84 @@
+"""Per-config schedule: interval, bounded jitter and exponential backoff (PRP-117).
+
+Pure logic over an injected clock and random source, so tests run on a fake clock. Each config has
+its own entry: one slow or failing config never moves another one's due time.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Final
+
+from neurosphere_connector import ConnectorDescriptor
+from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
+
+from neurosphere_workers.connector_runner.settings import RunnerSettings
+
+__all__ = ["INTERVAL_KEY", "MAX_INTERVAL_SECONDS", "Schedule", "interval_seconds"]
+
+INTERVAL_KEY: Final = "interval_seconds"
+MAX_INTERVAL_SECONDS: Final = 7 * 86400
+
+
+def interval_seconds(config: ConnectorConfig, descriptor: ConnectorDescriptor) -> int:
+    """The config's ``interval_seconds`` setting, else the default; never below the minimum."""
+    raw = config.settings.get(INTERVAL_KEY)
+    value = getattr(raw, "root", raw)
+    chosen = value if isinstance(value, int) and not isinstance(value, bool) else None
+    interval = chosen if chosen is not None else descriptor.default_interval_seconds
+    return max(descriptor.min_interval_seconds, min(interval, MAX_INTERVAL_SECONDS))
+
+
+@dataclass(slots=True)
+class _Entry:
+    next_due: datetime
+    failures: int = 0
+
+
+class Schedule:
+    def __init__(
+        self,
+        settings: RunnerSettings,
+        *,
+        clock: Callable[[], datetime],
+        rng: Callable[[], float],
+    ) -> None:
+        self._settings = settings
+        self._clock = clock
+        self._rng = rng
+        self._entries: dict[str, _Entry] = {}
+
+    def is_due(self, config_id: str) -> bool:
+        entry = self._entries.get(config_id)
+        return entry is None or self._clock() >= entry.next_due
+
+    def next_due(self, config_id: str) -> datetime | None:
+        entry = self._entries.get(config_id)
+        return entry.next_due if entry is not None else None
+
+    def failures(self, config_id: str) -> int:
+        entry = self._entries.get(config_id)
+        return entry.failures if entry is not None else 0
+
+    def _jittered(self, seconds: float) -> timedelta:
+        spread = seconds * self._settings.jitter_percent / 100 * min(max(self._rng(), 0.0), 1.0)
+        return timedelta(seconds=seconds + spread)
+
+    def backoff_seconds(self, failures: int) -> float:
+        s = self._settings
+        return min(s.backoff_cap_seconds, s.backoff_base_seconds * 2 ** min(failures - 1, 32))
+
+    def succeeded(self, config_id: str, interval: int) -> None:
+        self._entries[config_id] = _Entry(self._clock() + self._jittered(interval), 0)
+
+    def failed(self, config_id: str, interval: int) -> None:
+        failures = self.failures(config_id) + 1
+        wait = max(float(interval), self.backoff_seconds(failures))
+        self._entries[config_id] = _Entry(self._clock() + self._jittered(wait), failures)
+
+    def deferred(self, config_id: str, interval: int) -> None:
+        """Another replica holds the lease: look again after an interval (no failure counted)."""
+        failures = self.failures(config_id)
+        self._entries[config_id] = _Entry(self._clock() + self._jittered(interval), failures)
