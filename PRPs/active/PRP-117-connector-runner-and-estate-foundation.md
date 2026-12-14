@@ -71,6 +71,7 @@ Out of scope: any vendor or Microsoft API call and every real connector body (PR
 | 16 | Store wiring after PRP-87 and PRP-88 | Direct Cosmos construction; provider ports | Provider ports. The API gains one `ApiPortName` and the worker one `WorkerPortName`, each registered in its Azure backend module. The core `PortName` inventory is not changed. On a target with no backend the role refuses to build with `platform_backend_missing` and the API component reports `disabled`. `Protocol` modules import no vendor SDK (`tests/architecture`), so the Cosmos classes live in their own modules |
 | 17 | PostgreSQL after PRP-89 | Leave the schema drifting; add a migration | Add the next migration for the two containers with `python -m neurosphere_adapters_postgres.schema --generate connector_estate`. The PostgreSQL store classes are not built here; PRP-90 owns them |
 | 18 | `aws-bedrock` (PRP-62, shipped) | Enrol it by descriptor; leave it | Leave it. It keeps its own conformance file and is not touched. The PRP-62 hand-off in item 7 no longer applies |
+| 19 | How a connector authenticates with a managed identity | Key Vault secrets only; a token port | A token port. `CredentialBroker` carries Key Vault secrets only, but PRP-118 and PRP-120 prefer `managed_identity` and may not edit the runner. Additive: `ConnectorDescriptor.token_scopes` (default empty) and `RunContext.tokens` with `async get(scope) -> SecretValue`. The runner mints a token only when the config's credential kind is `managed_identity` and the scope is declared by the descriptor; anything else is refused with a reason code. Found at execution, 2026-12-14 |
 
 ## Context manifest
 
@@ -351,9 +352,9 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | worktree-agent-acbb1ff6a9cbc40d4 | sonnet; merged 24e7f3b8, follow-up 9f9f0d00, 2026-12-14; item gates plus worker_roles 429 passed, pyright 0, lock adds only the ten members; Docker image builds not run locally |
-| 2 | in-progress | worktree-agent-a1bacf00c8cb904b2 | sonnet; built at c17d6696, gates green; orchestrator review 2026-12-14 found 11 defects (duplicate runs across replicas, watermark lost on failure, rejected events counted as success); rework dispatched |
-| 3 | todo | | |
-| 4 | todo | | |
+| 2 | merged | worktree-agent-afdb976b681926f08 | sonnet; merged 986ca009, 2026-12-14, after one rework round on 11 review findings; touched suites 719 passed, pyright 0; real DNS, TLS and Key Vault not exercised |
+| 3 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
+| 4 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
 | 5 | merged | worktree-agent-a826dd6394b03c39d | sonnet; merged e038acbb, 2026-12-14; conformance, estate_check, SDK and docs suites 394 passed, pyright 0; two docs nav lines added at merge |
 | 6 | todo | | |
 | 7 | todo | | |
