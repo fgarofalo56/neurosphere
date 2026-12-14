@@ -71,7 +71,7 @@ Gate before the next wave: Governance contracts B reviewed (Opus); the agent SDK
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-117: Connector runner and estate foundation](backlog/PRP-117-connector-runner-and-estate-foundation.md) | sonnet | required | none | - | - | `prp-117-connector-runner-foundation` |
+| 1 | [PRP-117: Connector runner and estate foundation](active/PRP-117-connector-runner-and-estate-foundation.md) | sonnet | required | none | - | - | `prp-117-connector-runner-foundation` |
 | 2 | [PRP-111: Interaction capture sources: agent SDK, OTLP tool parts and the gateway log](backlog/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | opus | required | none | PRP-117 | yes | `prp-111-capture-sources` |
 | 3 | [PRP-113: Tool-call guard for the copilot, the MCP server and the MCP client](backlog/PRP-113-tool-call-guard-mcp-and-copilot.md) | opus | required | none | - | - | `prp-113-tool-call-guard` |
 | 4 | [PRP-115: Budget evaluation, alerts and proposed enforcement](backlog/PRP-115-budget-evaluation-alerts-and-enforcement.md) | sonnet | required | none | - | - | `prp-115-budget-evaluation` |
@@ -337,7 +337,7 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 | Wave | PRP | Tier-1 files it owns |
 |---|---|---|
-| W26 | PRP-117 | `pyproject.toml`<br>`uv.lock`<br>`services/workers/pyproject.toml`<br>`docs/licenses.md`<br>`docs/adr/0002-stack-pins.md`<br>`services/api/Dockerfile`<br>`services/api/Dockerfile.dev`<br>`services/workers/Dockerfile`<br>`services/workers/Dockerfile.dev`<br>`scripts/sandbox/Dockerfile.seed`<br>`packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
+| W26 | PRP-117 | `pyproject.toml`<br>`uv.lock`<br>`services/workers/pyproject.toml`<br>`docs/licenses.md`<br>`docs/adr/0002-stack-pins.md`<br>`services/api/Dockerfile`<br>`services/api/Dockerfile.dev`<br>`services/workers/Dockerfile`<br>`services/workers/Dockerfile.dev`<br>`scripts/sandbox/Dockerfile.seed`<br>`packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep`<br>`packages/adapters-postgres/neurosphere_adapters_postgres/schema/versions/**` |
 | W30 | PRP-127 | `packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
 | W32 | PRP-83 | `infra/bicep/modules/cosmos.bicep`<br>`infra/bicep/modules/storage.bicep`<br>`infra/bicep/modules/eventhubs.bicep`<br>`infra/bicep/modules/search.bicep`<br>`infra/bicep/modules/main.bicep` |
 | W32 | PRP-131 | `packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
@@ -370,7 +370,7 @@ Context for this run: wave W25 of PRPs/EXECUTION-PLAN.md, branch prp-112-gateway
 ### PRP-117 (W26)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-117-connector-runner-and-estate-foundation.md
+/prp:prp-execute PRPs/active/PRP-117-connector-runner-and-estate-foundation.md
 
 Context for this run: wave W26 of PRPs/EXECUTION-PLAN.md, branch prp-117-connector-runner-foundation cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. PRP-111 holds the compose stack in this wave: do not run docker compose or make stack-up. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

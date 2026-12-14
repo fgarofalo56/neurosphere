@@ -1,6 +1,9 @@
 ---
 name: PRP-117-connector-runner-and-estate-foundation
-status: backlog
+status: active
+started: 2026-12-14
+execution: session
+max_lanes: 2
 priority: P1
 order: 107
 review: required
@@ -53,16 +56,21 @@ Out of scope: any vendor or Microsoft API call and every real connector body (PR
 | 1 | How a connector registers | Edit a central table; entry points | Entry point group `neurosphere.connectors`; entry name equals the `connector_kind`; the object is a `ConnectorDescriptor`. Installed means copied into the image and a workspace member, so scaffolds are pre-installed by this PRP |
 | 2 | One role or a role per connector | One role per kind (today); one generic role | One generic role `connector_runner` for the ten estate kinds. The three existing roles and `otel` are untouched and keep running as today |
 | 3 | Which connectors the runner schedules | All; read-only | Read connectors only (`mode="read"`). Write connectors (`github-issues`, PRP-133) are reached through the action executor's `ACTION_CONNECTORS`, never scheduled |
-| 4 | Where status lives | Memory; new container | ASSUMPTION: two containers declared here, `connector_status` and `estate_usage` (partition `/customer_id`), because the API process cannot see worker memory. This PRP is the Tier-1 owner of the W26 stores files (`stores/containers.py`, `cosmos-containers.json`, `cosmos-data.bicep`) for these two containers; no other W26 PRP (111, 113, 115) lists them |
+| 4 | Where status lives | Memory; new container | Decided by the owner 2026-12-14: two containers declared here, `connector_status` and `estate_usage` (partition `/customer_id`), because the API process cannot see worker memory. This PRP is the Tier-1 owner of the W26 stores files (`stores/containers.py`, `cosmos-containers.json`, `cosmos-data.bicep`) for these two containers; no other W26 PRP (111, 113, 115) lists them |
 | 5 | Config cardinality | One per kind (shipped rule); many | Keep one active config per kind (`service.py:14`). Decided by the owner 2026-11-16 (GD-48): one active estate connector config per vendor kind (one tenant per vendor); multi-tenant is a follow-up. Here: the follow-up changes `_one_per_kind` |
 | 6 | Enum values | This PRP adds them; PRP-99 adds them | PRP-99 adds `generic`, `entra_identity`, `purview`, `unity_catalog`, `m365_copilot`, `github_copilot`, `cursor`, `openai_enterprise`, `anthropic_claude`, `entra_shadow_ai`, `github_issues` to `connector_kind` (PRP-99 schema work). This PRP only registers validators for them; `generic` is the kind for third-party packages |
 | 7 | Settings validation | Per-kind code in `validators.py`; descriptor-declared | Descriptor-declared `SettingSpec` map (key, type, bound, required); one generic validator in a new module is appended to `VALIDATORS`. Connector PRPs never edit `validators.py` or `stored.py` |
 | 8 | Where connector output goes | Each connector writes stores; runner-provided sinks | Runner-provided sink ports in the SDK (`UsageSink`, `InventorySink`, `EventSink`). A connector never holds a store client or a producer secret |
-| 9 | User-level vendor data | Store ids; pseudonymise | Connectors receive a `Pseudonymizer` port and emit only the catalog `person_id` form; ASSUMPTION: HMAC-SHA256 with a per-config salt held as a Key Vault reference; vendor user ids, UPNs and emails never leave the connector call |
+| 9 | User-level vendor data | Store ids; pseudonymise | Connectors receive a `Pseudonymizer` port and emit only the catalog `person_id` form; Decided by the owner 2026-12-14: HMAC-SHA256 with a per-config salt held as a Key Vault reference; vendor user ids, UPNs and emails never leave the connector call |
 | 10 | Estate order (GD-9) | Recommended order; by licences held | Decided by the owner 2026-11-16 (GD-9): estate connector order M365 Copilot and Copilot Studio, GitHub Copilot, ChatGPT Enterprise, Anthropic, Cursor; Entra shadow AI last. Here: this PRP ships every scaffold so the order is only a merge order |
 | 11 | Default for content | On; off | Off. The runner passes `content_mode="off"` in the connector context and refuses a descriptor setting named like a body field; content paths exist only through PRP-103 (the connector PRPs state how) |
 | 12 | Coverage document | Edit `docs/connectors/coverage.md` per connector; generate | Generated `docs/connectors/estate-coverage.md` from descriptors and verification files, so no connector PRP edits `coverage.md`; this PRP adds one pointer line there |
 | 13 | How a connector gets extra ports (a target list, entity updates, edge upserts) | A registration line per connector PRP in `connector_runner/**`; a per-kind binding hook | Per-kind binding hook. Entry point group `neurosphere.connector_bindings`; entry name equals the `connector_kind`; the object is a `ConnectorBinding` (see Interfaces provided). The runner discovers bindings at start the same way it discovers descriptors, and hands the binding's ports to that kind's `RunContext`. Connector PRPs never edit `connector_runner/**`: PRP-118 and PRP-120 write the binding modules the runner already points at (PRP-117 declares the entry points), and PRP-121 writes none |
+| 14 | Where the salt and producer secret references live | New contract fields; bounded settings | `ConnectorConfig` has one `credential`, which holds the vendor credential. Two reserved runner settings hold Key Vault secret identifiers: `pseudonym_salt_uri` and `producer_vault_uri` (the schema's `propertyNames` rule allows both names). The generic validator checks the Key Vault URI grammar and that the vault host matches the deployment cloud. No contract change. A connector that needs the pseudonymizer with no salt configured fails closed with `connector_salt_unavailable`; it never falls back to an unsalted or shared hash |
+| 15 | `connector_status` and the shipped `sources_status` (PRP-139) | Reuse the `admin_config` run-status rows; separate store | Separate. `sources_status` keeps one row per kind for the four shipped kinds and is not changed; `connector_status` holds one document per config for the ten estate kinds, with coverage and freshness, and is the store PRP-119, 120 and 126 read. No kind is written to both. The per-config lease is a second document type in `connector_status` |
+| 16 | Store wiring after PRP-87 and PRP-88 | Direct Cosmos construction; provider ports | Provider ports. The API gains one `ApiPortName` and the worker one `WorkerPortName`, each registered in its Azure backend module. The core `PortName` inventory is not changed. On a target with no backend the role refuses to build with `platform_backend_missing` and the API component reports `disabled`. `Protocol` modules import no vendor SDK (`tests/architecture`), so the Cosmos classes live in their own modules |
+| 17 | PostgreSQL after PRP-89 | Leave the schema drifting; add a migration | Add the next migration for the two containers with `python -m neurosphere_adapters_postgres.schema --generate connector_estate`. The PostgreSQL store classes are not built here; PRP-90 owns them |
+| 18 | `aws-bedrock` (PRP-62, shipped) | Enrol it by descriptor; leave it | Leave it. It keeps its own conformance file and is not touched. The PRP-62 hand-off in item 7 no longer applies |
 
 ## Context manifest
 
@@ -165,7 +173,31 @@ tier1:
   - packages/core/neurosphere_core/stores/containers.py
   - infra/compose/cosmos-containers.json
   - infra/demo/modules/cosmos-data.bicep
+  - packages/adapters-postgres/neurosphere_adapters_postgres/schema/versions/**
 tier2_appends:
+  - services/api/neurosphere_api/runtime/backends/ports.py
+  - services/api/neurosphere_api/runtime/backends/azure.py
+  - services/workers/neurosphere_workers/runtime/backends.py
+  - services/workers/neurosphere_workers/runtime/backends_azure.py
+  - packages/core/tests/stores_registry/test_registry.py
+  - services/api/tests/composition_snapshot/goldens/**
+  - services/api/tests/runtime_backends/**
+  - services/api/tests/path_aliases/alias_support.py
+  - services/api/tests/runtime_routes/test_manifest_routes_serve.py
+  - services/workers/tests/worker_backends/**
+  - docs/runbooks/system-settings.md
+  - frontend/src/features/admin/sources/apiPaths.ts
+  - frontend/src/features/admin/sources/hooks.ts
+  - frontend/src/features/admin/sources/routes.tsx
+  - frontend/src/features/admin/sources/strings.ts
+  - frontend/src/features/admin/sources/types.ts
+  - frontend/src/features/admin/shared/areas.ts
+  - frontend/src/app/navGroups.test.ts
+  - frontend/tests/mock-api/features/registry.test.ts
+  - frontend/tests/e2e/a11y/route-samples.ts
+  - frontend/tests/e2e/demo-audit.spec.ts
+  - frontend/tests/hosted/nav-expectations.json
+  - frontend/tests/real-stack/routes.spec.ts
   - services/workers/neurosphere_workers/runtime/roles.py
   - services/workers/neurosphere_workers/runtime/factories.py
   - services/workers/neurosphere_workers/connector_config/validators.py
@@ -193,6 +225,9 @@ must_not_touch:
   - connectors/reference/foundry/**
   - connectors/reference/apim-gateway/**
   - connectors/reference/otel-generic/**
+  - connectors/reference/aws-bedrock/**
+  - connectors/reference/foundry-actions/**
+  - packages/core/neurosphere_core/sources_status/**
   - docs/connectors/verification/m365-copilot.md
   - docs/connectors/verification/github-copilot.md
   - docs/connectors/verification/cursor.md
@@ -212,7 +247,7 @@ Parallelization: item 1 first (it is the Tier-1 pass). Items 2 and 5 [P] after i
 
 ### Item 1 - Scaffold packages, descriptor and the Tier-1 pass
 - Deliverable: SDK `descriptor.py`, `estate.py` (with `NotBuiltConnector`), `sinks.py`; ten packages under `connectors/reference/<dir>/` each with `pyproject.toml` (depends on `neurosphere-connector` only, entry point, hatch wheel), `neurosphere_connector_<name>/__init__.py` exposing `DESCRIPTOR` with status `not_built`, a one-line reason naming the owning PRP, `supported_clouds`, empty `allowed_hosts`, and a valid manifest built with `build_manifest`; root and workers `pyproject.toml` members and sources, plus the three `neurosphere.connector_bindings` entries (Clarification 13); regenerated `uv.lock` and `docs/licenses.md`; ADR-0002 first-party rows; the ten `COPY` lines in all five Dockerfiles.
-- Owned files: the SDK files, `connectors/reference/{ten dirs}/**` (scaffold), Tier-1 files above.
+- Owned files: the SDK files, `connectors/reference/{ten dirs}/**` (scaffold), Tier-1 files above except the stores files (item 4), and the one on-disk id assertion in `tests/unit/connector_conformance/test_reference_connectors_conformance.py` (the scaffolds turn it red, so it changes in the same item).
 - Must NOT touch: existing reference connectors, `packages/contracts/**`.
 - Depends on: PRP-99 merged (for kind names only; scaffolds do not import them).
 - Acceptance criteria: the packages and Dockerfile criteria; `import` of every module succeeds; a scaffold's `NotBuiltConnector.collect` returns a result with `reason` and calls no sink.
@@ -238,16 +273,17 @@ Parallelization: item 1 first (it is the Tier-1 pass). Items 2 and 5 [P] after i
 - Pattern references: `connector_config/validators.py:49-93`, `factories.py:1867-1879`.
 
 ### Item 4 - Status store and coverage API
-- Deliverable: containers `connector_status` and `estate_usage` declared in `stores/containers.py`, `cosmos-containers.json`, `cosmos-data.bicep`; Cosmos and in-memory repositories; `runtime/builders/estate.py` (new) and `admin_coverage` component; `admin/sources/coverage/{router,models}.py`; route inventory lines.
+- Deliverable: containers `connector_status` and `estate_usage` declared in `stores/containers.py`, `cosmos-containers.json` (and `cosmos-data.bicep` only if it does not read the export), with the PostgreSQL migration (clarification 17); Cosmos and in-memory repositories, reached through the API and worker provider ports (clarification 16); `runtime/builders/estate.py` (new) and `admin_coverage` component; `admin/sources/coverage/{router,models}.py`; route inventory lines.
 - Owned files: `packages/core/neurosphere_core/admin/estate/**` (store part), `services/api/neurosphere_api/admin/sources/coverage/**`, `runtime/builders/estate.py` (new), `services/api/tests/admin_coverage_api/**`, `tests/security/authz/test_admin_coverage*.py`, the stores Tier-1 files (this PRP owns them in W26).
 - Must NOT touch: `builders/data.py`, other stores.
 - Depends on: item 2.
 - Acceptance criteria: the coverage API, leak and authorization criteria; the container export test and `cosmos-containers.json` match.
 - Tests: `services/api/tests/admin_coverage_api`, `tests/security/authz/test_admin_coverage.py`, `packages/core/tests/admin_estate`, the stores export test, `services/api/tests/{runtime_api,runtime_routes,runtime_data,authz}`.
-- Pattern references: `admin/sources/producers/router.py`, `runtime/builders/edge.py:17-27`.
+- Also run: `packages/adapters-postgres/tests`, `services/api/tests/{runtime_backends,composition_snapshot,path_aliases}`, `services/workers/tests/worker_backends`, `tests/architecture`. Snapshot goldens are regenerated with `NS_SNAPSHOT_REGEN=1` and the diff may only add the new component. `openapi.json` and `docs/reference/**` are regenerated in this item, because the alias tests read them.
+- Pattern references: `admin/sources/producers/router.py`, `runtime/builders/catalog_revisions.py`.
 
 ### Item 5 - Conformance by discovery, verification gate and generated coverage  [P]
-- Deliverable: `tests/unit/connector_conformance/test_discovered_connectors_conformance.py` parametrizes over discovered descriptors (kit run on `conformance_factory()`, socket guard, a broken-variant negative case); the equality test at `:235-238` becomes "on-disk packages equal hand-written case ids plus discovered kinds" with the case lists untouched; `_TEMPLATE.md`; `scripts/connector_estate_check.py` (+ pytest wrapper) enforcing headings and file presence for non-`not_built` descriptors; generator for `docs/connectors/estate-coverage.md`; one pointer line in `docs/connectors/coverage.md`.
+- Deliverable: `tests/unit/connector_conformance/test_discovered_connectors_conformance.py` parametrizes over discovered descriptors (kit run on `conformance_factory()`, socket guard, a broken-variant negative case); the on-disk id assertion item 1 changed is reviewed and kept, with the case lists untouched; `_TEMPLATE.md`; `scripts/connector_estate_check.py` (+ pytest wrapper) enforcing headings and file presence for non-`not_built` descriptors; generator for `docs/connectors/estate-coverage.md`; one pointer line in `docs/connectors/coverage.md`.
 - Owned files: `tests/unit/connector_conformance/**`, `docs/connectors/verification/_TEMPLATE.md`, `scripts/connector_estate_check.py`, `docs/connectors/estate-coverage.md`.
 - Must NOT touch: the six existing case factories' behaviour.
 - Depends on: item 1.
@@ -257,15 +293,15 @@ Parallelization: item 1 first (it is the Tier-1 pass). Items 2 and 5 [P] after i
 
 ### Item 6 - Coverage page
 - Deliverable: `CoveragePage.tsx`, hooks and strings, route entry, mock-api feature; plain labels for `not_built`, unknown lag and unknown coverage; link to the verification file.
-- Owned files: `frontend/src/features/admin/sources/CoveragePage.tsx`, `coverage.test.tsx`; Tier-2 route lines.
+- Owned files: `frontend/src/features/admin/sources/CoveragePage.tsx`, `coverage.test.tsx`; additive lines in `sources/{apiPaths,hooks,routes,strings,types}`, `admin/shared/areas.ts`, the route manifest, and every inventory that lists pages (all in this item, so no push in between is red).
 - Must NOT touch: `ConnectorsPage.tsx`, Shell files.
 - Depends on: item 4.
 - Acceptance criteria: page criterion; keyboard and axe checks pass.
 - Tests: `pnpm --filter @neurosphere/frontend test`, route-sample a11y spec.
 - Pattern references: `ConnectorsPage.tsx`, `ProducersPage.tsx`.
 
-### Item 7 - Runbook and PRP-62 hand-off
-- Deliverable: `docs/runbooks/connector-runner.md` (enable the role, restart-to-apply, egress, one config per kind, reading the coverage page, how a connector PRP registers); a note in the completion record that PRP-62 now only adds its package and descriptor and must list this PRP in `depends_on`.
+### Item 7 - Runbook
+- Deliverable: `docs/runbooks/connector-runner.md` (enable the role, restart-to-apply, egress, one config per kind, reading the coverage page, how a connector PRP registers).
 - Owned files: the runbook.
 - Depends on: items 3 to 5.
 - Acceptance criteria: the runbook states what the runner cannot do (no hot reload, no write connectors, no content).
@@ -309,7 +345,7 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 4, 5, 9 and 10 are ASSUMPTIONS for plan approval; row 4 uses the stores Tier-1 files this PRP owns in W26)
+- [x] All clarification questions are decided, not guessed (rows 4 and 9 decided by the owner at plan approval, 2026-12-14; rows 5 and 10 on 2026-11-16; rows 14 to 18 settle what merged after this PRP was written)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
