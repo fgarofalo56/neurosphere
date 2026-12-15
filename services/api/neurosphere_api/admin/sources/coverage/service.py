@@ -30,6 +30,7 @@ from typing import Final
 
 from fastapi import FastAPI, Request
 from neurosphere_connector import ConnectorDescriptor
+from neurosphere_connector.descriptor import MAX_INTERVAL_SECONDS
 from neurosphere_core.admin.estate import MAX_LIST, ConnectorStatus, ConnectorStatusRepository
 from neurosphere_core.errors import DependencyTransientError, NeuroSphereError
 
@@ -71,7 +72,6 @@ _RUN_STATES: Final = frozenset({"healthy", "degraded", "rate_limited", "failing"
 #: Covers the runner's one hour backoff cap with room to spare.
 _MIN_ALLOWED_AGE: Final = timedelta(hours=2)
 _AGE_FACTOR: Final = 3
-_MAX_INTERVAL_SECONDS: Final = 7 * 86400
 _FALLBACK_INTERVAL_SECONDS: Final = 3600
 _log = logging.getLogger("neurosphere_api.admin.coverage")
 
@@ -158,7 +158,7 @@ def allowed_age(config: CoverageConfig, descriptor: ConnectorDescriptor | None) 
     else:
         chosen = config.interval_seconds
         interval = chosen if chosen is not None else descriptor.default_interval_seconds
-        interval = max(descriptor.min_interval_seconds, min(interval, _MAX_INTERVAL_SECONDS))
+        interval = max(descriptor.min_interval_seconds, min(interval, MAX_INTERVAL_SECONDS))
     return max(_MIN_ALLOWED_AGE, timedelta(seconds=_AGE_FACTOR * interval))
 
 

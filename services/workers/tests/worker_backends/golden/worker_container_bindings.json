@@ -138,7 +138,24 @@
     ]
   },
   "connector_runner": {
-    "unbuildable": "platform_backend_missing"
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosAdminConfigRepository -> cosmos:admin_config",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit",
+      "neurosphere_core:CosmosAuditStore -> cosmos:audit_tail",
+      "neurosphere_core:CosmosBackend -> cosmos:catalog",
+      "neurosphere_core:CosmosConnectorLeaseStore -> cosmos:connector_status",
+      "neurosphere_core:CosmosConnectorStatusRepository -> cosmos:connector_status",
+      "neurosphere_core:CosmosUsageReportRepository -> cosmos:estate_usage"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "audit",
+      "audit_tail",
+      "catalog",
+      "connector_status",
+      "estate_usage"
+    ]
   },
   "detections": {
     "blob_requested": [],
