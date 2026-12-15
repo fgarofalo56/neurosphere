@@ -8,6 +8,8 @@ from typing import Any, Literal
 from neurosphere_contracts.admin.v1.first_run_checklist_item import FirstRunChecklistItem
 from pydantic import BaseModel, ConfigDict
 
+from neurosphere_api.admin.system.ingestion import IngestionHealth
+
 __all__ = [
     "ChecklistPage",
     "ComponentView",
@@ -49,6 +51,11 @@ class SystemStatus(BaseModel):
     model_config = _FROZEN
 
     ready: bool
+    #: ``True`` when the deployment is not ready OR ingestion is not ``ok`` (failing or no data):
+    #: a UI should not say "ready" without qualification. Informational: ``/readyz`` ignores it.
+    attention: bool
+    #: Derived from the stored connector run statuses (#540); never an id, host or name.
+    ingestion: IngestionHealth
     components: list[ComponentView]
     #: Environment probe name -> reason code (``ok``, ``timeout``, ``connection_refused``,
     #: ``probe_unconfigured``...).

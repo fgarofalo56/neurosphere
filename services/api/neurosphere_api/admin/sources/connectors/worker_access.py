@@ -33,8 +33,9 @@ from neurosphere_contracts.admin.v1.admin_config_document import AdminConfigDocu
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_contracts.admin.v1.domain_membership_change import DomainMembershipChange
 from neurosphere_contracts.admin.v1.role_assignment_change import RoleAssignmentChange
+from neurosphere_core.admin import MAX_LIST_LIMIT
 from neurosphere_core.auth.scope import Permission, PrincipalPolicy, Role, role_permissions
-from neurosphere_core.errors import CapabilityUnavailableError
+from neurosphere_core.errors import CapabilityUnavailableError, InternalError
 from pydantic import BaseModel, ConfigDict
 
 from neurosphere_api.admin.identity.service import IdentityAdminService
@@ -52,7 +53,10 @@ ASSIGNMENT_ID: Final = "ingestion-worker-data-read"
 _GRANT_REASON: Final = "connector_worker_access"
 _REVOKE_REASON: Final = "connector_worker_access_revoked"
 _SCHEMA: Final = "1.0.0"
-_PAGE: Final = 200
+#: The most connector configurations one read returns. The store has no cursor, so a result that
+#: fills the limit may be truncated and a revoke then fails closed (``connector_list_truncated``).
+_LIMIT: Final = MAX_LIST_LIMIT
+_UNMANAGED_REASON: Final = "worker_assignment_spans_unmanaged_domains"
 
 
 class WorkerAccessDomain(BaseModel):
@@ -109,7 +113,8 @@ def _owned(policy: PrincipalPolicy | None) -> tuple[str, ...]:
 
 def _domains_of(document: AdminConfigDocument) -> list[str]:
     body = document.body
-    assert isinstance(body, ConnectorConfig)
+    if not isinstance(body, ConnectorConfig):
+        raise InternalError("the stored document is not a connector configuration")
     return [d.root for d in body.domain_ids]
 
 
@@ -192,6 +197,13 @@ class WorkerAccessService:
         worker = self._require_worker()
         loaded = await self._load(worker)
         policy, etag = loaded.policy, loaded.etag
+        now = self._identity.now
+        missing_role = {d for d in domains if not _role_covers(policy, d, now)}
+        if missing_role:
+            # The shared assignment is rewritten whole: refuse BEFORE any write when it already
+            # names domains the caller cannot manage (the role write would fail after the
+            # membership write otherwise, leaving the change half applied).
+            await self._require_owned_managed(policy)
         members = set(policy.domain_memberships) if policy is not None else set()
         for domain in sorted(set(domains) - members):
             result = await self._identity.change_membership(
@@ -209,8 +221,6 @@ class WorkerAccessService:
                 etag,
             )
             etag = result.etag
-        now = self._identity.now
-        missing_role = {d for d in domains if not _role_covers(policy, d, now)}
         if missing_role:
             wanted = sorted(set(_owned(policy)) | missing_role)
             await self._identity.put_role(
@@ -233,6 +243,7 @@ class WorkerAccessService:
         owned = _owned(policy)
         drop = [d for d in removable if d in owned]
         if drop:
+            await self._require_owned_managed(policy)
             keep = [d for d in owned if d not in drop]
             if keep:
                 result = await self._identity.put_role(
@@ -269,10 +280,26 @@ class WorkerAccessService:
                 etag = result.etag
         return await self._view(config_id, domains, worker, retained)
 
+    async def _require_owned_managed(self, policy: PrincipalPolicy | None) -> None:
+        """403 unless the caller manages every domain the shared assignment already names."""
+        managed = self._identity.managed_domains()
+        if any(d not in managed for d in _owned(policy)):
+            raise await self._identity.refuse(
+                _UNMANAGED_REASON,
+                "the worker's shared assignment names domains you cannot manage",
+            )
+
     async def _domains_of_other_configs(self, config_id: str) -> set[str]:
         documents = await self._plane.admin.list(
-            self._customer, connector_kind=None, include_retired=False, limit=_PAGE
+            self._customer, connector_kind=None, include_retired=False, limit=_LIMIT
         )
+        if len(documents) >= _LIMIT:
+            # No cursor: a full page may hide connectors that still name a domain. Revoking on a
+            # partial view could remove access another connector needs, so refuse.
+            raise CapabilityUnavailableError(
+                "connector_list_truncated",
+                "too many connector configurations to confirm which domains are still in use",
+            )
         named: set[str] = set()
         for document in documents:
             body = document.body

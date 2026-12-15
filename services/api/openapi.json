@@ -11908,6 +11908,37 @@
         "title": "IngestResult",
         "type": "object"
       },
+      "IngestionHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data",
+              "failing"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason"
+        ],
+        "title": "IngestionHealth",
+        "type": "object"
+      },
       "IntentId": {
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
         "title": "IntentId",
@@ -23386,12 +23417,19 @@
       "SystemStatus": {
         "additionalProperties": false,
         "properties": {
+          "attention": {
+            "title": "Attention",
+            "type": "boolean"
+          },
           "components": {
             "items": {
               "$ref": "#/components/schemas/ComponentView"
             },
             "title": "Components",
             "type": "array"
+          },
+          "ingestion": {
+            "$ref": "#/components/schemas/IngestionHealth"
           },
           "probes": {
             "additionalProperties": {
@@ -23410,6 +23448,8 @@
         },
         "required": [
           "ready",
+          "attention",
+          "ingestion",
           "components",
           "probes",
           "stored_settings"

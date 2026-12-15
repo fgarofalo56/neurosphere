@@ -314,6 +314,30 @@ async def test_events_outside_the_worker_scope_are_skipped_not_written(docs: lis
     assert rig.repo.puts == 0
 
 
+async def test_out_of_scope_drops_are_logged_with_counts_and_no_ids(
+    docs: list[Doc], caplog: pytest.LogCaptureFixture
+) -> None:
+    other = ["commercial:synthco:sandbox:domain:not-in-this-trace"]
+    rig = Rig(docs, other)
+    await rig.fill_outbox()
+    with caplog.at_level("WARNING"):
+        await rig.drain()
+    records = [
+        r
+        for r in caplog.records
+        if getattr(r, "event", None) == "worker.catalog_projection_out_of_scope"
+    ]
+    assert records, "the first drop is logged"
+    first = records[0]
+    assert first.out_of_scope_total == 1  # type: ignore[attr-defined]
+    assert first.edge_candidates + first.agent_drafts == 1  # type: ignore[attr-defined]
+    assert other[0] not in first.getMessage()
+    assert all(other[0] not in str(v) for v in vars(first).values())
+    # Logged at powers of two only, never once per event.
+    totals = [r.out_of_scope_total for r in records]  # type: ignore[attr-defined]
+    assert all(t & (t - 1) == 0 for t in totals)
+
+
 async def test_entry_for_another_customer_is_refused(rig: Rig) -> None:
     foreign = outbox_entry(rig.items[0], customer_id="othercorp")
     with pytest.raises(ForbiddenError):

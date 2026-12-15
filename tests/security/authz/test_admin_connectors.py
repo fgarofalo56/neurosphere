@@ -397,3 +397,22 @@ def test_worker_access_grant_is_scoped_to_the_callers_customer(
     assert policy.domain_memberships == (domain_id("contoso", FIN),)
     assert [a.role.value for a in policy.role_assignments] == ["viewer"]
     assert _worker_policy(fabrikam) is None
+
+
+def test_worker_access_revoke_needs_policy_manage_on_the_connector_domains(
+    cworld: tuple[World, dict[str, Plane]],
+) -> None:
+    world, _ = cworld
+    dep = world["contoso"]
+    headers = _bearer(dep, CONTROL_ADMIN_OID)
+    assert dep.client.post(BASE, headers=headers, json=body()).status_code == 201
+    granted = dep.client.post(f"{BASE}/gateway-main/worker-access", headers=headers)
+    assert granted.status_code == 200, granted.text
+    before = _worker_policy(dep)
+    response = dep.client.delete(
+        f"{BASE}/gateway-main/worker-access", headers=_bearer(dep, CONTROL_ONLY_OID)
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "policy_manage_required"
+    assert "policy_manage_required" in _reasons(dep)
+    assert _worker_policy(dep) == before
