@@ -6,7 +6,9 @@ subclassed here with ``settings_customise_sources`` reduced to the init source: 
 built from the stored fields and field defaults only (a stored value wins, and an env
 ``NS_API_BASE_URL`` does not leak in). The subclasses are real ``GatewayPollSettings`` /
 ``FoundryDiscoverySettings`` / ``BillingExportSettings``, so the role builders and every check
-they already make run unchanged.
+they already make run unchanged. One exception, by design: the gateway content capture switch
+(``NS_GATEWAY_POLL_CAPTURE_ENABLED``) is read from the worker environment and never stored
+(PRP-111 D12, see ``build_gateway_poll``).
 
 ``*_problem`` functions return the first ``(pointer, reason)`` a role builder would refuse the
 settings for (the same reason codes as the factory's ``RoleConfigError``), so the API refuses at
@@ -15,6 +17,7 @@ creation time what the worker would refuse at start (a partial config is a 422, 
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping
 from typing import Any, Final
@@ -30,6 +33,7 @@ from neurosphere_workers.ingestion.azure_monitor_ai.settings import AzureMonitor
 from neurosphere_workers.ingestion.billing_export import BillingExportSettings
 from neurosphere_workers.ingestion.foundry_discovery import FoundryDiscoverySettings
 from neurosphere_workers.ingestion.gateway_poll import GatewayPollSettings
+from neurosphere_workers.ingestion.gateway_poll.settings import CAPTURE_ENABLED_ENV
 
 __all__ = [
     "ALLOWED_SETTINGS",
@@ -239,8 +243,17 @@ def _single_domain(config: ConnectorConfig) -> str:
 def build_gateway_poll(
     config: ConnectorConfig, *, secret: SecretStr | None = None
 ) -> StoredGatewayPollSettings:
+    """Stored fields, plus the content capture switch from the worker environment (PRP-111 D12).
+
+    The switch is the operator's decision on the worker, never an admin setting: it is not in
+    ``ALLOWED_SETTINGS`` (a saved value is a 422) and it is the only variable read here. An
+    unreadable value is refused like a stored one, under the variable's own name.
+    """
     values = _values(config)
     values["domain_ids"] = _domains(config)
+    switch = os.environ.get(CAPTURE_ENABLED_ENV)
+    if switch is not None:
+        values[CAPTURE_ENABLED_ENV] = switch
     if secret is not None:
         values["producer_secret"] = secret
     return _construct(StoredGatewayPollSettings, values, "/settings")
