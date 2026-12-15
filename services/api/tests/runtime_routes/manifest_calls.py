@@ -281,6 +281,8 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         *_SHELL,
         ApiCall("/api/v1/admin/sources/connectors", q(include_retired="false", limit=200)),
     ),
+    # PRP-117 item 6: the estate coverage rows (customer-level config.manage).
+    "/admin/sources/coverage": (*_SHELL, ApiCall("/api/v1/admin/sources/coverage")),
     "/admin/gateways": _SHELL,
     "/admin/catalog-import": _SHELL,
     "/admin/pricing": (

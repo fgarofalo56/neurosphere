@@ -8,6 +8,7 @@ import { ReviewPolicyPage } from "../review-policy/ReviewPolicyPage";
 import {
   ADMIN_CATALOG_IMPORT_ROUTE,
   ADMIN_CONNECTORS_ROUTE,
+  ADMIN_COVERAGE_ROUTE,
   ADMIN_FEATURES_ROUTE,
   ADMIN_GATEWAYS_ROUTE,
   ADMIN_PRICING_ROUTE,
@@ -15,12 +16,14 @@ import {
   ADMIN_REVIEW_POLICY_ROUTE,
 } from "./apiPaths";
 import { ConnectorsPage } from "./ConnectorsPage";
+import { CoveragePage } from "./CoveragePage";
 import { ProducersPage } from "./ProducersPage";
 
 /** Admin console part 2 (PRP-57): data sources, pricing and feature settings. */
 export const adminSourcesRoutes: RouteObject[] = [
   { path: ADMIN_PRODUCERS_ROUTE, element: <ProducersPage /> },
   { path: ADMIN_CONNECTORS_ROUTE, element: <ConnectorsPage /> },
+  { path: ADMIN_COVERAGE_ROUTE, element: <CoveragePage /> },
   { path: ADMIN_GATEWAYS_ROUTE, element: <RegisterGatewayPage /> },
   { path: ADMIN_CATALOG_IMPORT_ROUTE, element: <CatalogImportPage /> },
   { path: ADMIN_PRICING_ROUTE, element: <PricingPage /> },

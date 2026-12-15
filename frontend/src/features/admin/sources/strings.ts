@@ -212,3 +212,111 @@ export const CONNECTOR_STRINGS = {
       : code,
   done: (what: string): string => `${what}: done.`,
 } as const;
+
+/** PRP-117 item 6: the estate coverage page. One label and one explanation per state. */
+export const COVERAGE_STRINGS = {
+  title: "Connector coverage",
+  description:
+    "What each installed connector covers, how fresh it is and why it is not reporting. Read-only: connectors are configured on the Connectors page.",
+  tableLabel: "Connector coverage",
+  loading: "Loading connector coverage",
+  empty: "No connectors are installed.",
+  emptyHint: "Nothing to show: no connector is installed or configured in this deployment.",
+  notConfigured: "The coverage store is not configured in this deployment.",
+  notConfiguredHint: "Connector coverage cannot be read until the coverage store is configured.",
+  truncated: "The list stopped at its limit, so more connectors may exist than are shown here.",
+  unknown: "Unknown",
+  none: "none",
+  noVerification: "No verification yet",
+  verificationLink: "Verification",
+  neverRun: "Never",
+  headers: {
+    connector: "Connector",
+    configuration: "Configuration",
+    state: "State",
+    reason: "Reason",
+    coverage: "Coverage",
+    lag: "Freshness lag",
+    lastRun: "Last run",
+    lastSuccess: "Last success",
+    verification: "Verification",
+  },
+  coverage: (answered: number | null, expected: number | null): string =>
+    answered === null || expected === null ? "Unknown" : `${answered} of ${expected}`,
+  /** The published docs site, one page per verification file. */
+  docsBase: "https://fgarofalo56.github.io/neurosphere/connectors/verification/",
+  states: {
+    healthy: { label: "Healthy", explain: "The last run succeeded and the data is fresh." },
+    degraded: {
+      label: "Degraded",
+      explain: "The last run finished but part of what it should cover is missing.",
+    },
+    rate_limited: {
+      label: "Rate limited",
+      explain: "The source asked the connector to slow down; it will retry later.",
+    },
+    failing: { label: "Failing", explain: "The last run failed. See the reason for the cause." },
+    not_built: {
+      label: "Not built",
+      explain: "This connector is not built yet, so it cannot run.",
+    },
+    idle: { label: "Idle", explain: "Configured and waiting for its next scheduled run." },
+    not_configured: {
+      label: "Not configured",
+      explain: "Installed, but no configuration exists, so it does not run.",
+    },
+    awaiting_first_run: {
+      label: "Awaiting first run",
+      explain: "Configured; waiting for the first run",
+    },
+    disabled: { label: "Disabled", explain: "The configuration is switched off." },
+    stale: {
+      label: "Stale",
+      explain: "Not reporting: the worker has not run this connector recently",
+    },
+  },
+  reasons: {
+    connector_runner_not_reporting:
+      "The connector runner has not reported for this connector recently.",
+    not_built: "The connector is not built.",
+    connector_not_installed: "The connector is not installed.",
+    connector_cloud_unsupported: "The connector does not support this cloud.",
+    binding_unavailable: "The connector could not be bound to its configuration.",
+    connector_salt_unavailable: "The pseudonymization salt is unavailable.",
+    write_connector_not_scheduled: "A write connector is never run on a schedule.",
+    connector_credential_unavailable: "The connector credential could not be read.",
+    connector_scope_not_declared: "The connector asked for a permission it did not declare.",
+    rate_limited: "The source rate-limited the connector.",
+    connector_run_timeout: "The run took longer than allowed and was stopped.",
+    connector_error: "The connector reported an error.",
+    connector_unreachable: "The source could not be reached.",
+    egress_refused: "The connector tried to reach a host that is not allowed.",
+    connector_lease_lost: "Another worker took over this connector during the run.",
+    events_rejected: "The pipeline rejected the events this connector sent.",
+    config_outside_deployment: "The configuration belongs to another deployment.",
+    unauthorized: "The source refused the connector's credential.",
+    forbidden: "The source refused the connector access.",
+    invalid_schema: "The source answered with data the connector could not read.",
+    capability_unavailable: "The source does not offer a capability the connector needs.",
+    internal_error: "The connector hit an internal error.",
+  },
+  unknownReason: "No description is available for this reason code.",
+} as const;
+
+/** Plain-language text for a reason code; the code itself is shown beside it. */
+export function coverageReasonText(code: string): string {
+  const known = COVERAGE_STRINGS.reasons as Readonly<Record<string, string>>;
+  return known[code] ?? COVERAGE_STRINGS.unknownReason;
+}
+
+const VERIFICATION_FILE = /^docs\/connectors\/verification\/([a-z0-9][a-z0-9_-]*)\.md$/;
+
+/**
+ * The published docs page of a verification file, or null when the path is not a verification
+ * page (the template and anything else never link, and a raw repository path is never shown).
+ */
+export function verificationUrl(file: string | null): string | null {
+  if (file === null) return null;
+  const match = VERIFICATION_FILE.exec(file);
+  return match === null ? null : `${COVERAGE_STRINGS.docsBase}${match[1] ?? ""}/`;
+}
