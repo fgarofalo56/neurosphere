@@ -18,6 +18,7 @@
     "/admin/quarantine",
     "/admin/review-policy",
     "/admin/sources/connectors",
+    "/admin/sources/coverage",
     "/admin/sources/producers",
     "/admin/system",
     "/audit",

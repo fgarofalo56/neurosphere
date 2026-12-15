@@ -8,6 +8,7 @@ import {
 import {
   ADMIN_CATALOG_IMPORT_ROUTE,
   ADMIN_CONNECTORS_ROUTE,
+  ADMIN_COVERAGE_ROUTE,
   ADMIN_FEATURES_ROUTE,
   ADMIN_GATEWAYS_ROUTE,
   ADMIN_PRICING_ROUTE,
@@ -133,6 +134,14 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     to: `/${ADMIN_QUARANTINE_ROUTE}`,
     description:
       "Events the pipeline set aside, with the reason and the replay command (read-only).",
+    roles: ["Admin"],
+  },
+  // PRP-117 item 6: read-only estate connector coverage and freshness.
+  {
+    id: "coverage",
+    label: "Coverage",
+    to: `/${ADMIN_COVERAGE_ROUTE}`,
+    description: "What each connector covers, how fresh it is and why it is not reporting.",
     roles: ["Admin"],
   },
 ];

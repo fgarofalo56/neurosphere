@@ -78,6 +78,8 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
   "/admin/quarantine",
   "/admin/review-policy",
   "/admin/sources/connectors",
+  // PRP-117: estate coverage needs customer-level config.manage.
+  "/admin/sources/coverage",
   "/admin/sources/producers",
   "/audit",
   // PRP-109: the governance trail needs audit.read on the violation's domain.

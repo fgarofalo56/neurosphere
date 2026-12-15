@@ -119,3 +119,38 @@ export interface SourcesAdminStatus {
   readonly sources: readonly SourceStatusRow[];
   readonly connectors: readonly ConnectorRunRow[];
 }
+
+/** PRP-117 coverage states (services/api coverage models). Unknown values are null, never 0. */
+export const COVERAGE_STATES = [
+  "healthy",
+  "degraded",
+  "rate_limited",
+  "failing",
+  "not_built",
+  "idle",
+  "not_configured",
+  "awaiting_first_run",
+  "disabled",
+  "stale",
+] as const;
+export type CoverageState = (typeof COVERAGE_STATES)[number];
+
+export interface CoverageEntry {
+  readonly connector_kind: string;
+  readonly display_name: string;
+  readonly config_id: string | null;
+  readonly state: CoverageState;
+  readonly reason: string | null;
+  readonly not_built_reason: string | null;
+  readonly coverage_expected: number | null;
+  readonly coverage_answered: number | null;
+  readonly freshness_lag_ms: number | null;
+  readonly last_run_at: string | null;
+  readonly last_success_at: string | null;
+  readonly verification_file: string | null;
+}
+
+export interface CoveragePage {
+  readonly items: readonly CoverageEntry[];
+  readonly truncated: boolean;
+}
