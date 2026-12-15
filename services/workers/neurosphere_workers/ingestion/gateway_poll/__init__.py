@@ -1,5 +1,6 @@
 """APIM gateway log polling (PRP-33 item 4): Log Analytics rows -> TelemetryEvents -> ingest API."""
 
+from neurosphere_workers.ingestion.gateway_poll.capture import GatewayContentPort
 from neurosphere_workers.ingestion.gateway_poll.poller import (
     COST_CENTER_EXTENSION,
     STATUS_CLOUD_MISMATCH,
@@ -34,6 +35,7 @@ __all__ = [
     "STATUS_REFUSED_GOVERNMENT",
     "STATUS_STALLED",
     "ConnectorFactory",
+    "GatewayContentPort",
     "GatewayPollSettings",
     "GatewayPoller",
     "IngestClient",

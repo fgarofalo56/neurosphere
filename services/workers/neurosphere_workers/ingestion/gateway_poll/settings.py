@@ -45,6 +45,10 @@ class GatewayPollSettings(BaseSettings):
     #: Events per ingest request.
     batch_size: int = Field(default=100, ge=1, le=500)
 
+    #: Operator switch for message content (PRP-111). Content is read only when this is true
+    #: AND the edge says an approved capture policy covers the source and domain.
+    capture_enabled: bool = False
+
     #: Optional App Insights application id (a GUID, not a secret) enabling the best-effort
     #: customMetrics poll that attributes a cost center. Unset means no metrics poll.
     metrics_app_id: str | None = None

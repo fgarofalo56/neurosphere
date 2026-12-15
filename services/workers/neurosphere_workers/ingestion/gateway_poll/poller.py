@@ -12,21 +12,50 @@ Replays are safe: the ingestion pipeline dedupes on ``(customer_id, source_id, e
 Nothing raises out of :meth:`GatewayPoller.tick` for an upstream failure (ARM/Log Analytics 429,
 ingest 5xx, a bad row): the outcome is recorded as ``poll_status`` on the registration and the
 next tick tries again. Only store outages propagate (the supervisor restarts the role).
+
+Gateway content capture (PRP-111)
+---------------------------------
+Off unless ``NS_GATEWAY_POLL_CAPTURE_ENABLED`` is true; then nothing below happens and no scope
+request or content query is made. When it is on, for each Commercial gateway whose window returned
+gateway rows:
+
+1. Ask the edge (``/ingest/capture-scope``) whether an approved capture policy covers this source
+   and domain. No, no answer or a malformed answer: telemetry only. The answer is asked again when
+   its lifetime ends during step 4.
+2. Read the authorised message columns for exactly the window the gateway query completed. A failed
+   or partial read costs content only.
+3. Post the events that have no content, in batches as always. If that fails the window is held and
+   no content has been sent.
+4. Post each event that has content once, with its content (``/ingest/interactions``), never
+   retried. Credentials are redacted first. Duplicate rows of one request (the LLM log has a row
+   per message chunk) are replays of that event and are not sent beside it: an event without
+   content that arrived first would win the dedupe.
+5. Post the events whose content could not be sent (redaction failed, post refused) as plain
+   telemetry. Only a failure here holds the window.
+
+Content is sent at most once per poll of a window. A window that is held in step 5, or whose
+watermark could not be stored, is polled again, and an exchange whose content was already accepted
+can then be captured a second time; the step 5 case is counted as ``may_recapture``. Content lives
+in local variables only and is logged as counts.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Protocol
 
 import httpx
 from neurosphere_connector_azure_monitor import (
     AzureMonitorConnector,
+    CaptureAuthorization,
     CostCenterIndex,
+    GatewayContent,
+    GatewayContentResult,
     ManagedIdentityTokenProvider,
     MonitorSource,
     PollBounds,
@@ -43,6 +72,14 @@ from neurosphere_core.gateway.models import GatewayRegistration, PollAttribution
 from neurosphere_core.gateway.store import GatewayStore
 from neurosphere_core.payload import CLOUDEVENT_TYPE_TELEMETRY
 
+from neurosphere_workers.ingestion.gateway_poll.capture import (
+    REASON_GOVERNMENT_UNVERIFIED,
+    CaptureScope,
+    CaptureTally,
+    GatewayContentPort,
+    content_envelope,
+    scope_from_answer,
+)
 from neurosphere_workers.ingestion.gateway_poll.settings import GatewayPollSettings
 
 __all__ = [
@@ -73,6 +110,8 @@ STATUS_REFUSED_GOVERNMENT: Final = "refused_government_unverified"
 STATUS_CLOUD_MISMATCH: Final = "cloud_mismatch"
 STATUS_INGEST_FAILED: Final = "ingest_failed"
 _INGEST_PATH: Final = "/api/v1/ingest/events"
+_CAPTURE_SCOPE_PATH: Final = "/api/v1/ingest/capture-scope"
+_INTERACTIONS_PATH: Final = "/api/v1/ingest/interactions"
 _BATCH_MEDIA_TYPE: Final = "application/cloudevents-batch+json"
 #: CloudEvents extension attribute carrying the attributed grant cost center (lowercase a-z0-9).
 #: TelemetryEvent has no tags field (contract change is out of scope), so the cost center rides the
@@ -113,6 +152,18 @@ class _OwnedConnector:
     ) -> PollResult:
         return await self._connector.poll(sources, watermark=watermark)
 
+    async def read_gateway_content(
+        self,
+        workspace_id: str,
+        authorization: CaptureAuthorization,
+        *,
+        start: datetime,
+        end: datetime,
+    ) -> GatewayContentResult:
+        return await self._connector.read_gateway_content(
+            workspace_id, authorization, start=start, end=end
+        )
+
     async def close(self) -> None:
         await self._connector.close()
         await self._tokens.aclose()
@@ -134,13 +185,16 @@ class IngestPostError(Exception):
 
 
 class IngestClient:
-    """Posts CloudEvents batches to the ingest API as one registered producer."""
+    """Posts to the ingest API as one registered producer."""
 
     def __init__(
         self, client: httpx.AsyncClient, *, base_url: str, producer_id: str, secret: str
     ) -> None:
         self._client = client
-        self._url = base_url.rstrip("/") + _INGEST_PATH
+        base = base_url.rstrip("/")
+        self._url = base + _INGEST_PATH
+        self._scope_url = base + _CAPTURE_SCOPE_PATH
+        self._interactions_url = base + _INTERACTIONS_PATH
         self._authorization = f"Bearer {producer_id}.{secret}"
 
     async def post(self, events: Sequence[Mapping[str, Any]]) -> int:
@@ -170,6 +224,42 @@ class IngestClient:
                 extra={"event": "gateway_poll.rejected", "rejected": rejected},
             )
         return accepted
+
+    async def capture_scope(self, *, domain_id: str, source_id: str) -> Mapping[str, Any] | None:
+        """The edge's capture-scope answer, unchecked; ``None`` when there is none."""
+        try:
+            response = await self._client.post(
+                self._scope_url,
+                json={"domain_id": domain_id, "source_id": source_id},
+                headers={"Authorization": self._authorization},
+            )
+            answer = response.json() if response.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            return None
+        return answer if isinstance(answer, dict) else None
+
+    async def post_interaction(
+        self, event: Mapping[str, Any], content: Mapping[str, Any]
+    ) -> str | None:
+        """Post one event with its content, once. The edge's ``capture`` word (``unknown`` when
+        the 202 body is unreadable), or ``None`` when the event was not accepted.
+
+        Returns instead of raising: an ``httpx`` error keeps the request, and so the content.
+        """
+        try:
+            response = await self._client.post(
+                self._interactions_url,
+                json={"event": event, "content": content},
+                headers={"Authorization": self._authorization},
+            )
+        except Exception:  # whatever it is, it may hold the content
+            return None
+        if response.status_code != 202:
+            return None
+        try:
+            return str(response.json()["capture"])
+        except (ValueError, KeyError, TypeError):
+            return "unknown"
 
 
 @dataclass(frozen=True, slots=True)
@@ -223,11 +313,16 @@ class GatewayPoller:
         self._clock = clock
 
     async def tick(self) -> None:
-        for domain_id in self._domain_ids:
-            for gateway in await self._registrations(domain_id):
-                if gateway.workspace_id is None:
-                    continue  # no Log Analytics workspace discovered for this gateway yet
-                await self._poll_one(gateway)
+        tally = CaptureTally()
+        try:
+            for domain_id in self._domain_ids:
+                for gateway in await self._registrations(domain_id):
+                    if gateway.workspace_id is None:
+                        continue  # no Log Analytics workspace discovered for this gateway yet
+                    await self._poll_one(gateway, tally)
+        finally:
+            if self._settings.capture_enabled:
+                _log_capture(tally)
 
     async def _registrations(self, domain_id: str) -> list[GatewayRegistration]:
         found: list[GatewayRegistration] = []
@@ -241,9 +336,9 @@ class GatewayPoller:
             if cursor is None:
                 return found
 
-    async def _poll_one(self, gateway: GatewayRegistration) -> None:
+    async def _poll_one(self, gateway: GatewayRegistration, tally: CaptureTally) -> None:
         try:
-            outcome = await self._run(gateway)
+            outcome = await self._run(gateway, tally)
         except Exception as exc:  # a poll must never crash the role
             logger.warning(
                 "gateway poll failed",
@@ -256,10 +351,12 @@ class GatewayPoller:
             outcome = _Outcome(status=f"poll_failed:{type(exc).__name__}"[:64])
         await self._record(gateway, outcome)
 
-    async def _run(self, gateway: GatewayRegistration) -> _Outcome:
+    async def _run(self, gateway: GatewayRegistration, capture: CaptureTally) -> _Outcome:
         if gateway.cloud != self._cloud:
             # Never bridge clouds: this worker's producer is registered for one cloud only.
             return _Outcome(status=STATUS_CLOUD_MISMATCH)
+        if gateway.cloud == "government" and self._settings.capture_enabled:
+            capture.government_skipped += 1
         if gateway.cloud == "government" and not self._settings.allow_unverified_government:
             logger.warning(
                 "government gateway not polled: unverified opt-in not set",
@@ -286,6 +383,9 @@ class GatewayPoller:
                 watermark=watermark,
             )
             cost_centers, metrics_failed = await self._cost_centers(connector, gateway, watermark)
+            scope, content = await self._read_content(
+                connector, gateway, watermark, result, capture
+            )
         except RateLimitedError:
             return _Outcome(status=STATUS_RATE_LIMITED)
         except NeuroSphereError as exc:
@@ -295,10 +395,17 @@ class GatewayPoller:
 
         tally: dict[str, int] = {}
         events = self._events(gateway, result, cost_centers, tally)
+        # Events with content wait for their own request, keyed by id with any duplicate rows.
+        held: dict[str, list[dict[str, Any]]] = {}
+        batch: list[dict[str, Any]] = []
+        for event in events:
+            (held.setdefault(event["id"], []) if event["id"] in content else batch).append(event)
+        posted_before = capture.content_posted
         try:
-            for start in range(0, len(events), cfg.batch_size):
-                await self._ingest.post(events[start : start + cfg.batch_size])
+            await self._post(batch)
+            await self._post(await self._post_content(gateway, scope, content, held, capture))
         except IngestPostError as exc:
+            capture.may_recapture += capture.content_posted - posted_before
             # Nothing is acknowledged: the watermark stays, the window is re-polled and the
             # pipeline dedupes whatever did land.
             logger.warning(
@@ -306,6 +413,8 @@ class GatewayPoller:
                 extra={"event": "gateway_poll.ingest_failed", "status": exc.status},
             )
             return _Outcome(status=STATUS_INGEST_FAILED)
+        finally:
+            content.clear()
 
         fraction = result.coverage.fraction
         full = fraction == 1.0 and not result.partial
@@ -343,6 +452,108 @@ class GatewayPoller:
             coverage=fraction,
             attribution=PollAttribution(metrics_query_failed=metrics_failed, **tally),
         )
+
+    async def _post(self, events: Sequence[Mapping[str, Any]]) -> None:
+        size = self._settings.batch_size
+        for start in range(0, len(events), size):
+            await self._ingest.post(events[start : start + size])
+
+    async def _ask_scope(
+        self, gateway: GatewayRegistration, capture: CaptureTally
+    ) -> CaptureScope | None:
+        """The current capture scope; ``None`` (no capture) for anything but a valid yes."""
+        asked_at = self._clock()
+        source_id = self._settings.source_id
+        answer = await self._ingest.capture_scope(domain_id=gateway.domain_id, source_id=source_id)
+        scope: CaptureScope | None = None
+        try:
+            if answer is not None:
+                scope = scope_from_answer(
+                    answer, source_id=source_id, domain_id=gateway.domain_id, asked_at=asked_at
+                )
+        except ValueError:
+            answer = None
+        if answer is None:
+            capture.scope_failed += 1
+        elif scope is None:
+            capture.scope_denied += 1
+        else:
+            capture.scope_allowed += 1
+        return scope
+
+    async def _read_content(
+        self,
+        connector: MonitorPort,
+        gateway: GatewayRegistration,
+        start: datetime,
+        result: PollResult,
+        capture: CaptureTally,
+    ) -> tuple[CaptureScope | None, dict[str, GatewayContent]]:
+        """Message content by correlation id for the window ``result`` completed; best effort,
+        never fails the poll. Empty unless every condition for capture holds."""
+        if (
+            not self._settings.capture_enabled
+            or gateway.cloud == "government"
+            or gateway.workspace_id is None
+            or not isinstance(connector, GatewayContentPort)
+            or result.next_watermark <= start
+            # Without a gateway row there is no event to join content to, so none is read.
+            or all(r.get("source_kind") != SourceKind.APIM_GATEWAY.value for r in result.records)
+        ):
+            return None, {}
+        scope = await self._ask_scope(gateway, capture)
+        if scope is None:
+            return None, {}
+        try:
+            read = await connector.read_gateway_content(
+                gateway.workspace_id, scope.authorization, start=start, end=result.next_watermark
+            )
+        except Exception as exc:  # content is optional
+            capture.content_read_failed += 1
+            logger.warning(
+                "gateway content unavailable; events are sent without content",
+                extra={
+                    "event": "gateway_poll.content_read_failed",
+                    "gateway_id": gateway.id,
+                    "error": type(exc).__name__,
+                },
+            )
+            return None, {}
+        capture.content_read += len(read.items)
+        capture.content_read_partial += read.partial
+        return scope, {item.correlation_id: item for item in read.items}
+
+    async def _post_content(
+        self,
+        gateway: GatewayRegistration,
+        scope: CaptureScope | None,
+        content: dict[str, GatewayContent],
+        held: Mapping[str, list[dict[str, Any]]],
+        capture: CaptureTally,
+    ) -> list[dict[str, Any]]:
+        """Post each held event with its content, once; the events to send without content."""
+        fallback: list[dict[str, Any]] = []
+        for event_id, rows in held.items():
+            item = content.pop(event_id)
+            if scope is not None and self._clock() >= scope.expires_at:
+                scope = await self._ask_scope(gateway, capture)
+            accepted: str | None = None
+            if scope is not None:
+                # Off the event loop: detection on a long message takes noticeable CPU time.
+                envelope = await asyncio.to_thread(
+                    content_envelope, rows[0]["data"], item, scope.authorization
+                )
+                if envelope == "redaction_failed":
+                    capture.redaction_failed += 1
+                elif not isinstance(envelope, str):
+                    accepted = await self._ingest.post_interaction(rows[0], envelope)
+            if accepted is None:
+                capture.fallback += 1
+                fallback.extend(rows)
+                continue
+            capture.content_posted += 1
+            capture.captured += accepted == "captured"
+        return fallback
 
     async def _cost_centers(
         self, connector: MonitorPort, gateway: GatewayRegistration, watermark: datetime
@@ -448,6 +659,23 @@ class GatewayPoller:
                 if fresh is None:
                     return
                 current = fresh
+
+
+def _log_capture(tally: CaptureTally) -> None:
+    """One line of counts per tick; never a content value, correlation id or exception."""
+    if tally.government_skipped:
+        logger.warning(
+            "gateway content not captured: unverified in Government",
+            extra={
+                "event": "gateway_poll.capture_refused",
+                "reason": REASON_GOVERNMENT_UNVERIFIED,
+                "gateways": tally.government_skipped,
+            },
+        )
+    logger.info(
+        "gateway content capture",
+        extra={"event": "gateway_poll.capture", "capture": asdict(tally)},
+    )
 
 
 def _apply(gateway: GatewayRegistration, outcome: _Outcome, now: datetime) -> GatewayRegistration:
