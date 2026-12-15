@@ -15,6 +15,8 @@ from typing import Any
 
 import pytest
 from authz.authz_helpers import FINANCE, OPERATIONS  # pyright: ignore[reportMissingImports]
+from neurosphere_api.ingest.capture import STATUS_GATEWAY_LOG, STATUS_OTLP_TOOL_PARTS
+from neurosphere_core.cloud import CloudName, Settings
 from runtime_api.runtime_helpers import configure_auth_env  # pyright: ignore[reportMissingImports]
 
 from . import edge_helpers as h
@@ -275,3 +277,69 @@ def test_no_response_carries_captured_content(
     for value in h.ISSUED:
         assert value not in joined
     assert "NSCANARY-" not in joined
+
+
+# --- PRP-111: one row per content source --------------------------------------------------------
+
+
+def _rows(body: dict[str, Any]) -> dict[str, tuple[str, str | None, int | None]]:
+    for row in body["sources"]:
+        assert set(row) == {"source", "state", "reason", "captured"}
+    return {r["source"]: (r["state"], r["reason"], r["captured"]) for r in body["sources"]}
+
+
+def test_sources_are_disabled_with_the_current_off_reason() -> None:
+    world = build_world(policies=_two_domains(), off_reason="setting_off")
+    disabled = ("disabled", "setting_off", None)
+    body = world.get(STATUS, CUSTOMER_ADMIN).json()
+    assert list(_rows(body)) == ["sdk", "otlp_tool_parts", "gateway_log"]
+    assert set(_rows(body).values()) == {disabled}
+    absent = build_world(configured=False).get(STATUS, CUSTOMER_ADMIN).json()
+    assert set(_rows(absent).values()) == {("disabled", "capture_not_configured", None)}
+
+
+@pytest.mark.parametrize("off_reason", [None, "setting_off"])
+def test_the_gateway_source_is_not_supported_in_government(off_reason: str | None) -> None:
+    world = build_world(policies=_two_domains(), off_reason=off_reason, edge=object())
+    world.composed.app.state.settings = Settings(env="local", cloud=CloudName.GOVERNMENT)
+    rows = _rows(world.get(STATUS, CUSTOMER_ADMIN).json())
+    assert rows["gateway_log"] == ("not_supported", "government_unverified", None)
+    expected = ("ok" if off_reason is None else "disabled", off_reason, None)
+    assert rows["sdk"] == rows["otlp_tool_parts"] == expected
+
+
+def test_source_counts_come_from_the_edge_and_only_for_a_customer_wide_caller(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real stats: the edge's keys are the row names, and a dropped push is counted by reason."""
+
+    async def push() -> h.Rig:
+        r = await h.rig(tmp_path, monkeypatch)
+        event = h.ce(h.TELEMETRY_TYPE, h.telemetry_data("evt-push-1", domain_id=h.DOMAIN))
+        content = {
+            "schema_version": "1.2.0",
+            "event_id": "evt-push-1",
+            "trace_id": h.TRACE,
+            "occurred_at": "2026-11-25T11:59:00Z",
+            "parts": [{"part": "prompt", "text": h.canary()}],
+        }
+        for envelope in (content, None):
+            body = json.dumps({"event": event, "content": envelope}).encode()
+            await r.service.ingest_with_content(r.producer, body)
+        return r
+
+    r = asyncio.run(push())
+    assert r.capture is not None
+    r.capture.stats.captured_by_source.update({STATUS_OTLP_TOOL_PARTS: 2, STATUS_GATEWAY_LOG: 3})
+    world = build_world(
+        policies=_two_domains(), off_reason=None, edge=r.capture, stats=r.capture.stats
+    )
+    wide = world.get(STATUS, CUSTOMER_ADMIN).json()
+    assert _rows(wide) == {
+        "sdk": ("ok", None, 1),
+        "otlp_tool_parts": ("ok", None, 2),
+        "gateway_log": ("ok", None, 3),
+    }
+    assert wide["counters"]["dropped_reasons"] == {"envelope_invalid": 1}
+    narrow = world.get(STATUS, FIN_ADMIN, domain_id=FINANCE).json()
+    assert set(_rows(narrow).values()) == {("ok", None, None)}
