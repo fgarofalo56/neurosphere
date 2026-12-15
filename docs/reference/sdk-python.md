@@ -1,7 +1,7 @@
 # Connector SDK reference (Python)
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `f618ed7819d7a6a6ad5b0005effe59c52b78faf8`. Generated: 2026-12-14.
+> Source commit: `0cff868dbfb1f76a164e8b80e7769ad5ac6f3660`. Generated: 2026-12-14.
 > Sources: `connectors/sdk-python/neurosphere_connector/`.
 
 Package `neurosphere_connector` (connector SDK, read side) and `neurosphere_connector.write` (write path, imported explicitly; it is advisory by default and carries no Azure SDK import). Symbols are the `__all__` of each package, extracted from source with `ast`. Public methods are listed under each class.
@@ -209,6 +209,18 @@ Methods:
 
 - `async def create(self, *, entity_kind: str, natural_key: str, attributes: Mapping[str, Scalar]) -> bool`
 
+### `NoTokens`
+
+```python
+class NoTokens
+```
+
+The default ``RunContext.tokens``: every request is refused (nothing is configured).
+
+Methods:
+
+- `async def get(self, scope: str) -> SecretValue`
+
 ### `NotBuiltConnector`
 
 ```python
@@ -306,6 +318,30 @@ Methods:
 - `async def resolve(self, ref: CredentialRef) -> SecretValue`
 - `def subscribe(self, callback: Callable[[str], None]) -> None`
 - `def rotate(self, ref: CredentialRef, new_value: str) -> None`
+
+### `TokenRefusedError`
+
+```python
+class TokenRefusedError(Exception)
+```
+
+A token was refused before any credential object was built.
+
+Methods:
+
+- `def __init__(self, reason: str) -> None`
+
+### `TokenSource`
+
+```python
+class TokenSource(Protocol)
+```
+
+Mints a managed-identity access token for a scope the descriptor declares (clarification 19).
+
+Methods:
+
+- `async def get(self, scope: str) -> SecretValue`
 
 ### `UsageSink`
 
