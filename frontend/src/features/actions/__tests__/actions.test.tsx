@@ -156,7 +156,9 @@ describe("exports", () => {
       "actions/detail",
       "actions/propose",
     ]);
-    expect(actionsNavItems()).toEqual([{ to: "/actions", label: "Actions" }]);
+    expect(actionsNavItems()).toEqual([
+      { to: "/actions", label: "Actions", permission: "data.read" },
+    ]);
   });
 });
 

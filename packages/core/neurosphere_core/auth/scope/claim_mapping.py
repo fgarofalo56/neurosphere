@@ -13,6 +13,10 @@ Rules enforced here:
 * A token matches only when its issuer kind is in ``MAPPED_ISSUER_KINDS`` (``entra``; the dev
   issuer only when the caller allows it), its tenant and audience equal the mapping's, and it is
   a delegated user token (``identity_type != "app"`` and an ``scp`` claim is present).
+* An optional ``owners`` list (deployment owners, issue 540) names Entra user object ids. A
+  delegated user token of the mapping's tenant whose object id is listed is a deployment owner
+  and holds every role in ``OWNER_ROLES`` (``interaction_investigator`` is never part of it).
+  The same issuer, tenant, audience and delegated-user binding as the entries applies.
 * ``roles`` values match by exact string equality; ``groups`` values by lowercase GUID, and never
   when the token signals a group overage.
 
@@ -26,7 +30,14 @@ import re
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal, Protocol, runtime_checkable
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from neurosphere_core.auth.jwt import VerifiedClaims
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
@@ -38,13 +49,18 @@ __all__ = [
     "MAPPABLE_ROLES",
     "MAPPED_ISSUER_KINDS",
     "MAX_MAPPING_ENTRIES",
+    "MAX_OWNERS",
+    "OWNER_ROLES",
     "ClaimGrant",
+    "ClaimGrantKind",
     "ClaimGrantObserver",
     "ClaimKind",
     "ClaimRoleEntry",
     "ClaimRoleMapping",
     "ClaimRoleMappingError",
     "DomainDirectory",
+    "OwnerEntry",
+    "is_deployment_owner",
     "matching_entries",
     "parse_claim_role_mapping",
 ]
@@ -64,6 +80,16 @@ MAPPABLE_ROLES: Final[frozenset[Role]] = frozenset(
 #: issuer is accepted only when the caller passes ``allow_dev_issuer=True``.
 MAPPED_ISSUER_KINDS: Final[frozenset[str]] = frozenset({"entra"})
 MAX_MAPPING_ENTRIES: Final = 32
+MAX_OWNERS: Final = 8
+#: Roles a deployment owner holds on every active domain plus the control domain. A subset of
+#: ``MAPPABLE_ROLES`` by construction; no wildcard, no investigator.
+OWNER_ROLES: Final[tuple[Role, ...]] = (
+    Role.ADMIN,
+    Role.ANALYST,
+    Role.DOMAIN_STEWARD,
+    Role.SECURITY_AUDITOR,
+    Role.VIEWER,
+)
 MAX_ENTRY_DOMAINS: Final = 1024
 _DEV_ISSUER_KIND: Final = "dev"
 
@@ -78,9 +104,13 @@ _MAX_CANONICAL_LENGTH: Final = 512
 _MAX_AUDIENCE_LENGTH: Final = 512
 
 _TOP_KEYS: Final = frozenset({"tenant_id", "audience", "entries"})
+_TOP_OPTIONAL_KEYS: Final = frozenset({"owners"})
+_OWNER_KEYS: Final = frozenset({"object_id"})
 _ENTRY_KEYS: Final = frozenset({"id", "claim", "value", "role", "domains", "customer_control"})
 
 ClaimKind = Literal["roles", "groups"]
+#: What a granted role came from: a matched entry's claim kind, or the owner list.
+ClaimGrantKind = Literal["roles", "groups", "owner"]
 EntryId = Annotated[str, StringConstraints(pattern=ENTRY_ID_PATTERN)]
 
 
@@ -107,19 +137,35 @@ class ClaimRoleEntry(_Frozen):
     customer_control: bool
 
 
+class OwnerEntry(_Frozen):
+    """One deployment owner: an Entra user object id (lowercase canonical GUID)."""
+
+    object_id: str = Field(min_length=36, max_length=36)
+
+
 class ClaimRoleMapping(_Frozen):
-    """The deployment's mapping, bound to exactly one tenant and one audience."""
+    """The deployment's mapping, bound to exactly one tenant and one audience.
+
+    ``entries`` may be empty only when ``owners`` is not (an owners-only document).
+    """
 
     tenant_id: str = Field(min_length=36, max_length=36)
     audience: str = Field(min_length=1, max_length=_MAX_AUDIENCE_LENGTH)
-    entries: tuple[ClaimRoleEntry, ...] = Field(min_length=1, max_length=MAX_MAPPING_ENTRIES)
+    entries: tuple[ClaimRoleEntry, ...] = Field(default=(), max_length=MAX_MAPPING_ENTRIES)
+    owners: tuple[OwnerEntry, ...] = Field(default=(), max_length=MAX_OWNERS)
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> ClaimRoleMapping:
+        if not self.entries and not self.owners:
+            raise ValueError("a mapping needs entries or owners")
+        return self
 
 
 class ClaimGrant(_Frozen):
     """A role applied to one derived scope because of a matched mapping entry."""
 
     entry_id: EntryId
-    claim: ClaimKind
+    claim: ClaimGrantKind
     role: Role
     domain_ids: tuple[CanonicalId, ...] = Field(min_length=1, max_length=MAX_ENTRY_DOMAINS)
     customer_control: bool
@@ -232,6 +278,21 @@ def _entry(raw: object) -> ClaimRoleEntry:
     )
 
 
+def _owners(value: object) -> tuple[OwnerEntry, ...]:
+    if not isinstance(value, list) or not value:
+        raise ClaimRoleMappingError("invalid_owners")
+    if len(value) > MAX_OWNERS:
+        raise ClaimRoleMappingError("too_many_owners")
+    owners: list[OwnerEntry] = []
+    for raw in value:
+        if not isinstance(raw, dict) or set(raw) != _OWNER_KEYS:
+            raise ClaimRoleMappingError("invalid_owner_entry")
+        owners.append(OwnerEntry(object_id=_guid(raw["object_id"], "invalid_owner_object_id")))
+    if len({o.object_id for o in owners}) != len(owners):
+        raise ClaimRoleMappingError("duplicate_owner")
+    return tuple(owners)
+
+
 def _audience(value: object) -> str:
     if (
         not isinstance(value, str)
@@ -259,11 +320,17 @@ def parse_claim_role_mapping(raw_json: str | None) -> ClaimRoleMapping | None:
         raise ClaimRoleMappingError("malformed_json") from None
     if not isinstance(document, dict):
         raise ClaimRoleMappingError("not_an_object")
-    _check_keys(document, _TOP_KEYS)
+    if set(document) - _TOP_KEYS - _TOP_OPTIONAL_KEYS:
+        raise ClaimRoleMappingError("unknown_key")
+    owners = _owners(document["owners"]) if "owners" in document else ()
+    # ``entries`` may be absent or empty only in an owners-only document.
+    required = _TOP_KEYS - ({"entries"} if owners else frozenset())
+    if required - set(document):
+        raise ClaimRoleMappingError("missing_key")
     tenant_id = _guid(document["tenant_id"], "invalid_tenant_id")
     audience = _audience(document["audience"])
-    raw_entries = document["entries"]
-    if not isinstance(raw_entries, list) or not raw_entries:
+    raw_entries = document.get("entries", [])
+    if not isinstance(raw_entries, list) or (not raw_entries and not owners):
         raise ClaimRoleMappingError("invalid_entries")
     if len(raw_entries) > MAX_MAPPING_ENTRIES:
         raise ClaimRoleMappingError("too_many_entries")
@@ -277,7 +344,7 @@ def parse_claim_role_mapping(raw_json: str | None) -> ClaimRoleMapping | None:
         key = (entry.claim, entry.value)
         if roles_by_value.setdefault(key, entry.role) != entry.role:
             raise ClaimRoleMappingError("conflicting_value_role")
-    return ClaimRoleMapping(tenant_id=tenant_id, audience=audience, entries=entries)
+    return ClaimRoleMapping(tenant_id=tenant_id, audience=audience, entries=entries, owners=owners)
 
 
 # --- matching ------------------------------------------------------------------------------
@@ -295,15 +362,30 @@ def _is_delegated_user(claims: VerifiedClaims) -> bool:
     return claims.identity_type != "app" and len(claims.scopes) > 0
 
 
+def _bound(mapping: ClaimRoleMapping, claims: VerifiedClaims, *, allow_dev_issuer: bool) -> bool:
+    """The token's issuer, tenant, audience and delegated-user kind fit the mapping."""
+    if not _issuer_allowed(claims, allow_dev_issuer=allow_dev_issuer):
+        return False
+    if claims.tenant_id.lower() != mapping.tenant_id or claims.audience != mapping.audience:
+        return False
+    return _is_delegated_user(claims)
+
+
+def is_deployment_owner(
+    mapping: ClaimRoleMapping, claims: VerifiedClaims, *, allow_dev_issuer: bool
+) -> bool:
+    """True when a bound delegated user token carries a listed owner object id."""
+    if not mapping.owners or not _bound(mapping, claims, allow_dev_issuer=allow_dev_issuer):
+        return False
+    oid = claims.object_id.lower()
+    return any(owner.object_id == oid for owner in mapping.owners)
+
+
 def matching_entries(
     mapping: ClaimRoleMapping, claims: VerifiedClaims, *, allow_dev_issuer: bool
 ) -> tuple[ClaimRoleEntry, ...]:
     """Entries of ``mapping`` that ``claims`` matches, in mapping order; empty when not bound."""
-    if not _issuer_allowed(claims, allow_dev_issuer=allow_dev_issuer):
-        return ()
-    if claims.tenant_id.lower() != mapping.tenant_id or claims.audience != mapping.audience:
-        return ()
-    if not _is_delegated_user(claims):
+    if not _bound(mapping, claims, allow_dev_issuer=allow_dev_issuer):
         return ()
     token_roles = frozenset(claims.roles)
     overage = bool(getattr(claims, "groups_overage", False))

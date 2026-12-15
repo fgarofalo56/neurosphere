@@ -205,7 +205,13 @@ def test_unauthenticated_caller_gets_401() -> None:
 def test_roleless_caller_gets_200_with_an_empty_list() -> None:
     h = mapped_harness(mapping=the_mapping())
     body = _get(h, h.token(NOBODY))
-    assert body == {"mapping_configured": True, "groups_overage": False, "roles": []}
+    assert body == {
+        "mapping_configured": True,
+        "groups_overage": False,
+        "deployment_owner": False,
+        "permissions": [],
+        "roles": [],
+    }
 
 
 def test_mapping_not_configured() -> None:
@@ -338,4 +344,40 @@ def test_response_carries_no_domain_id_guid_or_claim_value() -> None:
     assert ":domain:" not in text
     assert GUID.search(text) is None
     assert "principal" not in text
-    assert set(response.json()) == {"mapping_configured", "groups_overage", "roles"}
+    assert set(response.json()) == {
+        "mapping_configured",
+        "groups_overage",
+        "deployment_owner",
+        "permissions",
+        "roles",
+    }
+
+
+def test_deployment_owner_is_flagged_and_holds_the_five_roles() -> None:
+    doc = {**MAPPING_DOC, "owners": [{"object_id": BOB}]}
+    mapping = parse_claim_role_mapping(json.dumps(doc))
+    assert mapping is not None
+    h = mapped_harness(mapping=mapping)
+    owner = _get(h, h.token(BOB))
+    assert owner["deployment_owner"] is True
+    assert {r["role"] for r in owner["roles"]} == {
+        "viewer",
+        "analyst",
+        "domain_steward",
+        "admin",
+        "security_auditor",
+    }
+    assert {r["source"] for r in owner["roles"]} == {"deployment_owner"}
+    assert all(r["customer_control"] and r["domain_count"] == 4 for r in owner["roles"])
+    assert _get(h, h.token(NOBODY))["deployment_owner"] is False
+
+
+def test_owner_permissions_cover_the_nav_gated_pages() -> None:
+    doc = {**MAPPING_DOC, "owners": [{"object_id": BOB}]}
+    mapping = parse_claim_role_mapping(json.dumps(doc))
+    assert mapping is not None
+    h = mapped_harness(mapping=mapping)
+    held = set(_get(h, h.token(BOB))["permissions"])
+    for needed in ("audit.read", "evidence.read", "catalog.curate", "config.manage", "data.read"):
+        assert needed in held
+    assert "interaction.read" not in held  # the investigator role is not part of the owner bundle

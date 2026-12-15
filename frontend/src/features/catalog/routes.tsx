@@ -33,7 +33,7 @@ export const catalogRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function catalogNavItems(): NavItem[] {
-  return [{ to: `/${CATALOG_PUBLICATION_ROUTE}`, label: "Publication" }];
+  return [{ to: `/${CATALOG_PUBLICATION_ROUTE}`, label: "Publication", permission: "data.read" }];
 }
 
 /** "Catalog" entry for the Agents group. */

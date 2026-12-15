@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict
 __all__ = ["AccessRoleView", "AccessSource", "DomainView", "MeAccess", "MeDomains"]
 
 #: Where a role in the caller's own access came from (PRP-138).
-AccessSource = Literal["entra_app_role", "entra_group", "policy_store"]
+AccessSource = Literal["entra_app_role", "entra_group", "deployment_owner", "policy_store"]
 
 
 class DomainView(BaseModel):
@@ -49,4 +49,9 @@ class MeAccess(BaseModel):
 
     mapping_configured: bool
     groups_overage: bool
+    #: True when the caller is a deployment owner (issue 540); false otherwise.
+    deployment_owner: bool = False
+    #: Union of the permissions of the caller's derived roles, for navigation hints only: the API
+    #: still decides every request. Empty for a caller with no role.
+    permissions: list[str] = []
     roles: list[AccessRoleView]

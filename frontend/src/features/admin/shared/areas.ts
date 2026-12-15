@@ -1,4 +1,3 @@
-import type { NsRole } from "../../../auth/roles";
 import {
   ADMIN_AUDIT_ROUTE,
   ADMIN_DOMAINS_ROUTE,
@@ -24,8 +23,8 @@ export interface AdminArea {
   readonly label: string;
   readonly to: string;
   readonly description: string;
-  /** Cosmetic nav hint only; the API decides every request. */
-  readonly roles: readonly NsRole[];
+  /** Permission the area's primary API call needs (nav hint only; the API decides each request). */
+  readonly permission: string;
 }
 
 /**
@@ -38,28 +37,28 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Identity",
     to: `/${ADMIN_IDENTITY_ROUTE}`,
     description: "Users, roles, domain scopes, grants and revocation.",
-    roles: ["Admin"],
+    permission: "policy.manage",
   },
   {
     id: "domains",
     label: "Domains",
     to: `/${ADMIN_DOMAINS_ROUTE}`,
     description: "The domain registry: create and retire domains.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "system",
     label: "System",
     to: `/${ADMIN_SYSTEM_ROUTE}`,
     description: "Component status, first-run checklist and stored settings.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "audit",
     label: "Audit search",
     to: `/${ADMIN_AUDIT_ROUTE}`,
     description: "Search, denials, SIEM sink status and export.",
-    roles: ["Admin", "Auditor"],
+    permission: "audit.read",
   },
   // PRP-57: data sources, pricing and feature settings.
   {
@@ -67,49 +66,49 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Producers",
     to: `/${ADMIN_PRODUCERS_ROUTE}`,
     description: "Ingest producers: create, rotate the secret once, disable.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "connectors",
     label: "Connectors",
     to: `/${ADMIN_CONNECTORS_ROUTE}`,
     description: "Connector configurations with credential references.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "gateways",
     label: "Gateways",
     to: `/${ADMIN_GATEWAYS_ROUTE}`,
     description: "Register an API Management gateway.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "catalog-import",
     label: "Catalog import",
     to: `/${ADMIN_CATALOG_IMPORT_ROUTE}`,
     description: "Import catalog entities, dry run first.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "pricing",
     label: "Pricing",
     to: `/${ADMIN_PRICING_ROUTE}`,
     description: "Price sheets and budgets.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "features",
     label: "Features",
     to: `/${ADMIN_FEATURES_ROUTE}`,
     description: "Models and feature settings.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   {
     id: "review-policy",
     label: "Review policy",
     to: `/${ADMIN_REVIEW_POLICY_ROUTE}`,
     description: "Approval rules, SLAs and escalation for human review.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   // PRP-103 item 5: read-only interaction capture policies and status.
   {
@@ -117,7 +116,7 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Interaction capture",
     to: `/${ADMIN_CAPTURE_ROUTE}`,
     description: "Capture policies, capture status, off reasons and counters (read-only).",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   // PRP-107 item 7: notification channels, subscriptions and deliveries.
   {
@@ -125,7 +124,7 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Notifications",
     to: `/${ADMIN_NOTIFICATIONS_ROUTE}`,
     description: "Channels, subscriptions and delivery status for governance alerts.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   // PRP-79 item 4: read-only quarantine records; replay stays the operator CLI.
   {
@@ -134,7 +133,7 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     to: `/${ADMIN_QUARANTINE_ROUTE}`,
     description:
       "Events the pipeline set aside, with the reason and the replay command (read-only).",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
   // PRP-117 item 6: read-only estate connector coverage and freshness.
   {
@@ -142,6 +141,6 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Coverage",
     to: `/${ADMIN_COVERAGE_ROUTE}`,
     description: "What each connector covers, how fresh it is and why it is not reporting.",
-    roles: ["Admin"],
+    permission: "config.manage",
   },
 ];

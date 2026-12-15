@@ -13,7 +13,7 @@ export const recommendationRoutes: RouteObject[] = [
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function recommendationNavItems(): NavItem[] {
   return [
-    { to: "/recommendations", label: "Recommendations" },
-    { to: "/recommendations/find", label: "Find an agent" },
+    { to: "/recommendations", label: "Recommendations", permission: "data.read" },
+    { to: "/recommendations/find", label: "Find an agent", permission: "data.read" },
   ];
 }

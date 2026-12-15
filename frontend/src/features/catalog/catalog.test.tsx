@@ -190,7 +190,9 @@ function withLists(
 describe("exports", () => {
   it("exports the route and a nav item", () => {
     expect(catalogRoutes.map((r) => r.path)).toEqual(["catalog/publication"]);
-    expect(catalogNavItems()).toEqual([{ to: "/catalog/publication", label: "Publication" }]);
+    expect(catalogNavItems()).toEqual([
+      { to: "/catalog/publication", label: "Publication", permission: "data.read" },
+    ]);
   });
 });
 

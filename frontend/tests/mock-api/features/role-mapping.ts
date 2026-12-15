@@ -81,11 +81,51 @@ function mapping(): Record<string, unknown> {
   };
 }
 
+const VIEWER_PERMISSIONS = ["data.read", "govpolicy.read", "grant.read"];
+const ANALYST_PERMISSIONS = [
+  ...VIEWER_PERMISSIONS,
+  "action.propose",
+  "data.export",
+  "report.create",
+];
+
+/** Derived permissions per NeuroSphere role, as the API's role table gives them. */
+const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
+  viewer: VIEWER_PERMISSIONS,
+  analyst: ANALYST_PERMISSIONS,
+  domain_steward: [
+    ...ANALYST_PERMISSIONS,
+    "action.approve",
+    "action.execute",
+    "catalog.curate",
+    "govpolicy.manage",
+    "grant.write",
+  ],
+  admin: [
+    "config.manage",
+    "data.read",
+    "govpolicy.manage",
+    "govpolicy.read",
+    "grant.read",
+    "grant.write",
+    "lifecycle.manage",
+    "policy.manage",
+    "revocation.manage",
+  ],
+  security_auditor: ["audit.export", "audit.read", "evidence.read", "govpolicy.read"],
+};
+
+function permissionsOf(role: string | undefined): string[] {
+  return [...(role === undefined ? [] : (ROLE_PERMISSIONS[role] ?? []))].sort();
+}
+
 function access(role: string | undefined): Record<string, unknown> {
   if (role === "admin") {
     return {
       mapping_configured: true,
       groups_overage: false,
+      deployment_owner: false,
+      permissions: permissionsOf("admin"),
       roles: [
         {
           role: "admin",
@@ -102,6 +142,8 @@ function access(role: string | undefined): Record<string, unknown> {
   return {
     mapping_configured: true,
     groups_overage: false,
+    deployment_owner: false,
+    permissions: permissionsOf(stored),
     roles:
       stored === undefined
         ? []

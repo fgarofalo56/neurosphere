@@ -11,5 +11,5 @@ export const gatewaysRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function gatewaysNavItems(): NavItem[] {
-  return [{ to: `/${GATEWAYS_ROUTE}`, label: "Gateways" }];
+  return [{ to: `/${GATEWAYS_ROUTE}`, label: "Gateways", permission: "data.read" }];
 }

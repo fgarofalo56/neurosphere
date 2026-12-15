@@ -22,6 +22,14 @@ export interface FakeRequest {
 
 export type FakeHandler = (req: FakeRequest) => FakeReply | undefined;
 
+/**
+ * The recorded calls a page made for itself: the shared admin navigation also reads the caller's
+ * derived access (`GET /api/v1/me/access`), which is not part of any page's own traffic.
+ */
+export function pageCalls(calls: readonly FakeRequest[]): FakeRequest[] {
+  return calls.filter((c) => c.url.pathname !== "/api/v1/me/access");
+}
+
 /** A fetch that records every call and answers through `handler` (404 when it returns nothing). */
 export function fakeFetch(handler: FakeHandler) {
   const calls: FakeRequest[] = [];

@@ -20,6 +20,10 @@ describe("parseRoles (display only)", () => {
     ]);
   });
 
+  it("does not read an owner claim as a role (a deployment owner is derived by the server)", () => {
+    expect(parseRoles(["owner", "Owner", "domain.owner"])).toEqual([]);
+  });
+
   it("ignores unknown and non-string values", () => {
     expect(parseRoles(["Root", 7, null, "GlobalAdmin"])).toEqual([]);
   });

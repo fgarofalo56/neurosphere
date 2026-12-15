@@ -10,5 +10,5 @@ export const reconciliationRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function reconciliationNavItems(): NavItem[] {
-  return [{ to: RECONCILIATION_PATH, label: "Reconciliation" }];
+  return [{ to: RECONCILIATION_PATH, label: "Reconciliation", permission: "data.read" }];
 }

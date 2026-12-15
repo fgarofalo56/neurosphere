@@ -10,5 +10,5 @@ export const interactionsRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function interactionsNavItems(): NavItem[] {
-  return [{ to: INTERACTIONS_PATH, label: "Interactions" }];
+  return [{ to: INTERACTIONS_PATH, label: "Interactions", permission: "interaction.read" }];
 }

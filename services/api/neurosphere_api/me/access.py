@@ -23,6 +23,7 @@ from neurosphere_core.auth.scope import (
     ClaimGrant,
     ScopeDerivation,
     customer_control_domain_id,
+    role_permissions,
 )
 
 from neurosphere_api.me.models import AccessRoleView, AccessSource, MeAccess
@@ -32,6 +33,7 @@ __all__ = ["access_view"]
 _SOURCES: Final[dict[str, AccessSource]] = {
     "roles": "entra_app_role",
     "groups": "entra_group",
+    "owner": "deployment_owner",
 }
 
 _Signature = tuple[str, tuple[str, ...], datetime | None]
@@ -79,5 +81,11 @@ def access_view(
             )
         )
     return MeAccess(
-        mapping_configured=mapping_configured, groups_overage=groups_overage, roles=roles
+        mapping_configured=mapping_configured,
+        groups_overage=groups_overage,
+        deployment_owner=any(g.claim == "owner" for g in derivation.claim_grants),
+        permissions=sorted(
+            {str(p) for r in scope.to_contract().roles for p in role_permissions(r.role)}
+        ),
+        roles=roles,
     )

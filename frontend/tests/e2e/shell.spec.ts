@@ -36,7 +36,7 @@ const VIEWER_GROUPS: Record<string, string[]> = {
   Agents: ["Map", "Map table", "Trace replay", "Find an agent"],
   Quality: ["Quality", "Recommendations"],
   "Review & curation": ["Review", "Actions"],
-  Governance: ["Interactions", "Policies", "Violations", "Policy exceptions"],
+  Governance: ["Gateways", "Publication"],
   Reports: ["Reports"],
 };
 
@@ -60,7 +60,9 @@ async function seeAllGroups(page: Page): Promise<void> {
   await page.route("**/api/v1/me/domains*", async (route) => {
     const response = await route.fetch();
     const json = (await response.json()) as { items: { permissions: string[] }[] };
-    for (const item of json.items) item.permissions = [...item.permissions, "config.manage"];
+    for (const item of json.items) {
+      item.permissions = [...item.permissions, "config.manage", "policy.manage"];
+    }
     await route.fulfill({ response, json });
   });
 }

@@ -849,3 +849,42 @@ def test_role_mapping_refusal_names_no_identifier(
     out = capsys.readouterr()
     assert other not in out.out + out.err
     assert "role_mapping_binding_mismatch" in out.out + out.err
+
+
+OWNER_OID = "6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+
+
+def test_owner_ids_alone_make_an_owners_only_mapping(env: Env) -> None:
+    assert env.run("plan", "--entra-owner-object-ids", OWNER_OID) == 0
+    value = env.fake.params_seen["parameters"]["entraRoleMappings"]["value"]
+    assert value == {
+        "tenant_id": TENANT,
+        "audience": APP_ID,
+        "owners": [{"object_id": OWNER_OID}],
+    }
+
+
+def test_owner_ids_merge_into_a_mapping_file(env: Env) -> None:
+    path = write_role_mapping(env.tmp, role_mapping_doc())
+    args = ("--entra-role-mappings-file", path, "--entra-owner-object-ids", OWNER_OID.upper())
+    assert env.run("plan", *args) == 0
+    value = env.fake.params_seen["parameters"]["entraRoleMappings"]["value"]
+    assert value["entries"] == role_mapping_doc()["entries"]
+    assert [o["object_id"].lower() for o in value["owners"]] == [OWNER_OID]
+
+
+def test_bad_owner_id_is_refused_with_zero_calls_and_no_identifier(
+    env: Env, capsys: pytest.CaptureFixture[str]
+) -> None:
+    bad = "not-a-guid-" + OWNER_OID
+    assert env.run("plan", "--entra-owner-object-ids", bad) == 2
+    assert env.fake.calls == []
+    out = capsys.readouterr()
+    assert OWNER_OID not in out.out + out.err
+    assert "invalid_owner_object_id" in out.out + out.err
+
+
+def test_more_than_eight_owner_ids_are_refused(env: Env) -> None:
+    many = ",".join(f"{i:08d}-0000-4000-8000-000000000000" for i in range(9))
+    assert env.run("plan", "--entra-owner-object-ids", many) == 2
+    assert env.fake.calls == []
