@@ -2,7 +2,13 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { platformPaths } from "../shared/adminPaths";
-import { fakeFetch, problem, renderAdmin, stubResizeObserver } from "../shared/test-support";
+import {
+  fakeFetch,
+  pageCalls,
+  problem,
+  renderAdmin,
+  stubResizeObserver,
+} from "../shared/test-support";
 import { DomainsPage } from "./DomainsPage";
 import type { DomainView } from "./hooks";
 
@@ -51,7 +57,7 @@ describe("DomainsPage", () => {
       screen.getByText("Control domain", { selector: '[data-slot="status-pill"]' }),
     ).toBeTruthy();
     expect(screen.getAllByText("eastus").length).toBe(3);
-    expect(calls[0]?.url.searchParams.get("include_retired")).toBe("false");
+    expect(pageCalls(calls)[0]?.url.searchParams.get("include_retired")).toBe("false");
     await userEvent.click(screen.getByLabelText("Show retired domains"));
     await waitFor(() => expect(calls.at(-1)?.url.searchParams.get("include_retired")).toBe("true"));
   });

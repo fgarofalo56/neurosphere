@@ -1,6 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { fakeFetch, problem, renderAdmin, stubResizeObserver } from "../../shared/test-support";
+import {
+  fakeFetch,
+  pageCalls,
+  problem,
+  renderAdmin,
+  stubResizeObserver,
+} from "../../shared/test-support";
 import type { FakeReply } from "../../shared/test-support";
 import { ADMIN_AREAS } from "../../shared/areas";
 import { adminCoreRoutes } from "../../routes";
@@ -91,7 +97,7 @@ describe("QuarantinePage", () => {
     expect(within(rows[1] as HTMLElement).getByText(REASON_TEXT.invalid_wire)).toBeInTheDocument();
     // Read-only: every request is a GET.
     expect(calls.every((c) => c.method === "GET")).toBe(true);
-    expect(calls[0]?.url.searchParams.get("limit")).toBe("50");
+    expect(pageCalls(calls)[0]?.url.searchParams.get("limit")).toBe("50");
   });
 
   it("explains every reason in the closed set", async () => {

@@ -94,6 +94,8 @@ describe("app shell", () => {
       "Latency dashboard",
       "Coverage dashboard",
       "Reconciliation",
+      "Forecast",
+      "Federation",
     ]);
     expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay", "Find an agent"]);
     expect(names("Quality")).toEqual(["Quality", "Recommendations"]);
