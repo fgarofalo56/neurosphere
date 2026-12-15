@@ -36,15 +36,30 @@ from neurosphere_core.auth.scope import (
     customer_control_domain_id,
     principal_document_id,
 )
+from neurosphere_core.cloud import CloudName
 from neurosphere_workers.connector_config import VALIDATORS
 
+from .test_admin_identity import install as install_identity
 from .test_admin_identity import pid_of
-from .world import AUDIENCE, Deployment, Who, World, at, dev_issuer, domain_id, run
+from .world import (
+    AUDIENCE,
+    TENANTS,
+    Deployment,
+    Who,
+    World,
+    at,
+    dev_issuer,
+    domain_id,
+    pseudonymizer,
+    run,
+)
 
 BASE = "/api/v1/admin/sources/connectors"
 FIN = "finance"
 CONTROL_ADMIN_OID = "a1b2c3d4-0000-4000-8000-00000000c101"
 EXPIRED_CONTROL_OID = "a1b2c3d4-0000-4000-8000-00000000e101"
+CONTROL_ONLY_OID = "a1b2c3d4-0000-4000-8000-00000000c102"
+WORKER_OID = "a1b2c3d4-0000-4000-8000-00000000f101"
 VAULT = "https://ns-kv.vault.azure.net/secrets/producer-key"
 GOV_VAULT = "https://ns-kv.vault.usgovcloudapi.net/secrets/producer-key"
 ADMIN = Who("contoso", FIN, Role.ADMIN)
@@ -78,6 +93,38 @@ def _seed(dep: Deployment, object_id: str, *, expires_in: float) -> None:
     )
 
 
+def _seed_control_only(dep: Deployment, object_id: str) -> None:
+    """Customer-wide ``config.manage`` (control domain admin) but no ``policy.manage`` on FIN."""
+    control = customer_control_domain_id("commercial", dep.customer)
+    principal = pid_of(object_id, dep.customer)
+    dep.repo.put_principal(
+        PrincipalPolicy(
+            id=principal_document_id(principal),
+            customer_id=dep.customer,
+            principal_id=principal,
+            domain_memberships=(control,),
+            role_assignments=(
+                PolicyRoleAssignment(
+                    assignment_id="ra-control-only",
+                    role=Role.ADMIN,
+                    domain_ids=(control,),
+                    expires_at=at(7 * 24 * 3600),
+                ),
+            ),
+        )
+    )
+
+
+def worker_principal(customer: str) -> str:
+    return pseudonymizer().principal_id(
+        cloud=CloudName.COMMERCIAL,
+        customer_id=customer,
+        tenant_id=TENANTS[customer],
+        object_id=WORKER_OID,
+        kind="service_principal",
+    )
+
+
 def body(customer: str = "contoso", **over: Any) -> dict[str, Any]:
     result: dict[str, Any] = {
         "schema_version": "1.0.0",
@@ -100,15 +147,22 @@ class Plane:
 @pytest.fixture
 def cworld(world: World) -> tuple[World, dict[str, Plane]]:
     planes: dict[str, Plane] = {}
+    install_identity(world)  # the worker-access routes write through the identity admin service
     for name, dep in world.deployments.items():
         repository = InMemoryAdminConfigRepository(cloud="commercial")
         admin = ConnectorConfigAdmin(repository, cloud="commercial", validators=VALIDATORS)
         configure_admin_connectors(
-            dep.app, ConnectorAdminPlane(admin=admin, audit=lambda dep=dep: dep.audit_repo)
+            dep.app,
+            ConnectorAdminPlane(
+                admin=admin,
+                audit=lambda dep=dep: dep.audit_repo,
+                worker_principal=lambda dep=dep: worker_principal(dep.customer),
+            ),
         )
         planes[name] = Plane(repository)
         _seed(dep, CONTROL_ADMIN_OID, expires_in=7 * 24 * 3600)
         _seed(dep, EXPIRED_CONTROL_OID, expires_in=10)
+        _seed_control_only(dep, CONTROL_ONLY_OID)
     return world, planes
 
 
@@ -128,6 +182,9 @@ ROUTES: tuple[Route, ...] = (
     Route("enable", "POST", f"{BASE}/gateway-main/enable", lambda: None),
     Route("disable", "POST", f"{BASE}/gateway-main/disable", lambda: None),
     Route("retire", "DELETE", f"{BASE}/gateway-main", lambda: None),
+    Route("worker-access-get", "GET", f"{BASE}/gateway-main/worker-access", lambda: None),
+    Route("worker-access-grant", "POST", f"{BASE}/gateway-main/worker-access", lambda: None),
+    Route("worker-access-revoke", "DELETE", f"{BASE}/gateway-main/worker-access", lambda: None),
 )
 
 
@@ -295,3 +352,48 @@ def test_azure_monitor_ai_customer_admin_creates_and_managed_identity_is_422(
     created = dep.client.post(BASE, headers=headers, json=monitor_body())
     assert created.status_code == 201, created.text
     assert len(_stored(planes["contoso"])) == 1
+
+
+# ------------------------------------------------------------------ worker access (issue #540)
+
+
+def _worker_policy(dep: Deployment) -> Any:
+    return run(dep.repo.get_principal_policy(dep.customer, worker_principal(dep.customer)))
+
+
+def test_worker_access_grant_needs_policy_manage_on_the_connector_domains(
+    cworld: tuple[World, dict[str, Plane]],
+) -> None:
+    world, _ = cworld
+    dep = world["contoso"]
+    created = dep.client.post(BASE, headers=_bearer(dep, CONTROL_ADMIN_OID), json=body())
+    assert created.status_code == 201, created.text
+    response = dep.client.post(
+        f"{BASE}/gateway-main/worker-access", headers=_bearer(dep, CONTROL_ONLY_OID)
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "policy_manage_required"
+    assert "policy_manage_required" in _reasons(dep)
+    assert _worker_policy(dep) is None
+
+
+def test_worker_access_grant_is_scoped_to_the_callers_customer(
+    cworld: tuple[World, dict[str, Plane]],
+) -> None:
+    world, _ = cworld
+    contoso, fabrikam = world["contoso"], world["fabrikam"]
+    created = contoso.client.post(BASE, headers=_bearer(contoso, CONTROL_ADMIN_OID), json=body())
+    assert created.status_code == 201, created.text
+    other = fabrikam.client.post(
+        f"{BASE}/gateway-main/worker-access", headers=_bearer(fabrikam, CONTROL_ADMIN_OID)
+    )
+    assert other.status_code == 404, other.text
+    assert _worker_policy(fabrikam) is None
+    granted = contoso.client.post(
+        f"{BASE}/gateway-main/worker-access", headers=_bearer(contoso, CONTROL_ADMIN_OID)
+    )
+    assert granted.status_code == 200, granted.text
+    policy = _worker_policy(contoso)
+    assert policy.domain_memberships == (domain_id("contoso", FIN),)
+    assert [a.role.value for a in policy.role_assignments] == ["viewer"]
+    assert _worker_policy(fabrikam) is None

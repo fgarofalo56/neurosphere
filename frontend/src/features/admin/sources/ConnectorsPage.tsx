@@ -1,4 +1,5 @@
 import { Button, Checkbox, Field, Input, Select, Textarea } from "@fluentui/react-components";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import {
   DataTable,
@@ -7,6 +8,7 @@ import {
   StatusPill,
   type StatusTone,
 } from "../../../design-system";
+import type { ApiError } from "../../../api/index.js";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import { AdminTabs } from "../shared/AdminTabs";
@@ -21,9 +23,11 @@ import {
 } from "./credentialReference";
 import {
   CONNECTORS_KEY,
+  SOURCES_STATUS_KEY,
   useConnectorAction,
   useConnectors,
   useCreateConnector,
+  useGrantWorkerAccess,
   useInvalidate,
   useReadConnector,
   useReadableDomains,
@@ -76,10 +80,12 @@ function SuccessTime({ at }: { readonly at: string | null }): ReactElement {
 function FirstSourcesPanel({
   status,
   statusFailed,
+  statusLoading,
   onConnect,
 }: {
   readonly status: SourcesAdminStatus | undefined;
   readonly statusFailed: boolean;
+  readonly statusLoading: boolean;
   readonly onConnect: (kind: ConnectorKind) => void;
 }): ReactElement {
   const byName = new Map<SourceName, SourceStatusRow>(
@@ -106,7 +112,12 @@ function FirstSourcesPanel({
             header: SS.headers.state,
             render: (n) => {
               const row = byName.get(n);
-              if (row === undefined) return <span>{SS.statusUnavailable}</span>;
+              if (row === undefined) {
+                if (statusLoading) {
+                  return <span data-testid="status-loading">{SS.statusLoading}</span>;
+                }
+                return <span>{statusFailed ? SS.statusUnavailable : SS.statusNotReported}</span>;
+              }
               const reason = SS.reasonText(row.reason ?? null, SOURCE_KIND[n] ?? null);
               return (
                 <>
@@ -154,19 +165,43 @@ function FirstSourcesPanel({
   );
 }
 
+/** The `worker_domain_access_missing` run reason and what the page can do about it. */
+const WORKER_ACCESS_REASON = "worker_domain_access_missing";
+
+interface WorkerAccessAction {
+  readonly domainNames: string;
+  /** The caller holds `policy.manage` on every domain of the connector. */
+  readonly canGrant: boolean;
+  readonly granting: boolean;
+  readonly onGrant: () => void;
+}
+
+interface GrantNote {
+  readonly ok: boolean;
+  readonly text: string;
+}
+
 /** Run status of one connector kind, in words. */
 function RunStatusCell({
   run,
   kind,
   statusFailed,
+  statusLoading,
+  workerAccess,
 }: {
   readonly run: ConnectorRunRow | undefined;
   readonly kind: string;
   readonly statusFailed: boolean;
+  readonly statusLoading: boolean;
+  readonly workerAccess: WorkerAccessAction;
 }): ReactElement {
+  if (statusLoading) return <span data-testid="run-status-loading">{SS.statusLoading}</span>;
   if (statusFailed) return <span>{SS.statusColumnUnavailable}</span>;
   if (run === undefined) return <span>{SS.noRunStatus}</span>;
-  const reason = SS.reasonText(run.reason, kind);
+  const missing = run.reason === WORKER_ACCESS_REASON;
+  const reason = missing
+    ? S.workerAccess.missing(workerAccess.domainNames)
+    : SS.reasonText(run.reason, kind);
   return (
     <div data-testid="run-status">
       <StatusPill label={SS.runState[run.state]} tone={RUN_TONE[run.state]} />
@@ -174,6 +209,22 @@ function RunStatusCell({
         <SuccessTime at={run.last_success_at} />
       </div>
       {reason === null ? null : <div data-testid="run-reason">{reason}</div>}
+      {missing ? (
+        workerAccess.canGrant ? (
+          <Button
+            size="small"
+            appearance="primary"
+            disabled={workerAccess.granting}
+            onClick={workerAccess.onGrant}
+          >
+            {S.workerAccess.grant}
+          </Button>
+        ) : (
+          <div data-testid="worker-access-needs-policy-manage">
+            {S.workerAccess.needsPolicyManage}
+          </div>
+        )
+      ) : null}
     </div>
   );
 }
@@ -248,6 +299,9 @@ function ConnectorsBody(): ReactElement {
   const [form, setForm] = useState<Form>(EMPTY_FORM);
   const [done, setDone] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<readonly string[]>([]);
+  const grant = useGrantWorkerAccess();
+  const queryClient = useQueryClient();
+  const [grantNote, setGrantNote] = useState<GrantNote | null>(null);
 
   const closeDialog = (): void => {
     setDialog(null);
@@ -260,6 +314,35 @@ function ConnectorsBody(): ReactElement {
     setWarnings(view?.warnings ?? []);
     setDialog(null);
     void invalidate();
+  };
+  const readable = domains.data?.data.items ?? [];
+  const domainName = (id: string): string =>
+    readable.find((d) => d.domain_id === id)?.display_name ?? id;
+  const holdsPolicyManage = (ids: readonly string[]): boolean =>
+    ids.length > 0 &&
+    ids.every((id) =>
+      (readable.find((d) => d.domain_id === id)?.permissions ?? []).includes("policy.manage"),
+    );
+  /** Grants the worker access to the connector's domains; the API checks policy.manage itself. */
+  const grantWorker = async (connectorId: string, automatic: boolean): Promise<void> => {
+    setGrantNote(null);
+    try {
+      await grant.mutateAsync(connectorId);
+      setGrantNote({ ok: true, text: S.workerAccess.granted });
+      void invalidate();
+      void queryClient.invalidateQueries({ queryKey: [SOURCES_STATUS_KEY] });
+    } catch (caught) {
+      const lead = automatic ? S.workerAccess.autoGrantFailed : S.workerAccess.grantFailed;
+      setGrantNote({ ok: false, text: `${lead} ${changeErrorText(caught as ApiError)}` });
+    }
+  };
+  /** After a create or an enable: leave the connector working when the caller is allowed to. */
+  const finishAndGrant = async (what: string, view: ConnectorView): Promise<void> => {
+    finish(what, view);
+    setGrantNote(null);
+    if (view.enabled && view.status !== "retired" && holdsPolicyManage(view.domain_ids)) {
+      await grantWorker(view.connector_id, true);
+    }
   };
   const openRead = (view: ConnectorView, next: (etag: string | undefined) => Dialogs): void => {
     closeDialog();
@@ -278,7 +361,6 @@ function ConnectorsBody(): ReactElement {
     );
   }
   const items = query.data.data.items;
-  const readable = domains.data?.data.items ?? [];
   const settings = parseSettings(form.settingsText);
   const credentialClear =
     form.credential.kind === "none" || credentialProblem(form.credential) === undefined;
@@ -407,6 +489,11 @@ function ConnectorsBody(): ReactElement {
           )}
         </div>
       )}
+      {grantNote === null ? null : (
+        <div role={grantNote.ok ? "status" : "alert"} data-testid="worker-access-result">
+          {grantNote.text}
+        </div>
+      )}
       {read.isError ? (
         <div role="alert" data-testid="read-error">
           {S.dialog.readFailed} {changeErrorText(read.error)}
@@ -415,6 +502,7 @@ function ConnectorsBody(): ReactElement {
       <FirstSourcesPanel
         status={sourceStatus.data?.data}
         statusFailed={sourceStatus.isError}
+        statusLoading={sourceStatus.isPending}
         onConnect={(kind) => {
           closeDialog();
           setDone(null);
@@ -455,6 +543,13 @@ function ConnectorsBody(): ReactElement {
                   run={sourceStatus.data?.data.connectors.find((c) => c.kind === r.connector_kind)}
                   kind={r.connector_kind}
                   statusFailed={sourceStatus.isError}
+                  statusLoading={sourceStatus.isPending}
+                  workerAccess={{
+                    domainNames: r.domain_ids.map(domainName).join(", "),
+                    canGrant: holdsPolicyManage(r.domain_ids),
+                    granting: grant.isPending,
+                    onGrant: () => void grantWorker(r.connector_id, false),
+                  }}
                 />
               ),
             },
@@ -539,8 +634,11 @@ function ConnectorsBody(): ReactElement {
           controls={controls(false)}
           onSubmit={() => {
             const b = body();
-            if (b !== undefined)
-              create.mutate(b, { onSuccess: (r) => finish(S.dialog.create, r.data) });
+            if (b === undefined) return;
+            void create.mutateAsync(b).then(
+              (r) => finishAndGrant(S.dialog.create, r.data),
+              () => undefined, // the dialog shows create.error
+            );
           }}
           onClose={closeDialog}
         />
@@ -572,12 +670,11 @@ function ConnectorsBody(): ReactElement {
           controls={controls(true)}
           onSubmit={() => {
             const b = body();
-            if (b !== undefined) {
-              replace.mutate(
-                { body: b, etag: dialog.etag },
-                { onSuccess: (r) => finish(S.dialog.replace, r.data) },
-              );
-            }
+            if (b === undefined) return;
+            void replace.mutateAsync({ body: b, etag: dialog.etag }).then(
+              (r) => finishAndGrant(S.dialog.replace, r.data),
+              () => undefined, // the dialog shows replace.error
+            );
           }}
           onClose={closeDialog}
         />
@@ -604,12 +701,20 @@ function ConnectorsBody(): ReactElement {
           reasonMode="code"
           submitting={act.isPending}
           error={act.isError ? changeErrorText(act.error) : undefined}
-          onSubmit={() =>
-            act.mutate(
-              { connectorId: dialog.view.connector_id, action: dialog.action, etag: dialog.etag },
-              { onSuccess: (r) => finish(S.dialog[dialog.action], r.data) },
-            )
-          }
+          onSubmit={() => {
+            const what = S.dialog[dialog.action];
+            void act
+              .mutateAsync({
+                connectorId: dialog.view.connector_id,
+                action: dialog.action,
+                etag: dialog.etag,
+              })
+              .then(
+                (r) =>
+                  dialog.action === "enable" ? finishAndGrant(what, r.data) : finish(what, r.data),
+                () => undefined, // the dialog shows act.error
+              );
+          }}
           onClose={closeDialog}
         />
       ) : null}

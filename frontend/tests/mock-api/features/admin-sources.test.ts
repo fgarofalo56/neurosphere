@@ -173,6 +173,28 @@ describe("admin-sources mock", () => {
     ).toBe(false);
   });
 
+  it("reports, grants and revokes worker access in the real response shape (issue #540)", async () => {
+    const path = `${C}/${SOURCES_CONNECTOR_ID}/worker-access`;
+    const before = await call("GET", path);
+    expect(before.status).toBe(200);
+    expect(before.body).toEqual({
+      connector_id: SOURCES_CONNECTOR_ID,
+      worker_configured: true,
+      has_access: false,
+      can_grant: true,
+      domains: [{ domain_id: SOURCES_DOMAIN, has_access: false }],
+      retained_domains: [],
+    });
+    expect((await call("POST", path)).body["has_access"]).toBe(true);
+    expect((await call("GET", path)).body["has_access"]).toBe(true);
+    // The other connector names the same domain, so a revoke of this one retains it.
+    const revoked = await call("DELETE", path);
+    expect(revoked.body["retained_domains"]).toEqual([SOURCES_DOMAIN]);
+    expect(revoked.body["has_access"]).toBe(true);
+    expect((await call("GET", `${C}/nope/worker-access`)).status).toBe(404);
+    expect((await call("GET", path, { role: "viewer" })).status).toBe(403);
+  });
+
   it("keeps price sheets, budgets and amounts as decimal strings", async () => {
     const sheets = await call("GET", `${PL}/price-sheets`);
     expect(sheets.body["items"]).toHaveLength(2);

@@ -25,6 +25,7 @@ import type {
   ProducerSecretIssued,
   ProducerView,
   SourcesAdminStatus,
+  WorkerAccessView,
 } from "./types";
 
 export const PRODUCERS_KEY = "admin-producers";
@@ -150,6 +151,17 @@ export function useReplaceConnector() {
     path: connectorPaths.one(v.body.connector_id),
     body: v.body,
     ifMatch: v.etag,
+  }));
+}
+
+/**
+ * Grants the ingestion worker access to a connector's domains (needs `policy.manage` on them; the
+ * API decides). Idempotent: granting twice is a no-op success.
+ */
+export function useGrantWorkerAccess() {
+  return useEtagMutation<string, WorkerAccessView>((connectorId) => ({
+    method: "POST",
+    path: connectorPaths.workerAccess(connectorId),
   }));
 }
 

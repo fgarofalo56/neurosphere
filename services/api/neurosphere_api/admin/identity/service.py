@@ -394,6 +394,29 @@ class IdentityAdminService:
             truncated=len(docs) >= MAX_LIST_LIMIT,
         )
 
+    async def load_policy(self, principal_id: str) -> tuple[PrincipalPolicy, str] | None:
+        """Service-level read of one stored policy document and its ETag (or ``None``).
+
+        Unlike :meth:`get_principal` this does not hide a document that names none of the
+        actor's domains. It exists for callers that already own the access decision (the
+        connector worker-access grant reads the ingestion worker's document to write the next
+        version under the stored ETag); it is never exposed over HTTP as is. The target must be
+        in the actor's own cloud and customer.
+        """
+        await self._check_target(principal_id)
+        return await self._load(principal_id)
+
+    async def require_policy_manage(self, domains: Iterable[str]) -> None:
+        """403 ``policy_manage_required`` (denial recorded) unless the actor manages all of them."""
+        managed = self.managed_domains()
+        for domain in sorted(set(domains)):
+            if domain not in managed:
+                raise await self._deny(
+                    "policy_manage_required",
+                    domain_id=domain,
+                    message="policy.manage on the connector's domains is required for this change",
+                )
+
     async def get_principal(self, principal_id: str) -> PolicyWriteResult:
         await self._check_target(principal_id)
         found = await self._load(principal_id)
