@@ -309,9 +309,9 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | 3 | merged | prp-111-item-3-fix @ 6fea5c70 -> 587937f6 | Opus; includes item 7 (D10); review blocker closed by the rework and item 1c: 352 leak cases measured by orchestrator, none left; 399 passed, Snyk 0 issues; 2026-12-15 |
 | 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk 0 issues; 2026-12-15 |
 | 5 | merged | prp-111-item-5-fix-3 @ f3bfc5bc -> 274ad359 | Opus; review of 4 and 5: item 4 clean; item 5 rate-limit blocker fixed and confirmed, D12 confirmed, owner-approved in-memory record of accepted content confirmed; 391 passed (rerun by orchestrator), Snyk 0 issues; restart forgets accepted ids (follow-up); 2026-12-15 |
-| 6 | in-progress | prp-111-item-6 | Opus; dispatched 2026-12-15 while item 5 is reworked; gateway traffic tested at the edge |
+| 6 | merged | prp-111-item-6 @ ed6b64ec -> 2f4fb1c4 | Opus; 79 new tests, no product defect, no markers (all run in CI); rerun on the merged branch with items 1 to 5; Snyk 0 issues; review none (tests only, per plan); 2026-12-15 |
 | 7 | merged | prp-111-item-3-fix -> 587937f6 | done inside item 3 (D10); uv lock clean, no new third-party package |
-| 8 | todo | | |
+| 8 | in-progress | prp-111-item-8 | Opus; close-out dispatched 2026-12-15 |
 
 ## Completion note (filled at ship)
 - Date and PR:
