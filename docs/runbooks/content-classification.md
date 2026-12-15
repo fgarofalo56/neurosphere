@@ -191,6 +191,12 @@ Known limits (declared, not bugs):
   that value can survive.
 - A quoted credential value longer than 512 characters with no closing quote is replaced to the
   end of its line, so other text on that line is lost. A shorter unclosed one is not found.
+- In minified code, a quote that closes a string can be read as an opening one, so a long line
+  can lose its remainder to redaction.
+- Some labels are not recognised, so the value after them is not found by `password_assignment`:
+  - more than four blanks between the operator and the value;
+  - a prefixed string such as `u"..."`;
+  - quotes nested deeper than eight backslashes.
 - `sk_` / `pk_` / `xoxb-` keys glued directly after letters or digits (no separator) are not
   matched by `vendor_api_key`; long ones are still caught by `opaque_secret`.
 - A part with more than 100,000 findings fails closed (`detector_error`): the finding count is

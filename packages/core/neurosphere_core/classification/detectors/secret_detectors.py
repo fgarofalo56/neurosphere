@@ -689,7 +689,13 @@ class PasswordAssignmentDetector(_Base):
                 start = m.start("value")
                 end, value_start = _chain_end(text, start, m.end("value"))
                 out.append((start, end))
-                if (whole := ends.end(value_start, end)) > end:
+                whole = ends.end(value_start, end)
+                if value_start != start:
+                    # The first value can go on past the innermost one, or hold one that no
+                    # pattern matches (``password:token={...``). Judged by its own matched end:
+                    # ``end`` would make a long chain of labels look like a long value.
+                    whole = max(whole, ends.end(start, m.end("value")))
+                if whole > end:
                     extended.append((start, whole))
                 pos = end
             elif (label := _chain_label(text, m.start("value"))) is not None:

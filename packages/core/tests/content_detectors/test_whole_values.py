@@ -199,6 +199,124 @@ def test_the_other_json_fields_are_kept(size: int) -> None:
         )
 
 
+# --- values that start with punctuation ------------------------------------------------------
+
+_STARTS: Final = ("{", "[", "(", "<", "-", "=", "7", _BS)
+#: The rules never read these as the start of a value without quotes, whatever the length: a
+#: bare value (a brace or bracket opens a structure) and a flag value (also ``=`` and ``:``).
+_NOT_BARE: Final = frozenset("{[")
+_NOT_FLAG: Final = frozenset("{[=")
+_CHAIN_WORDS: Final = (_TOKEN, _SECRET, "api" + "_key")
+
+
+def _chains() -> dict[str, tuple[_Form, frozenset[str]]]:
+    """Chains of 1 to 3 labels after the first one, with and without blanks."""
+    none = frozenset[str]()
+    out: dict[str, tuple[_Form, frozenset[str]]] = {}
+    for depth in (1, 2, 3):
+        words = _CHAIN_WORDS[:depth]
+        glued = f"{_PW}:" + ":".join(words) + "="
+        spaced = f"{_PW}: " + ": ".join(words) + " = "
+        flag = f"run --{_PW} " + "=".join(words) + "="
+        in_json = json.dumps({"cmd": f"{glued}{_MARK} x"})
+        escaped = json.dumps({"cmd": f'{glued}"{_MARK}"'})
+        forms = {
+            "glued": (_Form(glued + _MARK), none),
+            "equals": (_Form(glued.replace(":", "=") + _MARK), none),
+            "after-count": (_Form(f"{_TOKEN}_count:{glued}{_MARK}"), none),
+            "blanks": (_Form(spaced + _MARK), _NOT_BARE),
+            "flag": (_Form(flag + _MARK), none),
+            "in-json": (_Form(in_json, _json1), none),
+            "quoted": (_Form(f'{glued}"{_MARK}"', _json1, quoted=True), none),
+            "blanks-quoted": (_Form(f"{spaced}'{_MARK}'", _doubled, quoted=True), none),
+            "escaped": (_Form(escaped, _json2, quoted=True, nested=True), none),
+        }
+        out |= {f"chain-{depth}-{name}": entry for name, entry in forms.items()}
+    return out
+
+
+def _start_forms() -> dict[str, tuple[_Form, frozenset[str]]]:
+    """Every form with the first characters its rule does not read as a value."""
+    out = _chains()
+    for name, form in FORMS.items():
+        if form.key_class:
+            refused = frozenset(_STARTS) - frozenset(_KEY_CLASS)
+        elif form.quoted:
+            refused = frozenset[str]()
+        else:
+            refused = _NOT_FLAG if name.startswith("flag") else _NOT_BARE
+        out[name] = (form, refused)
+    return out
+
+
+START_FORMS: Final = _start_forms()
+
+
+def _reach(text: str, start: int, *, key_context: bool) -> int:
+    """End of the spans that cover ``text`` from ``start`` on without a gap."""
+    reach = start
+    found = ASSIGNMENT.find(text) + (VENDOR.find(text) if key_context else ())
+    for span_start, span_end in sorted(_spans(found)):
+        if span_start <= reach:
+            reach = max(reach, span_end)
+    return reach
+
+
+@pytest.mark.parametrize("name", sorted(START_FORMS))
+def test_any_first_character_is_covered_at_any_length(name: str) -> None:
+    form, refused = START_FORMS[name]
+    before, after = form.template.split(_MARK)
+    # At most the closing quote, with its backslashes, goes with the value.
+    closing = len(after) - len(after.lstrip(_BS + _DQ + "'")) if form.quoted else 0
+    both = ("0123456789abcdef", _KEY_CLASS if form.key_class else _SYMBOLS)
+    for size in (64, 505, 512, 513, 600, 1400, 100_000):
+        rng = random.Random(f"start:{name}:{size}")
+        for index, first in enumerate(_STARTS):
+            for alphabet in both if size < 100_000 else both[index % 2 :][:1]:  # for speed
+                encoded = form.encode(first + _run(rng, alphabet, size - 1))
+                start, end = len(before), len(before) + len(encoded)
+                if name == "equals" and first == "=":
+                    start += 1  # ``==`` is the operator
+                text = f"{before}{encoded}{after} outro"
+                reach = _reach(text, start, key_context=name.startswith("key"))
+                tag = f"{name}/start {index}/{len(alphabet)} characters/{size}"
+                if first in refused:
+                    _check(reach == start, f"{tag}: now read as a value")
+                    continue
+                _check(reach >= end, f"{tag}: {end - reach} characters left")
+                _check(reach <= end + closing, f"{tag}: text after the value was taken")
+
+
+@pytest.mark.parametrize("depth", [1, 2, 3, 200])
+def test_text_after_a_short_chained_value_is_kept(depth: int) -> None:
+    """Also when the labels alone are longer than the bound."""
+    chain = f"{_PW}:" + f"{_TOKEN}:" * depth
+    kept = f"{_PW}:{placeholder('password_assignment')}"
+    long_text = "a" * 900
+    for value in ('"abc"', "'abc'", "{abc}", "abc"):
+        for tail in (" " + long_text, f' "{long_text}"'):
+            _check(_redacted(chain + value + tail) == kept + tail, f"{depth}/{value[0]}")
+    glued = "," + long_text
+    _check(_redacted(f'{chain}"abc"{glued}') == kept + glued, f"{depth}/glued")
+
+
+def test_text_after_a_quoted_value_that_starts_like_a_chain_is_kept() -> None:
+    for size in (490, *range(495, 520), 600, 5000):
+        for quote in ('"', "'"):
+            value = f"{quote}{_TOKEN}{_BS}{quote}={{" + "a" * size + quote
+            output = _redacted(f"{_PW}={value},kept,text")
+            _check(
+                output == f"{_PW}={placeholder('password_assignment')},kept,text",
+                f"{size}/{'double' if quote == _DQ else 'single'}",
+            )
+
+
+def test_exempt_values_stay_exempt_whatever_follows() -> None:
+    for tail in ("", " " + _words(random.Random(9), 900)):
+        for index, value in enumerate(("null", "true", "123456", placeholder("jwt"))):
+            _check(ASSIGNMENT.find(f"{_TOKEN}={value}{tail}") == (), index)
+
+
 _DASHES: Final = "-" * 5
 #: Formats whose rules have no length bound: text before the value, then text after it.
 _UNBOUNDED: Final[dict[str, tuple[str, str]]] = {
@@ -413,6 +531,11 @@ _GROWTH: Final[dict[str, tuple[str, str]]] = {
     "flags-alternating": ("", "--" + _PW + ' "--' + _PW + " '"),
     "chains-unclosed": ("", _PW + ": " + _SECRET + ' = "'),
     "chain-then-long-quote": (_PW + ": " + _SECRET + ' = "', "a "),
+    "chain-then-brace": (_PW + ":" + _TOKEN + "={", "a"),
+    "chains-with-braces": ("", _PW + ":" + _TOKEN + "={" + _FILL),
+    "chain-in-quotes": ("", _PW + '="' + _TOKEN + _BS + '"={' + _FILL),
+    "chain-in-escaped-quotes": ("", _PW + "=" + _BS + '"' + _TOKEN + _BS * 3 + '"={' + _FILL),
+    "chains-then-blank-brace": ("", _PW + ":" + (_TOKEN + ":") * 100 + " {" + _FILL + " "),
     "key-labels-in-one-run": ("", _API + "=" + _FILL + "="),
     "key-run": (_API + "=", "a"),
 }
