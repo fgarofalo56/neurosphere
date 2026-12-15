@@ -311,7 +311,7 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | 5 | merged | prp-111-item-5-fix-3 @ f3bfc5bc -> 274ad359 | Opus; review of 4 and 5: item 4 clean; item 5 rate-limit blocker fixed and confirmed, D12 confirmed, owner-approved in-memory record of accepted content confirmed; 391 passed (rerun by orchestrator), Snyk 0 issues; restart forgets accepted ids (follow-up); 2026-12-15 |
 | 6 | merged | prp-111-item-6 @ ed6b64ec -> 2f4fb1c4 | Opus; 79 new tests, no product defect, no markers (all run in CI); rerun on the merged branch with items 1 to 5; Snyk 0 issues; review none (tests only, per plan); 2026-12-15 |
 | 7 | merged | prp-111-item-3-fix -> 587937f6 | done inside item 3 (D10); uv lock clean, no new third-party package |
-| 8 | in-progress | prp-111-item-8 | Opus; close-out dispatched 2026-12-15 |
+| 8 | merged | prp-111-item-8 @ 4bb71d57 -> 99eb31e2 | Opus; runbook Capture sources, detector limits, live gate script (OPEN, not run) with 24 tests, changelog fragment; 1942 passed (rerun by orchestrator), Snyk 0 issues; 2026-12-15 |
 
 ## Completion note (filled at ship)
 - Date and PR:
