@@ -75,6 +75,7 @@ Found while planning. These override the rest of this file where they differ.
 | D9 | `capture-scope` accepts an optional `source_id` (the caller's own; required when the producer has several), and `CaptureOptions` carries `domain_id` (env `NS_AGENT_CAPTURE_DOMAIN_ID`) | A scope answer needs one source and one domain |
 | D10 | Item 7 is done inside item 3 | Its blocker, PRP-117, is merged |
 | D11 | New item 1c (owner approved 2026-12-15, after the item 3 review) edits the secret detectors in `packages/core/neurosphere_core/classification/detectors/` so a labelled credential of any length is replaced whole. Changed detectors get a patch version; the detector set version stays `ns-detectors-1.0.0` so approved capture policies keep matching | The labelled patterns read at most 512 value characters, so criterion 3 and "secrets never stored" did not hold for longer values, for every capture source |
+| D12 | Item 5 also edits `services/workers/neurosphere_workers/connector_config/stored.py`: a poller configured through the admin connector page reads `NS_GATEWAY_POLL_CAPTURE_ENABLED` from the worker environment too (owner approved 2026-12-15). The switch is not an admin setting | Stored settings ignore the environment, so the GD-27 switch could never turn on gateway capture for an admin-configured poller |
 
 ## Context manifest
 
@@ -151,6 +152,8 @@ owns:
   - connectors/reference/azure-monitor/**
   - services/workers/neurosphere_workers/ingestion/gateway_poll/**
   - services/workers/tests/gateway_poll_capture/**
+  - services/workers/neurosphere_workers/connector_config/stored.py
+  - services/workers/tests/connector_config_worker/**
   - tests/security/capture_sources/**
   - docs/runbooks/interaction-audit.md
   - docs/connectors/quickstart.md
@@ -305,7 +308,7 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | 2b | merged | prp-111-item-2b @ 4afc8e0d -> 5831f084 | Opus; closes the follow-ups of the 1b and 2 review, confirm pass: all five closed; 386 passed (rerun by orchestrator), Snyk 0 issues; 2026-12-15 |
 | 3 | merged | prp-111-item-3-fix @ 6fea5c70 -> 587937f6 | Opus; includes item 7 (D10); review blocker closed by the rework and item 1c: 352 leak cases measured by orchestrator, none left; 399 passed, Snyk 0 issues; 2026-12-15 |
 | 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk 0 issues; 2026-12-15 |
-| 5 | review | prp-111-item-5 @ dfecff0c | Opus; 306 passed, 1 expected failure until 1c is merged; review of 4 and 5 dispatched; 2026-12-15 |
+| 5 | in-progress | prp-111-item-5-fix-2 (from prp-111-item-5 @ dfecff0c) | Opus; review of 4 and 5: item 4 clean, item 5 CHANGES REQUIRED: unpaced content posts hit the edge rate limit, hold the window and store duplicates; rework round 1 of 1 with D12 dispatched (first dispatch stopped at step 0, nothing changed); 2026-12-15 |
 | 6 | todo | | |
 | 7 | merged | prp-111-item-3-fix -> 587937f6 | done inside item 3 (D10); uv lock clean, no new third-party package |
 | 8 | todo | | |
