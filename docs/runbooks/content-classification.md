@@ -197,6 +197,16 @@ Known limits (declared, not bugs):
   - more than four blanks between the operator and the value;
   - a prefixed string such as `u"..."`;
   - quotes nested deeper than eight backslashes.
+- Some values after a recognised label are not found by the labelled detectors, as in 1.0.0
+  (`opaque_secret` can still catch a long, high-entropy run inside them):
+  - an unquoted value that starts with `{` or `[` directly after the label and operator
+    (`password_assignment`);
+  - a command-line flag value that starts with `{` or `[` (`password_assignment`). The flag
+    pattern does not take a value that starts with `=` either; `--password =value` is found by
+    the assignment pattern instead;
+  - an `api-key`, `Ocp-Apim-Subscription-Key` or `subscription-key` value whose first
+    character is outside the key characters (letters, digits, `%`, `+`, `/`, `=`, `_`, `-`)
+    (`vendor_api_key`).
 - `sk_` / `pk_` / `xoxb-` keys glued directly after letters or digits (no separator) are not
   matched by `vendor_api_key`; long ones are still caught by `opaque_secret`.
 - A part with more than 100,000 findings fails closed (`detector_error`): the finding count is
