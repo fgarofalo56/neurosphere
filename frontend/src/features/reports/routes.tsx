@@ -11,5 +11,5 @@ export const reportsRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function reportsNavItems(): NavItem[] {
-  return [{ to: `/${REPORTS_LIST_ROUTE}`, label: "Reports" }];
+  return [{ to: `/${REPORTS_LIST_ROUTE}`, label: "Reports", permission: "data.read" }];
 }

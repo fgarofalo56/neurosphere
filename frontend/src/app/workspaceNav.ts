@@ -45,9 +45,10 @@ function inGroup(group: NavGroup, items: readonly NavItem[]): NavItem[] {
 const FIND_AGENT_PATH = "/recommendations/find";
 
 /**
- * Navigation entries, grouped. Roles come from claims and only suggest which workspaces to show;
- * hiding an entry is NOT authorization, the API decides. Feature entries are always listed: the
- * pages call the API, which answers 403 for a domain the caller cannot read.
+ * Navigation entries, grouped. Visibility comes from what the server derived for the caller
+ * (`/me/domains` and `/me/access`), never from raw token claims: every entry names the permission
+ * its primary API call needs, so nobody is shown an entry whose API answers 403. Hiding an entry
+ * is NOT authorization, the API decides.
  *
  * Adding a page is one import line above plus one spread line inside the array of the group it
  * belongs to (one `inGroup` call per group, in `NAV_GROUPS` order). Placement rules: agents, tools
@@ -76,8 +77,8 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...federationNavItems(),
     ]),
     ...inGroup("Agents", [
-      { to: MAP_PATH, label: "Map" },
-      { to: MAP_TABLE_PATH, label: "Map table" },
+      { to: MAP_PATH, label: "Map", permission: "data.read" },
+      { to: MAP_TABLE_PATH, label: "Map table", permission: "data.read" },
       ...replayNavItems(),
       ...catalogExplorerNavItems(),
       { to: `/${CATALOG_ACCESS_ROUTE}`, label: ACCESS_STRINGS.navLabel, permission: "data.read" },
@@ -103,7 +104,9 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...governanceTrailNavItems(),
       ...complianceNavItems(),
     ]),
-    ...inGroup("Reports", [{ to: `/${REPORTS_LIST_ROUTE}`, label: "Reports" }]),
+    ...inGroup("Reports", [
+      { to: `/${REPORTS_LIST_ROUTE}`, label: "Reports", permission: "data.read" },
+    ]),
     ...inGroup("Platform", [
       ...deployNavItems(),
       ...executionControlNavItems(),

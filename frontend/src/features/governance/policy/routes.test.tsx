@@ -69,7 +69,7 @@ describe("governance policy routes", () => {
     ]);
   });
 
-  it("offers three navigation items with no client permission gate", () => {
+  it("offers three navigation items gated by govpolicy.read (issue 540)", () => {
     const items = governancePolicyNavItems();
     expect(items.map((i) => [i.label, i.to])).toEqual([
       ["Policies", "/governance/policies"],
@@ -77,7 +77,7 @@ describe("governance policy routes", () => {
       ["Policy exceptions", "/governance/exceptions"],
     ]);
     for (const item of items) {
-      expect(item.permission).toBeUndefined();
+      expect(item.permission).toBe("govpolicy.read");
       expect(item.roles).toBeUndefined();
     }
   });

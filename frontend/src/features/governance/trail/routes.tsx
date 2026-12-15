@@ -10,6 +10,6 @@ export const governanceTrailRoutes: RouteObject[] = [
 /** Navigation is a usability aid only; the API needs `audit.read` on the violation's domain. */
 export function governanceTrailNavItems(): NavItem[] {
   return [
-    { to: `/${GOVERNANCE_TRAIL_ROUTE}`, label: "Governance trail", roles: ["Auditor", "Admin"] },
+    { to: `/${GOVERNANCE_TRAIL_ROUTE}`, label: "Governance trail", permission: "audit.read" },
   ];
 }

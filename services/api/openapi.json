@@ -545,6 +545,7 @@
             "enum": [
               "entra_app_role",
               "entra_group",
+              "deployment_owner",
               "policy_store"
             ],
             "title": "Source",
@@ -13879,6 +13880,11 @@
         "additionalProperties": false,
         "description": "``GET /api/v1/me/access`` body: the caller's own roles and where they came from.",
         "properties": {
+          "deployment_owner": {
+            "default": false,
+            "title": "Deployment Owner",
+            "type": "boolean"
+          },
           "groups_overage": {
             "title": "Groups Overage",
             "type": "boolean"
@@ -13886,6 +13892,14 @@
           "mapping_configured": {
             "title": "Mapping Configured",
             "type": "boolean"
+          },
+          "permissions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Permissions",
+            "type": "array"
           },
           "roles": {
             "items": {

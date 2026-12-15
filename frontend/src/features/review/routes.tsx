@@ -10,5 +10,5 @@ export const reviewRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function reviewNavItems(): NavItem[] {
-  return [{ to: "/review", label: "Review" }];
+  return [{ to: "/review", label: "Review", permission: "data.read" }];
 }

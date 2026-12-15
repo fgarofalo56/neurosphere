@@ -60,10 +60,12 @@ from neurosphere_core.auth.jwt.config import normalize_tenant_id
 from neurosphere_core.auth.scope.cache import TtlCache
 from neurosphere_core.auth.scope.claim_mapping import (
     MAX_ENTRY_DOMAINS,
+    OWNER_ROLES,
     ClaimGrant,
     ClaimGrantObserver,
     ClaimRoleMapping,
     DomainDirectory,
+    is_deployment_owner,
     matching_entries,
 )
 from neurosphere_core.auth.scope.hashing import compute_scope_hash
@@ -349,14 +351,32 @@ class ScopeDeriver:
     ) -> tuple[ClaimGrant, ...]:
         """Roles the mapping confers on ``claims`` (issuer, tenant, audience: the matcher's)."""
         entries = matching_entries(mapping, claims, allow_dev_issuer=self._allow_dev_issuer)
-        if not entries:
+        owner = is_deployment_owner(mapping, claims, allow_dev_issuer=self._allow_dev_issuer)
+        if not entries and not owner:
             return ()
         cfg = self._config
         registry: tuple[str, ...] = ()
-        if any(entry.domains == "all" for entry in entries):
+        if owner or any(entry.domains == "all" for entry in entries):
             registry = await self._active_domains()
         control = customer_control_domain_id(cfg.cloud.value, cfg.customer_id)
         grants: list[ClaimGrant] = []
+        if owner:
+            # Deployment owner (issue 540): every owner role over every active registered domain
+            # (re-read through the TTL cache, so a later domain appears) plus the control domain.
+            owner_domains = sorted(d for d in {*registry, control} if self._owned(d, domain=True))
+            if len(owner_domains) > MAX_ENTRY_DOMAINS:
+                raise _domain_overflow()
+            grants.extend(
+                ClaimGrant(
+                    entry_id=f"owner-{role.value.replace('_', '-')}",
+                    claim="owner",
+                    role=role,
+                    domain_ids=tuple(owner_domains),
+                    customer_control=True,
+                    expires_at=claims.expires_at,
+                )
+                for role in OWNER_ROLES
+            )
         for entry in entries:
             candidates = set(registry if entry.domains == "all" else entry.domains)
             if entry.customer_control:
