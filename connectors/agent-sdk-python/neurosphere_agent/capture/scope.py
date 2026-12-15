@@ -93,11 +93,6 @@ class ScopeCache:
                 entry.expires_at = started + lifetime
             return entry.scope
 
-    def forget(self, source_id: str | None, domain_id: str) -> None:
-        """Ask again next time (the edge just contradicted the cached answer)."""
-        with self._lock:
-            self._entries.pop((source_id, domain_id), None)
-
     def _ask(self, source_id: str | None, domain_id: str) -> tuple[Scope, int] | str:
         """The scope and its lifetime in seconds, or a failure reason code."""
         question = {"domain_id": domain_id}

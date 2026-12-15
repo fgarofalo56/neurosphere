@@ -1,9 +1,9 @@
 """``capture_interaction``: one explicit, opt-in content send per interaction.
 
 Order in one call: opted in and initialised, the server's scope answer, the part intersection,
-credential redaction, the cut to the server's limit, one post. The content post is made at most
-once (it is repeated only on 429, which the edge answers before processing anything): interaction
-ids are random at the edge, so a blind retry could store the same content twice.
+credential redaction, the size cut, one post. The content post is made at most once (it is
+repeated only on 429, which the edge answers before processing anything): interaction ids are
+random at the edge, so a blind retry could store the same content twice.
 """
 
 from __future__ import annotations
@@ -118,8 +118,7 @@ def _capture(event_id: str, given: dict[PartKind, Any]) -> CaptureOutcome:
     if not isinstance(event_id, str) or not event_id:
         return _failed(CaptureReason.INVALID_INPUT)
 
-    scopes = _scopes_for(runtime.client)
-    scope = scopes.get(options.source_id, domain_id)
+    scope = _scopes_for(runtime.client).get(options.source_id, domain_id)
     if scope.failure is not None:
         return _failed(scope.failure)
     if not scope.allowed:
@@ -149,7 +148,7 @@ def _capture(event_id: str, given: dict[PartKind, Any]) -> CaptureOutcome:
     outcome, answer = runtime.client.post_json(interactions_path(), body)
     details: dict[str, Any] = {
         "parts": tuple(p.part for p in prepared),
-        "truncated_parts": tuple(p.part for p in prepared if p.truncated),
+        "truncated_parts": tuple(p.part for p in prepared if p.truncated or p.over_limit),
         "redacted_credentials": sum(p.redacted_credentials for p in prepared),
         "status": outcome.status,
     }
@@ -160,7 +159,7 @@ def _capture(event_id: str, given: dict[PartKind, Any]) -> CaptureOutcome:
         count(SENT)
         return CaptureOutcome(True, CaptureReason.CAPTURED, **details)
     if result == "skipped_no_policy":
-        scopes.forget(options.source_id, domain_id)  # the policy changed under the cached answer
+        # Also the answer for an interaction left out by sampling, so the cached scope is kept.
         return _skipped(CaptureReason.NO_POLICY, **details)
     reason = _EDGE_FAILURES.get(result) if isinstance(result, str) else None
     return _failed(reason or CaptureReason.RESULT_UNKNOWN, **details)

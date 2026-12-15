@@ -109,7 +109,7 @@ def _reset(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _canary() -> str:
-    return f"NSCANARY-{uuid.uuid4()}"
+    return f"nscanary-{uuid.uuid4()}"
 
 
 # --- opt in --------------------------------------------------------------------------------------
@@ -445,13 +445,14 @@ def test_accepted_but_not_captured_is_not_reported_as_sent(
     assert counts["capture.sent"] == 0
 
 
-def test_edge_saying_no_policy_discards_the_cached_answer() -> None:
+def test_an_interaction_the_edge_skips_keeps_the_cached_scope() -> None:
+    # The edge gives the same answer for an interaction left out by sampling.
     edge = Edge(content={"accepted": 1, "capture": "skipped_no_policy"})
     _start(edge)
     _opt_in()
     capture_interaction(EVENT_ID, prompt="hello")
     capture_interaction(EVENT_ID, prompt="hello")
-    assert edge.paths().count(SCOPE_PATH) == 2
+    assert edge.paths() == [SCOPE_PATH, CONTENT_PATH, CONTENT_PATH]
 
 
 # --- spans and events keep dropping tool content (D8) --------------------------------------------

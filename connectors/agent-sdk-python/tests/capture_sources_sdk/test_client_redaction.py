@@ -12,6 +12,7 @@ import logging
 import secrets
 import string
 import uuid
+from itertools import takewhile
 from typing import Any
 
 import httpx
@@ -29,7 +30,13 @@ from neurosphere_agent.capture import redaction as redaction_module
 from neurosphere_agent.capture import scope as scope_module
 from neurosphere_agent.capture.redaction import prepare_part
 from neurosphere_contracts.telemetry.v1.content_envelope import ContentEnvelope
-from neurosphere_core.classification import CREDENTIAL_CATEGORIES, RedactionFailed, placeholder
+from neurosphere_core.classification import (
+    CREDENTIAL_CATEGORIES,
+    PLACEHOLDER_RE,
+    RedactionFailed,
+    default_detector_set,
+    placeholder,
+)
 from neurosphere_core.interactions import capture as core_capture
 
 DOMAIN = "commercial:synthco:sandbox:domain:dom-001"
@@ -141,7 +148,7 @@ def test_credential_is_replaced_and_the_rest_is_kept(
     category: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     text, secret = _secrets()[category]
-    canary = f"NSCANARY-{uuid.uuid4()}"
+    canary = f"nscanary-{uuid.uuid4()}"
     edge = Edge()
     _start(edge)
     with caplog.at_level(logging.DEBUG):
@@ -160,28 +167,152 @@ def test_credential_is_replaced_and_the_rest_is_kept(
     assert capture_counters()["capture.redacted_credentials"] == 2
 
 
+# --- long credentials ----------------------------------------------------------------------------
+
+#: Labels are split so the repository secret scan sees no assignment. ``{}`` is the value.
+_LONG_FRAMES = {
+    "json": '{{"refresh_' + 'token": "{}"}}',
+    "json_in_json": '{{\\"refresh_' + 'token\\": \\"{}\\"}}',
+    "json_key_header": '{{"api-' + 'key": "{}", "n": 1}}',
+    "single_quoted": "pass" + "word = '{}'",
+    "unquoted": "see to" + "ken={} end",
+    "assignment": "see pass" + "word={} end",
+    "key_header": "see api-" + "key: {} end",
+    "flag": "run --pass" + "word {} end",
+}
+_ALPHABETS = {
+    "alnum": _ALNUM,
+    "hex": "0123456789abcdef",
+    "symbols": _ALNUM + ".~!$%&*;:/+=_-",
+}
+
+
+def _shared(left: str, right: str) -> int:
+    """Length of the common start of two texts."""
+    pairs = zip(left, right, strict=False)
+    return sum(1 for _ in takewhile(lambda pair: pair[0] == pair[1], pairs))
+
+
+def _residue(frame: str, value: str) -> int:
+    """Characters left that are not the frame's own (a count, so no failure quotes one)."""
+    part = prepare_part("tool_output", frame.format(value), 32768)
+    assert part is not None
+    kept = PLACEHOLDER_RE.sub("", part.text)
+    before, after = (side.replace("{{", "{").replace("}}", "}") for side in frame.split("{}"))
+    rest = kept[_shared(kept, before) :]
+    return len(rest) - _shared(rest[::-1], after[::-1])
+
+
+@pytest.mark.parametrize("alphabet", sorted(_ALPHABETS))
+@pytest.mark.parametrize("frame", sorted(_LONG_FRAMES))
+def test_a_long_credential_leaves_no_residue(frame: str, alphabet: str) -> None:
+    # Core's labelled patterns stop at 512 value characters; sweep the lengths behind that.
+    chars = _ALPHABETS[alphabet]
+    left = {}
+    for size in (*range(500, 701), 1400, 5000):
+        residue = _residue(_LONG_FRAMES[frame], "x7" + _random(size - 2, chars))
+        if residue:
+            left[size] = residue
+    assert left == {}
+
+
+@pytest.mark.parametrize("frame", sorted(_LONG_FRAMES))
+def test_a_long_credential_is_not_on_the_wire(frame: str) -> None:
+    value = _random(600)
+    edge = Edge()
+    _start(edge)
+    outcome = capture_interaction(EVENT_ID, tool_output=_LONG_FRAMES[frame].format(value))
+    assert outcome.captured
+    wire = edge.wire()
+    leaked = sum(value[i : i + 8] in wire for i in range(len(value) - 7))
+    assert leaked == 0
+    assert outcome.redacted_credentials == 1
+
+
+def test_an_unlabelled_opaque_secret_is_replaced() -> None:
+    part = prepare_part("prompt", f"use {_random(64)} now", 32768)
+    assert part is not None
+    assert part.redacted_credentials == 1
+    same = part.text == f"use {placeholder('other')} now"
+    assert same
+
+
+def test_text_around_a_long_credential_is_kept() -> None:
+    label = "to" + "ken"
+    long_path = "/".join(["docs"] * 200)
+    value = _random(600, "abcdef")
+    text = f'{{"path": "{long_path}", "{label}": "{value}", "next": "kept"}}'
+    part = prepare_part("tool_input", text, 32768)
+    assert part is not None
+    hidden = placeholder("password_assignment")
+    expected = f'{{"path": "{long_path}", "{label}": {hidden}, "next": "kept"}}'
+    same = part.text == expected
+    assert same
+
+
 def test_other_detected_types_are_left_to_the_server() -> None:
     edge = Edge()
     _start(edge)
-    text = "mail jo@example.test from 10.1.2.3"
+    card = "4111" + " 1111" * 3
+    text = f"mail jo@example.test from 10.1.2.3 paid with {card}"
     outcome = capture_interaction(EVENT_ID, prompt=text)
     assert outcome.captured
     assert edge.parts()["prompt"]["text"] == text
 
 
-@pytest.mark.parametrize("limit", range(60, 140, 7))
+@pytest.mark.parametrize("limit", range(60, 340, 23))
 def test_a_credential_across_the_cut_is_found_whole(limit: int) -> None:
     jwt = _jwt()
     edge = Edge(max_part_chars=limit)
     _start(edge)
-    outcome = capture_interaction(EVENT_ID, prompt="word " * 18 + jwt + " tail" * 40)
+    outcome = capture_interaction(EVENT_ID, prompt="word " * 118 + jwt + " tail" * 200)
     sent = edge.parts()["prompt"]
     assert outcome.truncated_parts == ("prompt",)
     assert sent["truncated"] is True
-    assert len(sent["text"]) <= limit
+    assert len(sent["text"]) <= limit + redaction_module.TRUNCATION_GUARD_CHARS
     _assert_absent(jwt, edge.wire())
     # Never a partial placeholder.
     assert "[[" not in sent["text"].replace(placeholder("jwt"), "")
+
+
+def _stored_by_core(part: redaction_module.PreparedPart, limit: int) -> dict[str, Any]:
+    """The part as the edge's pipeline would store it under a policy with this limit."""
+    target = core_capture.CaptureTarget(
+        policy_id="pol-1",
+        policy_version=1,
+        domain_id=DOMAIN,
+        source_id="src-1",
+        detector_set_version=default_detector_set().version,
+        retention_days=30,
+        max_per_minute=60,
+        max_part_chars=limit,
+    )
+    store: Any = None  # redaction never reaches the store
+    extracted = core_capture.ExtractedPart("prompt", part.text, part.truncated)
+    body = core_capture.ExtractedBody((extracted,))
+    outcome = core_capture.CapturePipeline(store)._redact(body, target)
+    return outcome.parts[0]
+
+
+@pytest.mark.parametrize("extra", [1, 300, 512, 513, 5000])
+@pytest.mark.parametrize("limit", [256, 512, 8192])
+def test_a_long_part_is_stored_up_to_the_policy_limit(limit: int, extra: int) -> None:
+    text = ("word " * 3000)[: limit + extra]
+    part = prepare_part("prompt", text, limit)
+    assert part is not None
+    assert len(part.text) <= limit + core_capture.TRUNCATION_GUARD_CHARS
+    stored = _stored_by_core(part, limit)
+    assert limit - 5 <= len(stored["text"]) <= limit  # core cuts back to the last blank
+    assert stored["truncated"] is True
+
+
+def test_a_part_over_the_policy_limit_is_reported_as_truncated() -> None:
+    edge = Edge(max_part_chars=256)
+    _start(edge)
+    outcome = capture_interaction(EVENT_ID, prompt="a " * 150, response="b " * 100)
+    # Sent whole and not flagged: the edge would drop the guard from a flagged part.
+    assert edge.parts()["prompt"]["truncated"] is False
+    assert outcome.truncated_parts == ("prompt",)
 
 
 def test_the_tail_of_a_bounded_raw_text_is_never_sent() -> None:
@@ -232,7 +363,7 @@ def test_redaction_failure_drops_everything(
     monkeypatch.setattr(redaction_module, "redact", fail)
     edge = Edge()
     _start(edge)
-    canary = f"NSCANARY-{uuid.uuid4()}"
+    canary = f"nscanary-{uuid.uuid4()}"
     with caplog.at_level(logging.DEBUG):
         outcome = capture_interaction(EVENT_ID, prompt=canary)
     assert outcome.reason == "redaction_failed"
@@ -250,7 +381,7 @@ def test_unexpected_error_is_contained_and_not_described(
     monkeypatch.setattr(interaction_module, "prepare_part", boom)
     edge = Edge()
     _start(edge)
-    canary = f"NSCANARY-{uuid.uuid4()}"
+    canary = f"nscanary-{uuid.uuid4()}"
     with caplog.at_level(logging.DEBUG):
         outcome = capture_interaction(EVENT_ID, prompt=canary)
     assert outcome.reason == "internal_error"
@@ -268,7 +399,7 @@ def test_non_text_part_is_refused() -> None:
 
 
 def test_prepared_part_repr_has_no_text() -> None:
-    canary = f"NSCANARY-{uuid.uuid4()}"
+    canary = f"nscanary-{uuid.uuid4()}"
     part = prepare_part("prompt", canary, 100)
     assert part is not None
     assert part.text == canary

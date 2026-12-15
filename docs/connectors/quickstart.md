@@ -128,9 +128,9 @@ If your producer credential covers more than one source, also set `source_id` in
 - Only the parts that you pass, that your options allow and that the policy allows. The parts are `prompt`, `response`, `tool_input`, `tool_output` and `system_instructions`, each as text.
 - One small event that links the content to the original span by trace id. It has its own id (your event id plus `:interaction`) and no token counts, so it does not count as extra usage.
 
-Before anything is sent, the SDK looks for credentials (private keys, tokens, API keys, connection strings, and passwords in URLs or assignments) and replaces each one with a placeholder such as `[[ns-redacted:jwt]]`. If that check fails, the content is dropped. It covers known credential formats, so do not rely on it to find every secret. It does not remove personal data: the server does that when it applies the full redaction policy, before anything is stored.
+Before anything is sent, the SDK looks for credentials (private keys, tokens, API keys, connection strings, and passwords in URLs or assignments) and replaces each one with a placeholder such as `[[ns-redacted:jwt]]`. A long random-looking string that could be a key is replaced too, as `[[ns-redacted:other]]`. If that check fails, the content is dropped. It covers known credential formats and patterns, so do not rely on it to find every secret. It does not remove personal data: the server does that when it applies the full redaction policy, before anything is stored.
 
-Text longer than the policy allows is cut after redaction and marked as truncated.
+Text longer than the policy allows is cut after redaction. The SDK sends up to 512 characters more than the policy limit, and the edge removes them before it stores the content. `outcome.truncated_parts` names the parts that were cut.
 
 ### What a call does to your agent
 
