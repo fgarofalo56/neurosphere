@@ -18,6 +18,12 @@ the label and span the value. No detector matches a placeholder (idempotence).
 Linear time: every pattern starts at a literal, is anchored by a negative lookbehind so a run
 is scanned once, or uses bounded quantifiers; expansion to token boundaries is done in code and
 never rescans a region already covered.
+
+Whole values: the labelled patterns match the head of a value (at most ``_HEAD_CHARS``
+characters), which finds the label and judges the value. Code then extends the span to the end
+of the value, however far (``_ValueEnds``), so the patterns stay bounded and no part of a long
+credential is left behind. The search goes on from the end of the head, not of the extension,
+so a label inside the rest of a long value is still looked at.
 """
 
 from __future__ import annotations
@@ -44,6 +50,10 @@ __all__ = [
 ]
 
 _VERSION: Final = "1.0.0"
+#: Detectors whose labelled values are spanned whole whatever their length.
+_WHOLE_VALUE_VERSION: Final = "1.0.1"
+#: Most characters (or two-character escapes) of a value the labelled patterns match.
+_HEAD_CHARS: Final = 512
 _PLACEHOLDER_START: Final = "[[ns-redacted:"
 
 
@@ -70,6 +80,17 @@ class _Base:
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(detector_id={self.detector_id!r})"
+
+
+def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Sorted spans, overlapping ones joined (spans that only touch stay separate)."""
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start < merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
 
 
 # --- private_key -------------------------------------------------------------------------
@@ -196,11 +217,13 @@ _SK_PK: Final = re.compile(r"(?<![A-Za-z0-9])(?:sk|pk)[-_](?P<body>[A-Za-z0-9_-]
 _SK_DASH: Final = re.compile(r"sk-[A-Za-z0-9_-]{20,}+")
 _SLACK: Final = re.compile(r"(?<![A-Za-z0-9])xox[bap][-_][A-Za-z0-9_-]{16,}")
 #: Header and query-parameter context (source 6). The value is spanned, the label kept; a bare
-#: 32-hex string is never matched. The value class excludes ``[`` (placeholders).
+#: 32-hex string is never matched. The value class excludes ``[`` (placeholders). A value that
+#: fills the bound is extended with ``_KEY_RUN``.
 _KEY_CONTEXT: Final = re.compile(
     r"(?i)(?:ocp-apim-subscription-key|subscription-key|api-key)[\"']?[ \t]{0,4}[:=]"
     r"[ \t]{0,4}[\"']?(?P<value>[A-Za-z0-9%+/=_-]{16,512})"
 )
+_KEY_RUN: Final = re.compile(r"[A-Za-z0-9%+/=_-]*+")
 _UPPER_OR_DIGIT: Final = re.compile(r"[A-Z0-9]")
 
 
@@ -209,6 +232,7 @@ class VendorApiKeyDetector(_Base):
     ``api-key`` / ``Ocp-Apim-Subscription-Key`` / ``subscription-key`` values."""
 
     detector_id = "vendor_api_key"
+    version = _WHOLE_VALUE_VERSION
     kinds = frozenset({"vendor_api_key"})
     _category = "vendor_api_key"
 
@@ -225,11 +249,25 @@ class VendorApiKeyDetector(_Base):
             if _UPPER_OR_DIGIT.search(m.group("body"))
         )
         spans.update((m.start(), m.end()) for m in _SLACK.finditer(text))
-        spans.update((m.start("value"), m.end("value")) for m in _KEY_CONTEXT.finditer(text))
+        spans.update(self._key_context_spans(text))
         low = {(m.start(), m.end()) for m in _SK_DASH.finditer(text)} - spans
         out = [self._match(s, e) for s, e in spans]
         out.extend(self._low(s, e) for s, e in low)
         return tuple(sorted(out, key=lambda m: (m.start, m.end)))
+
+    @staticmethod
+    def _key_context_spans(text: str) -> list[tuple[int, int]]:
+        spans: list[tuple[int, int]] = []
+        reach = 0  # end of the last extended run: every offset before it is in that run
+        for m in _KEY_CONTEXT.finditer(text):
+            start, end = m.span("value")
+            if end - start >= _HEAD_CHARS:
+                if end >= reach:
+                    run = _KEY_RUN.match(text, end)
+                    reach = end if run is None else run.end()
+                end = reach
+            spans.append((start, end))
+        return _merge(spans)
 
     def _low(self, start: int, end: int) -> Match:
         return Match(
@@ -350,6 +388,7 @@ _KW_PATTERN: Final = (
 #: ``"two \"quoted\" words"`` and ``'it''s'`` are spanned whole; a plain quoted run is the
 #: fallback for a trailing backslash) or an unquoted run. Each repeated item is a single
 #: character or a fixed two-character pair, so the bounded repetition never nests.
+#: The bound is ``_HEAD_CHARS``; ``_ValueEnds`` finds the end of a longer value.
 _VALUE_PATTERN: Final = (
     r"\"(?:[^\"\\\r\n]|\\[^\r\n]|\"\"){1,512}\"|'(?:[^'\\\r\n]|\\[^\r\n]|''){1,512}'"
     r"|\"[^\"\r\n]{1,512}\"|'[^'\r\n]{1,512}'|[^\s\"'{\[][^\s\"']{0,511}"
@@ -362,6 +401,9 @@ _ESCAPED_QUOTED: Final = (
     r"\\{1,8}+\"(?:[^\\\"\r\n]|\\++[^\\\"\r\n]){1,512}+\\{1,8}+\""
     r"|\\{1,8}+'(?:[^\\'\r\n]|\\++[^\\'\r\n]){1,512}+\\{1,8}+'"
 )
+#: The opening quote of a value no pattern above matches: it is longer than the bound, has no
+#: closing quote, or is empty. Always the last alternative, so it never replaces a match.
+_OPEN_QUOTE: Final = r"(?P<open>[\"'])"
 #: An optional (possibly escaped) quote closing a quoted label: ``"password"``, ``\"password\"``.
 _LABEL_QUOTE: Final = r"(?:\\{0,8}+[\"'])?"
 #: Assignment and comparison operators, longest first so ``==`` is never read as ``=`` plus a
@@ -383,7 +425,7 @@ _ASSIGNMENT: Final = re.compile(
     rf"(?P<suffix>(?:[_.]|-(?!>)){_LABEL_CHAR}{{0,40}}+|(?-i:[A-Z]){_LABEL_CHAR}{{0,40}}+)?"
     rf"(?P<sep>{_LABEL_QUOTE}"
     rf"(?:[ \t]{{0,4}}+{_OPERATOR}[ \t]{{0,4}}+|[ \t]{{1,4}}is[ \t]{{1,4}}))"
-    rf"(?P<value>{_ESCAPED_QUOTED}|{_VALUE_PATTERN})"
+    rf"(?:(?P<value>{_ESCAPED_QUOTED}|{_VALUE_PATTERN})|{_OPEN_QUOTE})"
 )
 _KW: Final = re.compile(rf"(?i){_KW_PATTERN}")
 #: A label word (bare, quoted or escaped-quoted) followed by an assignment operator, matched
@@ -402,12 +444,20 @@ _CHAIN_LABEL: Final = re.compile(
 #: dashes; the lookbehind enters a dash run once; every run is possessive.
 _FLAG: Final = re.compile(
     r"-(?<![A-Za-z0-9_.-]-)-?+(?P<flag>[A-Za-z][A-Za-z0-9_-]{0,63}+)[ \t]{1,4}+"
-    rf"(?P<value>{_ESCAPED_QUOTED}"
+    rf"(?:(?P<value>{_ESCAPED_QUOTED}"
     r"|\"(?:[^\"\\\r\n]|\\[^\r\n]|\"\"){1,512}\"|'(?:[^'\\\r\n]|\\[^\r\n]|''){1,512}'"
     r"|\"[^\"\r\n]{1,512}\"|'[^'\r\n]{1,512}'|(?:[^\s\"'{\[=:-]|-(?![-\s]))[^\s\"']{0,511})"
+    rf"|{_OPEN_QUOTE})"
 )
 _CHAIN_VALUE: Final = re.compile(rf"[ \t]{{0,4}}(?P<value>{_ESCAPED_QUOTED}|{_VALUE_PATTERN})")
 _CHAIN_MAX_BLANKS: Final = 4
+#: A value's opening quote with its backslashes (none for a plain quote).
+_VALUE_OPENING: Final = re.compile(r"(?P<escape>\\{0,8}+)(?P<quote>[\"'])")
+_BARE_RUN: Final = re.compile(r"[^\s\"']*+")
+_LINE_BREAK: Final = re.compile(r"[\r\n]")
+_QUOTES: Final = "\"'"
+#: What can follow a closing quote: a blank or the punctuation that ends a value or a clause.
+_AFTER_QUOTE: Final = frozenset(" \t\f\v,;:.)]}>&|")
 _IS_ALLOWED: Final = frozenset({"password", "passwd", "passphrase", "passcode", "pwd", "pin"})
 #: Label words that name metadata about a credential, not the credential (``token_count``).
 _NON_SECRET_SUFFIX: Final = frozenset(
@@ -456,6 +506,119 @@ _EMPTY_VALUES: Final = frozenset({"null", "none", "true", "false", "undefined"})
 _SHORT_NUMBER: Final = re.compile(r"[0-9]{1,6}")
 
 
+class _ValueEnds:
+    """Where the values in one text really end, for values longer than ``_HEAD_CHARS``.
+
+    - Bare value: the next whitespace or quote.
+    - Quoted value: its closing quote. A quote that is escaped (an odd backslash run before it)
+      or doubled is part of the value.
+    - Value in JSON-escaped quotes: the escaped quote of the same nesting level. A deeper one is
+      part of the value; a shallower one ends the string around it, so the value stops there.
+    - No closing quote before the line break or the end of the text (a truncated or badly
+      escaped value): the rest of that line. Nothing tells where such a value stops, and it may
+      hold blanks, so text after it on the line is redacted too rather than risk a residue.
+
+    A value of ``_HEAD_CHARS`` characters or fewer keeps the end the patterns gave it.
+
+    Linear: line ends and bare runs are remembered, and a scan for a closing quote stops at the
+    next opening quote of the same kind and level, because that quote closes it as well. So
+    scans of one kind never overlap, and there are nine levels for each of the two quotes.
+    """
+
+    __slots__ = ("_bare_end", "_bare_start", "_line_end", "_line_start", "_text")
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+        self._line_start = 0
+        self._line_end = -1
+        self._bare_start = 0
+        self._bare_end = -1
+
+    def end(self, start: int, matched: int) -> int:
+        """End of the value that starts at ``start``; at least ``matched`` (its matched end)."""
+        line_end = self._end_of_line(start)
+        if line_end - start <= _HEAD_CHARS:
+            return matched
+        opening = _VALUE_OPENING.match(self._text, start)
+        if opening is None:
+            return self._bare(matched) if matched - start >= _HEAD_CHARS else matched
+        body, quote, level = opening.end(), opening["quote"], len(opening["escape"])
+        if level:
+            close, stop = self._escaped_close(body, line_end, quote, level)
+        else:
+            close, stop = self._plain_close(body, line_end, quote)
+            if close == line_end and self._closed_before_text(start, matched, line_end):
+                return matched
+        return max(matched, stop) if close - body > _HEAD_CHARS else matched
+
+    def _end_of_line(self, start: int) -> int:
+        if not self._line_start <= start <= self._line_end:
+            found = _LINE_BREAK.search(self._text, start)
+            self._line_start = start
+            self._line_end = len(self._text) if found is None else found.start()
+        return self._line_end
+
+    def _bare(self, matched: int) -> int:
+        if not self._bare_start <= matched <= self._bare_end:
+            self._bare_start = matched
+            run = _BARE_RUN.match(self._text, matched)
+            self._bare_end = matched if run is None else run.end()
+        return self._bare_end
+
+    def _backslashes(self, floor: int, at: int) -> int:
+        """Length of the backslash run that ends at ``at`` and starts at ``floor`` or later."""
+        start = at
+        while start > floor and self._text[start - 1] == "\\":
+            start -= 1
+        return at - start
+
+    def _plain_close(self, body: int, line_end: int, quote: str) -> tuple[int, int]:
+        """(end of the value's text, end of its span) for a value in plain quotes."""
+        text = self._text
+        floor = body  # escapes and doubled quotes before this offset are consumed
+        while (at := text.find(quote, floor, line_end)) >= 0:
+            if self._backslashes(floor, at) % 2:
+                floor = at + 1
+            elif text.startswith(quote * 2, at):
+                floor = at + 2
+            else:
+                return at, at + 1
+        return line_end, line_end
+
+    def _escaped_close(self, body: int, line_end: int, quote: str, level: int) -> tuple[int, int]:
+        """As ``_plain_close`` for an opening quote behind ``level`` backslashes.
+
+        Encoding a string as JSON once more turns ``n`` backslashes and a quote into ``2n + 1``
+        backslashes and a quote, and every backslash inside the value into ``level + 1`` times
+        two. So the run before the value's own closing quote is ``level`` plus an even multiple
+        of ``level + 1``, before a quote inside the value an odd multiple, and anything else
+        belongs to a string around the value.
+        """
+        floor = body
+        while (at := self._text.find(quote, floor, line_end)) >= 0:
+            run = self._backslashes(floor, at)
+            steps, other = divmod(run - level, level + 1)
+            if run < level or other:
+                return at, at
+            if steps % 2 == 0:
+                return at, at + 1
+            floor = at + 1
+        return line_end, line_end
+
+    def _closed_before_text(self, start: int, matched: int, line_end: int) -> bool:
+        """The line holds no certain closing quote, but the pattern ended at a likely one.
+
+        ``'C:\\dir\\' and more``: a quote after a backslash that is followed by a blank or
+        punctuation closes the value, so the text after it is kept.
+        """
+        text = self._text
+        if matched <= start or text[matched - 1] not in _QUOTES:
+            return False
+        while matched < line_end and text[matched] in _QUOTES:
+            matched += 1
+        return matched >= line_end or text[matched] in _AFTER_QUOTE
+
+
 def _is_metadata_label(text: str, kw_start: int, kw: str, suffix: str | None) -> bool:
     if suffix:
         segment = _SEGMENT_SPLIT.split(suffix.lstrip("_.-"), maxsplit=1)[0]
@@ -488,36 +651,46 @@ class PasswordAssignmentDetector(_Base):
     Chained labels (``password: client_secret = 'v'``, any depth) are spanned from the first
     value through the innermost value, so the inner label is replaced too (over-redaction
     accepted over leaking the value). Quoted values keep escaped and doubled quotes inside.
+
+    A value of any length is spanned whole; ``_ValueEnds`` states where a long one ends.
     """
 
     detector_id = "password_assignment"
+    version = _WHOLE_VALUE_VERSION
     kinds = frozenset({"password_assignment"})
     _category = "password_assignment"
     _confidence = "medium"
 
     def find(self, text: str) -> tuple[Match, ...]:
-        spans = self._assignment_spans(text)
-        flags = self._flag_spans(text)
-        if not flags:  # assignment spans are already ordered and disjoint
-            return tuple(self._match(s, e) for s, e in spans)
-        merged: list[tuple[int, int]] = []
-        for start, end in sorted(spans + flags):
-            if merged and start < merged[-1][1]:
-                merged[-1] = (merged[-1][0], max(merged[-1][1], end))
-            else:
-                merged.append((start, end))
-        return tuple(self._match(s, e) for s, e in merged)
+        ends = _ValueEnds(text)
+        spans, extended = self._assignment_spans(text, ends)
+        flags = self._flag_spans(text, ends)
+        if flags or extended:  # assignment spans alone are already ordered and disjoint
+            spans = _merge(spans + extended + flags)
+        return tuple(self._match(s, e) for s, e in spans)
 
-    def _assignment_spans(self, text: str) -> list[tuple[int, int]]:
+    def _assignment_spans(
+        self, text: str, ends: _ValueEnds
+    ) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+        """Spans of the matched heads, and the longer spans of the values that go past them."""
         out: list[tuple[int, int]] = []
+        extended: list[tuple[int, int]] = []
         pos = 0
         while True:
             m = _ASSIGNMENT.search(text, pos)
             if m is None:
                 break
-            if self._accepted(text, m):
-                end = max(m.end("value"), _chain_end(text, m.start("value")))
-                out.append((m.start("value"), end))
+            if m["open"] is not None:
+                start = m.start("open")
+                if self._accepted(text, m) and (end := ends.end(start, start)) > start:
+                    extended.append((start, end))
+                pos = start  # no label starts between the match and its value
+            elif self._accepted(text, m):
+                start = m.start("value")
+                end, value_start = _chain_end(text, start, m.end("value"))
+                out.append((start, end))
+                if (whole := ends.end(value_start, end)) > end:
+                    extended.append((start, whole))
                 pos = end
             elif (label := _chain_label(text, m.start("value"))) is not None:
                 # The outer label is not a credential, but its "value" is a label: rescan from
@@ -525,10 +698,10 @@ class PasswordAssignmentDetector(_Base):
                 pos = _first_credential_label(text, label)
             else:
                 pos = m.end()
-        return out
+        return out, extended
 
     @staticmethod
-    def _flag_spans(text: str) -> list[tuple[int, int]]:
+    def _flag_spans(text: str, ends: _ValueEnds) -> list[tuple[int, int]]:
         """``--password v`` and ``-ClientSecret v``: the flag is kept, the value spanned."""
         out: list[tuple[int, int]] = []
         seen: dict[str, bool] = {}
@@ -541,11 +714,13 @@ class PasswordAssignmentDetector(_Base):
             if flag not in seen:
                 seen[flag] = _is_credential_word(flag)
             token = "token" in flag.lower()
-            if seen[flag] and _value_accepted(m.group("value"), is_token=token):
-                out.append((m.start("value"), m.end("value")))
-                pos = m.end("value")
-            else:
-                pos = m.start("value")  # the rejected value may hold the next flag
+            start, matched = _value_span(m)
+            pos = start  # an unmatched or rejected value may hold the next flag
+            if seen[flag] and _value_accepted(_value_head(text, m), is_token=token):
+                end = ends.end(start, matched)
+                if end > start:
+                    out.append((start, end))
+                pos = matched
         return out
 
     @staticmethod
@@ -555,7 +730,19 @@ class PasswordAssignmentDetector(_Base):
             return False
         if _is_metadata_label(text, m.start("kw"), kw, m.group("suffix")):
             return False
-        return _value_accepted(m.group("value"), is_token=kw == "token")
+        return _value_accepted(_value_head(text, m), is_token=kw == "token")
+
+
+def _value_span(m: re.Match[str]) -> tuple[int, int]:
+    """The matched value; empty, at the opening quote, when only that quote matched."""
+    return m.span("value") if m["open"] is None else (m.start("open"), m.start("open"))
+
+
+def _value_head(text: str, m: re.Match[str]) -> str:
+    """The matched value, or the start of a quoted one that no value pattern matched."""
+    if m["open"] is None:
+        return m["value"]
+    return text[m.start("open") : m.start("open") + _HEAD_CHARS]
 
 
 def _value_accepted(value: str, *, is_token: bool) -> bool:
@@ -621,8 +808,9 @@ def _first_credential_label(text: str, label: re.Match[str]) -> int:
     return last.end()
 
 
-def _chain_end(text: str, start: int) -> int:
-    """End of a chained assignment whose first value starts at ``start``, else ``start``.
+def _chain_end(text: str, start: int, matched: int) -> tuple[int, int]:
+    """End of the assignment whose first value spans ``start`` to ``matched``, chain included,
+    and the start of its innermost value (``start`` without a chain).
 
     ``password: client_secret = 'v'`` (any depth, ``a: b: c = v``): while the candidate value
     is a credential label followed by ``=``/``:``, step to the value after that operator, so the
@@ -631,11 +819,16 @@ def _chain_end(text: str, start: int) -> int:
     """
     label = _chain_label(text, start)
     if label is None:
-        return start
+        return matched, start
     while (following := _next_chain_label(text, label)) is not None:
         label = following
     value = _CHAIN_VALUE.match(text, label.end())
-    return label.end() if value is None else value.end("value")
+    if value is not None:
+        return max(matched, value.end("value")), value.start("value")
+    inner = label.end()
+    while inner < label.end() + _CHAIN_MAX_BLANKS and text[inner : inner + 1] in (" ", "\t"):
+        inner += 1
+    return max(matched, label.end()), inner
 
 
 # --- opaque_secret -----------------------------------------------------------------------
