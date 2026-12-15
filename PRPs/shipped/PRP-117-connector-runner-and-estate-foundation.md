@@ -1,7 +1,9 @@
 ---
 name: PRP-117-connector-runner-and-estate-foundation
-status: active
+status: shipped
 started: 2026-12-14
+shipped: 2026-12-14
+pr: 535
 execution: session
 max_lanes: 2
 priority: P1
@@ -35,19 +37,19 @@ Out of scope: any vendor or Microsoft API call and every real connector body (PR
 - Stored configuration already carries the right shape (`ConnectorConfig`: `connector_kind`, `domain_ids`, bounded scalar `settings`, `credential` by reference, `enabled`) and the worker already resolves a Key Vault secret from it (`connector_config/resolve.py:111-130`, `_secret`), but the admin service allows one active config per kind (`packages/core/neurosphere_core/admin/connectors/service.py:14`, `_one_per_kind` at `:182-196`) and validates through a fixed table (`connector_config/validators.py:87-93`).
 
 ## Acceptance criteria
-- [ ] Given the ten scaffolded packages and no stored config, When the worker runs `NS_WORKER_ROLES=connector_runner`, Then the role idles with one info log and reports no failure; `all` includes it; `parse_roles("connector_runner")` is accepted and the pinned role tuple test lists it.
-- [ ] Given a stored enabled `ConnectorConfig` whose kind has a discovered descriptor with status `built`, When the interval elapses, Then the connector's `collect` runs once per interval plus bounded jitter; two runner replicas never run the same config concurrently (per-config lease with expiry, tested with a fake clock and two runners).
-- [ ] Given a descriptor with status `not_built`, Then the config is accepted by the API (validators registered) but the runner never calls a vendor; the status document says `not_built` with the descriptor's reason; given a config whose kind has no installed descriptor, Then the runner records `connector_not_installed` and keeps running the others.
-- [ ] Given a connector that raises, times out or is rate limited, Then the runner records a reason code (never exception text), backs off for that config only, and every other config keeps its schedule.
-- [ ] Given a deployment cloud the descriptor does not list in `supported_clouds`, Then the config is refused at the API (422, `connector_cloud_unsupported`) and skipped by the runner; nothing is rerouted to another cloud.
-- [ ] Given a connector uses the runner's HTTP client, Then only https requests to the descriptor's `allowed_hosts` succeed (exact host or DNS-label suffix, never substring), the target is vetted with the MCP SSRF resolver, redirects to other hosts are refused, and a test proves a refused request opens no socket.
-- [ ] Given a package that declares an entry in `neurosphere.connector_bindings` for its kind, When the runner starts, Then that kind's `RunContext` carries the binding's targets, `update_fields` and `upsert_edges` sinks and its extras, a binding whose entry name differs from its `kind` is refused, a kind with no binding gets the create-only `InventorySink` only, and no connector PRP needs to edit `connector_runner/**` (proved by a test binding registered from a tmp path).
-- [ ] Each tick writes one `connector_status` document per config: state (`healthy|degraded|rate_limited|failing|not_built|idle`), coverage (expected, answered, unknown as null), freshness lag (null when unknown, never 0), last success, reason code, descriptor display name, verification file link. No secret, URL with userinfo or vendor body is stored (leak test greps documents, logs and audit).
-- [ ] `GET /api/v1/admin/sources/coverage` returns the status documents for the caller's customer, bounded and sorted; customer-level `config.manage` only; wrong customer and no-role callers get 403 and a denial record; the route is in the route inventories.
-- [ ] Conformance by discovery: adding a package with a descriptor needs no edit to `tests/unit/connector_conformance/`; the old equality test is replaced by one that compares on-disk packages with the hand-written case ids plus discovered descriptors; a deliberately broken discovered connector fails the kit.
-- [ ] Verification gate: a descriptor with status other than `not_built` whose `docs/connectors/verification/<package-dir>.md` is missing, or lacks any required heading of the template, fails `scripts/connector_estate_check.py` and the pytest wrapper; a `not_built` scaffold passes without the file.
-- [ ] The admin console Coverage page lists every scaffolded and built connector with state, coverage, freshness, reason and verification link, labels `not_built` and unknown values plainly, and passes the existing a11y and mock-api suites.
-- [ ] Workspace and images: `uv lock --check` passes; the lock diff only adds the ten members and no third-party package (they depend on `neurosphere-connector` and `httpx`, already direct); `python scripts/licenses_report.py` passes; all five Dockerfiles copy the ten directories; `tests/release/test_dockerfiles.py` passes.
+- [x] Given the ten scaffolded packages and no stored config, When the worker runs `NS_WORKER_ROLES=connector_runner`, Then the role idles with one info log and reports no failure; `all` includes it; `parse_roles("connector_runner")` is accepted and the pinned role tuple test lists it.
+- [x] Given a stored enabled `ConnectorConfig` whose kind has a discovered descriptor with status `built`, When the interval elapses, Then the connector's `collect` runs once per interval plus bounded jitter; two runner replicas never run the same config concurrently (per-config lease with expiry, tested with a fake clock and two runners).
+- [x] Given a descriptor with status `not_built`, Then the config is accepted by the API (validators registered) but the runner never calls a vendor; the status document says `not_built` with the descriptor's reason; given a config whose kind has no installed descriptor, Then the runner records `connector_not_installed` and keeps running the others.
+- [x] Given a connector that raises, times out or is rate limited, Then the runner records a reason code (never exception text), backs off for that config only, and every other config keeps its schedule.
+- [x] Given a deployment cloud the descriptor does not list in `supported_clouds`, Then the config is refused at the API (422, `connector_cloud_unsupported`) and skipped by the runner; nothing is rerouted to another cloud.
+- [x] Given a connector uses the runner's HTTP client, Then only https requests to the descriptor's `allowed_hosts` succeed (exact host or DNS-label suffix, never substring), the target is vetted with the MCP SSRF resolver, redirects to other hosts are refused, and a test proves a refused request opens no socket.
+- [x] Given a package that declares an entry in `neurosphere.connector_bindings` for its kind, When the runner starts, Then that kind's `RunContext` carries the binding's targets, `update_fields` and `upsert_edges` sinks and its extras, a binding whose entry name differs from its `kind` is refused, a kind with no binding gets the create-only `InventorySink` only, and no connector PRP needs to edit `connector_runner/**` (proved by a test binding registered from a tmp path).
+- [x] Each tick writes one `connector_status` document per config: state (`healthy|degraded|rate_limited|failing|not_built|idle`), coverage (expected, answered, unknown as null), freshness lag (null when unknown, never 0), last success, reason code, descriptor display name, verification file link. No secret, URL with userinfo or vendor body is stored (leak test greps documents, logs and audit).
+- [x] `GET /api/v1/admin/sources/coverage` returns the status documents for the caller's customer, bounded and sorted; customer-level `config.manage` only; wrong customer and no-role callers get 403 and a denial record; the route is in the route inventories.
+- [x] Conformance by discovery: adding a package with a descriptor needs no edit to `tests/unit/connector_conformance/`; the old equality test is replaced by one that compares on-disk packages with the hand-written case ids plus discovered descriptors; a deliberately broken discovered connector fails the kit.
+- [x] Verification gate: a descriptor with status other than `not_built` whose `docs/connectors/verification/<package-dir>.md` is missing, or lacks any required heading of the template, fails `scripts/connector_estate_check.py` and the pytest wrapper; a `not_built` scaffold passes without the file.
+- [x] The admin console Coverage page lists every scaffolded and built connector with state, coverage, freshness, reason and verification link, labels `not_built` and unknown values plainly, and passes the existing a11y and mock-api suites.
+- [x] Workspace and images: `uv lock --check` passes; the lock diff only adds the ten members and no third-party package (they depend on `neurosphere-connector` and `httpx`, already direct); `python scripts/licenses_report.py` passes; all five Dockerfiles copy the ten directories; `tests/release/test_dockerfiles.py` passes.
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `services/api/openapi.json` and `docs/reference/**` regenerated; live gate recorded in "Live and open gates".
 
 ## Clarifications (decided)
@@ -358,13 +360,44 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 | 5 | merged | worktree-agent-a826dd6394b03c39d | sonnet; merged e038acbb, 2026-12-14; conformance, estate_check, SDK and docs suites 394 passed, pyright 0; two docs nav lines added at merge |
 | 6 | merged | worktree-agent-ab1d81f5a294c2bdc | sonnet; merged 35ea87aa, 2026-12-14; vitest 401 passed, a11y coverage 21 passed, route suites 272 passed; 48 visual baselines regenerated in Docker, check passed; real-stack and hosted suites not run locally |
 | 7 | merged | worktree-agent-a8225740b1c5632c7 | sonnet; merged 30416144, 2026-12-14; docs suite 178 passed |
-| 8 | in-progress | prp-117-connector-runner-foundation | orchestrator; close-out and review 2026-12-14 |
+| 8 | merged | prp-117-connector-runner-foundation | orchestrator; close-out 2026-12-14; CI on 7b383df5: 41 checks passed, 1 failed (container count pin), fixed in 9eede9c7; review APPROVED |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
+- Date and PR: 2026-12-14, PR #535 (branch `prp-117-connector-runner-foundation`). Item merges: 1 `24e7f3b8`, 5 `e038acbb`, 2 `986ca009`, 3 `6584dca4`, 4 `0cff868d`, 7 `30416144`, 6 `35ea87aa`. CI on `7b383df5`: 41 checks passed and one failed, the hosted-demo container count pin, which 9eede9c7 fixes; the full `tests/` shard ran 10355 passed, security suites included; CI on the final head is required before merge.
+- Acceptance evidence (all in `services/workers/tests/connector_runner_role/` unless named):
+  - AC1 idle and role table: `test_role_wiring.py::test_with_no_stored_estate_config_the_role_idles_with_one_log_line`, `test_the_role_is_registered_and_part_of_all`; `services/workers/tests/worker_roles/test_roles.py`.
+  - AC2 interval, jitter, lease: `test_scheduler.py::test_collect_runs_once_per_interval`, `test_jitter_is_bounded_by_the_percentage`; `test_lease.py::test_two_runners_never_run_the_same_config_concurrently`; `test_runner_rework.py::test_two_runners_with_skewed_ticks_collect_once_per_interval`; Cosmos fence in `packages/core/tests/admin_estate/test_estate_contract.py` (fake container; the emulator test is OPEN, below).
+  - AC3 not built and not installed: `test_scheduler.py::test_not_built_never_calls_the_vendor_and_unknown_kind_is_recorded`; `test_estate_validators.py::test_a_not_built_kind_is_accepted_by_the_api`.
+  - AC4 failures: `test_scheduler.py::test_timeout_is_a_reason_code_and_other_configs_still_run`, `test_rate_limit_is_recorded_and_backs_off`, `test_failure_backs_off_that_config_only`; `test_status_leak.py`.
+  - AC5 cloud: `test_estate_validators.py::test_an_unsupported_cloud_is_refused`; `test_scheduler.py::test_unsupported_cloud_is_skipped_and_never_rerouted`.
+  - AC6 egress: `test_connector_egress.py` (label-suffix match, private DNS answer refused, pinning with TLS on the hostname, redirect refused, no socket and no DNS on refusal, proxies ignored, no URL in logs).
+  - AC7 bindings: `test_binding_hook.py::test_a_registered_binding_reaches_its_kind_with_no_runner_edit`, `test_a_binding_whose_entry_name_differs_from_its_kind_is_refused`, `test_a_kind_without_a_binding_gets_the_create_only_sink_and_nothing_else`.
+  - AC8 status documents and leaks: `test_status_leak.py::test_exception_text_with_token_and_userinfo_is_never_stored_or_logged`; `test_runner_rework.py::test_resume_watermark_survives_failure_and_rate_limit`.
+  - AC9 coverage API: `services/api/tests/admin_coverage_api/test_coverage_routes.py`; `tests/security/authz/test_admin_coverage.py` (403 and a denial record for no role, wrong customer, domain-only admin); route inventories updated.
+  - AC10 conformance by discovery: `tests/unit/connector_conformance/test_discovered_connectors_conformance.py` (tmp-path package enrolled with no test edit; broken connector fails).
+  - AC11 verification gate: `tests/unit/estate_check/test_connector_estate_check.py`; `uv run python scripts/connector_estate_check.py` passes.
+  - AC12 Coverage page: `frontend/src/features/admin/sources/coverage.test.tsx` (13 tests), the coverage a11y specs, the mock-api registry test; 48 visual baselines regenerated in Docker, `visual:check` passed.
+  - AC13 workspace and images: `uv lock --check`; the lock diff adds only the ten members; `python scripts/licenses_report.py`; `tests/release/test_dockerfiles.py`; CI built and scanned the api, workers and frontend images.
+  - PRP exit: ruff, pyright and `validate_planning.py` pass; `openapi.json` and `docs/reference/**` regenerated; Snyk Code on every new path: 0 findings.
+- Deviations (recorded as clarifications 14 to 19 at plan approval and during execution):
+  - Two reserved Key Vault settings, `pseudonym_salt_uri` and `producer_vault_uri`, instead of new contract fields (C14).
+  - Separate `connector_status` store beside the shipped `sources_status` (C15).
+  - Provider ports for the stores (C16); PostgreSQL migration `0002_connector_estate` (C17).
+  - `aws-bedrock` left alone (C18).
+  - Managed-identity token port: `ConnectorDescriptor.token_scopes` and `RunContext.tokens` (C19).
+  - Coverage states grew beyond the six run states: `not_configured`, `awaiting_first_run`, `disabled` and `stale` (a run older than three intervals, at least two hours). Rows are driven by configs, so a dead worker or a retired config never shows green.
+  - Governed-write guard (`connector_runner/governed.py`): a connector creates only agent, model_deployment, grounding_source, tool, service and workload_identity drafts; updates only `grounding_source.external_labels` and `workload_identity.attributes`; writes only observed relations it owns; never approval, classification, ownership, grants or steward decisions. CI's governed-writer inventory caught the gap; `test_governed_writes.py` covers it.
+  - Edge upserts overlay every relation-specific field, such as `entitled_to.entitlements`; attribute updates merge; a re-observation that only moves `recorded_at` writes nothing.
+  - Runner settings added beyond the PRP: `NS_WORKER_CONNECTOR_RUNNER_RUN_TIMEOUT_SECONDS`, `_BACKOFF_BASE_SECONDS`, `_BACKOFF_CAP_SECONDS`, `_API_BASE_URL`.
+  - Item 7's PRP-62 hand-off dropped: aws-bedrock had already shipped.
+- Descoped items: none.
+- Review: one independent pass, APPROVED with no blocking defect; its non-blocking findings are in #538. It read the governance, egress, lease, Cosmos and coverage-service code in full and did not independently review `CoveragePage.tsx`. Before that, the orchestrator's review of item 2 found 11 defects, fixed in one rework round, and item 4 had one change request (stale state).
 - OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see estate coverage without reading code):
+  - `tests/integration/estate/test_estate_emulator.py` (Cosmos batch fence on the emulator) has not run: the `integration` marker is skipped in CI and memory was too tight locally (#538).
+  - Real DNS, TLS, Key Vault and managed-identity tokens were not exercised: no connector is built.
+  - The real-stack, real-stack-browser and hosted suites ran in CI only.
+  - No live gate, as planned.
+- Env vars for the operator: `NS_WORKER_ROLES` including `connector_runner`; `NS_WORKER_CONNECTOR_RUNNER_{TICK_SECONDS,JITTER_PERCENT,MAX_CONCURRENCY,LEASE_SECONDS,RUN_TIMEOUT_SECONDS,BACKOFF_BASE_SECONDS,BACKOFF_CAP_SECONDS,API_BASE_URL}` (or the shared `NS_API_BASE_URL`). See `docs/runbooks/connector-runner.md`.
+- Follow-up issues: #538. Hosted and Helm enabling of the role and its two containers stays with PRP-109 and PRP-63.
+- For PRP-118 onward: connectors edit only their package, their verification file and its one `mkdocs.yml` nav line. Read `connector_runner/governed.py` for what a connector may write. PRP-118 may need `entitled_to` updates through `upsert_edges` (overlaid now), and identity attribute keys merge rather than replace.
+- Product check: yes. Admin, then Coverage (`/admin/sources/coverage`), lists every installed connector with its state, reason, coverage, freshness and verification link. Unknown values are labelled, and a worker that stops reporting turns a row `stale`. Today all ten show "Not built" with the owning PRP.
