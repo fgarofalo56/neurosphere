@@ -211,9 +211,9 @@ describe("wiring", () => {
     expect(trailHref(VIOLATION)).toBe(`/governance/trail?violation_id=${VIOLATION}`);
   });
 
-  it("gates the nav entry to the roles holding audit.read", () => {
+  it("gates the nav entry on the derived audit.read permission", () => {
     expect(governanceTrailNavItems()).toEqual([
-      { to: "/governance/trail", label: "Governance trail", roles: ["Auditor", "Admin"] },
+      { to: "/governance/trail", label: "Governance trail", permission: "audit.read" },
     ]);
   });
 });

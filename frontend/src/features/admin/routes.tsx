@@ -36,13 +36,13 @@ export const adminCoreRoutes: RouteObject[] = [
 ];
 
 /**
- * Navigation is a usability aid only (the `roles` hint is cosmetic); the API decides access on
- * every request.
+ * Navigation is a usability aid only (the `permission` hint is cosmetic); the API decides access
+ * on every request.
  */
 export function adminCoreNavItems(): NavItem[] {
   return ADMIN_AREAS.map((area) => ({
     to: area.to,
     label: `Admin: ${area.label}`,
-    roles: area.roles,
+    permission: area.permission,
   }));
 }

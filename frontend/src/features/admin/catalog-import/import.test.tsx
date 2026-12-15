@@ -1,7 +1,13 @@
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { fakeFetch, problem, renderAdmin, stubResizeObserver } from "../shared/test-support";
+import {
+  fakeFetch,
+  pageCalls,
+  problem,
+  renderAdmin,
+  stubResizeObserver,
+} from "../shared/test-support";
 import { CatalogImportPage } from "./CatalogImportPage";
 import { canonicalJson, digestOf, parsePayload } from "./importPayload";
 
@@ -64,7 +70,11 @@ describe("CatalogImportPage", () => {
     await screen.findByText("Dry run is clean: every item is valid.");
     await userEvent.click(commit);
     expect(await screen.findByText("Import committed.")).toBeTruthy();
-    expect(calls.map((c) => (c.body as { dry_run: boolean }).dry_run)).toEqual([true, true, false]);
+    expect(pageCalls(calls).map((c) => (c.body as { dry_run: boolean }).dry_run)).toEqual([
+      true,
+      true,
+      false,
+    ]);
     expect(screen.getAllByTestId("import-row")).toHaveLength(2);
   });
 
@@ -94,7 +104,7 @@ describe("CatalogImportPage", () => {
     typeJson(JSON.stringify(Array.from({ length: 101 }, (_, i) => ({ id: String(i) }))));
     expect(await screen.findByText(/limit is 100/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dry run" }).hasAttribute("disabled")).toBe(true);
-    expect(calls).toHaveLength(0);
+    expect(pageCalls(calls)).toHaveLength(0);
   });
 
   it("renders payload strings as text and shows an API error", async () => {

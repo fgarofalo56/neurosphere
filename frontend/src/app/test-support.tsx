@@ -5,6 +5,8 @@ import { vi } from "vitest";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
 import { QueryProvider, createApiClient } from "../api/index.js";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
+import { parseRoles, type NsRole } from "../auth/roles";
+import { ME_ACCESS_PATH } from "./derivedAccess";
 import { DomainProvider, type DomainEntry } from "./domain";
 import { createAppRoutes, type AppRoutesOptions } from "./routes";
 
@@ -41,6 +43,37 @@ export function problemResponse(status: number): Response {
     status,
     headers: { "content-type": "application/problem+json" },
   });
+}
+
+const BACKEND_ROLE_OF: Readonly<Record<NsRole, string>> = {
+  Viewer: "viewer",
+  Analyst: "analyst",
+  Steward: "domain_steward",
+  Admin: "admin",
+  Auditor: "security_auditor",
+};
+
+function requestUrl(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
+/**
+ * Answers `GET /api/v1/me/access` as the server would for an account whose token carries `roles`:
+ * the derived roles (permissions stay empty here; tests set domain permissions through
+ * `respond`).
+ */
+function accessResponse(account: AccountInfo): Response {
+  const roles = parseRoles(account.idTokenClaims?.["roles"]).map((r) => ({
+    role: BACKEND_ROLE_OF[r],
+    source: "policy_store",
+    mapping_entry_id: null,
+    domain_count: 1,
+    customer_control: false,
+    expires_at: null,
+  }));
+  const body = { mapping_configured: false, groups_overage: false, permissions: [], roles };
+  return new Response(JSON.stringify(body), { status: 200 });
 }
 
 export function accountWith(homeAccountId: string, roles: readonly string[]): AccountInfo {
@@ -81,7 +114,11 @@ export interface ShellHarness {
 
 /** Renders the full shell with MSAL stub, query client, domain provider and a memory router. */
 export function renderShell(h: ShellHarness) {
-  const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(h.respond()));
+  const fetchImpl = vi.fn<typeof fetch>((input) =>
+    Promise.resolve(
+      requestUrl(input).includes(ME_ACCESS_PATH) ? accessResponse(h.account) : h.respond(),
+    ),
+  );
   const client = createApiClient({
     baseUrl: "http://api.test",
     getToken: () => Promise.resolve("test-credential"),

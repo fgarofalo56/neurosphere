@@ -75,6 +75,37 @@ from `--entra-tenant-id` and `--entra-client-id`, before any Azure call. For Hel
 `infra/appservice` deployments the setting is documented here only; no chart value or
 template parameter exists yet, so set it as an API environment variable yourself.
 
+### Deployment owners (issue 540)
+
+An optional top-level `owners` list names the people who own the deployment:
+`"owners": [{"object_id": "<user object id>"}]`. A listed person holds every role on every
+domain without further setup: `viewer`, `analyst`, `domain_steward`, `admin` and
+`security_auditor`, each over every active registered domain (re-read about every 30 seconds, so
+a domain created later is covered) plus the customer control domain. The document may hold only
+`owners` (no `entries`).
+
+- The match is on the verified token's object id (`oid`), for a delegated user token of the
+  mapping's tenant and audience only. An app-only token never matches. Object ids are written
+  as GUIDs, at most 8 owners, no duplicates.
+- Owner roles are mapped roles like any other: they exist only while the token is valid (they
+  expire at the token's `exp`), are never stored, and are audited as `identity.claim_role_applied`
+  with claim kind `owner`. Removing the object id from the list removes them at the next token.
+- There is still no wildcard or superuser permission. The owner holds the union of the five role
+  permission sets and nothing more. `interaction_investigator` is not part of it: it stays a
+  stored, time-bound assignment of at most 7 days.
+- Owners still need a second person. Approvals compare the pseudonymous principal id of the
+  maker with the reviewer, so holding steward, admin and auditor together does not let anyone
+  approve their own action intent, review item or policy exception. Self-approval is pinned off
+  for every review kind; a stored review policy that says otherwise is read as "forbidden" and
+  the API refuses to store one.
+- Failures use closed reason codes: `invalid_owners`, `too_many_owners`, `invalid_owner_entry`,
+  `invalid_owner_object_id`, `duplicate_owner`.
+
+On the hosted demo pass the ids with `--entra-owner-object-ids <id>,<id>` (merged into the
+mapping file when `--entra-role-mappings-file` is also given, otherwise an owners-only mapping
+bound to `--entra-tenant-id` and `--entra-client-id`). The script validates them before any Azure
+call and never prints them. Sign out and in again after a change so the new token is used.
+
 ## 3. The Entra step
 
 The mapping only says "the `admin` app role means NeuroSphere admin". Entra decides who holds
@@ -165,16 +196,18 @@ those before you turn the mapping on. The Entra role mapping panel in the consol
 
 ## 8. Display roles and API roles
 
-The console decides which entries to show from the `roles` claim of the **ID token**; the API
-decides what you may do from the **access token** and the mapping. When the frontend and the API
-use one app registration (the hosted demo sets the audience to the client id) both tokens carry
-the same app roles, so what you see matches what you may do.
+The console decides which navigation entries to show from the roles and permissions the API
+derived for your access token (`/api/v1/me/access` and `/api/v1/me/domains`), not from the
+`roles` claim of the ID token (issue 540). Each entry names the permission its page needs, so
+a page whose API would answer 403 is not listed. The ID token claim is still used for the
+account label only. Hiding an entry is not authorization: a deep link still reaches the page
+and the API still decides.
 
-When they are two app registrations, the app role must exist and be assigned on each: the
-frontend app's role only drives the menu, and the API app's role is what the mapping reads. If
-only the frontend app has it, you see the Admin pages and get 403; if only the API app has it,
-the API allows you but the menu may hide the pages. The forbidden state on Admin pages names the
-missing permission and links to "Your access", which shows what the API sees.
+The forbidden state on Admin pages names the missing permission and links to "Your access",
+which shows what the API sees. For example a plain `admin` role does not hold `audit.read`,
+`evidence.read` or `catalog.curate`, so Audit, Compliance and the review queue are not listed
+for that role alone; a deployment owner holds the auditor and steward roles as well and sees
+them.
 
 ## 9. Commercial and Government
 

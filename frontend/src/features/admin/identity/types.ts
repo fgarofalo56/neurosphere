@@ -76,7 +76,7 @@ export interface PrincipalListParams {
 }
 
 /** PRP-138: where a role in the caller's own access came from. */
-export type AccessSource = "entra_app_role" | "entra_group" | "policy_store";
+export type AccessSource = "entra_app_role" | "entra_group" | "deployment_owner" | "policy_store";
 
 export interface AccessRoleView {
   readonly role: string;
@@ -91,6 +91,8 @@ export interface AccessRoleView {
 export interface MyAccessView {
   readonly mapping_configured: boolean;
   readonly groups_overage: boolean;
+  readonly deployment_owner?: boolean;
+  readonly permissions?: readonly string[];
   readonly roles: readonly AccessRoleView[];
 }
 

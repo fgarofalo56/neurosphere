@@ -11,5 +11,7 @@ export const complianceRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function complianceNavItems(): NavItem[] {
-  return [{ to: `/${COMPLIANCE_ROUTE}`, label: "Compliance evidence", roles: ["Auditor"] }];
+  return [
+    { to: `/${COMPLIANCE_ROUTE}`, label: "Compliance evidence", permission: "evidence.read" },
+  ];
 }

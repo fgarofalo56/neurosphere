@@ -22,5 +22,9 @@ export const dashboardRoutes: RouteObject[] = DASHBOARDS.map((def) => ({
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function dashboardNavItems(): NavItem[] {
-  return DASHBOARDS.map((def) => ({ to: def.path, label: `${def.label} dashboard` }));
+  return DASHBOARDS.map((def) => ({
+    to: def.path,
+    label: `${def.label} dashboard`,
+    permission: "data.read",
+  }));
 }

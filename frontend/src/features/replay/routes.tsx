@@ -10,5 +10,5 @@ export const replayRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function replayNavItems(): NavItem[] {
-  return [{ to: REPLAY_PATH, label: "Trace replay" }];
+  return [{ to: REPLAY_PATH, label: "Trace replay", permission: "data.read" }];
 }

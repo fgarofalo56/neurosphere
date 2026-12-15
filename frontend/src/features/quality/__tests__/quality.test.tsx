@@ -117,7 +117,9 @@ function setup(path: string, opts: { body?: QualityResponse; status?: number }) 
 describe("quality page", () => {
   it("exports the route and nav item", () => {
     expect(qualityRoutes[0]?.path).toBe("quality");
-    expect(qualityNavItems()).toEqual([{ to: "/quality", label: "Quality" }]);
+    expect(qualityNavItems()).toEqual([
+      { to: "/quality", label: "Quality", permission: "data.read" },
+    ]);
   });
 
   it("asks for a domain and makes no request when none is selected", () => {

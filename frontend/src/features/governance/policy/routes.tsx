@@ -25,13 +25,18 @@ export const governancePolicyRoutes: RouteObject[] = [
 ];
 
 /**
- * Navigation is a usability aid only; the API decides access on every request, so no client
- * permission gate (PRP-106 clarification 8).
+ * Navigation is a usability aid only; the API decides access on every request. Each entry names
+ * `govpolicy.read` so nobody is shown a page whose API answers 403 (issue 540 supersedes the
+ * PRP-106 clarification 8 rule of no client gate).
  */
 export function governancePolicyNavItems(): NavItem[] {
   return [
-    { to: `/${GOVPOLICY_POLICIES_ROUTE}`, label: "Policies" },
-    { to: `/${GOVPOLICY_VIOLATIONS_ROUTE}`, label: "Violations" },
-    { to: `/${GOVPOLICY_EXCEPTIONS_ROUTE}`, label: "Policy exceptions" },
+    { to: `/${GOVPOLICY_POLICIES_ROUTE}`, label: "Policies", permission: "govpolicy.read" },
+    { to: `/${GOVPOLICY_VIOLATIONS_ROUTE}`, label: "Violations", permission: "govpolicy.read" },
+    {
+      to: `/${GOVPOLICY_EXCEPTIONS_ROUTE}`,
+      label: "Policy exceptions",
+      permission: "govpolicy.read",
+    },
   ];
 }

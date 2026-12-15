@@ -40,8 +40,14 @@ const EXISTING_LINKS = [
   "Trace replay",
 ];
 
+/** What a Viewer holds in a domain: every permission a Viewer-visible entry needs. */
+const VIEWER_PERMISSIONS = ["data.read", "grant.read", "govpolicy.read"];
+
 function emptyList(): Response {
-  return new Response(JSON.stringify({ items: [domainEntry("d:1", "One")] }), { status: 200 });
+  return new Response(
+    JSON.stringify({ items: [domainEntry("d:1", "One", "catalog", VIEWER_PERMISSIONS)] }),
+    { status: 200 },
+  );
 }
 
 function renderRealNav(roles: readonly string[]) {
@@ -53,19 +59,26 @@ function renderRealNav(roles: readonly string[]) {
   });
 }
 
+/** Permission-gated entries appear only once the domains and the derived access are known. */
+async function loaded(): Promise<HTMLElement> {
+  const nav = screen.getByRole("navigation", { name: "Primary" });
+  await within(nav).findByRole("link", { name: "Cost dashboard" });
+  return nav;
+}
+
 describe("app shell", () => {
-  it("has a Primary navigation landmark with every existing link name", () => {
+  it("has a Primary navigation landmark with every existing link name", async () => {
     renderRealNav(["Viewer"]);
-    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const nav = await loaded();
     for (const name of [...EXISTING_LINKS, "Home"]) {
       expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
     }
     expect(screen.getAllByRole("navigation", { name: "Primary" })).toHaveLength(1);
   });
 
-  it("groups the links under the section labels, in order", () => {
+  it("groups the links under the section labels, in order", async () => {
     renderRealNav(["Viewer"]);
-    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const nav = await loaded();
     const groups = within(nav).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-labelledby") !== null)).not.toContain(false);
     // Each group is labelled by its header button (not a heading).
@@ -81,14 +94,22 @@ describe("app shell", () => {
       "Latency dashboard",
       "Coverage dashboard",
       "Reconciliation",
+      "Forecast",
+      "Federation",
     ]);
-    expect(names("Agents")).toEqual(["Map", "Map table", "Trace replay", "Find an agent"]);
-    expect(names("Quality")).toEqual(["Quality", "Recommendations"]);
+    expect(names("Agents")).toEqual([
+      "Map",
+      "Map table",
+      "Trace replay",
+      "Catalog",
+      "Data access",
+      "Find an agent",
+    ]);
+    expect(names("Quality")).toEqual(["Quality", "Recommendations", "Evaluation results"]);
     expect(names("Review & curation")).toEqual(["Review", "Actions"]);
     expect(names("Governance")).toEqual([
       "Gateways",
       "Publication",
-      "Interactions",
       "Policies",
       "Violations",
       "Policy exceptions",
@@ -178,10 +199,10 @@ describe("app shell", () => {
     expect(fetchImpl.mock.calls.length).toBe(before);
   });
 
-  it("hides workspace entries the roles do not suggest, and keeps the rest", () => {
+  it("hides workspace entries the derived roles do not suggest, and keeps the rest", async () => {
     renderRealNav(["Viewer"]);
-    const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).getByRole("link", { name: "Viewer" })).toBeInTheDocument();
+    const nav = await loaded();
+    expect(await within(nav).findByRole("link", { name: "Viewer" })).toBeInTheDocument();
     for (const hidden of ["Admin", "Steward", "Auditor", "Analyst"]) {
       expect(within(nav).queryByRole("link", { name: hidden })).toBeNull();
     }
@@ -206,7 +227,7 @@ describe("app shell", () => {
     expect(screen.getAllByRole("button", { name: "Open assistant" })).toHaveLength(1);
   });
 
-  it("marks the entry for the current page", () => {
+  it("marks the entry for the current page", async () => {
     renderShell({
       account: accountWith("home-x", ["Viewer"]),
       respond: emptyList,
@@ -217,7 +238,7 @@ describe("app shell", () => {
       },
     });
     const nav = screen.getByRole("navigation", { name: "Primary" });
-    expect(within(nav).getByRole("link", { name: "Map table" })).toHaveAttribute(
+    expect(await within(nav).findByRole("link", { name: "Map table" })).toHaveAttribute(
       "aria-current",
       "page",
     );

@@ -11,8 +11,8 @@ export const workspaceRoutes: RouteObject[] = WORKSPACES.map((def) => ({
 
 /**
  * Nav entries suggested by display roles. Hidden navigation is NOT authorization: it is a
- * usability aid driven by claims. Every route stays registered and every page still calls the
- * API, which is the only place access is decided.
+ * usability aid driven by the roles the server derived (GET /api/v1/me/access). Every route stays
+ * registered and every page still calls the API, which is the only place access is decided.
  */
 export function workspaceNavItems(roles: readonly NsRole[]): NavItem[] {
   return WORKSPACES.filter((def) => roles.includes(def.persona)).map((def) => ({

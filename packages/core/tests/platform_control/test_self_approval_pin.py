@@ -3,7 +3,8 @@
 A stored review policy can never let the maker approve their own governance change: the
 registry forces ``self_approval_forbidden`` for :data:`PINNED_NO_SELF_APPROVAL`, logs the
 attempt (reason ``self_approval_pinned``), and the real decision paths refuse the maker.
-Only that flag is pinned; other kinds keep their stored override.
+Issue 540 widened the pin: every action kind and every review kind is pinned, because a
+deployment owner holds several roles. Only that flag is pinned.
 """
 
 from __future__ import annotations
@@ -150,16 +151,12 @@ def test_hostile_per_kind_override_is_pinned_and_logged(
     assert len(_pin_logs(caplog)) == 1
 
 
-def test_other_kinds_still_honor_their_override(caplog: pytest.LogCaptureFixture) -> None:
+def test_every_other_kind_is_pinned_too(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger=_LOGGER):
-        assert _hostile_overrides().resolve("maker_checker", UNPINNED).self_approval_forbidden is (
-            False
-        )
-        assert _hostile_default().resolve("maker_checker", UNPINNED).self_approval_forbidden is (
-            False
-        )
-        assert _hostile_default().resolve("maker_checker").self_approval_forbidden is False
-    assert _pin_logs(caplog) == []
+        assert _hostile_overrides().resolve("maker_checker", UNPINNED).self_approval_forbidden
+        assert _hostile_default().resolve("maker_checker", UNPINNED).self_approval_forbidden
+        assert _hostile_default().resolve("maker_checker").self_approval_forbidden
+    assert len(_pin_logs(caplog)) == 3
 
 
 @pytest.mark.parametrize("kind", FIVE)
@@ -229,8 +226,8 @@ async def test_stored_document_override_for_a_pinned_kind_is_pinned(
         other = registry.resolve("relationship", UNPINNED)
     assert pinned.self_approval_forbidden is True
     assert pinned.approver_permission is Permission.CATALOG_CURATE  # only the flag changes
-    assert other.self_approval_forbidden is False
-    assert len(_pin_logs(caplog)) == 1
+    assert other.self_approval_forbidden is True
+    assert len(_pin_logs(caplog)) == 2
 
 
 def test_stored_maker_checker_loosening_is_still_refused_by_validation() -> None:
@@ -318,11 +315,12 @@ async def test_maker_is_refused_through_the_hitl_decision(kind: str, hostile: An
     assert decision.self_approval_allowed is False
 
 
-async def test_unpinned_kind_keeps_its_stored_self_approval() -> None:
+async def test_any_action_kind_refuses_the_maker() -> None:
     service = _hitl(_hostile_overrides())
     item_id = await _open(service, UNPINNED)
-    decision = await _decide(service, item_id, MAKER_ID, MAKER)
-    assert decision.self_approval_allowed is True
+    with pytest.raises(ForbiddenError) as caught:
+        await _decide(service, item_id, MAKER_ID, MAKER)
+    assert caught.value.reason == "self_approval_forbidden"
 
 
 # -- end to end: the action service re-enforces it with the resolved policy ---------------------
@@ -368,6 +366,7 @@ async def test_action_service_refuses_the_maker_under_a_hostile_policy(kind: str
     assert caught.value.reason == SELF_APPROVAL_PROHIBITED
 
 
-async def test_action_service_still_honors_an_unpinned_override() -> None:
-    _, result = await _apply_as_maker(UNPINNED, _hostile_overrides())
-    assert result.state == "executing"
+async def test_action_service_refuses_the_maker_for_any_action_kind() -> None:
+    with pytest.raises(ForbiddenError) as caught:
+        await _apply_as_maker(UNPINNED, _hostile_overrides())
+    assert caught.value.reason == SELF_APPROVAL_PROHIBITED

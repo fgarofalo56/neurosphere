@@ -11,5 +11,5 @@ export const mapRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function mapNavItems(): NavItem[] {
-  return [{ to: MAP_PATH, label: "Map" }];
+  return [{ to: MAP_PATH, label: "Map", permission: "data.read" }];
 }

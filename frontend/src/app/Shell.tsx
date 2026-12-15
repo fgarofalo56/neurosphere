@@ -18,7 +18,6 @@ import {
   type ReactElement,
 } from "react";
 import { Outlet, useHref, useLinkClickHandler, useLocation } from "react-router";
-import { useRoles } from "../auth";
 import {
   LogoSlot,
   NeuroSphereWordmark,
@@ -31,6 +30,7 @@ import { SandboxBanner } from "../features/sandbox/SandboxBanner";
 import { DomainSwitcher } from "./DomainSwitcher";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { UserMenu } from "./UserMenu";
+import { useDerivedAccess } from "./derivedAccess";
 import { useDomainData, useSelectedDomain } from "./domain";
 import { useNavGroupStore } from "./navGroupStore";
 import {
@@ -441,9 +441,19 @@ export interface ShellProps {
 export function Shell({ staticItems, useNavItems }: ShellProps): ReactElement {
   const styles = useStyles();
   const items = useNavItems === undefined ? staticItems : useNavItems();
-  const { roles } = useRoles();
+  // Navigation hints come from what the server derived for this token, never raw token claims.
+  const derived = useDerivedAccess();
+  const roles = derived.roles;
   const data = useDomainData();
-  const permissions = data?.permissions;
+  const domainPermissions = data?.permissions;
+  const accessPermissions = derived.permissions;
+  const permissions = useMemo(
+    () =>
+      domainPermissions === undefined && accessPermissions.size === 0
+        ? undefined
+        : new Set([...(domainPermissions ?? []), ...accessPermissions]),
+    [domainPermissions, accessPermissions],
+  );
   const compact = useCompact();
   const [navOpen, setNavOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);

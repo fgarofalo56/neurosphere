@@ -339,6 +339,14 @@ def build_parser() -> argparse.ArgumentParser:
             help="JSON file with the NS_AUTH_ROLE_MAPPINGS object (keep it under temp/); "
             "validated before any az call and bound to --entra-tenant-id / --entra-client-id",
         )
+        # Issue 540: deployment owners (hold every role on every domain). Never printed.
+        p.add_argument(
+            "--entra-owner-object-ids",
+            default="",
+            help="comma-separated Entra user object ids of the deployment owners (issue 540); "
+            "merged into the role mapping as owners (up to 8), validated before any az call, "
+            "bound to --entra-tenant-id / --entra-client-id and never printed",
+        )
         # PRP-139: real-tenant mode. --data-mode is required for plan and deploy (validate_static).
         p.add_argument(
             "--data-mode",
@@ -636,6 +644,9 @@ def role_mappings_value(args: argparse.Namespace) -> dict[str, Any]:
     Refusals name a reason code only: the file holds tenant and group identifiers.
     """
     raw_path = str(getattr(args, "entra_role_mappings_file", "") or "").strip()
+    owner_ids = _csv(str(getattr(args, "entra_owner_object_ids", "") or ""))
+    if not raw_path and owner_ids:
+        return _owners_value(args, {}, owner_ids)
     if not raw_path:
         return {}
     path = Path(raw_path).resolve()
@@ -669,8 +680,51 @@ def role_mappings_value(args: argparse.Namespace) -> dict[str, Any]:
             "--entra-role-mappings-file: audience differs from --entra-client-id "
             "(role_mapping_binding_mismatch). No changes made."
         )
-    value = json.loads(text)
-    return cast("dict[str, Any]", value)
+    value = cast("dict[str, Any]", json.loads(text))
+    if owner_ids:
+        return _owners_value(args, value, owner_ids)
+    return value
+
+
+def _owners_value(
+    args: argparse.Namespace, document: dict[str, Any], owner_ids: list[str]
+) -> dict[str, Any]:
+    """``document`` with ``owners`` merged from ``--entra-owner-object-ids`` (issue 540).
+
+    Without a mapping file the result is an owners-only mapping bound to the deployed tenant and
+    client id. The merged object must parse as the API would parse it. Refusals carry a reason
+    code only: object ids are never echoed.
+    """
+    merged: dict[str, Any] = dict(document) or {
+        "tenant_id": str(args.entra_tenant_id).strip().lower(),
+        "audience": str(args.entra_client_id).strip(),
+    }
+    existing = [o for o in merged.get("owners", []) if isinstance(o, dict)]
+    present = {str(o.get("object_id", "")).lower() for o in existing}
+    for object_id in owner_ids:
+        if object_id.lower() not in present:
+            existing.append({"object_id": object_id})
+            present.add(object_id.lower())
+    merged["owners"] = existing
+    from neurosphere_core.auth.scope import ClaimRoleMappingError, parse_claim_role_mapping
+
+    try:
+        mapping = parse_claim_role_mapping(json.dumps(merged))
+    except ClaimRoleMappingError as exc:
+        raise RefusedError(
+            f"--entra-owner-object-ids is not valid ({exc.reason}). No changes made."
+        ) from None
+    if mapping is None or mapping.tenant_id != str(args.entra_tenant_id).strip().lower():
+        raise RefusedError(
+            "--entra-owner-object-ids: tenant_id differs from --entra-tenant-id "
+            "(role_mapping_binding_mismatch). No changes made."
+        )
+    if mapping.audience != str(args.entra_client_id).strip():
+        raise RefusedError(
+            "--entra-owner-object-ids: audience differs from --entra-client-id "
+            "(role_mapping_binding_mismatch). No changes made."
+        )
+    return merged
 
 
 def budget_start_value(args: argparse.Namespace) -> str:

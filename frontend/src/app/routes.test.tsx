@@ -1,13 +1,25 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryProvider, createApiClient } from "../api/index.js";
 import { createAppRoutes } from "./routes";
 
 afterEach(cleanup);
 
+/** The shell reads the caller's derived access; here the API answers nothing useful (404). */
 function renderAt(path: string, options?: Parameters<typeof createAppRoutes>[0]) {
   const router = createMemoryRouter(createAppRoutes(options), { initialEntries: [path] });
-  return render(<RouterProvider router={router} />);
+  const client = createApiClient({
+    baseUrl: "http://api.test",
+    getToken: () => Promise.resolve("test-credential"),
+    fetchImpl: () => Promise.resolve(new Response("{}", { status: 404 })),
+    maxRetries: 0,
+  });
+  return render(
+    <QueryProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryProvider>,
+  );
 }
 
 describe("createAppRoutes", () => {
