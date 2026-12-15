@@ -296,11 +296,16 @@ def span(span_id: str, attrs: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def traces_doc(spans: list[dict[str, Any]], source: str = SOURCE) -> dict[str, Any]:
+def traces_doc(
+    spans: list[dict[str, Any]], source: str = SOURCE, *, domain: str | None = None
+) -> dict[str, Any]:
+    resource = [attr("neurosphere.source_id", source)]
+    if domain is not None:
+        resource.append(attr("neurosphere.domain_id", domain))
     return {
         "resourceSpans": [
             {
-                "resource": {"attributes": [attr("neurosphere.source_id", source)]},
+                "resource": {"attributes": resource},
                 "scopeSpans": [{"scope": {"name": "synthetic"}, "spans": spans}],
             }
         ]

@@ -11,7 +11,10 @@ from neurosphere_core.interactions import (
     RAW_PART_CHARS,
     CaptureEnvelopeError,
     ExtractedBody,
+    ExtractedPart,
+    decode_any_value,
     extract_body_parts,
+    extracted_part,
 )
 from neurosphere_core.payload.guard import drop_body_fields
 
@@ -216,3 +219,94 @@ def test_envelope_round_trip() -> None:
     assert [p.part.root for p in envelope.parts] == ["prompt", "response"]
     again = ExtractedBody.from_envelope(envelope)
     assert [(p.part, p.text) for p in again.parts] == [("prompt", ask), ("response", answer)]
+
+
+def test_from_envelope_keeps_all_five_kinds_in_part_order() -> None:
+    order = ["prompt", "response", "system_instructions", "tool_input", "tool_output"]
+    texts = {kind: canary() for kind in order}
+    sent = ExtractedBody(
+        (
+            ExtractedPart("tool_output", texts["tool_output"], truncated=True),
+            ExtractedPart("tool_input", texts["tool_input"]),
+            ExtractedPart("system_instructions", texts["system_instructions"]),
+            ExtractedPart("response", texts["response"]),
+            ExtractedPart("prompt", texts["prompt"]),
+        )
+    )
+    envelope = sent.to_envelope(
+        cloud="commercial",
+        source_id="otel-gateway",
+        event_id="evt-1",
+        trace_id="4bf92f3577b34da6a3ce929d0e0e4736",
+        occurred_at="2026-11-20T10:15:00Z",
+    )
+    body = ExtractedBody.from_envelope(envelope)
+    assert [(p.part, p.text) for p in body.parts] == [(kind, texts[kind]) for kind in order]
+    assert [p.truncated for p in body.parts] == [False, False, False, False, True]
+
+
+def test_tool_attributes_are_not_body_fields() -> None:
+    names = ("tool_input", "tool_output", "gen_ai.tool.call.arguments", "gen_ai.tool.call.result")
+    span = _span(*(_attr(name, {"stringValue": canary()}) for name in names))
+    assert extract_body_parts(span) is None
+    assert drop_body_fields(span)[1] == {}
+
+
+def test_extracted_part_matches_extract_body_parts() -> None:
+    values: list[Any] = [canary() + chr(0), {"b": [1, canary()], "a": None}, None, "", "z" * 50]
+    item = [{"prompt": value} for value in values]
+    for bound in (RAW_PART_CHARS, 40):
+        body = extract_body_parts(item, raw_part_chars=bound)
+        part = extracted_part("prompt", values, raw_part_chars=bound)
+        assert body is not None
+        assert part == body.parts[0]
+    cut = extracted_part("tool_input", values, raw_part_chars=40)
+    assert cut is not None
+    assert (cut.part, cut.char_count, cut.truncated) == ("tool_input", 40, True)
+    assert cut.text not in repr(cut)
+
+
+def test_extracted_part_cannot_raise_the_raw_bound() -> None:
+    part = extracted_part(
+        "tool_output", ["y" * (RAW_PART_CHARS + 1)], raw_part_chars=RAW_PART_CHARS * 2
+    )
+    assert part is not None
+    assert part.char_count == RAW_PART_CHARS
+    assert part.truncated
+
+
+def test_extracted_part_skips_unusable_values() -> None:
+    deep: list[Any] = [canary()]
+    for _ in range(5000):
+        deep = [deep]
+    kept = canary()
+    part = extracted_part("tool_input", [deep, {1, 2}, {"k": object()}, kept])
+    assert part is not None
+    assert part.text == kept
+    assert extracted_part("tool_input", [deep]) is None
+    assert extracted_part("tool_input", [None, "", "  "]) is None
+    assert extracted_part("tool_input", []) is None
+
+
+def test_extracted_part_treats_a_bare_string_as_one_value() -> None:
+    value = canary()
+    part = extracted_part("tool_input", value)
+    assert part is not None
+    assert part.text == value
+
+
+def test_decode_any_value_feeds_extracted_part() -> None:
+    mark = canary()
+    arguments = {
+        "kvlistValue": {
+            "values": [
+                _attr("query", {"stringValue": mark}),
+                _attr("limit", {"intValue": "5"}),
+            ]
+        }
+    }
+    assert decode_any_value(arguments) == {"query": mark, "limit": "5"}
+    assert decode_any_value("not an AnyValue") is None
+    part = extracted_part("tool_input", [decode_any_value(arguments)])
+    assert part is not None
+    assert json.loads(part.text) == {"query": mark, "limit": "5"}
