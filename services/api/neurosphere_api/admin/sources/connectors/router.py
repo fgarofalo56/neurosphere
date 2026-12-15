@@ -9,6 +9,9 @@
 | POST   | ``/{config_id}/enable``   | ``If-Match`` required                   |
 | POST   | ``/{config_id}/disable``  | ``If-Match`` required                   |
 | DELETE | ``/{config_id}``          | retire, ``If-Match`` required           |
+| GET    | ``/{config_id}/worker-access``    | does the ingestion worker reach the domains |
+| POST   | ``/{config_id}/worker-access``    | grant it (needs ``policy.manage`` on them)  |
+| DELETE | ``/{config_id}/worker-access``    | revoke it where no other connector needs it |
 
 Every route needs customer-level ``config.manage`` (``require_customer_control``): a connector
 applies to the whole customer. A caller without it gets 403 and a denial record. A stored config
@@ -24,6 +27,9 @@ from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.actions.customer_control import require_customer_control
+from neurosphere_api.admin.identity.plane import IdentityAdminPlane
+from neurosphere_api.admin.identity.plane import get_plane as get_identity_plane
+from neurosphere_api.admin.identity.service import IdentityAdminService
 from neurosphere_api.admin.sources.connectors.models import (
     MAX_PAGE_LIMIT,
     ConnectorPage,
@@ -35,6 +41,11 @@ from neurosphere_api.admin.sources.connectors.service import (
     ConnectorAdminService,
     get_plane,
 )
+from neurosphere_api.admin.sources.connectors.worker_access import (
+    WorkerAccessService,
+    WorkerAccessView,
+)
+from neurosphere_api.authz import AuthzState, get_authz_state
 from neurosphere_api.middleware import correlation_id_of
 
 __all__ = ["PREFIX", "build_router"]
@@ -57,6 +68,20 @@ def _service(
 
 
 Service = Annotated[ConnectorAdminService, Depends(_service)]
+
+
+def _worker_access(
+    request: Request,
+    scope: ConfigScope,
+    plane: Annotated[ConnectorAdminPlane, Depends(get_plane)],
+    identity_plane: Annotated[IdentityAdminPlane, Depends(get_identity_plane)],
+    state: Annotated[AuthzState, Depends(get_authz_state)],
+) -> WorkerAccessService:
+    identity = IdentityAdminService(identity_plane, state, request, scope)
+    return WorkerAccessService(plane, identity, scope.customer_id)
+
+
+Access = Annotated[WorkerAccessService, Depends(_worker_access)]
 
 
 def _correlation(request: Request) -> str:
@@ -146,5 +171,17 @@ def build_router() -> APIRouter:
         document = await service.retire(_correlation(request), config_id, if_match)
         _etag(response, document.etag.root)
         return view(document)
+
+    @router.get("/{config_id}/worker-access", response_model=WorkerAccessView)
+    async def get_worker_access(config_id: ConfigPath, access: Access) -> WorkerAccessView:
+        return await access.report(config_id)
+
+    @router.post("/{config_id}/worker-access", response_model=WorkerAccessView)
+    async def grant_worker_access(config_id: ConfigPath, access: Access) -> WorkerAccessView:
+        return await access.grant(config_id)
+
+    @router.delete("/{config_id}/worker-access", response_model=WorkerAccessView)
+    async def revoke_worker_access(config_id: ConfigPath, access: Access) -> WorkerAccessView:
+        return await access.revoke(config_id)
 
     return router

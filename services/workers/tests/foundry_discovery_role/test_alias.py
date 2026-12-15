@@ -12,7 +12,11 @@ from neurosphere_workers.ingestion.foundry_discovery import FoundryDiscoveryPoll
 
 from .test_poller import AGENT_ID, AGENTS, CUSTOMER, DEPLOYMENTS, FakeReader, FakeRepo
 
-WORKER_SCOPE = SimpleNamespace(cloud="commercial", customer_id=CUSTOMER)
+WORKER_SCOPE = SimpleNamespace(
+    cloud="commercial",
+    customer_id=CUSTOMER,
+    allowed_domains=(f"commercial:{CUSTOMER}:neurosphere:domain:d1",),
+)
 
 
 class _Scopes:

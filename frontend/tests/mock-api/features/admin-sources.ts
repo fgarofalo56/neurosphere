@@ -268,8 +268,11 @@ let sheets = initialSheets();
 let settings = initialSettings();
 let reviewPolicy = initialPolicy();
 let reviewVersion = 1;
+/** Domains the ingestion worker has been granted (issue #540); empty until a grant. */
+let workerDomains = new Set<string>();
 
 export function resetAdminSources(): void {
+  workerDomains = new Set<string>();
   producers = initialProducers();
   connectors = initialConnectors();
   budgets = initialBudgets();
@@ -470,6 +473,36 @@ async function connectorRoutes(ctx: FeatureMockContext, rest: string): Promise<v
   if (connector === undefined) return problem(ctx, 404, "not_found", "connector_not_found");
   if (method === "GET" && parts.length === 1) {
     return json(ctx, 200, connector, { etag: q(connector.version, "connector") });
+  }
+  if (parts[1] === "worker-access") {
+    // Mirrors services/api WorkerAccessView; no If-Match (the API reads the stored ETag itself).
+    const view = (retained: string[] = []): Record<string, unknown> => ({
+      connector_id: connector.connector_id,
+      worker_configured: true,
+      has_access: connector.domain_ids.every((d) => workerDomains.has(d)),
+      can_grant: true,
+      domains: connector.domain_ids.map((d) => ({
+        domain_id: d,
+        has_access: workerDomains.has(d),
+      })),
+      retained_domains: retained,
+    });
+    if (method === "GET") return json(ctx, 200, view());
+    if (method === "POST") {
+      connector.domain_ids.forEach((d) => workerDomains.add(d));
+      return json(ctx, 200, view());
+    }
+    if (method === "DELETE") {
+      const others = new Set(
+        connectors
+          .filter((c) => c.connector_id !== connector.connector_id && c.status !== "retired")
+          .flatMap((c) => c.domain_ids),
+      );
+      const retained = connector.domain_ids.filter((d) => others.has(d)).sort();
+      connector.domain_ids.filter((d) => !others.has(d)).forEach((d) => workerDomains.delete(d));
+      return json(ctx, 200, view(retained));
+    }
+    return json(ctx, 405, { error: "method not allowed" });
   }
   if (method !== "PUT" && method !== "DELETE" && method !== "POST") {
     return json(ctx, 405, { error: "method not allowed" });

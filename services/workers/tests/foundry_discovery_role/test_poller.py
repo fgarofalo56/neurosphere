@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -13,19 +14,28 @@ from neurosphere_connector_foundry import (
     project_endpoint,
 )
 from neurosphere_core.cloud.profile import CloudName
-from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError, RateLimitedError
+from neurosphere_core.errors import (
+    DependencyTransientError,
+    ForbiddenError,
+    InvalidSchemaError,
+    RateLimitedError,
+)
 from neurosphere_workers.ingestion.foundry_discovery import (
     FoundryDiscoveryPoller,
     ProjectTarget,
 )
 
 CUSTOMER = "synthco"
-SCOPE = object()
+DOMAIN = f"commercial:{CUSTOMER}:neurosphere:domain:d1"
+SCOPE = SimpleNamespace(allowed_domains=(DOMAIN,))
 
 
 class FakeScopes:
+    def __init__(self, scope: Any = SCOPE) -> None:
+        self._scope = scope
+
     async def get(self) -> Any:
-        return SCOPE
+        return self._scope
 
 
 class FakeRepo:
@@ -95,12 +105,13 @@ def _poller(
         cloud=cloud,
         project_endpoint=project_endpoint(cloud, "res-one", "proj-one"),
     )
+    domain = f"{cloud.value}:{CUSTOMER}:neurosphere:domain:d1"
     return FoundryDiscoveryPoller(
         targets=[ProjectTarget("res-one/proj-one", connector)],
         repository=cast(Any, repo),
-        scope_provider=FakeScopes(),
+        scope_provider=FakeScopes(SimpleNamespace(allowed_domains=(domain,))),
         customer_id=CUSTOMER,
-        domain_id=f"{cloud.value}:{CUSTOMER}:neurosphere:domain:d1",
+        domain_id=domain,
         cloud=cloud.value,
     )
 
@@ -126,6 +137,16 @@ async def test_tick_creates_drafts_once_and_second_tick_creates_nothing() -> Non
     await poller.tick()
     assert poller.last_status.created == 0
     assert poller.last_status.existing == 2
+
+
+async def test_tick_without_worker_access_to_the_domain_raises_a_specific_reason() -> None:
+    repo = FakeRepo()
+    poller = _poller(FakeReader(AGENTS, DEPLOYMENTS), repo)
+    poller._scopes = FakeScopes(SimpleNamespace(allowed_domains=()))  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(ForbiddenError) as raised:
+        await poller.tick()
+    assert raised.value.reason == "worker_domain_access_missing"
+    assert repo.docs == {}
 
 
 async def test_existing_curated_entity_is_untouched() -> None:

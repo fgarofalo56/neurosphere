@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `c3cc8c206a2a77b2e90240502155b9424fdaeede`. Generated: 2026-12-15.
+> Source commit: `5e47d93580e9e029ef29cfedf8a338b7f52c89fc`. Generated: 2026-12-15.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 277 operations on 235 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 280 operations on 236 paths.
 
 ## Status and verification
 
@@ -53,6 +53,9 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-connectors | DELETE | `/api/v1/admin/sources/connectors/{config_id}` | Retire Connector |
 | admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/disable` | Disable Connector |
 | admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/enable` | Enable Connector |
+| admin-connectors | GET | `/api/v1/admin/sources/connectors/{config_id}/worker-access` | Get Worker Access |
+| admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/worker-access` | Grant Worker Access |
+| admin-connectors | DELETE | `/api/v1/admin/sources/connectors/{config_id}/worker-access` | Revoke Worker Access |
 | admin-coverage | GET | `/api/v1/admin/sources/coverage` | Estate Coverage |
 | admin-identity | GET | `/api/v1/admin/identity/principals` | List Principals |
 | admin-identity | GET | `/api/v1/admin/identity/principals/{principal_id}` | Get Principal |
@@ -458,6 +461,27 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Enable Connector
 - Parameters: `config_id` (path, required), `If-Match` (header, required)
 - Responses: `200` `ConnectorView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/sources/connectors/{config_id}/worker-access`
+
+- Operation id: `get_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_get`
+- Summary: Get Worker Access
+- Parameters: `config_id` (path, required)
+- Responses: `200` `WorkerAccessView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/admin/sources/connectors/{config_id}/worker-access`
+
+- Operation id: `grant_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_post`
+- Summary: Grant Worker Access
+- Parameters: `config_id` (path, required)
+- Responses: `200` `WorkerAccessView`; `422` `HTTPValidationError`
+
+#### DELETE `/api/v1/admin/sources/connectors/{config_id}/worker-access`
+
+- Operation id: `revoke_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_delete`
+- Summary: Revoke Worker Access
+- Parameters: `config_id` (path, required)
+- Responses: `200` `WorkerAccessView`; `422` `HTTPValidationError`
 
 ### Tag: admin-coverage
 
