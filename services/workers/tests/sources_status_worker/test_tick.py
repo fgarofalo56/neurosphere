@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import pytest
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
+from neurosphere_core.errors import ForbiddenError
 from neurosphere_core.gateway import GatewayRegistration, InMemoryGatewayStore, gateway_id_for
 from neurosphere_core.sources_status import (
     ConnectorRunStatus,
@@ -124,6 +125,33 @@ async def test_a_crashing_tick_is_recorded_failed_and_still_raises() -> None:
 
     with pytest.raises(ValueError, match="store outage"):
         await recording(repo, boom, RunObservation("ok"))()
+    stored = await repo.get(CUSTOMER, "foundry_discovery")
+    assert stored is not None
+    assert (stored.state, stored.reason) == ("failed", "tick_error")
+
+
+async def test_a_known_reason_on_a_taxonomy_error_is_recorded_and_still_raises() -> None:
+    repo = InMemorySourceStatusRepository()
+
+    async def denied() -> None:
+        raise ForbiddenError("secret detail", reason="worker_domain_access_missing")
+
+    with pytest.raises(ForbiddenError):
+        await recording(repo, denied, RunObservation("ok"))()
+    stored = await repo.get(CUSTOMER, "foundry_discovery")
+    assert stored is not None
+    assert (stored.state, stored.reason) == ("failed", "worker_domain_access_missing")
+
+
+@pytest.mark.parametrize("reason", [None, "something_else", "source_access_denied"])
+async def test_an_unknown_reason_on_a_taxonomy_error_stays_tick_error(reason: str | None) -> None:
+    repo = InMemorySourceStatusRepository()
+
+    async def denied() -> None:
+        raise ForbiddenError("detail", reason=reason)
+
+    with pytest.raises(ForbiddenError):
+        await recording(repo, denied, RunObservation("ok"))()
     stored = await repo.get(CUSTOMER, "foundry_discovery")
     assert stored is not None
     assert (stored.state, stored.reason) == ("failed", "tick_error")

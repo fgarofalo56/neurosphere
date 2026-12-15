@@ -7,7 +7,7 @@ import {
   webLightTheme,
 } from "@fluentui/react-components";
 import { axe } from "vitest-axe";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   fakeFetch,
   problem,
@@ -553,5 +553,157 @@ describe("ProducersPage empty state", () => {
     renderAdmin(<ProducersPage />, impl);
     const link = await screen.findByTestId("empty-connectors-link");
     expect(link.getAttribute("href")).toBe("/admin/sources/connectors#first-sources");
+  });
+});
+
+describe("ConnectorsPage worker access (issue #540)", () => {
+  const MANAGER = {
+    items: [
+      {
+        domain_id: FINANCE,
+        display_name: "Finance",
+        display_name_source: "catalog",
+        cloud: "commercial",
+        permissions: ["data.read", "policy.manage"],
+      },
+    ],
+  };
+  const READER = {
+    items: [{ ...MANAGER.items[0], permissions: ["data.read"] }],
+  };
+  const MISSING: SourcesAdminStatus = {
+    sources: STATUS.sources,
+    connectors: [
+      {
+        kind: "gateway_poll",
+        state: "failed",
+        reason: "worker_domain_access_missing",
+        last_success_at: null,
+        last_attempt_at: STAMP,
+        counts: {},
+      },
+    ],
+  };
+  const VIEW = {
+    connector_id: "gw-poll-main",
+    worker_configured: true,
+    has_access: true,
+    can_grant: true,
+    domains: [{ domain_id: FINANCE, has_access: true }],
+    retained_domains: [],
+  };
+
+  function world(
+    me: typeof MANAGER,
+    extra?: (req: FakeRequest) => ReturnType<Parameters<typeof fakeFetch>[0]>,
+  ) {
+    return fakeFetch((req) => {
+      const custom = extra?.(req);
+      if (custom !== undefined) return custom;
+      if (req.url.pathname === "/api/v1/me/domains") return { body: me };
+      if (req.url.pathname === SOURCES_STATUS_PATH) return { body: MISSING };
+      if (req.url.pathname === connectorPaths.workerAccess("gw-poll-main")) return { body: VIEW };
+      if (req.url.pathname === connectorPaths.one("gw-poll-main")) {
+        return { body: CONNECTOR, headers: { ETag: '"connector-1"' } };
+      }
+      return { body: { items: [CONNECTOR] } };
+    });
+  }
+
+  it("names the domain and offers Grant worker access to a policy.manage holder", async () => {
+    const { impl, calls } = world(MANAGER);
+    renderAdmin(<ConnectorsPage />, impl);
+    const reason = await screen.findByTestId("run-reason");
+    expect(reason.textContent).toBe("The ingestion worker has no access to Finance.");
+    await userEvent.click(screen.getByRole("button", { name: "Grant worker access" }));
+    const result = await screen.findByTestId("worker-access-result");
+    expect(result.textContent).toContain("Worker access granted");
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.url.pathname).toBe(connectorPaths.workerAccess("gw-poll-main"));
+    expect(post?.headers.get("If-Match")).toBeNull();
+  });
+
+  it("explains who can grant it when the caller lacks policy.manage", async () => {
+    const { impl, calls } = world(READER as typeof MANAGER);
+    renderAdmin(<ConnectorsPage />, impl);
+    await screen.findByTestId("run-reason");
+    expect(screen.queryByRole("button", { name: "Grant worker access" })).toBeNull();
+    const note = await screen.findByTestId("worker-access-needs-policy-manage");
+    expect(note.textContent).toContain("policy.manage");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("shows the API refusal when the grant fails", async () => {
+    const { impl } = world(MANAGER, (req) =>
+      req.method === "POST" ? problem(403, "forbidden", "policy_manage_required") : undefined,
+    );
+    renderAdmin(<ConnectorsPage />, impl);
+    await userEvent.click(await screen.findByRole("button", { name: "Grant worker access" }));
+    const result = await screen.findByTestId("worker-access-result");
+    expect(result.getAttribute("role")).toBe("alert");
+    expect(result.textContent).toContain("could not be granted");
+  });
+
+  it("grants automatically after a create when the caller holds policy.manage", async () => {
+    const created = { ...CONNECTOR, connector_id: "gw-poll-main" };
+    const { impl, calls } = world(MANAGER, (req) =>
+      req.method === "POST" && req.url.pathname === connectorPaths.list()
+        ? { status: 201, body: created }
+        : undefined,
+    );
+    renderAdmin(<ConnectorsPage />, impl);
+    await userEvent.click(await screen.findByRole("button", { name: "Create connector" }));
+    await userEvent.type(dialog().getByLabelText(/Connector id/), "gw-poll-main");
+    await userEvent.click(await dialog().findByLabelText(/Finance/));
+    await userEvent.click(submit());
+    await screen.findByTestId("change-done");
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.method === "POST" && c.url.pathname === connectorPaths.workerAccess("gw-poll-main"),
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("does not try to grant after a create without policy.manage", async () => {
+    const { impl, calls } = world(READER as typeof MANAGER, (req) =>
+      req.method === "POST" && req.url.pathname === connectorPaths.list()
+        ? { status: 201, body: CONNECTOR }
+        : undefined,
+    );
+    renderAdmin(<ConnectorsPage />, impl);
+    await userEvent.click(await screen.findByRole("button", { name: "Create connector" }));
+    await userEvent.type(dialog().getByLabelText(/Connector id/), "gw-poll-main");
+    await userEvent.click(await dialog().findByLabelText(/Finance/));
+    await userEvent.click(submit());
+    await screen.findByTestId("change-done");
+    expect(calls.filter((c) => c.url.pathname.endsWith("/worker-access"))).toHaveLength(0);
+  });
+
+  it("shows a loading state, not 'status unavailable', while the status request is pending", async () => {
+    const { impl } = world(MANAGER);
+    const pending = vi.fn<typeof fetch>((input, init) =>
+      String(input).includes(SOURCES_STATUS_PATH)
+        ? new Promise<Response>(() => undefined)
+        : impl(input, init),
+    );
+    renderAdmin(<ConnectorsPage />, pending);
+    await screen.findAllByTestId("connector-row");
+    expect(screen.getAllByTestId("status-loading")).toHaveLength(4);
+    expect(screen.getByTestId("run-status-loading")).toBeTruthy();
+    expect(screen.queryByText("status unavailable")).toBeNull();
+    expect(screen.queryByText("Status unavailable")).toBeNull();
+  });
+
+  it("reserves 'status unavailable' for a failed status request", async () => {
+    const { impl } = world(MANAGER, (req) =>
+      req.url.pathname === SOURCES_STATUS_PATH ? { status: 500, body: { detail: "boom" } } : undefined,
+    );
+    renderAdmin(<ConnectorsPage />, impl);
+    await screen.findAllByTestId("connector-row");
+    expect(await screen.findAllByText("status unavailable")).toHaveLength(4);
+    expect(screen.queryByTestId("status-loading")).toBeNull();
   });
 });
