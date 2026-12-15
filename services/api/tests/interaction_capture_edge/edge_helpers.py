@@ -47,6 +47,7 @@ DOMAIN = f"commercial:{CUSTOMER}:neurosphere:domain:support"
 OTHER_DOMAIN = f"commercial:{CUSTOMER}:neurosphere:domain:sales"
 TRACE = "0af7651916cd43dd8448eb211c80319c"
 KEK_URI = "https://synthetic-kv.vault.azure.net/keys/ns-content-kek"
+GOV_KEK_URI = "https://synthetic-kv.vault.usgovcloudapi.net/keys/ns-content-kek"
 POLICY_ID = "support-capture"
 POLICY_VERSION = 4
 FIXED_NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
@@ -181,10 +182,15 @@ def producer(**overrides: Any) -> ProducerRegistration:
     return ProducerRegistration(**fields)
 
 
-def service(publisher: InMemoryPublisher, registration: ProducerRegistration) -> IngestService:
+def service(
+    publisher: InMemoryPublisher,
+    registration: ProducerRegistration,
+    *,
+    edge_cloud: str = "commercial",
+) -> IngestService:
     return IngestService(
         settings=IngestSettings(),
-        edge_cloud="commercial",
+        edge_cloud=edge_cloud,
         authenticator=RegisteredCredentialAuthenticator(StaticProducerRegistry([registration])),
         publisher=publisher,
         limiter=TokenBucketLimiter(1000.0, 1000),
@@ -201,11 +207,12 @@ async def edge_capture(
     opt_in: bool = True,
     max_items_per_request: int = 100,
     pipeline_kwargs: dict[str, Any] | None = None,
+    cloud: str = "commercial",
 ) -> tuple[EdgeCapture, InMemoryInteractionStore, RecordingAudit]:
     monkeypatch.setenv("NS_ENV", "local")
     store = InMemoryInteractionStore(
         LocalFileKeyWrapper(tmp_path / "interaction-kek.bin"),
-        kek_uri=KEK_URI,
+        kek_uri=GOV_KEK_URI if cloud == "government" else KEK_URI,
         policy=retention(opt_in=opt_in),
     )
     policy_store = InMemoryCapturePolicyStore()
@@ -219,7 +226,7 @@ async def edge_capture(
     capture = EdgeCapture(
         matcher,
         pipeline,
-        domain_audit_writer(audit, cloud="commercial"),
+        domain_audit_writer(audit, cloud=cloud),
         max_items_per_request=max_items_per_request,
     )
     return capture, store, audit
@@ -296,11 +303,16 @@ def span(span_id: str, attrs: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def traces_doc(spans: list[dict[str, Any]], source: str = SOURCE) -> dict[str, Any]:
+def traces_doc(
+    spans: list[dict[str, Any]], source: str = SOURCE, *, domain: str | None = None
+) -> dict[str, Any]:
+    resource = [attr("neurosphere.source_id", source)]
+    if domain is not None:
+        resource.append(attr("neurosphere.domain_id", domain))
     return {
         "resourceSpans": [
             {
-                "resource": {"attributes": [attr("neurosphere.source_id", source)]},
+                "resource": {"attributes": resource},
                 "scopeSpans": [{"scope": {"name": "synthetic"}, "spans": spans}],
             }
         ]

@@ -18,9 +18,7 @@ from neurosphere_api.ingest import (
     configure_ingest,
 )
 from neurosphere_api.ingest import capture as edge_module
-from neurosphere_api.ingest import otlp_mapping as om
 from neurosphere_api.ingest.capture import edge_correlation_id
-from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
 from neurosphere_core.audit.content_guard import assert_metadata_only
 from neurosphere_core.cloud import Settings
 from neurosphere_core.payload import find_body_fields
@@ -107,13 +105,6 @@ async def test_capture_target_failure_is_edge_error_not_500(
 async def test_rejected_span_with_body_does_not_shift_the_next_capture(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    original = om.map_span
-
-    def with_domain(*args: Any, **kwargs: Any) -> TelemetryEvent:
-        event = original(*args, **kwargs)
-        return TelemetryEvent.model_validate({**event.model_dump(mode="json"), "domain_id": DOMAIN})
-
-    monkeypatch.setattr(om, "map_span", with_domain)
     r = await rig(tmp_path, monkeypatch)
     first_mark, second_mark = h.canary(), h.canary()
     rejected = h.span("b7ad6b7169203331", {"gen_ai.prompt": f"first {first_mark}"})
@@ -121,7 +112,7 @@ async def test_rejected_span_with_body_does_not_shift_the_next_capture(
     accepted = h.span("b7ad6b7169203332", {"gen_ai.prompt": f"second {second_mark}"})
 
     result = await r.service.ingest_otlp_traces(
-        r.producer, json.dumps(h.traces_doc([rejected, accepted])).encode()
+        r.producer, json.dumps(h.traces_doc([rejected, accepted], domain=DOMAIN)).encode()
     )
 
     assert result.accepted == 1

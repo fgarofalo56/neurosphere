@@ -30,6 +30,7 @@ from typing import Annotated, Any, Final
 
 from fastapi import Depends, Query, Request
 from neurosphere_core.auth.scope import Permission, permits, permits_customer_wide
+from neurosphere_core.cloud import CloudName
 from neurosphere_core.errors import ForbiddenError, NotFoundError
 from neurosphere_core.interactions import CapturePolicy, CapturePolicyStore, StoredCapturePolicy
 from neurosphere_core.scope import IdentityScope
@@ -41,6 +42,7 @@ from neurosphere_api.admin.capture.models import (
     PolicyStateCounts,
     counters_view,
     policy_view,
+    source_views,
 )
 from neurosphere_api.audit.access import CUSTOMER_SCOPE_REQUIRED, record_denial
 from neurosphere_api.authz import AuthzState, get_authz_state, require
@@ -255,4 +257,9 @@ async def read_status(request: Request, read: CaptureReadScope) -> CaptureStatus
         policies_truncated=truncated,
         counters=None if snapshot is None else counters_view(snapshot),
         counters_scope="customer",
+        sources=source_views(
+            off_reason,
+            government=app_state.settings.cloud_profile.cloud is CloudName.GOVERNMENT,
+            snapshot=snapshot,
+        ),
     )

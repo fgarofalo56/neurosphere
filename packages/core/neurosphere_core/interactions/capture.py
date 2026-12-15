@@ -11,6 +11,12 @@ parts (Clarification 6): ``prompt`` <- ``prompt``, ``gen_ai.prompt``, ``gen_ai.i
 ``system_instructions`` <- ``gen_ai.system_instructions``. Structured values (message lists,
 OTLP ``arrayValue`` / ``kvlistValue``) are serialised deterministically to JSON text.
 
+``tool_input`` and ``tool_output`` (PRP-111) are never produced by :func:`extract_body_parts`:
+tool attribute names are not body fields and stay out of the payload guard. A caller that knows
+which values are tool content builds those parts with :func:`extracted_part` (after
+:func:`decode_any_value` for an OTLP attribute), or sends a ``ContentEnvelope``
+(:meth:`ExtractedBody.from_envelope`).
+
 Size caps never run before detection. Extraction only bounds each raw part (``RAW_PART_CHARS``,
 far below the redaction engine's 1,000,000-character budget); the pipeline redacts the whole
 bounded part and caps only the REDACTED text. A detectable value that straddles a cap (a card
@@ -37,6 +43,9 @@ domain segment, so the domain of the agent is not checked here (the trail and th
 check it against the catalog). The ingest edge does not resolve ``agent_version_id`` (telemetry
 carries no version and capture is a hot path with no catalog read); readers map agent to version
 through the catalog and the approval intents.
+
+:class:`CaptureEvent` also names the ``capture_source`` written to the record: the caller's own
+knowledge of the path the content took, never a value the producer sent.
 
 Captured values are secret-grade: they never appear in an exception, a log record, a ``repr``,
 an audit event or a counter label. Only reason codes, ids and counts leave this module.
@@ -90,6 +99,8 @@ from neurosphere_core.payload.guard import is_body_field, normalize_field_name
 __all__ = [
     "AUDIT_OP_CAPTURE",
     "AUDIT_OP_CAPTURE_DROPPED",
+    "CAPTURE_SOURCE_EDGE_PUSH",
+    "CAPTURE_SOURCE_GATEWAY_LOG",
     "CAPTURE_SOURCE_OTLP_ATTRIBUTES",
     "DEFAULT_MAX_CONTENT_CHARS",
     "DEFAULT_QUEUE_CAPACITY",
@@ -103,13 +114,17 @@ __all__ = [
     "CaptureEvent",
     "CapturePipeline",
     "CaptureRateLimitProtocol",
+    "CaptureSource",
     "CaptureStats",
     "CaptureStore",
     "CaptureTarget",
     "ExtractedBody",
     "ExtractedPart",
     "FailureReason",
+    "PartName",
+    "decode_any_value",
     "extract_body_parts",
+    "extracted_part",
     "interaction_pointer",
     "owned_canonical_id",
     "redaction_config_for",
@@ -132,6 +147,10 @@ TRUNCATION_GUARD_CHARS: Final = 512
 #: How far back a capped cut looks for whitespace before cutting hard.
 _SOFT_CUT_WINDOW: Final = 64
 
+#: How captured content reached the pipeline (PRP-99 ``InteractionRecord.capture_source``).
+CaptureSource = Literal["edge_push", "otlp_attributes", "gateway_log"]
+CAPTURE_SOURCE_EDGE_PUSH: Final = "edge_push"
+CAPTURE_SOURCE_GATEWAY_LOG: Final = "gateway_log"
 CAPTURE_SOURCE_OTLP_ATTRIBUTES: Final = "otlp_attributes"
 AUDIT_OP_CAPTURE: Final = "interaction.capture"
 AUDIT_OP_CAPTURE_DROPPED: Final = "interaction.capture_dropped"
@@ -152,9 +171,15 @@ _METER_NAME: Final = "neurosphere_core.interactions.capture"
 #: mode fails closed.
 _REDACTION_MODES: Final = frozenset({"redact_all_detections", "redact_listed"})
 
-PartName = Literal["prompt", "response", "system_instructions"]
+PartName = Literal["prompt", "response", "system_instructions", "tool_input", "tool_output"]
 #: Part order: also the order the per-interaction budget is spent in.
-_PART_ORDER: Final[tuple[PartName, ...]] = ("prompt", "response", "system_instructions")
+_PART_ORDER: Final[tuple[PartName, ...]] = (
+    "prompt",
+    "response",
+    "system_instructions",
+    "tool_input",
+    "tool_output",
+)
 
 _PROMPT_NAMES: Final = frozenset({"prompt", "gen_ai.prompt", "gen_ai.input.messages", "messages"})
 _RESPONSE_NAMES: Final = frozenset(
@@ -275,13 +300,16 @@ class ExtractedBody:
 
     @classmethod
     def from_envelope(cls, envelope: ContentEnvelope) -> ExtractedBody:
-        """Adapt a ``ContentEnvelope`` (``edge_push``, PRP-111) to the pipeline input."""
-        parts: list[ExtractedPart] = []
-        for item in envelope.parts:
-            kind = item.part.root
-            if kind not in _PART_ORDER:
-                continue  # tool parts arrive with PRP-111
-            parts.append(ExtractedPart(kind, _sanitize(item.text), bool(item.truncated)))
+        """Adapt a ``ContentEnvelope`` (``edge_push``, PRP-111) to the pipeline input.
+
+        Every part kind is kept, in part order whatever order the producer sent, so the
+        per-interaction budget is spent the same way for every source.
+        """
+        parts = [
+            ExtractedPart(item.part.root, _sanitize(item.text), bool(item.truncated))
+            for item in envelope.parts
+        ]
+        parts.sort(key=lambda part: _PART_ORDER.index(part.part))
         return cls(tuple(parts), field_count=len(envelope.parts))
 
 
@@ -308,8 +336,11 @@ def _escape_pointer(token: str) -> str:
 _SCALAR_KEYS: Final = ("stringValue", "intValue", "doubleValue", "boolValue", "bytesValue")
 
 
-def _decode_any_value(value: Any) -> Any:
-    """OTLP/JSON ``AnyValue`` -> plain JSON value. Iterative; unknown shapes become ``None``."""
+def decode_any_value(value: Any) -> Any:
+    """One OTLP/JSON ``AnyValue`` -> plain JSON value, ready for :func:`extracted_part`.
+
+    Iterative; unknown shapes become ``None``. The result is secret-grade.
+    """
     holder: list[Any] = [None]
     stack: list[tuple[Any, Any, Any]] = [(value, holder, 0)]
     while stack:
@@ -369,6 +400,44 @@ def _serialize(value: Any) -> str | None:
 
 def _sanitize(text: str) -> str:
     return _SURROGATE.sub(_REPLACEMENT_CHAR, _CONTROL.sub(" ", text))
+
+
+def _try_serialize(value: Any) -> tuple[str | None, bool]:
+    """``(text, skipped)``; ``skipped`` for an unserialisable or too deep value (no exception
+    leaves here, so none can carry the value)."""
+    try:
+        return _serialize(value), False
+    except (TypeError, ValueError, RecursionError):
+        return None, True
+
+
+def _bounded_part(
+    kind: PartName, chunks: Sequence[str], raw_part_chars: int
+) -> ExtractedPart | None:
+    """``chunks`` joined with a newline, bounded, then sanitised; ``None`` when blank."""
+    bound = max(0, min(int(raw_part_chars), RAW_PART_CHARS))
+    joined = "\n".join(chunks)
+    truncated = len(joined) > bound
+    bounded = _sanitize(joined[:bound] if truncated else joined)
+    if not bounded.strip():
+        return None
+    return ExtractedPart(kind, bounded, truncated)
+
+
+def extracted_part(
+    kind: PartName, values: Sequence[Any], *, raw_part_chars: int = RAW_PART_CHARS
+) -> ExtractedPart | None:
+    """One part of ``kind`` from plain JSON values, exactly as :func:`extract_body_parts` builds
+    its parts; ``None`` when nothing is left to keep.
+
+    For content a caller located itself, such as tool attributes (decode an OTLP ``AnyValue``
+    with :func:`decode_any_value` first). Values nested too deep or not serialisable are
+    skipped; no error ever carries a value. A bare string is one value, not a sequence of
+    characters (joined by newlines, a credential in it would escape detection).
+    """
+    items: Sequence[Any] = (values,) if isinstance(values, str) else values
+    chunks = [text for text, _skipped in map(_try_serialize, items) if text]
+    return _bounded_part(kind, chunks, raw_part_chars)
 
 
 def _placeholder_spans(text: str) -> list[tuple[int, int]]:
@@ -445,7 +514,7 @@ def _find_body_values(item: Any) -> list[tuple[str, str, Any]]:
                             (
                                 child_path,
                                 normalize_field_name(key),
-                                _decode_any_value(element["value"]),
+                                decode_any_value(element["value"]),
                             )
                         )
                         continue
@@ -466,7 +535,6 @@ def extract_body_parts(item: Any, *, raw_part_chars: int = RAW_PART_CHARS) -> Ex
     """
     if not isinstance(item, (dict, list)):
         return None
-    bound = max(0, min(int(raw_part_chars), RAW_PART_CHARS))
     texts: dict[PartName, list[str]] = {}
     field_count = 0
     skipped = 0
@@ -475,27 +543,19 @@ def extract_body_parts(item: Any, *, raw_part_chars: int = RAW_PART_CHARS) -> Ex
         if part is None:  # pragma: no cover - every body-field name maps to a part
             continue
         field_count += 1
-        try:
-            text = _serialize(value)
-        except (TypeError, ValueError, RecursionError):
+        text, unusable = _try_serialize(value)
+        if unusable:
             # Unserialisable or too deep: the field is not captured (counted, never echoed).
             skipped += 1
-            continue
-        if text:
+        elif text:
             texts.setdefault(part, []).append(text)
     if not texts:
         return None
     parts: list[ExtractedPart] = []
     for kind in _PART_ORDER:
-        chunks = texts.get(kind)
-        if not chunks:
-            continue
-        joined = "\n".join(chunks)
-        truncated = len(joined) > bound
-        bounded = _sanitize(joined[:bound] if truncated else joined)
-        if not bounded.strip():
-            continue
-        parts.append(ExtractedPart(kind, bounded, truncated))
+        extracted = _bounded_part(kind, texts.get(kind, ()), raw_part_chars)
+        if extracted is not None:
+            parts.append(extracted)
     if not parts:
         return None
     return ExtractedBody(tuple(parts), field_count=field_count, skipped=skipped)
@@ -540,6 +600,8 @@ class CaptureEvent:
     agent_id: str | None = None
     #: An owned ``agent_version`` id when the caller knows it; the ingest edge never does.
     agent_version_id: str | None = None
+    #: Set by the calling edge from what it knows of the path; never named by the producer.
+    capture_source: CaptureSource = CAPTURE_SOURCE_OTLP_ATTRIBUTES
 
 
 def owned_canonical_id(value: object, cloud: str, customer_id: str, entity_type: str) -> bool:
@@ -958,7 +1020,7 @@ class CapturePipeline:
                 "trace_id": event.trace_id,
                 "span_id": event.span_id,
                 "correlation_id": event.correlation_id,
-                "capture_source": CAPTURE_SOURCE_OTLP_ATTRIBUTES,
+                "capture_source": event.capture_source,
                 "occurred_at": event.occurred_at,
                 "captured_at": format_timestamp(captured_at),
                 "agent_id": event.agent_id,

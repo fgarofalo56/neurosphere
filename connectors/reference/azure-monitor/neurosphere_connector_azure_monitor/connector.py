@@ -49,6 +49,7 @@ from neurosphere_contracts.connectors.v1.connector_manifest import (
 )
 from neurosphere_core.cloud.profile import CloudName
 from neurosphere_core.errors import (
+    CapabilityUnavailableError,
     DependencyTransientError,
     ForbiddenError,
     InvalidSchemaError,
@@ -60,10 +61,17 @@ from neurosphere_core.payload import drop_body_fields
 
 from neurosphere_connector_azure_monitor.auth import TokenProvider
 from neurosphere_connector_azure_monitor.endpoints import MonitorEndpoints, endpoints_for
+from neurosphere_connector_azure_monitor.gateway_content import (
+    GatewayContentResult,
+    assemble_content,
+)
 from neurosphere_connector_azure_monitor.queries import (
     APP_INSIGHTS_KINDS,
     MAX_ROWS,
+    CaptureAuthorization,
     MonitorSource,
+    SourceKind,
+    content_template,
     template_for,
 )
 
@@ -123,6 +131,7 @@ class PollResult:
 class _Page:
     rows: list[dict[str, Any]]
     partial: bool
+    has_error: bool = False  # the 200 body carried an ``error`` of any code
 
 
 def _retry_after(response: httpx.Response) -> int | None:
@@ -206,6 +215,57 @@ class AzureMonitorConnector(BaseConnector):
                 RateLimitedError(result.retry_after_seconds or 0, "azure monitor throttled a slice")
             )
         return result
+
+    async def read_gateway_content(
+        self,
+        workspace_id: str,
+        authorization: CaptureAuthorization,
+        *,
+        start: datetime,
+        end: datetime,
+    ) -> GatewayContentResult:
+        """Read APIM LLM message content for one window, as transient values (PRP-111).
+
+        Separate from ``poll`` on purpose: nothing here reaches ``PollResult``, health, freshness
+        or a log, and no exception carries or chains to response data. Refused outside Commercial
+        before any token or request, whatever ``allow_unverified_government`` says.
+        """
+        if self._endpoints.cloud is not CloudName.COMMERCIAL:
+            raise CapabilityUnavailableError(
+                "apim_llm_content_government_unverified",
+                "API Management message content is unverified in this cloud",
+            )
+        text = content_template(authorization)
+        workspace = MonitorSource(SourceKind.APIM_GATEWAY, workspace_id).source_id  # GUID check
+        if start.tzinfo is None or end.tzinfo is None or start >= end:
+            raise ValueError("start and end must be timezone-aware and start before end")
+        outcome = await self._content_outcome(
+            f"{self._endpoints.log_analytics_base}/v1/workspaces/{workspace}/query",
+            {"json": {"query": text, "timespan": f"{_fmt(start)}/{_fmt(end)}"}},
+            authorization,
+        )
+        if isinstance(outcome, NeuroSphereError):
+            raise outcome
+        return outcome
+
+    async def _content_outcome(
+        self, url: str, kwargs: dict[str, Any], authorization: CaptureAuthorization
+    ) -> GatewayContentResult | NeuroSphereError:
+        # Errors are returned, not raised, so the caller raises them outside any ``except`` block:
+        # a chained JSONDecodeError holds the whole body in ``doc``, ``from None`` would still
+        # leave it in ``__context__``, and the traceback frames would hold the response.
+        try:
+            response = await self._send(url, self._endpoints.log_analytics_scope, kwargs)
+        except NeuroSphereError as exc:
+            exc.__cause__ = exc.__context__ = None
+            return exc.with_traceback(None)
+        try:
+            page = self._parse(response)
+            return assemble_content(page.rows, authorization, has_error=page.has_error)
+        except Exception:  # any parsing error may quote content, so none is passed on
+            return DependencyTransientError(
+                "azure monitor returned an unreadable body", upstream_invalid=True
+            )
 
     async def _poll(self, sources: list[MonitorSource], watermark: datetime | None) -> PollResult:
         b = self._bounds
@@ -402,4 +462,8 @@ class AzureMonitorConnector(BaseConnector):
         rows = [dict(zip(names, row, strict=False)) for row in raw_rows]
         error = body.get("error")
         partial_error = isinstance(error, dict) and error.get("code") == "PartialError"
-        return _Page(rows=rows, partial=partial_error or len(rows) >= MAX_ROWS)
+        return _Page(
+            rows=rows,
+            partial=partial_error or len(rows) >= MAX_ROWS,
+            has_error=error is not None,
+        )
