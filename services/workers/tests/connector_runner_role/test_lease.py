@@ -47,15 +47,15 @@ def _report() -> UsageReport:
 
 async def test_two_runners_never_run_the_same_config_concurrently() -> None:
     gate = asyncio.Event()
-    running = 0
-    peak = 0
+    # Concurrency seen inside collect, appended on every entry: [in flight at entry, ...].
+    seen: list[int] = []
+    running: list[int] = [0]
 
     async def collect(_ctx: RunContext) -> RunResult:
-        nonlocal running, peak
-        running += 1
-        peak = max(peak, running)
+        running[0] += 1
+        seen.append(running[0])
         await gate.wait()
-        running -= 1
+        running[0] -= 1
         return RunResult()
 
     world = World()
@@ -66,11 +66,11 @@ async def test_two_runners_never_run_the_same_config_concurrently() -> None:
     await _settle()
     await b.tick()
     await _settle()
-    assert peak == 1
+    assert seen == [1], seen  # only one replica entered collect while the gate was shut
     gate.set()
     await a.drain()
     await b.drain()
-    assert peak == 1
+    assert max(seen) == 1, seen
     status = await world.statuses.get(CUSTOMER, "cfg-a")
     assert status is not None and status.state == "healthy"
 

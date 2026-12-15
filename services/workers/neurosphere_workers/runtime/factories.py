@@ -134,7 +134,6 @@ from neurosphere_workers.connector_config import (
     resolve_foundry_discovery_settings,
     resolve_gateway_poll_settings,
 )
-from neurosphere_workers.connector_runner.build import build_connector_runner
 from neurosphere_workers.detections.role import build_detections
 from neurosphere_workers.evaluation.budget import BudgetLedger, BudgetLimits
 from neurosphere_workers.evaluation.labels import (
@@ -643,6 +642,13 @@ async def _hitl_service(
         # PRP-107: queue assignment/escalation events in the notification outbox.
         notifiers=tuple(n for n in (build_outbox_notifier(cfg, cosmos),) if n is not None),
     )
+
+
+async def build_connector_runner(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    """The ``connector_runner`` role (PRP-117); imported lazily (CodeQL cyclic-import rule)."""
+    from neurosphere_workers.connector_runner.build import build_connector_runner as _build
+
+    return await _build(cfg, lifetime)
 
 
 async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:

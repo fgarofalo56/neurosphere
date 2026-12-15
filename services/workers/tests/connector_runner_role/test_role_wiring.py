@@ -145,7 +145,25 @@ def test_the_role_is_registered_and_part_of_all() -> None:
     assert ROLE_NAMES[-1] == "connector_runner"
     assert parse_roles("connector_runner") == ("connector_runner",)
     assert "connector_runner" in parse_roles("all")
-    assert BUILDERS["connector_runner"] is build_connector_runner
+    assert "connector_runner" in BUILDERS
+
+
+async def test_the_role_table_delegates_to_the_runner_builder_lazily(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # factories imports the builder inside a wrapper (CodeQL cyclic-import rule): the table entry
+    # is the wrapper, and calling it reaches connector_runner.build.build_connector_runner.
+    calls: list[tuple[object, object]] = []
+    sentinel = object()
+
+    async def fake(cfg: Any, lifetime: Any) -> Any:
+        calls.append((cfg, lifetime))
+        return sentinel
+
+    monkeypatch.setattr(build_module, "build_connector_runner", fake)
+    cfg, lifetime = object(), object()
+    assert await BUILDERS["connector_runner"](cfg, lifetime) is sentinel  # type: ignore[arg-type]
+    assert calls == [(cfg, lifetime)]
 
 
 # -- idle ---
