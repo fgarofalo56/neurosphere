@@ -356,9 +356,9 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 | 3 | merged | worktree-agent-a8a70227a3b679426 | sonnet; merged 6584dca4, follow-up 304b13ee, 2026-12-14; touched suites 1509 passed, pyright 0; governed-write guard dispatched after CI caught the new catalog writer |
 | 4 | merged | worktree-agent-a7e520818f3bbcb82 | sonnet; merged 0cff868d, 2026-12-14, after one change request (coverage rows driven by configs, stale state); worker, store and SDK suites 1476 passed, API suites 814 passed, Postgres schema check clean; Cosmos emulator test written but not run locally |
 | 5 | merged | worktree-agent-a826dd6394b03c39d | sonnet; merged e038acbb, 2026-12-14; conformance, estate_check, SDK and docs suites 394 passed, pyright 0; two docs nav lines added at merge |
-| 6 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
-| 7 | todo | | |
-| 8 | todo | | |
+| 6 | merged | worktree-agent-ab1d81f5a294c2bdc | sonnet; merged 35ea87aa, 2026-12-14; vitest 401 passed, a11y coverage 21 passed, route suites 272 passed; 48 visual baselines regenerated in Docker, check passed; real-stack and hosted suites not run locally |
+| 7 | merged | worktree-agent-a8225740b1c5632c7 | sonnet; merged 30416144, 2026-12-14; docs suite 178 passed |
+| 8 | in-progress | prp-117-connector-runner-foundation | orchestrator; close-out and review 2026-12-14 |
 
 ## Completion note (filled at ship)
 - Date and PR:
