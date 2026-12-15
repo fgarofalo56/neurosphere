@@ -259,6 +259,22 @@ CONTAINERS: Final[tuple[ContainerSpec, ...]] = (
         default_ttl=TTL_PER_ITEM,
         notes="PRP-107 builds the store and sets the expiry per row",
     ),
+    # --- estate connector runner (PRP-117, W26 stores owner) ----------------------------------
+    ContainerSpec(
+        "connector_status",
+        _CUSTOMER,
+        "neurosphere_core.admin.estate.cosmos",
+        notes=(
+            "PRP-117: two document types, 'status:<config_id>' and 'lease:<config_id>' "
+            "(a status write is a batch with the lease check); no secret, URL or vendor body"
+        ),
+    ),
+    ContainerSpec(
+        "estate_usage",
+        _CUSTOMER,
+        "neurosphere_core.admin.estate.cosmos",
+        notes="PRP-117: aggregate usage reports only, id is the report id; no per-user rows",
+    ),
     # --- platform-control write target (PRP-108) ----------------------------------------------
     ContainerSpec(
         "platform_control_snapshots",

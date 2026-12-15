@@ -30,6 +30,12 @@ from azure.storage.blob.aio import ContainerClient
 from neurosphere_connector_azure_billing import AzureBillingConnector, AzureBlobExportSource
 from neurosphere_core.actions.cosmos_store import CosmosExecutionControl, CosmosIntentStore
 from neurosphere_core.admin import CosmosAdminConfigRepository
+from neurosphere_core.admin.estate.cosmos import (
+    DEFAULT_STATUS_CONTAINER,
+    DEFAULT_USAGE_CONTAINER,
+    CosmosConnectorStatusRepository,
+    CosmosUsageReportRepository,
+)
 from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
 from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.auth.revocation import CosmosRevocationStore
@@ -488,6 +494,23 @@ def _aggregate_stores(ctx: BackendContext) -> object:
     )
 
 
+def _estate_stores(ctx: BackendContext) -> object:
+    """``(lease store, status repository, usage repository)`` of ``connector_runner`` (PRP-117).
+
+    Option ``db`` (required): the database handle, as the neighbouring container ports take it.
+    The lease store and the status repository share the ``connector_status`` container (a status
+    write is one batch with the lease check); the usage repository writes ``estate_usage`` and
+    reads the same lease documents for its fence.
+    """
+    options = _options(ctx, ("db",), "estate_stores")
+    db = options["db"]
+    statuses = CosmosConnectorStatusRepository(db.get_container_client(DEFAULT_STATUS_CONTAINER))
+    usage = CosmosUsageReportRepository(
+        db.get_container_client(DEFAULT_USAGE_CONTAINER), statuses.leases
+    )
+    return (statuses.leases, statuses, usage)
+
+
 def _catalog_store(ctx: BackendContext) -> object:
     options = _options(ctx, ("db",), "catalog_store")
     return CosmosCatalogRepository(options["db"].get_container_client(_CATALOG_CONTAINER))
@@ -815,3 +838,4 @@ def register(registry: WorkerBackendRegistry) -> None:
     registry.register(target, WorkerPortName.policy_stack_stores, _policy_stack_stores)
     registry.register(target, WorkerPortName.billing_reader, _billing_reader)
     registry.register(target, WorkerPortName.azure_monitor_poller, _azure_monitor_poller)
+    registry.register(target, WorkerPortName.estate_stores, _estate_stores)

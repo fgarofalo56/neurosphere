@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `9d4ab877b2fbff9bda85b0a6dc49098e19cab0e7`. Generated: 2026-12-14.
+> Source commit: `f618ed7819d7a6a6ad5b0005effe59c52b78faf8`. Generated: 2026-12-14.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 276 operations on 234 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 277 operations on 235 paths.
 
 ## Status and verification
 
@@ -53,6 +53,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-connectors | DELETE | `/api/v1/admin/sources/connectors/{config_id}` | Retire Connector |
 | admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/disable` | Disable Connector |
 | admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/enable` | Enable Connector |
+| admin-coverage | GET | `/api/v1/admin/sources/coverage` | Estate Coverage |
 | admin-identity | GET | `/api/v1/admin/identity/principals` | List Principals |
 | admin-identity | GET | `/api/v1/admin/identity/principals/{principal_id}` | Get Principal |
 | admin-identity | PUT | `/api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id}` | Put Domain Membership |
@@ -457,6 +458,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Enable Connector
 - Parameters: `config_id` (path, required), `If-Match` (header, required)
 - Responses: `200` `ConnectorView`; `422` `HTTPValidationError`
+
+### Tag: admin-coverage
+
+#### GET `/api/v1/admin/sources/coverage`
+
+- Operation id: `estate_coverage_api_v1_admin_sources_coverage_get`
+- Summary: Estate Coverage
+- Description: What each installed estate connector covers and how fresh it is. Rows come from the customer's active connector configurations and the installed connectors: a config with a status shows it, one never run is `awaiting_first_run`, a switched-off one is `disabled`, a connector with no config is `not_built` (with its reason) or `not_configured`. A run state whose last run is older than three intervals (at least two hours) is `stale` with reason `connector_runner_not_reporting`. Statuses of retired configurations are not listed. Unknown values are null, never 0. Customer-level `config.manage` only.
+- Responses: `200` `CoveragePage`
 
 ### Tag: admin-identity
 

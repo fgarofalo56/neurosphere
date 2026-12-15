@@ -16,6 +16,7 @@
     "sources_status",
     "quarantine",
     "catalog_revisions",
+    "estate",
     "agent_identity",
     "interactions",
     "interaction_explorer",
@@ -31,6 +32,12 @@
       "step": false
     },
     "admin_connectors": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "admin_coverage": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -500,6 +507,7 @@
     "POST /api/v1/admin/sources/producers/{producer_id}/rotate rotate_producer",
     "POST /api/v1/admin/sources/producers/{producer_id}/disable disable_producer",
     "POST /api/v1/admin/sources/producers/{producer_id}/enable enable_producer",
+    "GET /api/v1/admin/sources/coverage estate_coverage",
     "GET /api/v1/admin/quarantine list_quarantine",
     "GET /api/v1/admin/quarantine/{doc_id} get_quarantine_record",
     "POST /api/v1/admin/platform/domains create_domain",
@@ -1062,6 +1070,15 @@
       "class": "neurosphere_api:CopilotToolAuditor",
       "reaches": [
         "neurosphere_api:ReadAuditStats"
+      ]
+    },
+    "estate_coverage": {
+      "class": "neurosphere_api:CoveragePlane",
+      "reaches": [
+        "neurosphere_core:CosmosConnectorLeaseStore",
+        "neurosphere_core:CosmosConnectorStatusRepository",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
       ]
     },
     "evaluation_pilot_dataset_ids": {

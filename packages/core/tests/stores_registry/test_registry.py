@@ -78,6 +78,9 @@ WIRE_CONTRACT: dict[str, tuple[str, ...]] = {
     "policy_violations": ("/customer_id", "/domain_id"),
     "policy_exceptions": ("/customer_id", "/domain_id"),
     "notification_outbox": ("/customer_id",),
+    # estate connector runner (PRP-117)
+    "connector_status": ("/customer_id",),
+    "estate_usage": ("/customer_id",),
     # platform-control rollback snapshots (PRP-108)
     "platform_control_snapshots": ("/customer_id",),
 }

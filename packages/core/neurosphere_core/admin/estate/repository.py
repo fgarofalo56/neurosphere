@@ -17,8 +17,16 @@ Every read and write takes the customer id explicitly (it is the partition key);
 
 Fencing: ``save`` and ``put`` take the :class:`ConnectorLease` the writer believes it holds. The
 write is refused with :class:`LeaseLostError` unless the stored lease still has that holder and
-ETag and has not expired at ``now``. A runner that lost its lease therefore cannot write status or
+fence and has not expired at ``now``. A runner that lost its lease therefore cannot write status or
 usage over the new holder, even if it never noticed.
+
+Lease ETag and fence. ``ConnectorLease.etag`` is ``"<fence>.<generation>"``: the fence is minted by
+``acquire`` and never changes while the holder keeps the lease; the generation increases on every
+``renew`` and ``release``. A lease is *held* when holder and fence equal the stored ones and it has
+not expired; the generation is not compared. So a ``renew`` that lands while a ``save`` or ``put``
+is in flight, or a Cosmos status batch that rewrites the lease document to fence the write (which
+changes the document's physical ``_etag``), never turns the holder's own next ``renew``,
+``release`` or ``save`` into a lost lease. Only a takeover (a new ``acquire``) invalidates a lease.
 """
 
 from __future__ import annotations
@@ -40,10 +48,37 @@ __all__ = [
     "ConnectorStatusRepository",
     "LeaseLostError",
     "UsageReportRepository",
+    "bump_etag",
+    "clamp_limit",
+    "fence_of",
+    "new_etag",
 ]
 
 LEASE_LOST: Final = "connector_lease_lost"
 MAX_LIST: Final = 500
+
+
+def new_etag(fence: str) -> str:
+    """The first ETag of a lease minted for ``fence``."""
+    return f"{fence}.0"
+
+
+def fence_of(etag: str) -> str:
+    """The part of a lease ETag that identifies the acquisition (before the first dot)."""
+    return etag.partition(".")[0]
+
+
+def bump_etag(etag: str) -> str:
+    """The next ETag of the same acquisition (a renewal or a release)."""
+    fence, _, generation = etag.partition(".")
+    return f"{fence}.{int(generation) + 1 if generation.isdigit() else 1}"
+
+
+def clamp_limit(limit: int) -> int:
+    """A list ``limit`` bounded to :data:`MAX_LIST`; a non-positive one is a programming error."""
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    return min(limit, MAX_LIST)
 
 
 class LeaseLostError(StaleVersionError):
@@ -77,7 +112,7 @@ class ConnectorLeaseStore(ABC):
 
     @abstractmethod
     async def holds(self, lease: ConnectorLease, *, now: datetime) -> bool:
-        """True while the stored lease equals ``lease`` (holder, ETag) and has not expired."""
+        """True while the stored lease has ``lease``'s holder and fence and has not expired."""
 
 
 class ConnectorStatusRepository(ABC):
