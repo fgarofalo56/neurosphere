@@ -164,6 +164,8 @@ class FakeEdge:
         self.hang: list[str] = []
         #: Every 429 the edge answered, by route.
         self.refused: list[str] = []
+        #: Every answered request, in order, as (route, body, status).
+        self.answered: list[tuple[str, Any, int]] = []
 
     async def handler(self, request: httpx.Request) -> httpx.Response:
         route = request.url.path.removeprefix("/api/v1/ingest/")
@@ -181,6 +183,7 @@ class FakeEdge:
             self.after(route)
         if response.status_code == 429:
             self.refused.append(route)
+        self.answered.append((route, body, response.status_code))
         return response
 
     def _answer(self, route: str, body: Any) -> httpx.Response:

@@ -64,10 +64,18 @@ edge drop the last ``TRUNCATION_GUARD_CHARS`` characters. This is a heuristic, n
 the poller cannot see the chunk times, so a streamed exchange that outlasts the margin can still be
 cut without the flag.
 
-Content is sent at most once per poll of a window. A window that is held in step 5, or whose
-watermark could not be stored, is polled again, and an exchange whose content was already accepted
-can then be captured a second time; the step 5 case is counted as ``may_recapture``. Content lives
-in local variables only and is logged as counts.
+Content is posted at most once per event while this worker runs. The poller remembers the
+``(gateway id, event id)`` of every content post the edge accepted with a 202, and also of every
+post that ended in a timeout or network error (the edge may have stored it: never post content
+twice). A window that is held in step 3 or 5, or whose watermark could not be stored, is polled
+again; a remembered event is then sent as telemetry without content and counted as
+``content_already_accepted``. The memory holds ids and event times only, never content; it is
+capped at ``ACCEPTED_CONTENT_CAP`` entries (oldest evicted first), and a gateway's entries are
+dropped once its watermark has passed them. Limit: it is lost on a worker restart, and an evicted
+entry is forgotten, so a held window re-read after either can capture an exchange a second time
+(interaction ids are minted at the edge). Follow-up: keep the accepted ids on the gateway
+registration for a durable guard. With capture off nothing is remembered. Content lives in local
+variables only and is logged as counts.
 """
 
 from __future__ import annotations
@@ -77,6 +85,7 @@ import dataclasses
 import logging
 import math
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -116,6 +125,7 @@ from neurosphere_workers.ingestion.gateway_poll.capture import (
 from neurosphere_workers.ingestion.gateway_poll.settings import GatewayPollSettings
 
 __all__ = [
+    "ACCEPTED_CONTENT_CAP",
     "COST_CENTER_EXTENSION",
     "RETRY_AFTER_MAX_SECONDS",
     "STATUS_CLOUD_MISMATCH",
@@ -126,6 +136,7 @@ __all__ = [
     "STATUS_REFUSED_GOVERNMENT",
     "STATUS_STALLED",
     "TELEMETRY_RETRIES",
+    "AcceptedContent",
     "ConnectorFactory",
     "GatewayPoller",
     "IngestClient",
@@ -161,6 +172,8 @@ TELEMETRY_RETRIES: Final = 3
 #: ...after waiting its ``Retry-After``, clamped to this many seconds (one second when absent).
 RETRY_AFTER_MAX_SECONDS: Final = 5.0
 _DEFAULT_RETRY_AFTER: Final = 1.0
+#: At most this many accepted content events are remembered per worker; the oldest go first.
+ACCEPTED_CONTENT_CAP: Final = 50_000
 
 
 class MonitorPort(Protocol):
@@ -380,20 +393,63 @@ class _ContentBudget:
         return None
 
 
+class AcceptedContent:
+    """Ids of the content events the edge accepted, or may have (a timeout or network error).
+
+    Keyed by ``(gateway id, event id)`` with the event's time; never any content. Bounded at
+    ``cap`` entries, oldest evicted first, and a gateway's entries are forgotten once its watermark
+    has passed them, since that part of the window can no longer be re-read. In memory only: lost
+    on a worker restart.
+    """
+
+    def __init__(self, cap: int = ACCEPTED_CONTENT_CAP) -> None:
+        self._cap = cap
+        self._seen: OrderedDict[tuple[str, str], datetime | None] = OrderedDict()
+
+    def __len__(self) -> int:
+        return len(self._seen)
+
+    def has(self, gateway_id: str, event_id: str) -> bool:
+        return (gateway_id, event_id) in self._seen
+
+    def add(self, gateway_id: str, event_id: str, at: datetime | None) -> None:
+        key = (gateway_id, event_id)
+        self._seen[key] = at
+        self._seen.move_to_end(key)
+        while len(self._seen) > self._cap:
+            self._seen.popitem(last=False)
+
+    def forget_before(self, gateway_id: str, watermark: datetime) -> None:
+        """Drop the gateway's entries older than ``watermark``; an untimed one waits for the cap."""
+        stale = [
+            key
+            for key, at in self._seen.items()
+            if key[0] == gateway_id and at is not None and at < watermark
+        ]
+        for key in stale:
+            del self._seen[key]
+
+
 def _telemetry_wait(retry_after: float | None) -> float:
     return min(
         RETRY_AFTER_MAX_SECONDS, _DEFAULT_RETRY_AFTER if retry_after is None else retry_after
     )
 
 
-def _near_edge(data: Mapping[str, Any], start: datetime, end: datetime, margin: timedelta) -> bool:
-    """True when the event lies within ``margin`` of either end of the window (or its time is
-    unreadable), so a chunk of its message may lie outside the window the content read covered."""
+def _event_time(data: Mapping[str, Any]) -> datetime | None:
+    """The event's time; ``None`` when missing, unreadable or without a timezone."""
     try:
         at = datetime.fromisoformat(str(data["event_time"]))
     except (KeyError, ValueError):
-        return True
-    if at.tzinfo is None:
+        return None
+    return None if at.tzinfo is None else at
+
+
+def _near_edge(data: Mapping[str, Any], start: datetime, end: datetime, margin: timedelta) -> bool:
+    """True when the event lies within ``margin`` of either end of the window (or its time is
+    unreadable), so a chunk of its message may lie outside the window the content read covered."""
+    at = _event_time(data)
+    if at is None:
         return True
     return at - start < margin or end - at < margin
 
@@ -444,6 +500,13 @@ class GatewayPoller:
         self._cloud = cloud
         self._factory = connector_factory
         self._clock = clock
+        #: Content already accepted by the edge, so a re-read of a held window never re-posts it.
+        self._accepted = AcceptedContent()
+
+    @property
+    def accepted_content(self) -> AcceptedContent:
+        """Ids of the content events the edge accepted (or may have); for inspection."""
+        return self._accepted
 
     async def tick(self) -> None:
         tally = CaptureTally()
@@ -502,6 +565,8 @@ class GatewayPoller:
             )
             return _Outcome(status=STATUS_REFUSED_GOVERNMENT)
         assert gateway.workspace_id is not None
+        if gateway.poll_watermark is not None:
+            self._accepted.forget_before(gateway.id, gateway.poll_watermark)
         now = self._clock()
         cfg = self._settings
         watermark = gateway.poll_watermark or now - timedelta(seconds=cfg.lookback_seconds)
@@ -534,11 +599,21 @@ class GatewayPoller:
         tally: dict[str, int] = {}
         events = self._events(gateway, result, cost_centers, tally)
         # Events with content wait for their own request, keyed by id with any duplicate rows.
+        # One whose content an earlier read of this window already had accepted goes in the
+        # batch, without content: it is never posted to /interactions twice.
         held: dict[str, list[dict[str, Any]]] = {}
         batch: list[dict[str, Any]] = []
+        again: set[str] = set()
         for event in events:
-            (held.setdefault(event["id"], []) if event["id"] in content else batch).append(event)
-        before = capture.content_posted + capture.content_post_ambiguous
+            event_id = event["id"]
+            if event_id in content and self._accepted.has(gateway.id, event_id):
+                again.add(event_id)
+                batch.append(event)
+            elif event_id in content:
+                held.setdefault(event_id, []).append(event)
+            else:
+                batch.append(event)
+        capture.content_already_accepted += len(again)
         try:
             await self._post(batch, capture)
             fallback = await self._post_content(
@@ -546,11 +621,9 @@ class GatewayPoller:
             )
             await self._post(fallback, capture)
         except IngestPostError as exc:
-            capture.may_recapture += (
-                capture.content_posted + capture.content_post_ambiguous - before
-            )
             # Nothing is acknowledged: the watermark stays, the window is re-polled and the
-            # pipeline dedupes whatever did land.
+            # pipeline dedupes whatever did land. Content accepted here is remembered, so the
+            # re-poll sends those events without it.
             logger.warning(
                 "ingest post failed",
                 extra={"event": "gateway_poll.ingest_failed", "status": exc.status},
@@ -719,6 +792,10 @@ class GatewayPoller:
                     blocked = await budget.slot()
                     if blocked is None:
                         posted = await self._post_interaction(rows[0], envelope, limit)
+            if posted is not None and (posted.capture is not None or posted.ambiguous):
+                # Remembered at once (ids only), before anything else in this window can fail:
+                # a timeout may have been stored too, and content is never posted twice.
+                self._accepted.add(gateway.id, event_id, _event_time(rows[0]["data"]))
             if posted is not None and posted.capture is not None:
                 capture.content_posted += 1
                 capture.captured += posted.capture == "captured"
@@ -830,7 +907,6 @@ class GatewayPoller:
             updated = _apply(current, outcome, self._clock())
             try:
                 await self._store.replace(updated, if_match=current.etag)
-                return
             except StaleVersionError:
                 if attempt == 1:
                     logger.warning(
@@ -842,6 +918,11 @@ class GatewayPoller:
                 if fresh is None:
                     return
                 current = fresh
+            else:
+                if updated.poll_watermark is not None:
+                    # That part of the window is never read again: forget its accepted content.
+                    self._accepted.forget_before(gateway.id, updated.poll_watermark)
+                return
 
 
 def _count_metadata_only(

@@ -115,9 +115,9 @@ class CaptureTally:
     telemetry_retries: int = 0
     #: Exchanges near an end of the polled window, whose parts were sent as truncated.
     window_edge_truncated: int = 0
-    #: Accepted (or ambiguous) content posts in a window that is held, so a re-poll may capture
-    #: them again.
-    may_recapture: int = 0
+    #: Exchanges of a re-read window whose content the edge had already accepted (or may have),
+    #: sent as telemetry without it instead of being posted again.
+    content_already_accepted: int = 0
     government_skipped: int = 0
 
 

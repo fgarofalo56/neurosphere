@@ -288,10 +288,10 @@ async def test_a_refused_content_post_falls_back_once_without_content(
     assert rig.edge.batch_ids == [["corr-a"]]
     assert (stored.poll_status, stored.poll_watermark) == (STATUS_OK, END)
     seen = counts(caplog)
-    assert (seen["content_posted"], seen["fallback"], seen["may_recapture"]) == (1, 1, 0)
+    assert (seen["content_posted"], seen["fallback"], seen["content_already_accepted"]) == (1, 1, 0)
 
 
-async def test_a_failed_fallback_holds_the_window_and_counts_the_recapture_risk(
+async def test_a_failed_fallback_holds_the_window_and_remembers_the_accepted_content(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     rig, _ = content_rig(exchange("corr-a"), exchange("corr-b"))
@@ -299,7 +299,9 @@ async def test_a_failed_fallback_holds_the_window_and_counts_the_recapture_risk(
     stored = await rig.run()
     assert rig.edge.batch_ids == [["corr-plain"], ["corr-b"]]
     assert (stored.poll_status, stored.poll_watermark) == (STATUS_INGEST_FAILED, START)
-    assert counts(caplog)["may_recapture"] == 1
+    assert counts(caplog)["content_already_accepted"] == 0
+    assert rig.poller.accepted_content.has(stored.id, "corr-a")  # accepted, then held
+    assert not rig.poller.accepted_content.has(stored.id, "corr-b")  # refused: may go again
 
 
 # -- scope lifetime ----------------------------------------------------------------------------
