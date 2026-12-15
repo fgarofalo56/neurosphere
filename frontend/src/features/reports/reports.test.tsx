@@ -192,7 +192,9 @@ function viewRoutes(r: ReportView, runReply: Reply = { status: 200, body: run() 
 describe("exports", () => {
   it("exports routes and nav items without wiring them into the app", () => {
     expect(reportsRoutes.map((r) => r.path)).toEqual(["reports", "reports/view"]);
-    expect(reportsNavItems()).toEqual([{ to: "/reports", label: "Reports" }]);
+    expect(reportsNavItems()).toEqual([
+      { to: "/reports", label: "Reports", permission: "data.read" },
+    ]);
   });
 });
 

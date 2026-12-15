@@ -161,7 +161,9 @@ function setup(path: string, routes: Record<string, Reply | ((c: Call) => Reply)
 describe("exports", () => {
   it("exports the routes and nav item", () => {
     expect(reviewRoutes.map((r) => r.path)).toEqual(["review", "review/item"]);
-    expect(reviewNavItems()).toEqual([{ to: "/review", label: "Review" }]);
+    expect(reviewNavItems()).toEqual([
+      { to: "/review", label: "Review", permission: "data.read" },
+    ]);
   });
 });
 

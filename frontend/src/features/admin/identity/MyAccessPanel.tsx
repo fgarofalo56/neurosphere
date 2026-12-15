@@ -22,6 +22,7 @@ export const MY_ACCESS_ID = "my-access";
 const SOURCE_TONE: Record<AccessSource, StatusTone> = {
   entra_app_role: "info",
   entra_group: "info",
+  deployment_owner: "info",
   policy_store: "neutral",
 };
 

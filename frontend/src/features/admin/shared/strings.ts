@@ -29,6 +29,7 @@ export const ADMIN_STRINGS = {
     sources: {
       entra_app_role: "Entra app role",
       entra_group: "Entra group",
+      deployment_owner: "Deployment owner",
       policy_store: "Policy store",
     },
     wholeDeployment: "Whole deployment",

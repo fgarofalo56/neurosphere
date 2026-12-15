@@ -36,13 +36,16 @@ export interface NavItem {
   /** Section the entry is listed under. Entries without a group render first, without a header. */
   readonly group?: NavGroup;
   /**
-   * Show the entry only when the caller holds one of these display roles (from token claims).
+   * Show the entry only when the caller holds one of these display roles, as DERIVED by the server
+   * (`GET /api/v1/me/access`), never from raw token claims.
    * Visibility is a usability aid; the API still decides every request.
    */
   readonly roles?: readonly NsRole[];
   /**
    * Show the entry only when the caller holds this permission in at least one readable domain
-   * (from `GET /api/v1/me/domains`). Hidden until the list is known.
+   * (from `GET /api/v1/me/domains`) or in a derived role (`GET /api/v1/me/access`). Set it to the
+   * permission the entry's primary API call requires, so no entry is shown whose API answers 403.
+   * Hidden until the lists are known.
    */
   readonly permission?: string;
 }

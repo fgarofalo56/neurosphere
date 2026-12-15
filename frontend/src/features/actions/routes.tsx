@@ -11,5 +11,5 @@ export const actionsRoutes: RouteObject[] = [
 
 /** Navigation is a usability aid only; the API decides access on every request. */
 export function actionsNavItems(): NavItem[] {
-  return [{ to: "/actions", label: "Actions" }];
+  return [{ to: "/actions", label: "Actions", permission: "data.read" }];
 }

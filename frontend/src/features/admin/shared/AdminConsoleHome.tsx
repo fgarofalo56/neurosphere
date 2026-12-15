@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Link } from "react-router";
 import { PageTemplate, Panel } from "../../../design-system";
-import { ADMIN_AREAS } from "./areas";
+import { useVisibleAreas } from "./useVisibleAreas";
 import { ADMIN_STRINGS } from "./strings";
 import { checklistCounts, restartCount, useChecklist, useSettings } from "./systemHooks";
 
@@ -10,6 +10,7 @@ import { checklistCounts, restartCount, useChecklist, useSettings } from "./syst
  * and the restart-required count. A summary that cannot be read is "unknown", never zero.
  */
 export function AdminConsoleHome({ title }: { readonly title: string }): ReactElement {
+  const areas = useVisibleAreas();
   const checklist = useChecklist({});
   const settings = useSettings({});
   const counts = checklist.isSuccess ? checklistCounts(checklist.data) : undefined;
@@ -19,7 +20,7 @@ export function AdminConsoleHome({ title }: { readonly title: string }): ReactEl
     <PageTemplate title={title} description={ADMIN_STRINGS.consoleDescription} layout="grid">
       <Panel title={ADMIN_STRINGS.areasHeading}>
         <ul data-testid="admin-areas">
-          {ADMIN_AREAS.map((area) => (
+          {areas.map((area) => (
             <li key={area.id}>
               <Link to={area.to}>{area.label}</Link>: {area.description}
             </li>

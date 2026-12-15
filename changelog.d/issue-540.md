@@ -1,0 +1,7 @@
+### Added
+- Deployment owners (issue 540): the Entra role mapping takes an optional `owners` list of user object ids. A listed owner holds viewer, analyst, domain steward, admin and security auditor on every active registered domain (a domain created later is covered after the cache TTL) plus the customer control domain, time-bound to the token. No role, permission or bypass was added, `interaction_investigator` is not part of it, and app-only tokens never match. An owners-only mapping document is accepted.
+- `scripts/gates/hosted_demo.py` takes `--entra-owner-object-ids` (validated, never printed). `GET /api/v1/me/access` now also returns `deployment_owner` and the caller's derived `permissions`.
+
+### Changed
+- Self-approval is forbidden for every review kind, including relationship, evaluation dispute, recommendation and policy exception reviews. A stored review policy can no longer switch it off: an existing stored `false` is read as `true`, and writing `false` is refused (`self_approval_pinned`). An owner who holds several roles still needs a second person.
+- Navigation entries are gated by the permission their API needs, taken from what the server derived for the caller instead of the ID token role claims, so a signed-in user is not shown pages whose API answers 403 (audit, compliance, governance trail, interactions, review queue, workspaces and every admin area). The `owner` token value is no longer displayed as Steward.

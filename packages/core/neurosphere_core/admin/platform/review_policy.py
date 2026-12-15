@@ -12,10 +12,13 @@ known approver permission):
 ``LoadableReviewPolicyRegistry`` is an immutable registry that replaces its tables exactly once at
 startup (no hot reload, A1); with nothing stored it equals ``ReviewPolicyRegistry()``.
 
-Self-approval pin (PRP-108, clarification 3): for the governance action kinds in
-:data:`PINNED_NO_SELF_APPROVAL` :meth:`LoadableReviewPolicyRegistry.resolve` always returns
-``self_approval_forbidden=True``, whatever the stored document says for ``maker_checker`` or for
-the kind. Only that flag is pinned; who approves stays the stored (validated) policy.
+Self-approval pin (PRP-108, clarification 3; widened by issue 540):
+:meth:`LoadableReviewPolicyRegistry.resolve` always returns ``self_approval_forbidden=True``
+for EVERY review kind (maker_checker, relationship, evaluation_dispute, recommendation,
+policy_exception), whatever the stored document says. A deployment owner holds several roles,
+so the flag must never be switchable off. Only that flag is pinned; who approves stays the
+stored (validated) policy. A stored ``false`` written before the pin is read as ``true``
+(logged, never a crash); writing ``false`` through the API is refused.
 
 A policy body is never a log field: the one log line here (a stored policy that tried to allow
 self-approval for a pinned kind, reason ``self_approval_pinned``) names the review kind and the
@@ -91,9 +94,17 @@ def _issue(pointer: str, detail: str, reason: str) -> InvalidSchemaError:
     )
 
 
-def _check_settings(pointer: str, kind: str, settings: ReviewPolicySettings) -> None:
+def _check_settings(
+    pointer: str, kind: str, settings: ReviewPolicySettings, *, loading: bool
+) -> None:
     if settings.sla_seconds.root < MIN_SLA_SECONDS:
         raise _issue(f"{pointer}/sla_seconds", "sla must be at least 60 seconds", "sla_too_short")
+    if not loading and kind != _MAKER_CHECKER and not settings.self_approval_forbidden:
+        raise _issue(
+            f"{pointer}/self_approval_forbidden",
+            "self approval is never allowed",
+            "self_approval_pinned",
+        )
     if kind == _MAKER_CHECKER:
         if not settings.self_approval_forbidden:
             raise _issue(
@@ -109,13 +120,25 @@ def _check_settings(pointer: str, kind: str, settings: ReviewPolicySettings) -> 
             )
 
 
-def validate_review_policy(document: ReviewPolicyDocument) -> None:
-    """Refuse a document that violates a rule the contract cannot express."""
+def validate_review_policy(document: ReviewPolicyDocument, *, loading: bool = False) -> None:
+    """Refuse a document that violates a rule the contract cannot express.
+
+    ``loading`` is the read path: an already stored insight-kind ``false`` is tolerated there
+    (the registry pins it to ``true``); a write never is.
+    """
     for index, default in enumerate(document.kind_defaults):
-        _check_settings(f"/kind_defaults/{index}/policy", default.review_kind.root, default.policy)
+        _check_settings(
+            f"/kind_defaults/{index}/policy",
+            default.review_kind.root,
+            default.policy,
+            loading=loading,
+        )
     for index, override in enumerate(document.action_overrides):
         _check_settings(
-            f"/action_overrides/{index}/policy", override.review_kind.root, override.policy
+            f"/action_overrides/{index}/policy",
+            override.review_kind.root,
+            override.policy,
+            loading=loading,
         )
 
 
@@ -139,8 +162,8 @@ class StoredPolicies:
 
 
 def policies_from_document(document: ReviewPolicyDocument) -> StoredPolicies:
-    """The registry inputs for ``document`` (validated first)."""
-    validate_review_policy(document)
+    """The registry inputs for ``document`` (validated first, read-path tolerance)."""
+    validate_review_policy(document, loading=True)
     version = document.policy_version
     return StoredPolicies(
         kind_defaults={
@@ -237,10 +260,10 @@ class LoadableReviewPolicyRegistry(ReviewPolicyRegistry):
             self._overrides = dict(stored.action_overrides)
 
     def resolve(self, kind: str, action_kind: str | None = None) -> ReviewPolicy:
-        """As the base registry, but a kind in :data:`PINNED_NO_SELF_APPROVAL` never allows
-        self-approval: a stored ``false`` is replaced by ``true`` and logged (no policy body)."""
+        """As the base registry, but no kind ever allows self-approval: a stored ``false`` is
+        replaced by ``true`` and logged (no policy body)."""
         policy = super().resolve(kind, action_kind)
-        if action_kind not in PINNED_NO_SELF_APPROVAL or policy.self_approval_forbidden:
+        if policy.self_approval_forbidden:
             return policy
         _log.warning(
             "review_policy_self_approval_pinned review_kind=%s action_kind=%s reason=%s",

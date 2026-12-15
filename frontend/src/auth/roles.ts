@@ -16,8 +16,6 @@ const ALIASES: Readonly<Record<string, NsRole>> = {
   pro: "Analyst",
   steward: "Steward",
   domainsteward: "Steward",
-  owner: "Steward",
-  domainowner: "Steward",
   admin: "Admin",
   securityauditor: "Auditor",
   auditor: "Auditor",
