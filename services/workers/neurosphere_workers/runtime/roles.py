@@ -32,6 +32,7 @@ ROLE_NAMES: Final[tuple[str, ...]] = (
     "azure_monitor_ai",
     "policy_eval",
     "notifications",
+    "connector_runner",
 )
 
 

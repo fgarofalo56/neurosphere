@@ -26,7 +26,10 @@ def test_all_expands_to_the_wire_contract_list() -> None:
         "azure_monitor_ai",
         "policy_eval",
         "notifications",
+        "connector_runner",
     )
+    assert parse_roles("connector_runner") == ("connector_runner",)
+    assert "connector_runner" in parse_roles("all")
     assert parse_roles("all") == ROLE_NAMES
     assert parse_roles("ALL") == ROLE_NAMES
     assert parse_roles("ingestion, all") == ROLE_NAMES

@@ -5730,11 +5730,182 @@
         "title": "CostTotal",
         "type": "object"
       },
+      "CoverageEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "config_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Id"
+          },
+          "connector_kind": {
+            "title": "Connector Kind",
+            "type": "string"
+          },
+          "coverage_answered": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Answered"
+          },
+          "coverage_expected": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Expected"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "freshness_lag_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness Lag Ms"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "not_built_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Built Reason"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "rate_limited",
+              "failing",
+              "not_built",
+              "idle",
+              "not_configured",
+              "awaiting_first_run",
+              "disabled",
+              "stale"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verification_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification File"
+          }
+        },
+        "required": [
+          "connector_kind",
+          "display_name",
+          "config_id",
+          "state",
+          "reason",
+          "not_built_reason",
+          "coverage_expected",
+          "coverage_answered",
+          "freshness_lag_ms",
+          "last_run_at",
+          "last_success_at",
+          "verification_file"
+        ],
+        "title": "CoverageEntry",
+        "type": "object"
+      },
       "CoverageFraction": {
         "maximum": 1.0,
         "minimum": 0.0,
         "title": "CoverageFraction",
         "type": "number"
+      },
+      "CoveragePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "CoveragePage",
+        "type": "object"
       },
       "CoveragePoint": {
         "additionalProperties": false,
@@ -29841,6 +30012,28 @@
         "summary": "Enable Connector",
         "tags": [
           "admin-connectors"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/coverage": {
+      "get": {
+        "description": "What each installed estate connector covers and how fresh it is. Rows come from the customer's active connector configurations and the installed connectors: a config with a status shows it, one never run is `awaiting_first_run`, a switched-off one is `disabled`, a connector with no config is `not_built` (with its reason) or `not_configured`. A run state whose last run is older than three intervals (at least two hours) is `stale` with reason `connector_runner_not_reporting`. Statuses of retired configurations are not listed. Unknown values are null, never 0. Customer-level `config.manage` only.",
+        "operationId": "estate_coverage_api_v1_admin_sources_coverage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveragePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Estate Coverage",
+        "tags": [
+          "admin-coverage"
         ]
       }
     },

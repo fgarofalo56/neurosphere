@@ -188,6 +188,7 @@ ROLES_6C = (
     "detections",
     "policy_eval",
     "notifications",
+    "connector_runner",
 )
 #: Roles whose builder module is not owned by the runtime: refused by ``role_factories``
 #: before the builder runs (the builder objects themselves are pinned by their own tests).
@@ -335,6 +336,7 @@ AZURE_CLIENT_CLASSES = (
 ROLES_GATED_BY_DOCUMENTS = (
     "policy_eval",
     "notifications",
+    "connector_runner",
     "detections",
     "gateway_poll",
     "foundry_discovery",

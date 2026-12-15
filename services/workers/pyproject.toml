@@ -11,6 +11,16 @@ dependencies = [
   "neurosphere-connector-foundry-actions",
   "neurosphere-connector-foundry",
   "neurosphere-connector-azure-billing",
+  "neurosphere-connector-entra-identity",
+  "neurosphere-connector-purview",
+  "neurosphere-connector-unity-catalog",
+  "neurosphere-connector-m365-copilot",
+  "neurosphere-connector-github-copilot",
+  "neurosphere-connector-cursor",
+  "neurosphere-connector-openai-enterprise",
+  "neurosphere-connector-anthropic-claude",
+  "neurosphere-connector-entra-shadow-ai",
+  "neurosphere-connector-github-issues",
   "neurosphere-adapters-postgres",
   "neurosphere-adapters-kafka",
   "neurosphere-adapters-objectstore",
@@ -29,11 +39,26 @@ neurosphere-connector-apim-gateway = { workspace = true }
 neurosphere-connector-foundry-actions = { workspace = true }
 neurosphere-connector-foundry = { workspace = true }
 neurosphere-connector-azure-billing = { workspace = true }
+neurosphere-connector-entra-identity = { workspace = true }
+neurosphere-connector-purview = { workspace = true }
+neurosphere-connector-unity-catalog = { workspace = true }
+neurosphere-connector-m365-copilot = { workspace = true }
+neurosphere-connector-github-copilot = { workspace = true }
+neurosphere-connector-cursor = { workspace = true }
+neurosphere-connector-openai-enterprise = { workspace = true }
+neurosphere-connector-anthropic-claude = { workspace = true }
+neurosphere-connector-entra-shadow-ai = { workspace = true }
+neurosphere-connector-github-issues = { workspace = true }
 neurosphere-adapters-postgres = { workspace = true }
 neurosphere-adapters-kafka = { workspace = true }
 neurosphere-adapters-objectstore = { workspace = true }
 neurosphere-adapters-cloudauth = { workspace = true }
 neurosphere-adapters-models = { workspace = true }
+
+[project.entry-points."neurosphere.connector_bindings"]
+entra_identity = "neurosphere_workers.projections.identity.binding:BINDING"
+purview = "neurosphere_workers.projections.labels.binding:BINDING"
+unity_catalog = "neurosphere_workers.projections.labels.binding:UNITY_BINDING"
 
 [build-system]
 requires = ["hatchling"]

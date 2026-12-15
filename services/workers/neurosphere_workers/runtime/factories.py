@@ -644,6 +644,13 @@ async def _hitl_service(
     )
 
 
+async def build_connector_runner(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    """The ``connector_runner`` role (PRP-117); imported lazily (CodeQL cyclic-import rule)."""
+    from neurosphere_workers.connector_runner.build import build_connector_runner as _build
+
+    return await _build(cfg, lifetime)
+
+
 async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     """The ``notifications`` role (PRP-107); its builder is imported lazily, as above."""
     from neurosphere_workers.notifications.builder import build_notifications as _build
@@ -2243,6 +2250,7 @@ BUILDERS: Final[Mapping[str, RoleBuilder]] = {
     "azure_monitor_ai": build_azure_monitor_ai,
     "policy_eval": build_policy_eval,
     "notifications": build_notifications,
+    "connector_runner": build_connector_runner,
 }
 
 

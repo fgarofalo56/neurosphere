@@ -55,6 +55,12 @@ OBSERVATION_KINDS: Final[Mapping[str, str]] = {
     "billing_export": "billing",
     "otel": "application",
     "azure_monitor_ai": "application",
+    # PRP-117: the SaaS estate connectors post telemetry as applications.
+    "m365_copilot": "application",
+    "github_copilot": "application",
+    "cursor": "application",
+    "openai_enterprise": "application",
+    "anthropic_claude": "application",
 }
 PRODUCER_NOT_IN_STORE: Final = "producer_not_in_store"
 

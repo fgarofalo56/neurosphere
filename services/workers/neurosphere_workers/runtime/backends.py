@@ -112,6 +112,9 @@ class WorkerPortName(StrEnum):
     billing_reader = "worker_billing_reader"
     #: The Azure Monitor GenAI poller (Azure by nature; refused on every other platform).
     azure_monitor_poller = "worker_azure_monitor_poller"
+    #: PRP-117. ``(lease store, status repository, usage repository)`` of ``connector_runner``
+    #: over one database (containers ``connector_status`` and ``estate_usage``).
+    estate_stores = "worker_estate_stores"
 
 
 AnyPort = PortName | WorkerPortName

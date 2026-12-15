@@ -43,4 +43,6 @@ class ApiPortName(StrEnum):
     outbox_store = "api_outbox_store"
     source_status_store = "api_source_status_store"
     revision_store = "api_revision_store"
+    #: PRP-117: the estate connector status repository (``connector_status`` container).
+    estate_status_store = "api_estate_status_store"
     feedback_store = "api_feedback_store"

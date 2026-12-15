@@ -332,6 +332,9 @@ AZURE_API_FACTORIES: Final[Mapping[ApiPortName, BackendFactory]] = {
     ApiPortName.revision_store: _from_client(
         "neurosphere_core.catalog.revisions", "CosmosRevisionStore"
     ),
+    ApiPortName.estate_status_store: _from_client(
+        "neurosphere_core.admin.estate.cosmos", "CosmosConnectorStatusRepository"
+    ),
     ApiPortName.feedback_store: _from_client(
         "neurosphere_core.recommendations.matching",
         "CosmosFeedbackStore",

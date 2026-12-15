@@ -8,11 +8,18 @@ import {
   useEtagMutation,
   type AdminResponse,
 } from "../shared/transport";
-import { SOURCES_STATUS_PATH, connectorPaths, existingPaths, producerPaths } from "./apiPaths";
+import {
+  COVERAGE_PATH,
+  SOURCES_STATUS_PATH,
+  connectorPaths,
+  existingPaths,
+  producerPaths,
+} from "./apiPaths";
 import type {
   ConnectorConfigBody,
   ConnectorPage,
   ConnectorView,
+  CoveragePage,
   MeDomains,
   ProducerPage,
   ProducerSecretIssued,
@@ -24,6 +31,12 @@ export const PRODUCERS_KEY = "admin-producers";
 export const CONNECTORS_KEY = "admin-connectors";
 export const ME_DOMAINS_KEY = "admin-me-domains";
 export const SOURCES_STATUS_KEY = "admin-sources-status";
+export const COVERAGE_KEY = "admin-coverage";
+
+/** PRP-117 item 6: the estate coverage rows (customer-level config.manage; the API decides). */
+export function useCoverage() {
+  return useAdminGet<CoveragePage>(COVERAGE_KEY, { path: COVERAGE_PATH });
+}
 
 /**
  * The admin source status. A failure (403 or anything else) is shown as "status unavailable"

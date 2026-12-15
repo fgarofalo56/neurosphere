@@ -474,6 +474,14 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     ready: "[data-testid='quarantine-row']",
     persona: "admin",
   },
+  // PRP-117 item 6: read-only estate connector coverage (Admin persona; the mock gates on `admin`).
+  {
+    pattern: "/admin/sources/coverage",
+    name: "admin coverage",
+    url: "/admin/sources/coverage",
+    ready: "[data-testid='coverage-row']",
+    persona: "admin",
+  },
 ];
 
 /** Representative routes for the theme pack matrix (home, a dashboard, map table, reports view, sandbox). */

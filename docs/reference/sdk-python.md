@@ -1,7 +1,7 @@
 # Connector SDK reference (Python)
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `7048f5378be401142332285d40b7aaf6a4ab7989`. Generated: 2026-12-13.
+> Source commit: `0cff868dbfb1f76a164e8b80e7769ad5ac6f3660`. Generated: 2026-12-14.
 > Sources: `connectors/sdk-python/neurosphere_connector/`.
 
 Package `neurosphere_connector` (connector SDK, read side) and `neurosphere_connector.write` (write path, imported explicitly; it is advisory by default and carries no Azure SDK import). Symbols are the `__all__` of each package, extracted from source with `ast`. Public methods are listed under each class.
@@ -26,6 +26,43 @@ Methods:
 - `async def credential(self, name: str) -> SecretValue`
 - `async def guarded_call(self, operation: Callable[[], Awaitable[T]], *, freshness: Callable[[T], FreshnessReport | None] | None=None, coverage: Callable[[T], CoverageReport | None] | None=None) -> T`
 - `async def close(self) -> None`
+
+### `BindingEnvironment`
+
+```python
+class BindingEnvironment
+```
+
+What a binding hook sees. ``sinks`` are the runner-built, guarded ports for this config.
+
+### `CatalogReadView`
+
+```python
+class CatalogReadView(Protocol)
+```
+
+A bounded read view of the catalog in the worker's derived scope (never a write path).
+
+Methods:
+
+- `async def get_entity(self, entity_id: str) -> CatalogEntity | None`
+- `async def list_entities(self, *, entity_type: str, domain_ids: Sequence[str] | None=None, limit: int=200) -> Sequence[CatalogEntity]`
+
+### `ConnectorBinding`
+
+```python
+class ConnectorBinding
+```
+
+Optional per-kind ports. ``kind`` must equal the entry name or the runner refuses it.
+
+### `ConnectorDescriptor`
+
+```python
+class ConnectorDescriptor
+```
+
+Static description of an estate connector package.
 
 ### `CoverageReport`
 
@@ -68,6 +105,55 @@ Methods:
 
 - `async def resolve(self, ref: CredentialRef) -> SecretValue`
 
+### `EdgeUpsertSink`
+
+```python
+class EdgeUpsertSink(Protocol)
+```
+
+Upserts and end-dates catalog edges; the connector never holds a store client.
+
+Methods:
+
+- `async def upsert(self, edge: Mapping[str, object]) -> str`
+- `async def end_date(self, *, edge_id: str, ended_at: str) -> bool`
+
+### `EntityFieldSink`
+
+```python
+class EntityFieldSink(Protocol)
+```
+
+Sets named fields on an EXISTING entity; never creates one. ETag checked.
+
+Methods:
+
+- `async def update_fields(self, *, entity_id: str, fields: Mapping[str, object], expected_etag: str | None=None) -> bool`
+
+### `EstateConnector`
+
+```python
+class EstateConnector(BaseConnector)
+```
+
+A read connector scheduled by the connector runner.
+
+Methods:
+
+- `async def collect(self, ctx: RunContext) -> RunResult`
+
+### `EventSink`
+
+```python
+class EventSink(Protocol)
+```
+
+Accepts normalised telemetry events for connectors whose descriptor sets ``emits_events``.
+
+Methods:
+
+- `async def emit(self, event: Mapping[str, object]) -> None`
+
 ### `FreshnessReport`
 
 ```python
@@ -103,6 +189,66 @@ Methods:
 - `def record_error(self, exc: BaseException) -> None`
 - `def snapshot(self) -> HealthReport`
 
+### `InventoryPorts`
+
+```python
+class InventoryPorts
+```
+
+The inventory ports of one run. ``create`` is always present (create-only).
+
+### `InventorySink`
+
+```python
+class InventorySink(Protocol)
+```
+
+Create-only catalog discovery: never updates or deletes an existing entity.
+
+Methods:
+
+- `async def create(self, *, entity_kind: str, natural_key: str, attributes: Mapping[str, Scalar]) -> bool`
+
+### `NoTokens`
+
+```python
+class NoTokens
+```
+
+The default ``RunContext.tokens``: every request is refused (nothing is configured).
+
+Methods:
+
+- `async def get(self, scope: str) -> SecretValue`
+
+### `NotBuiltConnector`
+
+```python
+class NotBuiltConnector(EstateConnector)
+```
+
+Scaffold connector: reports ``not_built`` and touches nothing.
+
+Methods:
+
+- `def __init__(self, manifest: ConnectorManifest, *, credentials: CredentialBroker | None=None, clock: Clock=utc_now) -> None`
+- `def manifest(self) -> ConnectorManifest`
+- `async def collect(self, ctx: RunContext) -> RunResult`
+
+### `Pseudonymizer`
+
+```python
+class Pseudonymizer(Protocol)
+```
+
+Maps a vendor user identifier to the catalog ``person_id`` form.
+
+### `RESERVED_SETTING_KEYS`
+
+```python
+RESERVED_SETTING_KEYS = frozenset({'pseudonym_salt_uri', 'producer_vault_uri', 'interval_seconds', 'producer_id', 'source_id'})
+```
+
 ### `RateLimitStatus`
 
 ```python
@@ -121,6 +267,22 @@ Methods:
 
 - `def subscribe(self, callback: Callable[[str], None]) -> None`
 
+### `RunContext`
+
+```python
+class RunContext
+```
+
+Everything a connector may use during one run; built by the runner.
+
+### `RunResult`
+
+```python
+class RunResult(BaseModel)
+```
+
+Outcome of one ``collect`` call.
+
 ### `SecretValue`
 
 ```python
@@ -133,6 +295,14 @@ Methods:
 
 - `def __init__(self, value: str) -> None`
 - `def reveal(self) -> str`
+
+### `SettingSpec`
+
+```python
+class SettingSpec
+```
+
+One bounded scalar setting a connector accepts in ``ConnectorConfig.settings``.
 
 ### `StaticCredentialResolver`
 
@@ -148,6 +318,42 @@ Methods:
 - `async def resolve(self, ref: CredentialRef) -> SecretValue`
 - `def subscribe(self, callback: Callable[[str], None]) -> None`
 - `def rotate(self, ref: CredentialRef, new_value: str) -> None`
+
+### `TokenRefusedError`
+
+```python
+class TokenRefusedError(Exception)
+```
+
+A token was refused before any credential object was built.
+
+Methods:
+
+- `def __init__(self, reason: str) -> None`
+
+### `TokenSource`
+
+```python
+class TokenSource(Protocol)
+```
+
+Mints a managed-identity access token for a scope the descriptor declares (clarification 19).
+
+Methods:
+
+- `async def get(self, scope: str) -> SecretValue`
+
+### `UsageSink`
+
+```python
+class UsageSink(Protocol)
+```
+
+Accepts aggregate usage reports (the generated ``UsageReport`` contract model).
+
+Methods:
+
+- `async def emit(self, report: UsageReport) -> None`
 
 ### `Violation`
 
@@ -180,6 +386,14 @@ def manifest_issues(data: Mapping[str, Any] | str | bytes) -> list[ValidationIss
 ```
 
 Return every contract violation (empty list means valid). Messages never hold values.
+
+### `not_built_descriptor`
+
+```python
+def not_built_descriptor(*, kind: str, display_name: str, package_dir: str, owner_prp: str, mode: Literal['read', 'write']='read', supported_clouds: Sequence[Cloud]=('commercial',)) -> ConnectorDescriptor
+```
+
+Scaffold descriptor for a connector that is planned but not built.
 
 ### `tracked`
 

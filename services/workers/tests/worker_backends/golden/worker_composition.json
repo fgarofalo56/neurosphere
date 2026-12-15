@@ -302,6 +302,52 @@
       "neurosphere_workers:WorkerSettings"
     ]
   },
+  "connector_runner": {
+    "class": "neurosphere_workers:WorkerRole",
+    "factory_calls": {
+      "blob.ContainerClient": 0,
+      "cosmos.CosmosClient.sync": 0,
+      "create_checkpoint_store": 0,
+      "create_cosmos_client": 1,
+      "create_eventhub_consumer": 0
+    },
+    "reaches": [
+      "fake:CosmosClient",
+      "fake:CosmosContainer",
+      "fake:CosmosDatabase",
+      "neurosphere_connector:ConnectorDescriptor",
+      "neurosphere_contracts:ConnectorManifest",
+      "neurosphere_core:AuditRepository",
+      "neurosphere_core:ChainLocks",
+      "neurosphere_core:CosmosAdminConfigRepository",
+      "neurosphere_core:CosmosAuditStore",
+      "neurosphere_core:CosmosBackend",
+      "neurosphere_core:CosmosCatalogRepository",
+      "neurosphere_core:CosmosConnectorLeaseStore",
+      "neurosphere_core:CosmosConnectorStatusRepository",
+      "neurosphere_core:CosmosUsageReportRepository",
+      "neurosphere_core:Settings",
+      "neurosphere_workers:AuthSettings",
+      "neurosphere_workers:BackoffPolicy",
+      "neurosphere_workers:BindingDiscovery",
+      "neurosphere_workers:ConnectorConfigSettings",
+      "neurosphere_workers:ConnectorRunner",
+      "neurosphere_workers:DescriptorDiscovery",
+      "neurosphere_workers:InMemoryCheckpointStore",
+      "neurosphere_workers:LazyScopeProvider",
+      "neurosphere_workers:PeriodicTick",
+      "neurosphere_workers:RunContextFactory",
+      "neurosphere_workers:RunnerPorts",
+      "neurosphere_workers:RunnerSettings",
+      "neurosphere_workers:RuntimeConfig",
+      "neurosphere_workers:Schedule",
+      "neurosphere_workers:StatusWriter",
+      "neurosphere_workers:StoreSettings",
+      "neurosphere_workers:TickWorker",
+      "neurosphere_workers:WorkerRunner",
+      "neurosphere_workers:WorkerSettings"
+    ]
+  },
   "detections": {
     "class": "neurosphere_workers:WorkerRole",
     "factory_calls": {

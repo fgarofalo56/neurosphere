@@ -12,6 +12,7 @@ import ipaddress
 import socket
 import sys
 from collections.abc import AsyncIterator, Callable, Mapping
+from importlib.metadata import entry_points
 from pathlib import Path
 from types import TracebackType
 from typing import Any
@@ -232,10 +233,16 @@ async def test_write_profile_fails_an_advisory_write_connector() -> None:
     assert "manifest_advisory" in codes
 
 
-def test_all_six_reference_connectors_are_covered() -> None:
+def test_every_reference_connector_dir_is_covered() -> None:
     # PRP-62: aws-bedrock needs no shared fakes and is run through the kit in its own file,
     # test_aws_bedrock_conformance.py.
-    ids = {p.id for p in _CASES} | {"aws-bedrock"}
+    # PRP-117: packages that register a descriptor through the neurosphere.connectors entry point
+    # group are run by the discovery suite, so they need no hand-written id here.
+    discovered = {
+        ep.value.split(":", 1)[0].removeprefix("neurosphere_connector_").replace("_", "-")
+        for ep in entry_points(group="neurosphere.connectors")
+    }
+    ids = {p.id for p in _CASES} | {"aws-bedrock"} | discovered
     on_disk = {p.name for p in REF.iterdir() if (p / "pyproject.toml").is_file()}
     assert ids == on_disk
 

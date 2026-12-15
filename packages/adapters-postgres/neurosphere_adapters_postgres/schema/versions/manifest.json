@@ -309,6 +309,27 @@
           "append_only": false
         }
       }
+    },
+    {
+      "version": 2,
+      "name": "connector_estate",
+      "sha256": "06d22b2b6333c5bc20d730246a16cd2567131c17361195f6ac0b497517facf33",
+      "tables": {
+        "connector_status": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "estate_usage": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        }
+      }
     }
   ]
 }

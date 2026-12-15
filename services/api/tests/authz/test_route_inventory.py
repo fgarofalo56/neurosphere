@@ -537,6 +537,19 @@ def test_source_status_routes_declare_their_permissions() -> None:
     }
 
 
+def test_estate_coverage_route_declares_config_manage() -> None:
+    """PRP-117 item 4: the coverage route needs config.manage (customer-level on top)."""
+    app = create_app(Settings(env="local"))
+    path = "/api/v1/admin/sources/coverage"
+    found = {
+        (e.path, m): e.permissions
+        for e in route_inventory(app)
+        if e.path.startswith(path)
+        for m in e.methods
+    }
+    assert found == {(path, "GET"): ("config.manage",)}
+
+
 def test_agent_identity_routes_declare_their_permissions() -> None:
     """PRP-137 item 5: writing an alias needs catalog.curate, reading needs data.read."""
     app = create_app(Settings(env="local"))

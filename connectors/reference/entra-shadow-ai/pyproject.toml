@@ -1,0 +1,21 @@
+[project]
+name = "neurosphere-connector-entra-shadow-ai"
+version = "0.0.0"
+description = "Estate connector scaffold for Entra shadow AI discovery (not built; PRP-126 owns the implementation)."
+requires-python = ">=3.12"
+dependencies = [
+  "neurosphere-connector",
+]
+
+[project.entry-points."neurosphere.connectors"]
+entra_shadow_ai = "neurosphere_connector_entra_shadow_ai:DESCRIPTOR"
+
+[tool.uv.sources]
+neurosphere-connector = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["neurosphere_connector_entra_shadow_ai"]

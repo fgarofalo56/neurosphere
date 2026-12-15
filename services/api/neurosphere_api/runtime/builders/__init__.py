@@ -442,6 +442,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         copilot,
         data,
         edge,
+        estate,
         gateway,
         governance,
         interaction_explorer,
@@ -471,6 +472,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         sources_status.BUILDER,
         quarantine.BUILDER,  # PRP-79: optional blob quarantine reader
         catalog_revisions.BUILDER,  # PRP-76: optional revision store
+        estate.BUILDER,  # PRP-117: optional coverage status store
         agent_identity.BUILDER,
         interactions.BUILDER,
         interaction_explorer.BUILDER,  # PRP-104: reuses the interactions store factory

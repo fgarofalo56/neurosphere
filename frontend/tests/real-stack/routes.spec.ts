@@ -144,6 +144,17 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-117 item 6: estate coverage needs customer-level config.manage.
+  {
+    route: "/admin/sources/coverage",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/admin/sources/coverage",
+        why: "estate coverage needs config.manage (customer control for all domains), which the operator may not hold",
+      },
+    ],
+  },
   {
     route: "/admin/sources/producers",
     expected: [

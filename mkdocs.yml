@@ -160,6 +160,7 @@ nav:
       - runbooks/interaction-audit.md
       - runbooks/governance-policy.md
       - runbooks/notifications.md
+      - runbooks/connector-runner.md
       - runbooks/platform-control.md
       - runbooks/postgres.md
       - runbooks/new-user-test.md
@@ -200,6 +201,8 @@ nav:
   - Connectors:
       - connectors/quickstart.md
       - connectors/coverage.md
+      - connectors/estate-coverage.md
+      - connectors/verification/_TEMPLATE.md
       - connectors/verification/otel-genai-tool-service.md
       - connectors/verification/notifications-teams.md
       - connectors/verification/notifications-email.md

@@ -24,6 +24,8 @@ export const ADMIN_CATALOG_IMPORT_ROUTE = "admin/catalog-import";
 export const ADMIN_PRICING_ROUTE = "admin/pricing";
 export const ADMIN_FEATURES_ROUTE = "admin/features";
 export const ADMIN_REVIEW_POLICY_ROUTE = "admin/review-policy";
+/** PRP-117 item 6: estate connector coverage (read-only). */
+export const ADMIN_COVERAGE_ROUTE = "admin/sources/coverage";
 
 function enc(value: string): string {
   return encodeURIComponent(value);
@@ -48,6 +50,9 @@ export const connectorPaths = {
 
 /** PRP-139 item 3: the four sources and the run status of each connector kind (admin view). */
 export const SOURCES_STATUS_PATH = `${SOURCES_API}/status`;
+
+/** PRP-117 item 4: what each installed connector covers and how fresh it is. */
+export const COVERAGE_PATH = `${SOURCES_API}/coverage`;
 
 /** PRP-44 pricing, budgets and review policy. */
 export const pricingPaths = {

@@ -26,9 +26,12 @@ __all__ = [
     "API_VERSION",
     "REASON",
     "ConnectorCredentialUnavailableError",
+    "CredentialFactory",
     "KeyVaultSecretReader",
     "SecretReader",
     "TokenProvider",
+    "WorkloadCredential",
+    "default_credential_factory",
     "default_vault_token_provider",
 ]
 
@@ -65,6 +68,28 @@ class SecretReader(Protocol):
     async def read(self, reference: CredentialReference) -> SecretStr: ...
 
 
+class WorkloadCredential(Protocol):
+    def get_token(self, *scopes: str) -> Any: ...
+
+    def close(self) -> None: ...
+
+
+class CredentialFactory(Protocol):
+    """``(authority, managed_identity_client_id) -> credential``; may block."""
+
+    def __call__(self, authority: str, client_id: str | None, /) -> WorkloadCredential: ...
+
+
+def default_credential_factory(authority: str, client_id: str | None, /) -> WorkloadCredential:
+    """``DefaultAzureCredential`` (workload identity) for the cloud's login authority."""
+    from azure.identity import DefaultAzureCredential
+
+    options: dict[str, Any] = {"authority": authority}
+    if client_id is not None:
+        options["managed_identity_client_id"] = client_id
+    return DefaultAzureCredential(**options)
+
+
 def default_vault_token_provider(
     cloud: CloudName, *, client_id: str | None = None
 ) -> TokenProvider:
@@ -73,12 +98,7 @@ def default_vault_token_provider(
     authority = _authority(cloud)
 
     async def provide() -> str:
-        from azure.identity import DefaultAzureCredential
-
-        options: dict[str, Any] = {"authority": authority}
-        if client_id is not None:
-            options["managed_identity_client_id"] = client_id
-        credential = DefaultAzureCredential(**options)
+        credential = default_credential_factory(authority, client_id)
         try:
             token = await asyncio.to_thread(credential.get_token, scope)
         finally:
