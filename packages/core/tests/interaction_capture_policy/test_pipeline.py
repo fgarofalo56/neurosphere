@@ -20,12 +20,18 @@ from neurosphere_core.classification import DEFAULT_SET_VERSION, DetectorSet, Ma
 from neurosphere_core.classification import RedactionFailed as RedactionFailedResult
 from neurosphere_core.crypto import WrappedKey
 from neurosphere_core.interactions import (
+    CAPTURE_SOURCE_EDGE_PUSH,
+    CAPTURE_SOURCE_GATEWAY_LOG,
+    CAPTURE_SOURCE_OTLP_ATTRIBUTES,
     CapturePipeline,
     CaptureRateLimiter,
+    CaptureSource,
     ExtractedBody,
     ExtractedPart,
     InMemoryInteractionStore,
+    PartName,
     extract_body_parts,
+    extracted_part,
 )
 from neurosphere_core.interactions import capture as capture_module
 from neurosphere_core.payload.guard import find_body_fields
@@ -379,6 +385,92 @@ async def test_mismatched_event_scope_is_not_captured(
     assert await pipe.capture(_body(canary()), target(), other, audit=AuditRecorder()) is None
     assert pipe.stats.capture_skipped_no_policy == 1
     assert store.index_backend.documents == {}
+
+
+# --- PRP-111: tool parts and the capture source ---------------------------------------------------
+
+
+async def test_all_five_parts_are_stored_redacted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = make_store(tmp_path, monkeypatch)
+    pipe = CapturePipeline(store)
+    audit = AuditRecorder()
+    kinds: tuple[PartName, ...] = (
+        "prompt",
+        "response",
+        "system_instructions",
+        "tool_input",
+        "tool_output",
+    )
+    marks = {kind: canary() for kind in kinds}
+    tokens = {kind: github_token() for kind in kinds}
+    extracted = [extracted_part(k, [{"note": f"{marks[k]} {tokens[k]} end"}]) for k in kinds]
+    body = ExtractedBody(tuple(p for p in extracted if p is not None))
+
+    ref = await pipe.capture(body, target(), event(), audit=audit)
+
+    assert ref is not None and ref.interaction_id is not None
+    assert ref.redaction_state == "redacted"
+    assert [p.part.root for p in ref.content_parts or []] == list(kinds)
+    _assert_body_free(ref)
+    content = await store.read_content(CUSTOMER, DOMAIN, ref.interaction_id.root)
+    stored = {part.part.root: part.text.root for part in content.parts}
+    assert set(stored) == set(kinds)
+    index = repr(store.index_backend.documents)
+    for kind in kinds:
+        assert marks[kind] in stored[kind]
+        assert "[[ns-redacted:vendor_api_key]]" in stored[kind]
+        for form in _leak_forms(tokens[kind]):
+            assert form not in stored[kind]
+            assert form not in index
+        for outside in (index, repr(ref), repr(audit.events), repr(pipe.stats), repr(body)):
+            assert marks[kind] not in outside
+
+
+async def test_tool_parts_spend_the_budget_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = make_store(tmp_path, monkeypatch)
+    pipe = CapturePipeline(store, max_content_chars=99)
+    sent = ExtractedBody(
+        (
+            ExtractedPart("tool_input", " ".join(["t" * 9] * 10)),
+            ExtractedPart("prompt", " ".join(["p" * 9] * 10)),  # 99 chars: the whole budget
+        )
+    ).to_envelope(
+        cloud="commercial",
+        source_id="otel-gateway",
+        event_id="evt-1",
+        trace_id="4bf92f3577b34da6a3ce929d0e0e4736",
+        occurred_at="2026-11-20T10:15:00Z",
+    )
+    body = ExtractedBody.from_envelope(sent)
+    ref = await pipe.capture(body, target(), event(), audit=AuditRecorder())
+    assert ref is not None
+    assert [(p.part.root, p.char_count) for p in ref.content_parts or []] == [("prompt", 99)]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [CAPTURE_SOURCE_EDGE_PUSH, CAPTURE_SOURCE_GATEWAY_LOG, CAPTURE_SOURCE_OTLP_ATTRIBUTES],
+)
+@pytest.mark.parametrize("failing", [False, True], ids=["captured", "failed"])
+async def test_record_carries_the_event_capture_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, source: CaptureSource, failing: bool
+) -> None:
+    store = make_store(tmp_path, monkeypatch)
+    pipe = CapturePipeline(store)
+    audit = AuditRecorder(fail_on=frozenset({"interaction.capture"} if failing else ()))
+    await pipe.capture(_body(canary()), target(), event(capture_source=source), audit=audit)
+    (doc,) = store.index_backend.documents.values()
+    assert doc["capture_source"] == source
+    assert (doc["redaction_state"] == "redaction_failed") is failing
+
+
+def test_capture_source_defaults_to_otlp_attributes() -> None:
+    assert event().capture_source == CAPTURE_SOURCE_OTLP_ATTRIBUTES == "otlp_attributes"
+    assert {"tool_input", "tool_output"} <= target().parts
 
 
 # --- criterion 4: failures keep nothing ----------------------------------------------------------

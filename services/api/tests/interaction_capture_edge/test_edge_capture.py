@@ -16,7 +16,6 @@ from typing import Any
 
 import pytest
 from neurosphere_api.ingest import capture as edge_module
-from neurosphere_api.ingest import otlp_mapping as om
 from neurosphere_api.ingest.capture import (
     DEFAULT_MAX_ITEMS_PER_REQUEST,
     ENV_MAX_ITEMS_PER_REQUEST,
@@ -25,7 +24,6 @@ from neurosphere_api.ingest.capture import (
     edge_correlation_id,
     max_items_per_request_from_env,
 )
-from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
 from neurosphere_core.audit.content_guard import FORBIDDEN_KEYS, assert_metadata_only
 from neurosphere_core.classification import RedactionFailed
 from neurosphere_core.interactions import (
@@ -188,22 +186,15 @@ async def test_approved_policy_captures_one_interaction(
 async def test_otlp_span_with_domain_is_captured(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The OTLP mapping (PRP-100's file) does not stamp ``domain_id`` today; a mapping that
-    does is simulated here so the traces path is exercised end to end."""
-    original = om.map_span
-
-    def with_domain(*args: Any, **kwargs: Any) -> TelemetryEvent:
-        event = original(*args, **kwargs)
-        return TelemetryEvent.model_validate({**event.model_dump(mode="json"), "domain_id": DOMAIN})
-
-    monkeypatch.setattr(om, "map_span", with_domain)
+    """The ``neurosphere.domain_id`` resource attribute gives the span its domain (#414)."""
     r = await rig(tmp_path, monkeypatch)
     prompt, _ = _sensitive_prompt()
     doc = traces_doc(
         [
             span("b7ad6b7169203331", {"gen_ai.prompt": prompt, "gen_ai.request.model": "m-x"}),
             span("b7ad6b7169203332", {"gen_ai.request.model": "m-x"}),
-        ]
+        ],
+        domain=DOMAIN,
     )
 
     result = await r.service.ingest_otlp_traces(
@@ -213,10 +204,45 @@ async def test_otlp_span_with_domain_is_captured(
     assert result.accepted == 2
     assert result.dropped_fields == {"gen_ai.prompt": 1}
     first, second = _published(r)
+    assert first.data["domain_id"] == second.data["domain_id"] == DOMAIN
     assert first.data["payload_ref"]["redaction_state"] == "redacted"
     assert first.data["payload_ref"]["capture_policy_version"] == POLICY_VERSION
     assert second.data["payload_ref"] is None
-    assert len(_index_docs(r)) == 1
+    (record,) = _index_docs(r)
+    assert record["domain_id"] == DOMAIN
+    assert record["capture_source"] == "otlp_attributes"
+    _assert_body_free(r)
+
+
+@pytest.mark.parametrize(
+    ("prefix", "reason"),
+    [
+        ("support-", "invalid"),
+        ("commercial:cust-other:neurosphere:domain:", "foreign"),
+        (f"government:{CUSTOMER}:neurosphere:domain:", "foreign"),
+    ],
+    ids=["malformed", "foreign_customer", "foreign_cloud"],
+)
+async def test_otlp_span_with_unusable_domain_is_accepted_not_captured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prefix: str, reason: str
+) -> None:
+    r = await rig(tmp_path, monkeypatch)
+    claimed = prefix + "nscanary-" + uuid.uuid4().hex
+    doc = traces_doc([span("b7ad6b7169203331", {"gen_ai.prompt": canary()})], domain=claimed)
+    h.ISSUED.append(claimed)  # the rejected value must not reach a log or a message either
+
+    result = await r.service.ingest_otlp_traces(r.producer, json.dumps(doc).encode())
+
+    assert result.accepted == 1
+    assert result.rejected == []
+    assert result.dropped_fields == {"gen_ai.prompt": 1, f"neurosphere.domain_id:{reason}": 1}
+    (message,) = _published(r)
+    assert message.data["domain_id"] is None
+    assert message.data["payload_ref"] is None
+    assert _index_docs(r) == []
+    assert await _audit_records(r) == []
+    assert r.capture is not None
+    assert r.capture.stats.snapshot()["skipped_reasons"] == {"domain_missing": 1}
     _assert_body_free(r)
 
 
