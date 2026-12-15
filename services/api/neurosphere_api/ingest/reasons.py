@@ -36,3 +36,21 @@ class ReasonCode(StrEnum):
     UNSUPPORTED_METRIC_TYPE = "unsupported_metric_type"
     UNMAPPED_METRIC_NAME = "unmapped_metric_name"
     UNSUPPORTED_TEMPORALITY = "unsupported_temporality"
+
+
+class ContentDropReason(StrEnum):
+    """Why pushed content (``POST /interactions``) was dropped.
+
+    Counted under ``dropped_reasons`` on the capture status, never returned to the producer.
+    """
+
+    ENVELOPE_INVALID = "envelope_invalid"
+    CLOUD_MISMATCH = "cloud_mismatch"
+    SOURCE_ID_MISMATCH = "source_id_mismatch"
+    EVENT_ID_MISMATCH = "event_id_mismatch"
+    TRACE_ID_MISMATCH = "trace_id_mismatch"
+    DUPLICATE_PART = "duplicate_part"
+    # No part sent is one the policy allows.
+    NO_ALLOWED_PART = "no_allowed_part"
+    # The telemetry event itself was rejected, so there is nothing to attach content to.
+    EVENT_REJECTED = "event_rejected"
