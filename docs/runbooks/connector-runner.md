@@ -132,7 +132,7 @@ Bicep or your firewall. This runbook makes no claim that a vendor is reachable.
 
 ## Reading the Coverage page
 
-The admin console Coverage page (PRP-117 item 6, which may land after this runbook) reads
+The admin console Coverage page (Admin, then Coverage, at `/admin/sources/coverage`) reads
 `GET /api/v1/admin/sources/coverage`. It needs customer-level `config.manage`. Any other caller
 gets 403 and a denial record. The answer is bounded (200 rows) and sorted by kind. Unknown coverage
 and unknown lag are `null`, shown as unknown and never as 0.
