@@ -25215,6 +25215,70 @@
         "title": "ViolationView",
         "type": "object"
       },
+      "WorkerAccessDomain": {
+        "additionalProperties": false,
+        "properties": {
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "has_access": {
+            "title": "Has Access",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "domain_id",
+          "has_access"
+        ],
+        "title": "WorkerAccessDomain",
+        "type": "object"
+      },
+      "WorkerAccessView": {
+        "additionalProperties": false,
+        "properties": {
+          "can_grant": {
+            "title": "Can Grant",
+            "type": "boolean"
+          },
+          "connector_id": {
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/WorkerAccessDomain"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "has_access": {
+            "title": "Has Access",
+            "type": "boolean"
+          },
+          "retained_domains": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Retained Domains",
+            "type": "array"
+          },
+          "worker_configured": {
+            "title": "Worker Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connector_id",
+          "worker_configured",
+          "has_access",
+          "can_grant",
+          "domains"
+        ],
+        "title": "WorkerAccessView",
+        "type": "object"
+      },
       "WorkspaceBody": {
         "additionalProperties": false,
         "properties": {
@@ -30180,6 +30244,131 @@
           }
         },
         "summary": "Enable Connector",
+        "tags": [
+          "admin-connectors"
+        ]
+      }
+    },
+    "/api/v1/admin/sources/connectors/{config_id}/worker-access": {
+      "delete": {
+        "operationId": "revoke_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerAccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Worker Access",
+        "tags": [
+          "admin-connectors"
+        ]
+      },
+      "get": {
+        "operationId": "get_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerAccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Worker Access",
+        "tags": [
+          "admin-connectors"
+        ]
+      },
+      "post": {
+        "operationId": "grant_worker_access_api_v1_admin_sources_connectors__config_id__worker_access_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerAccessView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Grant Worker Access",
         "tags": [
           "admin-connectors"
         ]

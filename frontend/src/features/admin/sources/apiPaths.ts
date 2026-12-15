@@ -46,6 +46,8 @@ export const connectorPaths = {
   one: (id: string): string => `${SOURCES_API}/connectors/${enc(id)}`,
   enable: (id: string): string => `${SOURCES_API}/connectors/${enc(id)}/enable`,
   disable: (id: string): string => `${SOURCES_API}/connectors/${enc(id)}/disable`,
+  /** Issue #540: does the ingestion worker reach the connector's domains (GET, POST grants). */
+  workerAccess: (id: string): string => `${SOURCES_API}/connectors/${enc(id)}/worker-access`,
 };
 
 /** PRP-139 item 3: the four sources and the run status of each connector kind (admin view). */

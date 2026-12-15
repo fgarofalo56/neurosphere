@@ -26,6 +26,8 @@ from neurosphere_core.admin.connectors import ConnectorConfigAdmin
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
 from neurosphere_core.platform.registry import PortName
 from neurosphere_workers.connector_config import VALIDATORS
+from neurosphere_workers.runtime.settings import WorkerSettings
+from pydantic import ValidationError
 
 from neurosphere_api.admin.sources.connectors.service import (
     ConnectorAdminPlane,
@@ -33,6 +35,8 @@ from neurosphere_api.admin.sources.connectors.service import (
 )
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
+    PSEUDONYMIZER,
+    SCOPE_DERIVER,
     BuildContext,
     BuilderSpec,
     ComponentUnavailableError,
@@ -64,7 +68,36 @@ def _plane(ctx: BuildContext) -> ConnectorAdminPlane:
         cloud=ctx.settings.cloud_profile.cloud.value,  # type: ignore[arg-type]
         validators=VALIDATORS,
     )
-    return ConnectorAdminPlane(admin=admin, audit=lambda: ctx.maybe_shared(AUDIT_REPOSITORY))
+    return ConnectorAdminPlane(
+        admin=admin,
+        audit=lambda: ctx.maybe_shared(AUDIT_REPOSITORY),
+        worker_principal=lambda: _worker_principal(ctx),
+    )
+
+
+def _worker_principal(ctx: BuildContext) -> str | None:
+    """The ingestion worker's canonical principal id, or ``None`` when it cannot be derived.
+
+    Same inputs the worker derives its own scope from: ``NS_WORKER_OBJECT_ID``, the deployment
+    tenant and customer (the composed ``ScopeDeriver`` config) and the composed pseudonymizer.
+    Resolved per call so a late-published authz component is picked up.
+    """
+    deriver = ctx.maybe_shared(SCOPE_DERIVER)
+    pseudonymizer = ctx.maybe_shared(PSEUDONYMIZER)
+    try:
+        object_id = WorkerSettings().object_id
+    except ValidationError:
+        return None
+    if deriver is None or pseudonymizer is None or object_id is None:
+        return None
+    config = deriver.config
+    return pseudonymizer.principal_id(
+        cloud=config.cloud,
+        customer_id=config.customer_id,
+        tenant_id=config.tenant_id,
+        object_id=object_id,
+        kind="service_principal",
+    )
 
 
 def build(ctx: BuildContext) -> None:

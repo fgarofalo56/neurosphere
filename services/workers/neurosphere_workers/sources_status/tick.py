@@ -19,7 +19,9 @@ from datetime import UTC, datetime
 from typing import Final
 
 from azure.cosmos.aio import CosmosClient
+from neurosphere_core.errors import NeuroSphereError
 from neurosphere_core.sources_status import (
+    WORKER_DOMAIN_ACCESS_MISSING,
     ConnectorKind,
     ConnectorRunStatus,
     CosmosSourceStatusRepository,
@@ -39,6 +41,15 @@ RepositoryFactory = Callable[[], Awaitable[SourceStatusRepository]]
 Clock = Callable[[], datetime]
 
 TICK_ERROR: Final = "tick_error"
+#: Reasons a role's own taxonomy error may carry through to the stored status. Anything else
+#: (including an unknown reason on a NeuroSphereError) is recorded as ``tick_error``; exception
+#: text is never stored.
+PASS_THROUGH_REASONS: Final = frozenset({WORKER_DOMAIN_ACCESS_MISSING})
+
+
+def _failure_reason(exc: Exception) -> str:
+    reason = exc.reason if isinstance(exc, NeuroSphereError) else None
+    return reason if reason in PASS_THROUGH_REASONS else TICK_ERROR
 
 
 def _now() -> datetime:
@@ -115,8 +126,8 @@ class StatusRecordingTick:
             self._before()
         try:
             await self._tick()
-        except Exception:
-            await self._store(RunObservation("failed", TICK_ERROR))
+        except Exception as exc:
+            await self._store(RunObservation("failed", _failure_reason(exc)))
             raise
         await self._store(self._observe())
 

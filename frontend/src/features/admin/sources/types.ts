@@ -65,6 +65,21 @@ export interface ConnectorView {
   readonly warnings?: readonly string[];
 }
 
+/** GET|POST|DELETE .../connectors/{id}/worker-access (issue #540). */
+export interface WorkerAccessDomain {
+  readonly domain_id: string;
+  readonly has_access: boolean;
+}
+
+export interface WorkerAccessView {
+  readonly connector_id: string;
+  readonly worker_configured: boolean;
+  readonly has_access: boolean;
+  readonly can_grant: boolean;
+  readonly domains: readonly WorkerAccessDomain[];
+  readonly retained_domains: readonly string[];
+}
+
 export interface ConnectorPage {
   readonly items: readonly ConnectorView[];
 }
