@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-111-interaction-capture-sources-sdk-and-gateway](active/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | P1 | 3/9 (33%) | todo 4, in-progress 2, merged 3 | opus / opus | required |
+| [PRP-111-interaction-capture-sources-sdk-and-gateway](active/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | P1 | 3/10 (30%) | todo 4, in-progress 2, review 1, merged 3 | opus / opus | required |
 
 ## Backlog
 
