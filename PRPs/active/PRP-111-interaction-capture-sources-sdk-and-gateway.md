@@ -300,13 +300,12 @@ A second capture or storage path; capture without an approved policy; a model-ba
 |---|---|---|---|
 | 1 | merged | prp-111-capture-sources | Documents only, written by the orchestrator from Microsoft Learn and OpenTelemetry on 2026-12-15 |
 | 1b | merged | prp-111-item-1b @ 044c08fc -> f7105ea1 | Opus; D1 and D2; 408 passed (rerun by orchestrator), ruff and pyright clean; review runs with item 2; Snyk 0 issues; 2026-12-15 |
-| 1c | in-progress | prp-111-item-1c-fix (from prp-111-item-1c @ c465131d) | Opus; 1570 passed, Snyk 0 issues; review CHANGES REQUIRED: a chained label before a value starting with a bracket still cut at 512 characters; rework round 1 of 1 dispatched; 2026-12-15 |
+| 1c | merged | prp-111-item-1c-fix @ 38a92fda -> 5fbfc1ba | Opus; D11; review blocker fixed and confirmed; 1626 passed (rerun by orchestrator), Snyk 0 issues; residue measured: none in 6 formats up to 100000 characters; unquoted values starting with a bracket or brace stay undetected by design; 2026-12-15 |
 | 2 | merged | prp-111-item-2 -> 8c621876 | Opus; review of 1b and 2 APPROVE, no blockers; 2930 passed in orchestrator reruns (authz 2272); Snyk 0 issues in changed files; 2026-12-15 |
-| 2b | merged | prp-111-item-2b @ 4afc8e0d -> 5831f084 | Opus; closes the follow-ups of the 1b and 2 review, confirm pass: all five closed;  passed
-386 passed (rerun by orchestrator), Snyk 0 issues; 2026-12-15 |
+| 2b | merged | prp-111-item-2b @ 4afc8e0d -> 5831f084 | Opus; closes the follow-ups of the 1b and 2 review, confirm pass: all five closed;  passed + 386 passed (rerun by orchestrator), Snyk 0 issues; 2026-12-15 |
 | 3 | review | prp-111-item-3-fix @ d2cee454 | Opus; includes item 7 (D10); 399 passed (rerun by orchestrator), Snyk 0 issues; confirm pass: findings 2 and 3 closed, finding 1 open only for quoted values over 512 characters with spaces, which item 1c closes in core; merges after 1c with a new residue check; 2026-12-15 |
 | 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk 0 issues; 2026-12-15 |
-| 5 | in-progress | prp-111-item-5 | Opus; dispatched 2026-12-15 |
+| 5 | review | prp-111-item-5 @ dfecff0c | Opus; 306 passed, 1 expected failure until 1c is merged; review of 4 and 5 dispatched; 2026-12-15 |
 | 6 | todo | | |
 | 7 | todo | | done inside item 3 (D10) |
 | 8 | todo | | |
