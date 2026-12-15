@@ -1,6 +1,6 @@
 # Connect your agent in ten minutes
 
-This page takes an agent from nothing to a `draft` entry in the NeuroSphere catalog and a node on the live map, using the `neurosphere-agent` Python package. The package sends OTLP/JSON spans to the ingest edge with a bearer token. It never sends prompt or response bodies: they are dropped before send and counted, and there is no option to turn that off.
+This page takes an agent from nothing to a `draft` entry in the NeuroSphere catalog and a node on the live map, using the `neurosphere-agent` Python package. The package sends OTLP/JSON spans to the ingest edge with a bearer token. Spans and events never carry prompt or response bodies, or tool call arguments and results: those fields are dropped before send and counted. Sending that content takes a separate, explicit call that is off by default; see [Opt-in interaction capture](#7-opt-in-interaction-capture).
 
 ## 1. Get a producer credential
 
@@ -85,3 +85,64 @@ An event the worker cannot accept is quarantined with a reason code, never dropp
 - API: `GET /api/v1/admin/quarantine` returns `{items, next_cursor, truncated}`; each item has `doc_id`, `reason`, `attempts`, `quarantined_at`, `source_id`, `event_id` and `replayed`. `GET /api/v1/admin/quarantine/{doc_id}` returns one record.
 
 Replay is an operator action done with the replay CLI. See [the quarantine runbook](../runbooks/quarantine.md).
+
+## 7. Opt-in interaction capture
+
+Capture is off by default. Content leaves your process only when both of these are true:
+
+1. Your application opts in, in code or with `NS_AGENT_CAPTURE_ENABLED=true`.
+2. The server has an approved capture policy that covers your source and domain. The SDK asks the edge first, and sends no content when the answer is no or when the edge cannot be reached.
+
+While your application has not opted in, the capture call makes no network request at all.
+
+To opt in from the environment:
+
+```bash
+export NS_AGENT_CAPTURE_ENABLED=true
+export NS_AGENT_CAPTURE_DOMAIN_ID=commercial:synthco:sandbox:domain:dom-001
+```
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `NS_AGENT_CAPTURE_ENABLED` | `false` | Only the word `true` (any case) opts in. Any other value leaves capture off. |
+| `NS_AGENT_CAPTURE_DOMAIN_ID` | not set | The id of the domain your agent belongs to. Capture needs it, here or in code. |
+
+Options set in code win over the environment. Call `init` first, as in step 3. In this example, `DOMAIN_ID`, `question` and `call_model` are yours:
+
+```python
+from neurosphere_agent.capture import CaptureOptions, capture_interaction, configure
+
+configure(CaptureOptions(enabled=True, parts=("prompt", "response"), domain_id=DOMAIN_ID))
+with ns.agent_span(model="gpt-4o", provider="azure.ai.openai") as span:
+    answer = call_model(question)
+    ids = span.get_span_context()
+event_id = f"{ids.trace_id:032x}:{ids.span_id:016x}"
+outcome = capture_interaction(event_id, prompt=question, response=answer)
+print("capture:", outcome.captured, outcome.reason)
+```
+
+If your producer credential covers more than one source, also set `source_id` in `CaptureOptions`.
+
+### What is sent
+
+- Only the parts that you pass, that your options allow and that the policy allows. The parts are `prompt`, `response`, `tool_input`, `tool_output` and `system_instructions`, each as text.
+- One small event that links the content to the original span by trace id. It has its own id (your event id plus `:interaction`) and no token counts, so it does not count as extra usage.
+
+Before anything is sent, the SDK looks for credentials (private keys, tokens, API keys, connection strings, and passwords in URLs or assignments) and replaces each one with a placeholder such as `[[ns-redacted:jwt]]`. If that check fails, the content is dropped. It covers known credential formats, so do not rely on it to find every secret. It does not remove personal data: the server does that when it applies the full redaction policy, before anything is stored.
+
+Text longer than the policy allows is cut after redaction and marked as truncated.
+
+### What a call does to your agent
+
+`capture_interaction` does not raise for a failure. It returns a reason code and counts, never the content. The call waits for the edge to answer, so keep it out of latency-sensitive code. Content is sent at most once: the SDK tries again only when the edge answers 429 (rate limited), and any other failure drops the content.
+
+The policy answer is cached for the time the server sets, so a policy change can take that long to reach your agent. The edge checks the policy again on every post.
+
+`capture_counters()`, from the same module, returns the totals for the process:
+
+| Counter | Meaning |
+|---------|---------|
+| `capture.sent` | Calls the edge confirmed as captured. |
+| `capture.skipped_no_policy` | Calls skipped because no policy allows this source and domain, or because no allowed part was left to send. |
+| `capture.redacted_credentials` | Credentials replaced before sending. |
+| `capture.failed` | Calls that failed: for example no domain set, the edge unreachable, redaction failed, or the edge did not keep the content. |

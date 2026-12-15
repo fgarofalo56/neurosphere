@@ -1462,6 +1462,7 @@ source = { editable = "connectors/agent-sdk-python" }
 dependencies = [
     { name = "httpx" },
     { name = "neurosphere-connector-otel-generic" },
+    { name = "neurosphere-core" },
     { name = "opentelemetry-sdk" },
 ]
 
@@ -1469,6 +1470,7 @@ dependencies = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.28,<0.29" },
     { name = "neurosphere-connector-otel-generic", editable = "connectors/reference/otel-generic" },
+    { name = "neurosphere-core", editable = "packages/core" },
     { name = "opentelemetry-sdk", specifier = ">=1.45,<2" },
 ]
 

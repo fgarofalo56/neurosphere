@@ -12,13 +12,17 @@ ingest edge::
     ns.shutdown()
 
 What this package sends: OTLP/JSON spans (``/api/v1/ingest/otlp/traces``) and CloudEvents
-(``/api/v1/ingest/events``) with a bearer token. It never sends prompt or response bodies:
-every outgoing document passes ``redact_outgoing``, and there is no option to turn that off
-(opt-in content capture is a separate PRP). Failures are logged by reason code only, and the
-credential is held in a ``Secret`` so it never appears in ``repr``, logs or exception text.
+(``/api/v1/ingest/events``) with a bearer token. Spans and events never carry prompt or response
+bodies or tool call arguments and results: every one passes ``clean_outgoing``, and there is no
+option to turn that off. Failures are logged by reason code only, and the credential is held in a
+``Secret`` so it never appears in ``repr``, logs or exception text.
 
-Reserved sub-packages (empty on purpose, created by later PRPs): ``neurosphere_agent.capture``
-(opt-in content capture, PRP-111) and ``neurosphere_agent.guard`` (in-process guard, PRP-114).
+Interaction content leaves the process only through ``neurosphere_agent.capture``: a separate call
+per interaction, off by default, that sends nothing unless the application opts in and the server
+says an approved capture policy covers the source and domain.
+
+Reserved sub-package (created by a later PRP): ``neurosphere_agent.guard`` (in-process guard,
+PRP-114).
 """
 
 from __future__ import annotations
@@ -26,7 +30,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import threading
 import uuid
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -34,7 +37,7 @@ from datetime import UTC, datetime
 from typing import Any, Final
 
 import httpx
-from neurosphere_connector_otel_generic.convert import redact_outgoing, validate_cloudevents
+from neurosphere_connector_otel_generic.convert import validate_cloudevents
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
@@ -43,7 +46,9 @@ from opentelemetry.trace import Span, Status, StatusCode
 
 from neurosphere_agent._client import EdgeClient, Reason, events_path, traces_path
 from neurosphere_agent._exporter import AgentSpanExporter
+from neurosphere_agent._outgoing import clean_outgoing
 from neurosphere_agent._secret import Secret
+from neurosphere_agent._state import Runtime, current_runtime, replace_runtime, runtime_lock
 from neurosphere_agent._verify import ConnectionCheck, from_outcome, not_configured
 
 __all__ = [
@@ -83,25 +88,6 @@ _EXECUTE_TOOL: Final = "execute_tool"
 _INVOKE_AGENT: Final = "invoke_agent"
 
 
-class _Runtime:
-    def __init__(
-        self,
-        agent_id: str | None,
-        client: EdgeClient,
-        provider: TracerProvider,
-        exporter: AgentSpanExporter,
-    ) -> None:
-        self.agent_id = agent_id
-        self.client = client
-        self.provider = provider
-        self.exporter = exporter
-        self.tracer = provider.get_tracer("neurosphere_agent")
-
-
-_lock = threading.Lock()
-_runtime: _Runtime | None = None
-
-
 def init(
     agent_id: str | None = None,
     ingest_url: str | None = None,
@@ -121,9 +107,8 @@ def init(
     ``transport`` is for tests (a fake edge). Raises ``ValueError`` (naming the missing setting,
     never a value) when the URL or token is absent or the URL is not https (or loopback http).
     """
-    global _runtime
-    with _lock:
-        if _runtime is not None:
+    with runtime_lock:
+        if current_runtime() is not None:
             return
         url = ingest_url or os.environ.get(ENV_INGEST_URL)
         raw_token = token or os.environ.get(ENV_INGEST_TOKEN)
@@ -146,8 +131,8 @@ def init(
         exporter = AgentSpanExporter(client)
         provider = TracerProvider(resource=Resource(resource_attrs))
         provider.add_span_processor(BatchSpanProcessor(exporter, schedule_delay_millis=2000))
-        _runtime = _Runtime(
-            agent_id or os.environ.get(ENV_AGENT_ID) or None, client, provider, exporter
+        replace_runtime(
+            Runtime(agent_id or os.environ.get(ENV_AGENT_ID) or None, client, provider, exporter)
         )
 
 
@@ -176,10 +161,11 @@ def agent_span(
     ``service_name``/``service_namespace`` name the service this span *called*
     (``server.service.*``); the MCP server ref needs both ``mcp_method`` and
     ``mcp_server_address`` (a bare host, no scheme or port). ``attributes`` is for extra
-    attributes; prompt/response bodies among them are dropped before sending. An exception
-    marks the span as an error with the exception class name only (never its message).
+    attributes; prompt/response bodies and tool call arguments/results among them are dropped
+    before sending. An exception marks the span as an error with the exception class name only
+    (never its message).
     """
-    runtime = _runtime
+    runtime = current_runtime()
     tracer = runtime.tracer if runtime is not None else trace.get_tracer("neurosphere_agent")
     resolved_operation = operation or (_EXECUTE_TOOL if tool_name else _INVOKE_AGENT)
     values: dict[str, Any] = {
@@ -222,10 +208,11 @@ def emit_event(
 ) -> ConnectionCheck:
     """Post one CloudEvent (structured JSON) to ``/api/v1/ingest/events``.
 
-    Prompt/response bodies inside ``data`` are dropped. Returns a ``ConnectionCheck``; it does
-    not raise for edge or network failures. An invalid envelope raises ``ValueError``.
+    Prompt/response bodies and tool call arguments/results inside ``data`` are dropped. Returns a
+    ``ConnectionCheck``; it does not raise for edge or network failures. An invalid envelope
+    raises ``ValueError``.
     """
-    runtime = _runtime
+    runtime = current_runtime()
     if runtime is None:
         return not_configured()
     event: dict[str, Any] = {
@@ -240,9 +227,9 @@ def emit_event(
         event["subject"] = subject
     if data is not None:
         event["data"] = dict(data)
-    clean, counts = redact_outgoing(validate_cloudevents([event])[0])
+    clean, counts = clean_outgoing(validate_cloudevents([event])[0])
     if counts:
-        _log.info("dropped prompt/response fields", extra={"count": sum(counts.values())})
+        _log.info("dropped content fields", extra={"count": sum(counts.values())})
     outcome = runtime.client.post(
         events_path(), json.dumps(clean).encode("utf-8"), "application/cloudevents+json"
     )
@@ -259,7 +246,7 @@ def verify_connection() -> ConnectionCheck:
     data. One attempt, no retry. The result carries a reason code and a plain-English next step;
     it never contains the token or any response body.
     """
-    runtime = _runtime
+    runtime = current_runtime()
     if runtime is None:
         return not_configured()
     outcome = runtime.client.post(
@@ -269,22 +256,21 @@ def verify_connection() -> ConnectionCheck:
 
 
 def dropped_fields() -> dict[str, int]:
-    """Prompt/response fields removed from outgoing spans so far, by field name."""
-    runtime = _runtime
+    """Prompt, response and tool content removed from outgoing spans so far, by field name."""
+    runtime = current_runtime()
     return runtime.exporter.dropped if runtime is not None else {}
 
 
 def flush(timeout_millis: int = 30_000) -> bool:
     """Send every finished span now. True when the batch processor drained in time."""
-    runtime = _runtime
+    runtime = current_runtime()
     return runtime.provider.force_flush(timeout_millis) if runtime is not None else True
 
 
 def shutdown() -> None:
     """Flush pending spans, then stop the exporter. Safe to call twice; ``init`` may follow."""
-    global _runtime
-    with _lock:
-        runtime, _runtime = _runtime, None
+    with runtime_lock:
+        runtime = replace_runtime(None)
     if runtime is None:
         return
     try:
