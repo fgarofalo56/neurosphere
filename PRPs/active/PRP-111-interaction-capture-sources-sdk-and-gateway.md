@@ -300,9 +300,9 @@ A second capture or storage path; capture without an approved policy; a model-ba
 |---|---|---|---|
 | 1 | merged | prp-111-capture-sources | Documents only, written by the orchestrator from Microsoft Learn and OpenTelemetry on 2026-12-15 |
 | 1b | merged | prp-111-item-1b @ 044c08fc -> f7105ea1 | Opus; D1 and D2; 408 passed (rerun by orchestrator), ruff and pyright clean; review runs with item 2; Snyk 0 issues; 2026-12-15 |
-| 1c | review | prp-111-item-1c @ ccba6ea1 | Opus; residue measured by orchestrator: 916464 pieces before, 0 after; reviewer dispatched; runbook digest update and gates running; 2026-12-15 |
+| 1c | in-progress | prp-111-item-1c-fix (from prp-111-item-1c @ c465131d) | Opus; 1570 passed, Snyk 0 issues; review CHANGES REQUIRED: a chained label before a value starting with a bracket still cut at 512 characters; rework round 1 of 1 dispatched; 2026-12-15 |
 | 2 | merged | prp-111-item-2 -> 8c621876 | Opus; review of 1b and 2 APPROVE, no blockers; 658 passed (rerun by orchestrator); authz suite green in the agent run, orchestrator rerun and CI still running at merge; Snyk 0 issues in changed files; 2026-12-15 |
-| 2b | in-progress | prp-111-item-2b | Opus; added after the review: refuse gateway content in Government at the edge, drop a producer-supplied payload_ref, item cap for tool-only spans, envelope span id; dispatched 2026-12-15 |
+| 2b | verifying | prp-111-item-2b @ 4afc8e0d | Opus; closes the follow-ups of the 1b and 2 review; agent run 386 passed; orchestrator rerun, Snyk and confirm pass running; 2026-12-15 |
 | 3 | review | prp-111-item-3-fix @ d2cee454 | Opus; includes item 7 (D10); 399 passed (rerun by orchestrator), Snyk 0 issues; confirm pass: findings 2 and 3 closed, finding 1 open only for quoted values over 512 characters with spaces, which item 1c closes in core; merges after 1c with a new residue check; 2026-12-15 |
 | 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk 0 issues; 2026-12-15 |
 | 5 | in-progress | prp-111-item-5 | Opus; dispatched 2026-12-15 |
