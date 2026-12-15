@@ -290,8 +290,8 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | 1 | merged | prp-111-capture-sources | Documents only, written by the orchestrator from Microsoft Learn and OpenTelemetry on 2026-12-15 |
 | 1b | in-progress | prp-111-item-1b | Opus; added by D1 and D2; dispatched 2026-12-15 |
 | 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
+| 3 | in-progress | prp-111-item-3 | Opus; includes item 7 (D10); dispatched 2026-12-15 |
+| 4 | in-progress | prp-111-item-4 | Opus; dispatched 2026-12-15 |
 | 5 | todo | | |
 | 6 | todo | | |
 | 7 | todo | | done inside item 3 (D10) |
