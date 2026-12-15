@@ -16,7 +16,8 @@ content are not detected.
 ## Detectors
 
 `default_detector_set()` returns detector set `ns-detectors-1.0.0`. Every detector is version
-`1.0.0`. The set's `digest` (SHA-256) covers each detector's id, version, categories and
+`1.0.0`, except `password_assignment` and `vendor_api_key`, which are `1.0.1`: they replace a
+labelled credential whole, whatever its length. The set's `digest` (SHA-256) covers each detector's id, version, categories and
 `always_redact` flag, plus the customer configuration: dictionary ids with a hash of their terms,
 and pattern ids with their patterns. It never covers content.
 
@@ -124,7 +125,7 @@ uv run python packages/core/tests/content_detectors/report_quality.py
 ```
 
 <!-- quality-table:start -->
-Detector set `ns-detectors-1.0.0`, digest `6baa0848db10974d24719376a657708beeb650c605ef0a3d3bb8ba554c7b3579`; corpus seed `20261124`, 1456 samples; measured 2026-11-25 with `report_quality.py`.
+Detector set `ns-detectors-1.0.0`, digest `29119e62dd7b0e3de3415a4d12ef0af0527859b80ff1c97d48250f1ff04caca9`; corpus seed `20261124`, 1456 samples; measured 2026-12-15 with `report_quality.py`.
 
 Per detector (each detector run alone on every sample):
 
@@ -186,7 +187,10 @@ Known limits (declared, not bugs):
   letter under NFKC and can defeat detection of some kinds; it is not stripped because it is
   not default-ignorable.
 - Inside an escaped-JSON string, a credential value that itself contains an escaped quote ends
-  the `password_assignment` span early, so the rest of that value can survive.
+  the `password_assignment` span early when the value is 512 characters or fewer, so the rest of
+  that value can survive.
+- A quoted credential value longer than 512 characters with no closing quote is replaced to the
+  end of its line, so other text on that line is lost. A shorter unclosed one is not found.
 - `sk_` / `pk_` / `xoxb-` keys glued directly after letters or digits (no separator) are not
   matched by `vendor_api_key`; long ones are still caught by `opaque_secret`.
 - A part with more than 100,000 findings fails closed (`detector_error`): the finding count is
