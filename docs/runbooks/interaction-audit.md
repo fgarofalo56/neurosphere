@@ -81,6 +81,22 @@ Only CloudEvents telemetry is captured today. OTLP spans carry no `domain_id` at
 domain is resolved later in the workers), so every span is `domain_missing`; a trusted domain
 for OTLP arrives with PRP-111.
 
+### Capture sources
+
+PRP-111 adds three sources. All of them end in the capture path above, all are off by default,
+and none captures anything without an approved capture policy for the producer's registered
+source and the event's domain. Facts below were read on 2026-12-15.
+
+| Source | What it reads | Verified | Fallback |
+|---|---|---|---|
+| Agent SDK | Parts the agent passes to the opt-in capture call | Not a vendor fact | none needed |
+| OTLP tool parts | Span attributes `gen_ai.tool.call.arguments` (to `tool_input`) and `gen_ai.tool.call.result` (to `tool_output`) | CONFIRMED in the [OpenTelemetry GenAI execute-tool span](https://github.com/open-telemetry/semantic-conventions-genai/blob/54ea08dbdb3a1541bbfe346ee14037eb75b71b65/docs/gen-ai/execute-tool.md). Both are Opt-In, of any value type, at Development stability, so they may be renamed | An attribute under any other name is ignored |
+| Gateway log | `RequestMessages` (to `prompt`) and `ResponseMessages` (to `response`) of `ApiManagementGatewayLlmLog` | CONFIRMED in the [table reference](https://learn.microsoft.com/azure/azure-monitor/reference/tables/apimanagementgatewayllmlog) and the [LLM logging page](https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs). Message logging must be enabled per API; messages over 32 KB are split into numbered chunks, at most 2 MB each way | Without message logging, events carry no content |
+
+Government: no page read states that generative AI gateway logs are available in Azure
+Government, so the gateway source reports `not_supported` there. The full record, with the
+facts still OPEN, is in `connectors/reference/azure-monitor/README.md`, "Verified sources".
+
 ### What is stored and what the event carries
 
 The body fields the guard would drop become parts: `prompt` (`prompt`, `gen_ai.prompt`,

@@ -1,6 +1,9 @@
 ---
 name: PRP-111-interaction-capture-sources-sdk-and-gateway
-status: backlog
+status: active
+started: 2026-12-15
+execution: session
+max_lanes: 3
 priority: P1
 order: 111
 review: required
@@ -56,6 +59,22 @@ Out of scope: the capture policy store, the edge pipeline, the detectors, the en
 | 8 | Gateway capture switch in the worker | Policy only; policy plus worker setting | GD-27 (row 2): `NS_GATEWAY_POLL_CAPTURE_ENABLED` (default false) must also be true before the poller asks for a capture scope, so an operator can stop the gateway source without touching policies |
 | 9 | Tool attribute names | Assume OTel names; verify | Verify-first in item 1 (OpenTelemetry GenAI semantic conventions); the design does not state them and none is coded from memory |
 
+## Execution deltas (owner approved 2026-12-15)
+Found while planning. These override the rest of this file where they differ.
+
+| # | Delta | Why |
+|---|---|---|
+| D1 | New item 1b edits `packages/core/neurosphere_core/interactions/capture.py` (and the exports in its `__init__.py`): `tool_input` and `tool_output` become pipeline parts, `CaptureEvent` carries `capture_source` (default `otlp_attributes`), and a public helper turns one attribute value into a bounded part | The shipped pipeline hard-codes `otlp_attributes` and drops tool parts ("tool parts arrive with PRP-111") |
+| D2 | Item 1b edits `services/api/neurosphere_api/ingest/otlp_mapping.py`: the resource attribute `neurosphere.domain_id` is stamped on the mapped event only when it is a canonical domain id of the producer's own cloud and customer. Any other value is ignored and counted; the span is accepted and nothing is captured. Closes #414 | Spans have no domain at the edge, so OTLP content is never captured (GD-46) and criterion 4 could not pass. The owner chose "resource attribute, stamped" |
+| D3 | Item 2 also owns `services/api/neurosphere_api/admin/capture/{service,models}.py` for the source rows (API only; the admin page is a follow-up issue) | No item owned the status route |
+| D4 | The content query is fixed text plus `timespan`, joined to its event on `CorrelationId` in the worker; correlation ids are not bound into the query | The query client has no parameter path other than `timespan` |
+| D5 | The edge derives `capture_source` from the producer registration (a `gateway` source gives `gateway_log`, else `edge_push`); a client never names it | A client-named source could be wrong or forged |
+| D6 | The SDK interaction event has its own event id, `<event_id>:interaction`, with the trace id of the original | Dedupe on (customer, source, event_id) could otherwise discard the event that carries `payload_ref` |
+| D7 | Content is sent at most once. The poller posts events without content in the batch first; a failed content post sends that event as metadata only and never holds the watermark. The SDK retries only on 429 | Interaction ids are random, so a retry or a re-poll would store duplicates |
+| D8 | Item 3 also edits `neurosphere_agent/_exporter.py`: tool arguments and results are dropped from spans and counted | A developer who sets them today sends them unredacted |
+| D9 | `capture-scope` accepts an optional `source_id` (the caller's own; required when the producer has several), and `CaptureOptions` carries `domain_id` (env `NS_AGENT_CAPTURE_DOMAIN_ID`) | A scope answer needs one source and one domain |
+| D10 | Item 7 is done inside item 3 | Its blocker, PRP-117, is merged |
+
 ## Context manifest
 
 ### Files to read first
@@ -110,6 +129,15 @@ owns:
   - services/api/neurosphere_api/ingest/service.py
   - services/api/neurosphere_api/ingest/router.py
   - services/api/neurosphere_api/ingest/capture.py
+  - packages/core/neurosphere_core/interactions/capture.py
+  - packages/core/neurosphere_core/interactions/__init__.py
+  - packages/core/tests/interaction_capture_policy/**
+  - services/api/neurosphere_api/ingest/otlp_mapping.py
+  - services/api/tests/interaction_capture_edge/**
+  - services/api/neurosphere_api/admin/capture/service.py
+  - services/api/neurosphere_api/admin/capture/models.py
+  - connectors/agent-sdk-python/neurosphere_agent/_exporter.py
+  - uv.lock
   - services/api/tests/capture_sources_edge/**
   - services/api/tests/ingest/test_route_authz.py
   - connectors/agent-sdk-python/neurosphere_agent/capture/**
@@ -133,9 +161,7 @@ tier2_appends:
 must_not_touch:
   - packages/contracts/**
   - packages/core/neurosphere_core/payload/**
-  - packages/core/neurosphere_core/interactions/**
   - packages/core/neurosphere_core/classification/**
-  - services/api/neurosphere_api/ingest/otlp_mapping.py
   - services/api/neurosphere_api/runtime/builders/**
   - services/workers/neurosphere_workers/runtime/factories.py
   - connectors/agent-sdk-python/neurosphere_agent/guard/**
@@ -154,6 +180,14 @@ Parallelization: item 1 first (it fixes names the rest code against). Items 2, 3
 - Acceptance criteria: each fact has a URL and date or is marked OPEN with its fallback.
 - Tests: none (documents); item 4 tests cite the recorded names.
 - Pattern references: design section 2.5 "Verify-first files".
+
+### Item 1b - Core parts, capture source and OTLP domain (deltas D1 and D2)
+- Deliverable: D1 and D2. No behaviour change for an event with no tool part and no domain attribute.
+- Owned files: `interactions/capture.py`, `interactions/__init__.py`, `packages/core/tests/interaction_capture_policy/**`, `ingest/otlp_mapping.py`, `services/api/tests/interaction_capture_edge/**`.
+- Must NOT touch: every other file under `packages/core/neurosphere_core/interactions/`, `payload/guard.py`.
+- Depends on: item 1.
+- Acceptance criteria: the pipeline stores all five parts; the record carries the event's `capture_source`; a span with a valid domain attribute is captured without the #414 monkeypatch; a malformed or foreign domain is never stamped and never captured.
+- Tests: `packages/core/tests/interaction_capture_policy`, `services/api/tests/interaction_capture_edge`, `services/api/tests/ingest`.
 
 ### Item 2 - Edge: content route, capture scope and tool parts  [P]
 - Deliverable: `ingest/content_mapping.py` (`extract_tool_parts`); `ingest/service.py` methods `ingest_with_content` (event as `/events`, envelope validated by `check_content_envelope_parts`, `event_id` must match, hand-off to the attached `CapturePipeline` with `capture_source: edge_push`) and `capture_scope` (matcher answer for the caller's own sources); `ingest/capture.py` composes tool parts with `extract_body_parts` on the OTLP path; `ingest/router.py` two routes; `authz/routes.py` four paths.
@@ -253,13 +287,14 @@ A second capture or storage path; capture without an approved policy; a model-ba
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | merged | prp-111-capture-sources | Documents only, written by the orchestrator from Microsoft Learn and OpenTelemetry on 2026-12-15 |
+| 1b | in-progress | prp-111-item-1b | Opus; added by D1 and D2; dispatched 2026-12-15 |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
-| 7 | todo | | serial-after PRP-117 |
+| 7 | todo | | done inside item 3 (D10) |
 | 8 | todo | | |
 
 ## Completion note (filled at ship)

@@ -71,7 +71,7 @@ Gate before the next wave: Governance contracts B reviewed (Opus); the agent SDK
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-111: Interaction capture sources: agent SDK, OTLP tool parts and the gateway log](backlog/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | opus | required | none | PRP-117 | yes | `prp-111-capture-sources` |
+| 1 | [PRP-111: Interaction capture sources: agent SDK, OTLP tool parts and the gateway log](active/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | opus | required | none | PRP-117 | yes | `prp-111-capture-sources` |
 | 2 | [PRP-113: Tool-call guard for the copilot, the MCP server and the MCP client](backlog/PRP-113-tool-call-guard-mcp-and-copilot.md) | opus | required | none | - | - | `prp-113-tool-call-guard` |
 | 3 | [PRP-115: Budget evaluation, alerts and proposed enforcement](backlog/PRP-115-budget-evaluation-alerts-and-enforcement.md) | sonnet | required | none | - | - | `prp-115-budget-evaluation` |
 
@@ -355,7 +355,7 @@ Context for this run: wave W25 of PRPs/EXECUTION-PLAN.md, branch prp-112-gateway
 ### PRP-111 (W26)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-111-interaction-capture-sources-sdk-and-gateway.md
+/prp:prp-execute PRPs/active/PRP-111-interaction-capture-sources-sdk-and-gateway.md
 
 Context for this run: wave W26 of PRPs/EXECUTION-PLAN.md, branch prp-111-capture-sources cut from origin/main, implementer model opus, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

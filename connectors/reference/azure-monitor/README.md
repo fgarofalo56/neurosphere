@@ -102,3 +102,17 @@ Never read (`CONTENT_DENYLIST`, tested against both templates): prompt, completi
 - Government is unverified: the `api.loganalytics.us` token audience and Foundry tracing to Application Insights in Government are not confirmed.
 - Whether the Foundry agent id equals the `gen_ai.agent.id` attribute is UNVERIFIED (Foundry documents the attribute as `agent-name:version`).
 - The fixtures (`tests/fixtures/genai_*_response.json`) are HAND-BUILT from the documented schema, not a real response; the live gate replaces them with a scrubbed real one.
+
+## Verified sources: APIM message content (PRP-111 item 1)
+
+All pages were read on 2026-12-15. Content is read only when an approved capture policy covers the gateway (PRP-111); the `APIM_GATEWAY` query above never projects these columns.
+
+| # | Result | Source | Fallback or rule |
+|---|---|---|---|
+| 1 | CONFIRMED. Table `ApiManagementGatewayLlmLog` has `RequestMessages` (dynamic, "Contents of the request messages"), `ResponseMessages` (dynamic, "Contents of the response messages"), `SequenceNumber` (int, "The index of this entry in the message exchange") and `CorrelationId` (string, same value as in `ApiManagementGatewayLogs`) | https://learn.microsoft.com/azure/azure-monitor/reference/tables/apimanagementgatewayllmlog | Only these four names plus `TimeGenerated` are coded |
+| 2 | CONFIRMED. Two switches are needed: the diagnostic setting category "Logs related to generative AI gateway", and per API (or all APIs) "Log LLM messages" with "Log prompts" and "Log completions". Default settings log no messages | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs , https://learn.microsoft.com/azure/api-management/monitor-api-management | With messages off the columns are empty: the event is sent without content |
+| 3 | CONFIRMED. Messages up to 32 KB are one entry; larger ones are split into 32 KB chunks with sequence numbers; request and response messages cannot exceed 2 MB each | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs | Chunks are joined in `SequenceNumber` order; one `CorrelationId` can have many rows |
+| 4 | CONFIRMED. The ARM shape is `largeLanguageModel` with `logs` and, for `requests` and `responses`, `messages: 'all'` and `maxSizeInBytes` (1 to 262144, default 32 KB) | https://learn.microsoft.com/azure/templates/microsoft.apimanagement/service/apis/diagnostics | Used only by the live gate script |
+| 5 | OPEN. Whether a chunk is a fragment of one JSON text or a JSON array of its own is not documented. The documented example parses each row on its own | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs | Treat the content as opaque text: join chunks, never require valid JSON. The live gate checks it |
+| 6 | OPEN. No page states that generative AI gateway logs are available in Azure Government | pages above | The gateway content source is `not_supported` in Government |
+| 7 | CONFIRMED by rows 2 and 3, behaviour OPEN. Nothing documents that the message rows arrive at the same time as the gateway row | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs | A missing message row means no content for that event; it is not retried |
