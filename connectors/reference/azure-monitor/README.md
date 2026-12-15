@@ -116,3 +116,16 @@ All pages were read on 2026-12-15. Content is read only when an approved capture
 | 5 | OPEN. Whether a chunk is a fragment of one JSON text or a JSON array of its own is not documented. The documented example parses each row on its own | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs | Treat the content as opaque text: join chunks, never require valid JSON. The live gate checks it |
 | 6 | OPEN. No page states that generative AI gateway logs are available in Azure Government | pages above | The gateway content source is `not_supported` in Government |
 | 7 | CONFIRMED by rows 2 and 3, behaviour OPEN. Nothing documents that the message rows arrive at the same time as the gateway row | https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs | A missing message row means no content for that event; it is not retried |
+
+## APIM message content (PRP-111)
+
+`AzureMonitorConnector.read_gateway_content(workspace_id, authorization, *, start, end)` reads prompt and response text from `ApiManagementGatewayLlmLog`. It is not a `SourceKind`: `template_for`, `TEMPLATES` and `poll` can never return or run it.
+
+- When it is read: only with a `CaptureAuthorization`, built from the edge's capture-scope answer (`CaptureAuthorization.from_scope_answer`, which returns `None` unless `allowed` is `true` and `prompt` or `response` is covered). The caller asks for that answer and honours its cache lifetime.
+- What is read: `TimeGenerated, CorrelationId, SequenceNumber`, plus `RequestMessages` when `prompt` is allowed and `ResponseMessages` when `response` is allowed. The query is one of three fixed texts chosen by the allowed parts; a column whose part is not allowed is never projected. No id, window or policy value enters the query text. The window is the API `timespan`.
+- How it is joined: chunks are ordered by `SequenceNumber` within a `CorrelationId` and joined as opaque text. Valid JSON is never required (row 5 above).
+- Bound: at most 131,072 characters are kept per message (`MAX_MESSAGE_CHARS`, the most the edge reads of one raw part; the documented maximum is 2 MB). A cut message is marked `prompt_truncated` or `response_truncated`. The policy's `max_part_chars` is not applied here, because cutting that early could hide part of a credential from the detector. A query returns at most 10,000 rows.
+- Partial results: at the row cap the last correlation id may be incomplete, so it is left out. When the API reports an error inside a 200 response, chunks can be missing anywhere, so every exchange is left out. `partial` is set and `omitted_correlations` gives a count, never the ids.
+- What is never kept: the text is returned as transient values and is not redacted yet. It does not reach `PollResult`, health, freshness, a log line, a `repr` or an exception (errors carry fixed text and are not chained to the parsing or transport error). The caller must redact it before it leaves the process.
+- Azure Government: refused with `CapabilityUnavailableError`, reason `apim_llm_content_government_unverified`, before any token or request, even with `allow_unverified_government=True` (row 6 above).
+- Not live-tested. Chunk format and the arrival time of message rows are unconfirmed against a real workspace. An exchange whose chunks fall on both sides of a window edge is not detected.
