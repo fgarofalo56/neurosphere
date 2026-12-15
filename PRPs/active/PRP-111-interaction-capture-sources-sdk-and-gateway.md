@@ -308,8 +308,8 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | 2b | merged | prp-111-item-2b @ 4afc8e0d -> 5831f084 | Opus; closes the follow-ups of the 1b and 2 review, confirm pass: all five closed; 386 passed (rerun by orchestrator), Snyk 0 issues; 2026-12-15 |
 | 3 | merged | prp-111-item-3-fix @ 6fea5c70 -> 587937f6 | Opus; includes item 7 (D10); review blocker closed by the rework and item 1c: 352 leak cases measured by orchestrator, none left; 399 passed, Snyk 0 issues; 2026-12-15 |
 | 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk 0 issues; 2026-12-15 |
-| 5 | in-progress | prp-111-item-5-fix-2 (from prp-111-item-5 @ dfecff0c) | Opus; review of 4 and 5: item 4 clean, item 5 CHANGES REQUIRED: unpaced content posts hit the edge rate limit, hold the window and store duplicates; rework round 1 of 1 with D12 dispatched (first dispatch stopped at step 0, nothing changed); 2026-12-15 |
-| 6 | todo | | |
+| 5 | in-progress | prp-111-item-5-fix-3 (from prp-111-item-5-fix-2 @ 111bc143) | Opus; rework closed the rate-limit blocker (confirmed), D12 confirmed; 383 passed (rerun by orchestrator), Snyk 0 issues; owner approved 2026-12-15 one more small round: in-memory record of accepted content so a held window never re-posts it; 2026-12-15 |
+| 6 | in-progress | prp-111-item-6 | Opus; dispatched 2026-12-15 while item 5 is reworked; gateway traffic tested at the edge |
 | 7 | merged | prp-111-item-3-fix -> 587937f6 | done inside item 3 (D10); uv lock clean, no new third-party package |
 | 8 | todo | | |
 
