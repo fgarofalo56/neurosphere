@@ -90,7 +90,7 @@ a domain created later is covered) plus the customer control domain. The documen
 - Owner roles are mapped roles like any other: they exist only while the token is valid (they
   expire at the token's `exp`), are never stored, and are audited as `identity.claim_role_applied`
   with claim kind `owner`. Removing the object id from the list removes them at the next token.
-- There is still no wildcard or bypass permission. The owner holds the union of the five role
+- There is still no wildcard or superuser permission. The owner holds the union of the five role
   permission sets and nothing more. `interaction_investigator` is not part of it: it stays a
   stored, time-bound assignment of at most 7 days.
 - Owners still need a second person. Approvals compare the pseudonymous principal id of the

@@ -648,7 +648,13 @@ def test_without_a_mapping_role_and_group_claims_change_nothing(unmapped: Stack)
 
     access = stack.get(ME_ACCESS, claimed)
     assert access.status_code == 200, access.text
-    assert access.json() == {"mapping_configured": False, "groups_overage": False, "roles": []}
+    assert access.json() == {
+        "mapping_configured": False,
+        "groups_overage": False,
+        "deployment_owner": False,
+        "permissions": [],
+        "roles": [],
+    }
     assert claim_mapping_stats(stack.app.state) is None
 
 
