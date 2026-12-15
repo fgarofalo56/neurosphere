@@ -52,7 +52,7 @@ Out of scope: the capture policy store, the edge pipeline, the detectors, the en
 | 1 | Capture turned on by | SDK flag; server policy; both | Decided by the owner 2026-11-16 (GD-1): capture is off everywhere and turned on per domain and source only by an approved `capture_policy_change`, proposed by a domain steward and never self-approved. Core requires a maker-checker approver to hold `action.approve` (`packages/core/neurosphere_core/admin/platform/review_policy.py:88-93`), which admin does not hold; decided: a second steward approves; no change to who holds `action.approve`; admins do not approve these (option (b), relaxing the approver rule so an admin approves, was not chosen). Here: both the SDK flag and the server policy. Off by default everywhere; the SDK sends only when the app opts in AND the server's approved capture policy covers the source and domain; the edge re-checks and drops otherwise |
 | 2 | How an SDK sends content | Inside OTLP attributes; separate envelope | Decided by the owner 2026-11-16 (GD-27): two new producer routes, `POST /api/v1/ingest/interactions` and `POST /api/v1/ingest/capture-scope`, and the worker switch `NS_GATEWAY_POLL_CAPTURE_ENABLED` (default false), which must also be true before the gateway poller captures. Here: a separate route `POST /api/v1/ingest/interactions` taking one CloudEvents telemetry event plus its PRP-99 `ContentEnvelope` (same `event_id`); the edge processes the event as `/events` does and hands the envelope to PRP-103's `CapturePipeline`, so the published event carries the `payload_ref`. The request model is API-local (no contracts owner in W26) |
 | 3 | How a client learns whether to send | Always send; ask | GD-27 (row 2): `POST /api/v1/ingest/capture-scope` (POST-only, like every producer route) with a `domain_id`; answers allow, parts, `max_part_chars`, policy version, cache lifetime for the caller's own sources only |
-| 4 | Gateway content path | Worker stores; edge stores | The poller posts to the edge content route; the PRP-103 pipeline detects, redacts, encrypts and stores. This keeps one capture path (the design's PRP-111 entry said "redacted in the worker before it is stored"; the worker still redacts credentials before the post, and storage happens only at the edge) |
+| 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk owed (not signed in); 2026-12-15 |
 | 5 | Client-side redaction | None; credentials only; full policy | Credentials only, with PRP-101 `redact` forced to the credential categories; the server applies the full policy (dictionaries and kept categories live server-side) |
 | 6 | What is never stored | see GD-4 | Decided by the owner 2026-11-16 (GD-4): credentials and secrets always redacted; payment card numbers redacted by default; other detected types redacted or kept per capture policy, default redact |
 | 7 | Captured content to copilot or MCP | yes; no | Decided by the owner 2026-11-16 (GD-3): captured content is not shown to the copilot or MCP; tools see metadata and findings only; revisit after the north star. Here: this PRP adds no reader |
@@ -288,10 +288,10 @@ A second capture or storage path; capture without an approved policy; a model-ba
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | prp-111-capture-sources | Documents only, written by the orchestrator from Microsoft Learn and OpenTelemetry on 2026-12-15 |
-| 1b | in-progress | prp-111-item-1b | Opus; added by D1 and D2; dispatched 2026-12-15 |
-| 2 | todo | | |
+| 1b | merged | prp-111-item-1b @ 044c08fc -> f7105ea1 | Opus; D1 and D2; 408 passed (rerun by orchestrator), ruff and pyright clean; review runs with item 2; Snyk owed (not signed in); 2026-12-15 |
+| 2 | in-progress | prp-111-item-2 | Opus; dispatched 2026-12-15 |
 | 3 | in-progress | prp-111-item-3 | Opus; includes item 7 (D10); dispatched 2026-12-15 |
-| 4 | in-progress | prp-111-item-4 | Opus; dispatched 2026-12-15 |
+| 4 | merged | prp-111-item-4 @ 9b025004 -> 0f21f27f | Opus; 410 passed (rerun by orchestrator), ruff and pyright clean, frozen test unchanged; review runs with item 5; Snyk owed (not signed in); 2026-12-15 |
 | 5 | todo | | |
 | 6 | todo | | |
 | 7 | todo | | done inside item 3 (D10) |
