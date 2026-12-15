@@ -87,18 +87,21 @@ async def make_edge(
     *,
     attach: bool = True,
     registration: dict[str, Any] | None = None,
+    edge_cloud: str = "commercial",
     **capture_kwargs: Any,
 ) -> Edge:
     secret = secrets.token_urlsafe(24)  # fake, generated per test
     producer = h.producer(secret_sha256=h.hash_secret(secret), **(registration or {}))
     publisher = InMemoryPublisher()
-    service = h.service(publisher, producer)
+    service = h.service(publisher, producer, edge_cloud=edge_cloud)
     app = create_app(Settings(env="local"))
     configure_ingest(app, service)
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://edge.test")
     edge = Edge(client, service, publisher, producer, secret)
     if attach:
-        capture, store, audit = await h.edge_capture(tmp_path, monkeypatch, **capture_kwargs)
+        capture, store, audit = await h.edge_capture(
+            tmp_path, monkeypatch, cloud=edge_cloud, **capture_kwargs
+        )
         service.attach_capture(capture)
         edge.capture, edge.store, edge.audit = capture, store, audit
     return edge

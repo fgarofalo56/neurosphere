@@ -152,14 +152,14 @@ async def test_no_policy_publishes_no_tool_content(
         edge.assert_nothing_stored()
 
 
-async def test_the_item_cap_counts_spans_with_only_tool_parts(
+async def test_spans_with_only_tool_parts_take_the_slots_bodies_leave(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     edge = await make_edge(
         tmp_path,
         monkeypatch,
         policies=[h.policy_doc(parts=ALL_PARTS)],
-        max_items_per_request=1,
+        max_items_per_request=2,
     )
     spans = [
         h.span(SPAN_IDS[0], {}),  # nothing to capture: takes no slot
@@ -171,9 +171,8 @@ async def test_the_item_cap_counts_spans_with_only_tool_parts(
 
     await _send(edge, spans)
 
-    (document,) = edge.documents
-    assert document["span_id"] == SPAN_IDS[1]
-    assert edge.snapshot()["capture_skipped_item_cap"] == 2
+    assert {d["span_id"] for d in edge.documents} == {SPAN_IDS[1], SPAN_IDS[3]}
+    assert edge.snapshot()["capture_skipped_item_cap"] == 1
 
 
 async def test_a_cloudevent_is_not_a_span(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
