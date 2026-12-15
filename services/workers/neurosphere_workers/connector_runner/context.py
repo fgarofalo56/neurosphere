@@ -248,6 +248,7 @@ class RunContextFactory:
                 handle=handle,
                 auditor=auditor,
                 clock=clock,
+                connector_kind=descriptor.kind,
             ),
         )
         usage = RunnerUsageSink(

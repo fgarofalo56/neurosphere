@@ -31,7 +31,31 @@ __all__ = ["EDGE_INVALID", "EdgeStats", "RunnerEdgeSink"]
 
 EDGE_INVALID: Final = "edge_invalid"
 _VOLATILE = frozenset({"last_observed", "updated_at", "version", "etag"})
-_OVERLAID = ("confidence", "attributes", "status", "provenance", "last_observed")
+#: Kept from the stored edge (or merged separately). Every other field comes from the new
+#: observation, so a relation-specific field such as ``entitled_to.entitlements`` is updated
+#: without this sink having to know it.
+_KEPT = frozenset(
+    {
+        "schema_version",
+        "id",
+        "relation_type",
+        "version",
+        "etag",
+        "source_id",
+        "target_id",
+        "cloud",
+        "customer_id",
+        "domain_id",
+        "first_observed",
+        "created_at",
+        "updated_at",
+        "lock",
+        "curation",
+        "evidence_ids",
+        "security_evidence_ids",
+        "validity",
+    }
+)
 
 
 @dataclass(slots=True)
@@ -46,6 +70,29 @@ def _invalid() -> InvalidSchemaError:
 
 def _union(old: list[str], new: list[str]) -> list[str]:
     return [*old, *(item for item in new if item not in old)]
+
+
+def overlay(old: Mapping[str, Any], new: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored edge with the new observation applied (evidence is append-only)."""
+    merged = {**old, **{key: value for key, value in new.items() if key not in _KEPT}}
+    merged["evidence_ids"] = _union(old["evidence_ids"], new["evidence_ids"])
+    merged["security_evidence_ids"] = _union(
+        old["security_evidence_ids"], new["security_evidence_ids"]
+    )
+    merged["validity"] = {
+        "valid_from": old["validity"]["valid_from"],
+        "valid_to": new["validity"].get("valid_to"),
+    }
+    return merged
+
+
+def _content(edge: Mapping[str, Any]) -> dict[str, Any]:
+    """What counts as a change: not the bookkeeping, nor when the observation was recorded."""
+    out = {key: value for key, value in edge.items() if key not in _VOLATILE}
+    provenance = out.get("provenance")
+    if isinstance(provenance, Mapping):
+        out["provenance"] = {k: v for k, v in provenance.items() if k != "recorded_at"}
+    return out
 
 
 class RunnerEdgeSink:
@@ -99,19 +146,8 @@ class RunnerEdgeSink:
             if not owns_edge(old, self._sources, incoming_source):
                 self.stats.protected += 1
                 return "protected"
-            merged = dict(old)
-            for key in _OVERLAID:
-                if key in normalised:
-                    merged[key] = normalised[key]
-            merged["evidence_ids"] = _union(old["evidence_ids"], normalised["evidence_ids"])
-            merged["security_evidence_ids"] = _union(
-                old["security_evidence_ids"], normalised["security_evidence_ids"]
-            )
-            merged["validity"] = {
-                "valid_from": old["validity"]["valid_from"],
-                "valid_to": normalised["validity"].get("valid_to"),
-            }
-            if all(merged.get(k) == old.get(k) for k in set(old) - _VOLATILE):
+            merged = overlay(old, normalised)
+            if _content(merged) == _content(old):
                 return "unchanged"
             merged["updated_at"] = format_timestamp(self._clock())
             body = merged

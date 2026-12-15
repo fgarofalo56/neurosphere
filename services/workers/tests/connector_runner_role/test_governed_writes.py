@@ -20,7 +20,7 @@ from neurosphere_core.errors import ForbiddenError, InvalidSchemaError
 from neurosphere_workers.connector_runner import governed
 from neurosphere_workers.connector_runner.audit import EstateAuditor
 from neurosphere_workers.connector_runner.lease import LeaseHandle
-from neurosphere_workers.connector_runner.sink_edges import RunnerEdgeSink
+from neurosphere_workers.connector_runner.sink_edges import RunnerEdgeSink, overlay
 from neurosphere_workers.connector_runner.sink_entity import RunnerEntityFieldSink
 from neurosphere_workers.connector_runner.sink_inventory import RunnerInventorySink
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
@@ -30,6 +30,7 @@ from .connector_runner_support import (
     CUSTOMER,
     DOMAIN,
     World,
+    audit_text,
     edge_doc,
     grounding_doc,
     label,
@@ -404,3 +405,40 @@ async def test_a_rejected_edge_stays_hidden_when_the_connector_observes_it_again
     stored = parse_edge(await rig.stored_edge(doc["id"]))
     presented = rules.present_edge(stored, [reject], rig.world.clock())
     assert presented.hidden
+
+
+def test_attributes_are_merged_never_replaced() -> None:
+    stored = {"discovered_from": "entra_identity", "steward_note": "keep", "state": "old"}
+    merged = governed.merge_attributes(
+        stored, {"state": "complete", "steward_note": None, "discovered_from": "other", "n": 1}
+    )
+    assert merged == {"discovered_from": "entra_identity", "state": "complete", "n": 1}
+    assert stored["state"] == "old"
+    assert governed.merge_attributes(None, {"a": "b"}) == {"a": "b"}
+
+
+def test_overlay_updates_relation_specific_fields_and_keeps_identity_and_evidence() -> None:
+    old = edge_doc(security_evidence_ids=[])
+    new = {
+        **old,
+        "entitlements": [{"role_or_permission": "Reader"}],
+        "source_id": "elsewhere",
+        "created_at": "2030-01-01T00:00:00Z",
+        "lock": {"locked": True},
+        "evidence_ids": ["ev-new"],
+    }
+    merged = overlay({**old, "entitlements": []}, new)
+    assert merged["entitlements"] == [{"role_or_permission": "Reader"}]
+    assert merged["evidence_ids"] == [*old["evidence_ids"], "ev-new"]
+    for kept in ("id", "source_id", "created_at", "lock"):
+        assert merged.get(kept) == old.get(kept)
+
+
+async def test_a_re_observation_that_only_moves_the_recorded_time_writes_nothing() -> None:
+    rig = await _rig()
+    assert await rig.edges.upsert(edge_doc()) == "created"
+    audited = len(audit_text(rig.world))
+    again = edge_doc()
+    again["provenance"] = {**again["provenance"], "recorded_at": "2026-12-09T08:00:00Z"}
+    assert await rig.edges.upsert(again) == "unchanged"
+    assert len(audit_text(rig.world)) == audited

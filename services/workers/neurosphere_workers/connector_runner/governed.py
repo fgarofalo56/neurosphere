@@ -30,6 +30,7 @@ __all__ = [
     "check_relation",
     "check_update",
     "entity_type_of",
+    "merge_attributes",
     "owns_edge",
     "refused",
 ]
@@ -130,6 +131,23 @@ def check_update(entity_id: str, fields: Mapping[str, object]) -> str:
     if any(name not in allowed for name in fields) or _has_governed_key(fields):
         raise refused()
     return entity_type
+
+
+def merge_attributes(stored: object, incoming: Mapping[str, Any]) -> dict[str, Any]:
+    """The stored attribute bag with the incoming keys set (``None`` removes a key).
+
+    A connector updates its own keys and never drops a key somebody else put there.
+    ``discovered_from`` is set once by the runner at creation and is not changed here.
+    """
+    merged: dict[str, Any] = dict(stored) if isinstance(stored, Mapping) else {}
+    for key, value in incoming.items():
+        if key == "discovered_from":
+            continue
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
+    return merged
 
 
 def check_relation(relation_type: object) -> None:

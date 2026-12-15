@@ -20,7 +20,11 @@ from neurosphere_core.errors import InvalidSchemaError, StaleVersionError
 from pydantic import ValidationError
 
 from neurosphere_workers.connector_runner.audit import EstateAuditor, ScopeSource
-from neurosphere_workers.connector_runner.governed import check_update, refused
+from neurosphere_workers.connector_runner.governed import (
+    check_update,
+    merge_attributes,
+    refused,
+)
 from neurosphere_workers.connector_runner.lease import LeaseHandle
 from neurosphere_workers.connector_runner.tenancy import TenancyGuard
 
@@ -77,9 +81,13 @@ class RunnerEntityFieldSink:
         if expected_etag is not None and expected_etag != _text(current.etag):
             raise StaleVersionError(reason="stale_version")
         body: dict[str, Any] = current.model_dump(mode="json")
-        if all(body.get(name) == value for name, value in fields.items()):
+        changes = dict(fields)
+        bag = changes.get("attributes")
+        if isinstance(bag, Mapping):
+            changes["attributes"] = merge_attributes(body.get("attributes"), bag)
+        if all(body.get(name) == value for name, value in changes.items()):
             return False
-        body.update(fields)
+        body.update(changes)
         body["updated_at"] = format_timestamp(self._clock())
         try:
             updated = parse_entity(body)
