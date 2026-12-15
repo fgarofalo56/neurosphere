@@ -354,9 +354,9 @@ Any vendor connector body or API call; hot reload of configuration; several conf
 | 1 | merged | worktree-agent-acbb1ff6a9cbc40d4 | sonnet; merged 24e7f3b8, follow-up 9f9f0d00, 2026-12-14; item gates plus worker_roles 429 passed, pyright 0, lock adds only the ten members; Docker image builds not run locally |
 | 2 | merged | worktree-agent-afdb976b681926f08 | sonnet; merged 986ca009, 2026-12-14, after one rework round on 11 review findings; touched suites 719 passed, pyright 0; real DNS, TLS and Key Vault not exercised |
 | 3 | merged | worktree-agent-a8a70227a3b679426 | sonnet; merged 6584dca4, follow-up 304b13ee, 2026-12-14; touched suites 1509 passed, pyright 0; governed-write guard dispatched after CI caught the new catalog writer |
-| 4 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
+| 4 | merged | worktree-agent-a7e520818f3bbcb82 | sonnet; merged 0cff868d, 2026-12-14, after one change request (coverage rows driven by configs, stale state); worker, store and SDK suites 1476 passed, API suites 814 passed, Postgres schema check clean; Cosmos emulator test written but not run locally |
 | 5 | merged | worktree-agent-a826dd6394b03c39d | sonnet; merged e038acbb, 2026-12-14; conformance, estate_check, SDK and docs suites 394 passed, pyright 0; two docs nav lines added at merge |
-| 6 | todo | | |
+| 6 | in-progress | agent worktree | sonnet; dispatched 2026-12-14 |
 | 7 | todo | | |
 | 8 | todo | | |
 
