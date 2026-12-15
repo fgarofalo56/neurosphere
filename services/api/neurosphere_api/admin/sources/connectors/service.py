@@ -48,6 +48,10 @@ STATE_ATTRIBUTE: Final = "admin_connectors"
 _DETAIL_OK: Final = re.compile(r"^[a-z][a-z0-9_.:=-]{0,127}$")
 
 
+def _no_worker_principal() -> str | None:
+    return None
+
+
 @dataclass(frozen=True)
 class ConnectorAdminPlane:
     """What the routes need; installed on ``app.state.admin_connectors`` by the builder."""
@@ -55,6 +59,9 @@ class ConnectorAdminPlane:
     admin: ConnectorConfigAdmin
     #: Resolved per request: a missing audit store fails every mutation closed (503).
     audit: Callable[[], AuditRepository | None]
+    #: Canonical principal id of the ingestion worker, derived server-side from its object id and
+    #: the deployment tenant; ``None`` when the deployment does not know it (issue #540).
+    worker_principal: Callable[[], str | None] = _no_worker_principal
 
 
 def configure_admin_connectors(app: FastAPI, plane: ConnectorAdminPlane | None) -> None:

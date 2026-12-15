@@ -51,6 +51,8 @@ SECRET_TEXT_PATTERNS: dict[str, str] = _MOD.SECRET_TEXT_PATTERNS
 
 DETECTORS: tuple[Detector, ...] = secret_detectors()
 BY_ID = {d.detector_id: d for d in DETECTORS}
+#: Detectors changed since the set was first published (whole values of any length).
+_VERSIONS = {"password_assignment": "1.0.1", "vendor_api_key": "1.0.1"}
 SEEDS = range(40)
 CONTEXTS = (
     "{}",
@@ -110,7 +112,7 @@ def _covered(spans: list[Match], start: int, end: int) -> bool:
 def test_detector_satisfies_protocol(detector: Detector) -> None:
     assert isinstance(detector, Detector)
     assert re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", detector.detector_id)
-    assert detector.version == "1.0.0"
+    assert detector.version == _VERSIONS.get(detector.detector_id, "1.0.0")
     assert detector.always_redact is True
     assert detector.kinds
     assert detector.kinds <= ALL_CATEGORIES

@@ -73,6 +73,7 @@ const REASON_SENTENCES: Readonly<Record<string, string>> = {
     "The export is not complete yet, for example a month that is still open. Only closed months are read.",
   unchanged: "Nothing changed since the last successful run.",
   tick_error: "The last run stopped on an internal error. It will be tried again.",
+  worker_domain_access_missing: "The ingestion worker has no access to the connector's domain.",
   awaiting_first_run: "Configured, waiting for the first run.",
   query_budget_exhausted:
     "The last run stopped at its limit on queries. It continues from where it stopped on the next run.",
@@ -104,6 +105,8 @@ export const SOURCE_STRINGS = {
   notAvailableAction: "Not available",
   noSuccess: "No successful run yet",
   statusUnavailable: "status unavailable",
+  statusLoading: "Loading status",
+  statusNotReported: "Not reported yet",
   statusColumnUnavailable: "Status unavailable",
   statusNote:
     "Run status could not be loaded (it needs customer-level configuration access). The rest of the page works.",
@@ -205,6 +208,18 @@ export const CONNECTOR_STRINGS = {
     retire: "Retire connector",
     noVersion: "New connector",
     readFailed: "Could not read the connector before changing it.",
+  },
+  workerAccess: {
+    /** The run-status reason `worker_domain_access_missing`, with the domain display names. */
+    missing: (domains: string): string => `The ingestion worker has no access to ${domains}.`,
+    grant: "Grant worker access",
+    granting: "Granting worker access",
+    granted: "Worker access granted. The next run will use it.",
+    grantFailed: "Worker access could not be granted.",
+    autoGrantFailed:
+      "The connector was saved, but the ingestion worker could not be given access to its domain.",
+    needsPolicyManage:
+      "Granting this access needs the policy.manage permission on the connector's domain. Ask an administrator who manages access policy for that domain to open this page and grant it.",
   },
   warningText: (code: string): string =>
     code === "producer_not_in_store"

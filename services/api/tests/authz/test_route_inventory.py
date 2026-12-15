@@ -380,6 +380,9 @@ def test_connector_admin_routes_declare_config_manage() -> None:
         (item, "DELETE"): config,
         (f"{item}/enable", "POST"): config,
         (f"{item}/disable", "POST"): config,
+        (f"{item}/worker-access", "GET"): config,
+        (f"{item}/worker-access", "POST"): config,
+        (f"{item}/worker-access", "DELETE"): config,
     }
 
 

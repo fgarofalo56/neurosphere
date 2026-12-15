@@ -17,6 +17,7 @@ __all__ = [
     "CONNECTOR_KINDS",
     "NOT_AVAILABLE_IN_RELEASE",
     "SOURCE_ACCESS_DENIED",
+    "WORKER_DOMAIN_ACCESS_MISSING",
     "ConnectorKind",
     "ConnectorRunStatus",
     "RunState",
@@ -44,6 +45,9 @@ SOURCE_ACCESS_DENIED: Final = "source_access_denied"
 #: Retired: Application Insights call telemetry now has a connector (``azure_monitor_ai``); the
 #: summary no longer produces this code. Kept exported for compatibility.
 NOT_AVAILABLE_IN_RELEASE: Final = "not_available_in_release"
+#: The ingestion worker principal holds no access to the connector's domain. Fixable by a
+#: ``policy.manage`` holder through the connector worker-access grant.
+WORKER_DOMAIN_ACCESS_MISSING: Final = "worker_domain_access_missing"
 
 _CODE: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _MAX_COUNTS: Final = 16

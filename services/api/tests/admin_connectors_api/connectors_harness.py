@@ -18,6 +18,7 @@ import pytest
 from authz.authz_helpers import (  # pyright: ignore[reportMissingImports]
     CUSTOMER,
     FINANCE,
+    OPERATIONS,
     POLICY_VERSION,
     FakeClock,
     make_validator,
@@ -25,6 +26,7 @@ from authz.authz_helpers import (  # pyright: ignore[reportMissingImports]
 )
 from neurosphere_api.runtime import CompositionOverrides
 from neurosphere_api.runtime.builders import AUDIT_REPOSITORY, BuildContext, BuilderSpec
+from neurosphere_api.runtime.builders import admin as admin_builder
 from neurosphere_api.runtime.builders import admin_connectors as builder
 from neurosphere_api.runtime.builders import authz as authz_builder
 from neurosphere_core.admin import InMemoryAdminConfigRepository
@@ -47,11 +49,13 @@ from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImport
 __all__ = [
     "ANALYST",
     "BASE",
+    "CONTROL_ONLY_ADMIN",
     "CUSTOMER",
     "CUSTOMER_ADMIN",
     "DOMAIN",
     "DOMAIN_ADMIN",
     "VAULT_URI",
+    "WORKER_OBJECT_ID",
     "ConnectorsWorld",
     "configure_env",
     "gateway_body",
@@ -60,6 +64,8 @@ __all__ = [
 CUSTOMER_ADMIN = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
 DOMAIN_ADMIN = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 ANALYST = "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f"
+CONTROL_ONLY_ADMIN = "5e6f7a8b-9c0d-4e1f-8a3b-4c5d6e7f8091"
+WORKER_OBJECT_ID = "6f7a8b9c-0d1e-4f2a-9b4c-5d6e7f809102"
 BASE = "/api/v1/admin/sources/connectors"
 DOMAIN = "commercial:contoso:neurosphere:domain:finance"
 CONTROL = customer_control_domain_id("commercial", CUSTOMER)
@@ -102,7 +108,18 @@ def _doc(object_id: str, memberships: tuple[str, ...], *domains: str, who: Role)
 def seeded_policies() -> InMemoryPolicyRepository:
     repo = InMemoryPolicyRepository()
     repo.put_head(PolicyHead(customer_id=CUSTOMER, policy_version=POLICY_VERSION))
-    repo.put_principal(_doc(CUSTOMER_ADMIN, (FINANCE, CONTROL), FINANCE, CONTROL, who=Role.ADMIN))
+    repo.put_principal(
+        _doc(
+            CUSTOMER_ADMIN,
+            (FINANCE, OPERATIONS, CONTROL),
+            FINANCE,
+            OPERATIONS,
+            CONTROL,
+            who=Role.ADMIN,
+        )
+    )
+    # Customer-wide config.manage (control domain) but no policy.manage on any data domain.
+    repo.put_principal(_doc(CONTROL_ONLY_ADMIN, (CONTROL,), CONTROL, who=Role.ADMIN))
     repo.put_principal(_doc(DOMAIN_ADMIN, (FINANCE,), FINANCE, who=Role.ADMIN))
     repo.put_principal(_doc(ANALYST, (FINANCE,), FINANCE, who=Role.ANALYST))
     return repo
@@ -113,6 +130,7 @@ class ConnectorsWorld:
     composed: Composed
     repository: InMemoryAdminConfigRepository
     audit_store: InMemoryAuditStore
+    policies: InMemoryPolicyRepository
 
     def auth(self, object_id: str) -> dict[str, str]:
         return self.composed.auth(object_id)
@@ -146,6 +164,8 @@ class ConnectorsWorld:
             authz_builder.BUILDER,
             BuilderSpec("stub-data", ("audit",), build_data),
             builder.BUILDER,
+            admin_builder.BUILDER,
         )
         composed = compose(overrides, builders=chain, clock=clock)
-        return cls(composed, repository, store)
+        assert isinstance(overrides.policy_repository, InMemoryPolicyRepository)
+        return cls(composed, repository, store, overrides.policy_repository)

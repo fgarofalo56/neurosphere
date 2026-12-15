@@ -6,8 +6,8 @@ ingest service calls it only on the OTLP traces and CloudEvents telemetry paths,
 :attr:`EdgeCapture.active` is true (some policy can match); otherwise the edge is unchanged.
 
 Per request the service (1) extracts body parts from the parsed document BEFORE
-``drop_body_fields`` (:meth:`EdgeCapture.collect`, at most ``max_items_per_request`` items with a
-body; the rest are counted, never captured), (2) maps and validates each item as today, (3) asks
+``drop_body_fields`` (:meth:`EdgeCapture.collect`, at most ``max_items_per_request`` items with
+content; the rest are counted, never captured), (2) maps and validates each item as today, (3) asks
 the matcher per item, keyed on the stamped registered source and the payload ``domain_id`` (no
 domain, no capture: GD-46), and (4) runs the bounded pipeline, which returns the ``payload_ref``
 the service puts on the mapped ``TelemetryEvent`` (copy with update) before the hub message is
@@ -18,6 +18,9 @@ PRP-111 adds two inputs to the same pipeline: the tool attributes of an OTLP spa
 (:meth:`EdgeCapture.collect` with ``spans=True``) and an explicit content push
 (:meth:`EdgeCapture.capture_content`), plus the question a producer may ask before sending
 (:meth:`EdgeCapture.policy_for`). ``capture_source`` is always the edge's own knowledge.
+
+Content from a source registered as a gateway is never captured in Government, whatever route it
+takes and whatever the policy says (:func:`source_unverified`).
 
 Captured values are secret-grade. Nothing here logs, raises with, labels a metric with, or
 audits a value: only ids, reason codes and counts leave this module.
@@ -67,7 +70,7 @@ from neurosphere_api.ingest.content_mapping import (
     content_body,
     extract_tool_parts,
     has_tool_attributes,
-    is_tool_attribute,
+    without_tool_attributes,
 )
 from neurosphere_api.ingest.reasons import ContentDropReason
 
@@ -93,6 +96,7 @@ __all__ = [
     "max_items_per_request_from_env",
     "max_part_chars_of",
     "push_capture_source",
+    "source_unverified",
     "surviving_items",
 ]
 
@@ -180,6 +184,12 @@ def push_capture_source(kind: ObservationKind) -> CaptureSource:
     return CAPTURE_SOURCE_GATEWAY_LOG if kind == "gateway" else CAPTURE_SOURCE_EDGE_PUSH
 
 
+def source_unverified(scope: om.Scope, kind: ObservationKind) -> bool:
+    """True for a gateway source in Government: ``not_supported`` there until its message log
+    is verified (PRP-111 criterion 7). The edge only admits producers of its own cloud."""
+    return kind == "gateway" and scope.cloud == "government"
+
+
 def max_part_chars_of(policy: CapturePolicy) -> int:
     """The policy's per-part cap, or the default when it sets none."""
     return policy.max_part_chars if policy.max_part_chars is not None else DEFAULT_MAX_PART_CHARS
@@ -194,8 +204,7 @@ def extract_span_parts(span: Any) -> ExtractedBody | None:
     if not has_tool_attributes(span):
         return extract_body_parts(span)
     tools = extract_tool_parts(span)
-    rest = {**span, "attributes": [a for a in span["attributes"] if not is_tool_attribute(a)]}
-    body = extract_body_parts(rest)
+    body = extract_body_parts(without_tool_attributes(span))
     if not tools:
         return body
     if body is None:
@@ -300,9 +309,10 @@ class EdgeCaptureStats:
     ``captured``, ``capture_failed{reason}`` and ``capture_shed`` are the pipeline's
     :class:`~neurosphere_core.interactions.CaptureStats`; the edge adds
     ``capture_skipped_no_policy`` (through the same stats object), the per-reason breakdown of
-    those skips and ``capture_skipped_item_cap``. ``dropped_reasons`` counts pushed content
-    dropped while capture was active (PRP-111). ``captured_by_source`` is keyed by capture
-    status row; an OTLP capture counts there only when an allowed tool part was among its parts.
+    those skips and ``capture_skipped_item_cap``. ``dropped_reasons`` counts content dropped
+    while capture was active (PRP-111, :class:`ContentDropReason`). ``captured_by_source`` is
+    keyed by capture status row; an OTLP capture counts there only when an allowed tool part was
+    among its parts.
     """
 
     pipeline: CapturePipeline
@@ -339,14 +349,17 @@ class EdgeCaptureStats:
 
 @dataclass(frozen=True, slots=True)
 class CaptureJob:
-    """One telemetry item to capture: where its message sits, its scope, event and body."""
+    """One telemetry item to capture: where its message sits, its scope, how its source is
+    registered, its event and its body. ``span_id`` is used when the event has none."""
 
     slot: int
     scope: om.Scope
+    source_kind: ObservationKind
     event: TelemetryEvent
     body: ExtractedBody = field(repr=False)
     cost_center: str | None = None
     capture_source: CaptureSource = CAPTURE_SOURCE_OTLP_ATTRIBUTES
+    span_id: str | None = None
 
 
 def _status_source(job: CaptureJob, target: CaptureTarget) -> str | None:
@@ -402,7 +415,9 @@ class EdgeCapture:
         """True when some policy can match (the service's only per-request check)."""
         return self._matcher.status() is None
 
-    def policy_for(self, scope: om.Scope, domain_id: str) -> CapturePolicy | None:
+    def policy_for(
+        self, scope: om.Scope, domain_id: str, source_kind: ObservationKind
+    ) -> CapturePolicy | None:
         """The policy that would capture this source and domain, or ``None``.
 
         The same choice ``CaptureMatcher.evaluate`` and :meth:`_decide` make together, without
@@ -410,6 +425,8 @@ class EdgeCapture:
         which then has to belong to the producer's own customer and cloud.
         """
         if not self.active or self.max_items_per_request < 1:
+            return None
+        if source_unverified(scope, source_kind):
             return None
         for policy in self._matcher.policies:
             if (
@@ -423,28 +440,54 @@ class EdgeCapture:
 
     # -- per request -------------------------------------------------------------------------
     def collect(self, items: Iterable[Any], *, spans: bool = False) -> list[ExtractedBody | None]:
-        """Body parts per item, index-aligned with ``items``; ``None`` for no body or past the
-        per-request cap (counted in ``capture_skipped_item_cap``). ``spans`` says the items are
-        OTLP spans, whose own tool attributes are content too."""
-        extract = extract_span_parts if spans else extract_body_parts
-        out: list[ExtractedBody | None] = []
+        """Content parts per item, index-aligned with ``items``; ``None`` for no content or past
+        the per-request cap (counted in ``capture_skipped_item_cap``). ``spans`` says the items
+        are OTLP spans, whose own tool attributes are content too.
+
+        One cap bounds all captured items. Items with a body part take the slots first, in
+        order; items with tool parts only take what is left, in order, so tool calls (which the
+        policy may not even allow) never crowd out a prompt later in the batch.
+        """
+        raw = list(items)
+        out: list[ExtractedBody | None] = [None] * len(raw)
+        tool_only: list[int] = []
         taken = 0
-        for item in items:
-            if taken >= self.max_items_per_request:
-                if find_body_fields(item) or (spans and has_tool_attributes(item)):
-                    self.stats.capture_skipped_item_cap += 1
-                out.append(None)
+        for index, item in enumerate(raw):
+            tools = spans and has_tool_attributes(item)
+            full = taken >= self.max_items_per_request
+            if (tools or full) and not find_body_fields(
+                without_tool_attributes(item) if tools else item
+            ):
+                if tools:
+                    tool_only.append(index)
                 continue
-            try:
-                body = extract(item)
-            except Exception:
-                # Pure code; a failure here is a bug. The item is not captured (counted).
-                self.count_failure(EXTRACTION_FAILED)
-                body = None
-            if body is not None:
+            if full:
+                self.stats.capture_skipped_item_cap += 1
+                continue
+            body = self._extract(item, spans)
+            if body is None:
+                continue
+            if all(part.part in _TOOL_PARTS for part in body.parts):
+                tool_only.append(index)  # its body fields were blank
+                continue
+            out[index] = body
+            taken += 1
+        for index in tool_only:
+            if taken >= self.max_items_per_request:
+                self.stats.capture_skipped_item_cap += 1
+                continue
+            out[index] = self._extract(raw[index], spans)
+            if out[index] is not None:
                 taken += 1
-            out.append(body)
         return out
+
+    def _extract(self, item: Any, spans: bool) -> ExtractedBody | None:
+        try:
+            return extract_span_parts(item) if spans else extract_body_parts(item)
+        except Exception:
+            # Pure code; a failure here is a bug. The item is not captured (counted).
+            self.count_failure(EXTRACTION_FAILED)
+            return None
 
     def count_failure(self, reason: str) -> None:
         """Count an edge-side failure under ``capture_failed{reason}`` (a reason code only)."""
@@ -467,8 +510,15 @@ class EdgeCapture:
         return decision
 
     def count_dropped(self, reason: ContentDropReason) -> None:
-        """Count pushed content dropped at the edge (a reason code only)."""
+        """Count content dropped at the edge (a reason code only)."""
         self.stats.dropped_reasons[reason.value] += 1
+
+    def _refuse_unverified(self, scope: om.Scope, kind: ObservationKind) -> bool:
+        """True, and counted, when a matched policy must not capture from this source."""
+        refused = source_unverified(scope, kind)
+        if refused:
+            self.count_dropped(ContentDropReason.GOVERNMENT_UNVERIFIED)
+        return refused
 
     def count_inactive(self) -> None:
         """Count pushed content that was not looked at because no policy can match."""
@@ -481,7 +531,7 @@ class EdgeCapture:
         *,
         scope: om.Scope,
         event: TelemetryEvent,
-        capture_source: CaptureSource,
+        source_kind: ObservationKind,
         correlation_id: str,
     ) -> tuple[CaptureOutcome, TelemetryEvent | None]:
         """Capture the ``ContentEnvelope`` pushed with ``event``; never raises (except
@@ -491,11 +541,21 @@ class EdgeCapture:
             decision = self._decide(scope, event)
             if decision is None:
                 return "skipped_no_policy", None
+            if self._refuse_unverified(scope, source_kind):
+                return "dropped", None
             if self.max_items_per_request < 1:
                 self.stats.capture_skipped_item_cap += 1
                 return "dropped", None
-            body = content_body(content, scope=scope, event=event)
-            job = CaptureJob(0, scope, event, body, capture_source=capture_source)
+            body, span_id = content_body(content, scope=scope, event=event)
+            job = CaptureJob(
+                0,
+                scope,
+                source_kind,
+                event,
+                body,
+                capture_source=push_capture_source(source_kind),
+                span_id=span_id,
+            )
             outcome, captured = await self._capture_matched(job, decision, correlation_id)
         except ContentError as exc:
             self.count_dropped(exc.reason)
@@ -522,7 +582,7 @@ class EdgeCapture:
 
     async def _try_capture(self, job: CaptureJob, correlation_id: str) -> TelemetryEvent | None:
         decision = self._decide(job.scope, job.event)
-        if decision is None:
+        if decision is None or self._refuse_unverified(job.scope, job.source_kind):
             return None
         return (await self._capture_matched(job, decision, correlation_id))[1]
 
@@ -545,7 +605,7 @@ class EdgeCapture:
             correlation_id=correlation_id,
             occurred_at=event.event_time.root,
             trace_id=event.trace_id.root if event.trace_id is not None else None,
-            span_id=event.span_id.root if event.span_id is not None else None,
+            span_id=event.span_id.root if event.span_id is not None else job.span_id,
             # The producer's resolved agent; the pipeline keeps it only when it is an agent id of
             # this producer's cloud and customer. Telemetry has no version: never guessed here.
             agent_id=_agent_id_of(event),

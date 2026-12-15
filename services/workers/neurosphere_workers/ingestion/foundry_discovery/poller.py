@@ -40,7 +40,8 @@ from neurosphere_contracts.catalog.v1.model_deployment import ModelDeployment
 from neurosphere_core.agent_identity import agent_alias_key, declare_agent_alias
 from neurosphere_core.catalog.protocol import CatalogEntity, CatalogRepository
 from neurosphere_core.catalog.rules import format_timestamp
-from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.errors import ForbiddenError, InvalidSchemaError
+from neurosphere_core.sources_status import WORKER_DOMAIN_ACCESS_MISSING
 from pydantic import ValidationError
 
 from neurosphere_workers.projections.catalog.scope import ScopeProvider
@@ -148,6 +149,13 @@ class FoundryDiscoveryPoller:
     async def tick(self) -> None:
         stats = TickStats()
         scope = await self._scopes.get()
+        if self._domain not in scope.allowed_domains:
+            # The projection would drop (or the catalog refuse) every write: name the cause so
+            # the admin console shows a fixable reason instead of a generic tick error.
+            raise ForbiddenError(
+                "the ingestion worker has no access to the connector domain",
+                reason=WORKER_DOMAIN_ACCESS_MISSING,
+            )
         now_text = format_timestamp(self._clock())
         for target in self._targets:
             await self._one(scope, target, now_text, stats)
