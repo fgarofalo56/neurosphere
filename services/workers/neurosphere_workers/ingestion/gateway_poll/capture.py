@@ -101,7 +101,22 @@ class CaptureTally:
     #: Exchanges whose content was read but whose event was sent without it, for any reason.
     fallback: int = 0
     redaction_failed: int = 0
-    #: Accepted content posts in a window that is held, so a re-poll may capture them again.
+    #: Metadata only, by reason: the edge answered 429 to this exchange's content post; content
+    #: had stopped earlier in the tick after such a 429; the tick's content deadline had passed.
+    metadata_only_rate_limited: int = 0
+    metadata_only_stopped: int = 0
+    metadata_only_deadline: int = 0
+    #: Content posts that ended in a network error or timeout: the edge may have stored the
+    #: content, and the event is sent again without it (the pipeline keeps the first to land).
+    content_post_ambiguous: int = 0
+    #: Content posts refused with a status other than 429.
+    content_post_refused: int = 0
+    #: Telemetry batches sent again after a 429.
+    telemetry_retries: int = 0
+    #: Exchanges near an end of the polled window, whose parts were sent as truncated.
+    window_edge_truncated: int = 0
+    #: Accepted (or ambiguous) content posts in a window that is held, so a re-poll may capture
+    #: them again.
     may_recapture: int = 0
     government_skipped: int = 0
 

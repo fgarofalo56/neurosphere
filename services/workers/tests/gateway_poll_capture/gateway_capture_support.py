@@ -3,12 +3,13 @@ credential-shaped value is built at runtime."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import secrets
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import httpx
 import pytest
@@ -22,6 +23,7 @@ from neurosphere_connector_azure_monitor import (
     PollResult,
     content_template,
 )
+from neurosphere_core.errors import RateLimitedError
 from neurosphere_core.gateway import GatewayRegistration, InMemoryGatewayStore, gateway_id_for
 from neurosphere_workers.ingestion.gateway_poll import (
     GatewayPoller,
@@ -60,11 +62,11 @@ def canary() -> str:
     return "nscanary" + secrets.token_hex(8)
 
 
-def gateway_row(correlation_id: str) -> dict[str, Any]:
+def gateway_row(correlation_id: str, at: str = "2026-10-29T10:05:00Z") -> dict[str, Any]:
     return {
         "source_kind": "apim_gateway",
         "source_id": WORKSPACE,
-        "TimeGenerated": "2026-10-29T10:05:00Z",
+        "TimeGenerated": at,
         "CorrelationId": correlation_id,
         "IsRequestSuccess": True,
         "ModelName": "gpt-4o",
@@ -136,6 +138,12 @@ class ContentConnector(PollOnlyConnector):
         return self.content
 
 
+class Throttle(Protocol):
+    """What the edge's per-producer limiter needs: ``acquire`` raises ``RateLimitedError``."""
+
+    def acquire(self, key: str) -> None: ...
+
+
 class FakeEdge:
     """The three producer routes. ``calls`` keeps every request in order, as (route, body)."""
 
@@ -147,9 +155,17 @@ class FakeEdge:
         self.capture = "captured"
         #: Statuses of successive posts per route (202 when used up); an exception is raised.
         self.script: dict[str, list[int | Exception]] = {}
+        #: ``Retry-After`` sent with a scripted 429 (``None``: no header).
+        self.retry_after: str | None = "1"
         self.after: Callable[[str], None] | None = None
+        #: Runs before every request (the real token bucket in the pacing tests).
+        self.limiter: Throttle | None = None
+        #: Routes whose next request never answers.
+        self.hang: list[str] = []
+        #: Every 429 the edge answered, by route.
+        self.refused: list[str] = []
 
-    def handler(self, request: httpx.Request) -> httpx.Response:
+    async def handler(self, request: httpx.Request) -> httpx.Response:
         route = request.url.path.removeprefix("/api/v1/ingest/")
         body = json.loads(request.content)
         assert request.headers["authorization"].endswith(FAKE_SECRET)
@@ -157,12 +173,23 @@ class FakeEdge:
         assert request.headers["content-type"] == (batch if route == EVENTS else "application/json")
         self.calls.append((route, body))
         self.raw.append(request.content.decode("utf-8"))
+        if route in self.hang:
+            self.hang.remove(route)
+            await asyncio.Event().wait()  # cancelled by the poller's timeout
         response = self._answer(route, body)
         if self.after is not None:
             self.after(route)
+        if response.status_code == 429:
+            self.refused.append(route)
         return response
 
     def _answer(self, route: str, body: Any) -> httpx.Response:
+        if self.limiter is not None:
+            try:
+                self.limiter.acquire("apim-gateway-poll")
+            except RateLimitedError as exc:
+                headers = {"Retry-After": str(exc.retry_after_seconds)}
+                return httpx.Response(429, json={"error": "throttled"}, headers=headers)
         if route == SCOPE:
             if isinstance(self.scope, bytes):
                 return httpx.Response(self.scope_status, content=self.scope)
@@ -171,6 +198,10 @@ class FakeEdge:
         status = script.pop(0) if script else 202
         if isinstance(status, Exception):
             raise status
+        if status == 429 and self.retry_after is not None:
+            return httpx.Response(
+                429, json={"error": "scripted"}, headers={"Retry-After": self.retry_after}
+            )
         if status != 202:
             return httpx.Response(status, json={"error": "scripted"})
         if route == INTERACTIONS:
@@ -203,12 +234,17 @@ class CaptureRig:
         cloud: Literal["commercial", "government"] = "commercial",
         capture_enabled: bool = True,
         allow_unverified_government: bool = False,
+        **settings: Any,
     ) -> None:
         self.connector = connector
         self.edge = FakeEdge()
         self.store = InMemoryGatewayStore()
         self.cloud: Literal["commercial", "government"] = cloud
         self.now = NOW
+        #: Monotonic seconds shared by the poller's pacing and deadline (and a test's limiter);
+        #: only ``sleep`` moves it, so no test ever waits.
+        self.mono = 0.0
+        self.sleeps: list[float] = []
         self.poller = GatewayPoller(
             store=self.store,
             ingest=IngestClient(
@@ -221,16 +257,26 @@ class CaptureRig:
                 domain_ids=DOMAIN,
                 capture_enabled=capture_enabled,
                 allow_unverified_government=allow_unverified_government,
+                **settings,
             ),
             customer_id=CUSTOMER,
             domain_ids=[DOMAIN],
             cloud=cloud,
             connector_factory=self._factory,
             clock=self._clock,
+            monotonic=self.monotonic,
+            sleep=self._sleep,
         )
 
     def _clock(self) -> datetime:
         return self.now
+
+    def monotonic(self) -> float:
+        return self.mono
+
+    async def _sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.mono += seconds
 
     def _factory(self, cloud: str, bounds: PollBounds) -> MonitorPort:
         return self.connector
@@ -273,12 +319,13 @@ def content_rig(
     *items: GatewayContent,
     records: list[dict[str, Any]] | None = None,
     capture_enabled: bool = True,
+    **settings: Any,
 ) -> tuple[CaptureRig, ContentConnector]:
     """``records`` defaults to one gateway row per item plus one without content."""
     if records is None:
         records = [*(gateway_row(i.correlation_id) for i in items), gateway_row("corr-plain")]
     connector = ContentConnector(poll_result(records), GatewayContentResult(items=items))
-    return CaptureRig(connector, capture_enabled=capture_enabled), connector
+    return CaptureRig(connector, capture_enabled=capture_enabled, **settings), connector
 
 
 def counts(caplog: pytest.LogCaptureFixture) -> dict[str, int]:

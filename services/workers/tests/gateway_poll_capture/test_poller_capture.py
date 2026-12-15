@@ -275,7 +275,8 @@ async def test_a_failed_batch_sends_no_content() -> None:
     assert (stored.poll_status, stored.poll_watermark) == (STATUS_INGEST_FAILED, START)
 
 
-@pytest.mark.parametrize("failure", [500, 429, 413, 200, httpx.ReadTimeout("slow")])
+# A 429 also stops content for the rest of the tick: test_poller_pacing covers it.
+@pytest.mark.parametrize("failure", [500, 413, 200, httpx.ReadTimeout("slow")])
 async def test_a_refused_content_post_falls_back_once_without_content(
     failure: int | Exception, caplog: pytest.LogCaptureFixture
 ) -> None:

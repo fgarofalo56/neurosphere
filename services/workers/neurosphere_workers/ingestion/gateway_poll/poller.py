@@ -30,8 +30,39 @@ gateway rows:
    retried. Credentials are redacted first. Duplicate rows of one request (the LLM log has a row
    per message chunk) are replays of that event and are not sent beside it: an event without
    content that arrived first would win the dedupe.
-5. Post the events whose content could not be sent (redaction failed, post refused) as plain
-   telemetry. Only a failure here holds the window.
+5. Post the events whose content could not be sent (redaction failed, post refused, paced out) as
+   plain telemetry. Only a failure here holds the window.
+
+Rate limit. Content posts share the producer's token bucket at the edge (20 requests per second,
+burst 40 by default) with the telemetry batches. So that a window of any size makes progress:
+
+- content posts are paced at ``capture_posts_per_second`` (default 10) across the whole tick;
+- the first 429 on a content post stops content for the rest of the tick (every gateway), and
+  the remaining exchanges go as metadata only;
+- content stops at ``capture_tick_deadline_seconds`` (default 120) after the tick started, and
+  one content post is abandoned after ``capture_post_timeout_seconds`` (default 10), so neither a
+  large backlog nor one hanging request starves the gateways polled after it;
+- with capture on, a telemetry batch refused with 429 waits its ``Retry-After`` (clamped to
+  ``RETRY_AFTER_MAX_SECONDS``, one second when absent) and is sent again at most
+  ``TELEMETRY_RETRIES`` times. Past that bound the window is held like any other failed telemetry
+  post. With capture off there is no pacing and no retry, exactly as before PRP-111.
+
+Each exchange that went as metadata only is counted by reason (``metadata_only_rate_limited``,
+``metadata_only_stopped``, ``metadata_only_deadline``) in the tick's count-only log line.
+
+A content post that ends in a network error or timeout (``content_post_ambiguous``) may have been
+stored by the edge. Its event is still sent as metadata only, so telemetry is never lost; the
+pipeline keeps whichever copy of the event lands first, so the event is stored once, with or
+without its content.
+
+Window edges. The content read covers exactly the polled window, but one exchange's LLM log rows
+(one per message chunk) need not share its gateway row's time, so a chunk of an exchange near
+either end of the window can lie outside it and the message reads as complete when it is not. An
+exchange whose gateway row is within ``capture_edge_margin_seconds`` (default 60) of the start or
+the end is therefore sent with every part flagged truncated, which makes both this worker and the
+edge drop the last ``TRUNCATION_GUARD_CHARS`` characters. This is a heuristic, not a guarantee:
+the poller cannot see the chunk times, so a streamed exchange that outlasts the margin can still be
+cut without the flag.
 
 Content is sent at most once per poll of a window. A window that is held in step 5, or whose
 watermark could not be stored, is polled again, and an exchange whose content was already accepted
@@ -42,12 +73,14 @@ in local variables only and is logged as counts.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import math
-from collections.abc import Callable, Mapping, Sequence
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final, Protocol
+from typing import Any, Final, Literal, Protocol
 
 import httpx
 from neurosphere_connector_azure_monitor import (
@@ -84,6 +117,7 @@ from neurosphere_workers.ingestion.gateway_poll.settings import GatewayPollSetti
 
 __all__ = [
     "COST_CENTER_EXTENSION",
+    "RETRY_AFTER_MAX_SECONDS",
     "STATUS_CLOUD_MISMATCH",
     "STATUS_INGEST_FAILED",
     "STATUS_OK",
@@ -91,9 +125,12 @@ __all__ = [
     "STATUS_RATE_LIMITED",
     "STATUS_REFUSED_GOVERNMENT",
     "STATUS_STALLED",
+    "TELEMETRY_RETRIES",
     "ConnectorFactory",
     "GatewayPoller",
     "IngestClient",
+    "IngestPostError",
+    "InteractionPost",
     "MonitorPort",
     "default_connector_factory",
 ]
@@ -119,6 +156,11 @@ _BATCH_MEDIA_TYPE: Final = "application/cloudevents-batch+json"
 COST_CENTER_EXTENSION: Final = "nscostcenter"
 _SLICE: Final = timedelta(minutes=15)
 _PAGE_SIZE: Final = 100
+#: With capture on, a telemetry post refused with 429 is sent again at most this many times...
+TELEMETRY_RETRIES: Final = 3
+#: ...after waiting its ``Retry-After``, clamped to this many seconds (one second when absent).
+RETRY_AFTER_MAX_SECONDS: Final = 5.0
+_DEFAULT_RETRY_AFTER: Final = 1.0
 
 
 class MonitorPort(Protocol):
@@ -177,11 +219,34 @@ def default_connector_factory(allow_unverified_government: bool) -> ConnectorFac
 
 
 class IngestPostError(Exception):
-    """The ingest API did not accept a batch. Carries the status only, never headers or body."""
+    """The ingest API did not accept a batch. Carries the status and, for a 429, the parsed
+    ``Retry-After`` seconds; never a header or the body."""
 
-    def __init__(self, status: int | None) -> None:
+    def __init__(self, status: int | None, *, retry_after: float | None = None) -> None:
         super().__init__(f"ingest_post_failed:{status}")
         self.status = status
+        self.retry_after = retry_after
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """``Retry-After`` in seconds; ``None`` when absent, an HTTP date or not a finite number."""
+    try:
+        seconds = float(response.headers.get("retry-after", ""))
+    except ValueError:
+        return None
+    return seconds if math.isfinite(seconds) and seconds >= 0 else None
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionPost:
+    """How one content post ended. Holds no request, header or body, so no content."""
+
+    #: The edge's ``capture`` word (``unknown`` when unreadable); set only when accepted.
+    capture: str | None = None
+    #: The refusal status, when the edge answered with anything but 202.
+    status: int | None = None
+    #: A network error or timeout: the edge may have accepted the content or not.
+    ambiguous: bool = False
 
 
 class IngestClient:
@@ -211,7 +276,8 @@ class IngestClient:
         except httpx.HTTPError:
             raise IngestPostError(None) from None
         if response.status_code != 202:
-            raise IngestPostError(response.status_code)
+            wait = _retry_after(response) if response.status_code == 429 else None
+            raise IngestPostError(response.status_code, retry_after=wait)
         try:
             body = response.json()
             accepted = int(body.get("accepted", 0))
@@ -240,9 +306,8 @@ class IngestClient:
 
     async def post_interaction(
         self, event: Mapping[str, Any], content: Mapping[str, Any]
-    ) -> str | None:
-        """Post one event with its content, once. The edge's ``capture`` word (``unknown`` when
-        the 202 body is unreadable), or ``None`` when the event was not accepted.
+    ) -> InteractionPost:
+        """Post one event with its content, once. The caller bounds it with ``asyncio.timeout``.
 
         Returns instead of raising: an ``httpx`` error keeps the request, and so the content.
         """
@@ -253,13 +318,13 @@ class IngestClient:
                 headers={"Authorization": self._authorization},
             )
         except Exception:  # whatever it is, it may hold the content
-            return None
+            return InteractionPost(ambiguous=True)
         if response.status_code != 202:
-            return None
+            return InteractionPost(status=response.status_code)
         try:
-            return str(response.json()["capture"])
+            return InteractionPost(capture=str(response.json()["capture"]))
         except (ValueError, KeyError, TypeError):
-            return "unknown"
+            return InteractionPost(capture="unknown")
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +334,68 @@ class _Outcome:
     freshness_seconds: int | None = None
     coverage: float | None = None
     attribution: PollAttribution | None = None
+
+
+#: Why an exchange with content went as metadata only without a content post.
+_Blocked = Literal["stopped", "deadline"]
+
+
+class _ContentBudget:
+    """Pacing, the 429 stop and the deadline for the content posts of one tick (all gateways)."""
+
+    def __init__(
+        self,
+        settings: GatewayPollSettings,
+        monotonic: Callable[[], float],
+        sleep: Callable[[float], Awaitable[None]],
+    ) -> None:
+        self._interval = 1.0 / settings.capture_posts_per_second
+        self._monotonic = monotonic
+        self._sleep = sleep
+        self._deadline = monotonic() + settings.capture_tick_deadline_seconds
+        self._next: float | None = None
+        #: Set at the first 429 on a content post: no more content this tick.
+        self.stopped = False
+
+    def blocked(self) -> _Blocked | None:
+        """Why no content post may go any more this tick, without waiting."""
+        if self.stopped:
+            return "stopped"
+        if self._monotonic() >= self._deadline:
+            return "deadline"
+        return None
+
+    async def slot(self) -> _Blocked | None:
+        """Wait for the next paced slot; why not, when that slot is past the deadline."""
+        blocked = self.blocked()
+        if blocked is not None:
+            return blocked
+        now = self._monotonic()
+        at = now if self._next is None else max(now, self._next)
+        if at >= self._deadline:
+            return "deadline"
+        if at > now:
+            await self._sleep(at - now)
+        self._next = at + self._interval
+        return None
+
+
+def _telemetry_wait(retry_after: float | None) -> float:
+    return min(
+        RETRY_AFTER_MAX_SECONDS, _DEFAULT_RETRY_AFTER if retry_after is None else retry_after
+    )
+
+
+def _near_edge(data: Mapping[str, Any], start: datetime, end: datetime, margin: timedelta) -> bool:
+    """True when the event lies within ``margin`` of either end of the window (or its time is
+    unreadable), so a chunk of its message may lie outside the window the content read covered."""
+    try:
+        at = datetime.fromisoformat(str(data["event_time"]))
+    except (KeyError, ValueError):
+        return True
+    if at.tzinfo is None:
+        return True
+    return at - start < margin or end - at < margin
 
 
 def _cloud_event(event: TelemetryEvent, cost_center: str | None = None) -> dict[str, Any]:
@@ -299,7 +426,13 @@ class GatewayPoller:
         connector_factory: ConnectorFactory,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         metrics_app_id: str | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
+        # Pacing, deadline and Retry-After waits (capture on only) use these two, so a test can
+        # share one fake clock between them and the edge's limiter and never sleep.
+        self._monotonic = monotonic
+        self._sleep = sleep
         # Application Insights app id holding the ``llm-emit-token-metric`` customMetrics. Optional:
         # without it gateway events carry no cost center.
         self._metrics_app_id = metrics_app_id
@@ -314,12 +447,13 @@ class GatewayPoller:
 
     async def tick(self) -> None:
         tally = CaptureTally()
+        budget = _ContentBudget(self._settings, self._monotonic, self._sleep)
         try:
             for domain_id in self._domain_ids:
                 for gateway in await self._registrations(domain_id):
                     if gateway.workspace_id is None:
                         continue  # no Log Analytics workspace discovered for this gateway yet
-                    await self._poll_one(gateway, tally)
+                    await self._poll_one(gateway, tally, budget)
         finally:
             if self._settings.capture_enabled:
                 _log_capture(tally)
@@ -336,9 +470,11 @@ class GatewayPoller:
             if cursor is None:
                 return found
 
-    async def _poll_one(self, gateway: GatewayRegistration, tally: CaptureTally) -> None:
+    async def _poll_one(
+        self, gateway: GatewayRegistration, tally: CaptureTally, budget: _ContentBudget
+    ) -> None:
         try:
-            outcome = await self._run(gateway, tally)
+            outcome = await self._run(gateway, tally, budget)
         except Exception as exc:  # a poll must never crash the role
             logger.warning(
                 "gateway poll failed",
@@ -351,7 +487,9 @@ class GatewayPoller:
             outcome = _Outcome(status=f"poll_failed:{type(exc).__name__}"[:64])
         await self._record(gateway, outcome)
 
-    async def _run(self, gateway: GatewayRegistration, capture: CaptureTally) -> _Outcome:
+    async def _run(
+        self, gateway: GatewayRegistration, capture: CaptureTally, budget: _ContentBudget
+    ) -> _Outcome:
         if gateway.cloud != self._cloud:
             # Never bridge clouds: this worker's producer is registered for one cloud only.
             return _Outcome(status=STATUS_CLOUD_MISMATCH)
@@ -400,12 +538,17 @@ class GatewayPoller:
         batch: list[dict[str, Any]] = []
         for event in events:
             (held.setdefault(event["id"], []) if event["id"] in content else batch).append(event)
-        posted_before = capture.content_posted
+        before = capture.content_posted + capture.content_post_ambiguous
         try:
-            await self._post(batch)
-            await self._post(await self._post_content(gateway, scope, content, held, capture))
+            await self._post(batch, capture)
+            fallback = await self._post_content(
+                gateway, scope, content, held, capture, budget, (watermark, result.next_watermark)
+            )
+            await self._post(fallback, capture)
         except IngestPostError as exc:
-            capture.may_recapture += capture.content_posted - posted_before
+            capture.may_recapture += (
+                capture.content_posted + capture.content_post_ambiguous - before
+            )
             # Nothing is acknowledged: the watermark stays, the window is re-polled and the
             # pipeline dedupes whatever did land.
             logger.warning(
@@ -453,10 +596,29 @@ class GatewayPoller:
             attribution=PollAttribution(metrics_query_failed=metrics_failed, **tally),
         )
 
-    async def _post(self, events: Sequence[Mapping[str, Any]]) -> None:
+    async def _post(self, events: Sequence[Mapping[str, Any]], capture: CaptureTally) -> None:
         size = self._settings.batch_size
         for start in range(0, len(events), size):
-            await self._ingest.post(events[start : start + size])
+            await self._post_batch(events[start : start + size], capture)
+
+    async def _post_batch(self, batch: Sequence[Mapping[str, Any]], capture: CaptureTally) -> None:
+        """One batch. With capture on, a 429 is waited out and retried a bounded number of times:
+        content posts share the producer's bucket, and telemetry must still get through."""
+        attempt = 0
+        while True:
+            try:
+                await self._ingest.post(batch)
+                return
+            except IngestPostError as exc:
+                if (
+                    not self._settings.capture_enabled
+                    or exc.status != 429
+                    or attempt >= TELEMETRY_RETRIES
+                ):
+                    raise
+                attempt += 1
+                capture.telemetry_retries += 1
+                await self._sleep(_telemetry_wait(exc.retry_after))
 
     async def _ask_scope(
         self, gateway: GatewayRegistration, capture: CaptureTally
@@ -530,15 +692,23 @@ class GatewayPoller:
         content: dict[str, GatewayContent],
         held: Mapping[str, list[dict[str, Any]]],
         capture: CaptureTally,
+        budget: _ContentBudget,
+        window: tuple[datetime, datetime],
     ) -> list[dict[str, Any]]:
-        """Post each held event with its content, once; the events to send without content."""
+        """Post each held event with its content, once, paced; the events to send without it."""
         fallback: list[dict[str, Any]] = []
+        margin = timedelta(seconds=self._settings.capture_edge_margin_seconds)
+        limit = self._settings.capture_post_timeout_seconds
         for event_id, rows in held.items():
             item = content.pop(event_id)
-            if scope is not None and self._clock() >= scope.expires_at:
+            blocked = budget.blocked()  # checked first: no detection work after the stop
+            if blocked is None and scope is not None and self._clock() >= scope.expires_at:
                 scope = await self._ask_scope(gateway, capture)
-            accepted: str | None = None
-            if scope is not None:
+            posted: InteractionPost | None = None
+            if blocked is None and scope is not None:
+                if _near_edge(rows[0]["data"], *window, margin):
+                    capture.window_edge_truncated += 1
+                    item = dataclasses.replace(item, prompt_truncated=True, response_truncated=True)
                 # Off the event loop: detection on a long message takes noticeable CPU time.
                 envelope = await asyncio.to_thread(
                     content_envelope, rows[0]["data"], item, scope.authorization
@@ -546,14 +716,27 @@ class GatewayPoller:
                 if envelope == "redaction_failed":
                     capture.redaction_failed += 1
                 elif not isinstance(envelope, str):
-                    accepted = await self._ingest.post_interaction(rows[0], envelope)
-            if accepted is None:
-                capture.fallback += 1
-                fallback.extend(rows)
+                    blocked = await budget.slot()
+                    if blocked is None:
+                        posted = await self._post_interaction(rows[0], envelope, limit)
+            if posted is not None and posted.capture is not None:
+                capture.content_posted += 1
+                capture.captured += posted.capture == "captured"
                 continue
-            capture.content_posted += 1
-            capture.captured += accepted == "captured"
+            _count_metadata_only(capture, blocked, posted, budget)
+            fallback.extend(rows)
         return fallback
+
+    async def _post_interaction(
+        self, event: Mapping[str, Any], envelope: Mapping[str, Any], limit: float
+    ) -> InteractionPost:
+        """One content post, abandoned after ``limit`` seconds (then ambiguous: it may have
+        reached the edge)."""
+        try:
+            async with asyncio.timeout(limit):
+                return await self._ingest.post_interaction(event, envelope)
+        except TimeoutError:
+            return InteractionPost(ambiguous=True)
 
     async def _cost_centers(
         self, connector: MonitorPort, gateway: GatewayRegistration, watermark: datetime
@@ -659,6 +842,29 @@ class GatewayPoller:
                 if fresh is None:
                     return
                 current = fresh
+
+
+def _count_metadata_only(
+    capture: CaptureTally,
+    blocked: _Blocked | None,
+    posted: InteractionPost | None,
+    budget: _ContentBudget,
+) -> None:
+    """Count one exchange sent as metadata only, by reason; a 429 stops content for the tick."""
+    capture.fallback += 1
+    if blocked == "stopped":
+        capture.metadata_only_stopped += 1
+    elif blocked == "deadline":
+        capture.metadata_only_deadline += 1
+    elif posted is None:
+        return  # redaction failed, no text left, or no scope: counted where it was decided
+    elif posted.ambiguous:
+        capture.content_post_ambiguous += 1
+    elif posted.status == 429:
+        capture.metadata_only_rate_limited += 1
+        budget.stopped = True
+    else:
+        capture.content_post_refused += 1
 
 
 def _log_capture(tally: CaptureTally) -> None:
