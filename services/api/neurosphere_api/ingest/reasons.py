@@ -39,7 +39,8 @@ class ReasonCode(StrEnum):
 
 
 class ContentDropReason(StrEnum):
-    """Why pushed content (``POST /interactions``) was dropped.
+    """Why content was dropped although capture was active: content pushed to
+    ``POST /interactions`` or, for ``government_unverified`` only, content on any route.
 
     Counted under ``dropped_reasons`` on the capture status, never returned to the producer.
     """
@@ -50,7 +51,11 @@ class ContentDropReason(StrEnum):
     EVENT_ID_MISMATCH = "event_id_mismatch"
     TRACE_ID_MISMATCH = "trace_id_mismatch"
     DUPLICATE_PART = "duplicate_part"
+    # Every part sent is blank, or so short a cut part that none of it may be stored.
+    BLANK_CONTENT = "blank_content"
     # No part sent is one the policy allows.
     NO_ALLOWED_PART = "no_allowed_part"
     # The telemetry event itself was rejected, so there is nothing to attach content to.
     EVENT_REJECTED = "event_rejected"
+    # A gateway source in Government: not supported until verified (as on its status row).
+    GOVERNMENT_UNVERIFIED = "government_unverified"
