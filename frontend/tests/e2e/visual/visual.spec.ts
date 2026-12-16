@@ -42,6 +42,23 @@ async function noSourceConnected(page: Page): Promise<void> {
       },
     });
   });
+  // The Connectors page reads the administrator view of the same status.
+  await page.route("**/api/v1/admin/sources/status*", async (route) => {
+    await route.fulfill({
+      json: {
+        sources: ["foundry", "apim_gateway", "billing", "azure_monitor_telemetry"].map(
+          (source) => ({
+            source,
+            state: "not_connected",
+            last_success_at: null,
+            available: true,
+            reason: null,
+          }),
+        ),
+        connectors: [],
+      },
+    });
+  });
 }
 
 async function shoot(page: Page, s: VisualShot): Promise<void> {

@@ -92,8 +92,9 @@ export async function openSample(
     // fake token suffix (stubMsal.ts), so the sample's persona is applied by rewriting the bearer
     // on every API call, the same way audit.spec.ts does for /audit. Registered before navigation.
     const token = `ns-e2e-fake-token.${sample.persona.charAt(0).toUpperCase()}${sample.persona.slice(1)}`;
+    // fallback, not continue: a route a spec registered before opening the sample still applies.
     await page.route("**/api/v1/**", (route) =>
-      route.continue({
+      route.fallback({
         headers: { ...route.request().headers(), authorization: `Bearer ${token}` },
       }),
     );

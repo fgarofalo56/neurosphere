@@ -66,7 +66,7 @@ export function EntityRef({
       <Link
         to={`/${CATALOG_ENTITY_ROUTE}?${params.toString()}`}
         aria-label={`Open ${label}`}
-        style={{ minHeight: 24, padding: "4px 0" }}
+        style={{ minHeight: 24, padding: "4px 0", whiteSpace: "nowrap", flexShrink: 0 }}
       >
         Open
       </Link>
@@ -117,7 +117,7 @@ export function EdgeRef({
       <Link
         to={edgeHref(id)}
         aria-label={`Open ${label} relationship`}
-        style={{ minHeight: 24, padding: "4px 0" }}
+        style={{ minHeight: 24, padding: "4px 0", whiteSpace: "nowrap", flexShrink: 0 }}
       >
         Open
       </Link>
