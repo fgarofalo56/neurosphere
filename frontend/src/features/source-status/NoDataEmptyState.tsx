@@ -122,6 +122,18 @@ export function NoDataEmptyState({
         {status.loading ? <LoadingState variant="inline" label="Checking the sources" /> : null}
       </>
     );
+    // A page that brings its own link keeps it here: it is a real destination for every reader.
+    const own = extraLinks[0];
+    if (own !== undefined) {
+      return (
+        <EmptyStateWithNext
+          title={what}
+          description={waiting}
+          next={{ label: own.label, to: own.href }}
+          testId={testId}
+        />
+      );
+    }
     return isAdmin ? (
       <EmptyStateWithNext
         title={what}

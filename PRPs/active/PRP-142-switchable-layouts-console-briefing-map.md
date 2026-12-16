@@ -420,7 +420,7 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 | 8 Agents and map pages | merged | worktree-agent-ab0aa4a1c326c3e29 | typecheck 0, lint 0, vitest 318/318 family; Playwright map-live 34/34 alone, 3-layout spec pass after fix 4907d17d; merge 0df614f1 |
 | 9 Catalog pages | merged | worktree-agent-a0478a3b64535dcfe | typecheck 0, lint 0, vitest 151/151 family; Playwright catalog family + 3-layout spec 79/79; merge cee4ab81 |
 | 10 Governance pages | merged | worktree-agent-af3204610c4eddc14 | review APPROVE; typecheck 0, lint 0, vitest 187/187 governance; Playwright governance family + 3-layout spec pass after orchestrator fix; merge b90fb949 |
-| 11 Admin and platform pages | in-progress | item worktree | dispatched 2026-12-16; review required |
+| 11 Admin and platform pages | merged | worktree-agent-ad89759df59c410a2 | review APPROVE; typecheck 0, lint 0, vitest 295/296 family (1 load timeout, 5/5 alone); full vitest after merge 2270/2272 then fix (513/513 on affected suites); merge 9cee1054 |
 | 12 Hardening, default flip, hosted walk | todo | | review required |
 
 ## Completion note (filled at ship)
