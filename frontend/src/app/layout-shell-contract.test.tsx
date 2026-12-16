@@ -2,7 +2,13 @@ import { act, cleanup, screen, within } from "@testing-library/react";
 import { Suspense, type ReactElement } from "react";
 import { Outlet, type RouteObject } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { UI_LAYOUT_IDS, reloadStoredTheme, useThemeStore, type LayoutId } from "../design-system";
+import {
+  UI_LAYOUT_IDS,
+  getUiLayout,
+  reloadStoredTheme,
+  useThemeStore,
+  type LayoutId,
+} from "../design-system";
 import { STRINGS as SANDBOX_STRINGS } from "../features/sandbox/strings";
 import { useSandboxStore } from "../features/sandbox/store";
 import { MAIN_ID } from "./Shell";
@@ -115,7 +121,10 @@ describe("every registered layout module honours the shell contract", () => {
       // Visibility comes from the one model: a permission-gated entry is hidden in every layout.
       const nav = screen.getByRole("navigation", { name: "Primary" });
       expect(within(nav).queryByRole("link", { name: "Secret page" })).toBeNull();
-      expect(within(nav).getByRole("link", { name: "Some page" })).toBeTruthy();
+      // A task rail lists tasks, not pages: its pages sit behind "Browse all pages".
+      if (getUiLayout(id).navigation !== "tasks") {
+        expect(within(nav).getByRole("link", { name: "Some page" })).toBeTruthy();
+      }
     });
   }
 

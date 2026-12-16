@@ -413,9 +413,9 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 | 1 Layout contract, store, shell seam, switcher | merged | worktree-agent-a76e8a0715217936d | opus; review APPROVE; typecheck, lint, vitest 1900 pass (2 scanner tests needed a 30 s timeout under load), Playwright shell/aria-tree/keyboard 115 pass; Snyk 0 new; merge 16cb419d; 2026-12-16 |
 | 2 Shared primitives | merged | worktree-agent-ad67114c4e749d28d | review APPROVE; typecheck, lint, vitest 763 touched pass; Snyk 0; merge 6dcbaeba; 2026-12-16 |
 | 3 Map renderer split and estate canvas | merged | worktree-agent-ad63b5e2193aa41df | typecheck, lint, vitest 407 touched pass; entry chunk 2575 to 1512 kB, entry-chunk test pass; Snyk 0; merge d7ecab8c; 2026-12-16 |
-| 4 Console shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
-| 5 Briefing shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
-| 6 Map shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
+| 4 Console shell and home | merged | worktree-agent-aa8d2fe7de5415ec6 | review APPROVE; typecheck, lint pass; merge 59c3d080; classic a11y specs 80 pass after seeding pin; 2026-12-16 |
+| 5 Briefing shell and home | merged | worktree-agent-a9b8bcb4f4f8e0055 | review APPROVE; typecheck pass; merge 6196c981; 2026-12-16 |
+| 6 Map shell and home | merged | worktree-agent-a682fea3cc2b74b27 | review APPROVE; typecheck, lint, build pass; renderer only in the lazy motion chunk; merge 0b726f36; full vitest 2108 of 2112, the 4 pass alone (load timeouts); 2026-12-16 |
 | 7 Cost and usage pages | todo | | |
 | 8 Agents and map pages | todo | | |
 | 9 Catalog pages | todo | | |
