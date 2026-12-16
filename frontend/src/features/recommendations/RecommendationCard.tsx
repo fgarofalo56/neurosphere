@@ -1,7 +1,7 @@
 import { makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { Link } from "react-router";
-import { Timestamp, useUiStyle } from "../../design-system";
+import { EntityName, Timestamp, useUiStyle } from "../../design-system";
 import { AdvisoryBadge, EvidenceStatus, Facts } from "./components";
 import { KIND_LABELS } from "./strings";
 import type { Recommendation } from "./types";
@@ -32,7 +32,13 @@ const useStyles = makeStyles({
     rowGap: tokens.spacingVerticalXS,
   },
   title: { fontSize: tokens.fontSizeBase400, fontWeight: tokens.fontWeightSemibold },
-  subjects: { color: tokens.colorNeutralForeground2, overflowWrap: "anywhere" },
+  subjects: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: tokens.spacingVerticalXS,
+    color: tokens.colorNeutralForeground2,
+    overflowWrap: "anywhere",
+  },
   foot: {
     display: "flex",
     flexWrap: "wrap",
@@ -70,7 +76,11 @@ export function RecommendationCard({
         </Link>
         <AdvisoryBadge advisory={rec.advisory} />
       </div>
-      <div className={styles.subjects}>{rec.subject_ids.join(", ")}</div>
+      <div className={styles.subjects} data-testid="card-subjects">
+        {rec.subject_ids.map((id) => (
+          <EntityName key={id} id={id} />
+        ))}
+      </div>
       <Facts rec={rec} />
       <div className={styles.foot}>
         <span>

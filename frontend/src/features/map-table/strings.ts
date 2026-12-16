@@ -10,8 +10,11 @@ import type {
 
 export const STRINGS = {
   title: "Map table",
-  intro:
-    "Table view of the same map data, for keyboard and screen reader use. Read-only; nothing here changes anything.",
+  summary: "The same map data as a table, for keyboard and screen reader use.",
+  helpLabel: "About the map table",
+  helpReadOnly: "This view is read-only; nothing here changes anything.",
+  domainRequiredNext: "Pick a domain in the domain picker at the top of the page.",
+  emptyBrowseCatalog: "Browse the catalog",
   viewAsMap: "View as map",
   domainRequired: "Choose a domain to view its map.",
   loading: "Loading...",

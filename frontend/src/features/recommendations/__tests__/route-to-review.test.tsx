@@ -38,7 +38,7 @@ describe("route to review", () => {
     });
     await screen.findByTestId("review-state");
     expect(screen.getByTestId("review-request-id").textContent).toBe("rev-9");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Route to review" })).toBeNull();
   });
 
   it("surfaces a failure and keeps the control", async () => {

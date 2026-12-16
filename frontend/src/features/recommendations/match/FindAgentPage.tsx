@@ -1,7 +1,7 @@
 import { Button, Field, Textarea, makeStyles, tokens } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import { useSelectedDomain } from "../../../app/domain";
-import { EmptyState, LoadingState, PageTemplate } from "../../../design-system";
+import { EmptyStateWithNext, LoadingState, PageTemplate } from "../../../design-system";
 import type { ApiError } from "../../../api/index.js";
 import { QueryErrorState } from "../components";
 import { useAgentMatch } from "./hooks";
@@ -10,6 +10,7 @@ import { MatchMetricsStrip } from "./MatchMetricsStrip";
 import { MATCH_STRINGS, PARTIAL_REASON_LABELS, SIGNAL_LABELS, resultCountText } from "./strings";
 import { joinAssessments, type AgentMatchView, type FeedbackDecision } from "./types";
 
+const CATALOG_PATH = "/catalog";
 const MIN_TASK = 3;
 const MAX_TASK = 2000;
 
@@ -120,7 +121,10 @@ function Results({
       <Banners view={view} />
       {items.length === 0 ? (
         <div data-testid="match-empty">
-          <EmptyState title={MATCH_STRINGS.emptyState} />
+          <EmptyStateWithNext
+            title={MATCH_STRINGS.emptyState}
+            next={{ label: MATCH_STRINGS.emptyNext, to: CATALOG_PATH }}
+          />
         </div>
       ) : (
         <ul aria-label={MATCH_STRINGS.resultsLabel} className={styles.grid}>
@@ -205,10 +209,19 @@ function FindAgentBody({ domainId }: { readonly domainId: string }): ReactElemen
 export function FindAgentPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   return (
-    <PageTemplate title={MATCH_STRINGS.title} data-testid="find-agent-page">
+    <PageTemplate
+      title={MATCH_STRINGS.title}
+      summary={MATCH_STRINGS.summary}
+      helpLabel={MATCH_STRINGS.helpLabel}
+      help={<p>{MATCH_STRINGS.help}</p>}
+      data-testid="find-agent-page"
+    >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={MATCH_STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={MATCH_STRINGS.domainRequired}
+            nextText={MATCH_STRINGS.domainRequiredNext}
+          />
         </div>
       ) : (
         <FindAgentBody key={domainId} domainId={domainId} />

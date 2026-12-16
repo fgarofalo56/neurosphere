@@ -197,7 +197,7 @@ describe("quality page", () => {
     const grounded = within(screen.getByTestId("trend-groundedness"));
     const row = grounded.getByTestId("trend-row");
     expect(within(row).getByTestId("trend-judge").textContent).toContain("llm_judge");
-    expect(row.textContent).toContain("judge-a 2026-08");
+    expect(row.textContent).toContain("Judge a 2026-08");
     expect(row.textContent).toContain("prompt p-3.1");
     expect(within(row).getByTestId("calibration-state").textContent).toBe("Calibrated");
     const safety = within(screen.getByTestId("trend-safety")).getByTestId("trend-row");
@@ -263,7 +263,7 @@ describe("quality page", () => {
   it("renders an unavailable state, not empty data, on 503", async () => {
     setup(PATH, { status: 503 });
     await screen.findByTestId("unavailable-state");
-    expect(screen.getByText("Quality results are unavailable")).toBeTruthy();
+    expect(screen.getByText("Quality results could not be loaded")).toBeTruthy();
     expect(screen.queryByTestId("pilot-rate")).toBeNull();
   });
 

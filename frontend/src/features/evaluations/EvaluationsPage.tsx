@@ -13,7 +13,8 @@ import { ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -67,6 +68,22 @@ export function judgeText(result: EvaluationResult): string {
   return parts === "" ? j.judge_kind : `${j.judge_kind}: ${parts}`;
 }
 
+/** Judge kind and versions as words; the judge model id is secondary text. */
+function JudgeCell({ result }: { readonly result: EvaluationResult }): ReactElement {
+  const j = result.judge;
+  const rest = [j.judge_model_version, j.judge_prompt_version, j.program_version]
+    .filter((p): p is string => typeof p === "string" && p !== "")
+    .join(" ");
+  return (
+    <span>
+      <span>{rest === "" ? j.judge_kind : `${j.judge_kind}: ${rest}`}</span>
+      {typeof j.judge_model_id === "string" && j.judge_model_id !== "" ? (
+        <EntityName id={j.judge_model_id} kind="model" />
+      ) : null}
+    </span>
+  );
+}
+
 export function calibrationText(result: EvaluationResult): string {
   const c = result.calibration;
   if (c === null) return STRINGS.noCalibration;
@@ -102,7 +119,7 @@ function columns(): readonly DataTableColumn<ScoreRow>[] {
       header: c.time,
       render: (r) => <Timestamp value={r.result.completed_at} />,
     },
-    { key: "subject", header: c.subject, render: (r) => r.result.subject_id },
+    { key: "subject", header: c.subject, render: (r) => <EntityName id={r.result.subject_id} /> },
     { key: "dimension", header: c.dimension, render: (r) => r.score.dimension },
     {
       key: "score",
@@ -113,7 +130,7 @@ function columns(): readonly DataTableColumn<ScoreRow>[] {
           : STRINGS.scoreText(r.score.value, r.score.scale.min, r.score.scale.max),
     },
     { key: "sample", header: c.sample, render: (r) => r.score.sample_size },
-    { key: "judge", header: c.judge, render: (r) => judgeText(r.result) },
+    { key: "judge", header: c.judge, render: (r) => <JudgeCell result={r.result} /> },
     { key: "calibration", header: c.calibration, render: (r) => calibrationText(r.result) },
     { key: "uncertainty", header: c.uncertainty, render: (r) => uncertaintyText(r.score) },
     {
@@ -160,6 +177,7 @@ function Results({
         what={STRINGS.emptyTitle}
         description={STRINGS.emptyBody}
         sources={["foundry"]}
+        extraLinks={[{ label: STRINGS.emptyNext, href: QUALITY_PATH }]}
         testId="evaluations-empty"
       />
     );
@@ -200,6 +218,7 @@ function Results({
 }
 
 const ALL = "";
+const QUALITY_PATH = "/quality";
 
 /**
  * Evaluation results for the selected domain. Filters apply on submit (no request per
@@ -266,7 +285,9 @@ export function EvaluationsPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageSummary}
+      helpLabel={STRINGS.helpLabel}
+      help={<p>{STRINGS.pageHelp}</p>}
       data-testid="evaluations-page"
       toolbar={toolbar}
       toolbarLabel="Evaluation filters"
@@ -280,7 +301,11 @@ export function EvaluationsPage(): ReactElement {
       }
     >
       {domainId === "" ? (
-        <EmptyState title={STRINGS.noDomainTitle} description={STRINGS.noDomainBody} />
+        <EmptyStateWithNext
+          title={STRINGS.noDomainTitle}
+          description={STRINGS.noDomainBody}
+          nextText={STRINGS.noDomainNext}
+        />
       ) : (
         <Results key={`${domainId}`} domain={domainId} filters={filters} />
       )}

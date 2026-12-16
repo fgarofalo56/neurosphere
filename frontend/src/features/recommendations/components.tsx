@@ -90,12 +90,19 @@ export function EstimateBlock({
 }
 
 /** 403 means the API declined; 503 or anything else is an unavailable state, never empty data. */
-export function QueryErrorState({ error }: { readonly error: ApiError }): ReactElement {
+export function QueryErrorState({
+  error,
+  onRetry,
+}: {
+  readonly error: ApiError;
+  readonly onRetry?: () => void;
+}): ReactElement {
   const ref = error.correlationId !== "" ? ` (reference ${error.correlationId})` : "";
   if (error instanceof ForbiddenError) {
     return (
       <div data-testid="forbidden-state">
         <ErrorState
+          tone="warning"
           title={STRINGS.forbidden}
           message={`Contact your administrator if you need access${ref}.`}
         />
@@ -104,7 +111,11 @@ export function QueryErrorState({ error }: { readonly error: ApiError }): ReactE
   }
   return (
     <div data-testid="unavailable-state">
-      <ErrorState title={STRINGS.unavailable} message={`${STRINGS.unavailableDetail}${ref}`} />
+      <ErrorState
+        title={STRINGS.unavailable}
+        message={`${STRINGS.unavailableDetail}${ref}`}
+        {...(onRetry !== undefined && { onRetry })}
+      />
     </div>
   );
 }

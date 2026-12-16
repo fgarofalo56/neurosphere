@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   KpiCard,
   LoadingState,
   PageTemplate,
@@ -92,7 +93,9 @@ function Detail({
       <Panel landmark="region" title={S.subjects}>
         <ul>
           {rec.subject_ids.map((id) => (
-            <li key={id}>{id}</li>
+            <li key={id}>
+              <EntityName id={id} />
+            </li>
           ))}
         </ul>
       </Panel>
@@ -150,12 +153,40 @@ function Detail({
   );
 }
 
-function DetailKpis({ rec }: { readonly rec: Recommendation }): ReactElement {
+const KPI_NEXT = { label: STRINGS.kpiNext, to: "/dashboards/coverage" } as const;
+
+/** Tiles show a skeleton while the record loads, "Could not load" on failure, "No data yet" for a missing figure. */
+function DetailKpis({
+  rec,
+  state,
+  onRetry,
+}: {
+  readonly rec: Recommendation | undefined;
+  readonly state: "loading" | "error" | "value";
+  readonly onRetry: () => void;
+}): ReactElement {
+  const tile = {
+    state: rec === undefined ? state : "value",
+    next: KPI_NEXT,
+    onRetry,
+  } as const;
   return (
     <>
-      <KpiCard label="Projected change" value={impactText(rec.projected_estimate)} />
-      <KpiCard label="Confidence" value={confidenceText(rec)} />
-      <KpiCard label={STRINGS.sections.score} value={orUnknown(rec.score)} />
+      <KpiCard
+        label="Projected change"
+        value={rec === undefined ? undefined : impactText(rec.projected_estimate)}
+        {...tile}
+      />
+      <KpiCard
+        label="Confidence"
+        value={rec === undefined ? undefined : confidenceText(rec)}
+        {...tile}
+      />
+      <KpiCard
+        label={STRINGS.sections.score}
+        value={rec === undefined ? undefined : orUnknown(rec.score)}
+        {...tile}
+      />
     </>
   );
 }
@@ -174,15 +205,29 @@ export function RecommendationDetailPage(): ReactElement {
     <PageTemplate
       title={title}
       busy={ready && query.isPending}
-      description={<Link to={back}>{STRINGS.back}</Link>}
-      kpis={ready && query.isSuccess ? <DetailKpis rec={query.data.recommendation} /> : undefined}
+      summary={STRINGS.detailSummary}
+      helpLabel={STRINGS.listHelpLabel}
+      help={<p>{STRINGS.advisoryHelp}</p>}
+      actions={<Link to={back}>{STRINGS.back}</Link>}
+      kpis={
+        ready ? (
+          <DetailKpis
+            rec={query.isSuccess ? query.data.recommendation : undefined}
+            state={query.isError ? "error" : "loading"}
+            onRetry={() => void query.refetch()}
+          />
+        ) : undefined
+      }
     >
       {!ready ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            next={{ label: STRINGS.detailMissingNext, to: back }}
+          />
         </div>
       ) : query.isError ? (
-        <QueryErrorState error={query.error} />
+        <QueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : query.isPending ? (
         <div aria-busy="true">
           <LoadingState label={STRINGS.loading} />
