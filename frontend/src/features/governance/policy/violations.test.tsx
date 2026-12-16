@@ -433,7 +433,7 @@ describe("PRP-142 item 10: plain status, names and next steps", () => {
     expect(within(detail).getByText("Found, not yet resolved")).toBeInTheDocument();
     expect(detail.querySelector('[data-slot="entity-id"]')?.textContent).toBe(CANON);
     const none = await screen.findByTestId("no-exceptions");
-    expect(within(none).getByText(VIOLATION_STRINGS.detail.noExceptionsNext)).toBeInTheDocument();
+    expect(none).toHaveTextContent(VIOLATION_STRINGS.detail.noExceptionsNext);
     expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
   });
 

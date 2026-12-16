@@ -9,7 +9,8 @@ import { MAX_IMPORT_ITEMS, MAX_PREVIEW_ROWS, parsePayload } from "./importPayloa
 
 export const IMPORT_STRINGS = {
   title: "Catalog import",
-  description: `Import up to ${MAX_IMPORT_ITEMS} catalog entities as JSON. A dry run is required first; the commit is enabled only for the exact payload that passed it.`,
+  description: `Import up to ${MAX_IMPORT_ITEMS} catalog entities as JSON, with a dry run first.`,
+  help: "A dry run is required first. The commit is enabled only for the exact payload that passed it.",
   field: "Entity documents (JSON)",
   upload: "Upload a JSON file",
   dryRun: "Dry run",
@@ -173,7 +174,12 @@ function ImportBody(): ReactElement {
 
 export function CatalogImportPage(): ReactElement {
   return (
-    <PageTemplate title={IMPORT_STRINGS.title} description={IMPORT_STRINGS.description}>
+    <PageTemplate
+      title={IMPORT_STRINGS.title}
+      summary={IMPORT_STRINGS.description}
+      help={IMPORT_STRINGS.help}
+      helpLabel="About catalog import"
+    >
       <ImportBody />
     </PageTemplate>
   );

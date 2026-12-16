@@ -60,7 +60,7 @@ function ListBody(): ReactElement {
               render: (row) => (
                 <span>
                   <Link to={principalHref(row.principal.principal_id)}>
-                    {row.principal.principal_id}
+                    <span data-slot="entity-id">{row.principal.principal_id}</span>
                   </Link>{" "}
                   <CopyableId value={row.principal.principal_id} label="principal id" />
                 </span>

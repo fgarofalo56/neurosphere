@@ -114,9 +114,9 @@ function Exceptions({
   const items = flattenCursorPages(query.data);
   if (items.length === 0) {
     return (
-      <div data-testid="no-exceptions">
-        <EmptyStateWithNext title={S.noExceptions} nextText={S.noExceptionsNext} />
-      </div>
+      <p className={styles.muted} data-testid="no-exceptions">
+        {S.noExceptions} {S.noExceptionsNext}
+      </p>
     );
   }
   return (

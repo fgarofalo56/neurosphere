@@ -240,7 +240,11 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
             getRowId={(row) => row.grant_id}
             getRowProps={() => ({ "data-testid": "grant-row" })}
             columns={[
-              { key: "resource", header: S.headers.resource, render: (row) => row.resource_id },
+              {
+                key: "resource",
+                header: S.headers.resource,
+                render: (row) => <EntityName id={row.resource_id} />,
+              },
               {
                 key: "permissions",
                 header: S.headers.permissions,
