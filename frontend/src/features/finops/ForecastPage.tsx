@@ -3,10 +3,10 @@ import type { ReactElement } from "react";
 import { useSearchParams } from "react-router";
 import { ApiError, ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
-import { NoDataEmptyState } from "../source-status";
+import { CONNECTORS_HREF, NoDataEmptyState } from "../source-status";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   KpiCard,
   LoadingState,
@@ -19,6 +19,7 @@ import {
   formatCurrency,
   type ChartSeries,
   type DataTableColumn,
+  type KpiCardProps,
 } from "../../design-system";
 import { ForbiddenState } from "../workspaces";
 import {
@@ -76,6 +77,23 @@ function valueText(value: string | undefined, currency: string): string {
 function forecastTotalText(f: ForecastValue | null | undefined, currency: string): string {
   if (f === null || f === undefined) return STRINGS.unknown;
   return valueText(f.value, currency);
+}
+
+type KpiTileProps = Pick<KpiCardProps, "value" | "state" | "next">;
+
+const NO_DATA_NEXT = { label: STRINGS.kpiNoDataNext, to: CONNECTORS_HREF } as const;
+
+/** KPI tile props for an amount: a value when known, else "No data yet" with the next step. */
+function amountTile(amount: Amount, currency: string): KpiTileProps {
+  return toNumber(amount.status === "known" ? amount.value : null) === null
+    ? { state: "no-data", next: NO_DATA_NEXT }
+    : { value: amountText(amount, currency) };
+}
+
+function forecastTile(f: ForecastValue | null | undefined, currency: string): KpiTileProps {
+  return f === null || f === undefined || toNumber(f.value) === null
+    ? { state: "no-data", next: NO_DATA_NEXT }
+    : { value: forecastTotalText(f, currency) };
 }
 
 function dayStamp(day: string): string {
@@ -221,17 +239,17 @@ function SeriesPanel({ series }: { readonly series: CostSeries }): ReactElement 
         <div className={styles.strip}>
           <KpiCard
             label={`${word} ${STRINGS.historyTotal.toLowerCase()}`}
-            value={amountText(summary.history_actual, currency)}
+            {...amountTile(summary.history_actual, currency)}
             accent={summary.history_actual.status === "known" ? "ok" : "unknown"}
           />
           <KpiCard
             label={`${word} ${STRINGS.horizonActual.toLowerCase()}`}
-            value={amountText(summary.horizon_actual, currency)}
+            {...amountTile(summary.horizon_actual, currency)}
             accent={summary.horizon_actual.status === "known" ? "ok" : "unknown"}
           />
           <KpiCard
             label={`${word} ${STRINGS.horizonForecast.toLowerCase()}`}
-            value={forecastTotalText(summary.horizon_forecast, currency)}
+            {...forecastTile(summary.horizon_forecast, currency)}
             accent={series.forecast_available ? "ok" : "unknown"}
           />
         </div>
@@ -248,7 +266,7 @@ function SeriesPanel({ series }: { readonly series: CostSeries }): ReactElement 
           <div data-testid={`forecast-unavailable-${series.kind}`}>
             <StatusPill
               tone="warning"
-              label={`${STRINGS.unavailablePrefix}: ${series.forecast_unavailable_reason ?? STRINGS.unknown}`}
+              label={`${STRINGS.noForecastPrefix}: ${series.forecast_unavailable_reason ?? STRINGS.noReasonGiven}`}
             />
             <SeriesChart series={series} />
           </div>
@@ -355,9 +373,9 @@ function ForecastBody({
       return (
         <NoDataEmptyState
           testId="forecast-unavailable"
-          what={STRINGS.unavailableTitle}
+          what={STRINGS.noForecastTitle}
           sources={["billing"]}
-          extraLinks={[{ label: "Set prices in Admin Pricing", href: "/admin/pricing" }]}
+          extraLinks={[{ label: STRINGS.setPricesNext, href: "/admin/pricing" }]}
           description={
             <>
               <span data-testid="forecast-unavailable-reason">{`${STRINGS.unavailableReasonPrefix} ${unavailableReason}`}</span>
@@ -381,7 +399,10 @@ function ForecastBody({
   }
   if (query.isPending) {
     return (
-      <div aria-busy="true">
+      <div className={styles.stack} aria-busy="true">
+        <div className={styles.strip}>
+          <KpiCard label={STRINGS.historyTotal} state="loading" />
+        </div>
         <LoadingState label={STRINGS.loading} rows={4} />
       </div>
     );
@@ -389,7 +410,6 @@ function ForecastBody({
   const data = query.data;
   return (
     <div className={styles.stack} data-testid="forecast-body">
-      <p className={styles.muted}>{STRINGS.neverSummed}</p>
       <SeriesPanel series={data.estimated} />
       <SeriesPanel series={data.invoiced} />
       <MethodCard data={data} />
@@ -419,7 +439,9 @@ export function ForecastPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageSummary}
+      help={<p>{STRINGS.neverSummed}</p>}
+      helpLabel={STRINGS.helpLabel}
       toolbarLabel={STRINGS.toolbarLabel}
       toolbar={
         <>
@@ -461,7 +483,11 @@ export function ForecastPage(): ReactElement {
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequiredTitle} description={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequiredTitle}
+            description={STRINGS.domainRequired}
+            next={{ label: STRINGS.domainRequiredNext, to: "/" }}
+          />
         </div>
       ) : (
         <ForecastBody

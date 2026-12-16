@@ -675,3 +675,30 @@ describe("save from plan", { timeout: DIALOG_TEST_TIMEOUT }, () => {
     expect(within(dialog).queryByTestId("report-saved")).toBeNull();
   });
 });
+
+describe("report pages PRP-142 empty states", () => {
+  it("links the domain prompt to the overview", () => {
+    setup("/reports", {});
+    expect(
+      within(screen.getByTestId("domain-required")).getByRole("link").getAttribute("href"),
+    ).toBe("/");
+  });
+
+  it("links an empty list to the cost dashboard and says how to save a report", async () => {
+    setup(LIST_PATH, {
+      [`GET ${LIST_API}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const box = await screen.findByTestId("empty-state");
+    expect(within(box).getByRole("link").getAttribute("href")).toBe("/dashboards/cost");
+    expect(box.textContent).toContain("Save as report");
+  });
+
+  it("shows one summary sentence under the list title", async () => {
+    setup(LIST_PATH, {
+      [`GET ${LIST_API}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    await screen.findByTestId("empty-state");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+  });
+});

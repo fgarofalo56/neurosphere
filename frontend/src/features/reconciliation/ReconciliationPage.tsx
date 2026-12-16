@@ -17,7 +17,7 @@ import { ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
   BarChart,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   KpiCard,
   LoadingState,
@@ -28,7 +28,7 @@ import {
   useUiStyle,
 } from "../../design-system";
 import { FreshTime } from "../dashboards/components";
-import { NoDataEmptyState } from "../source-status";
+import { CONNECTORS_HREF, NoDataEmptyState } from "../source-status";
 
 /** Reconciliation compares the billing export with the gateway telemetry. */
 const RECON_SOURCES = ["billing", "apim_gateway"] as const;
@@ -48,14 +48,6 @@ const amountFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }
 
 const useStyles = makeStyles({
   view: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalM },
-  note: {
-    margin: 0,
-    padding: tokens.spacingHorizontalM,
-    backgroundColor: tokens.colorNeutralBackground3,
-    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
-    borderRadius: tokens.borderRadiusMedium,
-    color: tokens.colorNeutralForeground1,
-  },
   muted: { margin: 0, color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
   fresh: {
     display: "flex",
@@ -298,9 +290,6 @@ export function ReconciliationView({
   const styles = useStyles();
   return (
     <div className={styles.view} data-testid="reconciliation-view">
-      <p className={styles.note} role="note" data-testid="disclaimer">
-        {STRINGS.disclaimer}
-      </p>
       <FreshnessList freshness={data.freshness} />
       <div className={styles.pills}>
         {!data.complete ? (
@@ -337,12 +326,16 @@ export function ReconciliationView({
   );
 }
 
+const KPI_NEXT = { label: STRINGS.kpiNoDataNext, to: CONNECTORS_HREF } as const;
+
 function referenceKpis(data: ReconciliationResponse): ReactElement[] {
   const cards = data.references.map((r) => (
     <KpiCard
       key={r.currency ?? "undetermined"}
       label={`${STRINGS.kpiReference}, ${r.currency ?? STRINGS.undeterminedCurrency}`}
-      value={amountText(r.amount, r.currency)}
+      {...(isKnown(r.amount)
+        ? { value: amountText(r.amount, r.currency) }
+        : { state: "no-data" as const, next: KPI_NEXT })}
       accent={!isKnown(r.amount) ? "unknown" : r.amount.complete ? "ok" : "degraded"}
     />
   ));
@@ -350,7 +343,9 @@ function referenceKpis(data: ReconciliationResponse): ReactElement[] {
     <KpiCard
       key="unknown-remainder"
       label={STRINGS.unknownRemainderLabel}
-      value={valueText(data.unknown_remainder, (n) => String(n))}
+      {...(isKnown(data.unknown_remainder)
+        ? { value: valueText(data.unknown_remainder, (n) => String(n)) }
+        : { state: "no-data" as const, next: KPI_NEXT })}
       accent={
         isKnown(data.unknown_remainder) && data.unknown_remainder.value === 0 ? "ok" : "degraded"
       }
@@ -376,7 +371,11 @@ export function ReconciliationPage(): ReactElement {
   if (domainId === "") {
     body = (
       <div data-testid="domain-required">
-        <EmptyState title={STRINGS.domainRequiredTitle} description={STRINGS.domainRequired} />
+        <EmptyStateWithNext
+          title={STRINGS.domainRequiredTitle}
+          description={STRINGS.domainRequired}
+          next={{ label: STRINGS.domainRequiredNext, to: "/" }}
+        />
       </div>
     );
   } else if (query.isError) {
@@ -387,11 +386,11 @@ export function ReconciliationPage(): ReactElement {
       ) : (
         <div data-testid="error-state">
           <ErrorState
+            variant="inline"
             title={STRINGS.errorTitle}
             message={`${STRINGS.errorBody}${
               error.correlationId !== "" ? ` (reference ${error.correlationId})` : ""
             }`}
-            onRetry={() => void query.refetch()}
           />
         </div>
       );
@@ -405,11 +404,30 @@ export function ReconciliationPage(): ReactElement {
     body = <ReconciliationView data={query.data} />;
   }
 
+  let kpis: ReactElement[] | undefined;
+  if (domainId !== "" && query.data !== undefined && !query.isError) {
+    kpis = referenceKpis(query.data);
+  } else if (domainId !== "" && query.isError && !(query.error instanceof ForbiddenError)) {
+    kpis = [
+      <KpiCard
+        key="error"
+        label={STRINGS.kpiReference}
+        state="error"
+        onRetry={() => void query.refetch()}
+      />,
+    ];
+  } else if (domainId !== "" && query.isPending) {
+    kpis = [<KpiCard key="loading" label={STRINGS.kpiReference} state="loading" />];
+  }
+
   return (
     <PageTemplate
       title={STRINGS.title}
+      summary={STRINGS.summary}
+      help={<p data-testid="disclaimer">{STRINGS.disclaimer}</p>}
+      helpLabel={STRINGS.helpLabel}
       toolbarLabel={STRINGS.filtersLabel}
-      {...(query.data !== undefined && !query.isError ? { kpis: referenceKpis(query.data) } : {})}
+      {...(kpis === undefined ? {} : { kpis })}
       toolbar={
         <Field label={STRINGS.daysLabel}>
           <Select value={String(days)} onChange={(_e, data) => update("days", data.value)}>

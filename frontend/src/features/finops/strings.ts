@@ -1,7 +1,12 @@
 export const STRINGS = {
   pageTitle: "Cost forecast",
-  pageDescription:
-    "Estimated and invoiced cost are shown separately and are never added together. The forecast is a trend projection with an uncertainty band.",
+  pageSummary:
+    "A trend projection of spend with an uncertainty band, with estimated and invoiced cost kept apart.",
+  helpLabel: "About this forecast",
+  domainRequiredNext: "Open the overview",
+  kpiNoDataNext: "Connect a data source",
+  setPricesNext: "Set prices in Admin Pricing",
+  noReasonGiven: "no reason given",
   toolbarLabel: "Forecast controls",
   history: "History (days)",
   horizon: "Horizon (days)",
@@ -11,7 +16,7 @@ export const STRINGS = {
   loading: "Loading forecast",
   failedTitle: "Could not load the forecast",
   failedBody: "The service did not return the forecast. Try again.",
-  unavailableTitle: "Forecast unavailable",
+  noForecastTitle: "No forecast for this request",
   unavailableReasonPrefix: "Reason:",
   priceVersionUnresolvedHint:
     "No price version covers this window. An operator must load a price sheet that prices this domain's models.",
@@ -25,7 +30,7 @@ export const STRINGS = {
   invoiced: "Invoiced",
   neverSummed:
     "Estimated and invoiced cost are different bases. They are charted and totalled separately and never added together.",
-  unavailablePrefix: "forecast unavailable",
+  noForecastPrefix: "no forecast",
   historyTotal: "History total",
   horizonActual: "Horizon actual",
   horizonForecast: "Horizon forecast",
