@@ -20,6 +20,8 @@ for (const pattern of PAGES) {
     test(`status pills stay inside their parent on ${pattern} in the ${layoutId} layout`, async ({
       page,
     }) => {
+      // The Map home is the canvas and its cards: it draws no status pill.
+      test.skip(pattern === "/" && layoutId === "map", "the Map home has no status pill");
       await page.setViewportSize({ width: 1440, height: 900 });
       await seedPreferences(page, { mode: "light", layoutId });
       await openSample(page, sample, layoutId);

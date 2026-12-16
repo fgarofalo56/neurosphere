@@ -13,7 +13,12 @@ export interface AxeViolationSummary {
 
 /** Playwright: run axe against the current page and return a compact violation list. */
 export async function axeViolations(page: Page): Promise<AxeViolationSummary[]> {
-  const results = await new AxeBuilder({ page }).withTags([...WCAG_TAGS]).analyze();
+  // Fluent's Tabster root sentinels are 1px aria-hidden focus stops (aria-hidden-focus); every
+  // other axe spec already excludes them, see a11y/axe-support.ts TABSTER_SENTINEL.
+  const results = await new AxeBuilder({ page })
+    .withTags([...WCAG_TAGS])
+    .exclude("[data-tabster-dummy]")
+    .analyze();
   return results.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
 }
 
