@@ -2,7 +2,6 @@ import { Button, Field, Textarea } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import { DataTable, PageTemplate, StatusPill, type StatusTone } from "../../../design-system";
 import { changeErrorText } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { useEtagMutation } from "../shared/transport";
 import { existingPaths } from "../sources/apiPaths";
 import { JsonFileInput } from "../sources/JsonFileInput";
@@ -175,7 +174,6 @@ function ImportBody(): ReactElement {
 export function CatalogImportPage(): ReactElement {
   return (
     <PageTemplate title={IMPORT_STRINGS.title} description={IMPORT_STRINGS.description}>
-      <AdminTabs />
       <ImportBody />
     </PageTemplate>
   );

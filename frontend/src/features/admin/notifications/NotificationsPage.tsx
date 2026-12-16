@@ -1,7 +1,6 @@
 import { Tab, TabList } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import { PageTemplate } from "../../../design-system";
-import { AdminTabs } from "../shared/AdminTabs";
 import { ChannelsPanel } from "./ChannelsPanel";
 import { DeliveriesPanel } from "./DeliveriesPanel";
 import { NOTIFICATION_STRINGS as S } from "./strings";
@@ -13,8 +12,7 @@ type TabId = "channels" | "subscriptions" | "deliveries";
 export function NotificationsPage(): ReactElement {
   const [tab, setTab] = useState<TabId>("channels");
   return (
-    <PageTemplate title={S.title} description={S.description}>
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp}>
       <TabList
         aria-label={S.tabsLabel}
         selectedValue={tab}

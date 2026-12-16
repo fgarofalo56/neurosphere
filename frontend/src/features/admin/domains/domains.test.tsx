@@ -148,7 +148,10 @@ describe("DomainsPage", () => {
 
   it("renders empty, forbidden and error states", async () => {
     renderAdmin(<DomainsPage />, fakeFetch(() => ({ body: { items: [] } })).impl);
-    await screen.findByTestId("empty-state");
+    const empty = await screen.findByTestId("empty-state");
+    expect(
+      within(empty).getByRole("link", { name: "Open people and access" }).getAttribute("href"),
+    ).toBe("/admin/identity");
     cleanup();
     renderAdmin(
       <DomainsPage />,

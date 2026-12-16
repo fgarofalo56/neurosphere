@@ -1,7 +1,8 @@
 /** Every identity-page string lives here so tests assert exact values. */
 export const IDENTITY_STRINGS = {
   listTitle: "Identity",
-  listDescription:
+  listDescription: "Principals, their roles, domain scopes and grants.",
+  listHelp:
     "Principals, their roles, domain scopes and grants. A principal is shown by its pseudonymous id only; it is never joined to a name.",
   detailTitle: "Principal access",
   backToList: "Back to principals",

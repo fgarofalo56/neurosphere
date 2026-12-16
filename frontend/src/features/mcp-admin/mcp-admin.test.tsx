@@ -223,7 +223,8 @@ describe("server list", () => {
 
   it("shows an empty state, never an error, for an empty registry", async () => {
     setup("/mcp-admin", { [LIST_API]: { status: 200, body: { items: [], next_cursor: null } } });
-    expect(await screen.findByTestId("empty-state")).toBeTruthy();
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByText("Register a server with the form on this page.")).toBeTruthy();
   });
 
   it("shows a loading state while the registry is fetched", () => {

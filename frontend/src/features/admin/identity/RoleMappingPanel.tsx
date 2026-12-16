@@ -1,5 +1,11 @@
 import type { ReactElement } from "react";
-import { DataTable, EmptyState, LoadingState, Panel, StatusPill } from "../../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  LoadingState,
+  Panel,
+  StatusPill,
+} from "../../../design-system";
 import { QueryErrorState } from "../shared/AdminStates";
 import { useRoleMapping } from "./hooks";
 import { MY_ACCESS_ID } from "./MyAccessPanel";
@@ -60,7 +66,11 @@ function Body(): ReactElement {
   if (!view.active && view.entries.length === 0) {
     return (
       <div data-testid="role-mapping-empty">
-        <EmptyState title={S.empty} description={S.emptyDetail} />
+        <EmptyStateWithNext
+          title={S.empty}
+          nextText="Set the role mapping in the deployment settings, then reload this page."
+          description={S.emptyDetail}
+        />
       </div>
     );
   }

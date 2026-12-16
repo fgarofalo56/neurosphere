@@ -1,6 +1,7 @@
 export const PRODUCER_STRINGS = {
   title: "Ingest producers",
-  description:
+  description: "Producers send telemetry to the ingest API.",
+  descriptionHelp:
     "Producers send telemetry to the ingest API. A producer secret is generated once and shown once; only a reference to it is ever stored.",
   loading: "Loading producers",
   empty: "No producers are registered yet.",
@@ -163,12 +164,28 @@ export const SOURCE_STRINGS = {
       "The last run reported a condition this page does not describe. Check the worker logs."
     );
   },
+  /** First-run state: a real tenant with zero or one source connected. */
+  firstRun: {
+    title: "Connect one source and your estate appears",
+    progress: (connected: number, total: number): string =>
+      `${connected.toString()} of ${total.toString()} sources connected`,
+    steps: [
+      { title: "Azure AI Foundry.", effect: "Finds your agents and model deployments." },
+      { title: "Cost and billing.", effect: "Puts a price on every agent and model." },
+      {
+        title: "Gateways and Azure Monitor.",
+        effect: "Shows traffic, speed and agents nobody registered.",
+      },
+    ],
+    start: "Start with Azure AI Foundry",
+  },
   producersEmptyLink: "Connect a source on the Connectors page",
 } as const;
 
 export const CONNECTOR_STRINGS = {
   title: "Connector configurations",
-  description:
+  description: "Connectors pull data in.",
+  descriptionHelp:
     "Connectors pull data in. Each holds bounded settings and a credential reference, never a credential value.",
   loading: "Loading connectors",
   empty: "No connector configurations yet.",
@@ -231,7 +248,8 @@ export const CONNECTOR_STRINGS = {
 /** PRP-117 item 6: the estate coverage page. One label and one explanation per state. */
 export const COVERAGE_STRINGS = {
   title: "Connector coverage",
-  description:
+  description: "What each installed connector covers, how fresh it is and why it is not reporting.",
+  descriptionHelp:
     "What each installed connector covers, how fresh it is and why it is not reporting. Read-only: connectors are configured on the Connectors page.",
   tableLabel: "Connector coverage",
   loading: "Loading connector coverage",

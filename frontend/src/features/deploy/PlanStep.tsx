@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   StatusPill,
   Timestamp,
@@ -199,7 +199,10 @@ export function PlanStep({ scan, draft, onPlanned }: PlanStepProps): ReactElemen
             </div>
           )}
           {result.plan.items.length === 0 ? (
-            <EmptyState title="The plan has no items" />
+            <EmptyStateWithNext
+              title="The plan has no items"
+              nextText="Go back to Choices and select what to deploy."
+            />
           ) : (
             <DataTable
               label={STRINGS.planTable}

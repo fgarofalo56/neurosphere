@@ -1,7 +1,8 @@
 /** Every user-visible string for MCP administration lives here so tests assert exact values. */
 export const STRINGS = {
   listTitle: "MCP servers",
-  listDescription:
+  listDescription: "External MCP servers that NeuroSphere may call.",
+  listHelp:
     "External MCP servers that NeuroSphere may call. A server is registered by exact HTTPS URL; its tools stay disabled until an administrator approves them.",
   detailTitle: "MCP server",
   backToList: "Back to MCP servers",

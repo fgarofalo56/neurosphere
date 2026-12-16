@@ -1,7 +1,7 @@
 import { Button, Checkbox, Field, Input, Select, Textarea } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { DataTable, EmptyState, LoadingState, StatusPill } from "../../../design-system";
+import { DataTable, EmptyStateWithNext, LoadingState, StatusPill } from "../../../design-system";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import { JsonFileInput } from "../sources/JsonFileInput";
 import { isDecimalAmount } from "./decimal";
@@ -123,7 +123,10 @@ export function PriceSheetsPanel(): ReactElement {
       <h2 id="price-sheets-heading">{PRICE_STRINGS.heading}</h2>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={PRICE_STRINGS.empty} />
+          <EmptyStateWithNext
+            title={PRICE_STRINGS.empty}
+            nextText="Upload a price sheet with the form above."
+          />
         </div>
       ) : (
         <DataTable

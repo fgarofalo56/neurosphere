@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   formatNumber,
   KpiCard,
@@ -30,7 +30,8 @@ export function SandboxPage(): ReactElement {
     return (
       <PageTemplate
         title={STRINGS.pageTitle}
-        description={STRINGS.pageDescription}
+        summary={STRINGS.pageDescription}
+        help={STRINGS.pageHelp}
         actions={<SandboxToggle />}
       >
         <ErrorState
@@ -52,7 +53,8 @@ export function SandboxPage(): ReactElement {
     return (
       <PageTemplate
         title={STRINGS.pageTitle}
-        description={STRINGS.pageDescription}
+        summary={STRINGS.pageDescription}
+        help={STRINGS.pageHelp}
         actions={<SandboxToggle />}
         busy
       >
@@ -66,7 +68,8 @@ export function SandboxPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       actions={<SandboxToggle />}
       kpis={
         <>
@@ -89,7 +92,10 @@ export function SandboxPage(): ReactElement {
       </Panel>
       <Panel title={STRINGS.pageTitle}>
         {entries.length === 0 ? (
-          <EmptyState title="The sandbox holds no documents" />
+          <EmptyStateWithNext
+            title="The sandbox holds no documents"
+            next={{ label: "Connect a real source instead", to: "/admin/sources/connectors" }}
+          />
         ) : (
           <DataTable
             label={STRINGS.pageTitle}

@@ -138,6 +138,8 @@ describe("sandbox page", () => {
     });
     await screen.findByTestId("sandbox-total");
     expect(screen.getByText("The sandbox holds no documents")).toBeTruthy();
+    const next = screen.getByRole("link", { name: "Connect a real source instead" });
+    expect(next.getAttribute("href")).toBe("/admin/sources/connectors");
     expect(screen.queryAllByTestId("sandbox-row")).toHaveLength(0);
   });
 

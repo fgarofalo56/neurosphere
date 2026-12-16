@@ -4,7 +4,6 @@ import { useState, type ReactElement } from "react";
 import { LoadingState, PageTemplate } from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { useAdminGet, useEtagMutation } from "../shared/transport";
 import { pricingPaths } from "../sources/apiPaths";
 import {
@@ -17,7 +16,8 @@ import {
 
 export const REVIEW_POLICY_STRINGS = {
   title: "Review policy",
-  description:
+  description: "Who may approve, and how long a review may wait.",
+  descriptionHelp:
     "Who may approve, and how long a review may wait. Defaults per review kind, with overrides per action kind. Durations are stored in whole seconds.",
   loading: "Loading the review policy",
   kindDefaults: "Defaults by review kind",
@@ -448,9 +448,9 @@ export function ReviewPolicyPage(): ReactElement {
   return (
     <PageTemplate
       title={REVIEW_POLICY_STRINGS.title}
-      description={REVIEW_POLICY_STRINGS.description}
+      summary={REVIEW_POLICY_STRINGS.description}
+      help={REVIEW_POLICY_STRINGS.descriptionHelp}
     >
-      <AdminTabs />
       <ReviewPolicyBody />
     </PageTemplate>
   );

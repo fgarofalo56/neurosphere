@@ -1,5 +1,5 @@
 import type { ProblemDetails } from "@neurosphere/contracts";
-import { renderHook, waitFor, cleanup, screen } from "@testing-library/react";
+import { renderHook, waitFor, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
@@ -308,5 +308,53 @@ describe("AdminConsoleHome", () => {
       ),
     );
     expect(screen.getByTestId("restart-summary").textContent).toBe(ADMIN_STRINGS.summaryUnknown);
+  });
+});
+
+describe("AdminConsoleHome section list (replaces the old row of text links)", () => {
+  const BODY = (permissions: string[]) => ({
+    roles: [{ role: "admin" }],
+    permissions,
+  });
+
+  it("groups the areas in product words with one line each and renders no tab row", async () => {
+    const { impl } = fakeFetch((req) =>
+      req.url.pathname === ME_ACCESS_PATH
+        ? { body: BODY(["config.manage", "policy.manage", "audit.read"]) }
+        : undefined,
+    );
+    renderAdmin(<AdminConsoleHome title="Admin workspace" />, impl);
+    const list = await screen.findByTestId("admin-areas");
+    await waitFor(() => expect(list.querySelectorAll("li")).toHaveLength(ADMIN_AREAS.length));
+    expect(screen.queryByTestId("admin-tabs")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Admin areas" })).toBeNull();
+    for (const area of ADMIN_AREAS) {
+      const link = within(list).getByRole("link", { name: area.label });
+      expect(link.getAttribute("href")).toBe(area.to);
+      expect(link.parentElement?.textContent).toContain(area.description);
+    }
+    expect(
+      within(screen.getByTestId("admin-group-sources")).getByRole("link", { name: "Connectors" }),
+    ).toBeTruthy();
+  });
+
+  it("lists only the areas the derived permissions reach", async () => {
+    const { impl } = fakeFetch((req) =>
+      req.url.pathname === ME_ACCESS_PATH ? { body: BODY(["audit.read"]) } : undefined,
+    );
+    renderAdmin(<AdminConsoleHome title="Admin workspace" />, impl);
+    const list = await screen.findByTestId("admin-areas");
+    await waitFor(() => expect(within(list).getAllByRole("listitem")).toHaveLength(1));
+    expect(within(list).getByRole("link", { name: "Audit search" })).toBeTruthy();
+    expect(screen.queryByTestId("admin-group-sources")).toBeNull();
+  });
+
+  it("shows a skeleton, not 'unknown', while the summaries load", () => {
+    renderAdmin(
+      <AdminConsoleHome title="Admin workspace" />,
+      (() => new Promise<Response>(() => undefined)) as typeof fetch,
+    );
+    expect(screen.queryByTestId("checklist-summary")).toBeNull();
+    expect(screen.queryByText(/unknown/i)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import { Field, Select } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   StatusPill,
   type StatusTone,
@@ -19,6 +19,7 @@ import {
   type Items,
   type NotificationDelivery,
 } from "./types";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 const TONE: Record<DeliveryStatus, StatusTone> = {
   pending: "info",
@@ -86,7 +87,7 @@ export function DeliveriesPanel(): ReactElement {
       {filters}
       {rows.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty.deliveries} />
+          <EmptyStateWithNext title={S.empty.deliveries} next={ADMIN_NEXT.notifications} />
         </div>
       ) : (
         <DataTable

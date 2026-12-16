@@ -13,7 +13,7 @@ import { useState, type ReactElement } from "react";
 import { ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -153,8 +153,9 @@ export function CapabilitiesPage(): ReactElement {
     const rows = query.data.items.filter((r) => r.cloud === applied.cloud);
     body =
       rows.length === 0 ? (
-        <EmptyState
+        <EmptyStateWithNext
           title={STRINGS.capEmptyTitle}
+          nextText="Choose another cloud or region above."
           description={STRINGS.capEmptyBody}
           testId="cap-empty"
         />

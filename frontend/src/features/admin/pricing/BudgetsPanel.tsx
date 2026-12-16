@@ -1,7 +1,13 @@
 import { Button, Field, Input, Select } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { DataTable, EmptyState, LoadingState } from "../../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  EntityName,
+  humanizeId,
+  LoadingState,
+} from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import { useReadableDomains } from "../sources/hooks";
@@ -16,6 +22,7 @@ import {
   type BudgetBody,
   type BudgetView,
 } from "./hooks";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 export const BUDGET_STRINGS = {
   heading: "Budgets",
@@ -153,7 +160,7 @@ export function BudgetsPanel(): ReactElement {
           onChange={(_e, d) => setForm({ ...form, domainId: d.value })}
         >
           {locked && !readable.some((d) => d.domain_id === domainId) ? (
-            <option value={domainId}>{domainId}</option>
+            <option value={domainId}>{humanizeId(domainId)}</option>
           ) : null}
           {readable.map((d) => (
             <option key={d.domain_id} value={d.domain_id}>
@@ -230,7 +237,7 @@ export function BudgetsPanel(): ReactElement {
       ) : null}
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={BUDGET_STRINGS.empty} />
+          <EmptyStateWithNext title={BUDGET_STRINGS.empty} next={ADMIN_NEXT.domains} />
         </div>
       ) : (
         <DataTable
@@ -244,7 +251,11 @@ export function BudgetsPanel(): ReactElement {
               header: BUDGET_STRINGS.headers.id,
               render: (r) => <code>{r.budget_id}</code>,
             },
-            { key: "domain", header: BUDGET_STRINGS.headers.domain, render: (r) => r.domain_id },
+            {
+              key: "domain",
+              header: BUDGET_STRINGS.headers.domain,
+              render: (r) => <EntityName id={r.domain_id} kind="domain" />,
+            },
             { key: "period", header: BUDGET_STRINGS.headers.period, render: (r) => r.period },
             {
               key: "amount",

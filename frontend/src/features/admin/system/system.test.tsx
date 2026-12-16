@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fakeFetch, problem, renderAdmin, stubResizeObserver } from "../shared/test-support";
 import { SystemPage } from "./SystemPage";
@@ -168,7 +168,12 @@ describe("SystemPage", () => {
 
   it("shows empty, forbidden and unavailable states", async () => {
     renderAdmin(<SystemPage />, ok({ settings: { items: [], stored_settings: STORED } }).impl);
-    await screen.findByTestId("empty-state");
+    const empty = await screen.findByTestId("empty-state");
+    expect(
+      within(empty)
+        .getByRole("link", { name: "Open models and feature settings" })
+        .getAttribute("href"),
+    ).toBe("/admin/features");
     cleanup();
     renderAdmin(
       <SystemPage />,
@@ -178,6 +183,17 @@ describe("SystemPage", () => {
     cleanup();
     renderAdmin(<SystemPage />, fakeFetch(() => problem(503, "dependency_transient", "down")).impl);
     await waitFor(() => expect(screen.getAllByTestId("unavailable-state")).toHaveLength(3));
+  });
+
+  it("leads with what works and what needs attention, technical names second", async () => {
+    renderAdmin(<SystemPage />, ok({ settings: SETTINGS }).impl);
+    const summary = await screen.findByTestId("system-summary");
+    expect(summary.textContent).toBe("1 of 3 components work. 1 need attention.");
+    const rows = await screen.findAllByTestId("component-row");
+    // The failed component sorts first; product words lead, the technical name is secondary.
+    expect(rows[0]?.textContent).toContain("Telemetry ingest");
+    expect(rows[0]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("ingest");
+    expect(rows[1]?.textContent).toContain("Sign-in and permissions");
   });
 
   it("shows loading first", () => {

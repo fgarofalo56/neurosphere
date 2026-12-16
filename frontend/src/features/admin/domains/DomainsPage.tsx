@@ -2,13 +2,12 @@ import { Button, Checkbox, Field, Input, Select } from "@fluentui/react-componen
 import { useState, type ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   StatusPill,
 } from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
-import { AdminTabs } from "../shared/AdminTabs";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import {
   useCreateDomain,
@@ -19,6 +18,7 @@ import {
   type DomainView,
 } from "./hooks";
 import { CLASSIFICATIONS, DOMAIN_STRINGS as S } from "./strings";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 interface CreateForm {
   readonly domainId: string;
@@ -115,7 +115,7 @@ function DomainsBody(): ReactElement {
       ) : null}
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext title={S.empty} next={ADMIN_NEXT.identity} />
         </div>
       ) : (
         <DataTable
@@ -125,7 +125,11 @@ function DomainsBody(): ReactElement {
           getRowProps={() => ({ "data-testid": "domain-row" })}
           columns={[
             { key: "name", header: S.headers.name, render: (row) => row.display_name },
-            { key: "id", header: S.headers.id, render: (row) => <code>{row.domain_id}</code> },
+            {
+              key: "id",
+              header: S.headers.id,
+              render: (row) => <code data-slot="entity-id">{row.domain_id}</code>,
+            },
             {
               key: "classification",
               header: S.headers.classification,
@@ -264,8 +268,7 @@ function DomainsBody(): ReactElement {
 
 export function DomainsPage(): ReactElement {
   return (
-    <PageTemplate title={S.title} description={S.description}>
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp}>
       <DomainsBody />
     </PageTemplate>
   );

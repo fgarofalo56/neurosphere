@@ -220,7 +220,9 @@ describe("DeployPage", () => {
     fillScanForm();
     fireEvent.click(screen.getByTestId("scan-run"));
     expect((await screen.findByTestId("visibility-note")).textContent).toContain(NOTE);
-    expect(screen.getByTestId("scan-no-resources")).toBeTruthy();
+    expect(screen.getByTestId("scan-no-resources").textContent).toContain(
+      "Check the scan scope, then scan again.",
+    );
   });
 
   it("runs scan, choices and plan; shows badges, disabled reason and source; has no apply control", async () => {
@@ -801,7 +803,9 @@ describe("CapabilitiesPage", () => {
         }),
     });
     renderUi(<CapabilitiesPage />);
-    await screen.findByTestId("cap-empty");
+    expect((await screen.findByTestId("cap-empty")).textContent).toContain(
+      "Choose another cloud or region above.",
+    );
     fireEvent.click(screen.getByRole("radio", { name: "government" }));
     fireEvent.click(screen.getByTestId("cap-apply"));
     const rows = await screen.findAllByTestId("cap-row");

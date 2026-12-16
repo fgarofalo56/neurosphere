@@ -1,6 +1,7 @@
 export const NOTIFICATION_STRINGS = {
   title: "Notifications",
-  description:
+  description: "Where governance alerts go.",
+  descriptionHelp:
     "Where governance alerts go. Channels hold a Key Vault reference to the endpoint, never the endpoint or a secret. Subscriptions choose which events reach which channel.",
   tabsLabel: "Notification sections",
   tabs: { channels: "Channels", subscriptions: "Subscriptions", deliveries: "Deliveries" },
