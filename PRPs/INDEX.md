@@ -4,9 +4,7 @@
 
 ## Active
 
-| PRP | Priority | Progress | Items | Models | Review |
-|---|---|---|---|---|---|
-| [PRP-142-switchable-layouts-console-briefing-map](active/PRP-142-switchable-layouts-console-briefing-map.md) | P0 | 12/12 (100%) | merged 12 | sonnet / sonnet | required |
+_none_
 
 ## Backlog
 
@@ -58,6 +56,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-142-switchable-layouts-console-briefing-map](shipped/PRP-142-switchable-layouts-console-briefing-map.md) | 2026-12-16 | #550 |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](shipped/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | 2026-12-15 | #539 |
 | [PRP-117-connector-runner-and-estate-foundation](shipped/PRP-117-connector-runner-and-estate-foundation.md) | 2026-12-14 | #535 |
 | [PRP-110-governance-contracts-b](shipped/PRP-110-governance-contracts-b.md) | 2026-12-13 | #532 |
