@@ -1,13 +1,10 @@
 import { ConsoleHome } from "../../../features/overview/homes/console/ConsoleHome";
 import type { LayoutModule } from "../contract";
-import { PlaceholderShell } from "../shared/PlaceholderShell";
+import { ConsoleShell } from "./ConsoleShell";
 
-/**
- * Placeholder created by PRP-142 item 1. Item 4 owns this folder: it replaces the shell and sets
- * `ready: true` once the Console layout is complete.
- */
+/** The Console layout (PRP-142 item 4): icon rail, page list of the current area, Ctrl K palette. */
 export const consoleLayoutModule: LayoutModule = {
-  Shell: PlaceholderShell,
+  Shell: ConsoleShell,
   Home: ConsoleHome,
-  ready: false,
+  ready: true,
 };
