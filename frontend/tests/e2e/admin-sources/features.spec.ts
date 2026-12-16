@@ -9,17 +9,22 @@ import { actAsAdmin, axeViolations } from "./support.ts";
 
 test.describe.configure({ mode: "serial" });
 
-test("an admin saves a setting and sees the restart notice and the diff", async ({ page }) => {
+test("an admin saves a setting and sees the restart notice and the diff", async ({
+  page,
+}, testInfo) => {
+  // Mock state outlives an attempt, so each attempt saves a value that still differs (issue 472).
+  const deployment =
+    testInfo.retry === 0 ? "gpt-e2e-next" : `gpt-e2e-next-r${String(testInfo.retry)}`;
   await actAsAdmin(page);
   await page.goto("/admin/features");
   const card = page.locator("[data-testid='setting-card'][data-key='copilot']");
   await expect(card).toBeVisible();
   await expect(card.getByTestId("setting-meta")).toContainText("stored");
 
-  await card.getByLabel(/Copilot model Deployment name/).fill("gpt-e2e-next");
+  await card.getByLabel(/Copilot model Deployment name/).fill(deployment);
   await card.getByRole("button", { name: "Save setting: Copilot model" }).click();
   const dialog = page.getByTestId("change-confirm-dialog");
-  await expect(dialog.getByTestId("change-diff")).toContainText("gpt-e2e-next");
+  await expect(dialog.getByTestId("change-diff")).toContainText(deployment);
   await dialog.getByRole("button", { name: "Confirm change" }).click();
 
   await expect(card.getByTestId("setting-saved")).toContainText("restart");

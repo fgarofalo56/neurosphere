@@ -1,5 +1,7 @@
-import { Dropdown, Label, Option, makeStyles, tokens } from "@fluentui/react-components";
-import { useId, type ReactElement } from "react";
+import { Button, Dropdown, Label, Option, makeStyles, tokens } from "@fluentui/react-components";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { ForbiddenError } from "../api/index.js";
 import { humanizeId } from "../design-system";
 import {
   NO_DOMAINS_MESSAGE,
@@ -30,6 +32,33 @@ function labelFor(domains: readonly DomainEntry[], domainId: string): string {
 }
 
 /**
+ * The domain in the URL when it is not one the caller may read AND the API has refused a request
+ * while it was selected (a stale link or bookmark); otherwise null. The refusal is the evidence:
+ * a domain that is merely absent from the list is not reported.
+ */
+function useRefusedUrlDomain(domainId: string, listed: boolean, ready: boolean): string | null {
+  const queryClient = useQueryClient();
+  const [refused, setRefused] = useState<string | null>(null);
+  const current = useRef({ domainId, watch: false });
+  const watch = ready && !listed && domainId !== "";
+  useEffect(() => {
+    current.current = { domainId, watch };
+  }, [domainId, watch]);
+  useEffect(() => {
+    if (!watch) return undefined;
+    const cache = queryClient.getQueryCache();
+    const seen = cache.getAll().some((q) => q.state.error instanceof ForbiddenError);
+    if (seen) setRefused(domainId);
+    return cache.subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "error") return;
+      if (!(event.action.error instanceof ForbiddenError)) return;
+      if (current.current.watch) setRefused(current.current.domainId);
+    });
+  }, [queryClient, watch, domainId]);
+  return watch && refused === domainId ? refused : null;
+}
+
+/**
  * Header control listing the caller's readable domains. Choosing one writes `?domain_id=` on the
  * current page (and the nav links follow). Renders nothing when no domain provider is mounted.
  */
@@ -38,6 +67,8 @@ export function DomainSwitcher(): ReactElement | null {
   const data = useDomainData();
   const controlId = useId();
   const { domainId, domains, setDomain } = useSelectedDomain();
+  const listed = domains.some((d) => d.domain_id === domainId);
+  const refused = useRefusedUrlDomain(domainId, listed, data?.status === "ready");
 
   if (data === null) return null;
   // 403 and a 200 with no items both mean "nothing assigned"; no domain is invented.
@@ -56,7 +87,8 @@ export function DomainSwitcher(): ReactElement | null {
     );
   }
   const loading = data.status === "loading";
-  const inList = domains.some((d) => d.domain_id === domainId);
+  const inList = listed;
+  const fallback = data.defaultDomainId;
 
   return (
     <div className={styles.row}>
@@ -83,6 +115,20 @@ export function DomainSwitcher(): ReactElement | null {
           </Option>
         ))}
       </Dropdown>
+      {refused !== null && fallback !== undefined ? (
+        <span role="status" className={styles.message} data-testid="domain-refused-note">
+          You do not have access to {humanizeId(refused)}.{" "}
+          <Button
+            size="small"
+            appearance="primary"
+            onClick={() => {
+              setDomain(fallback);
+            }}
+          >
+            Switch to {labelFor(domains, fallback)}
+          </Button>
+        </span>
+      ) : null}
     </div>
   );
 }

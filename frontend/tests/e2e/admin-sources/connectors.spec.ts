@@ -5,7 +5,9 @@ import { actAsAdmin, axeViolations } from "./support.ts";
 
 test.describe.configure({ mode: "serial" });
 
-test("an admin creates a connector with a Key Vault reference", async ({ page }) => {
+test("an admin creates a connector with a Key Vault reference", async ({ page }, testInfo) => {
+  // Mock state outlives an attempt, so each attempt creates its own connector (issue 472).
+  const connectorId = testInfo.retry === 0 ? "otel-e2e" : `otel-e2e-r${String(testInfo.retry)}`;
   await actAsAdmin(page);
   await page.goto("/admin/sources/connectors");
   await expect(page.getByTestId("connector-row").first()).toBeVisible();
@@ -13,7 +15,7 @@ test("an admin creates a connector with a Key Vault reference", async ({ page })
 
   await page.getByRole("button", { name: "Create connector" }).click();
   const dialog = page.getByTestId("change-confirm-dialog");
-  await dialog.getByLabel(/Connector id/).fill("otel-e2e");
+  await dialog.getByLabel(/Connector id/).fill(connectorId);
   await dialog.getByLabel("Connector kind").selectOption("otel");
   await dialog.getByLabel(/Finance/).check();
   await dialog.getByLabel("Credential type").selectOption("key_vault_secret");
@@ -29,7 +31,7 @@ test("an admin creates a connector with a Key Vault reference", async ({ page })
 
   await expect(page.getByTestId("change-done")).toBeVisible();
   await expect(page.getByTestId("connector-warnings")).toContainText("producer_not_in_store");
-  await expect(page.getByTestId("connector-row").filter({ hasText: "otel-e2e" })).toBeVisible();
+  await expect(page.getByTestId("connector-row").filter({ hasText: connectorId })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
 });
 
