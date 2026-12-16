@@ -60,10 +60,9 @@ export async function seedPreferences(
     (p) => {
       const stored: Record<string, string> = { packId: p.packId, themeName: p.mode };
       if (p.styleId) stored["styleId"] = p.styleId;
-      // A stored style without a layout is migrated to that style's layout once the layout is
-      // ready. A spec that seeds only a style means the classic shell in that style, so pin it.
+      // A stored style without a layout maps once to that style's layout (ops-console to Console,
+      // enterprise-fluent to Briefing); nothing stored resolves to the default, Briefing.
       if (p.layoutId) stored["layoutId"] = p.layoutId;
-      else if (p.styleId) stored["layoutId"] = "classic";
       window.localStorage.setItem("ns.theme", JSON.stringify(stored));
       if (p.sandbox) {
         window.localStorage.setItem(
@@ -83,7 +82,11 @@ export async function seedPreferences(
 }
 
 /** Opens the sample and waits for the state the page settles in. */
-export async function openSample(page: Page, sample: RouteSample): Promise<void> {
+export async function openSample(
+  page: Page,
+  sample: RouteSample,
+  layoutId?: LayoutChoice,
+): Promise<void> {
   if (sample.persona) {
     // The stub session carries the Viewer role and the mock API reads the caller's role from the
     // fake token suffix (stubMsal.ts), so the sample's persona is applied by rewriting the bearer
@@ -98,6 +101,12 @@ export async function openSample(page: Page, sample: RouteSample): Promise<void>
   await page.goto(sample.url);
   await expect(page.locator(sample.ready).first()).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState("networkidle");
+  if (layoutId !== undefined) {
+    await expect(page.locator("[data-ui-layout]").first()).toHaveAttribute(
+      "data-ui-layout",
+      layoutId,
+    );
+  }
   if (sample.persona === "auditor" && sample.pattern === "/audit") {
     // Without the persona the page settles in the ForbiddenState, which also has an h1.
     await expect(page.getByTestId("forbidden-state")).toHaveCount(0);

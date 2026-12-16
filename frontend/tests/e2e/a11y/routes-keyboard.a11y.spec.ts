@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../e2e-support/fixtures.ts";
-import { openSample, seedPreferences, type Mode } from "./axe-support.ts";
+import { openSample, seedPreferences, type LayoutChoice, type Mode } from "./axe-support.ts";
 import { Recorder } from "./precheck-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
 
@@ -25,6 +25,23 @@ import { ROUTE_SAMPLES } from "./route-samples.ts";
 const MAX_STOPS = 80;
 const MAX_PRESSES = 140;
 const SWEEP_MODES: readonly Mode[] = ["light", "high-contrast"];
+/**
+ * PRP-142 item 12: every route is swept in the default layout (Briefing); Console and Map sweep a
+ * ten-route sample in light mode (the chrome differs, the page under it does not).
+ */
+const OTHER_LAYOUTS: readonly LayoutChoice[] = ["console", "map"];
+const OTHER_LAYOUT_SAMPLE: ReadonlySet<string> = new Set([
+  "/",
+  "/dashboards/cost",
+  "/map",
+  "/map/table",
+  "/catalog",
+  "/governance/policies",
+  "/governance/violations",
+  "/admin/sources/connectors",
+  "/admin/system",
+  "/reports",
+]);
 
 interface Stop {
   readonly kind: "body" | "sentinel" | "element";
@@ -113,13 +130,27 @@ async function probe(page: Page): Promise<Stop> {
   });
 }
 
+interface SweepCase {
+  readonly layoutId: LayoutChoice;
+  readonly mode: Mode;
+  readonly sample: (typeof ROUTE_SAMPLES)[number];
+}
+const SWEEPS: SweepCase[] = [];
+for (const sample of ROUTE_SAMPLES) {
+  for (const mode of SWEEP_MODES) SWEEPS.push({ layoutId: "briefing", mode, sample });
+  if (OTHER_LAYOUT_SAMPLE.has(sample.pattern)) {
+    for (const layoutId of OTHER_LAYOUTS) SWEEPS.push({ layoutId, mode: "light", sample });
+  }
+}
 
-for (const mode of SWEEP_MODES) {
-  for (const sample of ROUTE_SAMPLES) {
-    test(`keyboard sweep: ${sample.pattern} (${sample.name}) in ${mode}`, async ({ page }) => {
-      const r = new Recorder("keyboard-route", sample.pattern, mode);
-      await seedPreferences(page, { mode });
-      await openSample(page, sample);
+{
+  for (const { layoutId, mode, sample } of SWEEPS) {
+    test(`keyboard sweep: ${sample.pattern} (${sample.name}) in ${layoutId} ${mode}`, async ({
+      page,
+    }) => {
+      const r = new Recorder("keyboard-route", sample.pattern, `${layoutId} ${mode}`);
+      await seedPreferences(page, { mode, layoutId });
+      await openSample(page, sample, layoutId);
 
       const notVisible: string[] = [];
       const noIndicator: string[] = [];

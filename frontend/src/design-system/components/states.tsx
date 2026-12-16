@@ -54,9 +54,11 @@ export interface EmptyStateProps {
 }
 
 /**
- * "Nothing here" panel without a required next step. Deprecated path (PRP-142): kept so existing
- * callers compile unchanged; new usage must use `EmptyStateWithNext`, where a missing next step
- * is a type error. Uses text, not a heading, so it never changes the page outline.
+ * "Nothing here" panel without a required next step. Uses text, not a heading, so it never changes
+ * the page outline.
+ *
+ * @deprecated PRP-142: every empty state names the next action. Use `EmptyStateWithNext`, where a
+ * missing next step is a type error. Kept so existing callers compile unchanged.
  */
 export function EmptyState({ title, description, action, testId }: EmptyStateProps): ReactElement {
   const styles = useStyles();
@@ -102,12 +104,21 @@ export function EmptyStateWithNext({
   testId,
 }: EmptyStateWithNextProps): ReactElement {
   const styles = useStyles();
+  // An empty or blank `nextText` would render an empty paragraph that looks like a next step but
+  // says nothing: render no next step at all (the layout-rules browser spec then fails loudly) and
+  // warn in development.
+  const hasNextText = next === undefined && nextText.trim() !== "";
+  if (next === undefined && !hasNextText && import.meta.env.DEV) {
+    console.warn(`EmptyStateWithNext "${title}": nextText is empty; name the next step.`);
+  }
   return (
     <div className={styles.box} data-slot="empty-state" data-testid={testId}>
       <Text className={styles.title}>{title}</Text>
       {description === undefined ? null : <Text>{description}</Text>}
       {next === undefined ? (
-        <Text data-slot="empty-next-text">{nextText}</Text>
+        hasNextText ? (
+          <Text data-slot="empty-next-text">{nextText}</Text>
+        ) : null
       ) : (
         <span data-slot="empty-next">
           <PageLink to={next.to}>{next.label}</PageLink>

@@ -13,6 +13,13 @@ import {
   STRINGS,
 } from "./index";
 
+// Display-only role: an Admin sees the Connectors link, anyone else is told to ask one.
+const roleState = vi.hoisted(() => ({ roles: ["Admin"] as string[] }));
+
+vi.mock("../../auth/useRoles", () => ({
+  useRoles: () => ({ roles: roleState.roles, label: "", hasRoles: roleState.roles.length > 0 }),
+}));
+
 class ResizeObserverStub {
   observe(): void {}
   unobserve(): void {}
@@ -24,6 +31,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  roleState.roles = ["Admin"];
   window.localStorage.clear();
   useSandboxStore.setState({ enabled: false });
 });
@@ -141,6 +149,25 @@ describe("sandbox page", () => {
     const next = screen.getByRole("link", { name: "Connect a real source instead" });
     expect(next.getAttribute("href")).toBe("/admin/sources/connectors");
     expect(screen.queryAllByTestId("sandbox-row")).toHaveLength(0);
+  });
+
+  it("tells someone who is not an administrator to ask one, with no Connectors link", async () => {
+    roleState.roles = ["Viewer"];
+    setup({
+      status: 200,
+      body: {
+        environment: "sandbox",
+        synthetic: true,
+        customer_id: "synthco",
+        database: "sandbox-neurosphere",
+        counts: {},
+        relations: 0,
+        total: 0,
+      },
+    });
+    await screen.findByTestId("sandbox-total");
+    expect(screen.getByText("Ask an administrator to connect a source")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect a real source instead" })).toBeNull();
   });
 
   it("shows a loading state until the status arrives", () => {

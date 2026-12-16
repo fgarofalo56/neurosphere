@@ -8,6 +8,13 @@ const domainState = vi.hoisted(() => ({
   value: { domainId: "", status: "ready" as string },
 }));
 
+// Display-only role: an Admin sees the Connectors links, anyone else is told to ask one.
+const roleState = vi.hoisted(() => ({ roles: ["Admin"] as string[] }));
+
+vi.mock("../../../../auth/useRoles", () => ({
+  useRoles: () => ({ roles: roleState.roles, label: "", hasRoles: roleState.roles.length > 0 }),
+}));
+
 vi.mock("../../../../app/domain", () => ({
   NO_DOMAINS_MESSAGE: "No domains are assigned to you",
   useSelectedDomain: () => domainState.value,
@@ -28,6 +35,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   domainState.value = { domainId: "", status: "ready" };
+  roleState.roles = ["Admin"];
 });
 
 const DOMAIN = ["commercial", "t", "sandbox", "domain", "finance"].join(":");
@@ -181,6 +189,36 @@ describe("Briefing home: first run", () => {
   });
 });
 
+describe("Briefing home: first run for someone who is not an administrator", () => {
+  it("asks them to ask an administrator and links nowhere they cannot open", async () => {
+    roleState.roles = ["Viewer"];
+    const routes = defaultRoutes();
+    routes.sources = () =>
+      json(sourcesBody(["not_connected", "not_connected", "not_connected", "not_connected"]));
+    renderHome(routes);
+    const first = await screen.findByTestId("briefing-first-run");
+    expect(within(first).getByTestId("first-run-ask-admin").textContent).toBe(
+      "Ask an administrator to connect a source",
+    );
+    expect(within(first).queryByRole("link", { name: "Connect Foundry" })).toBeNull();
+    const hrefs = within(first)
+      .queryAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(hrefs.some((h) => h?.startsWith("/admin"))).toBe(false);
+  });
+
+  it("does not link the spend empty state to Connectors", async () => {
+    roleState.roles = ["Viewer"];
+    const routes = defaultRoutes();
+    routes.cost = () => json({ series: [] });
+    renderHome(routes, DOMAIN);
+    await screen.findByText("Ask an administrator to connect a source");
+    expect(
+      screen.queryAllByRole("link").some((a) => a.getAttribute("href")?.startsWith("/admin")),
+    ).toBe(false);
+  });
+});
+
 describe("Briefing home: running estate", () => {
   it("opens with one sentence, the four figures in words, decisions with one link each, then spending", async () => {
     const routes = defaultRoutes();
@@ -284,6 +322,8 @@ describe("Briefing home: no domain", () => {
   it("names the next step when the account has no domain", async () => {
     renderHome(defaultRoutes(), "");
     expect(await screen.findByText("No domains are assigned to you")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Connect a source" })).toBeTruthy();
+    // Nobody can connect a source for an account with no domain: the next step is a sentence.
+    expect(screen.getByText("Ask an administrator to give you access to a domain.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect a source" })).toBeNull();
   });
 });

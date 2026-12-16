@@ -1,6 +1,8 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { axeViolations } from "../../helpers/axe.ts";
+import { LAYOUTS, seedPreferences } from "../a11y/axe-support.ts";
+import { expectNavLink } from "../a11y/layout-chrome-support.ts";
 import {
   DOMAIN_FORBIDDEN,
   DOMAIN_OK,
@@ -254,9 +256,11 @@ test.describe("accessibility", () => {
   });
 });
 
-test("navigation lists the actions and review entries", async ({ page }) => {
-  await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link", { name: "Actions", exact: true })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Review", exact: true })).toBeVisible();
-});
+for (const layoutId of LAYOUTS) {
+  test(`navigation lists the actions and review entries in ${layoutId}`, async ({ page }) => {
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto("/");
+    await expectNavLink(page, layoutId, "Review & curation", "Actions");
+    await expectNavLink(page, layoutId, "Review & curation", "Review");
+  });
+}

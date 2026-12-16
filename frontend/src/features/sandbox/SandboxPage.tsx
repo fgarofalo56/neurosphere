@@ -12,6 +12,8 @@ import {
   Panel,
   StatusPill,
 } from "../../design-system";
+import { useIsAdmin } from "../source-status/hooks";
+import { CONNECTORS_HREF, STRINGS as SOURCE_STRINGS } from "../source-status/strings";
 import { useSandboxStatus } from "./hooks";
 import { SandboxToggle } from "./SandboxToggle";
 import { STRINGS } from "./strings";
@@ -24,6 +26,8 @@ function kindLabel(kind: string): string {
 
 export function SandboxPage(): ReactElement {
   const query = useSandboxStatus(NO_PARAMS);
+  // Connecting a real source is an administrator's page: anyone else is told to ask one.
+  const isAdmin = useIsAdmin();
 
   if (query.isError) {
     const forbidden = query.error instanceof ForbiddenError;
@@ -92,10 +96,17 @@ export function SandboxPage(): ReactElement {
       </Panel>
       <Panel title={STRINGS.pageTitle}>
         {entries.length === 0 ? (
-          <EmptyStateWithNext
-            title="The sandbox holds no documents"
-            next={{ label: "Connect a real source instead", to: "/admin/sources/connectors" }}
-          />
+          isAdmin ? (
+            <EmptyStateWithNext
+              title="The sandbox holds no documents"
+              next={{ label: "Connect a real source instead", to: CONNECTORS_HREF }}
+            />
+          ) : (
+            <EmptyStateWithNext
+              title="The sandbox holds no documents"
+              nextText={SOURCE_STRINGS.askAdmin}
+            />
+          )
         ) : (
           <DataTable
             label={STRINGS.pageTitle}

@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { Link } from "react-router";
 import { useApiClient } from "../../../../api/index.js";
 import { EntityName, ErrorState, HealthIndicator, LoadingState } from "../../../../design-system";
-import { MAP_TABLE_PATH } from "../../../map-table/paths";
+import { INSPECTOR_LINKS } from "./inspectorLinks";
 import { neighbourhoodPath } from "../../../map/search/useJumpToNode";
 import { HEALTH_LABEL, SIZE_METRIC_LABEL, STRINGS, kindLabel } from "../../../map/strings";
 import { METRIC_KEYS, type NeighborhoodResponse, type ViewportNode } from "../../../map/types";
@@ -201,19 +201,21 @@ export function EstateInspector({
       <h3 className={styles.heading}>{S.openFullPage}</h3>
       <ul className={styles.links}>
         <li>
-          <Link to={withDomain("/dashboards/cost", domainId)}>{STRINGS.linkCost}</Link>
+          <Link to={withDomain(INSPECTOR_LINKS.cost, domainId)}>{STRINGS.linkCost}</Link>
         </li>
         <li>
-          <Link to={withDomain("/dashboards/latency", domainId)}>{STRINGS.linkLatency}</Link>
+          <Link to={withDomain(INSPECTOR_LINKS.latency, domainId)}>{STRINGS.linkLatency}</Link>
         </li>
         <li>
-          <Link to={withDomain("/recommendations", domainId)}>{STRINGS.linkRecommendations}</Link>
+          <Link to={withDomain(INSPECTOR_LINKS.recommendations, domainId)}>
+            {STRINGS.linkRecommendations}
+          </Link>
         </li>
         <li>
-          <Link to={withDomain("/replay/traces", domainId)}>{STRINGS.linkReplay}</Link>
+          <Link to={withDomain(INSPECTOR_LINKS.replay, domainId)}>{STRINGS.linkReplay}</Link>
         </li>
         <li>
-          <Link to={withDomain(MAP_TABLE_PATH, domainId)}>{S.openInTable}</Link>
+          <Link to={withDomain(INSPECTOR_LINKS.mapTable, domainId)}>{S.openInTable}</Link>
         </li>
       </ul>
     </section>

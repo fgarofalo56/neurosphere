@@ -199,6 +199,19 @@ describe("TaskRail", () => {
     expect(within(nav).queryByText("0")).toBeNull();
   });
 
+  it("issues no read for a task the caller cannot see", async () => {
+    const fetchImpl = renderRail({
+      items: ITEMS.filter((i) => !i.to.startsWith("/admin") && i.to !== "/review"),
+      replies: {},
+    });
+    // Let any enabled query fire.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const urls = fetchImpl.mock.calls.map(([input]) => String(input));
+    expect(urls.filter((u) => u.includes("/sources/status"))).toEqual([]);
+    expect(urls.filter((u) => u.includes("/review/domains/"))).toEqual([]);
+    expect(urls.filter((u) => u.includes("/actions/domains/"))).toEqual([]);
+  });
+
   it("hides tasks whose page is not in the model", () => {
     renderRail({ items: ITEMS.filter((i) => !i.to.startsWith("/admin")), replies: {} });
     expect(screen.queryByRole("link", { name: /Connect sources/ })).toBeNull();

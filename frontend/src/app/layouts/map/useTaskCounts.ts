@@ -1,6 +1,12 @@
+import { useQuery } from "@tanstack/react-query";
+import { useApiClient } from "../../../api/index.js";
 import { useAwaitingTile, useReviewTile, type PagedList } from "../../../features/overview/data";
-import { useSourceStatus } from "../../../features/source-status/hooks";
-import type { SourceStatusEntry } from "../../../features/source-status/types";
+import { SOURCE_STATUS_KEY } from "../../../features/source-status/hooks";
+import { SOURCE_STATUS_PATH } from "../../../features/source-status/strings";
+import type {
+  SourceStatusEntry,
+  SourceStatusResponse,
+} from "../../../features/source-status/types";
 import type { MapTaskKey } from "./tasks";
 
 /** A count shown on a task, with the words a screen reader hears instead of the bare figure. */
@@ -44,19 +50,36 @@ export function sourcesNeedingAction(
 /**
  * The counts of the Map task rail. They compose reads that already exist (the same query keys as
  * the overview tiles and `useAttentionItems`, so each request is made once): the review queue,
- * the two action queues, and the source status. Domain reads wait until a domain is selected. A
- * read that fails or is forbidden gives no count.
+ * the two action queues, and the source status. A read is issued only for a task the rail shows
+ * (`visibleTasks`, resolved from the navigation model), so a user who cannot see a task never
+ * triggers its reads. Domain reads also wait until a domain is selected. A read that fails or is
+ * forbidden gives no count.
  */
-export function useTaskCounts(domainId: string): TaskCounts {
-  const enabled = domainId !== "";
+export function useTaskCounts(domainId: string, visibleTasks: readonly MapTaskKey[]): TaskCounts {
+  const client = useApiClient();
+  const reviewVisible = visibleTasks.includes("review");
+  const sourcesVisible = visibleTasks.includes("sources");
+  const enabled = domainId !== "" && reviewVisible;
   const review = useReviewTile({ domainId }, enabled);
   const approval = useAwaitingTile({ domainId, state: "awaiting_approval" }, enabled);
   const confirmation = useAwaitingTile({ domainId, state: "awaiting_confirmation" }, enabled);
-  const { sources } = useSourceStatus();
+  const status = useQuery<SourceStatusResponse>({
+    queryKey: [SOURCE_STATUS_KEY],
+    queryFn: ({ signal }) =>
+      client.get<SourceStatusResponse>(SOURCE_STATUS_PATH, undefined, signal),
+    staleTime: 60_000,
+    enabled: sourcesVisible,
+  });
+  const body: Partial<SourceStatusResponse> | undefined = status.data;
+  const sources: readonly SourceStatusEntry[] | undefined = Array.isArray(body?.sources)
+    ? body.sources
+    : undefined;
   const out: Partial<Record<MapTaskKey, TaskCount>> = {};
-  const waiting = waitingCount([review.data, approval.data, confirmation.data]);
+  const waiting = reviewVisible
+    ? waitingCount([review.data, approval.data, confirmation.data])
+    : null;
   if (waiting !== null) out.review = waiting;
-  const needing = sourcesNeedingAction(sources);
+  const needing = sourcesVisible ? sourcesNeedingAction(sources) : null;
   if (needing !== null) out.sources = needing;
   return out;
 }

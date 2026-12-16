@@ -20,8 +20,12 @@ import { COST_DASHBOARD_PATH } from "../../../dashboards/paths";
 import type { Series } from "../../../dashboards/types";
 import { MAP_PATH } from "../../../map/paths";
 import { REVIEW_PATH } from "../../../review/paths";
-import { SOURCE_STATUS_KEY } from "../../../source-status/hooks";
-import { CONNECTORS_HREF, SOURCE_STATUS_PATH } from "../../../source-status/strings";
+import { SOURCE_STATUS_KEY, useIsAdmin } from "../../../source-status/hooks";
+import {
+  CONNECTORS_HREF,
+  SOURCE_STATUS_PATH,
+  STRINGS as SOURCE_STRINGS,
+} from "../../../source-status/strings";
 import {
   SOURCE_KEYS,
   type SourceStatusEntry,
@@ -229,6 +233,7 @@ function SpendingSection({
   readonly display: CSSProperties;
 }): ReactElement {
   const styles = useStyles();
+  const isAdmin = useIsAdmin();
   const cost = useCostTile({ domainId });
   const rows = (cost.data?.series ?? []).filter((s) => s.unit === "currency");
   const parts = spendParts(rows);
@@ -248,12 +253,17 @@ function SpendingSection({
   } else if (cost.isPending) {
     body = <LoadingState label="Loading spending" variant="card" rows={3} />;
   } else if (parts.length === 0) {
-    body = (
-      <EmptyStateWithNext
-        title={S.spending.emptyTitle}
-        next={{ label: S.spending.emptyNext, to: CONNECTORS_HREF }}
-      />
-    );
+    body =
+      // Connecting a source is an administrator's job: anyone else is told to ask, not sent to
+      // a page they cannot open.
+      isAdmin ? (
+        <EmptyStateWithNext
+          title={S.spending.emptyTitle}
+          next={{ label: S.spending.emptyNext, to: CONNECTORS_HREF }}
+        />
+      ) : (
+        <EmptyStateWithNext title={S.spending.emptyTitle} nextText={SOURCE_STRINGS.askAdmin} />
+      );
   } else {
     body = (
       <div className={styles.card}>
@@ -292,6 +302,7 @@ function BriefingBody({
   readonly display: CSSProperties;
 }): ReactElement {
   const styles = useStyles();
+  const isAdmin = useIsAdmin();
   const attention = useAttentionItems(domainId);
   const cost = useCostTile({ domainId });
   const review = useReviewTile({ domainId });
@@ -341,7 +352,7 @@ function BriefingBody({
             <KpiCard
               label={S.figures.spendLabel}
               state="no-data"
-              next={{ label: S.figures.connectNext, to: CONNECTORS_HREF }}
+              {...(isAdmin ? { next: { label: S.figures.connectNext, to: CONNECTORS_HREF } } : {})}
             />
           ) : (
             <KpiCard label={S.figures.spendLabel} value={firstSpend.amount} />
@@ -409,7 +420,7 @@ function BriefingBody({
             <KpiCard
               label={S.figures.sourcesLabel}
               state="no-data"
-              next={{ label: S.figures.sourcesNext, to: CONNECTORS_HREF }}
+              {...(isAdmin ? { next: { label: S.figures.sourcesNext, to: CONNECTORS_HREF } } : {})}
             />
           ) : (
             <KpiCard
@@ -498,7 +509,7 @@ export function BriefingHome(): ReactElement {
         ) : (
           <EmptyStateWithNext
             title={status === "ready" || status === "forbidden" ? NO_DOMAINS_MESSAGE : S.noDomains}
-            next={{ label: S.noDomainsNext, to: CONNECTORS_HREF }}
+            nextText={S.noDomainsNext}
           />
         )}
       </div>

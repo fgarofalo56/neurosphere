@@ -150,6 +150,23 @@ describe("EmptyStateWithNext", () => {
     expect(both.type).toBe(EmptyStateWithNext);
   });
 
+  it("renders no next step for an empty or blank nextText, and warns in development", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const blank of ["", "   "]) {
+      const { container, unmount } = renderInLayout(
+        "briefing",
+        "light",
+        <EmptyStateWithNext title="No sources" nextText={blank} />,
+      );
+      expect(container.querySelector('[data-slot="empty-next-text"]')).toBeNull();
+      expect(container.querySelector('[data-slot="empty-next"]')).toBeNull();
+      expect(container.querySelector('[data-slot="empty-state"]')?.textContent).toBe("No sources");
+      unmount();
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it("the old EmptyState keeps its signature and output for existing callers", () => {
     const { container } = renderInLayout("briefing", "light", <EmptyState title="Nothing" />);
     expect(container.querySelector('[data-slot="empty-state"]')?.textContent).toBe("Nothing");

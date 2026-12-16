@@ -1,6 +1,7 @@
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { DOMAIN_OK, INTENT_EXPIRED } from "../../mock-api/server.ts";
 import { openSample, seedPreferences } from "./axe-support.ts";
+import { openPageList } from "./layout-chrome-support.ts";
 import { Recorder } from "./precheck-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
 
@@ -34,44 +35,98 @@ test("skip link: a link named 'Skip to main content' that lands in the main land
   r.finish();
 });
 
-test("primary navigation: navigation landmark 'Primary', named groups, current page", async ({
+// The navigation model is one; the layouts draw it differently. Briefing opens it in the "All
+// pages" sheet and Map in the "Browse all pages" drawer (both a dialog holding every group);
+// Console shows the page list of one area beside an icon rail.
+for (const layoutId of ["briefing", "map"] as const) {
+  test(`primary navigation in ${layoutId}: landmark 'Primary', named groups, current page`, async ({
+    page,
+  }) => {
+    const r = new Recorder(SCOPE, `primary-navigation-${layoutId}`);
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
+    await r.must("navigation landmark named 'Primary'", () =>
+      expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(1),
+    );
+    const list = await openPageList(page, layoutId);
+    await r.check("the page list is a dialog named 'All pages'", () =>
+      expect(list).toHaveAccessibleName("All pages"),
+    );
+    await r.check("seven named groups for a Viewer, each headed by a header button", async () => {
+      for (const group of [
+        "Overview",
+        "Cost & usage",
+        "Agents",
+        "Quality",
+        "Review & curation",
+        "Governance",
+        "Reports",
+      ]) {
+        await expect(list.getByRole("group", { name: group })).toHaveCount(1);
+        await expect(list.getByRole("button", { name: group, exact: true })).toHaveCount(1);
+      }
+    });
+    await r.check("current page link carries aria-current=page", () =>
+      expect(list.getByRole("link", { name: "Cost dashboard", exact: true })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
+    );
+    await r.check(
+      "the open group's header is an expanded button that controls its list",
+      async () => {
+        const header = list.getByRole("button", { name: "Cost & usage", exact: true });
+        await expect(header).toHaveAttribute("aria-expanded", "true");
+        // The current page's group cannot be closed, which the header announces as disabled.
+        await expect(header).toHaveAttribute("aria-disabled", "true");
+        const listId = await header.getAttribute("aria-controls");
+        expect(listId).not.toBeNull();
+        await expect(page.locator(`[id="${listId ?? ""}"]`).getByRole("link")).not.toHaveCount(0);
+      },
+    );
+    await r.check("aria snapshot: the cost group is a header button, then its links", () =>
+      expect(list.getByRole("group", { name: "Cost & usage" })).toMatchAriaSnapshot(`
+      - group "Cost & usage":
+        - button "Cost & usage" [expanded]
+        - link "Cost dashboard"
+        - link "Latency dashboard"
+        - link "Coverage dashboard"
+        - link "Reconciliation"
+    `),
+    );
+    r.finish();
+  });
+}
+
+test("primary navigation in console: the rail is a named group of area buttons, the list shows one area", async ({
   page,
 }) => {
-  const r = new Recorder(SCOPE, "primary-navigation");
+  const r = new Recorder(SCOPE, "primary-navigation-console");
+  await seedPreferences(page, { mode: "light", layoutId: "console" });
   await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
   const nav = page.getByRole("navigation", { name: "Primary" });
   await r.must("navigation landmark named 'Primary'", () => expect(nav).toHaveCount(1));
-  await r.check("seven named groups for a Viewer, each headed by a header button", async () => {
-    for (const group of [
-      "Overview",
-      "Cost & usage",
-      "Agents",
-      "Quality",
-      "Review & curation",
-      "Governance",
-      "Reports",
-    ]) {
-      await expect(nav.getByRole("group", { name: group })).toHaveCount(1);
-      await expect(nav.getByRole("button", { name: group, exact: true })).toHaveCount(1);
+  await r.check("the rail is a group named 'Areas' with one named button per area", async () => {
+    const rail = nav.getByRole("group", { name: "Areas" });
+    await expect(rail).toHaveCount(1);
+    for (const area of ["Overview", "Cost & usage", "Agents"]) {
+      await expect(rail.locator(`button[data-rail-area="${area}"]`)).toHaveAttribute(
+        "aria-label",
+        area,
+      );
     }
   });
+  await r.check("the current area's button is pressed", () =>
+    expect(nav.locator('button[data-rail-area="Cost & usage"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    ),
+  );
   await r.check("current page link carries aria-current=page", () =>
     expect(nav.getByRole("link", { name: "Cost dashboard", exact: true })).toHaveAttribute(
       "aria-current",
       "page",
     ),
-  );
-  await r.check(
-    "the open group's header is an expanded button that controls its list",
-    async () => {
-      const header = nav.getByRole("button", { name: "Cost & usage", exact: true });
-      await expect(header).toHaveAttribute("aria-expanded", "true");
-      // The current page's group cannot be closed, which the header announces as disabled.
-      await expect(header).toHaveAttribute("aria-disabled", "true");
-      const listId = await header.getAttribute("aria-controls");
-      expect(listId).not.toBeNull();
-      await expect(page.locator(`[id="${listId ?? ""}"]`).getByRole("link")).not.toHaveCount(0);
-    },
   );
   await r.check("aria snapshot: the cost group is a header button, then its links", () =>
     expect(nav.getByRole("group", { name: "Cost & usage" })).toMatchAriaSnapshot(`
@@ -86,39 +141,44 @@ test("primary navigation: navigation landmark 'Primary', named groups, current p
   r.finish();
 });
 
-test("primary navigation: a closed group is a collapsed button with no links", async ({ page }) => {
-  const r = new Recorder(SCOPE, "primary-navigation-closed-group");
-  // The stub is a Viewer, who is not shown Admin: the module the stub role comes from is served
-  // with the Admin role (the API still decides every request).
-  await page.route("**/tests/e2e-support/stubMsal.ts*", async (route) => {
-    const response = await route.fetch();
-    const body = (await response.text()).replaceAll('["Viewer"]', '["Admin"]');
-    await route.fulfill({ response, body });
-  });
-  await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  const header = nav.getByRole("button", { name: "Admin", exact: true });
-  await r.must("the Admin group is listed", () => expect(header).toHaveCount(1));
-  await r.check("the header is a button that is not expanded and controls nothing", async () => {
-    await expect(header).toHaveAttribute("aria-expanded", "false");
-    await expect(header).not.toHaveAttribute("aria-controls");
-  });
-  await r.check("aria snapshot: the closed group holds the header button and no links", () =>
-    expect(nav.getByRole("group", { name: "Admin" })).toMatchAriaSnapshot(`
+for (const layoutId of ["briefing", "map"] as const) {
+  test(`primary navigation in ${layoutId}: a closed group is a collapsed button with no links`, async ({
+    page,
+  }) => {
+    const r = new Recorder(SCOPE, `primary-navigation-closed-group-${layoutId}`);
+    await seedPreferences(page, { mode: "light", layoutId });
+    // The stub is a Viewer, who is not shown Admin: the module the stub role comes from is served
+    // with the Admin role (the API still decides every request).
+    await page.route("**/tests/e2e-support/stubMsal.ts*", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replaceAll('["Viewer"]', '["Admin"]');
+      await route.fulfill({ response, body });
+    });
+    await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
+    const list = await openPageList(page, layoutId);
+    const header = list.getByRole("button", { name: "Admin", exact: true });
+    await r.must("the Admin group is listed", () => expect(header).toHaveCount(1));
+    await r.check("the header is a button that is not expanded and controls nothing", async () => {
+      await expect(header).toHaveAttribute("aria-expanded", "false");
+      await expect(header).not.toHaveAttribute("aria-controls");
+    });
+    await r.check("aria snapshot: the closed group holds the header button and no links", () =>
+      expect(list.getByRole("group", { name: "Admin" })).toMatchAriaSnapshot(`
       - group "Admin":
         - /children: equal
         - button "Admin"
     `),
-  );
-  await r.check("opening it lists its links and announces expanded", async () => {
-    await header.click();
-    await expect(header).toHaveAttribute("aria-expanded", "true");
-    await expect(
-      nav.getByRole("group", { name: "Admin" }).getByRole("link", { name: "Admin: System" }),
-    ).toBeVisible();
+    );
+    await r.check("opening it lists its links and announces expanded", async () => {
+      await header.click();
+      await expect(header).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        list.getByRole("group", { name: "Admin" }).getByRole("link", { name: "Admin: System" }),
+      ).toBeVisible();
+    });
+    r.finish();
   });
-  r.finish();
-});
+}
 
 test("user menu: menu button, menu items and the selected state (theme mode)", async ({ page }) => {
   const r = new Recorder(SCOPE, "user-menu-theme-picker");

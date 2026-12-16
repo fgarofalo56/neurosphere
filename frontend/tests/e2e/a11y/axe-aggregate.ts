@@ -21,8 +21,8 @@ export const PACKS = ["default", "sample-agency"] as const;
 export const STYLES = ["enterprise-fluent", "ops-console"] as const;
 export type StyleId = (typeof STYLES)[number];
 /**
- * PRP-142 layouts (Console, Briefing, Map). Seeded as `layoutId` in ns.theme; a layout applies
- * only once its module is ready, so seeding one before then still renders classic.
+ * PRP-142 layouts (Console, Briefing, Map). Seeded as `layoutId` in ns.theme; with none seeded the
+ * built-in default (Briefing) applies, and a seeded `styleId` maps once to its layout.
  */
 export const LAYOUTS = ["console", "briefing", "map"] as const;
 export type LayoutChoice = (typeof LAYOUTS)[number];

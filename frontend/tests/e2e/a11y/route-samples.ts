@@ -45,7 +45,8 @@ const EDGE_ID = "commercial:e2e:edge:sample-agent/uses/sample-model";
 const MCP_SERVER_ID = `mcp-${"a".repeat(32)}`;
 
 export const ROUTE_SAMPLES: readonly RouteSample[] = [
-  { pattern: "/", name: "home", url: `/?${q()}`, ready: "[data-testid='tile-cost']" },
+  // The home page differs per layout (PRP-142), so it settles on the one `h1` every layout has.
+  { pattern: "/", name: "home", url: `/?${q()}`, ready: "main h1" },
   { pattern: "/actions", name: "actions list", url: `/actions?${q()}`, ready: "main h1" },
   {
     pattern: "/actions/detail",

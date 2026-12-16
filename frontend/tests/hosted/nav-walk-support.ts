@@ -400,16 +400,65 @@ export async function readableDomains(page: Page): Promise<string[]> {
   return body.items.map((item) => item.domain_id);
 }
 
-/** The path of every link in the rendered primary navigation (no query string, no duplicates). */
-export async function navLinkPaths(page: Page): Promise<string[]> {
-  const hrefs = await page
-    .locator("[data-slot='navigation'] a[href]")
-    .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
-  const paths = hrefs
+export type WalkLayout = "console" | "briefing" | "map";
+export const WALK_LAYOUTS: readonly WalkLayout[] = ["console", "briefing", "map"];
+
+/** Starts the page in `layoutId` (the choice a user makes in the account menu, stored per browser). */
+export async function useLayoutForWalk(page: Page, layoutId: WalkLayout): Promise<void> {
+  await page.addInitScript((id) => {
+    window.localStorage.setItem(
+      "ns.theme",
+      JSON.stringify({ packId: "default", themeName: "light", layoutId: id }),
+    );
+  }, layoutId);
+}
+
+function pathsOf(hrefs: readonly string[]): string[] {
+  return hrefs
     .filter((h) => h.startsWith("/"))
     .map((h) => h.split("?")[0] ?? h)
     .filter((h) => h !== "");
-  return [...new Set(paths)];
+}
+
+/**
+ * The path of every link in the rendered primary navigation (no query string, no duplicates), in
+ * the way each layout shows it: Briefing and Map open "All pages" (a dialog holding every group),
+ * Console shows the page list of one area, so the walk chooses each rail area in turn.
+ */
+export async function navLinkPaths(page: Page, layoutId: WalkLayout): Promise<string[]> {
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  if (layoutId === "console") {
+    const areas = await nav
+      .locator("button[data-rail-area]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-rail-area") ?? ""));
+    const all: string[] = [];
+    for (const area of areas) {
+      await nav
+        .locator("button[data-rail-area]")
+        .and(page.locator(`[data-rail-area="${area}"]`))
+        .click();
+      const hrefs = await nav
+        .locator("[data-slot='console-page-list'] a[href]")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
+      all.push(...pathsOf(hrefs));
+    }
+    return [...new Set(all)];
+  }
+  const opener =
+    layoutId === "map"
+      ? nav.getByRole("button", { name: "Browse all pages" })
+      : nav.getByRole("button", { name: /^(All pages|Menu)$/ });
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: /^(All pages|Menu)$/ });
+  await dialog.waitFor({ timeout: 15_000 });
+  // Every group must be open to list its links: a closed group renders none.
+  const headers = dialog.locator("button[data-nav-group][aria-expanded='false']");
+  for (let i = await headers.count(); i > 0; i -= 1) await headers.first().click();
+  const hrefs = await dialog
+    .locator("a[href]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("href") ?? ""));
+  await page.keyboard.press("Escape");
+  return [...new Set(pathsOf(hrefs))];
 }
 
 /** Opens a detail route by following links from its list. Returns false when no link exists. */

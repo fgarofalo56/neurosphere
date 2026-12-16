@@ -53,10 +53,11 @@ test("hosted demo: shell, domains, overview, map and copilot, with axe on shell 
 
   const domain = encodeURIComponent(domains.items[0]?.domain_id ?? "");
 
-  // Overview tiles carry data.
+  // The home of the user's layout renders: one heading in main, a spend figure or sentence (each
+  // layout words it differently, so the layout-independent landmark is what is asserted).
   await page.goto(`/?domain_id=${domain}`);
-  await expect(page.getByTestId("tile-cost").getByTestId("cost-row").first()).toBeVisible();
-  await expect(page.getByTestId("tile-map").getByTestId("map-coverage")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.locator("[data-ui-layout]").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   // Accessibility: the shell and the overview (the overview is the page we are on).

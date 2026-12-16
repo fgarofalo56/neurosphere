@@ -14,14 +14,8 @@ import { workspaceNavItems, workspaceRoutes } from "./routes";
  * covered by its tests under `layouts/<id>/` and by the browser specs.
  */
 vi.mock("../../app/layouts/briefing", async () => {
-  const { PlaceholderShell } = await import("../../app/layouts/shared/PlaceholderShell");
-  return {
-    briefingLayoutModule: {
-      Shell: PlaceholderShell,
-      Home: () => <h1>NeuroSphere</h1>,
-      ready: true,
-    },
-  };
+  const { contractBriefingMock } = await import("../../app/contractShellMock");
+  return contractBriefingMock();
 });
 
 // jsdom has no ResizeObserver, which Fluent MessageBar uses.

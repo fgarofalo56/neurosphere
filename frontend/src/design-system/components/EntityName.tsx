@@ -84,8 +84,17 @@ export function EntityName({ name, id, kind }: EntityNameProps): ReactElement {
   const copyLabel = `Copy ${kind === undefined ? "" : `${kind} `}id of ${label}`;
   const copy = (): void => {
     const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
-    if (clipboard === undefined) return;
-    void clipboard.writeText(id).then(
+    // The Clipboard API is absent on insecure origins and can throw synchronously (permissions
+    // policy, a locked-down browser): the copy control then does nothing instead of crashing.
+    if (clipboard === undefined || typeof clipboard.writeText !== "function") return;
+    let written: Promise<void>;
+    try {
+      written = Promise.resolve(clipboard.writeText(id));
+    } catch {
+      setCopied(false);
+      return;
+    }
+    void written.then(
       () => {
         setCopied(true);
         if (timer.current !== undefined) clearTimeout(timer.current);

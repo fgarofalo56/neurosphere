@@ -380,7 +380,7 @@ describe("readable domain names (PRP-142)", () => {
     expect(humanizeId("a:b:EU")).toBe("EU");
     expect(humanizeId("a:b:")).toBe("B");
     expect(humanizeId("plain")).toBe("Plain");
-    expect(humanizeId("")).toBe("");
+    expect(humanizeId("")).toBe("Unnamed");
   });
 
   it("domainLabel uses the catalog name, else a derived name, never the bare id", () => {
