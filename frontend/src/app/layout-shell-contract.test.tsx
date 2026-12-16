@@ -130,9 +130,13 @@ describe("every registered layout module honours the shell contract", () => {
   });
 
   it("an unready module falls back to classic", () => {
-    expect(getLayoutModule("console")).toBe(LAYOUT_MODULES.classic);
-    expect(getLayoutModule("map")).toBe(LAYOUT_MODULES.classic);
-    expect(getLayoutModule("briefing")).toBe(LAYOUT_MODULES.briefing);
-    expect(selectableLayoutIds()).toEqual(["classic", "briefing"]);
+    // Registry-driven, so it holds whichever layouts are ready (briefing is a fake ready module here).
+    const ids = Object.keys(LAYOUT_MODULES) as (keyof typeof LAYOUT_MODULES)[];
+    for (const id of ids) {
+      const expected = LAYOUT_MODULES[id].ready ? LAYOUT_MODULES[id] : LAYOUT_MODULES.classic;
+      expect(getLayoutModule(id)).toBe(expected);
+    }
+    expect(selectableLayoutIds()).toEqual(ids.filter((id) => LAYOUT_MODULES[id].ready));
+    expect(selectableLayoutIds()).toContain("briefing");
   });
 });

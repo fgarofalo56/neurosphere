@@ -2,7 +2,8 @@ import type { IPublicClientApplication } from "@azure/msal-browser";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
-import { THEME_STORAGE_KEY, reloadStoredTheme, useThemeStore } from "../design-system";
+import { THEME_STORAGE_KEY, getUiLayout, reloadStoredTheme, useThemeStore } from "../design-system";
+import { LAYOUT_MODULES, selectableLayoutIds } from "./layouts/registry";
 import { ConfigContext } from "./ConfigContext";
 import { Providers } from "./Providers";
 import type { AppConfig } from "./config";
@@ -76,17 +77,25 @@ describe("deployment default theme before the shell", () => {
   });
 
   it("applies a deployment default layout only once that layout is ready (PRP-142)", () => {
-    // Every layout but classic is a placeholder in item 1: nothing changes for anyone.
+    // A layout whose module is still a placeholder changes nothing; a ready one applies with its
+    // own style and preferred mode.
     for (const defaultLayout of ["console", "briefing", "map"] as const) {
       const root = renderRedirectScreen({ ...CONFIG, defaultThemeMode: undefined, defaultLayout });
-      expect(root.dataset["uiLayout"]).toBe("classic");
-      expect(root.dataset["uiStyle"]).toBe("enterprise-fluent");
-      expect(root.dataset["theme"]).toBe("light");
+      if (LAYOUT_MODULES[defaultLayout].ready) {
+        const layout = getUiLayout(defaultLayout);
+        expect(root.dataset["uiLayout"]).toBe(defaultLayout);
+        expect(root.dataset["uiStyle"]).toBe(layout.styleId);
+        expect(root.dataset["theme"]).toBe(layout.preferredMode);
+      } else {
+        expect(root.dataset["uiLayout"]).toBe("classic");
+        expect(root.dataset["uiStyle"]).toBe("enterprise-fluent");
+        expect(root.dataset["theme"]).toBe("light");
+      }
       cleanup();
       reloadStoredTheme();
     }
     const root = renderRedirectScreen({ ...CONFIG, defaultLayout: "classic" });
     expect(root.dataset["uiLayout"]).toBe("classic");
-    expect(useThemeStore.getState().selectableLayoutIds).toEqual(["classic"]);
+    expect(useThemeStore.getState().selectableLayoutIds).toEqual(selectableLayoutIds());
   });
 });

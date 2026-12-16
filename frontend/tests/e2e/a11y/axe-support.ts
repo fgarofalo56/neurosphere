@@ -58,10 +58,12 @@ export async function seedPreferences(
 ): Promise<void> {
   await page.addInitScript(
     (p) => {
-      // styleId and layoutId are written only when given, exactly as the store does.
       const stored: Record<string, string> = { packId: p.packId, themeName: p.mode };
       if (p.styleId) stored["styleId"] = p.styleId;
+      // A stored style without a layout is migrated to that style's layout once the layout is
+      // ready. A spec that seeds only a style means the classic shell in that style, so pin it.
       if (p.layoutId) stored["layoutId"] = p.layoutId;
+      else if (p.styleId) stored["layoutId"] = "classic";
       window.localStorage.setItem("ns.theme", JSON.stringify(stored));
       if (p.sandbox) {
         window.localStorage.setItem(
