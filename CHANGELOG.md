@@ -6,6 +6,101 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.8] - 2026-12-15
+
+Usability pass (issue 540), the multi-cloud composition seams and the governance foundations.
+This release adds the following:
+- deployment owners, navigation gated by derived permissions and no self-approval for any review kind;
+- ingestion worker domain access: a visible reason, a grant from the Connectors page and an ingestion state in the system status;
+- the deployment target, the API and worker composition seams and the PostgreSQL foundation;
+- governance contracts B, the connector runner and estate foundation, and interaction capture sources;
+- navigation grouping.
+
+Contract schemas shipped: actions v1, admin v1, audit v1, catalog v1, chart v1, compliance v1, connectors v1, cost v1, deployment v1, errors v1, estate v1, evaluation v1, incidents v1, interactions v1, map v1, notifications v1, policy v1, query v1, recommendations v1, risk v1, scope v1, telemetry v1. New since 0.1.0-rc.7: estate v1, incidents v1 and risk v1; the admin, catalog, connectors, notifications, policy and recommendations areas gained schemas or optional fields (PRP-110, PRP-111, PRP-117). The OpenAPI document adds routes and the `deployment_owner`, `permissions`, `ingestion` and `attention` response fields.
+
+Migration ids per target: the Cosmos target has no migration. PRP-89 adds the PostgreSQL schema migrations in `packages/adapters-postgres`.
+
+### Added
+- Deployment owners (issue 540): the Entra role mapping takes an optional `owners` list of user object ids. A listed owner holds viewer, analyst, domain steward, admin and security auditor on every active registered domain (a domain created later is covered after the cache TTL) plus the customer control domain, time-bound to the token. No role, permission or bypass was added, `interaction_investigator` is not part of it, and app-only tokens never match. An owners-only mapping document is accepted.
+- `scripts/gates/hosted_demo.py` takes `--entra-owner-object-ids` (validated, never printed). `GET /api/v1/me/access` now also returns `deployment_owner` and the caller's derived `permissions`.
+- Connector worker access (#540): `GET`, `POST` and `DELETE /api/v1/admin/sources/connectors/{config_id}/worker-access` report, grant and revoke the ingestion worker's access to a connector's domains. A grant writes a domain membership and a `viewer` role assignment for the worker principal through the identity admin service (audited, no wildcard). It needs customer-level `config.manage` and `policy.manage` on every domain of the connector, and the worker object id (`NS_WORKER_OBJECT_ID`) on the API. A revoke keeps domains another connector still names.
+- The Connectors page grants worker access after a connector is created or enabled when the caller holds `policy.manage`, and shows "The ingestion worker has no access to <domain>." with a "Grant worker access" action when it is missing.
+- Contracts for the next governance features (PRP-110, PR #532): agent run-as identities and entitlements, customer labels and label mappings, lineage export, assistant usage reports, AI system register with risk tier, impact assessment and attestation, model and agent cards, safety evaluation records, CI registration checks, alert rules, incidents and ticket references. These are shapes only: no page, route, worker or connector uses them yet.
+- Two connector write actions (`lineage_push`, `ticket_create`), three recommendation kinds, nine notification event classes and the policy rule kind `identity_entitlement`. A policy with that rule kind can be saved as a draft but not published until the rule is built.
+- Three opt-in sources for interaction capture (PRP-111), all off by default and all needing an approved capture policy for the source and domain: the agent SDK, tool call arguments and results on OTLP spans, and the API Management gateway message log. Every source goes through the same capture path at the ingest edge.
+- Two producer routes: `POST /api/v1/ingest/capture-scope` tells a producer whether content for one of its sources and a domain would be captured, and `POST /api/v1/ingest/interactions` takes one telemetry event with its content.
+- Capture status rows `sdk`, `otlp_tool_parts` and `gateway_log`, with a per-source captured count and `dropped_reasons` counters for content dropped at the edge.
+- `neurosphere_agent.capture` in the agent SDK: an explicit capture call, enabled with `NS_AGENT_CAPTURE_ENABLED` and `NS_AGENT_CAPTURE_DOMAIN_ID`, that removes credentials in the agent process before sending and sends nothing without a covering policy.
+- A gateway message content query in the Azure Monitor connector and content capture in the gateway poller, switched on with `NS_GATEWAY_POLL_CAPTURE_ENABLED`, paced so telemetry keeps flowing. Not available in Azure Government.
+- A live gate script, `scripts/gates/gateway_capture_live.py`, for the gateway source (not run yet).
+- A generic `connector_runner` worker role (PRP-117, PR #535) that discovers installed connector packages, runs each stored configuration on its own interval with a per-configuration lease, and records state, coverage and freshness. It is off unless `NS_WORKER_ROLES` includes it.
+- Ten estate connector packages (Entra identity, Purview, Unity Catalog, Microsoft 365 Copilot, GitHub Copilot, Cursor, ChatGPT Enterprise, Anthropic Claude, Entra shadow AI, GitHub Issues), all `not_built`: they call no vendor yet.
+- An admin Coverage page and `GET /api/v1/admin/sources/coverage`, showing every installed connector. A connector whose worker stops reporting shows as stale, and unknown values are labelled, never shown as 0.
+- Connector egress limited to https on each connector's declared hosts, pinned to vetted public addresses; managed-identity tokens only for declared scopes; vendor user ids pseudonymised with a per-configuration salt.
+- Two Cosmos containers, `connector_status` and `estate_usage`, and PostgreSQL migration `0002_connector_estate`.
+- A verification template and `scripts/connector_estate_check.py`, which fails a connector marked built without a complete verification file, and a generated `docs/connectors/estate-coverage.md`.
+- Navigation groups open and close (PRP-140, PR #526). Platform and Admin start closed, the group of the current page is always open, and each browser remembers the other choices (`ns.nav-groups` in local storage, written only when a group is toggled). Group headers are buttons that work from the keyboard and announce their state.
+- Operations and sign-off gate evidence from operator-attended runs (PRP-66): live deploy apply and live uninstall PASS in a throwaway resource group; hosted operator checks PARTIAL; the hosted 0.1.0-rc.7 everything-on deploy and signed-in walk PARTIAL (55 of 70 routes); the hosted north-star profile PARTIAL (readiness and seed pass, the governance chain needs a second steward); the map frame rate re-measure recorded as capped by Remote Desktop, not as a hardware result. Sized load, failover, restore, real-Azure ingest, the manual accessibility sign-off and every Government item carry OPEN notes with what closes each.
+- ADR-0010 multi-cloud hosting (PRP-85, PR #516). It records the owner decisions of 2026-11-16: a deployment-target axis beside the cloud boundary, one portable backend set, and D-3 to D-12. It also covers the per-port mapping, licence notes, the platform-outputs outline, the threat-model delta, the Azure-only features that degrade, and the OPEN list.
+- `NS_PLATFORM` setting (`azure` default, `aws`, `gcp`, `kubernetes`), with `DeploymentTarget`, `PlatformProfile` and `Settings.platform_profile`. Loading fails when `NS_CLOUD=government` is combined with any platform other than `azure`.
+- `neurosphere_core.platform.ports`: vendor-neutral `EventPublisher`, `SecretReader`, `TokenProvider` and `TelemetryExporterFactory` Protocols, each with an in-memory reference implementation. The package also re-exports the existing neutral store, search, model, judge, SIEM and analytics Protocols.
+- `neurosphere_core.platform.registry` (`PortName`, `BackendRegistry` with the `neurosphere.backends` entry-point group), `neurosphere_core.platform.errors`, the machine-readable port inventory `neurosphere_core.platform.inventory.PORTS`, and the `PlatformOutputs` model and schema. The outputs model holds names only and refuses secret-looking fields.
+- Generated port page `docs/dev/platform-ports.md` and the RPO/RTO skeleton `docs/ops/rpo-rto.md`. Every RPO/RTO value is an unmeasured target.
+- `tests/architecture`: an AST import-boundary test that fails on a new vendor SDK import outside adapter paths, with a deletion-only `KNOWN_LEAKS` ratchet (52 entries, each naming the PRP that removes it).
+- API composition seam (PRP-87, PR #517). Builders obtain every store, client and credential through `ctx.port(...)`, backed by a `Backends` registry that `neurosphere_api.runtime.backends.select_backends` picks for the active `NS_PLATFORM`. On Azure, the Azure provider (`neurosphere_core.platform.azure`, `neurosphere_api.runtime.backends.azure`) builds the same objects as before and never loads the `neurosphere.backends` entry points. Other platforms load entry points only; with no adapter registered, store-backed components report `failed("platform_backend_missing")`, `/readyz` is 503 with reason codes only, and no Azure environment probe is built.
+- Five adapter workspace packages: `neurosphere-adapters-postgres` (`asyncpg`), `-kafka` (`aiokafka`), `-objectstore` (`boto3`, `google-cloud-storage`), `-cloudauth` and `-models` (`boto3`, `google-auth`). The AWS SDK is `boto3` with `asyncio.to_thread`, not `aiobotocore`, which can't share a lock with `boto3` 1.44. Each is a registration stub with its dependencies pinned in `uv.lock`, `docs/licenses.md` and ADR-0002. `neurosphere-core` gains `opentelemetry-exporter-otlp-proto-http`. The new `portable` pytest marker is deselected by default.
+- Composition snapshot goldens (`services/api/tests/composition_snapshot`) and a Cosmos container-binding golden (`services/api/tests/runtime_backends/goldens`), captured before the refactor, prove there is no Azure change. A new AST test fails when a builder imports `azure`, names a `Cosmos*` class or calls `ctx.cosmos_client()` directly.
+- `neurosphere_core.clients.errors.register_translator` and `is_not_found`: the SDK error translator is now a registry, with the unchanged Azure mapping in `neurosphere_core.platform.azure.errors`. Callers that never import a provider still get the Azure translator, loaded on first use.
+- `neurosphere_api.health.probes.probes_for_platform`: on Azure it returns the same probes as `probes_from_env`.
+- Worker composition seam (PRP-88, PR #520). All 15 worker roles get their stores, event consumer and object stores from `neurosphere_workers.runtime.backends.select_worker_backends`, which picks the provider for the active `NS_PLATFORM`. On Azure, `runtime/backends_azure.py` builds the same objects as before and never loads the `neurosphere.backends` entry points. Azure is the only platform with registered backends so far.
+- `neurosphere_core.eventstream`: the `EventConsumer` port, an in-memory implementation and an Event Hubs adapter. The position is committed only after the handler returns, and the optional `on_committed` callback runs after the commit.
+- `neurosphere_core.objectstore`: the `ObjectStore` port, an in-memory implementation and an Azure Blob adapter. `put_if_absent` returns whether the object was created.
+- Shared conformance checks for both ports in `tests/conformance/eventstream` and `tests/conformance/objectstore`, for later Kafka, S3 and Google Cloud Storage adapters to run against.
+- Composition and container-binding goldens for the worker roles (`services/workers/tests/worker_backends`), and an AST test that fails when a neutral worker module imports Azure.
+- PostgreSQL stores for AWS, GCP and Kubernetes (PRP-89, PR #525): catalog and its relationships, catalog review queue, access policy and policy administration, revocations, audit chain and admin configuration. They are used when `NS_PLATFORM` is not `azure`. Azure deployments are unchanged. `/readyz` stays at 503 on these platforms until PRP-90 and PRP-91 add the remaining stores.
+- Schema command `python -m neurosphere_adapters_postgres.schema` with `--check`, `--apply` and `--generate`. The API never changes the schema; it checks it at startup and reports the readiness step `postgres`.
+- `NS_POSTGRES_*` settings. Outside `NS_ENV=local`, passwords are refused and connections must be encrypted. Token sign-in arrives with PRP-94.
+- Shared conformance checks for policy, revocation, audit, admin configuration, the catalog and the review queue. They run on the in-memory stores, on PostgreSQL 18.7 and, for the first four, on the Cosmos emulator. `scripts/portable/run_conformance.py` and the `portable-conformance` workflow run them.
+- Runbook `docs/runbooks/postgres.md`.
+
+### Changed
+- Self-approval is forbidden for every review kind, including relationship, evaluation dispute, recommendation and policy exception reviews. A stored review policy can no longer switch it off: an existing stored `false` is read as `true`, and writing `false` is refused (`self_approval_pinned`). An owner who holds several roles still needs a second person.
+- Navigation entries are gated by the permission their API needs, taken from what the server derived for the caller instead of the ID token role claims, so a signed-in user is not shown pages whose API answers 403 (audit, compliance, governance trail, interactions, review queue, workspaces and every admin area). The `owner` token value is no longer displayed as Steward.
+- A Foundry discovery run that fails because the worker cannot reach its domain is recorded with the reason `worker_domain_access_missing` instead of `tick_error`.
+- The First sources table shows a loading state while the source status loads; "status unavailable" now means the request failed.
+- The `gateway_poll`, `billing_export` and `azure_monitor_ai` roles check, at the start of every tick, that the ingestion worker has access to each domain of their connector. When it does not, no events are posted and the run is recorded as failed with the reason `worker_domain_access_missing` (before, events were silently dropped by the catalog projection while the run reported success). The catalog projection logs a count-only warning (no ids) at the 1st, 2nd, 4th, 8th... out-of-scope drop.
+- `GET /api/v1/admin/system/status` carries `ingestion` (`ok`, `no_data` or `failing`, with a reason code) and `attention`, derived from the stored connector run statuses; the first-run checklist gains the item `ingestion.sources`. `/readyz` is unchanged.
+- The catalog entity type filter accepts all 15 entity types, and a notification subscription can select all 25 event classes.
+- Credential detectors replace a labelled credential value whole, whatever its length.
+- A `payload_ref` supplied by a producer in telemetry is dropped on `/events` (and on the new content route) and counted; only the capture pipeline sets it.
+- The OTLP edge reads the resource attribute `neurosphere.domain_id` and stamps the domain when it belongs to the producer's own cloud and customer, so OTLP spans can be captured.
+- `NS_GATEWAY_POLL_CAPTURE_ENABLED` is honoured for gateway pollers configured on the admin connector page too.
+- The agent SDK drops tool call arguments and results from exported spans and counts them.
+- The side navigation has nine groups instead of six: Review & curation, Platform and Admin are split out of Governance, and "Find an agent" moves from Quality to Agents. No label, route or permission changed.
+- Gate register rows G01, G02, G07, G09, G12 and G17 cite the new evidence and add no production, SLA, Government or authorization claim.
+- `docs/PRD.md`, `PRP.md`, `docs/ARCHITECTURE.md`, `CLAUDE.md` and `AGENTS.md` now put hosting on Azure, AWS, GCP and on-prem Kubernetes in scope by owner decision. On-prem includes an air-gapped, non-classified install. The original PRD sections 5a-5g are restored alongside v1.2, and Government stays Azure-only. Azure behaviour is unchanged.
+- The Cosmos classes moved to `*_cosmos` modules (`policy_admin_cosmos`, `gateway.records_cosmos`, `lifecycle.jobs_cosmos`, `sandbox.repository_cosmos`) with shared helpers in `*_common` leaf modules, and the Event Hubs publisher moved to `ingest.publisher_eventhubs`. The old import paths keep working through PEP 562 shims. `ingest.publisher.Publisher` is now an alias of `EventPublisher`.
+- The model adapters (`ApprovedEndpointAdapter`, the REST helper, gating) and `EndpointJudge` accept a `TokenProvider` as well as an Azure credential. The copilot builder passes an `AzureTokenProvider`, and bearer headers are byte-identical.
+- The architecture ratchet `KNOWN_LEAKS` drops from 52 to 31 entries, now that the API builders, `compose.py`, the split modules, `clients/errors.py`, both `lifecycle_delete.py` modules, the model adapters and `gateway/dependencies.py` are clean.
+- On a platform with no registered backend, the worker process logs `capability_unavailable` with reason `platform_backend_missing` and exits with code 3. It never falls back to Azure.
+- The archive and quarantine sinks, the archive reader, the lifecycle archive backend and the API replay reader take an `ObjectStore`. They still accept an Azure container client.
+- The archive and quarantine sinks now report timeouts, connection errors and every 5xx response as transient dependency errors. Some of these used to surface as raw SDK errors.
+- The Cosmos outbox, checkpoint and apply-record stores moved to their own modules. The old import paths keep working.
+- The architecture ratchet `KNOWN_LEAKS` drops from 31 to 18 entries.
+- The platform port inventory lists the PostgreSQL stores for AWS, GCP and Kubernetes.
+- An adapter package can register a startup step through `neurosphere_core.platform.startup`, and the API waits for it before it reports ready.
+
+### Fixed
+- Worker access (#540 review follow-ups): a revoke refuses (409 `connector_list_truncated`) instead of acting on a possibly truncated connector list; a grant answers 403 `worker_assignment_spans_unmanaged_domains` before any write when the worker's shared assignment names domains the caller cannot manage.
+- `scripts/gates/deploy_apply_live.py` writes a scope timestamp the register accepts (`Z`, not `+00:00`).
+- The hosted navigation walk keeps every route result when a route fails (Playwright restarts the worker after a failure), so `nav-walk.json` no longer lists every route as unfinished.
+- The hosted north-star seed creates catalog entities after a 403 lookup (the catalog answers 403, never 404, for a missing id), and teardown records such a lookup as absent.
+
+### Security
+- Labelled credentials longer than 512 characters were only partly redacted; the rest of the value could be stored. They are now replaced in full.
+- Connectors cannot write governance decisions: approval, classification, ownership, grants and steward-curated relationships stay out of reach of every connector.
+- The audit table refuses UPDATE, DELETE and TRUNCATE in the database. Audit verification also reports records that were moved or planted outside the chain.
+
 ## [0.1.0-rc.7] - 2026-12-08
 
 North-star governance acceptance, agent onboarding, copilot docs retrieval and ingest scaling.
