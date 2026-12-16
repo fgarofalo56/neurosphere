@@ -5,6 +5,7 @@
  */
 export const UNDECLARED_STRINGS = {
   title: "Undeclared agents",
+  summary: "Agents that telemetry discovered and no one has registered yet.",
   description:
     "Agents that telemetry discovered and no one has registered yet. Registering one adds its owner, capabilities and data scopes to the catalog.",
   note: "Undeclared means unregistered, not unsafe. The list shows only agents telemetry has seen in the domains you can read, and may be partial.",

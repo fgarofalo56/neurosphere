@@ -33,6 +33,7 @@ export const REGISTRATION_STRINGS = {
     none: "No owner declared",
     hint: "Active owners in this domain. Saved as an owned_by relationship after the entity is saved.",
     empty: "No active owners were found in this domain.",
+    emptyNext: "Open the catalog to add an owner",
     failed: "The owner list could not be loaded.",
   },
   scopes: {
@@ -46,6 +47,7 @@ export const REGISTRATION_STRINGS = {
     remove: "Remove",
     hint: "Saved as reads or writes relationships after the entity is saved. They are relationships, not entity fields.",
     empty: "No active grounding sources were found in this domain.",
+    emptyNext: "Open the catalog to add a grounding source",
     failed: "The grounding source list could not be loaded.",
     none: "No data scopes declared.",
     loadMore: "Load more",

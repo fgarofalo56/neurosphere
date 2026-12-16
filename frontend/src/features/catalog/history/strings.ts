@@ -6,7 +6,9 @@ export const HISTORY_STRINGS = {
   tabHistory: "History",
   loading: "Loading revision history",
   failed: "The revision history could not be loaded.",
-  unavailableTitle: "History is unavailable",
+  unavailableTitle: "History is not enabled",
+  enableLink: "Open system settings",
+  emptyNext: "Edit the entity to record its first revision.",
   unavailable:
     "Revision history is not switched on for this environment, so no versions can be listed or compared. The entity itself is unaffected.",
   empty: "No revisions are stored for this entity.",

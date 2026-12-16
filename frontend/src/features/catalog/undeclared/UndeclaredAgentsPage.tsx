@@ -1,11 +1,18 @@
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactElement } from "react";
-import { DataTable, LoadingState, PageTemplate, Panel, Timestamp } from "../../../design-system";
+import {
+  DataTable,
+  LoadingState,
+  PageTemplate,
+  Panel,
+  Timestamp,
+  humanizeId,
+} from "../../../design-system";
 import { NoDataEmptyState } from "../../source-status";
 import { EntityFormPanel } from "../EntityForm";
 import { useEntity } from "../explorerHooks";
-import { EntityLink, QueryProblem } from "../explorerParts";
+import { DomainRef, EntityRef, QueryProblem } from "../explorerParts";
 import { useUndeclaredAgents } from "./hooks";
 import { UNDECLARED_STRINGS as S } from "./strings";
 import type { UndeclaredAgentView } from "./types";
@@ -69,13 +76,9 @@ function Rows(props: {
         {
           key: "name",
           header: S.columns.name,
-          render: (a) => (
-            <EntityLink id={a.entity_id}>
-              {a.display_name === "" ? a.entity_id : a.display_name}
-            </EntityLink>
-          ),
+          render: (a) => <EntityRef id={a.entity_id} name={a.display_name} kind="agent" />,
         },
-        { key: "domain", header: S.columns.domain, render: (a) => a.domain_id },
+        { key: "domain", header: S.columns.domain, render: (a) => <DomainRef id={a.domain_id} /> },
         {
           key: "rule",
           header: S.columns.rule,
@@ -89,7 +92,9 @@ function Rows(props: {
           render: (a) => (
             <Button
               data-testid="undeclared-register"
-              aria-label={S.registerLabel(a.display_name === "" ? a.entity_id : a.display_name)}
+              aria-label={S.registerLabel(
+                a.display_name === "" ? humanizeId(a.entity_id) : a.display_name,
+              )}
               onClick={(e) => props.onRegister(a, e.currentTarget)}
             >
               {S.register}
@@ -152,7 +157,7 @@ export function UndeclaredAgentsPage(): ReactElement {
   }
 
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.summary} help={S.description}>
       <div className={styles.stack} data-testid="undeclared-page">
         <Panel compact>
           <p data-testid="undeclared-note">{S.note}</p>

@@ -1,6 +1,6 @@
 import { Button } from "@fluentui/react-components";
 import type { ReactElement } from "react";
-import { Panel, StatusPill } from "../../../design-system";
+import { Panel, StatusPill, humanizeId } from "../../../design-system";
 import type { RegistrationExtras } from "./fields";
 import type { EdgeResult } from "./api";
 import { REGISTRATION_STRINGS } from "./strings";
@@ -95,7 +95,7 @@ export function RegistrationResultPanel(props: RegistrationResultPanelProps): Re
                     r.outcome === "failed" ? "danger" : r.outcome === "created" ? "success" : "info"
                   }
                 />{" "}
-                {r.relation}: {r.targetLabel === "" ? r.targetId : r.targetLabel}
+                {r.relation}: {r.targetLabel === "" ? humanizeId(r.targetId) : r.targetLabel}
                 {r.outcome === "failed" && r.reason !== undefined ? (
                   <>
                     {" "}

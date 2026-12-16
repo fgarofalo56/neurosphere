@@ -2,6 +2,7 @@ export const STRINGS = {
   pageTitle: "Relationship curation",
   pageDescription: "Presented edge, override history and steward decisions.",
   noEdge: "No edge selected",
+  noEdgeNext: "Open the relationship review queue",
   noEdgeHint: "Open this page from an entity's lineage, with ?edge_id= in the address.",
   pickDomain: "Select a domain to record decisions",
   loading: "Loading edge",
@@ -48,6 +49,7 @@ export const STRINGS = {
   history: {
     label: "Override history",
     empty: "No steward decisions have been recorded for this edge.",
+    emptyNext: "Open the relationship review queue",
     decision: "Decision",
     reason: "Reason",
     decidedAt: "Decided",
@@ -59,6 +61,7 @@ export const STRINGS = {
   observations: {
     label: "Observations",
     empty: "No observations are recorded for this edge.",
+    emptyNext: "Open the relationship review queue",
     needsAccess: "Observations need evidence access",
     failed: "Could not load observations",
     observedAt: "Observed",
@@ -118,11 +121,13 @@ export const STRINGS = {
   } as Readonly<Record<string, string>>,
   reviewQueue: {
     title: "Relationship review queue",
+    summary: "Conflicts between new inference and a steward lock or rejection.",
     description:
       "Conflicts between new inference and a steward lock or rejection. The curated state is kept until a steward decides.",
     loading: "Loading review items",
     failed: "Could not load the review queue",
     empty: "No open relationship conflicts",
+    emptyNext: "Browse the catalog",
     table: {
       age: "Age",
       edge: "Edge",

@@ -3,8 +3,7 @@ import type { ReactElement } from "react";
 import { ForbiddenError, InvalidSchemaError, type ApiError } from "../../../api/index.js";
 import { DataTable, ErrorState, StatusPill, Timestamp } from "../../../design-system";
 import type { StatusTone } from "../../../design-system";
-import { ForbiddenState } from "../../workspaces/ForbiddenState";
-import { EntityLink } from "../explorerParts";
+import { EntityRef, NoAccessState } from "../explorerParts";
 import { ACCESS_STRINGS as S } from "./strings";
 import type { AccessAssetView, AccessRowView, EdgeStatus, TruncatedReason } from "./types";
 
@@ -29,7 +28,7 @@ function Evidence({ ids }: { readonly ids: readonly string[] }): ReactElement {
     <ul aria-label={S.table.evidence} style={{ margin: 0, paddingLeft: "1em" }}>
       {ids.map((id) => (
         <li key={id}>
-          <code>{id}</code>
+          <code data-slot="entity-id">{id}</code>
         </li>
       ))}
     </ul>
@@ -56,7 +55,9 @@ export function ResultTable({ rows, label, variant }: ResultTableProps): ReactEl
         {
           key: "accessor",
           header: S.table.accessor,
-          render: (r) => <EntityLink id={r.accessor_id}>{r.accessor_name}</EntityLink>,
+          render: (r) => (
+            <EntityRef id={r.accessor_id} name={r.accessor_name} kind={r.accessor_type} />
+          ),
         },
         { key: "type", header: S.table.type, render: (r) => r.accessor_type },
         dependents
@@ -81,7 +82,7 @@ export function ResultTable({ rows, label, variant }: ResultTableProps): ReactEl
               {
                 key: "asset",
                 header: S.table.asset,
-                render: (r: AccessRowView) => <EntityLink id={r.asset_id} />,
+                render: (r: AccessRowView) => <EntityRef id={r.asset_id} kind="data asset" />,
               },
             ]),
         {
@@ -165,7 +166,7 @@ export function UnassessedTable({
         {
           key: "asset",
           header: S.results.asset,
-          render: (a) => <EntityLink id={a.id}>{a.display_name}</EntityLink>,
+          render: (a) => <EntityRef id={a.id} name={a.display_name} kind="data asset" />,
         },
         {
           key: "class",
@@ -201,7 +202,7 @@ export function ProblemView({
   readonly onRetry: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
-    return <ForbiddenState workspace="catalog" correlationId={error.correlationId} />;
+    return <NoAccessState correlationId={error.correlationId} />;
   }
   if (error instanceof InvalidSchemaError) {
     const reason = error.problem?.reason;

@@ -274,9 +274,61 @@ describe("edge page", () => {
     expect(within(summary).getByTestId("edge-status")).toHaveTextContent("inferred");
     expect(within(summary).getByTestId("edge-confidence")).toHaveTextContent("0.62");
     expect(within(summary).getByTestId("security-evidence-ids")).toHaveTextContent("sec1");
-    expect(within(summary).queryByRole("button")).toBeNull();
+    // Names lead: no canonical id is visible outside an id slot.
+    expect(await within(summary).findByText("Finance")).toBeInTheDocument();
+    const clone = summary.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('[data-slot="entity-id"]').forEach((el) => {
+      el.remove();
+    });
+    expect(clone.textContent).not.toContain(EDGE_ID);
+    expect(clone.textContent).not.toContain(DOMAIN);
+    // The only controls are the copy buttons beside ids: nothing here can remove evidence.
+    const controls = within(summary).queryAllByRole("button");
+    expect(
+      controls.filter((b) => !(b.getAttribute("aria-label") ?? "").startsWith("Copy ")),
+    ).toEqual([]);
     fireEvent.click(screen.getByRole("tab", { name: STRINGS.tabs.history }));
     expect(await screen.findByText("checked against the trace")).toBeInTheDocument();
+  });
+
+  it("with no edge selected, the empty state links to the review queue", async () => {
+    useApi();
+    const client = createApiClient({
+      baseUrl: API,
+      getToken: () => Promise.resolve("test-credential"),
+      fetchImpl: (input, init) => activeFetch(input, init),
+      maxRetries: 0,
+    });
+    render(
+      <MsalProvider instance={msalFor(account(["Steward"]))}>
+        <QueryProvider client={client}>
+          <MemoryRouter initialEntries={["/catalog/edge"]}>
+            <DomainProvider>
+              <EdgePage />
+            </DomainProvider>
+          </MemoryRouter>
+        </QueryProvider>
+      </MsalProvider>,
+    );
+    const link = await screen.findByRole("link", { name: STRINGS.noEdgeNext });
+    expect(link).toHaveAttribute("href", "/catalog/review-queue");
+    for (const state of document.querySelectorAll('[data-slot="empty-state"]')) {
+      expect(state.querySelector("a[href]")).not.toBeNull();
+    }
+  });
+
+  it("history and observation empty states link to the review queue", async () => {
+    useApi({
+      observations: () => json({ items: [], next_cursor: null }),
+    });
+    renderPage();
+    await screen.findByTestId("edge-summary");
+    fireEvent.click(screen.getByRole("tab", { name: STRINGS.tabs.observations }));
+    const empty = await screen.findByText(STRINGS.observations.empty);
+    const state = empty.closest('[data-slot="empty-state"]') as HTMLElement;
+    expect(
+      within(state).getByRole("link", { name: STRINGS.observations.emptyNext }),
+    ).toHaveAttribute("href", "/catalog/review-queue");
   });
 
   it("renders observations only after a 200 and pages by cursor", async () => {

@@ -1,11 +1,21 @@
 import type { ReactElement } from "react";
 import { useSelectedDomain } from "../../app/domain";
-import { DataTable, EmptyState, LoadingState, PageTemplate, Panel } from "../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  LoadingState,
+  PageTemplate,
+  Panel,
+} from "../../design-system";
 import { EmergencyBanner, QueryErrorState } from "../actions/components";
 import { GrantPublishActions, McpPublishActions } from "./components";
+import { EntityRef } from "./explorerParts";
 import { useGrants, useMcpServerEntities } from "./hooks";
+import { CATALOG_EXPLORER_ROUTE } from "./paths";
 import { STRINGS } from "./strings";
 import type { GrantEntity } from "./types";
+
+const ADD_IN_CATALOG = { label: "Open the catalog", to: `/${CATALOG_EXPLORER_ROUTE}` } as const;
 
 function GrantsPanel({ domainId }: { readonly domainId: string }): ReactElement {
   const query = useGrants({ entityType: "grant" });
@@ -35,7 +45,7 @@ function GrantsTable({ items }: { readonly items: readonly GrantEntity[] }): Rea
   if (items.length === 0) {
     return (
       <div data-testid="grants-empty">
-        <EmptyState title={G.empty} />
+        <EmptyStateWithNext title={G.empty} next={ADD_IN_CATALOG} />
       </div>
     );
   }
@@ -51,7 +61,11 @@ function GrantsTable({ items }: { readonly items: readonly GrantEntity[] }): Rea
           header: G.principal,
           render: (g) => g.principal.display ?? g.principal.object_id,
         },
-        { key: "target", header: G.target, render: (g) => <code>{g.target.ref}</code> },
+        {
+          key: "target",
+          header: G.target,
+          render: (g) => <EntityRef id={g.target.ref} kind={g.target.kind} />,
+        },
         { key: "state", header: G.state, render: (g) => g.lifecycle_status },
         { key: "actions", header: G.actions, render: (g) => <GrantPublishActions grant={g} /> },
       ]}
@@ -77,7 +91,7 @@ function McpPanel({ domainId }: { readonly domainId: string }): ReactElement {
         </div>
       ) : query.data.items.filter((s) => s.domain_id === domainId).length === 0 ? (
         <div data-testid="mcp-empty">
-          <EmptyState title={M.empty} />
+          <EmptyStateWithNext title={M.empty} next={ADD_IN_CATALOG} />
         </div>
       ) : (
         <DataTable
@@ -104,11 +118,14 @@ function McpPanel({ domainId }: { readonly domainId: string }): ReactElement {
 export function CatalogPublicationPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.description}>
+    <PageTemplate title={STRINGS.title} summary={STRINGS.summary} help={STRINGS.description}>
       <EmergencyBanner />
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
         </div>
       ) : (
         <>
