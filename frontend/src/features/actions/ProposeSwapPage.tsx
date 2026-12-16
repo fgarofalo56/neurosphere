@@ -1,7 +1,7 @@
 import { Button, Field, Input, makeStyles, tokens } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import { useSelectedDomain } from "../../app/domain";
-import { EmptyState, PageTemplate, Panel } from "../../design-system";
+import { EmptyStateWithNext, PageTemplate, Panel } from "../../design-system";
 import { ActionDetail } from "./ActionDetail";
 import { ActionError, EmergencyBanner } from "./components";
 import { useDraftIntent } from "./hooks";
@@ -33,13 +33,13 @@ export function ProposeSwapPage(): ReactElement {
   const draft = useDraftIntent();
   const P = STRINGS.propose;
   return (
-    <PageTemplate title={STRINGS.proposeTitle} description={P.help}>
+    <PageTemplate title={STRINGS.proposeTitle} summary={P.summary} help={P.help}>
       <EmergencyBanner />
       {view !== null ? (
         <ActionDetail domainId={draftDomain} view={view} onView={setView} />
       ) : domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : (
         <Panel>

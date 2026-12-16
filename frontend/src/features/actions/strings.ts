@@ -15,12 +15,19 @@ export const STRINGS = {
   previousPage: "Previous page",
   refresh: "Refresh status",
   proposeLink: "Propose model swap",
+  noAccessTitle: "No access",
+  summary: "Governed changes in this domain, who proposed them and where each one stands.",
+  detailSummary: "One governed change: its exact target, version and diff, and what happens next.",
+  help: "Every change is validated, confirmed and, where required, approved before anything runs.",
+  emptyNext: "Propose a model swap",
+  domainNext: "Choose a domain in the header, then the list fills in.",
   forbidden: "You do not have access to this domain",
   forbiddenDetail: "Contact your administrator if you need access",
   unavailable: "Service unavailable",
   unavailableDetail:
     "The service could not be reached. This is not an empty result. Try again in a moment.",
   retry: "Retry",
+  detailBack: "Back to the actions list",
   headers: {
     kind: "Action",
     target: "Target",
@@ -114,6 +121,7 @@ export const STRINGS = {
     modelName: "New model name",
     modelVersion: "New model version (optional)",
     submit: "Draft model swap",
+    summary: "Draft a swap of the model behind one deployment, then validate and confirm it.",
     help: "This starts a governed swap. Nothing changes until it is validated, confirmed and, if required, approved.",
   },
 } as const;

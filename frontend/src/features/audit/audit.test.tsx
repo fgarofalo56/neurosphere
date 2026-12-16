@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../../api/index.js";
+import { canonicalIdsOutsideSlot } from "../governance/shared/idSlotSupport";
 import { AuditPage } from "./AuditPage";
 import { AUDIT_DOMAIN_PARAM, auditDomainsPath, auditRecordsPath, auditVerifyPath } from "./paths";
 import { STRINGS } from "./strings";
@@ -265,5 +266,67 @@ describe("AuditPage", () => {
     renderPage(`?${AUDIT_DOMAIN_PARAM}=commercial%3Atest%3Acatalog%3Adomain%3Aother`);
     expect(await screen.findByTestId("audit-domain-unavailable")).toBeTruthy();
     expect(urls).toHaveLength(1);
+  });
+});
+
+describe("PRP-142 item 10: names and designed states", () => {
+  it("keeps the exact subject id inside the id slot and shows no id elsewhere", async () => {
+    useApi({
+      [auditDomainsPath()]: () => json(DOMAINS),
+      [auditRecordsPath(FIN)]: () => json({ items: [rec(0)], next_cursor: null }),
+    });
+    renderPage();
+    const row = await screen.findByTestId("audit-row");
+    const slot = row.querySelector('[data-slot="entity-id"]');
+    expect(slot?.textContent).toBe("commercial:test:catalog:model_deployment:d0");
+    expect(within(row).getByText(/version v7/)).toBeTruthy();
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("an empty chain says what to do next and links to it", async () => {
+    useApi({
+      [auditDomainsPath()]: () => json(DOMAINS),
+      [auditRecordsPath(FIN)]: () => json({ items: [], next_cursor: null }),
+    });
+    renderPage();
+    const empty = await screen.findByTestId("audit-empty");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/actions");
+  });
+
+  it("shows 403 as No access", async () => {
+    useApi({ [auditDomainsPath()]: () => problem(403, "forbidden", "permission_missing") });
+    renderPage();
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeTruthy();
+  });
+
+  it("shows a switched-off audit store as Not enabled with the admin link", async () => {
+    useApi({
+      [auditDomainsPath()]: () => json(DOMAINS),
+      [auditRecordsPath(FIN)]: () =>
+        problem(503, "dependency_transient", "audit_store_unconfigured"),
+    });
+    renderPage();
+    const off = await screen.findByTestId("audit-unconfigured");
+    expect(off.textContent).toContain("Not enabled");
+    // The next step is the admin link for an administrator, the ask-an-administrator sentence
+    // for everyone else (source-status owns that rule).
+    await waitFor(() =>
+      expect(
+        within(off).queryByTestId("source-status-admin-link") ??
+          within(off).queryByTestId("source-status-ask-admin"),
+      ).not.toBeNull(),
+    );
+  });
+
+  it("keeps the page top to one short sentence", async () => {
+    useApi({
+      [auditDomainsPath()]: () => json(DOMAINS),
+      [auditRecordsPath(FIN)]: () => json({ items: [rec(0)], next_cursor: null }),
+    });
+    renderPage();
+    await screen.findByTestId("audit-row");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
   });
 });

@@ -5,7 +5,8 @@ import { useSelectedDomain } from "../../../app/domain";
 import { ForbiddenError, type ApiError } from "../../../api";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -14,9 +15,9 @@ import {
   type DataTableColumn,
   type StatusTone,
 } from "../../../design-system";
-import { ForbiddenState } from "../../workspaces/ForbiddenState";
+import { NoAccessState, NotEnabledState } from "../shared/states";
 import { flattenCursorPages, useViolations } from "./data";
-import { violationHref } from "./paths";
+import { policiesHref, violationHref } from "./paths";
 import {
   KNOWN_RULE_KINDS,
   type PolicySeverity,
@@ -30,6 +31,7 @@ import {
   SHARED_STRINGS,
   VIOLATION_STATUS_LABELS,
   labelOf,
+  violationPhrase,
 } from "./strings";
 import { VIOLATION_STRINGS } from "./violationStrings";
 
@@ -46,6 +48,7 @@ const useStyles = makeStyles({
   },
   actions: { display: "flex", flexWrap: "wrap", gap: tokens.spacingHorizontalS },
   muted: { margin: 0, color: tokens.colorNeutralForeground2 },
+  cell: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalXXS },
   link: {
     color: tokens.colorBrandForegroundLink,
     textDecorationLine: "none",
@@ -76,7 +79,18 @@ export function violationTone(status: string): StatusTone {
 /** Shared load failure rendering for the violation and exception pages (403, 503, other). */
 export function PolicyLoadError({ error }: { readonly error: ApiError }): ReactElement {
   if (error instanceof ForbiddenError || error.status === 403) {
-    return <ForbiddenState workspace="governance policy" correlationId={error.correlationId} />;
+    return <NoAccessState what="governance policy" correlationId={error.correlationId} />;
+  }
+  if (
+    error.problem?.reason === "capability_unavailable" ||
+    error.problem?.code === "capability_unavailable" ||
+    error.code === "capability_unavailable"
+  ) {
+    return (
+      <div data-testid="engine-off">
+        <NotEnabledState what="The governance policy engine" />
+      </div>
+    );
   }
   const reference = error.correlationId !== "" ? ` (reference ${error.correlationId})` : "";
   if (error.status === 503 || error.status === 0) {
@@ -229,9 +243,19 @@ function ViolationList({
       header: S.columns.subject,
       minWidth: "220px",
       render: (v) => (
-        <Link to={violationHref(domainId, v.violation.violation_id)} className={styles.link}>
-          {S.open} {v.violation.subject.canonical_id}
-        </Link>
+        <div className={styles.cell}>
+          <EntityName
+            id={v.violation.subject.canonical_id}
+            kind={v.violation.subject.entity_type}
+          />
+          <Link
+            to={violationHref(domainId, v.violation.violation_id)}
+            className={styles.link}
+            aria-label={`${S.open} ${v.violation.subject.canonical_id}`}
+          >
+            {S.open}
+          </Link>
+        </div>
       ),
     },
     {
@@ -255,7 +279,7 @@ function ViolationList({
       header: S.columns.status,
       render: (v) => (
         <StatusPill
-          label={labelOf(VIOLATION_STATUS_LABELS, v.violation.status)}
+          label={violationPhrase(v.violation.status)}
           tone={violationTone(v.violation.status)}
         />
       ),
@@ -273,7 +297,14 @@ function ViolationList({
       </h2>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={loaded.length === 0 ? S.empty : S.noMatchLoaded} />
+          {loaded.length === 0 ? (
+            <EmptyStateWithNext
+              title={S.empty}
+              next={{ label: S.emptyNext, to: policiesHref(domainId) }}
+            />
+          ) : (
+            <EmptyStateWithNext title={S.noMatchLoaded} nextText={S.noMatchNext} />
+          )}
         </div>
       ) : (
         <DataTable
@@ -303,10 +334,10 @@ export function ViolationsPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   const [applied, setApplied] = useState<Applied>(EMPTY);
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.description} help={S.help}>
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={S.domainRequired} />
+          <EmptyStateWithNext title={S.domainRequired} nextText={S.domainNext} />
         </div>
       ) : (
         <>

@@ -5,7 +5,8 @@ import { useSelectedDomain } from "../../../app/domain";
 import type { ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -22,7 +23,9 @@ import {
   usePublishPolicy,
   useRetirePolicy,
 } from "./data";
+import { IdOrText } from "../shared/ids";
 import { PolicyProblem, statusTone } from "./PoliciesPage";
+import { policySentence } from "./policy-sentence";
 import {
   GOVPOLICY_POLICY_PARAM,
   GOVPOLICY_VERSION_PARAM,
@@ -31,6 +34,7 @@ import {
   policyEditHref,
   policyHref,
 } from "./paths";
+import { ACTIONS_PATH } from "../../actions/paths";
 import { POLICY_STRINGS, refusalText } from "./policyStrings";
 import {
   BINDING_STATE_LABELS,
@@ -82,6 +86,7 @@ const useStyles = makeStyles({
     color: tokens.colorNeutralForeground1,
   },
   list: { margin: 0, paddingInlineStart: tokens.spacingHorizontalXL },
+  sentence: { margin: 0, fontWeight: tokens.fontWeightSemibold },
 });
 
 /** One key per click: 16 to 128 characters of `[A-Za-z0-9._:-]`, never stored or shown. */
@@ -103,7 +108,9 @@ function Facts({ view }: { readonly view: PolicyView }): ReactElement {
       <dt>{F.name}</dt>
       <dd>{p.display_name || UNKNOWN}</dd>
       <dt>{F.policyId}</dt>
-      <dd>{p.policy_id}</dd>
+      <dd>
+        <span data-slot="entity-id">{p.policy_id}</span>
+      </dd>
       <dt>{F.status}</dt>
       <dd>
         <StatusPill
@@ -129,9 +136,11 @@ function Facts({ view }: { readonly view: PolicyView }): ReactElement {
 function RuleCard({
   rule,
   kinds,
+  policyName,
 }: {
   readonly rule: PolicyRule;
   readonly kinds: readonly RuleKindStatusView[];
+  readonly policyName: string;
 }): ReactElement {
   const styles = useStyles();
   const R = S.rules;
@@ -143,6 +152,9 @@ function RuleCard({
   const applies = [...leafPaths(rule.applies_to ?? {})];
   return (
     <Panel title={rule.rule_id} level={3} testId="rule-card">
+      <p data-testid="rule-sentence" className={styles.sentence}>
+        {policySentence(rule, { name: policyName })}
+      </p>
       <dl className={styles.facts}>
         <dt>{R.kind}</dt>
         <dd>{labelOf(RULE_KIND_LABELS, rule.kind)}</dd>
@@ -160,7 +172,7 @@ function RuleCard({
             <ul className={styles.list}>
               {applies.map(([path, value]) => (
                 <li key={path}>
-                  {path}: {value}
+                  {path}: <IdOrText value={value} />
                 </li>
               ))}
             </ul>
@@ -199,7 +211,9 @@ function ParamField({
   return (
     <>
       <dt>{path}</dt>
-      <dd>{value}</dd>
+      <dd>
+        <IdOrText value={value} />
+      </dd>
     </>
   );
 }
@@ -229,7 +243,7 @@ function BindingsSection({
   } else if (query.data.items.length === 0) {
     body = (
       <div data-testid="bindings-empty">
-        <EmptyState title={B.none} />
+        <EmptyStateWithNext title={B.none} next={{ label: B.noneNext, to: ACTIONS_PATH }} />
       </div>
     );
   } else {
@@ -242,7 +256,12 @@ function BindingsSection({
       {
         key: "target",
         header: B.columns.target,
-        render: (b) => b.binding.target?.canonical_id ?? B.noTarget,
+        render: (b) =>
+          b.binding.target?.canonical_id === undefined ? (
+            B.noTarget
+          ) : (
+            <EntityName id={b.binding.target.canonical_id} kind={b.binding.target.entity_type} />
+          ),
       },
       { key: "mode", header: B.columns.mode, render: (b) => labelOf(MODE_LABELS, b.binding.mode) },
       {
@@ -435,7 +454,9 @@ function IntentResult({
         <dt>{T.kind}</dt>
         <dd data-testid="intent-kind">{intent.action_kind}</dd>
         <dt>{T.target}</dt>
-        <dd data-testid="intent-target">{intent.target.canonical_id}</dd>
+        <dd data-testid="intent-target">
+          <EntityName id={intent.target.canonical_id} kind={intent.target.entity_type} />
+        </dd>
         <dt>{T.version}</dt>
         <dd data-testid="intent-version">{intent.target_version}</dd>
         {intent.status_reason === null || intent.status_reason === undefined ? null : (
@@ -588,7 +609,10 @@ function PolicyBody({
     if (query.error.status === 404) {
       return (
         <div data-testid="policy-not-found">
-          <EmptyState title={S.page.notFound} />
+          <EmptyStateWithNext
+            title={S.page.notFound}
+            next={{ label: S.page.backToList, to: policiesHref(domainId) }}
+          />
         </div>
       );
     }
@@ -632,7 +656,7 @@ function PolicyBody({
         {Array.isArray(policy.rules) && policy.rules.length > 0 ? (
           <div className={styles.stack}>
             {policy.rules.map((r) => (
-              <RuleCard key={r.rule_id} rule={r} kinds={kinds} />
+              <RuleCard key={r.rule_id} rule={r} kinds={kinds} policyName={policy.display_name} />
             ))}
           </div>
         ) : (
@@ -655,13 +679,16 @@ export function PolicyPage(): ReactElement {
   if (domainId === "") {
     content = (
       <div data-testid="domain-required">
-        <EmptyState title={S.page.domainRequired} />
+        <EmptyStateWithNext title={S.page.domainRequired} nextText={S.page.domainNext} />
       </div>
     );
   } else if (policyId === "") {
     content = (
       <div data-testid="policy-required">
-        <EmptyState title={S.page.policyRequired} />
+        <EmptyStateWithNext
+          title={S.page.policyRequired}
+          next={{ label: S.page.backToList, to: policiesHref(domainId) }}
+        />
       </div>
     );
   } else {
@@ -677,7 +704,7 @@ export function PolicyPage(): ReactElement {
   return (
     <PageTemplate
       title={S.page.title}
-      description={S.page.description}
+      summary={S.page.description}
       actions={
         domainId === "" ? undefined : (
           <Link to={policiesHref(domainId)} style={{ fontWeight: 600 }}>

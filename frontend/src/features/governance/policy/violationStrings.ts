@@ -31,7 +31,8 @@ export const VIOLATION_STRINGS = {
   list: {
     title: "Policy violations",
     description:
-      "Violations the policy engine recorded in this domain. Metadata only: no interaction text is shown here.",
+      "What the policy engine found that breaks a policy in this domain, and where each one stands.",
+    help: "Metadata only: no interaction text is shown here. Rule kind is filtered on the rows already loaded.",
     filters: "Filters",
     status: "Status",
     severity: "Severity",
@@ -46,7 +47,10 @@ export const VIOLATION_STRINGS = {
     empty: "No violations match in this domain.",
     loadMore: "Load more",
     noMatchLoaded: "No loaded violation matches this rule kind.",
+    noMatchNext: "Choose Any rule kind, or load more violations, to widen the match.",
+    emptyNext: "Review the policies being checked",
     domainRequired: "Select a domain to see its violations.",
+    domainNext: "Choose a domain in the header, then this list fills in.",
     columns: {
       subject: "Subject",
       rule: "Rule",
@@ -60,7 +64,7 @@ export const VIOLATION_STRINGS = {
   },
   detail: {
     title: "Policy violation",
-    description: "One violation with its evidence and exceptions.",
+    description: "One violation: what was found, where it stands, its evidence and any exceptions.",
     subject: "Subject",
     rule: "Rule",
     policy: "Policy",
@@ -76,11 +80,14 @@ export const VIOLATION_STRINGS = {
     textOnly: "No page for this evidence kind; the reference is shown as text.",
     exceptions: "Exceptions for this violation",
     noExceptions: "No exceptions were requested for this violation.",
+    noExceptionsNext: "If this finding is expected, request an exception below.",
     reviewItem: "Review item",
     related: "Related",
     request: "Request exception",
     notFound: "This violation was not found in the selected domain.",
     idRequired: "Open a violation from the violations list.",
+    idNext: "Go to the violations list",
+    notFoundNext: "Back to the violations list",
   },
   request: {
     title: "Request an exception",
@@ -109,14 +116,16 @@ export const VIOLATION_STRINGS = {
   },
   exceptions: {
     title: "Policy exceptions",
-    description: "Exceptions you can read in this domain, with their review items.",
+    description: "Exceptions you may read in this domain, with the review item that decides each.",
     filters: "Filters",
     status: "Status",
     any: "Any",
     heading: "Exceptions",
     empty: "No exceptions match in this domain.",
+    emptyNext: "See the violations an exception could cover",
     loadMore: "Load more",
     domainRequired: "Select a domain to see its exceptions.",
+    domainNext: "Choose a domain in the header, then this list fills in.",
     columns: {
       status: "Status",
       subject: "Subject",
@@ -129,7 +138,7 @@ export const VIOLATION_STRINGS = {
     noReview: "none",
   },
   errors: {
-    unavailableTitle: "Policy service unavailable",
+    unavailableTitle: "The policy service did not answer",
     unavailable: "The policy service could not answer. Nothing was changed. Try again later.",
     loadFailed: "Could not load this. Try again.",
   },

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { QueryProvider, createApiClient } from "../../../api/index.js";
+import { canonicalIdsOutsideSlot } from "../../governance/shared/idSlotSupport";
 import { reviewNavItems, reviewRoutes } from "../index";
 import type { ApprovalDecision, ActionIntent, ReviewItemView } from "../types";
 
@@ -161,9 +162,7 @@ function setup(path: string, routes: Record<string, Reply | ((c: Call) => Reply)
 describe("exports", () => {
   it("exports the routes and nav item", () => {
     expect(reviewRoutes.map((r) => r.path)).toEqual(["review", "review/item"]);
-    expect(reviewNavItems()).toEqual([
-      { to: "/review", label: "Review", permission: "data.read" },
-    ]);
+    expect(reviewNavItems()).toEqual([{ to: "/review", label: "Review", permission: "data.read" }]);
   });
 });
 
@@ -397,5 +396,52 @@ describe("review item", () => {
     await screen.findByTestId("intent-under-review");
     const results = await axe(container);
     expect(results.violations.map((x) => `${x.id}: ${x.help}`)).toEqual([]);
+  });
+});
+
+describe("PRP-142 item 10: names, next steps and the confirmation", () => {
+  const TARGET = "commercial:contoso:foundry:model_deployment:support-gpt";
+
+  it("the change under review keeps the exact target id, version and diff", async () => {
+    setup(ITEM_PATH, {
+      [`GET ${ITEMS}/${ITEM_ID}`]: { status: 200, body: item() },
+      [`GET ${INTENT}`]: { status: 200, body: intentView() },
+    });
+    const target = await screen.findByTestId("review-target");
+    expect(target.querySelector('[data-slot="entity-id"]')?.textContent).toBe(TARGET);
+    expect(within(target).getByText("Support gpt")).toBeTruthy();
+    expect(screen.getByTestId("review-version").textContent).toBe("etag-7");
+    expect(screen.getByTestId("review-diff").textContent).toContain("/properties/model/name");
+    // Every id on the page is inside an id slot.
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("an empty queue links to the actions list", async () => {
+    setup(QUEUE_PATH, {
+      [`GET ${ITEMS}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/actions");
+  });
+
+  it("a queue row shows its subject by name with the id in the id slot", async () => {
+    setup(QUEUE_PATH, {
+      [`GET ${ITEMS}`]: { status: 200, body: { items: [item()], next_cursor: null } },
+    });
+    const row = await screen.findByTestId("review-row");
+    expect(row.querySelector('[data-slot="entity-id"]')?.textContent).toBe(TARGET);
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("shows a 403 as No access", async () => {
+    setup(ITEM_PATH, { [`GET ${ITEMS}/${ITEM_ID}`]: problem(403, "forbidden") });
+    const state = await screen.findByTestId("forbidden-state");
+    expect(within(state).getByText("No access")).toBeTruthy();
+  });
+
+  it("an item page without an item links back to the queue", async () => {
+    setup(`/review/item?domain_id=${encodeURIComponent(DOMAIN)}`, {});
+    const required = await screen.findByTestId("domain-required");
+    expect(within(required).getByRole("link").getAttribute("href")).toBe("/review");
   });
 });

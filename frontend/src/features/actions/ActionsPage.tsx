@@ -4,13 +4,15 @@ import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   StatusPill,
   Timestamp,
 } from "../../design-system";
 import { ActionDetail } from "./ActionDetail";
+import { ACTIONS_PATH } from "./paths";
 import { EmergencyBanner, QueryErrorState, StateBadge } from "./components";
 import { useAction, useActionList } from "./hooks";
 import { STRINGS } from "./strings";
@@ -84,7 +86,10 @@ function ListBody({
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={STRINGS.empty} />
+          <EmptyStateWithNext
+            title={STRINGS.empty}
+            next={{ label: STRINGS.emptyNext, to: proposeHref(domainId) }}
+          />
         </div>
       ) : (
         <DataTable
@@ -103,7 +108,13 @@ function ListBody({
                 </span>
               ),
             },
-            { key: "target", header: H.target, render: (v) => v.intent.target.canonical_id },
+            {
+              key: "target",
+              header: H.target,
+              render: (v) => (
+                <EntityName id={v.intent.target.canonical_id} kind={v.intent.target.entity_type} />
+              ),
+            },
             { key: "state", header: H.state, render: (v) => <StateBadge state={v.intent.state} /> },
             { key: "channel", header: H.channel, render: (v) => v.intent.channel },
             {
@@ -140,6 +151,8 @@ export function ActionsPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.title}
+      summary={STRINGS.summary}
+      help={STRINGS.help}
       actions={<Link to={proposeHref(domainId)}>{STRINGS.proposeLink}</Link>}
       toolbarLabel="Action filters"
       toolbar={
@@ -173,7 +186,7 @@ export function ActionsPage(): ReactElement {
       <EmergencyBanner />
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : (
         <ListBody key={`${domainId}|${state}`} domainId={domainId} state={state} />
@@ -231,11 +244,14 @@ export function ActionDetailPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   const intentId = params.get("intent_id") ?? "";
   return (
-    <PageTemplate title={STRINGS.detailTitle}>
+    <PageTemplate title={STRINGS.detailTitle} summary={STRINGS.detailSummary}>
       <EmergencyBanner />
       {domainId === "" || intentId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            next={{ label: STRINGS.detailBack, to: ACTIONS_PATH }}
+          />
         </div>
       ) : (
         <DetailBody key={`${domainId}|${intentId}`} domainId={domainId} intentId={intentId} />

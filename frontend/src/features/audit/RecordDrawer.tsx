@@ -9,6 +9,7 @@ import {
 } from "@fluentui/react-components";
 import type { ReactElement, ReactNode } from "react";
 import { Timestamp } from "../../design-system";
+import { IdOrText } from "../governance/shared/ids";
 import { STRINGS } from "./strings";
 import type { AuditRecord } from "./types";
 
@@ -42,10 +43,10 @@ export function recordRows(r: AuditRecord): readonly Row[] {
     { label: "Recorded at", value: <Timestamp value={r.recorded_at} /> },
     { label: "Operation", value: r.operation },
     { label: "Channel", value: text(r.channel) },
-    { label: "Actor pseudonym", value: r.actor.principal_pseudonym },
+    { label: "Actor pseudonym", value: <IdOrText value={r.actor.principal_pseudonym} /> },
     { label: "Actor kind", value: r.actor.principal_kind },
-    { label: "On behalf of", value: text(r.actor.on_behalf_of) },
-    { label: "Subject id", value: text(r.subject?.target.canonical_id) },
+    { label: "On behalf of", value: <IdOrText value={text(r.actor.on_behalf_of)} /> },
+    { label: "Subject id", value: <IdOrText value={text(r.subject?.target.canonical_id)} /> },
     { label: "Subject type", value: text(r.subject?.target.entity_type) },
     { label: "Subject version", value: text(r.subject?.target_version) },
     { label: "State digest", value: text(r.subject?.state_digest), mono: true },

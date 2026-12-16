@@ -4,7 +4,8 @@ import { Link } from "react-router";
 import { useSelectedDomain } from "../../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   StatusPill,
@@ -12,7 +13,7 @@ import {
   type DataTableColumn,
 } from "../../../design-system";
 import { flattenCursorPages, useExceptions } from "./data";
-import { reviewItemHref } from "./paths";
+import { reviewItemHref, violationsHref } from "./paths";
 import { EXCEPTION_STATUS_LABELS, SHARED_STRINGS, UNKNOWN, labelOf } from "./strings";
 import type { ExceptionStatus, ExceptionView } from "./types";
 import { VIOLATION_STRINGS } from "./violationStrings";
@@ -76,7 +77,15 @@ function ExceptionList({
       key: "subject",
       header: S.columns.subject,
       minWidth: "220px",
-      render: (e) => e.exception.subject?.canonical_id ?? UNKNOWN,
+      render: (e) =>
+        e.exception.subject?.canonical_id === undefined ? (
+          UNKNOWN
+        ) : (
+          <EntityName
+            id={e.exception.subject.canonical_id}
+            kind={e.exception.subject.entity_type}
+          />
+        ),
     },
     {
       key: "rule",
@@ -101,7 +110,7 @@ function ExceptionList({
           S.noReview
         ) : (
           <Link to={reviewItemHref(e.exception.review_item_id)} className={styles.link}>
-            {S.openReview} {e.exception.review_item_id}
+            {S.openReview} <span data-slot="entity-id">{e.exception.review_item_id}</span>
           </Link>
         ),
     },
@@ -113,7 +122,10 @@ function ExceptionList({
       </h2>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext
+            title={S.empty}
+            next={{ label: S.emptyNext, to: violationsHref(domainId) }}
+          />
         </div>
       ) : (
         <DataTable
@@ -144,10 +156,10 @@ export function ExceptionsPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   const [status, setStatus] = useState<ExceptionStatus | "">("");
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.description}>
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={S.domainRequired} />
+          <EmptyStateWithNext title={S.domainRequired} nextText={S.domainNext} />
         </div>
       ) : (
         <>

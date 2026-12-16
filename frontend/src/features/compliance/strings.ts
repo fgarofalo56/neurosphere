@@ -6,9 +6,12 @@
 export const STRINGS = {
   pageTitle: "Compliance evidence",
   pageDescription:
-    "Maps the metadata NeuroSphere observed for a domain to the controls of a framework and lets you download it. It does not determine compliance and reaches no finding.",
+    "Maps what NeuroSphere observed for a domain to the controls of a framework; it does not determine compliance.",
+  pageHelp:
+    "The mapping collects metadata and lets you download it. It reaches no finding; the authorizing official decides.",
   disclaimer: "Not FedRAMP authorized; the authorizing official decides.",
   workspace: "Compliance evidence",
+  noAccessWhat: "compliance evidence",
   toolbarLabel: "Evidence controls",
   domainLabel: "Domain",
   domainPlaceholder: "Select a domain",
@@ -16,15 +19,18 @@ export const STRINGS = {
   domainsFailed: "Could not load your domains",
   domainUnavailable: "No readable domain",
   domainUnavailableBody: "No domain is available to you for evidence reads.",
+  domainUnavailableNext: "Ask an administrator to grant you read access to a domain.",
   frameworkLabel: "Framework",
   frameworksLoading: "Loading frameworks",
   frameworksFailed: "Could not load the frameworks",
   frameworksEmpty: "No frameworks are loaded in the control library.",
+  frameworksEmptyNext: "Ask an administrator to load a control library.",
   loading: "Loading evidence",
   failedTitle: "Could not load the evidence bundle",
   failedBody: "The service did not return the bundle. Try again.",
   emptyTitle: "No mapped controls",
   emptyBody: "The library lists no controls for this framework.",
+  emptyNext: "Check which evidence sources are connected",
   tableTitle: "Mapped controls",
   tableLabel: "Mapped controls and evidence observed",
   columns: {
@@ -84,7 +90,7 @@ export const STRINGS = {
   status: {
     observed: "observed",
     partial: "partial",
-    unavailable: "unavailable",
+    unavailable: "not reachable",
     not_collected: "not collected",
   },
 } as const;

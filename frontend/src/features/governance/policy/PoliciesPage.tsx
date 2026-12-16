@@ -5,7 +5,7 @@ import { useSelectedDomain } from "../../../app/domain";
 import { ForbiddenError, type ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -13,11 +13,19 @@ import {
   type DataTableColumn,
   type StatusTone,
 } from "../../../design-system";
-import { ForbiddenState } from "../../workspaces/ForbiddenState";
+import { NoAccessState, NotEnabledState } from "../shared/states";
 import { flattenCursorPages, usePolicies } from "./data";
 import { policyEditHref, policyHref } from "./paths";
+import { policyHeadline } from "./policy-sentence";
 import { POLICY_STRINGS } from "./policyStrings";
-import { MODE_LABELS, POLICY_STATUS_LABELS, SEVERITY_LABELS, countText, labelOf } from "./strings";
+import {
+  MODE_LABELS,
+  POLICY_STATUS_LABELS,
+  RULE_KIND_LABELS,
+  SEVERITY_LABELS,
+  countText,
+  labelOf,
+} from "./strings";
 import type { PolicyView } from "./types";
 
 const S = POLICY_STRINGS.list;
@@ -34,6 +42,12 @@ const useStyles = makeStyles({
     ":hover": { textDecorationLine: "underline" },
   },
   actions: { display: "flex", flexWrap: "wrap", gap: tokens.spacingHorizontalS },
+  policyCell: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalXXS },
+  secondary: {
+    color: tokens.colorNeutralForeground2,
+    fontSize: tokens.fontSizeBase200,
+    overflowWrap: "anywhere",
+  },
 });
 
 export function statusTone(status: string | undefined): StatusTone {
@@ -56,14 +70,16 @@ export function PolicyProblem({
   readonly onRetry?: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
-    return (
-      <ForbiddenState workspace={POLICY_STRINGS.workspace} correlationId={error.correlationId} />
-    );
+    return <NoAccessState what="governance policy" correlationId={error.correlationId} />;
   }
-  if (error.problem?.reason === ENGINE_OFF_REASON || error.code === "capability_unavailable") {
+  if (
+    error.problem?.reason === ENGINE_OFF_REASON ||
+    error.problem?.code === ENGINE_OFF_REASON ||
+    error.code === "capability_unavailable"
+  ) {
     return (
       <div data-testid="engine-off">
-        <EmptyState title={S.unavailableTitle} description={S.unavailable} />
+        <NotEnabledState what="The governance policy engine" />
       </div>
     );
   }
@@ -76,6 +92,14 @@ export function PolicyProblem({
       {...(onRetry === undefined ? {} : { onRetry })}
     />
   );
+}
+
+/** The technical rule kinds of a policy, secondary to its sentence ("Rule kind: Residency."). */
+function ruleKindsText(rules: PolicyView["policy"]["rules"] | undefined): string {
+  const kinds = Array.isArray(rules)
+    ? [...new Set(rules.map((r) => labelOf(RULE_KIND_LABELS, r.kind)))]
+    : [];
+  return kinds.length === 0 ? "" : `${S.ruleKind} ${kinds.join(", ")}.`;
 }
 
 function PolicyList({ domainId }: { readonly domainId: string }): ReactElement {
@@ -100,9 +124,20 @@ function PolicyList({ domainId }: { readonly domainId: string }): ReactElement {
       header: S.columns.policy,
       minWidth: "220px",
       render: (v) => (
-        <Link to={policyHref(domainId, v.policy.policy_id)} className={styles.link}>
-          {v.policy.display_name || v.policy.policy_id}
-        </Link>
+        <div className={styles.policyCell}>
+          <Link to={policyHref(domainId, v.policy.policy_id)} className={styles.link}>
+            {v.policy.display_name || v.policy.policy_id}
+          </Link>
+          <span data-testid="policy-sentence">
+            {policyHeadline(Array.isArray(v.policy.rules) ? v.policy.rules : [], {
+              name: v.policy.display_name,
+            })}
+          </span>
+          <span className={styles.secondary}>
+            {ruleKindsText(v.policy.rules)} {S.technical}{" "}
+            <span data-slot="entity-id">{v.policy.policy_id}</span>
+          </span>
+        </div>
       ),
     },
     {
@@ -136,7 +171,10 @@ function PolicyList({ domainId }: { readonly domainId: string }): ReactElement {
     <section className={styles.section} aria-label={S.tableLabel}>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext
+            title={S.empty}
+            next={{ label: S.newPolicy, to: policyEditHref(domainId) }}
+          />
         </div>
       ) : (
         <DataTable
@@ -164,7 +202,7 @@ export function PoliciesPage(): ReactElement {
   return (
     <PageTemplate
       title={S.title}
-      description={S.description}
+      summary={S.description}
       actions={
         domainId === "" ? undefined : (
           <div className={styles.actions}>
@@ -177,7 +215,7 @@ export function PoliciesPage(): ReactElement {
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={S.domainRequired} />
+          <EmptyStateWithNext title={S.domainRequired} nextText={S.domainNext} />
         </div>
       ) : (
         <PolicyList key={domainId} domainId={domainId} />

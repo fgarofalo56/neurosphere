@@ -4,7 +4,7 @@ import { ActionWorkflow } from "./ActionWorkflow";
 import { DiffView, ExecutionPanel, Prerequisites, StateBadge } from "./components";
 import { STRINGS, orUnknown } from "./strings";
 import type { ActionView } from "./types";
-import { Panel } from "../../design-system";
+import { EntityName, Panel } from "../../design-system";
 
 const useStyles = makeStyles({
   article: {
@@ -58,7 +58,9 @@ export function ActionDetail({
         <Panel title={D.summary}>
           <dl>
             <dt>{D.target}</dt>
-            <dd data-testid="detail-target">{intent.target.canonical_id}</dd>
+            <dd data-testid="detail-target">
+              <EntityName id={intent.target.canonical_id} kind={intent.target.entity_type} />
+            </dd>
             <dt>{D.targetVersion}</dt>
             <dd data-testid="detail-version">{orUnknown(intent.target_version)}</dd>
             <dt>{D.diff}</dt>

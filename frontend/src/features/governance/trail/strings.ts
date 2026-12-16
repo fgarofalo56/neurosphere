@@ -3,13 +3,16 @@ import type { TrailStepName, TrailStepStatus } from "./types";
 export const STRINGS = {
   pageTitle: "Governance trail",
   pageDescription:
-    "The ten-step chain behind one policy violation, assembled from the records that already exist. Ids, times and actor pseudonyms only; no interaction content is shown.",
+    "The ten-step chain behind one policy violation, assembled from records that already exist.",
+  pageHelp:
+    "Ids, times and actor pseudonyms only; no interaction content is shown. A step with no evidence is shown as missing and never filled in.",
+  emptyNext: "Choose a violation from the violations list",
   emptyTitle: "No violation selected",
   emptyBody:
     "Open a violation and follow its Governance trail link, or add ?violation_id= to this address.",
   loading: "Loading governance trail",
   failedTitle: "The governance trail could not be loaded",
-  forbiddenWorkspace: "governance trail (it needs audit.read on the violation's domain)",
+  forbiddenWorkspace: "the governance trail (it needs audit.read on the violation's domain)",
   notFoundTitle: "Violation not found",
   notFoundBody: "The service reports no such violation, or it is outside the domains you can read.",
   invalidTitle: "Not a valid violation id",

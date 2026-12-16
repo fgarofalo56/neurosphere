@@ -4,17 +4,20 @@ import { useSearchParams } from "react-router";
 import { ApiError, DependencyTransientError, ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   PageTemplate,
   StatusPill,
   Timestamp,
   type DataTableColumn,
+  humanizeId,
   type StatusTone,
 } from "../../design-system";
+import { ACTIONS_PATH } from "../actions/paths";
+import { IdOrText } from "../governance/shared/ids";
+import { NoAccessState } from "../governance/shared/states";
 import { AdminActionLink } from "../source-status";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
 import { useAuditDomains, useAuditRecords, useVerifyChain } from "./data";
 import { AUDIT_DOMAIN_PARAM } from "./paths";
 import { RecordDrawer } from "./RecordDrawer";
@@ -46,11 +49,11 @@ function ProblemState({
   readonly onRetry?: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
-    return (
-      <ForbiddenState workspace={STRINGS.forbiddenWorkspace} correlationId={error.correlationId} />
-    );
+    return <NoAccessState what={STRINGS.forbiddenWorkspace} correlationId={error.correlationId} />;
   }
   if (error instanceof DependencyTransientError && error.problem?.reason === UNCONFIGURED_REASON) {
+    // "Not enabled" with the admin link for administrators and the ask-an-administrator sentence
+    // for everyone else (`AdminActionLink`); the source-status pages test depends on both.
     return (
       <ErrorState
         tone="warning"
@@ -60,7 +63,7 @@ function ProblemState({
         action={
           <AdminActionLink
             href="/admin/system"
-            label="Open Admin System to configure the audit store"
+            label="Open System settings to configure the audit store"
           />
         }
       />
@@ -73,6 +76,21 @@ function ProblemState({
       testId="audit-error"
       {...(onRetry === undefined ? {} : { onRetry })}
     />
+  );
+}
+
+/**
+ * A subject by name with its exact id in the id slot. No copy control: the audit log is read-only
+ * and offers nothing to copy or export (audit test), so this is not `EntityName`.
+ */
+function AuditSubject({ id }: { readonly id: string }): ReactElement {
+  return (
+    <span style={{ display: "inline-flex", flexDirection: "column" }}>
+      <span data-slot="entity-name">{humanizeId(id)}</span>
+      <span data-slot="entity-id" style={{ fontFamily: tokens.fontFamilyMonospace }}>
+        {id}
+      </span>
+    </span>
   );
 }
 
@@ -103,14 +121,23 @@ function columns(onOpen: (r: AuditRecord) => void): readonly DataTableColumn<Aud
       },
     },
     { key: "channel", header: c.channel, render: (r) => r.channel ?? STRINGS.notRecorded },
-    { key: "actor", header: c.actor, render: (r) => r.actor.principal_pseudonym },
+    {
+      key: "actor",
+      header: c.actor,
+      render: (r) => <IdOrText value={r.actor.principal_pseudonym} />,
+    },
     {
       key: "subject",
       header: c.subject,
       render: (r) =>
-        r.subject === null
-          ? STRINGS.notRecorded
-          : `${r.subject.target.canonical_id} (version ${r.subject.target_version ?? STRINGS.notRecorded})`,
+        r.subject === null ? (
+          STRINGS.notRecorded
+        ) : (
+          <>
+            <AuditSubject id={r.subject.target.canonical_id} />
+            <span>{` (version ${r.subject.target_version ?? STRINGS.notRecorded})`}</span>
+          </>
+        ),
     },
     {
       key: "actions",
@@ -188,7 +215,12 @@ function Records({ domain }: { readonly domain: string }): ReactElement {
   const rows = q.data.flatMap((p) => p.items);
   if (rows.length === 0) {
     return (
-      <EmptyState title={STRINGS.emptyTitle} description={STRINGS.emptyBody} testId="audit-empty" />
+      <EmptyStateWithNext
+        title={STRINGS.emptyTitle}
+        description={STRINGS.emptyBody}
+        next={{ label: STRINGS.emptyNext, to: ACTIONS_PATH }}
+        testId="audit-empty"
+      />
     );
   }
   return (
@@ -287,7 +319,13 @@ export function AuditPage(): ReactElement {
       />
     );
   } else if (selected === undefined) {
-    body = <EmptyState title={STRINGS.domainUnavailable} testId="audit-domain-unavailable" />;
+    body = (
+      <EmptyStateWithNext
+        title={STRINGS.domainUnavailable}
+        nextText={STRINGS.domainUnavailableNext}
+        testId="audit-domain-unavailable"
+      />
+    );
   } else {
     body = (
       <>
@@ -300,7 +338,8 @@ export function AuditPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       data-testid="audit-page"
       busy={domains.isPending}
       {...(items.length > 0
