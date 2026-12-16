@@ -316,6 +316,8 @@ function BriefingBody({
           {headlineReady
             ? briefingSentence({
                 decisions: attention.items.length,
+                unavailable: attention.unavailable,
+                reads: attention.reads,
                 sourcesReporting: reporting,
                 sourcesTotal: entries.length,
               })

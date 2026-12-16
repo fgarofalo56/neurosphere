@@ -6,11 +6,11 @@ import { SandboxBanner } from "../../../features/sandbox/SandboxBanner";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import type { LayoutShellProps } from "../contract";
 import { MAIN_ID } from "../shared/constants";
-import { HeaderControls, HeaderLogo } from "../shared/HeaderControls";
+import { HeaderControls, HeaderLogo, LiveIndicator } from "../shared/HeaderControls";
 import { PagePalette } from "../shared/PagePalette";
 import { SkipLink } from "../shared/SkipLink";
 import { AllPagesDrawer } from "./AllPagesDrawer";
-import { AssistantPanel } from "./AssistantPanel";
+import { AssistantPanel, HEADER_HEIGHT } from "./AssistantPanel";
 import { TaskRail } from "./TaskRail";
 
 const RAIL_WIDTH = "244px";
@@ -30,7 +30,7 @@ const useStyles = makeStyles({
     flexWrap: "wrap",
     columnGap: tokens.spacingHorizontalM,
     rowGap: tokens.spacingVerticalS,
-    minHeight: "52px",
+    minHeight: HEADER_HEIGHT,
     boxSizing: "border-box",
     paddingBlock: tokens.spacingVerticalXS,
     paddingInline: tokens.spacingHorizontalL,
@@ -113,6 +113,7 @@ export function MapShell({ model }: LayoutShellProps): ReactElement {
           onKeyDown={onSearchKeyDown}
         />
         <span className={styles.spacer} />
+        <LiveIndicator />
         <HeaderControls />
       </header>
       <SandboxBanner />

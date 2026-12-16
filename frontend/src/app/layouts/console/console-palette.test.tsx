@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Suspense, type ReactElement } from "react";
 import { Outlet, type RouteObject } from "react-router";
@@ -14,6 +14,9 @@ import { consoleLayoutModule } from "./index";
  * Console palette (PRP-142 item 4): the header field and Ctrl K open the shared page palette; it
  * lists only visible pages, Enter opens the page, Escape closes it and returns focus.
  */
+
+/** The trigger's accessible name is its visible text: the label then the keycap. */
+const TRIGGER_NAME = "Search pages Ctrl K";
 
 beforeAll(stubResizeObserver);
 beforeEach(() => {
@@ -49,7 +52,7 @@ const TREE: RouteObject[] = [
 ];
 
 async function openFromField(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
-  const field = await screen.findByRole("button", { name: "Search pages (Ctrl K)" });
+  const field = await screen.findByRole("button", { name: TRIGGER_NAME });
   await user.click(field);
   return field;
 }
@@ -83,9 +86,32 @@ describe("Console palette", () => {
   it("opens with Ctrl K from anywhere", async () => {
     const user = userEvent.setup();
     renderLayoutApp({ routeTree: TREE, path: "/page" });
-    await screen.findByRole("button", { name: "Search pages (Ctrl K)" });
+    await screen.findByRole("button", { name: TRIGGER_NAME });
     await user.keyboard("{Control>}k{/Control}");
     expect(await screen.findByRole("combobox", { name: "Page name" })).toBeTruthy();
+  });
+
+  it("names the trigger with its visible label (axe label-content-name-mismatch)", async () => {
+    renderLayoutApp({ routeTree: TREE, path: "/page" });
+    const field = await screen.findByRole("button", { name: TRIGGER_NAME });
+    expect(field.hasAttribute("aria-label")).toBe(false);
+    const visible = field.textContent ?? "";
+    expect(visible).toContain("Search pages");
+    // The accessible name (computed by Testing Library) contains the whole visible text.
+    expect(TRIGGER_NAME.replace(/\s+/g, "")).toContain(visible.replace(/\s+/g, ""));
+  });
+
+  it("returns focus to the trigger when Ctrl K was pressed with nothing focused", async () => {
+    const user = userEvent.setup();
+    renderLayoutApp({ routeTree: TREE, path: "/page" });
+    const field = await screen.findByRole("button", { name: TRIGGER_NAME });
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    expect(document.activeElement).toBe(document.body);
+    await user.keyboard("{Control>}k{/Control}");
+    await screen.findByRole("combobox", { name: "Page name" });
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Page name" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
   it("finds a page by name and opens it with Enter", async () => {

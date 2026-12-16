@@ -126,8 +126,20 @@ function stateOf<T>(query: {
   readonly isPending: boolean;
   readonly isError: boolean;
   readonly data: T | undefined;
+  readonly failureCount?: number;
+  readonly errorUpdateCount?: number;
 }): ReadState<T> {
   if (query.isError) return { status: "error" };
+  // An errored query with no data is refetched when a second observer mounts, and TanStack Query
+  // v5 then reports "pending" and clears the error. A query that has already failed is still
+  // unavailable, not pending: `errorUpdateCount` survives the refetch; `failureCount` covers a
+  // failure inside the running fetch.
+  if (
+    query.data === undefined &&
+    ((query.failureCount ?? 0) > 0 || (query.errorUpdateCount ?? 0) > 0)
+  ) {
+    return { status: "error" };
+  }
   if (query.isPending || query.data === undefined) return { status: "pending" };
   return { status: "success", data: query.data };
 }

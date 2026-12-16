@@ -1,7 +1,16 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { reloadStoredTheme, useThemeStore } from "../../../design-system";
+import {
+  THEME_NAMES,
+  THEME_PACKS,
+  UI_STYLE_IDS,
+  getUiStyle,
+  reloadStoredTheme,
+  resolveStyledTheme,
+  useThemeStore,
+} from "../../../design-system";
+import { TEXT_MIN, contrastRatio } from "../../../design-system/themes";
 import { stubResizeObserver } from "../../test-support";
 import { MAIN_ID } from "../shared/constants";
 import { renderLayoutApp } from "../layout-test-harness";
@@ -13,7 +22,7 @@ import {
   viewerDomain,
 } from "./briefing-test-support";
 import { briefingLayoutModule } from "./index";
-import { resolveTopItems } from "./topItems";
+import { CURRENT_ITEM_TOKENS, resolveTopItems } from "./topItems";
 
 // Full provider stack: a loaded machine exceeds the 5 s default.
 vi.setConfig({ testTimeout: 30_000 });
@@ -84,7 +93,41 @@ describe("resolveTopItems", () => {
   });
 });
 
+describe("current top item colours", () => {
+  const { foreground, background, backgroundHover } = CURRENT_ITEM_TOKENS;
+
+  it("pins the neutral pair (brand foreground on brand background 2 failed 4.5:1 in light)", () => {
+    expect(foreground).toBe("colorNeutralForeground1");
+    expect(background).toBe("colorNeutralBackground3");
+    expect(backgroundHover).toBe("colorNeutralBackground3Hover");
+  });
+
+  for (const pack of Object.values(THEME_PACKS)) {
+    for (const styleId of UI_STYLE_IDS) {
+      for (const mode of THEME_NAMES) {
+        it(`${pack.id} / ${styleId} / ${mode}: text on the current item is at least 4.5:1`, () => {
+          const theme = resolveStyledTheme(pack, mode, getUiStyle(styleId));
+          for (const bg of [background, backgroundHover]) {
+            expect(
+              contrastRatio(String(theme[foreground]), String(theme[bg])),
+            ).toBeGreaterThanOrEqual(TEXT_MIN);
+          }
+        });
+      }
+    }
+  }
+});
+
 describe("Briefing shell", () => {
+  it("renders the LIVE indicator in the header as classic does (when the style shows it)", async () => {
+    act(() => {
+      useThemeStore.getState().setStyle("ops-console");
+    });
+    renderLayoutApp({ routeTree: briefingTree(), domains: [adminDomain()], path: "/page" });
+    await screen.findAllByRole("main");
+    expect(within(screen.getByRole("banner")).getByText("LIVE")).toBeTruthy();
+  });
+
   it("renders one main, one Primary navigation with exactly five items, the skip link and the header controls", async () => {
     renderLayoutApp({ routeTree: briefingTree(), domains: [adminDomain()], path: "/page" });
     const mains = await screen.findAllByRole("main");

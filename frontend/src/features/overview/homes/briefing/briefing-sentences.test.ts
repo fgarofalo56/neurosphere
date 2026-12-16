@@ -52,6 +52,50 @@ describe("sourcesClause", () => {
   it("all", () => expect(sourcesClause(4, 4)).toBe("all four sources are reporting"));
 });
 
+describe("briefingSentence with unavailable reads", () => {
+  const base = { sourcesReporting: 3, sourcesTotal: 4 };
+
+  it("zero listed, none unavailable keeps the plain clause", () => {
+    expect(briefingSentence({ ...base, decisions: 0, unavailable: 0, reads: 4 })).toBe(
+      "Nothing needs a decision this week, and three of four sources are reporting.",
+    );
+  });
+
+  it("zero listed, one unavailable says what could be checked, not that nothing needs a decision", () => {
+    const text = briefingSentence({ ...base, decisions: 0, unavailable: 1, reads: 4 });
+    expect(text).toBe(
+      "The three checks that could be loaded found nothing that needs a decision, and three of four sources are reporting.",
+    );
+    expect(text).not.toContain("Nothing needs a decision");
+  });
+
+  it("zero listed, one check could be loaded", () => {
+    expect(briefingSentence({ ...base, decisions: 0, unavailable: 3, reads: 4 })).toBe(
+      "The one check that could be loaded found nothing that needs a decision, and three of four sources are reporting.",
+    );
+  });
+
+  it("zero listed, many unavailable (all of them)", () => {
+    const text = briefingSentence({ ...base, decisions: 0, unavailable: 4, reads: 4 });
+    expect(text).toBe(
+      "None of the four checks could be loaded, so what needs a decision is not known, and three of four sources are reporting.",
+    );
+    expect(text.match(/\./g)).toHaveLength(1);
+  });
+
+  it("a single read that failed", () => {
+    expect(briefingSentence({ ...base, decisions: 0, unavailable: 1, reads: 1 })).toBe(
+      "The check could not be loaded, so what needs a decision is not known, and three of four sources are reporting.",
+    );
+  });
+
+  it("listed decisions win over unavailable reads", () => {
+    expect(briefingSentence({ ...base, decisions: 2, unavailable: 1, reads: 4 })).toBe(
+      "Two things need a decision this week, and three of four sources are reporting.",
+    );
+  });
+});
+
 describe("briefingSentence", () => {
   it("is one sentence for every combination of zero, one and many", () => {
     const cases: [number, number, string][] = [

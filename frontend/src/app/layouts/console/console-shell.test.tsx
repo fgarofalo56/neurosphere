@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { reloadStoredTheme, useThemeStore } from "../../../design-system";
 import { useSandboxStore } from "../../../features/sandbox/store";
 import { STRINGS as SANDBOX_STRINGS } from "../../../features/sandbox/strings";
+import { useNavGroupStore } from "../../navGroupStore";
 import { MAIN_ID } from "../shared/constants";
 import { useShellModel } from "../shared/useShellModel";
 import { stubResizeObserver } from "../../test-support";
@@ -21,6 +22,7 @@ beforeAll(stubResizeObserver);
 beforeEach(() => {
   useSandboxStore.setState({ enabled: true });
   window.localStorage.clear();
+  useNavGroupStore.setState({ choices: {} });
   reloadStoredTheme();
 });
 afterEach(() => {
@@ -74,7 +76,17 @@ describe("Console shell contract", () => {
     expect(screen.getAllByRole("region", { name: SANDBOX_STRINGS.bannerName })).toHaveLength(1);
     expect(await screen.findByRole("combobox", { name: "Domain" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Account:/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Search pages (Ctrl K)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Search pages Ctrl K" })).toBeTruthy();
+  });
+
+  it("renders the LIVE indicator in the header as classic does (when the style shows it)", async () => {
+    act(() => {
+      useThemeStore.getState().setStyle("ops-console");
+    });
+    renderConsole();
+    await screen.findAllByRole("main");
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("LIVE")).toBeTruthy();
   });
 });
 
@@ -125,6 +137,23 @@ describe("Console rail and page list", () => {
     expect(document.activeElement).toBe(overview);
     await user.keyboard("{End}");
     expect(document.activeElement).toBe(quality);
+  });
+
+  it("writes no nav-group state when the rail picks the current or an already open group", async () => {
+    const user = userEvent.setup();
+    renderConsole("/page");
+    // Quality is the current group; Overview is open by default: neither click may persist.
+    await user.click(await railButton("Quality"));
+    await user.click(await railButton("Overview"));
+    expect(useNavGroupStore.getState().choices).toEqual({});
+  });
+
+  it("opens a closed group when the rail picks it", async () => {
+    const user = userEvent.setup();
+    renderConsole("/page");
+    useNavGroupStore.getState().setOpen("Overview", false);
+    await user.click(await railButton("Overview"));
+    expect(useNavGroupStore.getState().choices["Overview"]).toBe(true);
   });
 
   it("keeps the page list on the current area when the route changes", async () => {

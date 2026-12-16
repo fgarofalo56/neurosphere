@@ -13,7 +13,7 @@ import { SandboxBanner } from "../../../features/sandbox/SandboxBanner";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import type { LayoutShellProps } from "../contract";
 import { MAIN_ID } from "../shared/constants";
-import { HeaderControls, HeaderLogo } from "../shared/HeaderControls";
+import { HeaderControls, HeaderLogo, LiveIndicator } from "../shared/HeaderControls";
 import { SkipLink } from "../shared/SkipLink";
 import { ConsoleNav } from "./ConsoleNav";
 import { ConsolePalette } from "./ConsolePalette";
@@ -72,6 +72,7 @@ export function ConsoleShell({ model }: LayoutShellProps): ReactElement {
         <HeaderLogo />
         <ConsolePalette model={model} />
         <span className={styles.spacer} />
+        <LiveIndicator />
         <HeaderControls />
       </header>
       <SandboxBanner />

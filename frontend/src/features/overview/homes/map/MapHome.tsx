@@ -27,9 +27,19 @@ const useStyles = makeStyles({
     alignItems: "baseline",
     columnGap: tokens.spacingHorizontalL,
   },
-  titles: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalXXS },
-  title: { margin: 0, fontSize: tokens.fontSizeHero700, fontWeight: tokens.fontWeightSemibold },
-  summary: { margin: 0, color: tokens.colorNeutralForeground2 },
+  titles: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalS },
+  title: {
+    margin: 0,
+    paddingBlockEnd: tokens.spacingVerticalXS,
+    fontSize: tokens.fontSizeHero700,
+    lineHeight: tokens.lineHeightHero700,
+    fontWeight: tokens.fontWeightSemibold,
+  },
+  summary: {
+    margin: 0,
+    color: tokens.colorNeutralForeground2,
+    lineHeight: tokens.lineHeightBase300,
+  },
   tableLink: { marginInlineStart: "auto" },
   toolbar: {
     display: "flex",

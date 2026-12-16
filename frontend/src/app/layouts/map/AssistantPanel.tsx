@@ -4,6 +4,9 @@ import { NavIcon } from "../../../design-system";
 import { CopilotDock } from "../../../features/copilot/CopilotDock";
 import { ErrorBoundary } from "../../ErrorBoundary";
 
+/** Height of the Map header (its `minHeight`); the assistant host sticks right under it. */
+export const HEADER_HEIGHT = "52px";
+
 const useStyles = makeStyles({
   panel: {
     display: "flex",
@@ -47,11 +50,20 @@ const useStyles = makeStyles({
   // `transform` makes this box the containing block of the dock's fixed toggle and panel, so the
   // assistant opens inside the side column instead of floating over the viewport. The dock is
   // unchanged: the same component, the same not-configured state, the same one instance.
+  // `position: sticky` keeps the host (and with it the dock's toggle) in the viewport when the
+  // column is stretched to a tall page: it is the viewport minus the header high and sticks under it.
   host: {
-    position: "relative",
-    flexGrow: 1,
+    position: "sticky",
+    top: HEADER_HEIGHT,
+    height: `calc(100vh - ${HEADER_HEIGHT})`,
     minHeight: "200px",
     transform: "translateZ(0)",
+    "@media (max-width: 720px)": {
+      position: "relative",
+      top: "auto",
+      height: "auto",
+      flexGrow: 1,
+    },
   },
 });
 

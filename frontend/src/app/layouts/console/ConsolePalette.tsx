@@ -51,7 +51,8 @@ export function ConsolePalette({ model }: { readonly model: ShellModel }): React
 
   const openPalette = useCallback((): void => {
     const active = document.activeElement;
-    returnTo.current = active instanceof HTMLElement ? active : field.current;
+    returnTo.current =
+      active instanceof HTMLElement && active !== document.body ? active : field.current;
     setOpen(true);
   }, []);
 
@@ -83,14 +84,12 @@ export function ConsolePalette({ model }: { readonly model: ShellModel }): React
         icon={<NavIcon name="search" size={16} />}
         aria-haspopup="dialog"
         aria-keyshortcuts="Control+K"
-        aria-label="Search pages (Ctrl K)"
         data-slot="console-palette-field"
         onClick={openPalette}
       >
         <span className={styles.label}>Search pages</span>
-        <span className={styles.keys} aria-hidden="true">
-          Ctrl K
-        </span>
+        {/* No aria-label: the name is the visible text, so it always contains the visible label. */}
+        <span className={styles.keys}>Ctrl K</span>
       </Button>
       <PagePalette model={model} open={open} onOpenChange={onOpenChange} />
     </>
