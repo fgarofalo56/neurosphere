@@ -1,17 +1,21 @@
 export const STRINGS = {
   pageTitle: "Audit log",
   pageDescription:
-    "Read-only audit records and hash-chain verification. Values are shown exactly as the service returns them.",
+    "Every recorded action in a domain, in order, with a check that the chain was not altered.",
+  pageHelp:
+    "Read-only. Values are shown exactly as the service returns them, including the exact subject id.",
   domainLabel: "Audit domain",
   domainsLoading: "Loading audit domains",
   domainPlaceholder: "Select a domain",
   domainUnavailable: "That domain is not one of your audit domains.",
+  domainUnavailableNext: "Choose one of your audit domains in the picker above.",
   domainsFailed: "Audit domains could not be loaded",
   recordsLoading: "Loading audit records",
   recordsFailed: "Audit records could not be loaded",
   recordsTableLabel: "Audit records",
   emptyTitle: "No audit records",
   emptyBody: "This domain's chain has no records yet.",
+  emptyNext: "Records appear as actions run: open the actions list",
   loadMore: "Load more records",
   loadingMore: "Loading more records",
   endOfChain: "End of the chain. No further records.",
@@ -28,10 +32,10 @@ export const STRINGS = {
       : `Chain verification failed. First break at sequence ${sequence}.`,
   verifyFailed: "Verification could not be run",
   notRecorded: "not recorded",
-  storeUnconfiguredTitle: "Audit store is not configured",
+  storeUnconfiguredTitle: "Not enabled: the audit store is not configured",
   storeUnconfiguredBody:
     "The service reports that no audit store is configured. This is not an empty log.",
-  forbiddenWorkspace: "audit log",
+  forbiddenWorkspace: "the audit log",
   columns: {
     sequence: "Sequence",
     time: "Recorded",

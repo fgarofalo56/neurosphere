@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   StatusPill,
@@ -9,10 +9,10 @@ import {
   type StatusTone,
 } from "../../../design-system";
 import { QueryErrorState } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { useCoverage } from "./hooks";
 import { COVERAGE_STRINGS as S, coverageReasonText, verificationUrl } from "./strings";
 import type { CoverageEntry, CoverageState } from "./types";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 export const COVERAGE_UNCONFIGURED = "admin_coverage_unconfigured";
 
@@ -88,7 +88,11 @@ function Body(): ReactElement {
     if (query.error.problem?.reason === COVERAGE_UNCONFIGURED) {
       return (
         <div data-testid="coverage-not-configured">
-          <EmptyState title={S.notConfigured} description={S.notConfiguredHint} />
+          <EmptyStateWithNext
+            title={S.notConfigured}
+            next={ADMIN_NEXT.system}
+            description={S.notConfiguredHint}
+          />
         </div>
       );
     }
@@ -102,7 +106,11 @@ function Body(): ReactElement {
       {page.truncated ? <p data-testid="coverage-truncated">{S.truncated}</p> : null}
       {page.items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} description={S.emptyHint} />
+          <EmptyStateWithNext
+            title={S.empty}
+            next={ADMIN_NEXT.connectors}
+            description={S.emptyHint}
+          />
         </div>
       ) : (
         <DataTable
@@ -172,8 +180,7 @@ function Body(): ReactElement {
  */
 export function CoveragePage(): ReactElement {
   return (
-    <PageTemplate title={S.title} description={S.description} layout="stack">
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp} layout="stack">
       <Body />
     </PageTemplate>
   );

@@ -1,7 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { ForbiddenError, type ApiError } from "../../api/index.js";
-import { ErrorState, StatusPill, formatCurrency } from "../../design-system";
+import { EntityName, ErrorState, StatusPill, formatCurrency } from "../../design-system";
 import { STRINGS, fractionText, orUnknown, priceVersionText } from "./strings";
 import type { Coverage, Owner, ProjectedEstimate, Recommendation, Uncertainty } from "./types";
 
@@ -38,9 +38,14 @@ export function EvidenceStatus({ rec }: { readonly rec: Recommendation }): React
 // The contract sends unknown values as `null`, never 0 (and the real API serialises absent
 // optionals as `null`), so every guard below is `== null`: it covers both `null` and `undefined`.
 
-export function ownerText(owner: Owner | null | undefined): string {
-  if (owner == null || owner.owner_id == null) return STRINGS.unknown;
-  return `${owner.owner_id} (${owner.resolution})`;
+/** The owner by name, with the canonical id in the id slot and how the owner was resolved. */
+export function OwnerRef({ owner }: { readonly owner: Owner | null | undefined }): ReactElement {
+  if (owner == null || owner.owner_id == null) return <>{STRINGS.unknown}</>;
+  return (
+    <>
+      <EntityName id={owner.owner_id} kind="owner" /> ({owner.resolution})
+    </>
+  );
 }
 
 export function coverageText(c: Coverage | null | undefined): string {
@@ -90,12 +95,19 @@ export function EstimateBlock({
 }
 
 /** 403 means the API declined; 503 or anything else is an unavailable state, never empty data. */
-export function QueryErrorState({ error }: { readonly error: ApiError }): ReactElement {
+export function QueryErrorState({
+  error,
+  onRetry,
+}: {
+  readonly error: ApiError;
+  readonly onRetry?: () => void;
+}): ReactElement {
   const ref = error.correlationId !== "" ? ` (reference ${error.correlationId})` : "";
   if (error instanceof ForbiddenError) {
     return (
       <div data-testid="forbidden-state">
         <ErrorState
+          tone="warning"
           title={STRINGS.forbidden}
           message={`Contact your administrator if you need access${ref}.`}
         />
@@ -104,7 +116,11 @@ export function QueryErrorState({ error }: { readonly error: ApiError }): ReactE
   }
   return (
     <div data-testid="unavailable-state">
-      <ErrorState title={STRINGS.unavailable} message={`${STRINGS.unavailableDetail}${ref}`} />
+      <ErrorState
+        title={STRINGS.unavailable}
+        message={`${STRINGS.unavailableDetail}${ref}`}
+        {...(onRetry !== undefined && { onRetry })}
+      />
     </div>
   );
 }
@@ -161,7 +177,7 @@ export function Facts({ rec }: { readonly rec: Recommendation }): ReactElement {
       </dd>
       <dt className={styles.term}>{STRINGS.sections.owner}</dt>
       <dd className={styles.def} data-testid="card-owner">
-        {ownerText(rec.owner)}
+        <OwnerRef owner={rec.owner} />
       </dd>
     </dl>
   );

@@ -1,8 +1,10 @@
 import { Dropdown, Label, Option, makeStyles, tokens } from "@fluentui/react-components";
 import { useId, type ReactElement } from "react";
+import { humanizeId } from "../design-system";
 import {
   NO_DOMAINS_MESSAGE,
   domainLabel,
+  domainSecondaryText,
   useDomainData,
   useSelectedDomain,
   type DomainEntry,
@@ -12,11 +14,19 @@ const useStyles = makeStyles({
   message: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase300 },
   row: { display: "flex", alignItems: "center", columnGap: tokens.spacingHorizontalS },
   dropdown: { minWidth: "260px" },
+  option: { display: "flex", flexDirection: "column", minWidth: 0 },
+  optionId: {
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+    overflowWrap: "anywhere",
+  },
 });
 
+/** The closed control's text: a readable name, never the bare canonical id (PRP-142). */
 function labelFor(domains: readonly DomainEntry[], domainId: string): string {
   const match = domains.find((d) => d.domain_id === domainId);
-  return match === undefined ? domainId : domainLabel(match);
+  return match === undefined ? humanizeId(domainId) : domainLabel(match);
 }
 
 /**
@@ -64,7 +74,12 @@ export function DomainSwitcher(): ReactElement | null {
       >
         {domains.map((d) => (
           <Option key={d.domain_id} value={d.domain_id} text={domainLabel(d)}>
-            {domainLabel(d)}
+            <span className={styles.option}>
+              <span>{domainLabel(d)}</span>
+              <span className={styles.optionId} data-slot="entity-id">
+                {domainSecondaryText(d)}
+              </span>
+            </span>
           </Option>
         ))}
       </Dropdown>

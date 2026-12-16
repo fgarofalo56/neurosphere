@@ -7,6 +7,7 @@ import {
   A11Y_TAGS,
   type AxeRecord,
   type Impact,
+  type LayoutChoice,
   type Mode,
   RECORD_DIR,
   type StyleId,
@@ -25,6 +26,8 @@ export {
   ALL_IMPACTS,
   type AxeRecord,
   type Impact,
+  LAYOUTS,
+  type LayoutChoice,
   MODES,
   type Mode,
   PACKS,
@@ -45,13 +48,21 @@ export const TABSTER_SENTINEL = "[data-tabster-dummy]";
 /** Seeds the persisted theme and sandbox preferences before any page script runs. */
 export async function seedPreferences(
   page: Page,
-  opts: { mode: Mode; packId?: string; styleId?: StyleId; sandbox?: boolean },
+  opts: {
+    mode: Mode;
+    packId?: string;
+    styleId?: StyleId;
+    layoutId?: LayoutChoice;
+    sandbox?: boolean;
+  },
 ): Promise<void> {
   await page.addInitScript(
     (p) => {
-      // styleId is written only when a style is given, exactly as the store does.
       const stored: Record<string, string> = { packId: p.packId, themeName: p.mode };
       if (p.styleId) stored["styleId"] = p.styleId;
+      // A stored style without a layout maps once to that style's layout (ops-console to Console,
+      // enterprise-fluent to Briefing); nothing stored resolves to the default, Briefing.
+      if (p.layoutId) stored["layoutId"] = p.layoutId;
       window.localStorage.setItem("ns.theme", JSON.stringify(stored));
       if (p.sandbox) {
         window.localStorage.setItem(
@@ -64,20 +75,26 @@ export async function seedPreferences(
       mode: opts.mode,
       packId: opts.packId ?? "default",
       styleId: opts.styleId ?? "",
+      layoutId: opts.layoutId ?? "",
       sandbox: opts.sandbox ?? false,
     },
   );
 }
 
 /** Opens the sample and waits for the state the page settles in. */
-export async function openSample(page: Page, sample: RouteSample): Promise<void> {
+export async function openSample(
+  page: Page,
+  sample: RouteSample,
+  layoutId?: LayoutChoice,
+): Promise<void> {
   if (sample.persona) {
     // The stub session carries the Viewer role and the mock API reads the caller's role from the
     // fake token suffix (stubMsal.ts), so the sample's persona is applied by rewriting the bearer
     // on every API call, the same way audit.spec.ts does for /audit. Registered before navigation.
     const token = `ns-e2e-fake-token.${sample.persona.charAt(0).toUpperCase()}${sample.persona.slice(1)}`;
+    // fallback, not continue: a route a spec registered before opening the sample still applies.
     await page.route("**/api/v1/**", (route) =>
-      route.continue({
+      route.fallback({
         headers: { ...route.request().headers(), authorization: `Bearer ${token}` },
       }),
     );
@@ -85,6 +102,12 @@ export async function openSample(page: Page, sample: RouteSample): Promise<void>
   await page.goto(sample.url);
   await expect(page.locator(sample.ready).first()).toBeVisible({ timeout: 30_000 });
   await page.waitForLoadState("networkidle");
+  if (layoutId !== undefined) {
+    await expect(page.locator("[data-ui-layout]").first()).toHaveAttribute(
+      "data-ui-layout",
+      layoutId,
+    );
+  }
   if (sample.persona === "auditor" && sample.pattern === "/audit") {
     // Without the persona the page settles in the ForbiddenState, which also has an h1.
     await expect(page.getByTestId("forbidden-state")).toHaveCount(0);
@@ -131,6 +154,8 @@ export function record(rec: AxeRecord): void {
     rec.mode,
     rec.packId,
     rec.styleId ?? "",
+    // Appended only when a layout was seeded, so the keys of existing records are unchanged.
+    ...(rec.layoutId === undefined ? [] : [rec.layoutId]),
     rec.sandboxMode,
   ]
     .join("__")

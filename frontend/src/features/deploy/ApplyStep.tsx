@@ -11,7 +11,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import { ApiError, DependencyTransientError, ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   StatusPill,
   Timestamp,
@@ -484,7 +484,11 @@ function Uninstall({
           </Text>
           <Text weight="semibold">{STRINGS.removableTitle}</Text>
           {result.removable.length === 0 ? (
-            <EmptyState title={STRINGS.noneRemovable} testId="uninstall-none-removable" />
+            <EmptyStateWithNext
+              title={STRINGS.noneRemovable}
+              nextText="Close the preview, or scan again to refresh the list."
+              testId="uninstall-none-removable"
+            />
           ) : (
             <DataTable
               label={STRINGS.removableTitle}
@@ -496,7 +500,11 @@ function Uninstall({
           )}
           <Text weight="semibold">{STRINGS.untouchedTitle}</Text>
           {result.untouched.length === 0 ? (
-            <EmptyState title={STRINGS.noneUntouched} testId="uninstall-none-untouched" />
+            <EmptyStateWithNext
+              title={STRINGS.noneUntouched}
+              nextText="Close the preview, or scan again to refresh the list."
+              testId="uninstall-none-untouched"
+            />
           ) : (
             <DataTable
               label={STRINGS.untouchedTitle}

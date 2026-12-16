@@ -107,4 +107,17 @@ describe("theme defaults", () => {
     expect(() => parseConfig({ ...valid, defaultUiStyle: "neon" })).toThrow(/defaultUiStyle/);
     expect(() => parseConfig({ ...valid, defaultUiStyle: 3 })).toThrow(/defaultUiStyle/);
   });
+
+  it("accepts a known default layout and leaves it undefined when absent (PRP-142)", () => {
+    for (const id of ["console", "briefing", "map"] as const) {
+      expect(parseConfig({ ...valid, defaultLayout: id }).defaultLayout).toBe(id);
+    }
+    expect(parseConfig(valid).defaultLayout).toBeUndefined();
+  });
+
+  it("rejects an unknown default layout", () => {
+    expect(() => parseConfig({ ...valid, defaultLayout: "dashboard" })).toThrow(/defaultLayout/);
+    expect(() => parseConfig({ ...valid, defaultLayout: "classic" })).toThrow(/defaultLayout/);
+    expect(() => parseConfig({ ...valid, defaultLayout: 1 })).toThrow(/defaultLayout/);
+  });
 });

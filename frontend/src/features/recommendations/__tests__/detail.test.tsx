@@ -33,7 +33,13 @@ describe("recommendation detail", () => {
     expect(text("uncertainty")).toBe("confidence_interval: lower 0.51, upper 0.74, level 0.9");
     expect(text("prerequisites")).toContain("quality_regression_test: unmet");
     expect(text("prerequisites")).toContain("tool_compatibility: met");
-    expect(text("owner")).toBe("commercial:contoso:entra:owner:team-support (inferred)");
+    // The owner leads with a readable name; the exact id stays, inside the id slot.
+    const owner = screen.getByTestId("owner");
+    expect(owner.querySelector('[data-slot="entity-id"]')?.textContent).toBe(
+      "commercial:contoso:entra:owner:team-support",
+    );
+    expect(owner.querySelector('[data-slot="entity-name"]')?.textContent).not.toContain(":");
+    expect(owner.textContent).toContain("(inferred)");
     expect(text("generator")).toBe("rule.right-sizing 1.2.0");
     expect(text("evidence-ids")).toBe("ev:eval:offline-42");
     expect(
@@ -118,7 +124,11 @@ describe("recommendation detail", () => {
   it("has no execute, apply, merge or swap control, only Route to review", async () => {
     setupPage(detailPath(), { detail: detail() });
     await screen.findByTestId("coverage");
-    const labels = screen.queryAllByRole("button").map((b) => b.textContent);
+    // The help button and the id copy controls are not actions on the recommendation.
+    const labels = screen
+      .queryAllByRole("button")
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "")
+      .filter((name) => !name.startsWith("Copy ") && name !== "About recommendations");
     expect(labels).toEqual(["Route to review"]);
     expect(
       screen.queryByRole("button", { name: /execut|apply|merge|swap|consolidate/i }),

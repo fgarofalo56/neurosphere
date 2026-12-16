@@ -57,7 +57,9 @@ test.describe("map topology push", () => {
     await openLiveMap(page, mapUrl(domain));
     await expect(page.getByTestId("node-count")).toContainText("12 nodes, 10 edges");
     await searchAndSelect(page, "ledger", "ledger-service");
-    await expect(page.getByTestId("panel-label")).toHaveText("ledger-service");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "ledger-service",
+    );
 
     // The jump animates the camera onto the node (300 ms); wait until it stops, then move it
     // somewhere recognisable and record it with the selected node's position.
@@ -107,7 +109,9 @@ test.describe("map topology push", () => {
     expect(reloaded).toBe(false);
 
     // Selection kept, panel unchanged, camera and the selected node did not move.
-    await expect(page.getByTestId("panel-label")).toHaveText("ledger-service");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "ledger-service",
+    );
     const after = await probe(page);
     expect(after.camera).toEqual(before.camera);
     expect(after.ledger).toEqual(before.ledger);
@@ -143,6 +147,8 @@ test.describe("map topology push", () => {
       { timeout: 15_000 },
     );
     await expect(page.getByTestId("impact-depth-1")).toContainText("onboarding-agent");
-    await expect(page.getByTestId("panel-label")).toHaveText("ledger-service");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "ledger-service",
+    );
   });
 });

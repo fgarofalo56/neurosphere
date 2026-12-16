@@ -1331,7 +1331,7 @@ describe("MapView", () => {
     await waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
     act(() => FakeSocket.instances[0]?.drop(1006));
     expect(screen.getByTestId("live-status")).toHaveAttribute("data-live-status", "unavailable");
-    expect(screen.getByTestId("live-status")).toHaveTextContent(/Live updates unavailable/);
+    expect(screen.getByTestId("live-status")).toHaveTextContent(/Live updates could not start/);
   });
 
   it("has no axe violations", async () => {

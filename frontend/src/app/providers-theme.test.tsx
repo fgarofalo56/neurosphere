@@ -2,7 +2,8 @@ import type { IPublicClientApplication } from "@azure/msal-browser";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
-import { THEME_STORAGE_KEY, reloadStoredTheme } from "../design-system";
+import { THEME_STORAGE_KEY, getUiLayout, reloadStoredTheme, useThemeStore } from "../design-system";
+import { LAYOUT_MODULES, selectableLayoutIds } from "./layouts/registry";
 import { ConfigContext } from "./ConfigContext";
 import { Providers } from "./Providers";
 import type { AppConfig } from "./config";
@@ -73,5 +74,33 @@ describe("deployment default theme before the shell", () => {
     const root = renderRedirectScreen(CONFIG);
     expect(root.dataset["theme"]).toBe("light");
     expect(root.dataset["themePack"]).toBe("default");
+  });
+
+  it("applies a deployment default layout with its own style and preferred mode (PRP-142)", () => {
+    for (const defaultLayout of ["console", "briefing", "map"] as const) {
+      const root = renderRedirectScreen({ ...CONFIG, defaultThemeMode: undefined, defaultLayout });
+      const layout = getUiLayout(defaultLayout);
+      expect(LAYOUT_MODULES[defaultLayout].ready).toBe(true);
+      expect(root.dataset["uiLayout"]).toBe(defaultLayout);
+      expect(root.dataset["uiStyle"]).toBe(layout.styleId);
+      expect(root.dataset["theme"]).toBe(layout.preferredMode);
+      cleanup();
+      reloadStoredTheme();
+    }
+    expect(useThemeStore.getState().selectableLayoutIds).toEqual(selectableLayoutIds());
+  });
+
+  it("falls back to Briefing with no default, and for a default that names the removed classic", () => {
+    const none = renderRedirectScreen({ ...CONFIG, defaultThemeMode: undefined });
+    expect(none.dataset["uiLayout"]).toBe("briefing");
+    expect(none.dataset["theme"]).toBe("light");
+    cleanup();
+    reloadStoredTheme();
+    const retired = renderRedirectScreen({
+      ...CONFIG,
+      defaultThemeMode: undefined,
+      defaultLayout: "classic" as never,
+    });
+    expect(retired.dataset["uiLayout"]).toBe("briefing");
   });
 });

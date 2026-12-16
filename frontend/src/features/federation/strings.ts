@@ -1,7 +1,12 @@
 export const STRINGS = {
   pageTitle: "Federation",
-  pageDescription:
-    "Summaries from the cells in one cloud and one boundary that answered for you. Totals are per currency and are never added across currencies or bases.",
+  pageSummary:
+    "Cost and usage from the cells in one cloud and boundary that answered for you, totalled per currency.",
+  pageHelp:
+    "Totals are per currency and are never added across currencies or between estimated and invoiced bases.",
+  helpLabel: "About this page",
+  noCellsNext: "Check system status",
+  noDataNext: "Connect a data source",
   toolbarLabel: "Federation filters",
   days: "Window (days)",
   cell: "Cell",
@@ -21,9 +26,9 @@ export const STRINGS = {
   boundaryNotice:
     "Only cells in this cloud and boundary are included. Data from other clouds or boundaries is not merged into this view.",
   cellsTitle: "Cells",
-  cellOk: "ok",
+  cellOk: "answered",
   cellDenied: "denied",
-  cellUnavailable: "unavailable",
+  cellUnavailable: "did not answer",
   cellDeniedNote: "No access was derived for you in this cell. Its data is not included.",
   cellUnavailableNote: "The cell failed or timed out. Its data is not included.",
   cellOkNote: "Contributed to this summary.",

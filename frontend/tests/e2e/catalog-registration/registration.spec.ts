@@ -11,9 +11,11 @@ import {
   analyze,
   blocking,
   describeBlocking,
+  LAYOUTS,
   MODES,
   seedPreferences,
 } from "../a11y/axe-support.ts";
+import { tabBudget } from "../a11y/layout-chrome-support.ts";
 
 // PRP-76 item 7: register with owner and scopes, edit and read History, triage an undeclared agent
 // and read the completeness tile, all against the mock API (synthetic data). The stub caller is a
@@ -172,24 +174,30 @@ test("the explorer shows the completeness tile with the all-three percentage", a
   await expect(page).toHaveURL(/\/catalog\/undeclared/);
 });
 
-test("keyboard: the undeclared table and Register work without a pointer", async ({ page }) => {
-  await actAsSteward(page);
-  await page.goto(`/catalog/undeclared?domain_id=${D}`);
-  await expect(page.getByTestId("undeclared-row")).toHaveCount(2);
-  const register = page.getByRole("button", { name: "Register Undeclared alpha" });
-  // Tab from the top of the page until the first Register button has focus. The h1 takes no focus,
-  // so the walk starts at the page top and first crosses the nav: its group headers (PRP-140)
-  // add one stop each, hence 80 presses.
-  await page.locator("main h1").first().focus();
-  for (let i = 0; i < 80; i += 1) {
-    if (await register.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press("Tab");
-  }
-  await expect(register).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.getByTestId("register-panel")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: /Display name/ })).toBeVisible();
-});
+for (const layoutId of LAYOUTS) {
+  test(`keyboard: the undeclared table and Register work without a pointer in ${layoutId}`, async ({
+    page,
+  }) => {
+    await seedPreferences(page, { mode: "light", layoutId });
+    await actAsSteward(page);
+    await page.goto(`/catalog/undeclared?domain_id=${D}`);
+    await expect(page.getByTestId("undeclared-row")).toHaveCount(2);
+    const register = page.getByRole("button", { name: "Register Undeclared alpha" });
+    // Tab from the top of the page until the first Register button has focus. The h1 takes no
+    // focus, so the walk starts at the page top and first crosses the layout's own chrome, whose
+    // stops are counted in CHROME_TAB_STOPS; the page adds the table's few stops.
+    const budget = tabBudget(layoutId, 8);
+    await page.locator("main h1").first().focus();
+    for (let i = 0; i < budget; i += 1) {
+      if (await register.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press("Tab");
+    }
+    await expect(register).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("register-panel")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /Display name/ })).toBeVisible();
+  });
+}
 
 const SAMPLES: readonly RouteSample[] = [
   {

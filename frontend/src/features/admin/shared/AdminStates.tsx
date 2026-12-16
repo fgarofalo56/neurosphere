@@ -180,7 +180,9 @@ export function CopyableId({
   const [copied, setCopied] = useState(false);
   return (
     <span className={styles.id}>
-      <code className={styles.code}>{value}</code>
+      <code className={styles.code} data-slot="entity-id">
+        {value}
+      </code>
       <Button
         size="small"
         appearance="subtle"

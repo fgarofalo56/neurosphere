@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider } from "../../../../api/index.js";
 import { MatchMetricsStrip } from "../MatchMetricsStrip";
@@ -58,13 +58,22 @@ describe("MatchMetricsStrip", () => {
   it("shows the completeness tile as not available when the endpoint is absent", async () => {
     renderStrip({});
     await screen.findByTestId("match-acceptance-rate");
-    expect(await screen.findByTestId("match-completeness")).toHaveTextContent("Not available");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("match-completeness")).toHaveTextContent("No data yet"),
+    );
+    expect(
+      within(screen.getByTestId("match-completeness")).getByRole("link", {
+        name: "Open the catalog",
+      }),
+    ).toHaveAttribute("href", "/catalog");
   });
 
   it("treats a 503 capability_unavailable completeness body as absent", async () => {
     renderStrip({ completeness: () => problem(503, "capability_unavailable", "not_built") });
     await screen.findByTestId("match-acceptance-rate");
-    expect(screen.getByTestId("match-completeness")).toHaveTextContent("Not available");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("match-completeness")).toHaveTextContent("No data yet"),
+    );
   });
 
   it("shows the completeness ratio when the endpoint answers", async () => {

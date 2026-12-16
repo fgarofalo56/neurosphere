@@ -170,7 +170,8 @@ export function ExecutionControlPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       data-testid="execution-control-page"
       busy={q.isPending}
     >

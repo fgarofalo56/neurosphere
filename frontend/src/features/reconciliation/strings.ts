@@ -3,13 +3,18 @@ import type { Granularity, SourceName } from "./types";
 
 export const STRINGS = {
   title: "Reconciliation",
+  summary:
+    "Compares what the billing export says you spent with what the gateway recorded, by currency.",
+  helpLabel: "About these figures",
+  domainRequiredNext: "Open the overview",
+  kpiNoDataNext: "Connect a data source",
   unknown: "unknown",
   notApplicable: "not applicable",
   undeterminedCurrency: "currency undetermined",
   disclaimer:
     "Not all spend is observable. These figures cover only spend reported by the gateway, application and billing sources; request-less vendor totals are shown separately and are not counted in the reference.",
   referenceLabel: "Reference: ledger (one record per request)",
-  unknownRemainderLabel: "Entries with unknown amount",
+  unknownRemainderLabel: "Entries with no known amount",
   unknownRemainderNote:
     "Their money value is unknown, so it is not part of the reference or any variance.",
   incompleteData: "incomplete data",

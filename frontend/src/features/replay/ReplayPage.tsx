@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState as StyledErrorState,
   LoadingState,
   PageTemplate,
@@ -14,6 +14,7 @@ import {
 } from "../../design-system";
 import { ForbiddenError, type ApiError } from "../../api/index.js";
 import { ForbiddenState } from "../workspaces/ForbiddenState";
+import { MAP_PATH } from "../map/paths";
 import { NoDataEmptyState } from "../source-status";
 import { useTrace, useTraceList } from "./hooks";
 import { STRINGS, traceSamplingText } from "./strings";
@@ -47,9 +48,11 @@ const useStyles = makeStyles({
 function ErrorState({
   error,
   what,
+  onRetry,
 }: {
   readonly error: ApiError;
   readonly what: string;
+  readonly onRetry?: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
     return <ForbiddenState workspace="Trace replay" correlationId={error.correlationId} />;
@@ -60,6 +63,7 @@ function ErrorState({
       <StyledErrorState
         title={`Could not load ${what}`}
         message={`The request failed${reference}. This is not an empty result.`}
+        {...(onRetry !== undefined && { onRetry })}
       />
     </div>
   );
@@ -119,7 +123,9 @@ function TraceDetailSection({
   readonly traceId: string;
 }): ReactElement {
   const query = useTrace({ domainId, traceId });
-  if (query.isError) return <ErrorState error={query.error} what="the trace" />;
+  if (query.isError) {
+    return <ErrorState error={query.error} what="the trace" onRetry={() => void query.refetch()} />;
+  }
   if (query.isPending) {
     return (
       <div aria-busy="true" data-testid="trace-loading">
@@ -134,7 +140,9 @@ function TraceList({ domainId }: { readonly domainId: string }): ReactElement {
   const styles = useStyles();
   const query = useTraceList(domainId);
   const [params] = useSearchParams();
-  if (query.isError) return <ErrorState error={query.error} what="traces" />;
+  if (query.isError) {
+    return <ErrorState error={query.error} what="traces" onRetry={() => void query.refetch()} />;
+  }
   if (query.isPending) {
     return (
       <div aria-busy="true" data-testid="trace-list-loading">
@@ -146,7 +154,11 @@ function TraceList({ domainId }: { readonly domainId: string }): ReactElement {
   if (items.length === 0) {
     return (
       <div data-testid="empty-state">
-        <NoDataEmptyState what={STRINGS.noTraces} sources={["apim_gateway"]} />
+        <NoDataEmptyState
+          what={STRINGS.noTraces}
+          sources={["apim_gateway"]}
+          extraLinks={[{ label: STRINGS.emptyOpenMap, href: MAP_PATH }]}
+        />
       </div>
     );
   }
@@ -206,10 +218,18 @@ export function ReplayPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   const traceId = params.get("trace_id") ?? "";
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.readOnly}>
+    <PageTemplate
+      title={STRINGS.title}
+      summary={STRINGS.summary}
+      helpLabel={STRINGS.helpLabel}
+      help={<p>{STRINGS.readOnly}</p>}
+    >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
         </div>
       ) : (
         <>

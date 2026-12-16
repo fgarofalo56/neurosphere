@@ -47,9 +47,18 @@ const usePillStyles = makeStyles({
     color: tokens.colorStatusDangerForeground1,
     ...shorthands.borderColor(tokens.colorStatusDangerBorder1),
   },
+  // Pending reads as "not settled": plain surface, dashed outline, hollow marker. The words carry it.
+  pending: {
+    columnGap: tokens.spacingHorizontalXS,
+    backgroundColor: tokens.colorNeutralBackground1,
+    color: tokens.colorNeutralForeground1,
+    ...shorthands.borderColor(tokens.colorNeutralStroke1),
+    ...shorthands.borderStyle("dashed"),
+  },
 });
 
-export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
+/** `pending`: not decided or not yet confirmed (a request in flight, a step waiting). */
+export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger" | "pending";
 
 /**
  * Theme-token (foreground, background) pair behind each pill tone. The pill styles above use
@@ -63,6 +72,7 @@ export const STATUS_TONE_TOKENS: Readonly<
   success: ["colorStatusSuccessForeground1", "colorStatusSuccessBackground1"],
   warning: ["colorStatusWarningForeground1", "colorStatusWarningBackground1"],
   danger: ["colorStatusDangerForeground1", "colorStatusDangerBackground1"],
+  pending: ["colorNeutralForeground1", "colorNeutralBackground1"],
 };
 
 export interface StatusPillProps {
@@ -84,6 +94,19 @@ export function StatusPill({ label, tone = "neutral", testId }: StatusPillProps)
       data-tone={tone}
       data-testid={testId}
     >
+      {tone === "pending" ? (
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+          <circle
+            cx="5"
+            cy="5"
+            r="3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeDasharray="2 2"
+          />
+        </svg>
+      ) : null}
       {label}
     </span>
   );

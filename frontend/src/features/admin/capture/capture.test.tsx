@@ -75,7 +75,10 @@ function api(opts: {
       }
       return {
         body: opts.policies ?? {
-          items: [policy(), policy({ policy_id: "ops-capture", state: "proposed", approved_audit_id: null })],
+          items: [
+            policy(),
+            policy({ policy_id: "ops-capture", state: "proposed", approved_audit_id: null }),
+          ],
           truncated: false,
           configured: true,
           reason: null,
@@ -129,9 +132,7 @@ describe("CapturePage", () => {
     expect(within(detail).getByText("email_address")).toBeInTheDocument();
     expect(within(detail).getByText("30 days (interaction_default)")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(LEAK);
-    expect(calls.some((c) => c.url.pathname === capturePaths.policy("support-capture"))).toBe(
-      true,
-    );
+    expect(calls.some((c) => c.url.pathname === capturePaths.policy("support-capture"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Close detail" }));
     await waitFor(() => expect(screen.queryByTestId("capture-policy-detail")).toBeNull());
   });
@@ -170,7 +171,12 @@ describe("CapturePage", () => {
   it("shows the not-configured view as an empty state, not an error", async () => {
     const { impl } = api({
       status: status({ off_reason: "capture_not_configured", configured: false }),
-      policies: { items: [], truncated: false, configured: false, reason: "capture_not_configured" },
+      policies: {
+        items: [],
+        truncated: false,
+        configured: false,
+        reason: "capture_not_configured",
+      },
     });
     renderAdmin(<CapturePage />, impl);
     expect(await screen.findByTestId("empty-state")).toHaveTextContent("not set up");

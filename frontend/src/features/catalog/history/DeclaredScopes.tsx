@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { LoadingState } from "../../../design-system";
 import { useNeighbors } from "../explorerHooks";
-import { EntityLink } from "../explorerParts";
+import { EntityRef } from "../explorerParts";
 import { HISTORY_STRINGS } from "./strings";
 
 const H = HISTORY_STRINGS;
@@ -45,7 +45,7 @@ function ScopeList(props: {
         return (
           <li key={edge.edge_id} data-testid="declared-scope" data-relation={edge.relation_type}>
             {edge.relation_type === "reads" ? H.reads : H.writes}:{" "}
-            <EntityLink id={edge.target_id}>{node?.display_name ?? edge.target_id}</EntityLink>
+            <EntityRef id={edge.target_id} name={node?.display_name} />
           </li>
         );
       })}

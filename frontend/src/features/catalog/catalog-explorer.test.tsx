@@ -347,7 +347,12 @@ describe("CatalogEntityPage", () => {
     const rows = await screen.findAllByTestId("neighbor-row");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Outgoing");
-    const edgeLink = within(rows[0] as HTMLElement).getByRole("link", { name: EDGE });
+    const edgeLink = within(rows[0] as HTMLElement).getByRole("link", {
+      name: /^Open .* relationship$/,
+    });
+    expect(
+      within(rows[0] as HTMLElement).getByText(EDGE, { selector: '[data-slot="entity-id"]' }),
+    ).toBeInTheDocument();
     expect(edgeLink).toHaveAttribute("href", edgeHref(EDGE));
     const map = within(rows[0] as HTMLElement).getByRole("link", { name: "Show on map" });
     expect(map).toHaveAttribute("href", `/map?domain_id=${encodeURIComponent(DOMAIN)}`);

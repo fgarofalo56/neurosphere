@@ -7,7 +7,8 @@ export const STRINGS = {
   bannerText:
     "Sandbox mode is on. You are working with a synthetic dataset. No real data is read or changed.",
   pageTitle: "Sandbox",
-  pageDescription:
+  pageDescription: "A shared synthetic dataset for evaluation.",
+  pageHelp:
     "A shared synthetic dataset for evaluation. The server reads and writes only sandbox containers.",
   loading: "Loading...",
   environment: "Environment",

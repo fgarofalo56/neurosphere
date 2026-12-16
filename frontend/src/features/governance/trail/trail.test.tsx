@@ -6,6 +6,7 @@ import { QueryProvider, createApiClient } from "../../../api/index.js";
 import { VIOLATION_LINKS } from "../policy/violationLinks";
 import { governanceTrailNavItems } from "./routes";
 import { GOVERNANCE_TRAIL_API, trailHref } from "./paths";
+import { canonicalIdsOutsideSlot } from "../shared/idSlotSupport";
 import { sourceRefs, TrailPage } from "./TrailPage";
 import { STRINGS } from "./strings";
 import type { GovernanceTrail, TrailStep, TrailStepName } from "./types";
@@ -215,5 +216,42 @@ describe("wiring", () => {
     expect(governanceTrailNavItems()).toEqual([
       { to: "/governance/trail", label: "Governance trail", permission: "audit.read" },
     ]);
+  });
+});
+
+describe("PRP-142 item 10: ids stay readable, states are designed", () => {
+  it("keeps every id inside the id slot", async () => {
+    renderPage(`?violation_id=${VIOLATION}`, () => ok(trail()));
+    await screen.findAllByTestId("trail-step");
+    const slots = [...document.querySelectorAll('[data-slot="entity-id"]')].map(
+      (n) => n.textContent,
+    );
+    expect(slots).toContain(VIOLATION);
+    expect(slots).toContain(DOMAIN);
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("the empty state links to the violations list", () => {
+    renderPage("", () => problem(500, "unexpected"));
+    const empty = screen.getByTestId("trail-empty");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/governance/violations");
+  });
+
+  it("shows 403 as No access and a switched-off plane as Not enabled with the admin link", async () => {
+    renderPage(`?violation_id=${VIOLATION}`, () => problem(403, "forbidden"));
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeInTheDocument();
+    cleanup();
+    renderPage(`?violation_id=${VIOLATION}`, () => problem(503, "dependency_transient"));
+    const off = await screen.findByTestId("trail-unavailable");
+    expect(within(off).getByText("Not enabled")).toBeInTheDocument();
+    expect(within(off).getByRole("link").getAttribute("href")).toBe("/admin/system");
+  });
+
+  it("keeps the page top to one short sentence", async () => {
+    renderPage(`?violation_id=${VIOLATION}`, () => ok(trail()));
+    await screen.findAllByTestId("trail-step");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
   });
 });

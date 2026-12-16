@@ -3,9 +3,13 @@ import type { GapReason, Sampling } from "./types";
 
 export const STRINGS = {
   title: "Trace replay",
+  summary: "Step through the stored traces of one domain, span by span.",
+  helpLabel: "About trace replay",
   readOnly: "Read-only view of stored, redacted traces. Nothing here runs or changes anything.",
   domainRequired: "Choose a domain to view its traces.",
+  domainRequiredNext: "Pick a domain in the domain picker at the top of the page.",
   noTraces: "No traces found for this domain.",
+  emptyOpenMap: "Open the live map",
   traceList: "Traces",
   openTrace: "Inspect trace",
   columns: {

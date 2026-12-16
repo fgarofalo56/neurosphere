@@ -2,7 +2,15 @@ import { Button, Field, Select, makeStyles, tokens } from "@fluentui/react-compo
 import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
-import { DataTable, EmptyState, LoadingState, PageTemplate, StatusPill } from "../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  EntityName,
+  LoadingState,
+  PageTemplate,
+  StatusPill,
+} from "../../design-system";
+import { ACTIONS_PATH } from "../actions/paths";
 import { QueryErrorState, SlaDue, StateBadge } from "./components";
 import { useReviewItems } from "./hooks";
 import { STRINGS, orUnknown } from "./strings";
@@ -75,7 +83,10 @@ function QueueBody({
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={STRINGS.empty} />
+          <EmptyStateWithNext
+            title={STRINGS.empty}
+            next={{ label: STRINGS.emptyNext, to: ACTIONS_PATH }}
+          />
         </div>
       ) : (
         <DataTable
@@ -89,7 +100,11 @@ function QueueBody({
               header: H.kind,
               render: (item) => <Link to={itemHref(domainId, item.item_id)}>{item.kind}</Link>,
             },
-            { key: "subject", header: H.subject, render: (item) => item.subject_ref },
+            {
+              key: "subject",
+              header: H.subject,
+              render: (item) => <EntityName id={item.subject_ref} />,
+            },
             { key: "state", header: H.state, render: (item) => <StateBadge state={item.state} /> },
             {
               key: "assignee",
@@ -148,6 +163,8 @@ export function ReviewQueuePage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.title}
+      summary={STRINGS.summary}
+      help={STRINGS.help}
       toolbarLabel="Review filters"
       toolbar={
         <form
@@ -191,7 +208,7 @@ export function ReviewQueuePage(): ReactElement {
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : (
         <QueueBody

@@ -13,6 +13,7 @@ export const EXPLORER_STRINGS = {
     searchNote:
       "Search results are not paged and are filtered by lifecycle here in the browser; clear the search to page the full list.",
     noDomain: "Select a domain to browse its catalog.",
+    noDomainNext: "Choose a domain from the domain menu in the page header.",
     loading: "Loading entities",
     failed: "Could not load entities",
     retry: "Retry",
@@ -130,6 +131,7 @@ export const EXPLORER_STRINGS = {
       outgoing: "Outgoing",
       incoming: "Incoming",
       showOnMap: "Show on map",
+      edgeLink: (n: number): string => `Relationship ${String(n)}`,
       table: {
         edge: "Edge",
         relation: "Relation",
@@ -153,6 +155,7 @@ export const EXPLORER_STRINGS = {
     loading: "Loading recertifications",
     failed: "Could not load recertifications",
     empty: "No recertifications are due.",
+    emptyNext: "Browse the catalog to review owners",
     retry: "Retry",
     loadMore: "Load more",
     scanned: (n: number): string => `Scanned ${String(n)} owners so far.`,

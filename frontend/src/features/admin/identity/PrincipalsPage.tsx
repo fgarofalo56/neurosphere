@@ -2,18 +2,18 @@ import { useState, type ReactElement } from "react";
 import { Link } from "react-router";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   StatusPill,
 } from "../../../design-system";
 import { principalHref } from "../shared/adminPaths";
-import { AdminTabs } from "../shared/AdminTabs";
 import { CopyableId, CursorPager, QueryErrorState } from "../shared/AdminStates";
 import { usePrincipals } from "./hooks";
 import { MY_ACCESS_ID, MyAccessPanel } from "./MyAccessPanel";
 import { RoleMappingPanel } from "./RoleMappingPanel";
 import { IDENTITY_STRINGS as S } from "./strings";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 const PAGE_SIZE = 25;
 
@@ -45,7 +45,7 @@ function ListBody(): ReactElement {
       {truncated ? <p data-testid="truncated-notice">{S.truncated}</p> : null}
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext title={S.empty} next={ADMIN_NEXT.domains} />
         </div>
       ) : (
         <DataTable
@@ -60,7 +60,7 @@ function ListBody(): ReactElement {
               render: (row) => (
                 <span>
                   <Link to={principalHref(row.principal.principal_id)}>
-                    {row.principal.principal_id}
+                    <span data-slot="entity-id">{row.principal.principal_id}</span>
                   </Link>{" "}
                   <CopyableId value={row.principal.principal_id} label="principal id" />
                 </span>
@@ -99,8 +99,7 @@ function ListBody(): ReactElement {
 
 export function PrincipalsPage(): ReactElement {
   return (
-    <PageTemplate title={S.listTitle} description={S.listDescription}>
-      <AdminTabs />
+    <PageTemplate title={S.listTitle} summary={S.listDescription} help={S.listHelp}>
       <ListBody />
       <RoleMappingPanel />
       <MyAccessPanel />

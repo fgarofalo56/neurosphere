@@ -1,9 +1,9 @@
 /** Strings shared by the admin console pages, so tests assert exact values. */
 export const ADMIN_STRINGS = {
   consoleTitle: "Admin console",
-  consoleDescription:
+  consoleSummary: "Everything an administrator sets up, grouped by what it is for.",
+  consoleHelp:
     "Identity, domains, system status and audit search for the deployment administrator and the security auditor. Every control is a usability aid: the API decides access on every request.",
-  tabsLabel: "Admin areas",
   areasHeading: "Console areas",
   checklistHeading: "First-run checklist",
   checklistSummary: (done: number, total: number): string =>
@@ -11,7 +11,7 @@ export const ADMIN_STRINGS = {
   restartHeading: "Settings awaiting restart",
   restartCount: (n: number): string =>
     n === 1 ? "1 setting needs a restart" : `${n} settings need a restart`,
-  summaryUnknown: "Unknown: the system status could not be read.",
+  summaryUnknown: "The system status could not be read.",
   forbidden: "Access denied",
   forbiddenDetail:
     "The service declined this request. If you need access, contact your administrator.",

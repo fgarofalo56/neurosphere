@@ -4,7 +4,8 @@ import { useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
   BarChart,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   KpiCard,
   LoadingState,
   PageTemplate,
@@ -15,29 +16,35 @@ import {
 } from "../../design-system";
 import {
   CalibrationBadge,
+  JudgeCell,
   PilotRate,
   QueryErrorState,
   intervalText,
+  judgeLabel,
   judgeText,
 } from "./components";
 import { NoDataEmptyState } from "../source-status";
 import { useQuality } from "./hooks";
 import { STRINGS, fractionText, numberText, orUnknown } from "./strings";
-import type { QualityResponse, Trend } from "./types";
+import type { Judge, QualityResponse, Trend } from "./types";
 import { useTableClasses } from "./tableClasses";
+
+const EVALUATIONS_PATH = "/evaluations";
 
 /** One bar series per judge configuration, so differently judged scores are never merged. */
 function trendSeries(trend: Trend): readonly ChartSeries[] {
   const byJudge = new Map<string, ChartSeries["points"][number][]>();
+  const byJudgeSample = new Map<string, Judge>();
   for (const p of trend.points) {
     const key = judgeText(p.judge);
+    byJudgeSample.set(key, p.judge);
     const list = byJudge.get(key) ?? [];
     list.push({ t: p.bucket_start, value: p.value });
     byJudge.set(key, list);
   }
   return [...byJudge.entries()].map(([key, points]) => ({
     key,
-    label: key,
+    label: judgeLabel(byJudgeSample.get(key) as Judge),
     kind: null,
     unit: "ratio" as const,
     currency: null,
@@ -52,7 +59,11 @@ function Trends({ data }: { readonly data: QualityResponse }): ReactElement {
     <Panel landmark="region" title={STRINGS.sections.trends}>
       {data.trends.length === 0 ? (
         <div data-testid="trends-empty">
-          <NoDataEmptyState what={STRINGS.noTrends} sources={["foundry", "apim_gateway"]} />
+          <NoDataEmptyState
+            what={STRINGS.noTrends}
+            sources={["foundry", "apim_gateway"]}
+            extraLinks={[{ label: STRINGS.kpiNext, href: EVALUATIONS_PATH }]}
+          />
         </div>
       ) : null}
       {data.trends.map((trend) => (
@@ -101,7 +112,7 @@ function Trends({ data }: { readonly data: QualityResponse }): ReactElement {
                   <td className={t.td}>{intervalText(p.lower, p.upper, p.level)}</td>
                   <td className={t.td}>{p.sample_size}</td>
                   <td className={t.td} data-testid="trend-judge">
-                    {judgeText(p.judge)}
+                    <JudgeCell judge={p.judge} />
                   </td>
                   <td className={t.td}>
                     <CalibrationBadge state={p.calibration_state} />
@@ -116,23 +127,53 @@ function Trends({ data }: { readonly data: QualityResponse }): ReactElement {
   );
 }
 
-function Kpis({ data }: { readonly data: QualityResponse }): ReactElement {
+const KPI_NEXT = { label: STRINGS.kpiNext, to: EVALUATIONS_PATH } as const;
+
+function Kpis({
+  data,
+  state,
+  onRetry,
+}: {
+  readonly data: QualityResponse | undefined;
+  readonly state: "loading" | "error";
+  readonly onRetry: () => void;
+}): ReactElement {
+  if (data === undefined) {
+    const labels = [
+      STRINGS.pilot.title,
+      STRINGS.pilot.sampleSize,
+      STRINGS.labelHeaders.missing,
+      STRINGS.sections.drift,
+    ];
+    return (
+      <>
+        {labels.map((label) => (
+          <KpiCard key={label} label={label} state={state} onRetry={onRetry} />
+        ))}
+      </>
+    );
+  }
   const rate = data.pilot_grounded_rate;
   const estimable = rate.method === "wilson_score" && rate.value !== null;
   const rateStatus: HealthState =
     !estimable || rate.value === null ? "unknown" : rate.value >= rate.target ? "ok" : "degraded";
   const drift = data.drift_alerts.length;
+  const missing = data.missing_labels.missing;
   return (
     <>
       <KpiCard
         label={STRINGS.pilot.title}
-        value={estimable ? fractionText(rate.value) : STRINGS.unknown}
+        {...(estimable ? { value: fractionText(rate.value) } : { state: "no-data" as const })}
+        next={KPI_NEXT}
         status={rateStatus}
       />
       <KpiCard label={STRINGS.pilot.sampleSize} value={String(rate.n)} />
       <KpiCard
         label={STRINGS.labelHeaders.missing}
-        value={orUnknown(data.missing_labels.missing)}
+        {...(missing === null || missing === undefined
+          ? { state: "no-data" as const }
+          : { value: String(missing) })}
+        next={KPI_NEXT}
       />
       <KpiCard
         label={STRINGS.sections.drift}
@@ -154,7 +195,11 @@ function Body({ data }: { readonly data: QualityResponse }): ReactElement {
       <Trends data={data} />
       <Panel landmark="region" title={STRINGS.sections.coverage}>
         {data.coverage.length === 0 ? (
-          <NoDataEmptyState what={STRINGS.noCoverage} sources={["foundry", "apim_gateway"]} />
+          <NoDataEmptyState
+            what={STRINGS.noCoverage}
+            sources={["foundry", "apim_gateway"]}
+            extraLinks={[{ label: STRINGS.kpiNext, href: EVALUATIONS_PATH }]}
+          />
         ) : (
           <div className={t.wrap}>
             <table className={t.table} aria-label={STRINGS.sections.coverage}>
@@ -223,7 +268,10 @@ function Body({ data }: { readonly data: QualityResponse }): ReactElement {
       <Panel landmark="region" title={STRINGS.sections.drift}>
         {data.drift_alerts.length === 0 ? (
           <div data-testid="drift-empty">
-            <EmptyState title={STRINGS.noDrift} />
+            <EmptyStateWithNext
+              title={STRINGS.noDrift}
+              next={{ label: STRINGS.noDriftNext, to: EVALUATIONS_PATH }}
+            />
           </div>
         ) : (
           <div className={t.wrap}>
@@ -254,7 +302,9 @@ function Body({ data }: { readonly data: QualityResponse }): ReactElement {
                     data-testid="drift-row"
                   >
                     <td className={t.td}>{a.dimension}</td>
-                    <td className={t.td}>{a.subject_id}</td>
+                    <td className={t.td}>
+                      <EntityName id={a.subject_id} />
+                    </td>
                     <td className={t.td}>
                       <Timestamp value={a.detected_at} />
                     </td>
@@ -322,13 +372,22 @@ function QualityView({
   return (
     <PageTemplate
       title={STRINGS.title}
+      summary={STRINGS.summary}
+      helpLabel={STRINGS.helpLabel}
+      help={<p>{STRINGS.help}</p>}
       toolbar={<QualityFilters key={subjectId} subjectId={subjectId} />}
       toolbarLabel="Quality filters"
       busy={query.isPending}
-      kpis={data === undefined ? undefined : <Kpis data={data} />}
+      kpis={
+        <Kpis
+          data={data}
+          state={query.isError ? "error" : "loading"}
+          onRetry={() => void query.refetch()}
+        />
+      }
     >
       {query.isError ? (
-        <QueryErrorState error={query.error} />
+        <QueryErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : data === undefined ? (
         <div aria-busy="true">
           <LoadingState label={STRINGS.loading} />
@@ -348,11 +407,17 @@ export function QualityPage(): ReactElement {
     return (
       <PageTemplate
         title={STRINGS.title}
+        summary={STRINGS.summary}
+        helpLabel={STRINGS.helpLabel}
+        help={<p>{STRINGS.help}</p>}
         toolbar={<QualityFilters key={subjectId} subjectId={subjectId} />}
         toolbarLabel="Quality filters"
       >
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
         </div>
       </PageTemplate>
     );

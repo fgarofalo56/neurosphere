@@ -12,7 +12,7 @@ import { useState, type ReactElement } from "react";
 import { ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   StatusPill,
   Timestamp,
@@ -83,7 +83,11 @@ export function ScanResult({ scan }: { readonly scan: ScanResponse }): ReactElem
         getRowProps={(s) => ({ "data-testid": "scan-sub", "data-status": s.status })}
       />
       {resources.length === 0 ? (
-        <EmptyState title={STRINGS.noResources} testId="scan-no-resources" />
+        <EmptyStateWithNext
+          title={STRINGS.noResources}
+          nextText="Check the scan scope, then scan again."
+          testId="scan-no-resources"
+        />
       ) : (
         <DataTable
           label={STRINGS.resourcesTable}

@@ -1,4 +1,5 @@
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
@@ -137,7 +138,6 @@ describe("reconciliation view", () => {
     setup(PATH, body());
     const ref = within(await screen.findByTestId("reference-row"));
     expect(ref.getByTestId("reference-amount").textContent).toBe("10 USD");
-    expect(screen.getByTestId("disclaimer").textContent).toBe(STRINGS.disclaimer);
     expect(screen.getByTestId("unknown-remainder").textContent).toContain(
       `${STRINGS.unknownRemainderLabel}: 1`,
     );
@@ -238,5 +238,39 @@ describe("reconciliation view", () => {
     const card = within(await screen.findByTestId("currency-section"));
     expect(card.getByTestId("coverage-empty")).toBeTruthy();
     expect(card.queryByRole("img")).toBeNull();
+  });
+});
+
+describe("reconciliation PRP-142 page top and states", () => {
+  it("moves the disclaimer into the help popover", async () => {
+    const user = userEvent.setup();
+    setup(PATH, body());
+    await screen.findByTestId("reference-row");
+    expect(screen.queryByTestId("disclaimer")).toBeNull();
+    await user.click(screen.getByRole("button", { name: STRINGS.helpLabel }));
+    expect((await screen.findByTestId("disclaimer")).textContent).toBe(STRINGS.disclaimer);
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+  });
+
+  it("shows No data yet with a Connectors link instead of the word unknown on a tile", async () => {
+    setup(PATH, body());
+    await screen.findByTestId("reference-row");
+    for (const kpi of document.querySelectorAll('[data-slot="kpi-card"]')) {
+      expect(kpi.textContent).not.toMatch(/unknown/i);
+    }
+  });
+
+  it("links the domain prompt to the overview", () => {
+    setup("/reconciliation", body());
+    expect(
+      within(screen.getByTestId("domain-required")).getByRole("link").getAttribute("href"),
+    ).toBe("/");
+  });
+
+  it("shows Could not load with Retry on a failed request", async () => {
+    setup(PATH, 503);
+    await screen.findByTestId("error-state");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 });

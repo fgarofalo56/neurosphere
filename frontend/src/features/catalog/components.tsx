@@ -355,7 +355,9 @@ export function McpPublishActions({ server }: { readonly server: McpServerEntity
         <p data-testid="mcp-status-unavailable">{STRINGS.mcp.statusUnavailable}</p>
       ) : data !== undefined ? (
         <McpStatusView status={data} />
-      ) : null}
+      ) : (
+        <StatusPill label={STRINGS.mcp.checking} tone="pending" testId="mcp-status-pending" />
+      )}
       <div className={styles.actions}>
         <Button
           size="small"

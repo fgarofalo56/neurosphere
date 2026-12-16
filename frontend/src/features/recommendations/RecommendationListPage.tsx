@@ -2,7 +2,7 @@ import { Button, Field, Input, Select, makeStyles, tokens } from "@fluentui/reac
 import { useState, type ReactElement } from "react";
 import { useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
-import { EmptyState, LoadingState, PageTemplate } from "../../design-system";
+import { EmptyStateWithNext, LoadingState, PageTemplate } from "../../design-system";
 import { QueryErrorState } from "./components";
 import { NoDataEmptyState } from "../source-status";
 import { RecommendationCard } from "./RecommendationCard";
@@ -11,6 +11,7 @@ import { KIND_LABELS, STRINGS } from "./strings";
 import { RECOMMENDATION_KINDS, type RecommendationKind } from "./types";
 
 const PAGE_SIZE = 25;
+const COVERAGE_PATH = "/dashboards/coverage";
 
 function isKind(value: string): value is RecommendationKind {
   return (RECOMMENDATION_KINDS as readonly string[]).includes(value);
@@ -54,7 +55,9 @@ function ListBody({
   const cursor = cursors[cursors.length - 1] ?? "";
   const query = useRecommendations({ domainId, kind, q, cursor, limit: PAGE_SIZE });
 
-  if (query.isError) return <QueryErrorState error={query.error} />;
+  if (query.isError) {
+    return <QueryErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  }
   if (query.isPending) {
     return (
       <div aria-busy="true">
@@ -68,7 +71,11 @@ function ListBody({
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <NoDataEmptyState what={STRINGS.empty} sources={["foundry", "apim_gateway", "billing"]} />
+          <NoDataEmptyState
+            what={STRINGS.empty}
+            sources={["foundry", "apim_gateway", "billing"]}
+            extraLinks={[{ label: STRINGS.emptyNext, href: COVERAGE_PATH }]}
+          />
         </div>
       ) : (
         <ul aria-label={STRINGS.listTitle} className={styles.grid}>
@@ -153,12 +160,18 @@ export function RecommendationListPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.listTitle}
+      summary={STRINGS.listSummary}
+      helpLabel={STRINGS.listHelpLabel}
+      help={<p>{STRINGS.advisoryHelp}</p>}
       toolbar={<ListFilters key={`${kind}|${q}`} kind={kind} q={q} />}
       toolbarLabel="Recommendation filters"
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
         </div>
       ) : (
         // Re-keyed so a new filter resets the cursor history.

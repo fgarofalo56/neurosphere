@@ -13,7 +13,7 @@ import { ForbiddenError, useApiClient } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
@@ -22,7 +22,7 @@ import {
 import { NoDataEmptyState } from "../source-status";
 import { EntityFormPanel } from "./EntityForm";
 import { fetchExportPage, useEntityList, useEntitySearch } from "./explorerHooks";
-import { EntityLink, LifecyclePill, QueryProblem, downloadJson } from "./explorerParts";
+import { EntityRef, LifecyclePill, QueryProblem, downloadJson } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import { entityHref } from "./paths";
 import { CompletenessTile } from "./undeclared/CompletenessTile";
@@ -61,9 +61,8 @@ function EntityRows({ rows }: { readonly rows: readonly CatalogEntityView[] }): 
         {
           key: "name",
           header: S.table.name,
-          render: (e) => <EntityLink id={e.id}>{e.display_name ?? e.id}</EntityLink>,
+          render: (e) => <EntityRef id={e.id} name={e.display_name} kind={e.entity_type} />,
         },
-        { key: "id", header: S.table.id, render: (e) => <code>{e.id}</code> },
         { key: "type", header: S.table.type, render: (e) => e.entity_type },
         {
           key: "lifecycle",
@@ -287,7 +286,7 @@ export function CatalogExplorerPage(): ReactElement {
   return (
     <PageTemplate
       title={S.title}
-      description={EXPLORER_STRINGS.explorer.description}
+      summary={S.description}
       actions={
         canCurate ? (
           <Button
@@ -356,7 +355,7 @@ export function CatalogExplorerPage(): ReactElement {
           />
         ) : null}
         {domainId === "" ? (
-          <EmptyState title={S.noDomain} testId="no-domain" />
+          <EmptyStateWithNext title={S.noDomain} nextText={S.noDomainNext} testId="no-domain" />
         ) : term === "" ? (
           <ListBody domain={domainId} type={type} lifecycle={lifecycle} />
         ) : (

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   Panel,
   StatusPill,
@@ -57,7 +57,10 @@ function Body(): ReactElement {
       ) : null}
       {roles.length === 0 ? (
         <div data-testid="my-access-empty">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext
+            title={S.empty}
+            nextText="Ask a deployment administrator to grant you a role."
+          />
         </div>
       ) : (
         <DataTable

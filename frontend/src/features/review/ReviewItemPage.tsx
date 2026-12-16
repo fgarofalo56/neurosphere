@@ -3,8 +3,16 @@ import { useEffect, useState, type ReactElement } from "react";
 import { useSearchParams } from "react-router";
 import type { ApiError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
-import { EmptyState, LoadingState, PageTemplate, Panel, Timestamp } from "../../design-system";
+import {
+  EmptyStateWithNext,
+  EntityName,
+  LoadingState,
+  PageTemplate,
+  Panel,
+  Timestamp,
+} from "../../design-system";
 import { CalibrationContext } from "./CalibrationContext";
+import { REVIEW_PATH } from "./paths";
 import { DecisionList, MutationError, QueryErrorState, SlaDue, StateBadge } from "./components";
 import { useClaimItem, useDecideItem, useReviewItem, useReviewedIntent } from "./hooks";
 import { STRINGS } from "./strings";
@@ -63,7 +71,9 @@ function IntentUnderReview({
       {advisory ? <p>{D.advisory}</p> : null}
       <dl>
         <dt>{D.target}</dt>
-        <dd data-testid="review-target">{intent.target.canonical_id}</dd>
+        <dd data-testid="review-target">
+          <EntityName id={intent.target.canonical_id} kind={intent.target.entity_type} />
+        </dd>
         <dt>{D.version}</dt>
         <dd data-testid="review-version">{intent.target_version}</dd>
         <dt>{D.expires}</dt>
@@ -233,7 +243,9 @@ function ItemBody({
             <StateBadge state={item.state} />
           </dd>
           <dt>{D.subject}</dt>
-          <dd>{item.subject_ref}</dd>
+          <dd>
+            <EntityName id={item.subject_ref} />
+          </dd>
           <dt>{D.assignee}</dt>
           <dd data-testid="item-assignee">{item.assignee_pseudonym ?? STRINGS.unassigned}</dd>
           <dt>{D.sla}</dt>
@@ -267,10 +279,13 @@ export function ReviewItemPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   const itemId = params.get("item_id") ?? "";
   return (
-    <PageTemplate title={STRINGS.itemTitle}>
+    <PageTemplate title={STRINGS.itemTitle} summary={STRINGS.itemSummary}>
       {domainId === "" || itemId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.itemRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.itemRequired}
+            next={{ label: STRINGS.itemNext, to: REVIEW_PATH }}
+          />
         </div>
       ) : (
         <ItemBody key={`${domainId}|${itemId}`} domainId={domainId} itemId={itemId} />

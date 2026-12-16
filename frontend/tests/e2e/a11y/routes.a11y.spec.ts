@@ -10,8 +10,8 @@ import {
   openSample,
   record,
   seedPreferences,
-  STYLES,
   type AxeRecord,
+  type LayoutChoice,
 } from "./axe-support.ts";
 import { ROUTE_SAMPLES } from "./route-samples.ts";
 
@@ -28,6 +28,25 @@ const manifest = JSON.parse(
 
 const BANNER_NAME = "Sandbox mode: synthetic data only";
 
+/**
+ * PRP-142 item 12: every route runs in the default layout (Briefing); the other two layouts run
+ * this ten-route sample (home, a dashboard, both map pages, catalog, policies, violations,
+ * Connectors, System, reports), so each shell is checked over a page of every kind.
+ */
+const DEFAULT_LAYOUT: LayoutChoice = "briefing";
+const OTHER_LAYOUTS: readonly LayoutChoice[] = ["console", "map"];
+const OTHER_LAYOUT_SAMPLE: ReadonlySet<string> = new Set([
+  "/",
+  "/dashboards/cost",
+  "/map",
+  "/map/table",
+  "/catalog",
+  "/governance/policies",
+  "/governance/violations",
+  "/admin/sources/connectors",
+  "/admin/system",
+  "/reports",
+]);
 
 test("every route in the manifest has an axe sample and every sample is in the manifest", () => {
   const sampled = new Set(ROUTE_SAMPLES.map((s) => s.pattern));
@@ -40,11 +59,14 @@ test("every route in the manifest has an axe sample and every sample is in the m
 });
 
 for (const sample of ROUTE_SAMPLES) {
-  for (const styleId of STYLES) {
+  const layouts: readonly LayoutChoice[] = OTHER_LAYOUT_SAMPLE.has(sample.pattern)
+    ? [DEFAULT_LAYOUT, ...OTHER_LAYOUTS]
+    : [DEFAULT_LAYOUT];
+  for (const layoutId of layouts) {
     for (const mode of MODES) {
-      test(`axe: ${sample.pattern} (${sample.name}) in ${styleId} ${mode}`, async ({ page }) => {
-        await seedPreferences(page, { mode, styleId });
-        await openSample(page, sample);
+      test(`axe: ${sample.pattern} (${sample.name}) in ${layoutId} ${mode}`, async ({ page }) => {
+        await seedPreferences(page, { mode, layoutId });
+        await openSample(page, sample, layoutId);
         const { violations, counts } = await analyze(page);
         const rec: AxeRecord = {
           kind: "route",
@@ -53,7 +75,7 @@ for (const sample of ROUTE_SAMPLES) {
           url: sample.url,
           mode,
           packId: "default",
-          styleId,
+          layoutId,
           sandboxMode: false,
           counts,
           violations,

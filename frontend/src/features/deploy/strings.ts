@@ -1,6 +1,7 @@
 export const STRINGS = {
   pageTitle: "Deployment",
-  pageDescription:
+  pageDescription: "Scan, choose and plan a deployment, then approve the plan and draft the apply.",
+  pageHelp:
     "Scan, choose and plan a deployment, then approve the plan and draft the apply. The plan is advisory. Nothing is provisioned from this page: an apply is only drafted, and the governed action executor makes any change. Uninstall is a preview only.",
   capabilitiesTitle: "Deployment capabilities",
   capabilitiesDescription:

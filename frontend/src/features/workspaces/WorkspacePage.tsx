@@ -115,9 +115,8 @@ export function WorkspacePage({ def }: { readonly def: WorkspaceDef }): ReactEle
   if (def.persona === "Admin") return <AdminConsoleHome title={label} />;
 
   return (
-    <PageTemplate title={label} layout="grid">
+    <PageTemplate title={label} summary={def.description} layout="grid">
       <Panel title="Purpose">
-        <p>{def.description}</p>
         <div>
           <StatusPill label={def.persona} tone="neutral" />
         </div>

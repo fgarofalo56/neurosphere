@@ -57,16 +57,6 @@ export function tilesForRoles(roles: readonly NsRole[]): readonly TileId[] {
   return TILE_ORDER.filter((tile) => wanted.has(tile));
 }
 
-/** Calls the page makes per tile (awaiting makes two). Their sum is the page's call ceiling. */
-export const TILE_CALLS: Readonly<Record<TileId, number>> = {
-  cost: 1,
-  review: 1,
-  awaiting: 2,
-  map: 1,
-  reports: 1,
-};
-export const MAX_OVERVIEW_CALLS = 7;
-
 // ---- Links into each feature (route paths; the domain rides in `?domain_id=`).
 
 export function tileHref(tile: TileId, domainId: string): string {

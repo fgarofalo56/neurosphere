@@ -289,3 +289,17 @@ describe("gateways page", () => {
     expect(screen.queryByTestId("gateway-panel")).toBeNull();
   });
 });
+
+describe("PRP-142 item 10: designed states", () => {
+  it("shows a 403 as No access", async () => {
+    setup({ [LIST]: problem(403, "forbidden") });
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeTruthy();
+  });
+
+  it("an empty list says what is missing (the source-aware next step is the source-status panel)", async () => {
+    setup({ [LIST]: { status: 200, body: { items: [], next_cursor: null } } });
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByText(STRINGS.empty)).toBeTruthy();
+  });
+});

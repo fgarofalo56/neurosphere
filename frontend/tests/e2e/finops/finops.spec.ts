@@ -51,7 +51,7 @@ test("an unavailable forecast says why and the controls are bounded", async ({ p
   expect(url.searchParams.get("history_days")).toBe("14");
   expect(url.searchParams.get("horizon_days")).toBe("7");
   await expect(page.getByTestId("forecast-unavailable-estimated")).toContainText(
-    "forecast unavailable: insufficient_complete_history",
+    "no forecast: insufficient_complete_history",
   );
   await expect(page.getByTestId("forecast-unavailable-invoiced")).toBeVisible();
 });
@@ -64,8 +64,12 @@ test("a 409 price_version_unresolved shows the unavailable state with no retry",
   await api;
   const box = page.getByTestId("forecast-unavailable");
   await expect(box).toBeVisible();
-  await expect(box).toContainText("Forecast unavailable");
+  await expect(box).toContainText("No forecast for this request");
   await expect(box).toContainText("price_version_unresolved");
+  await expect(box.getByRole("link", { name: "Set prices in Admin Pricing" })).toHaveAttribute(
+    "href",
+    "/admin/pricing",
+  );
   await expect(box).toContainText("An operator must load a price sheet");
   await expect(box.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("error-state")).toHaveCount(0);
@@ -78,10 +82,10 @@ test("a domain the caller cannot read shows the forbidden state", async ({ page 
 
 test("federation lists cell outcomes, badges and per-currency totals", async ({ page }) => {
   await page.goto(FEDERATION);
-  await expect(page.getByTestId("cell-cell-a")).toContainText("ok");
+  await expect(page.getByTestId("cell-cell-a")).toContainText("answered");
   await expect(page.getByTestId("cell-cell-b")).toContainText("denied");
   await expect(page.getByTestId("cell-cell-b")).toContainText("not included");
-  await expect(page.getByTestId("cell-cell-c")).toContainText("unavailable");
+  await expect(page.getByTestId("cell-cell-c")).toContainText("did not answer");
   await expect(page.getByTestId("badge-complete")).toHaveText("incomplete");
   await expect(page.getByTestId("badge-truncated")).toHaveText("not truncated");
   await expect(page.getByTestId("totals-USD")).toContainText("unknown");

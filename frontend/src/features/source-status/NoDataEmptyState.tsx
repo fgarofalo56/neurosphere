@@ -1,7 +1,7 @@
 import { Link as FluentLink } from "@fluentui/react-components";
 import type { ReactElement, ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router";
-import { EmptyState } from "../../design-system";
+import { EmptyState, EmptyStateWithNext, LoadingState } from "../../design-system";
 import { useIsAdmin, useSourceStatus } from "./hooks";
 import { CONNECTORS_HREF, SOURCE_LABELS, STRINGS } from "./strings";
 import type { SourceKey, SourceStatusEntry } from "./types";
@@ -89,7 +89,9 @@ export function AdminActionLink({
       <PageLink href={href}>{label}</PageLink>
     </span>
   ) : (
-    <span data-testid="source-status-ask-admin">{STRINGS.askAdmin}</span>
+    <span data-testid="source-status-ask-admin" data-slot="empty-next-text">
+      {STRINGS.askAdmin}
+    </span>
   );
 }
 
@@ -109,10 +111,44 @@ export function NoDataEmptyState({
   testId,
 }: NoDataEmptyStateProps): ReactElement {
   const status = useSourceStatus();
-  // A page with no source behind it (`sources` empty) always shows its link; the others wait for
-  // the status and keep their own text when it cannot be read.
+  const isAdmin = useIsAdmin();
+  // A page with no source behind it (`sources` empty) always shows its link. While the status is
+  // loading, or when it cannot be read, the page keeps its own text and still names a next step:
+  // the link for an administrator, the sentence for everyone else (a skeleton line while loading).
   if (sources.length > 0 && status.sources === undefined) {
-    return <EmptyState title={what} description={description} testId={testId} />;
+    const waiting = (
+      <>
+        {description}
+        {status.loading ? <LoadingState variant="inline" label="Checking the sources" /> : null}
+      </>
+    );
+    // A page that brings its own link keeps it here: it is a real destination for every reader.
+    const own = extraLinks[0];
+    if (own !== undefined) {
+      return (
+        <EmptyStateWithNext
+          title={what}
+          description={waiting}
+          next={{ label: own.label, to: own.href }}
+          testId={testId}
+        />
+      );
+    }
+    return isAdmin ? (
+      <EmptyStateWithNext
+        title={what}
+        description={waiting}
+        next={{ label: adminLabel ?? STRINGS.connectLink, to: adminHref }}
+        testId={testId}
+      />
+    ) : (
+      <EmptyStateWithNext
+        title={what}
+        description={waiting}
+        nextText={STRINGS.askAdmin}
+        testId={testId}
+      />
+    );
   }
   const inScope = (status.sources ?? []).filter((s) => sources.includes(s.source));
   // A source that is not available in this release cannot be connected: it only counts when nothing else does.

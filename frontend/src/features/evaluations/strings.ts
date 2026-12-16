@@ -1,7 +1,11 @@
 export const STRINGS = {
   pageTitle: "Evaluation results",
-  pageDescription:
-    "Evaluation results for the selected domain by subject and dimension. Scores, calibration and uncertainty are shown exactly as the service returns them.",
+  pageSummary: "Scores for the agents and models of this domain, by subject and dimension.",
+  helpLabel: "About evaluation results",
+  pageHelp:
+    "Scores, calibration and uncertainty are shown exactly as the service returns them. Nothing is rounded or inferred.",
+  noDomainNext: "Pick a domain in the domain picker at the top of the page.",
+  emptyNext: "Open the quality dashboard",
   subjectLabel: "Subject id",
   dimensionLabel: "Dimension",
   dimensionAll: "All dimensions",

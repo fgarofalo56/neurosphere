@@ -3,7 +3,8 @@ import type { ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../../app/domain";
 import {
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   StatusPill,
@@ -11,7 +12,13 @@ import {
 } from "../../../design-system";
 import { ExceptionRequestDialog } from "./ExceptionRequestDialog";
 import { flattenCursorPages, useExceptions, useViolation } from "./data";
-import { GOVPOLICY_VIOLATION_PARAM, evidenceHref, policyHref, reviewItemHref } from "./paths";
+import {
+  GOVPOLICY_VIOLATION_PARAM,
+  evidenceHref,
+  policyHref,
+  reviewItemHref,
+  violationsHref,
+} from "./paths";
 import {
   EVIDENCE_KIND_LABELS,
   EXCEPTION_STATUS_LABELS,
@@ -19,9 +26,9 @@ import {
   SEVERITY_LABELS,
   SHARED_STRINGS,
   UNKNOWN,
-  VIOLATION_STATUS_LABELS,
   countText,
   labelOf,
+  violationPhrase,
 } from "./strings";
 import type { EvidenceItem, PolicyViolation } from "./types";
 import { VIOLATION_LINKS, type ViolationLinkProvider } from "./violationLinks";
@@ -68,11 +75,11 @@ function EvidenceRow({
     <li data-testid="evidence-item" data-evidence-kind={kind}>
       {href === null ? (
         <>
-          {label}: <code>{item.ref}</code>
+          {label}: <code data-slot="entity-id">{item.ref}</code>
         </>
       ) : kind === "audit_record" ? (
         <>
-          {label}: <code>{item.ref}</code> (
+          {label}: <code data-slot="entity-id">{item.ref}</code> (
           <Link to={href} className={styles.link}>
             Open the audit log
           </Link>
@@ -82,7 +89,7 @@ function EvidenceRow({
         <>
           {label}:{" "}
           <Link to={href} className={styles.link}>
-            {item.ref}
+            <span data-slot="entity-id">{item.ref}</span>
           </Link>
         </>
       )}{" "}
@@ -108,7 +115,7 @@ function Exceptions({
   if (items.length === 0) {
     return (
       <p className={styles.muted} data-testid="no-exceptions">
-        {S.noExceptions}
+        {S.noExceptions} {S.noExceptionsNext}
       </p>
     );
   }
@@ -122,7 +129,7 @@ function Exceptions({
           />{" "}
           {e.exception.review_item_id !== null && e.exception.review_item_id !== undefined ? (
             <Link to={reviewItemHref(e.exception.review_item_id)} className={styles.link}>
-              {S.reviewItem} {e.exception.review_item_id}
+              {S.reviewItem} <span data-slot="entity-id">{e.exception.review_item_id}</span>
             </Link>
           ) : (
             `${S.reviewItem}: ${UNKNOWN}`
@@ -150,7 +157,14 @@ function Detail({
     <div className={styles.section} data-testid="violation-detail">
       <dl className={styles.facts}>
         <dt>{S.subject}</dt>
-        <dd>{text(violation.subject?.canonical_id)}</dd>
+        <dd>
+          {violation.subject?.canonical_id === undefined ||
+          violation.subject.canonical_id === "" ? (
+            UNKNOWN
+          ) : (
+            <EntityName id={violation.subject.canonical_id} kind={violation.subject.entity_type} />
+          )}
+        </dd>
         <dt>{S.rule}</dt>
         <dd>
           {text(violation.rule_id)} ({labelOf(RULE_KIND_LABELS, violation.rule_kind)})
@@ -164,7 +178,7 @@ function Detail({
         <dt>{S.status}</dt>
         <dd>
           <StatusPill
-            label={labelOf(VIOLATION_STATUS_LABELS, violation.status)}
+            label={violationPhrase(violation.status)}
             tone={violationTone(violation.status)}
           />
         </dd>
@@ -250,10 +264,13 @@ export function ViolationPage({ links = VIOLATION_LINKS }: ViolationPageProps): 
   const violationId = params.get(GOVPOLICY_VIOLATION_PARAM) ?? "";
   const enabled = domainId !== "" && violationId !== "";
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.description}>
       {!enabled ? (
         <div data-testid="violation-required">
-          <EmptyState title={S.idRequired} />
+          <EmptyStateWithNext
+            title={S.idRequired}
+            next={{ label: S.idNext, to: violationsHref(domainId) }}
+          />
         </div>
       ) : (
         <ViolationBody domainId={domainId} violationId={violationId} links={links} />
@@ -275,7 +292,10 @@ function ViolationBody({
   if (query.isError) {
     return query.error.status === 404 ? (
       <div data-testid="violation-not-found">
-        <EmptyState title={S.notFound} />
+        <EmptyStateWithNext
+          title={S.notFound}
+          next={{ label: S.notFoundNext, to: violationsHref(domainId) }}
+        />
       </div>
     ) : (
       <PolicyLoadError error={query.error} />

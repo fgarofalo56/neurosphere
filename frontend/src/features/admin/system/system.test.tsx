@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fakeFetch, problem, renderAdmin, stubResizeObserver } from "../shared/test-support";
 import { SystemPage } from "./SystemPage";
@@ -9,7 +9,7 @@ afterEach(cleanup);
 const SECRET = "https://probe-secret-host.invalid/key=s3cr3t-value";
 const STORED = { status: "loaded", reason: null, invalid_keys: [] };
 
-function ok(overrides: { settings?: unknown } = {}) {
+function ok(overrides: { settings?: unknown; extra?: readonly unknown[] } = {}) {
   return fakeFetch((req) => {
     if (req.url.pathname.endsWith("/status")) {
       return {
@@ -43,6 +43,7 @@ function ok(overrides: { settings?: unknown } = {}) {
               blocks_readiness: false,
               step: false,
             },
+            ...(overrides.extra ?? []),
           ],
         },
       };
@@ -168,7 +169,12 @@ describe("SystemPage", () => {
 
   it("shows empty, forbidden and unavailable states", async () => {
     renderAdmin(<SystemPage />, ok({ settings: { items: [], stored_settings: STORED } }).impl);
-    await screen.findByTestId("empty-state");
+    const empty = await screen.findByTestId("empty-state");
+    expect(
+      within(empty)
+        .getByRole("link", { name: "Open models and feature settings" })
+        .getAttribute("href"),
+    ).toBe("/admin/features");
     cleanup();
     renderAdmin(
       <SystemPage />,
@@ -178,6 +184,35 @@ describe("SystemPage", () => {
     cleanup();
     renderAdmin(<SystemPage />, fakeFetch(() => problem(503, "dependency_transient", "down")).impl);
     await waitFor(() => expect(screen.getAllByTestId("unavailable-state")).toHaveLength(3));
+  });
+
+  it("leads with what works and what needs attention, technical names second", async () => {
+    renderAdmin(<SystemPage />, ok({ settings: SETTINGS }).impl);
+    const summary = await screen.findByTestId("system-summary");
+    expect(summary.textContent).toBe("1 of 3 components work. 1 need attention.");
+    const rows = await screen.findAllByTestId("component-row");
+    // The failed component sorts first; product words lead, the technical name is secondary.
+    expect(rows[0]?.textContent).toContain("Telemetry ingest");
+    expect(rows[0]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("ingest");
+    expect(rows[1]?.textContent).toContain("Sign-in and permissions");
+  });
+
+  it("sorts a state it does not know after every known one, not at an arbitrary place", async () => {
+    const unexpected = {
+      name: "future",
+      state: "paused_by_a_newer_api",
+      required: false,
+      reason: null,
+      blocks_readiness: false,
+      step: false,
+    };
+    renderAdmin(<SystemPage />, ok({ settings: SETTINGS, extra: [unexpected] }).impl);
+    const rows = await screen.findAllByTestId("component-row");
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.textContent).toContain("Telemetry ingest");
+    expect(rows[3]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("future");
+    // The not-built component, a known state, still comes before it.
+    expect(rows[2]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("scan");
   });
 
   it("shows loading first", () => {

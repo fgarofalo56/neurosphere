@@ -15,11 +15,10 @@ import { signOut, useRoles } from "../auth";
 import {
   THEME_NAMES,
   THEME_PACKS,
-  UI_STYLES,
-  UI_STYLE_IDS,
+  UI_LAYOUTS,
+  isLayoutId,
   isThemeName,
   isThemePackId,
-  isUiStyleId,
   useThemeStore,
   type ThemeName,
 } from "../design-system";
@@ -33,8 +32,9 @@ const MODE_LABELS: Readonly<Record<ThemeName, string>> = {
 };
 
 /**
- * Shows the display role(s), the theme mode, UI style and pack pickers and the sandbox switch, and offers
- * sign out (which also clears the remembered domain). Theme and sandbox choices are UI
+ * Shows the display role(s), the layout, theme mode and pack pickers and the sandbox switch, and
+ * offers sign out (which also clears the remembered domain). The "Layout" group lists every
+ * selectable layout (Console, Briefing, Map). Layout, theme and sandbox choices are UI
  * preferences only; they never change what the API allows.
  */
 export function UserMenu(): ReactElement {
@@ -44,18 +44,23 @@ export function UserMenu(): ReactElement {
   const packId = useThemeStore((s) => s.packId);
   const setTheme = useThemeStore((s) => s.setTheme);
   const setPack = useThemeStore((s) => s.setPack);
-  const styleId = useThemeStore((s) => s.styleId);
-  const setStyle = useThemeStore((s) => s.setStyle);
+  const layoutId = useThemeStore((s) => s.layoutId);
+  const setLayout = useThemeStore((s) => s.setLayout);
+  const layoutIds = useThemeStore((s) => s.selectableLayoutIds);
   return (
     <>
       <SandboxToggle />
       <Menu
-        checkedValues={{ mode: [themeName], pack: [packId], style: [styleId] }}
+        checkedValues={{
+          mode: [themeName],
+          pack: [packId],
+          layout: [layoutId],
+        }}
         onCheckedValueChange={(_event, { name, checkedItems }) => {
           const value = checkedItems[0];
+          if (name === "layout" && isLayoutId(value)) setLayout(value);
           if (name === "mode" && isThemeName(value)) setTheme(value);
           if (name === "pack" && isThemePackId(value)) setPack(value);
-          if (name === "style" && isUiStyleId(value)) setStyle(value);
         }}
       >
         <MenuTrigger disableButtonEnhancement>
@@ -64,19 +69,19 @@ export function UserMenu(): ReactElement {
         <MenuPopover>
           <MenuList>
             <MenuGroup>
-              <MenuGroupHeader>Theme mode</MenuGroupHeader>
-              {THEME_NAMES.map((name) => (
-                <MenuItemRadio key={name} name="mode" value={name}>
-                  {MODE_LABELS[name]}
+              <MenuGroupHeader>Layout</MenuGroupHeader>
+              {layoutIds.map((id) => (
+                <MenuItemRadio key={id} name="layout" value={id}>
+                  {UI_LAYOUTS[id].displayName}
                 </MenuItemRadio>
               ))}
             </MenuGroup>
             <MenuDivider />
             <MenuGroup>
-              <MenuGroupHeader>UI style</MenuGroupHeader>
-              {UI_STYLE_IDS.map((id) => (
-                <MenuItemRadio key={id} name="style" value={id}>
-                  {UI_STYLES[id].displayName}
+              <MenuGroupHeader>Theme mode</MenuGroupHeader>
+              {THEME_NAMES.map((name) => (
+                <MenuItemRadio key={name} name="mode" value={name}>
+                  {MODE_LABELS[name]}
                 </MenuItemRadio>
               ))}
             </MenuGroup>

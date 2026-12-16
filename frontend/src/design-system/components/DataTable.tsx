@@ -10,7 +10,7 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
-import { useUiStyle } from "../styles";
+import { useLayoutPresentation } from "./useLayoutPresentation";
 
 const useStyles = makeStyles({
   strong: { borderTop: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}` },
@@ -77,13 +77,16 @@ export function DataTable<T>({
   getRowProps,
 }: DataTableProps<T>): ReactElement {
   const styles = useStyles();
-  const { density, treatment } = useUiStyle();
+  // Density comes from the active layout; the header and stripe
+  // treatment come from the style the layout inherits.
+  const { density, treatment } = useLayoutPresentation();
   return (
     <Table
       aria-label={label}
       size={density === "compact" ? "small" : "medium"}
       className={treatment.border === "strong" ? styles.strong : undefined}
       data-slot="data-table"
+      data-density={density}
     >
       <TableHeader>
         <TableRow>

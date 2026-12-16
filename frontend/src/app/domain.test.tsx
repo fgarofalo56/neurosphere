@@ -6,10 +6,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { createApiClient, QueryProvider } from "../api/index.js";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
 import { registerTokenSource } from "../auth/token";
+import { humanizeId } from "../design-system";
 import {
   DomainProvider,
   LAST_DOMAIN_KEY_PREFIX,
   NO_DOMAINS_MESSAGE,
+  domainLabel,
+  domainSecondaryText,
   lastDomainStorageKey,
   pseudonymousUserKey,
 } from "./domain";
@@ -20,6 +23,23 @@ import {
   renderShell,
   stubResizeObserver,
 } from "./test-support";
+
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
 
 const FINANCE = "commercial:t:sandbox:domain:finance";
 const OPS = "commercial:t:sandbox:domain:ops";
@@ -49,19 +69,49 @@ function newAccount() {
   return accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]);
 }
 
-async function chooseDomain(name: string | RegExp): Promise<void> {
+/** Options are named by the readable name followed by the id (secondary text, PRP-142). */
+async function chooseDomain(name: string): Promise<void> {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("combobox", { name: "Domain" }));
-  await user.click(await screen.findByRole("option", { name }));
+  const options = await screen.findAllByRole("option");
+  const match = options.find((o) => o.textContent?.startsWith(name) === true);
+  if (match === undefined) throw new Error(`no domain option named ${name}`);
+  await user.click(match);
 }
 
 describe("domain switcher", () => {
-  it("lists display names and labels an ID-only fallback as name unavailable", async () => {
+  it("lists readable names first and each id as secondary text, never name unavailable", async () => {
     renderShell({ account: newAccount(), respond: ok() });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("combobox", { name: "Domain" }));
-    const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
-    expect(options).toEqual(["Finance", `${NAMELESS} (name unavailable)`, "Operations"]);
+    const options = await screen.findAllByRole("option");
+    // The derived name comes from the last id segment, never the bare id or "name unavailable".
+    const primary = options.map((o) => o.querySelector("span > span")?.textContent);
+    expect(primary).toEqual(["Finance", "Nameless", "Operations"]);
+    const secondary = options.map((o) => o.querySelector("[data-slot='entity-id']")?.textContent);
+    expect(secondary).toEqual([FINANCE, NAMELESS, OPS]);
+    for (const option of options) expect(option.textContent).not.toContain("name unavailable");
+  });
+
+  it("derives a readable name when the catalog name is blank or the URL domain is unlisted", async () => {
+    const blank = domainEntry(`${OPS}-eu-west`, "  ");
+    renderShell({
+      account: newAccount(),
+      respond: ok([blank, domainEntry(FINANCE, "Finance")]),
+      path: `/page?domain_id=${encodeURIComponent(`${OPS}-eu-west`)}`,
+    });
+    const box = await screen.findByRole("combobox", { name: "Domain" });
+    await waitFor(() => expect(box).toHaveTextContent("Ops eu west"));
+    expect(box.textContent).not.toContain(OPS);
+    cleanup();
+    renderShell({
+      account: newAccount(),
+      respond: ok(),
+      path: `/page?domain_id=${encodeURIComponent("commercial:t:sandbox:domain:unlisted-one")}`,
+    });
+    const other = await screen.findByRole("combobox", { name: "Domain" });
+    await waitFor(() => expect(other).toHaveTextContent("Unlisted one"));
+    expect(other.textContent).not.toContain("commercial:");
   });
 
   it("selecting a domain sets ?domain_id= and every nav link carries it", async () => {
@@ -316,5 +366,31 @@ describe("last selected domain is removed when the account disappears", () => {
     removeAccount(eventType);
     await waitFor(() => expect(localStorage.getItem(key)).toBeNull());
     expect(localStorage.length).toBe(0);
+  });
+});
+
+describe("readable domain names (PRP-142)", () => {
+  it("humanizeId turns the last id segment into a readable name", () => {
+    expect(humanizeId(NAMELESS)).toBe("Nameless");
+    expect(humanizeId(["commercial", "e2e", "sandbox", "domain", "viewer-only"].join(":"))).toBe(
+      "Viewer only",
+    );
+    expect(humanizeId("a:b:analytics_down")).toBe("Analytics down");
+    expect(humanizeId("a:b:costCenter.eu")).toBe("Cost center eu");
+    expect(humanizeId("a:b:EU")).toBe("EU");
+    expect(humanizeId("a:b:")).toBe("B");
+    expect(humanizeId("plain")).toBe("Plain");
+    expect(humanizeId("")).toBe("Unnamed");
+  });
+
+  it("domainLabel uses the catalog name, else a derived name, never the bare id", () => {
+    expect(domainLabel(domainEntry(FINANCE, "Finance"))).toBe("Finance");
+    expect(domainLabel(domainEntry(NAMELESS, "Nameless thing", "derived"))).toBe("Nameless");
+    expect(domainLabel(domainEntry(OPS, "   "))).toBe("Ops");
+    for (const entry of LIST) {
+      expect(domainLabel(entry)).not.toBe(entry.domain_id);
+      expect(domainLabel(entry)).not.toContain("unavailable");
+      expect(domainSecondaryText(entry)).toBe(entry.domain_id);
+    }
   });
 });

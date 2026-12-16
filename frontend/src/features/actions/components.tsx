@@ -42,11 +42,11 @@ export function QueryErrorState({
     return (
       <ErrorState
         tone="warning"
-        title={STRINGS.forbidden}
+        title={STRINGS.noAccessTitle}
         testId="forbidden-state"
         message={
           <>
-            {STRINGS.forbiddenDetail}
+            {STRINGS.forbidden}. {STRINGS.forbiddenDetail}
             {ref}.
           </>
         }
@@ -299,7 +299,9 @@ export function ConfirmationDialog(props: ConfirmationDialogProps): ReactElement
           <DialogContent id="confirm-body">
             <dl>
               <dt>{C.target}</dt>
-              <dd data-testid="confirm-target">{intent.target.canonical_id}</dd>
+              <dd data-testid="confirm-target">
+                <span data-slot="entity-id">{intent.target.canonical_id}</span>
+              </dd>
               <dt>{C.version}</dt>
               <dd data-testid="confirm-version">{intent.target_version}</dd>
               <dt>{C.diff}</dt>

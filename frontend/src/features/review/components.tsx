@@ -34,10 +34,11 @@ export function QueryErrorState({
     return (
       <ErrorState
         tone="warning"
-        title={item ? STRINGS.forbiddenItem : STRINGS.forbidden}
+        title={STRINGS.noAccessTitle}
         testId="forbidden-state"
         message={
           <>
+            {item ? STRINGS.forbiddenItem : STRINGS.forbidden}.{" "}
             {item ? STRINGS.forbiddenItemDetail : STRINGS.forbiddenDetail}
             {ref}.
           </>

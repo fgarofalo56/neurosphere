@@ -8,14 +8,13 @@ import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
 import {
   AppThemeProvider,
   DEFAULT_THEME_PACK_ID,
-  DEFAULT_UI_STYLE_ID,
-  UI_STYLE_IDS,
   THEME_NAMES,
   THEME_PACKS,
+  getUiLayout,
   reloadStoredTheme,
   useThemeStore,
+  type LayoutId,
   type ThemeName,
-  type UiStyleId,
 } from "../design-system";
 import { sandboxRoutes } from "../features/sandbox/routes";
 import { STRINGS } from "../features/sandbox/strings";
@@ -28,6 +27,35 @@ import { accountWith, domainEntry, stubResizeObserver } from "./test-support";
  * single request the app makes, nor any route-guard outcome. The baseline is the default pack in
  * light mode; every other pack and mode must reproduce it exactly.
  */
+
+/**
+ * PRP-142: fake READY Briefing and Console layouts (the real homes read many endpoints). Their
+ * shell is the contract placeholder shell; their home is a heading only, so the home route is
+ * compared on the shell's own requests and every page route on the full request set.
+ */
+vi.mock("./layouts/console", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    consoleLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>Console home</h1>,
+      ready: true,
+    },
+  };
+});
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>Briefing home</h1>,
+      ready: true,
+    },
+  };
+});
+
+/** The layouts compared against the Briefing baseline. */
+const FAKE_LAYOUTS: readonly LayoutId[] = ["briefing", "console"];
 
 beforeAll(stubResizeObserver);
 beforeEach(() => {
@@ -111,6 +139,7 @@ interface Observed {
   readonly pack: string | null;
   readonly mode: string | null;
   readonly style: string | null;
+  readonly layout: string | null;
   readonly live: boolean;
 }
 
@@ -119,9 +148,13 @@ async function observe(
   scenario: Scenario,
   packId: string,
   mode: ThemeName,
-  styleId: UiStyleId = DEFAULT_UI_STYLE_ID,
+  layoutId: LayoutId | undefined = undefined,
 ): Promise<Observed> {
-  useThemeStore.setState({ packId, themeName: mode, styleId });
+  useThemeStore.setState({
+    packId,
+    themeName: mode,
+    ...(layoutId === undefined ? {} : { layoutId, styleId: getUiLayout(layoutId).styleId }),
+  });
   const account: AccountInfo = accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]);
   const fetchImpl = vi.fn<typeof fetch>((input) =>
     Promise.resolve(answer(String(input), scenario)),
@@ -171,6 +204,7 @@ async function observe(
     pack: root?.getAttribute("data-theme-pack") ?? null,
     mode: root?.getAttribute("data-theme") ?? null,
     style: root?.getAttribute("data-ui-style") ?? null,
+    layout: root?.getAttribute("data-ui-layout") ?? null,
     live: container.querySelector("[data-slot='live-indicator']") !== null,
   };
   unmount();
@@ -214,23 +248,18 @@ describe("theme packs do not change requests or route-guard outcomes", () => {
   }, 60_000);
 });
 
-describe("UI styles do not change requests or route-guard outcomes", () => {
+describe("layouts (and the UI styles they inherit) do not change requests or guard outcomes", () => {
   for (const [path, scenario] of CASES) {
-    it(`${path} (${scenario}) is identical under every UI style and mode`, async () => {
-      const baseline = await observe(
-        path,
-        scenario,
-        DEFAULT_THEME_PACK_ID,
-        "light",
-        "enterprise-fluent",
-      );
+    it(`${path} (${scenario}) is identical under every layout and mode`, async () => {
+      const baseline = await observe(path, scenario, DEFAULT_THEME_PACK_ID, "light", "briefing");
       expect(baseline.requests.length).toBeGreaterThan(0);
       expect(baseline.style).toBe("enterprise-fluent");
-      for (const styleId of UI_STYLE_IDS) {
+      for (const layoutId of FAKE_LAYOUTS) {
         for (const mode of THEME_NAMES) {
-          const run = await observe(path, scenario, DEFAULT_THEME_PACK_ID, mode, styleId);
-          // The style really was applied, so identical requests are not a vacuous result.
-          expect(run.style).toBe(styleId);
+          const run = await observe(path, scenario, DEFAULT_THEME_PACK_ID, mode, layoutId);
+          // The layout really was applied, so identical requests are not a vacuous result.
+          expect(run.layout).toBe(layoutId);
+          expect(run.style).toBe(getUiLayout(layoutId).styleId);
           expect(run.mode).toBe(mode);
           expect(run.requests).toEqual(baseline.requests);
           expect(run.outcome).toBe(baseline.outcome);
@@ -239,17 +268,48 @@ describe("UI styles do not change requests or route-guard outcomes", () => {
     }, 60_000);
   }
 
-  it("the Ops LIVE label is static: shown only in the Ops console, with no extra request", async () => {
-    const enterprise = await observe(
-      "/",
-      "allowed",
-      DEFAULT_THEME_PACK_ID,
-      "dark",
-      "enterprise-fluent",
-    );
-    const ops = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "dark", "ops-console");
-    expect(enterprise.live).toBe(false);
-    expect(ops.live).toBe(true);
-    expect(ops.requests).toEqual(enterprise.requests);
+  it("the Ops LIVE label is static: shown only in the Console layout, with no extra request", async () => {
+    const briefing = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "dark", "briefing");
+    const console_ = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "dark", "console");
+    expect(briefing.live).toBe(false);
+    expect(console_.live).toBe(true);
+    expect(console_.requests).toEqual(briefing.requests);
+  }, 60_000);
+});
+
+describe("layouts do not change requests or route-guard outcomes (PRP-142)", () => {
+  const PAGE_CASES = CASES.filter(([path]) => path !== "/");
+
+  it("Briefing is the built-in default and is the provider's data-ui-layout", async () => {
+    // Nothing seeds the layout here: this is what the store resolves with nothing stored.
+    const run = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "light", undefined);
+    expect(run.layout).toBe("briefing");
+    expect(run.requests.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  for (const [path, scenario] of PAGE_CASES) {
+    it(`${path} (${scenario}) is identical in Briefing and in Console, every mode`, async () => {
+      const baseline = await observe(path, scenario, DEFAULT_THEME_PACK_ID, "light", "briefing");
+      expect(baseline.layout).toBe("briefing");
+      for (const layoutId of FAKE_LAYOUTS) {
+        for (const mode of THEME_NAMES) {
+          const run = await observe(path, scenario, DEFAULT_THEME_PACK_ID, mode, layoutId);
+          // The layout really was applied, so identical requests are not a vacuous result.
+          expect(run.layout).toBe(layoutId);
+          expect(run.style).toBe(getUiLayout(layoutId).styleId);
+          expect(run.requests).toEqual(baseline.requests);
+          expect(run.outcome).toBe(baseline.outcome);
+        }
+      }
+    }, 60_000);
+  }
+
+  it("the home route: another layout's chrome adds no request beyond what Briefing makes", async () => {
+    const briefing = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "light", "briefing");
+    const layout = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "light", "console");
+    expect(layout.layout).toBe("console");
+    const briefingKeys = new Set(briefing.requests.map((r) => `${r.method} ${r.url}`));
+    const extra = layout.requests.filter((r) => !briefingKeys.has(`${r.method} ${r.url}`));
+    expect(extra).toEqual([]);
   }, 60_000);
 });

@@ -1,6 +1,7 @@
 export const STRINGS = {
   pageTitle: "Execution control",
-  pageDescription:
+  pageDescription: "Emergency disable state for the action executor.",
+  pageHelp:
     "Emergency disable state for the action executor. While it is on, no action is applied.",
   loading: "Loading execution control state",
   failedTitle: "Execution control state could not be loaded",

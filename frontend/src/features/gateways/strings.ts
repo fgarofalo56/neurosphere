@@ -2,7 +2,9 @@
 export const STRINGS = {
   title: "Gateways",
   description:
-    "Observe mode only reads a gateway. Manage mode lets approved actions change it. The switch drafts an audited action: nothing changes until it is validated, confirmed and approved by another person.",
+    "Registered gateways in this domain, and whether each is only observed or also managed.",
+  help: "Observe mode only reads a gateway. Manage mode lets approved actions change it. The switch drafts an audited action: nothing changes until it is validated, confirmed and approved by another person.",
+  domainNext: "Choose a domain in the header, then the gateways appear.",
   navLabel: "Gateways",
   loading: "Loading...",
   domainRequired: "Choose a domain to view gateways.",
@@ -35,7 +37,10 @@ export const STRINGS = {
   detail: {
     title: "Gateway detail",
     description:
-      "Read-only inventory of one registered gateway: APIs, products, backends, policy fragment names and subscription ids. No keys or policy XML are shown.",
+      "Read-only inventory of one registered gateway: APIs, products, backends and policies.",
+    help: "Shows policy fragment names and subscription ids only. No keys or policy XML are shown.",
+    emptyTableNext: "Open Admin Gateways to refresh the inventory",
+    noInventoryNext: "Open Admin Gateways to sync this gateway",
     back: "Back to gateways",
     idRequired: "Choose a gateway from the list to see its inventory.",
     notFound: "Gateway not found, or not visible to you.",

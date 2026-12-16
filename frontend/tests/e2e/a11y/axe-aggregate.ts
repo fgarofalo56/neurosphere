@@ -20,6 +20,12 @@ export const PACKS = ["default", "sample-agency"] as const;
 /** PRP-30 UI styles; enterprise-fluent is the built-in default. */
 export const STYLES = ["enterprise-fluent", "ops-console"] as const;
 export type StyleId = (typeof STYLES)[number];
+/**
+ * PRP-142 layouts (Console, Briefing, Map). Seeded as `layoutId` in ns.theme; with none seeded the
+ * built-in default (Briefing) applies, and a seeded `styleId` maps once to its layout.
+ */
+export const LAYOUTS = ["console", "briefing", "map"] as const;
+export type LayoutChoice = (typeof LAYOUTS)[number];
 
 export type Impact = "critical" | "serious" | "moderate" | "minor";
 
@@ -40,6 +46,8 @@ export interface AxeRecord {
   readonly packId: string;
   /** UI style seeded for this check; absent when none was seeded (built-in default). */
   readonly styleId?: string;
+  /** Layout seeded for this check (PRP-142); absent when none was seeded (built-in default). */
+  readonly layoutId?: string;
   readonly sandboxMode: boolean;
   readonly counts: Record<Impact, number>;
   readonly violations: readonly ViolationRecord[];
@@ -63,8 +71,8 @@ export function writeAggregate(): void {
   const records = files
     .map((f) => JSON.parse(readFileSync(join(RECORD_DIR, f), "utf8")) as AxeRecord)
     .sort((a, b) =>
-      `${a.kind}${a.pattern}${a.mode}${a.packId}${a.styleId ?? ""}${a.sandboxMode}`.localeCompare(
-        `${b.kind}${b.pattern}${b.mode}${b.packId}${b.styleId ?? ""}${b.sandboxMode}`,
+      `${a.kind}${a.pattern}${a.mode}${a.packId}${a.styleId ?? ""}${a.layoutId ?? ""}${a.sandboxMode}`.localeCompare(
+        `${b.kind}${b.pattern}${b.mode}${b.packId}${b.styleId ?? ""}${b.layoutId ?? ""}${b.sandboxMode}`,
       ),
     );
   const byImpact: Record<Impact, number> = { critical: 0, serious: 0, moderate: 0, minor: 0 };
@@ -79,6 +87,7 @@ export function writeAggregate(): void {
     modes: MODES,
     packs: PACKS,
     styles: STYLES,
+    layouts: LAYOUTS,
     totals: {
       checks: records.length,
       routes: new Set(records.filter((r) => r.kind === "route").map((r) => r.pattern)).size,

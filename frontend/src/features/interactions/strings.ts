@@ -4,8 +4,10 @@ import type { InteractionRecord, PurposeCode } from "./types";
 export const STRINGS = {
   title: "Interactions",
   description:
-    "Captured AI interactions: metadata, detector findings and redaction state. Content stays encrypted; revealing it needs the time-bound interaction investigator role, a stated purpose, and is audited.",
+    "Captured AI interactions: who and what was involved, what the detectors found, and whether content was redacted.",
+  help: "Content stays encrypted. Revealing it needs the time-bound interaction investigator role and a stated purpose, and is audited.",
   domainRequired: "Choose a domain to view its interactions.",
+  domainNext: "Choose a domain in the header or in the picker, then the list fills in.",
   domainLabel: "Interaction domain",
   filtersHeading: "Filters",
   filters: {
@@ -24,6 +26,7 @@ export const STRINGS = {
   },
   listHeading: "Interaction list",
   noInteractions: "No interactions match these filters.",
+  noInteractionsNext: "Check what is being captured",
   loading: "Loading...",
   loadMore: "Show more interactions",
   columns: {
@@ -133,6 +136,7 @@ export const STRINGS = {
       "The purpose was refused. Choose one of the listed purposes and check the case reference.",
     invalid: "The request was refused as invalid.",
     explorerUnconfiguredTitle: "Interaction explorer not configured",
+    explorerUnconfiguredNext: "Open Capture settings to turn it on",
     explorerUnconfigured:
       "This deployment has no interaction explorer: content capture is opt-in and is not configured here. An administrator can enable capture and the explorer.",
     exportUnconfigured: "Interaction exports are not configured in this deployment.",

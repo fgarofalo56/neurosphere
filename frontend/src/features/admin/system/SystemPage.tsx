@@ -2,15 +2,17 @@ import type { ReactElement } from "react";
 import { ForbiddenError, type ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
   StatusPill,
+  humanizeId,
   type StatusTone,
 } from "../../../design-system";
-import { AdminTabs } from "../shared/AdminTabs";
+import { ADMIN_HOME_PATH } from "../shared/adminPaths";
 import { QueryErrorState } from "../shared/AdminStates";
+import { ADMIN_FEATURES_ROUTE } from "../sources/apiPaths";
 import {
   asList,
   useChecklist,
@@ -44,6 +46,34 @@ function Loading({ label }: { readonly label: string }): ReactElement {
   );
 }
 
+/**
+ * A technical name in product words first; the technical name is secondary text beside it. The
+ * words come from the product vocabulary when known, else are derived from the name.
+ */
+function NamedByProduct({
+  name,
+  words,
+}: {
+  readonly name: string;
+  readonly words?: string | undefined;
+}): ReactElement {
+  return (
+    <span data-testid="technical-name">
+      <span>{words ?? humanizeId(name)}</span> <code data-slot="technical-name">{name}</code>
+    </span>
+  );
+}
+
+/** Failed components first, then the ones that work, then the ones that are off. */
+const STATE_RANK: Record<ComponentState, number> = { failed: 0, ok: 1, disabled: 2, not_built: 3 };
+
+/** An unexpected state (a newer API) sorts after every known one instead of producing NaN. */
+function stateRank(state: string): number {
+  return Object.prototype.hasOwnProperty.call(STATE_RANK, state)
+    ? STATE_RANK[state as ComponentState]
+    : Object.keys(STATE_RANK).length;
+}
+
 /** Reasons are codes from the API (never a host or a secret); they render as the code. */
 function Reason({ value }: { readonly value: string | null }): ReactElement {
   return value === null ? <span>{S.noReason}</span> : <code>{value}</code>;
@@ -70,16 +100,26 @@ function ComponentsPanel(): ReactElement {
     return <QueryErrorState error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (query.isPending) return <Loading label={S.loadingStatus} />;
-  const components = asList(query.data.components);
+  const components = [...asList(query.data.components)].sort(
+    (a, b) => stateRank(a.state) - stateRank(b.state),
+  );
+  const working = components.filter((c) => c.state === "ok").length;
+  const attention = components.filter((c) => c.state === "failed").length;
   return (
     <>
       <p data-testid="ready-state">{query.data.ready ? S.ready : S.notReady}</p>
+      {components.length === 0 ? null : (
+        <p data-testid="system-summary">{S.summary(working, components.length, attention)}</p>
+      )}
       <p data-testid="stored-settings-state">
-        {S.storedSettings(query.data.stored_settings?.status ?? "unknown")}
+        {S.storedSettings(query.data.stored_settings?.status ?? S.notReported)}
       </p>
       {components.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.noComponents} />
+          <EmptyStateWithNext
+            title={S.noComponents}
+            next={{ label: S.noComponentsNext, to: ADMIN_HOME_PATH }}
+          />
         </div>
       ) : (
         <DataTable
@@ -88,7 +128,13 @@ function ComponentsPanel(): ReactElement {
           getRowId={(row) => row.name}
           getRowProps={() => ({ "data-testid": "component-row" })}
           columns={[
-            { key: "name", header: S.headers.component, render: (row) => row.name },
+            {
+              key: "name",
+              header: S.headers.component,
+              render: (row) => (
+                <NamedByProduct name={row.name} words={S.componentWords[row.name]} />
+              ),
+            },
             {
               key: "state",
               header: S.headers.state,
@@ -123,7 +169,10 @@ function ChecklistPanel(): ReactElement {
   if (items.length === 0) {
     return (
       <div data-testid="empty-state">
-        <EmptyState title={S.noChecklist} />
+        <EmptyStateWithNext
+          title={S.noChecklist}
+          next={{ label: S.noChecklistNext, to: ADMIN_HOME_PATH }}
+        />
       </div>
     );
   }
@@ -134,8 +183,18 @@ function ChecklistPanel(): ReactElement {
       getRowId={(row) => row.item_id}
       getRowProps={() => ({ "data-testid": "checklist-row" })}
       columns={[
-        { key: "item", header: S.headers.item, render: (row) => row.item_id },
-        { key: "component", header: S.headers.component, render: (row) => row.component },
+        {
+          key: "item",
+          header: S.headers.item,
+          render: (row) => <NamedByProduct name={row.item_id} />,
+        },
+        {
+          key: "component",
+          header: S.headers.component,
+          render: (row) => (
+            <NamedByProduct name={row.component} words={S.componentWords[row.component]} />
+          ),
+        },
         {
           key: "status",
           header: S.headers.status,
@@ -164,7 +223,10 @@ function SettingsPanel(): ReactElement {
   if (items.length === 0) {
     return (
       <div data-testid="empty-state">
-        <EmptyState title={S.noSettings} />
+        <EmptyStateWithNext
+          title={S.noSettings}
+          next={{ label: S.noSettingsNext, to: `/${ADMIN_FEATURES_ROUTE}` }}
+        />
       </div>
     );
   }
@@ -175,7 +237,7 @@ function SettingsPanel(): ReactElement {
       getRowId={(row) => row.key}
       getRowProps={() => ({ "data-testid": "setting-row" })}
       columns={[
-        { key: "key", header: S.headers.key, render: (row) => row.key },
+        { key: "key", header: S.headers.key, render: (row) => <NamedByProduct name={row.key} /> },
         { key: "source", header: S.headers.source, render: (row) => S.source[row.source] },
         {
           key: "restart",
@@ -194,8 +256,7 @@ function SettingsPanel(): ReactElement {
  */
 export function SystemPage(): ReactElement {
   return (
-    <PageTemplate title={S.title} description={S.description} layout="stack">
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp} layout="stack">
       <Panel title={S.componentsTitle}>
         <ComponentsPanel />
       </Panel>

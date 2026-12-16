@@ -32,3 +32,30 @@ test("an admin creates a connector with a Key Vault reference", async ({ page })
   await expect(page.getByTestId("connector-row").filter({ hasText: "otel-e2e" })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
 });
+
+// PRP-142 item 11: while the status request is in flight the page shows a pending state, never
+// the words "unavailable". The response is held with a per-test route (no shared mock state).
+test("a delayed status response shows a skeleton and never 'unavailable'", async ({ page }) => {
+  await actAsAdmin(page);
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/admin/sources/status", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await page.goto("/admin/sources/connectors");
+  await expect(page.getByTestId("connector-row").first()).toBeVisible();
+  await expect(page.getByTestId("status-loading")).toHaveCount(4);
+  await expect(
+    page
+      .getByTestId("first-sources-panel")
+      .locator('[data-slot="status-pill"][data-tone="pending"]'),
+  ).toHaveCount(4);
+  await expect(page.getByText(/unavailable/i)).toHaveCount(0);
+
+  release();
+  await expect(page.getByTestId("status-loading")).toHaveCount(0);
+  await expect(page.getByText(/unavailable/i)).toHaveCount(0);
+});

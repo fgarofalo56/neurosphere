@@ -1,7 +1,7 @@
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { Link } from "react-router";
-import { HealthIndicator, NodeTypeIcon } from "../../design-system";
+import { EntityName, HealthIndicator, NodeTypeIcon } from "../../design-system";
 import { useCardClasses } from "./card";
 import { isCoreKind as isCore, kindToNodeType } from "./appearance";
 import { IMPACT_STRINGS } from "./impact/strings";
@@ -128,10 +128,7 @@ export function NodePanel({
         )}
       </div>
       <p className={styles.name} data-testid="panel-label">
-        {attrs.label}
-      </p>
-      <p className={styles.muted}>
-        <small>{nodeId}</small>
+        <EntityName name={attrs.label} id={nodeId} kind={kindLabel(attrs.kind).toLowerCase()} />
       </p>
       {isCluster ? (
         <p data-testid="panel-members">

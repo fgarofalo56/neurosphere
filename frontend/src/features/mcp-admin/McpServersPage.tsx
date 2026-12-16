@@ -3,7 +3,7 @@ import { useState, type ReactElement } from "react";
 import { Link } from "react-router";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   StatusPill,
@@ -46,7 +46,10 @@ function ListBody(): ReactElement {
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={STRINGS.empty} />
+          <EmptyStateWithNext
+            title={STRINGS.empty}
+            nextText="Register a server with the form on this page."
+          />
         </div>
       ) : (
         <DataTable
@@ -110,7 +113,8 @@ export function McpServersPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.listTitle}
-      description={STRINGS.listDescription}
+      summary={STRINGS.listDescription}
+      help={STRINGS.listHelp}
       actions={<RegisterServerDialog />}
     >
       <ListBody />

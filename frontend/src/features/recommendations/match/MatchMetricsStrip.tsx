@@ -1,6 +1,6 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
-import { KpiCard } from "../../../design-system";
+import { ErrorState, KpiCard } from "../../../design-system";
 import { useMatchCompleteness, useMatchMetrics } from "./hooks";
 import { MATCH_STRINGS } from "./strings";
 
@@ -16,6 +16,8 @@ const useStyles = makeStyles({
   note: { color: tokens.colorNeutralForeground2, fontSize: tokens.fontSizeBase200 },
 });
 
+const CATALOG_PATH = "/catalog";
+
 export function percentText(rate: number | null): string {
   return rate === null ? MATCH_STRINGS.metrics.noFeedback : `${String(Math.round(rate * 100))}%`;
 }
@@ -27,19 +29,28 @@ export function MatchMetricsStrip({ domainId }: { readonly domainId: string }): 
   const metrics = useMatchMetrics({ domainId });
   const completeness = useMatchCompleteness({});
 
-  const completenessValue =
+  const completenessRatio =
     completeness.data?.state === "present" && typeof completeness.data.data.ratio === "number"
-      ? percentText(completeness.data.data.ratio)
-      : MATCH_STRINGS.completeness.notAvailable;
+      ? completeness.data.data.ratio
+      : undefined;
 
   return (
     <section aria-label={M.section} data-testid="match-metrics">
       <h2>{M.title}</h2>
       <div className={styles.strip}>
         {metrics.isError ? (
-          <p data-testid="match-metrics-unavailable">{M.unavailable}</p>
+          <ErrorState
+            variant="inline"
+            title={M.unavailable}
+            testId="match-metrics-unavailable"
+            onRetry={() => void metrics.refetch()}
+          />
         ) : metrics.isPending ? (
-          <p aria-busy="true">{MATCH_STRINGS.loading}</p>
+          <>
+            {[M.matches, M.accepts, M.rejects, M.acceptanceRate].map((label) => (
+              <KpiCard key={label} label={label} state="loading" />
+            ))}
+          </>
         ) : (
           <>
             <KpiCard label={M.matches} value={String(metrics.data.matches)} />
@@ -54,7 +65,15 @@ export function MatchMetricsStrip({ domainId }: { readonly domainId: string }): 
         )}
         <KpiCard
           label={MATCH_STRINGS.completeness.title}
-          value={completenessValue}
+          state={
+            completeness.isPending
+              ? "loading"
+              : completenessRatio === undefined
+                ? "no-data"
+                : "value"
+          }
+          {...(completenessRatio !== undefined && { value: percentText(completenessRatio) })}
+          next={{ label: MATCH_STRINGS.completeness.next, to: CATALOG_PATH }}
           testId="match-completeness"
         />
       </div>

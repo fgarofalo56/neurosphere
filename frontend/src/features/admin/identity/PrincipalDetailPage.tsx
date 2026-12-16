@@ -11,7 +11,8 @@ import { Link, useSearchParams } from "react-router";
 import { StaleVersionError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   Panel,
@@ -20,7 +21,6 @@ import {
 } from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { ADMIN_IDENTITY_ROUTE } from "../shared/adminPaths";
-import { AdminTabs } from "../shared/AdminTabs";
 import { CopyableId, QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import { ChangeControls } from "./ChangeControls";
 import {
@@ -41,6 +41,7 @@ import {
 import { useIdentityChange, useInvalidateIdentity, usePrincipal } from "./hooks";
 import { IDENTITY_STRINGS as S } from "./strings";
 import type { PrincipalSummary } from "./types";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 const useStyles = makeStyles({
   stack: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalM },
@@ -145,7 +146,7 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
 
       <Panel title={S.sections.memberships}>
         {summary.memberships.length === 0 ? (
-          <EmptyState title={S.emptySection.memberships} />
+          <EmptyStateWithNext title={S.emptySection.memberships} next={ADMIN_NEXT.domains} />
         ) : (
           <DataTable
             label={S.sections.memberships}
@@ -153,7 +154,11 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
             getRowId={(row) => row.domainId}
             getRowProps={() => ({ "data-testid": "membership-row" })}
             columns={[
-              { key: "domain", header: S.headers.domains, render: (row) => row.domainId },
+              {
+                key: "domain",
+                header: S.headers.domains,
+                render: (row) => <EntityName id={row.domainId} kind="domain" />,
+              },
               {
                 key: "actions",
                 header: S.headers.actions,
@@ -176,7 +181,7 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
 
       <Panel title={S.sections.assignments}>
         {summary.assignments.length === 0 ? (
-          <EmptyState title={S.emptySection.assignments} />
+          <EmptyStateWithNext title={S.emptySection.assignments} next={ADMIN_NEXT.identity} />
         ) : (
           <DataTable
             label={S.sections.assignments}
@@ -188,7 +193,16 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
               {
                 key: "domains",
                 header: S.headers.domains,
-                render: (row) => (row.domain_ids.length === 0 ? "-" : row.domain_ids.join(", ")),
+                render: (row) =>
+                  row.domain_ids.length === 0 ? (
+                    "-"
+                  ) : (
+                    <span style={{ display: "inline-flex", flexDirection: "column", rowGap: 4 }}>
+                      {row.domain_ids.map((id) => (
+                        <EntityName key={id} id={id} kind="domain" />
+                      ))}
+                    </span>
+                  ),
               },
               {
                 key: "expires",
@@ -218,7 +232,7 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
 
       <Panel title={S.sections.grants}>
         {summary.grants.length === 0 ? (
-          <EmptyState title={S.emptySection.grants} />
+          <EmptyStateWithNext title={S.emptySection.grants} next={ADMIN_NEXT.identity} />
         ) : (
           <DataTable
             label={S.sections.grants}
@@ -226,7 +240,11 @@ function Detail({ principalId }: { readonly principalId: string }): ReactElement
             getRowId={(row) => row.grant_id}
             getRowProps={() => ({ "data-testid": "grant-row" })}
             columns={[
-              { key: "resource", header: S.headers.resource, render: (row) => row.resource_id },
+              {
+                key: "resource",
+                header: S.headers.resource,
+                render: (row) => <EntityName id={row.resource_id} />,
+              },
               {
                 key: "permissions",
                 header: S.headers.permissions,
@@ -299,11 +317,10 @@ export function PrincipalDetailPage(): ReactElement {
   const [params] = useSearchParams();
   const principalId = params.get("principal_id") ?? "";
   return (
-    <PageTemplate title={S.detailTitle} description={S.listDescription}>
-      <AdminTabs />
+    <PageTemplate title={S.detailTitle} summary={S.listDescription} help={S.listHelp}>
       <Link to={`/${ADMIN_IDENTITY_ROUTE}`}>{S.backToList}</Link>
       {principalId === "" ? (
-        <EmptyState title={S.noPrincipal} testId="empty-state" />
+        <EmptyStateWithNext title={S.noPrincipal} next={ADMIN_NEXT.identity} testId="empty-state" />
       ) : (
         <Detail principalId={principalId} />
       )}

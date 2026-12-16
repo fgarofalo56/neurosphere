@@ -1,5 +1,6 @@
 /** Runtime configuration (C7): fetched from /config.json at startup, validated by hand. */
 
+import { isLayoutId, type LayoutId } from "../design-system/layouts";
 import { isUiStyleId, type UiStyleId } from "../design-system/styles";
 import { isThemeName, isThemePackId } from "../design-system/theme-store";
 import type { ThemeName } from "../design-system/tokens";
@@ -19,6 +20,8 @@ export interface AppConfig {
   readonly defaultThemeMode?: ThemeName;
   /** Deployment default UI style id. Presentation only; a user's saved choice wins. */
   readonly defaultUiStyle?: UiStyleId;
+  /** Deployment default layout id (PRP-142). Presentation only; a user's saved choice wins. */
+  readonly defaultLayout?: LayoutId;
 }
 
 export class ConfigError extends Error {
@@ -76,6 +79,11 @@ export function parseConfig(raw: unknown): AppConfig {
     problems.push('"defaultUiStyle" must be "ops-console" or "enterprise-fluent"');
   }
 
+  const layout = raw["defaultLayout"];
+  if (layout !== undefined && !isLayoutId(layout)) {
+    problems.push('"defaultLayout" must be "console", "briefing" or "map"');
+  }
+
   const cloud = raw["cloud"];
   if (problems.length > 0 || !isCloud(cloud)) throw new ConfigError(problems);
 
@@ -88,6 +96,7 @@ export function parseConfig(raw: unknown): AppConfig {
     ...(isThemePackId(themePack) ? { defaultThemePack: themePack } : {}),
     ...(isThemeName(themeMode) ? { defaultThemeMode: themeMode } : {}),
     ...(isUiStyleId(uiStyle) ? { defaultUiStyle: uiStyle } : {}),
+    ...(isLayoutId(layout) ? { defaultLayout: layout } : {}),
   };
 }
 

@@ -306,3 +306,52 @@ describe("ControlDetailPage", () => {
     expect(await screen.findByTestId("forbidden-state")).toBeTruthy();
   });
 });
+
+describe("PRP-142 item 10: designed states and next steps", () => {
+  const DETAIL = `/compliance/control?compliance_domain=${encodeURIComponent(DOMAIN)}&framework=${FRAMEWORK}&control=`;
+
+  it("shows a 403 as No access", async () => {
+    useApi({ bundle: () => problem(403, "permission_missing") });
+    renderAt(<CompliancePage />, PAGE);
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeTruthy();
+  });
+
+  it("an empty bundle links to the connected sources", async () => {
+    useApi({ bundle: () => json(bundle({ controls: [], observations: [] })) });
+    renderAt(<CompliancePage />, PAGE);
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/admin/sources/connectors");
+  });
+
+  it("a control that is not in the bundle links back to the mapped controls", async () => {
+    useApi();
+    renderAt(<ControlDetailPage />, `${DETAIL}nist-ai-rmf.nope`);
+    const missing = await screen.findByTestId("control-missing");
+    const href = new URL(within(missing).getByRole("link").getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/compliance");
+    expect(href.searchParams.get("framework")).toBe(FRAMEWORK);
+  });
+
+  it("the domain-unavailable state says what to do next", async () => {
+    useApi();
+    const base = activeFetch;
+    activeFetch = (input, init) => {
+      const url = new URL(typeof input === "string" ? input : (input as Request).url);
+      return url.pathname === "/api/v1/audit/domains"
+        ? Promise.resolve(json({ items: [] }))
+        : base(input, init);
+    };
+    renderAt(<CompliancePage />, "/compliance");
+    const state = await screen.findByTestId("compliance-domain-unavailable");
+    expect(within(state).getByText(STRINGS.domainUnavailableNext)).toBeTruthy();
+  });
+
+  it("keeps the page top to one short sentence", async () => {
+    useApi();
+    renderAt(<CompliancePage />, PAGE);
+    await screen.findByTestId("bundle-body");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+  });
+});

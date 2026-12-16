@@ -12,7 +12,8 @@ import { useState, type ReactElement } from "react";
 import { ForbiddenError, type ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   Panel,
@@ -20,7 +21,6 @@ import {
   Timestamp,
 } from "../../../design-system";
 import { auditPaths } from "../shared/adminPaths";
-import { AdminTabs } from "../shared/AdminTabs";
 import { CursorPager, QueryErrorState, changeErrorText } from "../shared/AdminStates";
 import { asList } from "../shared/systemHooks";
 import { adminDownload, useAdminTransport } from "../shared/transport";
@@ -36,6 +36,7 @@ import {
   type AuditRecordView,
 } from "./hooks";
 import { AUDIT_STRINGS as S } from "./strings";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 const useStyles = makeStyles({
   form: {
@@ -121,7 +122,16 @@ function RecordsTable({
           header: S.headers.time,
           render: (row) => <Timestamp value={row.record.recorded_at} />,
         },
-        { key: "domain", header: S.headers.domain, render: (row) => row.domain ?? "-" },
+        {
+          key: "domain",
+          header: S.headers.domain,
+          render: (row) =>
+            row.domain === null || row.domain === undefined ? (
+              "-"
+            ) : (
+              <EntityName id={row.domain} kind="domain" />
+            ),
+        },
         { key: "operation", header: S.headers.operation, render: (row) => row.record.operation },
         {
           key: "kind",
@@ -174,7 +184,7 @@ function SearchResults({ filters }: { readonly filters: AuditFilters }): ReactEl
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} />
+          <EmptyStateWithNext title={S.empty} next={ADMIN_NEXT.system} />
         </div>
       ) : (
         <RecordsTable rows={hitRows(items)} label={S.tabs.search} />
@@ -202,7 +212,7 @@ function DenialsResults(): ReactElement {
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.emptyDenials} />
+          <EmptyStateWithNext title={S.emptyDenials} next={ADMIN_NEXT.identity} />
         </div>
       ) : (
         <RecordsTable
@@ -435,8 +445,7 @@ export function AdminAuditPage(): ReactElement {
   const rangeError = rangeProblem(form.sinceLocal, form.untilLocal);
   // The export follows the applied filters, so what is downloaded is what the table shows.
   return (
-    <PageTemplate title={S.title} description={S.description}>
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp}>
       <SiemPanel />
       <Panel title={S.filtersLabel}>
         <FilterForm

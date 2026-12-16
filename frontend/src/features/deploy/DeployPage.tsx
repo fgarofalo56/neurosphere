@@ -39,7 +39,11 @@ export function DeployPage(): ReactElement {
   const name = STRINGS.steps[step] ?? "";
 
   return (
-    <PageTemplate title={STRINGS.pageTitle} description={STRINGS.pageDescription}>
+    <PageTemplate
+      title={STRINGS.pageTitle}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
+    >
       <div className={styles.stack}>
         <ol className={styles.steps} aria-label={STRINGS.stepsLabel}>
           {STRINGS.steps.map((s, i) => (

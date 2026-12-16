@@ -201,7 +201,7 @@ describe("replay viewer", () => {
 
   it("shows an empty state when the domain has no traces", async () => {
     setup("/replay/traces?domain_id=dom-1", { page: { items: [], next_cursor: null } });
-    expect((await screen.findByTestId("empty-state")).textContent).toBe(
+    expect((await screen.findByTestId("empty-state")).textContent).toContain(
       "No traces found for this domain.",
     );
   });

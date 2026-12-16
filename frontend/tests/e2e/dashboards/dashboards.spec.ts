@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../e2e-support/fixtures.ts";
 import { axeViolations } from "../../helpers/axe.ts";
+import { LAYOUTS, seedPreferences } from "../a11y/axe-support.ts";
+import { expectNavLink } from "../a11y/layout-chrome-support.ts";
 import {
   DOMAIN_FORBIDDEN,
   DOMAIN_OK,
@@ -159,7 +161,11 @@ test.describe("reconciliation view", () => {
     );
 
     await expect(page.getByTestId("reconciliation-view")).toBeVisible();
+    // The caveat lives in the help popover, not as a paragraph at the top of the page.
+    await expect(page.getByTestId("disclaimer")).toHaveCount(0);
+    await page.getByRole("button", { name: "About these figures" }).click();
     await expect(page.getByTestId("disclaimer")).toContainText("Not all spend is observable");
+    await page.keyboard.press("Escape");
 
     const gateway = page.getByTestId("source-gateway");
     await expect(gateway.getByTestId("granularity")).toHaveText("per request");
@@ -184,9 +190,13 @@ test.describe("reconciliation view", () => {
   });
 });
 
-test("navigation lists the dashboards and reconciliation entries", async ({ page }) => {
-  await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link", { name: "Cost dashboard" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Reconciliation" })).toBeVisible();
-});
+for (const layoutId of LAYOUTS) {
+  test(`navigation lists the dashboards and reconciliation entries in ${layoutId}`, async ({
+    page,
+  }) => {
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto("/");
+    await expectNavLink(page, layoutId, "Cost & usage", "Cost dashboard");
+    await expectNavLink(page, layoutId, "Cost & usage", "Reconciliation");
+  });
+}

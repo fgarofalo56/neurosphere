@@ -4,8 +4,7 @@ import type { CapturePolicyState } from "./types";
 export const OFF_REASON_TEXT: Readonly<Record<string, string>> = {
   capture_not_configured: "Interaction capture is not set up in this deployment.",
   setting_off: "The deployment-wide interaction capture setting is off.",
-  retention_not_enabled:
-    "The retention policy does not allow keeping prompt and response content.",
+  retention_not_enabled: "The retention policy does not allow keeping prompt and response content.",
   policy_limit_exceeded:
     "There are more capture policies than the service can load, so capture stays off.",
   no_policy: "No capture policy exists.",
@@ -37,7 +36,8 @@ export function offReasonText(code: string): string {
 
 export const CAPTURE_STRINGS = {
   title: "Interaction capture",
-  description:
+  description: "Capture policies and capture status.",
+  descriptionHelp:
     "Capture policies and capture status. This page shows policy settings and counters only: never prompt or response content, and never key material.",
   changeNote:
     "This page is read-only. A change to a capture policy is proposed as a capture_policy_change action, approved by a second steward, and executes once PRP-108 ships.",

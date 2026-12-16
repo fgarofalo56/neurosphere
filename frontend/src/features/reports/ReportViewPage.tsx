@@ -2,8 +2,15 @@ import { Button } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
-import { EmptyState, LoadingState, PageTemplate, Panel, Timestamp } from "../../design-system";
+import {
+  EmptyStateWithNext,
+  LoadingState,
+  PageTemplate,
+  Panel,
+  Timestamp,
+} from "../../design-system";
 import { ChartFrame } from "../charts";
+import { CONNECTORS_HREF } from "../source-status";
 import {
   Citations,
   DecisionControls,
@@ -34,10 +41,13 @@ function RunSection({ report }: { readonly report: ReportView }): ReactElement {
   const result = run.data;
   return (
     <Panel label={report.title} testId="run-section">
-      <p>{STRINGS.runDescription}</p>
       {result.status === "no_data" || result.chart_plan === null ? (
         <div role="status" data-testid="no-data-state">
-          <EmptyState title={STRINGS.noData} description={STRINGS.noDataDetail} />
+          <EmptyStateWithNext
+            title={STRINGS.noData}
+            description={STRINGS.noDataDetail}
+            next={{ label: STRINGS.noDataNext, to: CONNECTORS_HREF }}
+          />
         </div>
       ) : (
         <ChartFrame plan={result.chart_plan} title={report.title} />
@@ -98,9 +108,12 @@ export function ReportViewPage(): ReactElement {
 
   if (!enabled) {
     return (
-      <PageTemplate title={STRINGS.viewTitle}>
+      <PageTemplate title={STRINGS.viewTitle} summary={STRINGS.viewSummary}>
         <div data-testid="report-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.reportRequired}
+            next={{ label: STRINGS.reportRequiredNext, to: `/${REPORTS_LIST_ROUTE}` }}
+          />
         </div>
       </PageTemplate>
     );
@@ -126,7 +139,7 @@ export function ReportViewPage(): ReactElement {
   const canRun = !report.can_decide_publication;
 
   return (
-    <PageTemplate title={report.title}>
+    <PageTemplate title={report.title} summary={STRINGS.viewSummary}>
       <Panel label="Report details">
         <p>
           <PublicationBadge state={report.publication.state} />{" "}

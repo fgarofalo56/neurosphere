@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, vi, describe, expect, it } from "vitest";
 import { useNavGroupStore } from "./navGroupStore";
 import {
   NAV_GROUPS,
@@ -18,6 +18,23 @@ import {
 } from "../design-system";
 import { accountWith, domainEntry, renderShell, stubResizeObserver } from "./test-support";
 import { buildAppNavItems } from "./workspaceNav";
+
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
 
 beforeAll(stubResizeObserver);
 afterEach(() => {
@@ -187,14 +204,17 @@ describe("app shell", () => {
     }
   });
 
-  it("offers a UI style radio group that switches the style without a request", async () => {
+  it("offers a Layout radio group (no UI style group) that switches without a request", async () => {
     const { fetchImpl } = renderRealNav(["Viewer"]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Account: Viewer" }));
-    const ops = await screen.findByRole("menuitemradio", { name: "Ops console" });
-    expect(screen.getByRole("menuitemradio", { name: "Enterprise Fluent" })).toBeInTheDocument();
+    const consoleRadio = await screen.findByRole("menuitemradio", { name: "Console" });
+    expect(screen.getByRole("menuitemradio", { name: "Briefing" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitemradio", { name: "Map" })).toBeInTheDocument();
+    expect(screen.queryByText("UI style")).toBeNull();
     const before = fetchImpl.mock.calls.length;
-    await user.click(ops);
+    await user.click(consoleRadio);
+    expect(useThemeStore.getState().layoutId).toBe("console");
     expect(useThemeStore.getState().styleId).toBe("ops-console");
     expect(fetchImpl.mock.calls.length).toBe(before);
   });

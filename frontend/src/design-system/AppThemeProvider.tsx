@@ -1,5 +1,6 @@
 import { FluentProvider, makeStaticStyles, tokens } from "@fluentui/react-components";
 import { useMemo, type ReactNode } from "react";
+import { UiLayoutContext, getUiLayout } from "./layouts";
 import { useThemeStore } from "./theme-store";
 import { UiStyleContext, getUiStyle, resolveStyledTheme, resolveUiStyle } from "./styles";
 import { getThemePack } from "./themes";
@@ -32,8 +33,11 @@ export interface AppThemeProviderProps {
 export function AppThemeProvider({ children }: AppThemeProviderProps) {
   const themeName = useThemeStore((s) => s.themeName);
   const packId = useThemeStore((s) => s.packId);
-  const styleId = useThemeStore((s) => s.styleId);
-  const style = getUiStyle(styleId);
+  const layoutId = useThemeStore((s) => s.layoutId);
+  const layout = getUiLayout(layoutId);
+  // The layout names the style it inherits (PRP-142 clarification 1); the store's `styleId` is
+  // derived from it, so the provider reads the layout directly.
+  const style = getUiStyle(layout.styleId);
   const theme = useMemo(
     () => resolveStyledTheme(getThemePack(packId), themeName, style),
     [packId, themeName, style],
@@ -47,8 +51,11 @@ export function AppThemeProvider({ children }: AppThemeProviderProps) {
       data-theme={themeName}
       data-theme-pack={getThemePack(packId).id}
       data-ui-style={style.id}
+      data-ui-layout={layout.id}
     >
-      <UiStyleContext.Provider value={uiStyle}>{children}</UiStyleContext.Provider>
+      <UiLayoutContext.Provider value={layout}>
+        <UiStyleContext.Provider value={uiStyle}>{children}</UiStyleContext.Provider>
+      </UiLayoutContext.Provider>
     </FluentProvider>
   );
 }

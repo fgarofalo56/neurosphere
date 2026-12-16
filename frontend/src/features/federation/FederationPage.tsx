@@ -5,7 +5,8 @@ import { useSearchParams } from "react-router";
 import { ForbiddenError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -14,8 +15,10 @@ import {
   Timestamp,
   formatCurrency,
   formatNumber,
+  humanizeId,
   type DataTableColumn,
 } from "../../design-system";
+import { CONNECTORS_HREF } from "../source-status";
 import { ForbiddenState } from "../workspaces";
 import {
   groupByCurrency,
@@ -26,6 +29,8 @@ import {
   type MergedSummary,
 } from "./data";
 import { DAY_OPTIONS, DEFAULT_DAYS, STRINGS } from "./strings";
+
+const SYSTEM_HREF = "/admin/system";
 
 const useStyles = makeStyles({
   stack: { display: "flex", flexDirection: "column", rowGap: tokens.spacingVerticalL },
@@ -68,18 +73,34 @@ const CELL_NOTE: Record<CellOutcome["state"], string> = {
   unavailable: STRINGS.cellUnavailableNote,
 };
 
+const CELL_LABEL: Record<CellOutcome["state"], string> = {
+  ok: STRINGS.cellOk,
+  denied: STRINGS.cellDenied,
+  unavailable: STRINGS.cellUnavailable,
+};
+
 const CELL_COLUMNS: DataTableColumn<CellOutcome>[] = [
-  { key: "cell", header: STRINGS.columns.cell, render: (c) => c.cell_id },
+  {
+    key: "cell",
+    header: STRINGS.columns.cell,
+    render: (c) => <EntityName id={c.cell_id} kind="cell" />,
+  },
   {
     key: "state",
     header: STRINGS.columns.state,
-    render: (c) => <StatusPill tone={c.state === "ok" ? "success" : "warning"} label={c.state} />,
+    render: (c) => (
+      <StatusPill tone={c.state === "ok" ? "success" : "warning"} label={CELL_LABEL[c.state]} />
+    ),
   },
   { key: "note", header: STRINGS.columns.note, render: (c) => CELL_NOTE[c.state] },
 ];
 
 const DOMAIN_COLUMNS: DataTableColumn<DomainSummary>[] = [
-  { key: "domain", header: STRINGS.columns.domain, render: (d) => d.domain_id },
+  {
+    key: "domain",
+    header: STRINGS.columns.domain,
+    render: (d) => <EntityName id={d.domain_id} kind="domain" />,
+  },
   { key: "req", header: STRINGS.columns.requests, render: (d) => countText(d.request_count) },
   { key: "err", header: STRINGS.columns.errors, render: (d) => countText(d.error_count) },
   {
@@ -152,7 +173,10 @@ function Summary({ data }: { readonly data: MergedSummary }): ReactElement {
       </dl>
       <Panel title={STRINGS.cellsTitle} landmark="region" testId="cells-panel">
         {data.cells.length === 0 ? (
-          <EmptyState title={STRINGS.noCells} />
+          <EmptyStateWithNext
+            title={STRINGS.noCells}
+            next={{ label: STRINGS.noCellsNext, to: SYSTEM_HREF }}
+          />
         ) : (
           <DataTable
             label={STRINGS.cellsTitle}
@@ -165,7 +189,10 @@ function Summary({ data }: { readonly data: MergedSummary }): ReactElement {
       </Panel>
       <Panel title={STRINGS.totalsTitle} landmark="region" testId="totals-panel">
         {groups.length === 0 ? (
-          <EmptyState title={STRINGS.noTotals} />
+          <EmptyStateWithNext
+            title={STRINGS.noTotals}
+            next={{ label: STRINGS.noDataNext, to: CONNECTORS_HREF }}
+          />
         ) : (
           <div className={styles.stack}>
             {groups.map(([currency, totals]) => (
@@ -184,7 +211,10 @@ function Summary({ data }: { readonly data: MergedSummary }): ReactElement {
       </Panel>
       <Panel title={STRINGS.domainsTitle} landmark="region" testId="domains-panel">
         {data.domains.length === 0 ? (
-          <EmptyState title={STRINGS.noDomains} />
+          <EmptyStateWithNext
+            title={STRINGS.noDomains}
+            next={{ label: STRINGS.noDataNext, to: CONNECTORS_HREF }}
+          />
         ) : (
           <DataTable
             label={STRINGS.domainsTitle}
@@ -269,7 +299,9 @@ export function FederationPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageSummary}
+      help={<p>{STRINGS.pageHelp}</p>}
+      helpLabel={STRINGS.helpLabel}
       toolbarLabel={STRINGS.toolbarLabel}
       toolbar={
         <>
@@ -287,7 +319,7 @@ export function FederationPage(): ReactElement {
               <option value="">{STRINGS.allCells}</option>
               {options.map((id) => (
                 <option key={id} value={id}>
-                  {id}
+                  {humanizeId(id)}
                 </option>
               ))}
             </Select>

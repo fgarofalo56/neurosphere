@@ -3,17 +3,17 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { type ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
   StatusPill,
 } from "../../../design-system";
-import { AdminTabs } from "../shared/AdminTabs";
 import { QueryErrorState } from "../shared/AdminStates";
 import { useQuarantineList, useQuarantineRecord, type QuarantineFilters } from "./hooks";
 import { QUARANTINE_STRINGS as S, REASON_TEXT, reasonText } from "./strings";
 import { QUARANTINE_REASONS, type QuarantineRecord } from "./types";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 export const QUARANTINE_UNCONFIGURED = "quarantine_unconfigured";
 export const QUARANTINE_NOT_FOUND = "quarantine_record_not_found";
@@ -246,7 +246,11 @@ function ListPanel({
     if (reasonOf(query.error) === QUARANTINE_UNCONFIGURED) {
       return (
         <div data-testid="quarantine-not-configured">
-          <EmptyState title={S.notConfigured} description={S.notConfiguredHint} />
+          <EmptyStateWithNext
+            title={S.notConfigured}
+            next={ADMIN_NEXT.system}
+            description={S.notConfiguredHint}
+          />
         </div>
       );
     }
@@ -260,7 +264,11 @@ function ListPanel({
       {page.truncated ? <p data-testid="quarantine-truncated">{S.truncated}</p> : null}
       {page.items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty} description={S.emptyHint} />
+          <EmptyStateWithNext
+            title={S.empty}
+            next={ADMIN_NEXT.coverage}
+            description={S.emptyHint}
+          />
         </div>
       ) : (
         <DataTable
@@ -338,8 +346,7 @@ export function QuarantinePage(): ReactElement {
   const [filters, setFilters] = useState<QuarantineFilters>(NO_FILTERS);
   const [selected, setSelected] = useState<string | null>(null);
   return (
-    <PageTemplate title={S.title} description={S.description} layout="stack">
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp} layout="stack">
       <p data-testid="quarantine-replay-cli-note">{S.replayNote}</p>
       <Panel title={S.reasonsTitle}>
         <ReasonGuide />

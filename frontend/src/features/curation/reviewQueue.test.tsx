@@ -1,6 +1,6 @@
 import type { AccountInfo, IPublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider } from "@azure/msal-react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../../api/index.js";
@@ -160,12 +160,43 @@ describe("review queue page", () => {
 
   it("shows the empty state", async () => {
     mount({ list: () => json({ items: [] }) });
-    expect(await screen.findByTestId("empty-state")).toBeInTheDocument();
+    const empty = await screen.findByTestId("empty-state");
+    expect(empty).toBeInTheDocument();
+    // Every empty state names its next step with a link, and the link goes where it says.
+    expect(within(empty).getByRole("link", { name: "Browse the catalog" })).toHaveAttribute(
+      "href",
+      "/catalog",
+    );
   });
 
-  it("shows the forbidden state on 403", async () => {
+  it("every empty state on the page has a link", async () => {
+    mount({ list: () => json({ items: [] }) });
+    await screen.findByTestId("empty-state");
+    const states = document.querySelectorAll('[data-slot="empty-state"]');
+    expect(states.length).toBeGreaterThan(0);
+    for (const state of states) {
+      expect(state.querySelector("a[href]")).not.toBeNull();
+    }
+  });
+
+  it("leads with the relationship name and keeps the edge id in the id slot", async () => {
+    mount({ list: () => json({ items: [ITEM] }) });
+    const row = await screen.findByTestId("review-row");
+    const slots = Array.from(row.querySelectorAll('[data-slot="entity-id"]')).map(
+      (el) => el.textContent,
+    );
+    expect(slots).toContain(ITEM.edge_id);
+    const clone = row.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('[data-slot="entity-id"]').forEach((el) => {
+      el.remove();
+    });
+    expect(clone.textContent).not.toContain(ITEM.edge_id);
+  });
+
+  it("shows the designed No access state on 403", async () => {
     mount({ list: () => problem(403, "forbidden") });
-    expect(await screen.findByTestId("forbidden-state")).toBeInTheDocument();
+    const state = await screen.findByTestId("forbidden-state");
+    expect(state).toHaveTextContent("No access");
   });
 
   it("shows a retryable error on 503", async () => {

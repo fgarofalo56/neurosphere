@@ -4,7 +4,6 @@ import { Link } from "react-router";
 import { LoadingState, PageTemplate } from "../../../design-system";
 import { ForbiddenError, StaleVersionError, type ApiError } from "../../../api/index.js";
 import { QueryErrorState } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { useEtagMutation } from "../shared/transport";
 import { gatewayDetailHref } from "../../gateways/paths";
 import { NoDataEmptyState } from "../../source-status";
@@ -13,7 +12,8 @@ import { useReadableDomains } from "../sources/hooks";
 
 export const GATEWAY_STRINGS = {
   title: "Register a gateway",
-  description:
+  description: "Register an API Management instance so its gateway can be observed.",
+  descriptionHelp:
     "Register an API Management instance so its gateway can be observed. The API checks that you may register in the chosen domain.",
   domain: "Domain",
   arm: "API Management resource id",
@@ -152,8 +152,11 @@ function RegisterBody(): ReactElement {
 
 export function RegisterGatewayPage(): ReactElement {
   return (
-    <PageTemplate title={GATEWAY_STRINGS.title} description={GATEWAY_STRINGS.description}>
-      <AdminTabs />
+    <PageTemplate
+      title={GATEWAY_STRINGS.title}
+      summary={GATEWAY_STRINGS.description}
+      help={GATEWAY_STRINGS.descriptionHelp}
+    >
       <RegisterBody />
     </PageTemplate>
   );

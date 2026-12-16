@@ -3,13 +3,14 @@ import { useId, type ReactElement, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
   Timestamp,
   type DataTableColumn,
 } from "../../design-system";
+import { ADMIN_CONNECTORS_ROUTE } from "../admin/sources/apiPaths";
 import { useAuditDomains } from "../audit/data";
 import { downloadBundle, useBundle, useFrameworks, type ControlSummary } from "./data";
 import { ObservationsTable, ProblemState, SummaryPill, SupportPill, DomainPicker } from "./parts";
@@ -88,7 +89,12 @@ function BundleBody({
   const bundle = query.data;
   if (bundle.controls.length === 0) {
     return (
-      <EmptyState testId="empty-state" title={STRINGS.emptyTitle} description={STRINGS.emptyBody} />
+      <EmptyStateWithNext
+        testId="empty-state"
+        title={STRINGS.emptyTitle}
+        description={STRINGS.emptyBody}
+        next={{ label: STRINGS.emptyNext, to: `/${ADMIN_CONNECTORS_ROUTE}` }}
+      />
     );
   }
   return (
@@ -221,14 +227,17 @@ export function CompliancePage(): ReactElement {
     );
   } else if (selectedDomain === undefined) {
     body = (
-      <EmptyState
+      <EmptyStateWithNext
         testId="compliance-domain-unavailable"
         title={STRINGS.domainUnavailable}
         description={STRINGS.domainUnavailableBody}
+        nextText={STRINGS.domainUnavailableNext}
       />
     );
   } else if (frameworkId === "") {
-    body = <EmptyState title={STRINGS.frameworksEmpty} />;
+    body = (
+      <EmptyStateWithNext title={STRINGS.frameworksEmpty} nextText={STRINGS.frameworksEmptyNext} />
+    );
   } else {
     body = (
       <BundleBody
@@ -242,7 +251,8 @@ export function CompliancePage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       data-testid="compliance-page"
       busy={domains.isPending || frameworks.isPending}
       toolbarLabel={STRINGS.toolbarLabel}

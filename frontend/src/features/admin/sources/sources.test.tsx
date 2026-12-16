@@ -19,6 +19,7 @@ import { SOURCES_STATUS_PATH, connectorPaths, producerPaths } from "./apiPaths";
 import { ConnectorsPage, parseSettings } from "./ConnectorsPage";
 import { credentialProblem } from "./credentialReference";
 import { ProducersPage, parseSources } from "./ProducersPage";
+import { useSandboxStore } from "../../sandbox/store";
 import { SOURCE_STRINGS } from "./strings";
 import type { ConnectorRunRow, ConnectorView, ProducerView, SourcesAdminStatus } from "./types";
 
@@ -551,7 +552,10 @@ describe("ProducersPage empty state", () => {
   it("links to the Connectors panel", async () => {
     const { impl } = fakeFetch(() => ({ body: { items: [], truncated: false } }));
     renderAdmin(<ProducersPage />, impl);
-    const link = await screen.findByTestId("empty-connectors-link");
+    const state = await screen.findByTestId("empty-state");
+    const link = within(state).getByRole("link", {
+      name: "Connect a source on the Connectors page",
+    });
     expect(link.getAttribute("href")).toBe("/admin/sources/connectors#first-sources");
   });
 });
@@ -699,11 +703,133 @@ describe("ConnectorsPage worker access (issue #540)", () => {
 
   it("reserves 'status unavailable' for a failed status request", async () => {
     const { impl } = world(MANAGER, (req) =>
-      req.url.pathname === SOURCES_STATUS_PATH ? { status: 500, body: { detail: "boom" } } : undefined,
+      req.url.pathname === SOURCES_STATUS_PATH
+        ? { status: 500, body: { detail: "boom" } }
+        : undefined,
     );
     renderAdmin(<ConnectorsPage />, impl);
     await screen.findAllByTestId("connector-row");
     expect(await screen.findAllByText("status unavailable")).toHaveLength(4);
     expect(screen.queryByTestId("status-loading")).toBeNull();
+  });
+});
+
+describe("ConnectorsPage PRP-142 states", () => {
+  const READABLE = {
+    items: [
+      {
+        domain_id: FINANCE,
+        display_name: "Finance",
+        display_name_source: "catalog",
+        cloud: "commercial",
+        permissions: ["data.read"],
+      },
+    ],
+  };
+  const NONE: SourcesAdminStatus = {
+    sources: STATUS.sources.map((r) => ({ ...r, state: "not_connected", last_success_at: null })),
+    connectors: [],
+  };
+  function serve(status: SourcesAdminStatus) {
+    return fakeFetch((req) => {
+      if (req.url.pathname === "/api/v1/me/domains") return { body: READABLE };
+      if (req.url.pathname === SOURCES_STATUS_PATH) return { body: status };
+      return { body: { items: [CONNECTOR] } };
+    });
+  }
+
+  afterEach(() => {
+    useSandboxStore.setState({ enabled: false });
+  });
+
+  it("shows a pending pill, never 'unavailable', while the status request is in flight", async () => {
+    const { impl } = serve(NONE);
+    const pending = vi.fn<typeof fetch>((input, init) =>
+      String(input).includes(SOURCES_STATUS_PATH)
+        ? new Promise<Response>(() => undefined)
+        : impl(input, init),
+    );
+    const { container } = renderAdmin(<ConnectorsPage />, pending);
+    await screen.findAllByTestId("connector-row");
+    expect(
+      container.querySelectorAll('[data-slot="status-pill"][data-tone="pending"]').length,
+    ).toBe(5);
+    expect(screen.queryByText(/unavailable/i)).toBeNull();
+    expect(screen.queryByTestId("first-run")).toBeNull();
+  });
+
+  it("shows the first-run steps with '0 of 4 sources connected' on a real tenant", async () => {
+    const { impl } = serve(NONE);
+    renderAdmin(<ConnectorsPage />, impl);
+    const firstRun = await screen.findByTestId("first-run");
+    expect(within(firstRun).getByTestId("first-run-progress").textContent).toBe(
+      "0 of 4 sources connected",
+    );
+    expect(within(firstRun).getAllByRole("listitem")).toHaveLength(3);
+    await userEvent.click(
+      within(firstRun).getByRole("button", { name: "Start with Azure AI Foundry" }),
+    );
+    await screen.findByTestId("change-confirm-dialog");
+    expect((dialog().getByLabelText(/Connector kind/) as HTMLSelectElement).value).toBe(
+      "foundry_discovery",
+    );
+  });
+
+  it("also shows the first-run state with one source connected, but not with two", async () => {
+    const one: SourcesAdminStatus = {
+      ...NONE,
+      sources: NONE.sources.map((r, i) =>
+        i === 0 ? { ...r, state: "connected", last_success_at: STAMP } : r,
+      ),
+    };
+    renderAdmin(<ConnectorsPage />, serve(one).impl);
+    expect((await screen.findByTestId("first-run-progress")).textContent).toBe(
+      "1 of 4 sources connected",
+    );
+    cleanup();
+    const two: SourcesAdminStatus = {
+      ...NONE,
+      sources: NONE.sources.map((r, i) =>
+        i < 2 ? { ...r, state: "connected", last_success_at: STAMP } : r,
+      ),
+    };
+    renderAdmin(<ConnectorsPage />, serve(two).impl);
+    await screen.findByTestId("first-sources-panel");
+    await screen.findAllByTestId("connector-row");
+    expect(screen.queryByTestId("first-run")).toBeNull();
+  });
+
+  it("does not show the first-run state in the sandbox", async () => {
+    useSandboxStore.setState({ enabled: true });
+    renderAdmin(<ConnectorsPage />, serve(NONE).impl);
+    await screen.findAllByTestId("connector-row");
+    expect(screen.queryByTestId("first-run")).toBeNull();
+  });
+
+  it("draws the feeds as a hidden picture and repeats them as cards with a fix action", async () => {
+    const failing: SourcesAdminStatus = {
+      ...STATUS,
+      sources: STATUS.sources.map((r, i) =>
+        i === 1 ? { ...r, state: "failing", reason: "source_access_denied" } : r,
+      ),
+    };
+    const { container } = renderAdmin(<ConnectorsPage />, serve(failing).impl);
+    await screen.findByTestId("first-sources-panel");
+    const svg = container.querySelector('[data-testid="source-feeds"]');
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
+    expect(svg?.querySelector('[data-feed="broken"]')).not.toBeNull();
+    const card = screen.getByTestId("source-row-apim_gateway");
+    expect(within(card).getByText("Failing")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: /^Connect / })).toBeTruthy();
+  });
+
+  it("shows domains by name first, with the canonical id only in the entity-id slot", async () => {
+    renderAdmin(<ConnectorsPage />, serve(STATUS).impl);
+    await screen.findAllByTestId("connector-row");
+    const row = screen.getAllByTestId("connector-row")[0] as HTMLElement;
+    expect(within(row).getByText("Finance")).toBeTruthy();
+    for (const hit of screen.getAllByText(FINANCE)) {
+      expect(hit.closest('[data-slot="entity-id"]')).not.toBeNull();
+    }
   });
 });

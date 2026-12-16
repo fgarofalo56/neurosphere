@@ -1,7 +1,9 @@
 import { Button, Dropdown, Field, Option, makeStyles, tokens } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
+import { EmptyStateWithNext, humanizeId } from "../../../design-system";
 import { useEntityList } from "../explorerHooks";
 import type { CatalogEntityView, EntityTypeName } from "../explorerTypes";
+import { CATALOG_EXPLORER_ROUTE } from "../paths";
 import type { RegistrationExtras, ScopeDeclaration, ScopeRelation } from "./fields";
 import { REGISTRATION_STRINGS } from "./strings";
 
@@ -16,7 +18,7 @@ const useStyles = makeStyles({
 });
 
 function nameOf(entity: CatalogEntityView): string {
-  return entity.display_name ?? entity.id;
+  return entity.display_name ?? humanizeId(entity.id);
 }
 
 /** Active entities of one type in the domain, first pages only (the list route is cursor-paged). */
@@ -65,7 +67,13 @@ export function OwnerPicker({ domain, extras, onChange }: ExtrasProps): ReactEle
           </Option>
         ))}
       </Dropdown>
-      {list.isSuccess && items.length === 0 ? <p>{S.empty}</p> : null}
+      {list.isSuccess && items.length === 0 ? (
+        <EmptyStateWithNext
+          title={S.empty}
+          next={{ label: S.emptyNext, to: `/${CATALOG_EXPLORER_ROUTE}` }}
+          testId="owner-picker-empty"
+        />
+      ) : null}
     </Field>
   );
 }
@@ -137,7 +145,13 @@ export function ScopePicker({ domain, extras, onChange }: ExtrasProps): ReactEle
           {S.loadMore}
         </Button>
       ) : null}
-      {list.isSuccess && items.length === 0 ? <p>{S.empty}</p> : null}
+      {list.isSuccess && items.length === 0 ? (
+        <EmptyStateWithNext
+          title={S.empty}
+          next={{ label: S.emptyNext, to: `/${CATALOG_EXPLORER_ROUTE}` }}
+          testId="scope-picker-empty"
+        />
+      ) : null}
       {extras.scopes.length === 0 ? (
         <p data-testid="scope-none">{S.none}</p>
       ) : (

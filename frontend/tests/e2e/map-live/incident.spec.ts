@@ -31,7 +31,9 @@ function nodeSize(page: Page, id: string): Promise<number> {
 
 async function showImpactFor(page: Page, search: string, label: string): Promise<void> {
   await searchAndSelect(page, search, label);
-  await expect(page.getByTestId("panel-label")).toHaveText(label);
+  await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+    label,
+  );
   await page.getByTestId("show-impact").click();
   await expect(page.getByTestId("impact-panel")).toBeVisible();
 }
@@ -112,7 +114,9 @@ test.describe("map incident view", () => {
     await page.getByRole("button", { name: "Show archive-agent on map" }).click();
     await neighbourhood;
     await expect(page.getByTestId("node-count")).toContainText("13 nodes");
-    await expect(page.getByTestId("panel-label")).toHaveText("archive-agent");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "archive-agent",
+    );
 
     // Shortcut: I toggles the incident view of the selected node (the archive agent has no
     // dependents, so the panel says so).
@@ -163,7 +167,9 @@ test.describe("map incident view", () => {
     const domain = incidentDomain("auto-start");
     await openLiveMap(page, mapUrl(domain));
     await searchAndSelect(page, "billing", "billing-agent");
-    await expect(page.getByTestId("panel-label")).toHaveText("billing-agent");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "billing-agent",
+    );
     await expect(page.getByTestId("impact-panel")).toHaveCount(0);
 
     await control(request, domain, { action: "flip", node_id: I.billing, health: "failing" });

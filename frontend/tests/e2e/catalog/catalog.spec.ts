@@ -178,7 +178,7 @@ for (const mode of ["light", "dark", "high-contrast"] as const) {
     await page.addInitScript((themeName) => {
       window.localStorage.setItem(
         "ns.theme",
-        JSON.stringify({ packId: "default", themeName, styleId: "enterprise-fluent" }),
+        JSON.stringify({ packId: "default", themeName, layoutId: "briefing" }),
       );
     }, mode);
     await page.goto(`/catalog?domain_id=${D}`);

@@ -1,13 +1,16 @@
 import type { ReactElement } from "react";
 import { Link } from "react-router";
-import { PageTemplate, Panel } from "../../../design-system";
+import { LoadingState, PageTemplate, Panel } from "../../../design-system";
+import { ADMIN_AREA_GROUPS } from "./areas";
 import { useVisibleAreas } from "./useVisibleAreas";
 import { ADMIN_STRINGS } from "./strings";
 import { checklistCounts, restartCount, useChecklist, useSettings } from "./systemHooks";
 
 /**
- * The console landing for the Admin persona: links to the areas, the first-run checklist summary
- * and the restart-required count. A summary that cannot be read is "unknown", never zero.
+ * The admin landing page: a grouped list of the admin areas the caller may see, each with one line
+ * saying what it is for (the section list that replaced the old row of text links), plus the
+ * first-run checklist and restart-required summaries. A summary that cannot be read says so; it
+ * is never zero, and while the read is pending a skeleton shows.
  */
 export function AdminConsoleHome({ title }: { readonly title: string }): ReactElement {
   const areas = useVisibleAreas();
@@ -17,29 +20,57 @@ export function AdminConsoleHome({ title }: { readonly title: string }): ReactEl
   const restarts = settings.isSuccess ? restartCount(settings.data) : undefined;
 
   return (
-    <PageTemplate title={title} description={ADMIN_STRINGS.consoleDescription} layout="grid">
+    <PageTemplate
+      title={title}
+      summary={ADMIN_STRINGS.consoleSummary}
+      help={ADMIN_STRINGS.consoleHelp}
+      layout="grid"
+    >
       <Panel title={ADMIN_STRINGS.areasHeading}>
-        <ul data-testid="admin-areas">
-          {areas.map((area) => (
-            <li key={area.id}>
-              <Link to={area.to}>{area.label}</Link>: {area.description}
-            </li>
-          ))}
-        </ul>
+        <div data-testid="admin-areas">
+          {ADMIN_AREA_GROUPS.map((group) => {
+            const inGroup = areas.filter((a) => a.group === group.id);
+            if (inGroup.length === 0) return null;
+            return (
+              <section
+                key={group.id}
+                aria-label={group.label}
+                data-testid={`admin-group-${group.id}`}
+              >
+                <h3>{group.label}</h3>
+                <ul>
+                  {inGroup.map((area) => (
+                    <li key={area.id}>
+                      <Link to={area.to}>{area.label}</Link>: {area.description}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
       </Panel>
       <Panel title={ADMIN_STRINGS.checklistHeading}>
-        <p data-testid="checklist-summary">
-          {counts === undefined
-            ? ADMIN_STRINGS.summaryUnknown
-            : ADMIN_STRINGS.checklistSummary(counts.done, counts.total)}
-        </p>
+        {checklist.isPending ? (
+          <LoadingState variant="inline" label={ADMIN_STRINGS.loading} />
+        ) : (
+          <p data-testid="checklist-summary">
+            {counts === undefined
+              ? ADMIN_STRINGS.summaryUnknown
+              : ADMIN_STRINGS.checklistSummary(counts.done, counts.total)}
+          </p>
+        )}
       </Panel>
       <Panel title={ADMIN_STRINGS.restartHeading}>
-        <p data-testid="restart-summary">
-          {restarts === undefined
-            ? ADMIN_STRINGS.summaryUnknown
-            : ADMIN_STRINGS.restartCount(restarts)}
-        </p>
+        {settings.isPending ? (
+          <LoadingState variant="inline" label={ADMIN_STRINGS.loading} />
+        ) : (
+          <p data-testid="restart-summary">
+            {restarts === undefined
+              ? ADMIN_STRINGS.summaryUnknown
+              : ADMIN_STRINGS.restartCount(restarts)}
+          </p>
+        )}
       </Panel>
     </PageTemplate>
   );

@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   formatCurrency,
   formatDuration,
@@ -19,7 +19,7 @@ import {
 } from "../../design-system";
 import { ForbiddenState } from "../workspaces/ForbiddenState";
 import { groupSeries, groupTitle, toChartSeries, type ChartGroup } from "./chartData";
-import { NoDataEmptyState } from "../source-status";
+import { CONNECTORS_HREF, NoDataEmptyState } from "../source-status";
 import { AnalyticsChip, DASHBOARD_SOURCES, LagIndicator, SeriesBlock } from "./components";
 import { useDashboard } from "./hooks";
 import { STRINGS } from "./strings";
@@ -28,6 +28,8 @@ import type { DashboardMetric, Grain, Series } from "./types";
 export interface DashboardPageProps {
   readonly title: string;
   readonly metrics: readonly DashboardMetric[];
+  /** One sentence under the title; defaults to the summary of the first metric. */
+  readonly summary?: string;
 }
 
 const DAY_OPTIONS = [1, 7, 14, 30, 60, 90] as const;
@@ -125,20 +127,31 @@ function MetricSection({
       return <ForbiddenState workspace={title} correlationId={error.correlationId} />;
     }
     return (
-      <div data-testid="error-state">
+      <div className={styles.section} data-testid="error-state">
+        <div className={styles.strip}>
+          <KpiCard
+            label={metric}
+            state="error"
+            onRetry={() => void query.refetch()}
+            testId={`kpi-${metric}`}
+          />
+        </div>
         <ErrorState
+          variant="inline"
           title={`Could not load ${metric}`}
           message={`${STRINGS.errorBody}${
             error.correlationId !== "" ? ` (reference ${error.correlationId})` : ""
           }`}
-          onRetry={() => void query.refetch()}
         />
       </div>
     );
   }
   if (query.isPending) {
     return (
-      <div aria-busy="true">
+      <div className={styles.section} aria-busy="true">
+        <div className={styles.strip}>
+          <KpiCard label={metric} state="loading" testId={`kpi-${metric}`} />
+        </div>
         <LoadingState label={`${STRINGS.loadingLabel} ${metric}`} rows={4} />
       </div>
     );
@@ -158,7 +171,12 @@ function MetricSection({
           <KpiCard
             key={s.key}
             label={s.label}
-            value={totalText(s)}
+            {...(s.total.status === "known" && s.total.value !== null
+              ? { value: totalText(s) }
+              : {
+                  state: "no-data" as const,
+                  next: { label: STRINGS.kpiNoDataNext, to: CONNECTORS_HREF },
+                })}
             accent={s.total.status !== "known" ? "unknown" : s.total.complete ? "ok" : "degraded"}
             {...(s.total.status === "known" && !s.total.complete
               ? { delta: { text: STRINGS.incompleteDelta, direction: "flat" as const } }
@@ -202,7 +220,13 @@ function MetricSection({
   );
 }
 
-export function DashboardPage({ title, metrics }: DashboardPageProps): ReactElement {
+function defaultSummary(metrics: readonly DashboardMetric[]): string {
+  if (metrics.includes("cost")) return STRINGS.summaries.cost;
+  if (metrics.includes("latency")) return STRINGS.summaries.latency;
+  return STRINGS.summaries.coverage;
+}
+
+export function DashboardPage({ title, metrics, summary }: DashboardPageProps): ReactElement {
   const [params, setParams] = useSearchParams();
   const { domainId } = useSelectedDomain();
   const rawDays = Number(params.get("days") ?? 30);
@@ -222,6 +246,15 @@ export function DashboardPage({ title, metrics }: DashboardPageProps): ReactElem
   return (
     <PageTemplate
       title={title}
+      summary={summary ?? defaultSummary(metrics)}
+      help={
+        <>
+          {STRINGS.help.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </>
+      }
+      helpLabel={STRINGS.helpLabel}
       toolbarLabel="Dashboard filters"
       toolbar={
         <>
@@ -248,7 +281,11 @@ export function DashboardPage({ title, metrics }: DashboardPageProps): ReactElem
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequiredTitle} description={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequiredTitle}
+            description={STRINGS.domainRequired}
+            next={{ label: STRINGS.domainRequiredNext, to: "/" }}
+          />
         </div>
       ) : (
         metrics.map((m) => (

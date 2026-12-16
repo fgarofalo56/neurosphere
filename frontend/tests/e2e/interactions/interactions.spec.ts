@@ -145,8 +145,10 @@ test("the explorer-off 503 shows the not-configured state, not an error", async 
     }),
   );
   await page.goto(LIST);
-  await expect(page.getByTestId("explorer-unconfigured")).toContainText(
-    "Interaction explorer not configured",
+  await expect(page.getByTestId("explorer-unconfigured")).toContainText("Not enabled");
+  await expect(page.getByTestId("explorer-unconfigured").getByRole("link")).toHaveAttribute(
+    "href",
+    "/admin/capture",
   );
   await expect(page.getByTestId("error-state")).toHaveCount(0);
 });

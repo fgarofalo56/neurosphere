@@ -189,7 +189,10 @@ describe("PrincipalsPage", () => {
   it("shows empty, forbidden and error states, never an empty list for a failure", async () => {
     const empty = fakeFetch(withPanels(() => page([])));
     renderAdmin(<PrincipalsPage />, empty.impl);
-    await screen.findByTestId("empty-state");
+    const emptyState = await screen.findByTestId("empty-state");
+    expect(
+      within(emptyState).getByRole("link", { name: "Open domains" }).getAttribute("href"),
+    ).toBe("/admin/domains");
     cleanup();
     const denied = fakeFetch(
       withPanels(() => problem(403, "forbidden", "deployment_scope_required")),

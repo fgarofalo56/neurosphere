@@ -1,6 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { DataTable, type DataTableColumn } from "../../../design-system";
+import { IdOrText } from "../shared/ids";
 import { POLICY_STRINGS } from "./policyStrings";
 import { MODE_LABELS, RULE_KIND_LABELS, SEVERITY_LABELS, labelOf } from "./strings";
 import type { PolicyDefinition, PolicyRule } from "./types";
@@ -22,8 +23,8 @@ const useStyles = makeStyles({
   code: { fontFamily: tokens.fontFamilyMonospace, overflowWrap: "anywhere" },
 });
 
-function shown(value: string | null): string {
-  return value === null ? S.notSet : value;
+function shown(value: string | null): ReactElement {
+  return value === null ? <>{S.notSet}</> : <IdOrText value={value} />;
 }
 
 function ruleLabel(rule: PolicyRule): string {

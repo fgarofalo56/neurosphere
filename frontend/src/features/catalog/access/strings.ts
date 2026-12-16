@@ -6,6 +6,7 @@
 export const ACCESS_STRINGS = {
   title: "Data access",
   navLabel: "Data access",
+  summary: "Ask who has read or written a data asset, or which services depend on a failing node.",
   description:
     "Ask who has read or written a data asset, who touches personal or regulated data, and which services depend on a failing node. Answers are observed access recorded in the catalog, not entitlements.",
   observedNote:
@@ -84,6 +85,7 @@ export const ACCESS_STRINGS = {
     title: "Results",
     loading: "Loading results",
     empty: "No matching access was observed.",
+    emptyNext: "Browse the catalog to pick another asset",
     emptyDependents: "No dependents were found in scope.",
     tableLabel: "Observed access",
     summary: (rows: number, assets: number): string =>
