@@ -5,12 +5,14 @@ description = "NeuroSphere Agent SDK for Python: wraps an agent's spans and even
 requires-python = ">=3.12"
 dependencies = [
   "neurosphere-connector-otel-generic",
+  "neurosphere-core",
   "httpx>=0.28,<0.29",
   "opentelemetry-sdk>=1.45,<2",
 ]
 
 [tool.uv.sources]
 neurosphere-connector-otel-generic = { workspace = true }
+neurosphere-core = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

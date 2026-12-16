@@ -7,12 +7,16 @@ production). It is held as a ``SecretStr`` so it never prints in a repr or a log
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Final
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-__all__ = ["DEFAULT_PRODUCER_ID", "DEFAULT_SOURCE_ID", "GatewayPollSettings"]
+__all__ = ["CAPTURE_ENABLED_ENV", "DEFAULT_PRODUCER_ID", "DEFAULT_SOURCE_ID", "GatewayPollSettings"]
+
+#: The one variable that switches gateway content capture on. It is the field's alias, and the
+#: only environment value a poller configured on the admin connector page reads (PRP-111 D12).
+CAPTURE_ENABLED_ENV: Final = "NS_GATEWAY_POLL_CAPTURE_ENABLED"
 
 DEFAULT_PRODUCER_ID = "apim-gateway-poll"
 #: The ``source_id`` stamped on every polled event; it must be a key of the producer's ``sources``.
@@ -44,6 +48,22 @@ class GatewayPollSettings(BaseSettings):
     )
     #: Events per ingest request.
     batch_size: int = Field(default=100, ge=1, le=500)
+
+    #: Operator switch for message content (PRP-111). Content is read only when this is true
+    #: AND the edge says an approved capture policy covers the source and domain.
+    capture_enabled: bool = Field(default=False, validation_alias=CAPTURE_ENABLED_ENV)
+    #: Content posts per second, across every gateway of a tick: half the edge's default
+    #: per-producer rate (20 per second), so telemetry batches keep room in the same bucket.
+    capture_posts_per_second: float = Field(default=10.0, gt=0, le=20)
+    #: Seconds of a tick spent sending content, across every gateway; after it the remaining
+    #: exchanges are sent as metadata only.
+    capture_tick_deadline_seconds: float = Field(default=120.0, gt=0, le=900)
+    #: One content post may take this long (well below the HTTP client's 30 s) before it is
+    #: abandoned and its event sent as metadata only.
+    capture_post_timeout_seconds: float = Field(default=10.0, gt=0, le=30)
+    #: An exchange whose gateway row is this close to either end of the polled window may have a
+    #: message chunk outside it, so its parts are sent as truncated.
+    capture_edge_margin_seconds: int = Field(default=60, ge=0, le=900)
 
     #: Optional App Insights application id (a GUID, not a secret) enabling the best-effort
     #: customMetrics poll that attributes a cost center. Unset means no metrics poll.

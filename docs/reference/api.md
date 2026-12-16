@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `05e805586914846f7f56e8812dddb59308e2ad75`. Generated: 2026-12-15.
+> Source commit: `58a0da920488cc507d72dc315ecd3ea523c2c47c`. Generated: 2026-12-15.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 280 operations on 236 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 284 operations on 240 paths.
 
 ## Status and verification
 
@@ -240,10 +240,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | governance-trail | GET | `/api/v1/governance/trail` | Read Governance Trail |
 | health | GET | `/healthz` | Healthz |
 | health | GET | `/readyz` | Readyz |
+| ingest | POST | `/api/v1/ingest/capture-scope` | Capture Scope |
 | ingest | POST | `/api/v1/ingest/events` | Events |
+| ingest | POST | `/api/v1/ingest/interactions` | Interactions |
 | ingest | POST | `/api/v1/ingest/otlp/metrics` | Metrics |
 | ingest | POST | `/api/v1/ingest/otlp/traces` | Traces |
+| ingest | POST | `/v1/ingest/capture-scope` | Capture Scope |
 | ingest | POST | `/v1/ingest/events` | Events |
+| ingest | POST | `/v1/ingest/interactions` | Interactions |
 | ingest | POST | `/v1/ingest/otlp/metrics` | Metrics |
 | ingest | POST | `/v1/ingest/otlp/traces` | Traces |
 | interactions | POST | `/api/v1/domains/{domain_id}/interaction-exports` | Create Interaction Export |
@@ -1961,11 +1965,25 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 
 ### Tag: ingest
 
+#### POST `/api/v1/ingest/capture-scope`
+
+- Operation id: `capture_scope_api_v1_ingest_capture_scope_post`
+- Summary: Capture Scope
+- Description: Whether content for one of the caller's own sources and a domain would be captured.
+- Responses: `200` `CaptureScopeAnswer`
+
 #### POST `/api/v1/ingest/events`
 
 - Operation id: `events_api_v1_ingest_events_post`
 - Summary: Events
 - Responses: `202` `IngestResult`
+
+#### POST `/api/v1/ingest/interactions`
+
+- Operation id: `interactions_api_v1_ingest_interactions_post`
+- Summary: Interactions
+- Description: One telemetry CloudEvent with its opt-in content: `{"event": ..., "content": ...}`.
+- Responses: `202` `ContentIngestResult`
 
 #### POST `/api/v1/ingest/otlp/metrics`
 
@@ -1979,6 +1997,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Traces
 - Responses: `202` `IngestResult`
 
+#### POST `/v1/ingest/capture-scope`
+
+**Deprecated**
+
+- Operation id: `capture_scope_v1_ingest_capture_scope_post`
+- Summary: Capture Scope
+- Description: Whether content for one of the caller's own sources and a domain would be captured.
+- Responses: `200` `CaptureScopeAnswer`
+
 #### POST `/v1/ingest/events`
 
 **Deprecated**
@@ -1986,6 +2013,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `events_v1_ingest_events_post`
 - Summary: Events
 - Responses: `202` `IngestResult`
+
+#### POST `/v1/ingest/interactions`
+
+**Deprecated**
+
+- Operation id: `interactions_v1_ingest_interactions_post`
+- Summary: Interactions
+- Description: One telemetry CloudEvent with its opt-in content: `{"event": ..., "content": ...}`.
+- Responses: `202` `ContentIngestResult`
 
 #### POST `/v1/ingest/otlp/metrics`
 

@@ -23,7 +23,12 @@ from neurosphere_api.ingest.encoding import GZIP, parse_content_encoding, read_g
 from neurosphere_api.ingest.limits import TokenBucketLimiter, check_declared_length, read_limited
 from neurosphere_api.ingest.publisher import Publisher
 from neurosphere_api.ingest.reasons import ReasonCode
-from neurosphere_api.ingest.service import IngestResult, IngestService
+from neurosphere_api.ingest.service import (
+    CaptureScopeAnswer,
+    ContentIngestResult,
+    IngestResult,
+    IngestService,
+)
 from neurosphere_api.ingest.settings import IngestSettings
 from neurosphere_api.middleware.correlation import correlation_id_of
 from neurosphere_api.routers import RouterRegistry
@@ -128,6 +133,33 @@ def build_router() -> APIRouter:
                 request.headers["content-type"],
                 correlation_id=correlation_id_of(request.scope),
             )
+
+    # Neither body is a declared request model: FastAPI's own 422 would echo the input.
+    @router.post("/interactions", status_code=202, response_model=ContentIngestResult)
+    async def interactions(request: Request) -> ContentIngestResult:
+        """One telemetry CloudEvent with its opt-in content: `{"event": ..., "content": ...}`.
+
+        The event is processed as on `/events`. The content is captured only under an approved
+        capture policy and is otherwise dropped; `capture` says which.
+        """
+        service = _service(request)
+        producer, raw = await _read(request, service, media_types=(_JSON,))
+        with service.admit():
+            return await service.ingest_with_content(
+                producer, raw, correlation_id=correlation_id_of(request.scope)
+            )
+
+    @router.post("/capture-scope", status_code=200, response_model=CaptureScopeAnswer)
+    async def capture_scope(request: Request) -> CaptureScopeAnswer:
+        """Whether content for one of the caller's own sources and a domain would be captured.
+
+        Body: `{"domain_id": str, "source_id": str}`; `source_id` may be left out by a producer
+        with one source. Ask before sending content, and again after `cache_ttl_seconds`.
+        """
+        service = _service(request)
+        producer, raw = await _read(request, service, media_types=(_JSON,))
+        with service.admit():
+            return service.capture_scope(producer, raw)
 
     return router
 

@@ -62,7 +62,8 @@ MODULE_MOVES: Final = (
 #: methods each). PRP-76 item 2 adds the 2 version-history routes (37 to 39).
 #: PRP-76 item 4 adds the undeclared-agents and completeness routes (39 to 41); item 3
 #: adds the edge-assertion route (41 to 42).
-EXPECTED_OPERATION_COUNT: Final = 42
+#: PRP-111 item 2 adds the 2 ingest capture routes (42 to 44).
+EXPECTED_OPERATION_COUNT: Final = 44
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {

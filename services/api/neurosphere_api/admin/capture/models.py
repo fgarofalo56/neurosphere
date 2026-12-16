@@ -11,23 +11,26 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Final, Literal
+from typing import Final, Literal, get_args
 
 from neurosphere_core.interactions import CapturePolicy
 from pydantic import BaseModel, ConfigDict
 
 __all__ = [
     "DEFAULT_PAGE_LIMIT",
+    "GOVERNMENT_UNVERIFIED",
     "MAX_PAGE_LIMIT",
     "NOT_CONFIGURED",
     "CaptureCountersView",
     "CapturePolicyPage",
     "CapturePolicyView",
     "CaptureSamplingView",
+    "CaptureSourceView",
     "CaptureStatusView",
     "PolicyStateCounts",
     "counters_view",
     "policy_view",
+    "source_views",
 ]
 
 DEFAULT_PAGE_LIMIT: Final = 100
@@ -35,9 +38,15 @@ MAX_PAGE_LIMIT: Final = 500
 #: Off reason when the ``interactions`` builder was not composed or built no policy store.
 NOT_CONFIGURED: Final = "capture_not_configured"
 
+#: Reason of the gateway source in Government: its message log is not verified there.
+GOVERNMENT_UNVERIFIED: Final = "government_unverified"
+
 #: Counter keys must look like reason codes; anything else is dropped, never echoed.
 _REASON_CODE: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
+#: Content sources, in display order (the edge counts captures under the same names).
+CaptureSourceName = Literal["sdk", "otlp_tool_parts", "gateway_log"]
+CaptureSourceState = Literal["ok", "disabled", "not_supported"]
 PolicyState = Literal["proposed", "active", "suspended", "retired"]
 
 
@@ -97,6 +106,8 @@ class CaptureCountersView(_View):
     capture_skipped_no_policy: int
     capture_skipped_item_cap: int
     skipped_reasons: dict[str, int]
+    #: Pushed content dropped at the edge while capture was active.
+    dropped_reasons: dict[str, int]
     capture_failed: dict[str, int]
     capture_failed_total: int
     capture_shed: int
@@ -105,6 +116,22 @@ class CaptureCountersView(_View):
     failure_record_failed: int
     cleanup_failed: int
     in_flight: int
+
+
+class CaptureSourceView(_View):
+    """One place content can come from, as far as the ingest edge knows.
+
+    ``ok`` means only that the edge accepts content from this source. Whether anything is sent
+    is decided elsewhere: the agent's own opt-in, and for ``gateway_log`` the worker switch
+    ``NS_GATEWAY_POLL_CAPTURE_ENABLED``, which the API cannot see. ``captured`` is
+    deployment-wide, so it is ``null`` whenever ``counters`` is; for ``otlp_tool_parts`` it
+    counts spans captured with a tool part.
+    """
+
+    source: CaptureSourceName
+    state: CaptureSourceState
+    reason: str | None
+    captured: int | None
 
 
 class CaptureStatusView(_View):
@@ -122,6 +149,7 @@ class CaptureStatusView(_View):
     policies_truncated: bool
     counters: CaptureCountersView | None
     counters_scope: Literal["customer"]
+    sources: list[CaptureSourceView]
 
 
 def policy_view(policy: CapturePolicy) -> CapturePolicyView:
@@ -178,6 +206,7 @@ def counters_view(snapshot: Mapping[str, object]) -> CaptureCountersView:
         capture_skipped_no_policy=_int(snapshot.get("capture_skipped_no_policy")),
         capture_skipped_item_cap=_int(snapshot.get("capture_skipped_item_cap")),
         skipped_reasons=_reasons(snapshot.get("skipped_reasons")),
+        dropped_reasons=_reasons(snapshot.get("dropped_reasons")),
         capture_failed=_reasons(snapshot.get("capture_failed")),
         capture_failed_total=_int(snapshot.get("capture_failed_total")),
         capture_shed=_int(snapshot.get("capture_shed")),
@@ -187,3 +216,29 @@ def counters_view(snapshot: Mapping[str, object]) -> CaptureCountersView:
         cleanup_failed=_int(snapshot.get("cleanup_failed")),
         in_flight=_int(snapshot.get("in_flight")),
     )
+
+
+_SOURCE_NAMES: Final[tuple[CaptureSourceName, ...]] = get_args(CaptureSourceName)
+
+
+def _source_state(
+    name: CaptureSourceName, off_reason: str | None, government: bool
+) -> tuple[CaptureSourceState, str | None]:
+    if name == "gateway_log" and government:
+        return "not_supported", GOVERNMENT_UNVERIFIED
+    if off_reason is not None:
+        return "disabled", off_reason
+    return "ok", None
+
+
+def source_views(
+    off_reason: str | None, *, government: bool, snapshot: Mapping[str, object] | None
+) -> list[CaptureSourceView]:
+    """One row per content source; ``snapshot`` is ``None`` when counts may not be shown."""
+    captured = None if snapshot is None else _reasons(snapshot.get("captured_by_source"))
+    rows: list[CaptureSourceView] = []
+    for name in _SOURCE_NAMES:
+        state, reason = _source_state(name, off_reason, government)
+        count = None if captured is None else captured.get(name, 0)
+        rows.append(CaptureSourceView(source=name, state=state, reason=reason, captured=count))
+    return rows

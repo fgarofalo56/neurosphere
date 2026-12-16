@@ -8,13 +8,16 @@ model can supply query text.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Final
+from types import MappingProxyType
+from typing import Any, Final
 
 __all__ = [
     "APIM_GATEWAY_COLUMNS",
     "APIM_LLM_COLUMNS",
+    "APIM_LLM_CONTENT_COLUMNS",
     "APIM_MCP_COLUMNS",
     "APIM_USAGE_METRICS_COLUMNS",
     "APP_INSIGHTS_KINDS",
@@ -23,8 +26,10 @@ __all__ = [
     "GENAI_COLUMNS",
     "MAX_ROWS",
     "TEMPLATES",
+    "CaptureAuthorization",
     "MonitorSource",
     "SourceKind",
+    "content_template",
     "template_for",
 ]
 
@@ -237,6 +242,114 @@ TEMPLATES: Final = {
 
 def template_for(kind: SourceKind) -> str:
     return TEMPLATES[kind]
+
+
+# APIM message content (PRP-111). Deliberately not a ``SourceKind`` and not in ``TEMPLATES``: the
+# only way to this text is ``content_template`` with a ``CaptureAuthorization``. Column names are
+# the ones confirmed in README.md "Verified sources: APIM message content".
+APIM_LLM_CONTENT_COLUMNS: Final = (
+    "TimeGenerated, CorrelationId, SequenceNumber, RequestMessages, ResponseMessages"
+)
+_PROMPT: Final = "prompt"
+_RESPONSE: Final = "response"
+_GATEWAY_PARTS: Final = frozenset({_PROMPT, _RESPONSE})
+_MAX_PART_CHARS: Final = 32_768  # upper bound of the capture policy contract
+
+
+def _content_query(columns: str, has_message: str) -> str:
+    # Ordered so the chunks of one exchange are adjacent: a row-cap cut can then only leave the
+    # last correlation id incomplete.
+    return (
+        f"ApiManagementGatewayLlmLog | where {has_message}"
+        f" | project {columns}"
+        " | order by CorrelationId asc, SequenceNumber asc nulls last"
+        f" | take {MAX_ROWS}"
+    )
+
+
+_CONTENT_TEMPLATES: Final = MappingProxyType(
+    {
+        frozenset({_PROMPT}): _content_query(
+            "TimeGenerated, CorrelationId, SequenceNumber, RequestMessages",
+            "isnotempty(tostring(RequestMessages))",
+        ),
+        frozenset({_RESPONSE}): _content_query(
+            "TimeGenerated, CorrelationId, SequenceNumber, ResponseMessages",
+            "isnotempty(tostring(ResponseMessages))",
+        ),
+        _GATEWAY_PARTS: _content_query(
+            APIM_LLM_CONTENT_COLUMNS,
+            "isnotempty(tostring(RequestMessages)) or isnotempty(tostring(ResponseMessages))",
+        ),
+    }
+)
+
+
+def _positive_int(name: str, value: object) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        raise ValueError(f"{name} must be a positive integer")
+    return value
+
+
+@dataclass(frozen=True)
+class CaptureAuthorization:
+    """Statement that an approved capture policy covers one gateway source and domain.
+
+    Build it from the edge's capture-scope answer with ``from_scope_answer``. ``parts`` holds only
+    what this source can supply (``prompt``, ``response``). ``max_part_chars`` is the stored size
+    the policy allows; the edge applies it after redaction, this connector never does.
+    """
+
+    gateway_source_id: str
+    domain_id: str
+    parts: frozenset[str]
+    max_part_chars: int
+    policy_version: int
+
+    def __post_init__(self) -> None:
+        for name in ("gateway_source_id", "domain_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        if not isinstance(self.parts, frozenset) or self.parts not in _CONTENT_TEMPLATES:
+            raise ValueError("parts must be a frozenset of prompt, response or both")
+        if _positive_int("max_part_chars", self.max_part_chars) > _MAX_PART_CHARS:
+            raise ValueError(f"max_part_chars must not exceed {_MAX_PART_CHARS}")
+        _positive_int("policy_version", self.policy_version)
+
+    @classmethod
+    def from_scope_answer(
+        cls, answer: Mapping[str, Any], *, gateway_source_id: str, domain_id: str
+    ) -> CaptureAuthorization | None:
+        """``None`` unless ``allowed is True`` and a gateway part is covered.
+
+        Parts the gateway log cannot supply (tool parts, system instructions) are ignored. An
+        allowed answer with a malformed field raises ``ValueError``.
+        """
+        if answer.get("allowed") is not True:
+            return None
+        raw = answer.get("parts")
+        if not isinstance(raw, list | tuple | set | frozenset):
+            raise ValueError("capture scope parts must be a list")
+        parts = frozenset(part for part in _GATEWAY_PARTS if part in raw)
+        if not parts:
+            return None
+        return cls(
+            gateway_source_id=gateway_source_id,
+            domain_id=domain_id,
+            parts=parts,
+            max_part_chars=_positive_int("max_part_chars", answer.get("max_part_chars")),
+            policy_version=_positive_int(
+                "capture_policy_version", answer.get("capture_policy_version")
+            ),
+        )
+
+
+def content_template(authorization: CaptureAuthorization) -> str:
+    """The fixed content query for the authorised parts; nothing is interpolated into it."""
+    if not isinstance(authorization, CaptureAuthorization):
+        raise TypeError("content_template needs a CaptureAuthorization")
+    return _CONTENT_TEMPLATES[authorization.parts]
 
 
 @dataclass(frozen=True)

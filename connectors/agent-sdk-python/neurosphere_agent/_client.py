@@ -3,8 +3,9 @@
 Everything that talks to the edge (span export, ``emit_event``, ``verify_connection``) goes
 through ``EdgeClient.post``. It returns an ``Outcome`` made of a status and a *reason code*; the
 response body is parsed only to read the edge's ``reason`` field against a fixed allow-list and is
-never stored, logged or returned. The credential lives in a ``Secret`` and is read only to build
-the ``Authorization`` header for the request.
+never stored, logged or returned. The one exception is ``EdgeClient.post_json`` (opt-in capture),
+which hands a success answer's JSON object to its caller and keeps no copy. The credential lives
+in a ``Secret`` and is read only to build the ``Authorization`` header for the request.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from typing import Final
+from typing import Any, Final
 from urllib.parse import urlsplit
 
 import httpx
@@ -28,7 +29,9 @@ __all__ = [
     "EdgeClient",
     "Outcome",
     "Reason",
+    "capture_scope_path",
     "events_path",
+    "interactions_path",
     "normalize_base_url",
     "traces_path",
 ]
@@ -74,6 +77,14 @@ def events_path() -> str:
     return f"{ROUTE_PREFIX}/events"
 
 
+def capture_scope_path() -> str:
+    return f"{ROUTE_PREFIX}/capture-scope"
+
+
+def interactions_path() -> str:
+    return f"{ROUTE_PREFIX}/interactions"
+
+
 def normalize_base_url(url: str) -> str:
     """Validate the edge root URL. Cleartext http is allowed for loopback only."""
     parts = urlsplit(url.strip())
@@ -111,6 +122,14 @@ def _edge_reason(response: httpx.Response) -> str | None:
         return None
     reason = document.get("reason") if isinstance(document, dict) else None
     return reason if isinstance(reason, str) and reason in _KNOWN_EDGE_REASONS else None
+
+
+def _json_object(response: httpx.Response) -> dict[str, Any] | None:
+    try:
+        document = json.loads(response.content)
+    except (ValueError, RecursionError):
+        return None
+    return document if isinstance(document, dict) else None
 
 
 def classify(response: httpx.Response) -> str:
@@ -161,25 +180,77 @@ class EdgeClient:
         self._thread.start()
         self._closed = False
 
-    def post(self, path: str, body: bytes, content_type: str, *, retry: bool = True) -> Outcome:
-        """Blocking post; never raises for edge or network failures."""
+    def post(
+        self,
+        path: str,
+        body: bytes,
+        content_type: str,
+        *,
+        retry: bool = True,
+        rate_limited_only: bool = False,
+    ) -> Outcome:
+        """Blocking post; never raises for edge or network failures.
+
+        ``rate_limited_only`` limits retries to a 429 answer, which the edge gives before it
+        processes anything: a 5xx, a timeout or a connection error is then final.
+        """
+        return self._submit(
+            path, body, content_type, retry=retry, rate_limited_only=rate_limited_only
+        )[0]
+
+    def post_json(self, path: str, body: bytes) -> tuple[Outcome, dict[str, Any] | None]:
+        """Post JSON, retrying on 429 only, and return the 2xx answer's JSON object.
+
+        The object is None for a failure or when the answer is not a JSON object. The body is
+        never logged or kept here.
+        """
+        return self._submit(
+            path, body, "application/json", retry=True, rate_limited_only=True, want_json=True
+        )
+
+    def _submit(
+        self,
+        path: str,
+        body: bytes,
+        content_type: str,
+        *,
+        retry: bool,
+        rate_limited_only: bool,
+        want_json: bool = False,
+    ) -> tuple[Outcome, dict[str, Any] | None]:
         if self._closed:
-            return Outcome(False, Reason.UNREACHABLE, attempts=0)
+            return Outcome(False, Reason.UNREACHABLE, attempts=0), None
         attempts = self._max_attempts if retry else 1
+        request = self._post(
+            path,
+            body,
+            content_type,
+            attempts,
+            rate_limited_only=rate_limited_only,
+            want_json=want_json,
+        )
         try:
-            future = asyncio.run_coroutine_threadsafe(
-                self._post(path, body, content_type, attempts), self._loop
-            )
+            future = asyncio.run_coroutine_threadsafe(request, self._loop)
         except RuntimeError:
-            return Outcome(False, Reason.UNREACHABLE, attempts=0)
+            request.close()
+            return Outcome(False, Reason.UNREACHABLE, attempts=0), None
         try:
             budget = (self._timeout + MAX_RETRY_AFTER_SECONDS) * attempts
             return future.result(timeout=budget)
         except Exception:
             future.cancel()
-            return Outcome(False, Reason.UNREACHABLE, attempts=attempts)
+            return Outcome(False, Reason.UNREACHABLE, attempts=attempts), None
 
-    async def _post(self, path: str, body: bytes, content_type: str, attempts: int) -> Outcome:
+    async def _post(
+        self,
+        path: str,
+        body: bytes,
+        content_type: str,
+        attempts: int,
+        *,
+        rate_limited_only: bool,
+        want_json: bool,
+    ) -> tuple[Outcome, dict[str, Any] | None]:
         headers = {
             "content-type": content_type,
             "authorization": f"Bearer {self._token.reveal()}",
@@ -192,24 +263,30 @@ class EdgeClient:
                 response = await self._http.post(url, content=body, headers=headers)
             except httpx.HTTPError:
                 last = Outcome(False, Reason.UNREACHABLE, attempts=attempt)
+                if rate_limited_only:
+                    return last, None  # the edge may have processed it
             else:
                 reason = classify(response)
                 last = Outcome(
                     reason == Reason.OK, reason, status=response.status_code, attempts=attempt
                 )
                 if reason == Reason.OK:
-                    return last
+                    return last, _json_object(response) if want_json else None
                 if reason == Reason.RATE_LIMITED:
                     delay = _retry_after_seconds(response)
-                elif reason != Reason.SERVER_ERROR or response.status_code not in _RETRYABLE_STATUS:
-                    return last  # a retry cannot change the answer
+                elif (
+                    rate_limited_only
+                    or reason != Reason.SERVER_ERROR
+                    or response.status_code not in _RETRYABLE_STATUS
+                ):
+                    return last, None  # a retry cannot change the answer, or could duplicate it
                 else:
                     delay = _retry_after_seconds(response)
             if attempt < attempts:
                 await _sleep(
                     delay if delay is not None else _BACKOFF_BASE_SECONDS * 2 ** (attempt - 1)
                 )
-        return last
+        return last, None
 
     def close(self) -> None:
         if self._closed:

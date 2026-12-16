@@ -13,8 +13,9 @@ response part (``neurosphere_core/interactions/capture.py`` ``_PROMPT_NAMES`` an
 ``_RESPONSE_NAMES``). The edge removes both fields from the telemetry event itself, so the event
 is still validated, accepted and published whether or not capture ran.
 
-OTLP spans are not used: the edge's OTLP mapping carries no domain attribute, so capture would
-never match a domain-scoped policy there.
+OTLP spans are not used. Since PRP-111 the OTLP mapping stamps a domain only from the resource
+attribute ``neurosphere.domain_id`` (own cloud and customer only), which the base load
+scenarios do not set, so OTLP spans here would never match a domain-scoped policy.
 """
 
 from __future__ import annotations

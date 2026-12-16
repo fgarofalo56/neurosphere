@@ -77,9 +77,187 @@ Configuration reasons reported instead of a gate when the builder cannot start c
 `local_key_not_allowed`, `capture_env_invalid`, `policy_store_unavailable` (also a policy read
 that takes longer than 15 seconds) and `startup_pending`. Ingest keeps serving in every case.
 
-Only CloudEvents telemetry is captured today. OTLP spans carry no `domain_id` at the edge (the
-domain is resolved later in the workers), so every span is `domain_missing`; a trusted domain
-for OTLP arrives with PRP-111.
+OTLP spans are captured only when the producer names its domain in the resource attribute
+`neurosphere.domain_id` (PRP-111, see "OTLP tool parts" below). A span without that attribute,
+or with a value the edge does not stamp, has no `domain_id` at the edge and stays
+`domain_missing`: the domain the workers resolve later is never used for capture.
+
+### Capture sources
+
+PRP-111 adds three sources. All of them end in the capture path above, all are off by default,
+and none captures anything without an approved capture policy for the producer's registered
+source and the event's domain. Facts below were read on 2026-12-15.
+
+| Source | What it reads | Verified | Fallback |
+|---|---|---|---|
+| Agent SDK | Parts the agent passes to the opt-in capture call | Not a vendor fact | none needed |
+| OTLP tool parts | Span attributes `gen_ai.tool.call.arguments` (to `tool_input`) and `gen_ai.tool.call.result` (to `tool_output`) | CONFIRMED in the [OpenTelemetry GenAI execute-tool span](https://github.com/open-telemetry/semantic-conventions-genai/blob/54ea08dbdb3a1541bbfe346ee14037eb75b71b65/docs/gen-ai/execute-tool.md). Both are Opt-In, of any value type, at Development stability, so they may be renamed | An attribute under any other name is ignored |
+| Gateway log | `RequestMessages` (to `prompt`) and `ResponseMessages` (to `response`) of `ApiManagementGatewayLlmLog` | CONFIRMED in the [table reference](https://learn.microsoft.com/azure/azure-monitor/reference/tables/apimanagementgatewayllmlog) and the [LLM logging page](https://learn.microsoft.com/azure/api-management/api-management-howto-llm-logs). Message logging must be enabled per API; messages over 32 KB are split into numbered chunks, at most 2 MB each way | Without message logging, events carry no content |
+
+Government: no page read states that generative AI gateway logs are available in Azure
+Government, so the gateway source reports `not_supported` there. The full record, with the
+facts still OPEN, is in `connectors/reference/azure-monitor/README.md`, "Verified sources".
+
+Every source needs the gates in "When content is captured" (the `interaction_capture` setting,
+the retention opt-in and an approved capture policy whose `source_ids` include the producer's
+registered source and whose domain is the event's domain). Turning a source on below only
+lets it offer content; the policy decides whether anything is stored.
+
+#### Agent SDK
+
+Off by default. The agent application opts in, in code (`CaptureOptions(enabled=True, ...)`)
+or with the environment:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NS_AGENT_CAPTURE_ENABLED` | `false` | Only the word `true` (any case) opts in |
+| `NS_AGENT_CAPTURE_DOMAIN_ID` | not set | The domain the agent's content belongs to; without it nothing is sent |
+
+Before sending, the SDK asks the edge for the capture scope, sends only the parts both its
+options and the policy allow, and replaces credentials with placeholders in the agent process.
+With capture off it makes no network call. The developer steps are in the
+[quickstart, "Opt-in interaction capture"](../connectors/quickstart.md#7-opt-in-interaction-capture).
+The SDK's own counters are `capture.sent`, `capture.skipped_no_policy`,
+`capture.redacted_credentials` and `capture.failed`. Independently of capture, the SDK drops
+tool call arguments and results from the spans it exports and counts them, so they never
+arrive unredacted on the OTLP route.
+
+#### OTLP tool parts
+
+Two span attributes become parts on the existing OTLP traces route:
+`gen_ai.tool.call.arguments` becomes `tool_input` and `gen_ai.tool.call.result` becomes
+`tool_output`. They are never put on the published event. A span is captured only when its
+OTLP resource carries `neurosphere.domain_id` with a canonical domain id
+(`<cloud>:<customer>:...:domain:<name>`) whose cloud and customer are the producer's own. Any
+other value is not stamped and is counted in the request's `dropped_fields` as
+`neurosphere.domain_id:invalid` or `neurosphere.domain_id:foreign`; the span is still accepted
+and nothing of it is captured. A span attribute with that name is ignored. Nothing needs to be
+turned on at the producer beyond setting the resource attribute and emitting the tool
+attributes.
+
+#### Gateway log
+
+The gateway poller worker reads APIM message content only when all of these hold:
+
+1. APIM logs messages for the API: the diagnostic setting category "Logs related to generative
+   AI gateway" and, per API, "Log LLM messages" with prompts and completions. Without it the
+   message columns are empty and events go without content.
+2. `NS_GATEWAY_POLL_CAPTURE_ENABLED=true` on the worker (default `false`).
+3. The edge's capture-scope answer for the poller's source and the gateway's domain allows
+   `prompt` or `response`.
+4. The gateway is in Azure Commercial.
+
+| Variable | Default | Bounds | Meaning |
+|---|---|---|---|
+| `NS_GATEWAY_POLL_CAPTURE_ENABLED` | `false` | | The operator switch; off means no scope request and no content query |
+| `NS_GATEWAY_POLL_CAPTURE_POSTS_PER_SECOND` | `10` | above 0, at most 20 | Pace of content posts across every gateway of a tick (half the edge's default per-producer rate) |
+| `NS_GATEWAY_POLL_CAPTURE_TICK_DEADLINE_SECONDS` | `120` | above 0, at most 900 | After this long in a tick, the remaining exchanges are sent as metadata only |
+| `NS_GATEWAY_POLL_CAPTURE_POST_TIMEOUT_SECONDS` | `10` | above 0, at most 30 | One content post is abandoned after this and its event sent as metadata only |
+| `NS_GATEWAY_POLL_CAPTURE_EDGE_MARGIN_SECONDS` | `60` | 0 to 900 | An exchange this close to either end of the polled window is sent with every part marked truncated |
+
+The first 429 on a content post stops content for the rest of the tick. With capture on, a
+telemetry batch refused with 429 waits its `Retry-After` and is retried a bounded number of
+times. With capture off the poller behaves as before PRP-111.
+
+A poller configured on the admin connector page also reads `NS_GATEWAY_POLL_CAPTURE_ENABLED`
+from the worker environment: it is the only variable such a poller reads, and it cannot be
+saved from the admin page (a stored value is refused with 422). The pacing, deadline, timeout
+and margin settings are not admin settings either, so an admin-configured poller uses their
+defaults.
+
+The poller redacts credentials in the worker before each post and sends each exchange's
+content once, through the content route. Content is held in memory for that post only; it is
+never written to the registration, the watermark, a log line or an exception.
+
+#### Producer routes
+
+Both routes are producer-authenticated and POST-only, under `/api/v1/ingest` and the deprecated
+`/v1/ingest` alias, with the same 401, 403 (cloud mismatch) and 429 (per-producer rate limit)
+as the other ingest routes.
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/v1/ingest/capture-scope` | `domain_id`, and `source_id` (one of the caller's own sources; required when the credential covers more than one) | `allowed`, `parts`, `max_part_chars` (0 when not allowed; 8192 when the policy sets no cap), `capture_policy_version`, `cache_ttl_seconds` (60) |
+| `POST /api/v1/ingest/interactions` | `event` (one telemetry CloudEvent) and `content` (its `ContentEnvelope`, same event id) | 202 with the `/events` result plus `capture`: `captured`, `skipped_no_policy`, `dropped`, `shed` or `failed` |
+
+The scope answer never carries a refusal reason, policy text, sampling, detector configuration
+or other sources; a domain that is not covered, unknown or foreign gets the same answer,
+`allowed` false. A source that is not the caller's is 403. The event on the content route is processed
+exactly as on `/events`; content that is not captured is dropped, and the event is still
+accepted.
+
+#### `capture_source` on stored interactions
+
+The edge sets it from what it knows; a client never names it.
+
+| Value | Set when |
+|---|---|
+| `otlp_attributes` | Content taken from the OTLP traces route (body attributes or tool parts) or from CloudEvents telemetry on `/events` |
+| `gateway_log` | Content pushed to the content route by a producer whose source is registered as a gateway (the gateway poller) |
+| `edge_push` | Content pushed to the content route by any other producer (the agent SDK) |
+
+#### Status rows and counters
+
+The capture status route (`GET /api/v1/admin/interactions/capture-status`) lists one row per
+source, `sdk`, `otlp_tool_parts` and `gateway_log`, each with `state` (`ok`, `disabled` or
+`not_supported`), `reason` and `captured`:
+
+- `disabled` carries the deployment's off reason from "When content is captured".
+- `gateway_log` is `not_supported` with `government_unverified` in Azure Government, whatever
+  the policy says.
+- `ok` means only that the edge accepts content from that source. Whether anything is sent is
+  decided by the agent's opt-in and by the worker switch, which the API cannot see.
+- `captured` counts successful captures per source (for `otlp_tool_parts`, spans captured with
+  an allowed tool part). It is `null` whenever the counters are hidden (a domain-scoped caller).
+
+`counters.dropped_reasons` counts pushed content dropped while capture was active, by reason:
+
+| Reason | Meaning |
+|---|---|
+| `envelope_invalid` | The `ContentEnvelope` failed its schema or part rules |
+| `cloud_mismatch` | The envelope names another cloud |
+| `source_id_mismatch` | The envelope names another source than the event's stamped source |
+| `event_id_mismatch` | The envelope's event id is not the event's |
+| `trace_id_mismatch` | The envelope's trace id is not the event's (checked only when the event has one) |
+| `duplicate_part` | A part name appears twice |
+| `blank_content` | Every part is blank, or a cut part too short to keep any of it |
+| `no_allowed_part` | No part sent is one the policy allows |
+| `event_rejected` | The telemetry event itself was rejected, so there is nothing to attach content to |
+| `government_unverified` | Content from a gateway-registered source in Government (on any route) |
+
+Content that a policy does not cover is not a drop: it counts under
+`capture_skipped_no_policy` and `skipped_reasons`, as for the other paths.
+
+#### Turning sources off
+
+- SDK: unset `NS_AGENT_CAPTURE_ENABLED` (or configure `enabled=False`); the SDK sends nothing.
+- Gateway: set `NS_GATEWAY_POLL_CAPTURE_ENABLED=false` and restart the worker; no scope request
+  and no content query is made.
+- Any source: suspend the capture policy through an approved `capture_policy_change`. The edge
+  reads policies at startup, so restart the API (see "Turning capture on and off"). A client
+  may keep sending for up to the scope cache lifetime (60 seconds); the edge drops what it
+  sends once the policy no longer matches.
+- Removing PRP-111 (reverting the PR) removes both routes; interactions already stored stay
+  under their retention rule and holds.
+
+#### Known limits of the capture sources
+
+- Azure Government: the gateway source is `not_supported`, and the poller never reads content
+  there.
+- The APIM chunk format (whether a chunk is a fragment of one JSON text) and whether message
+  rows arrive with the gateway row are not verified against a real workspace; the live gate
+  `scripts/gates/gateway_capture_live.py` is OPEN until an approved run.
+- The poller remembers accepted content ids in memory only. It forgets them on a restart and
+  past 50,000 entries (oldest first), so a held window read again after either can capture an
+  exchange a second time.
+- Window-edge truncation is a time heuristic: the poller cannot see chunk times, so a streamed
+  exchange longer than the margin can still be cut without being marked truncated.
+- A producer-supplied `payload_ref` in telemetry data is dropped on every route and counted in
+  `dropped_fields`; only the capture pipeline sets it.
+- Content is sent at most once. The exceptions are the poller cases above; a content post that
+  times out may or may not have been stored, and its event is then sent again without content.
+- A quoted credential longer than 512 characters with no closing quote is replaced to the end
+  of its line, so other text on that line is lost (see the content classification runbook).
 
 ### What is stored and what the event carries
 

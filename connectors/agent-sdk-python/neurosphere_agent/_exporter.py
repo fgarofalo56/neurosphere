@@ -2,9 +2,9 @@
 
 ``BatchSpanProcessor`` calls ``export`` from its own worker thread, synchronously; the HTTP work
 runs on the ``EdgeClient`` loop thread. Spans are converted with ``readable_spans_to_otlp`` and
-cleaned with ``redact_outgoing`` (both from the generic OTel connector, not copied): prompt and
-response bodies never leave the process, and what was dropped is counted by field name. Failures
-are logged by reason code only.
+cleaned with ``clean_outgoing``: prompt and response bodies and tool call arguments and results
+never leave the process in a span, and what was dropped is counted by field name. Failures are
+logged by reason code only.
 """
 
 from __future__ import annotations
@@ -15,11 +15,12 @@ import threading
 from collections import Counter
 from collections.abc import Sequence
 
-from neurosphere_connector_otel_generic.convert import readable_spans_to_otlp, redact_outgoing
+from neurosphere_connector_otel_generic.convert import readable_spans_to_otlp
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
 from neurosphere_agent._client import EdgeClient, traces_path
+from neurosphere_agent._outgoing import clean_outgoing
 
 __all__ = ["AgentSpanExporter"]
 
@@ -43,14 +44,14 @@ class AgentSpanExporter(SpanExporter):
         if self._closed:
             return SpanExportResult.FAILURE
         try:
-            document, counts = redact_outgoing(readable_spans_to_otlp(spans))
+            document, counts = clean_outgoing(readable_spans_to_otlp(spans))
         except Exception:
             _log.warning("span export failed", extra={"code": "internal_error"})
             return SpanExportResult.FAILURE
         if counts:
             with self._lock:
                 self._dropped.update(counts)
-            _log.info("dropped prompt/response fields", extra={"count": sum(counts.values())})
+            _log.info("dropped content fields", extra={"count": sum(counts.values())})
         outcome = self._client.post(
             traces_path(), json.dumps(document).encode("utf-8"), "application/json"
         )
