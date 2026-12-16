@@ -69,6 +69,58 @@ export function kindSigmaShape(kind: NodeKind): SigmaShapeSlug {
   return sigmaShapeSlug(kindShape(kind));
 }
 
+// ---- level of detail (PRP-142 "Scaling rule"): by the number of nodes on screen.
+/** Up to this many nodes everything is drawn: halos on, every label. */
+export const LOD_FULL_MAX_NODES = 150;
+/** Above this many nodes each cluster collapses to one node with its member count. */
+export const LOD_CLUSTERED_MIN_NODES = 400;
+
+/** full: <= 150; reduced: 151 to 400; clustered: above 400. */
+export type DetailLevel = "full" | "reduced" | "clustered";
+
+export function detailLevel(nodeCount: number): DetailLevel {
+  if (nodeCount <= LOD_FULL_MAX_NODES) return "full";
+  return nodeCount <= LOD_CLUSTERED_MIN_NODES ? "reduced" : "clustered";
+}
+
+/** Halos (backdrop and glow) cost fill rate: only the full level draws them. */
+export function haloVisible(level: DetailLevel): boolean {
+  return level === "full";
+}
+
+/**
+ * Label mode per node. "auto" leaves it to the renderer's density rules (small graphs label
+ * everything). Below full detail only clusters and searched nodes are labelled; the renderer adds
+ * the selected and hovered node through their state.
+ */
+export type LabelMode = "auto" | "visible" | "hidden";
+
+export function labelMode(level: DetailLevel, kind: NodeKind, searched: boolean): LabelMode {
+  if (level === "full") return "auto";
+  return kind === "cluster" || searched ? "visible" : "hidden";
+}
+
+/** A collapsed cluster member is not drawn; it comes back when its cluster is expanded. */
+export type DisplayMode = "visible" | "hidden";
+
+export function isCollapsedMember(
+  level: DetailLevel,
+  kind: NodeKind,
+  nodeId: string,
+  clusterId: string | null,
+  clusterLoaded: boolean,
+  expanded: boolean,
+): boolean {
+  return (
+    level === "clustered" &&
+    kind !== "cluster" &&
+    clusterId !== null &&
+    clusterId !== nodeId &&
+    clusterLoaded &&
+    !expanded
+  );
+}
+
 // Colour by health comes from the active style's health tokens (MapTheme.health): the fill is
 // the icon colour, the halo the tinted background, the glow (ops console) the icon colour. The
 // health word is always present in the legend, the side panel and the table view.

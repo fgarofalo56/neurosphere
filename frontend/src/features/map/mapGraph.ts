@@ -5,11 +5,19 @@
  */
 import Graph from "graphology";
 import {
+  LOD_FULL_MAX_NODES,
+  detailLevel,
   edgeAppearance,
+  haloVisible,
+  isCollapsedMember,
   kindSigmaShape,
+  labelMode,
   metricRange,
   metricValue,
   nodeAppearance,
+  type DetailLevel,
+  type DisplayMode,
+  type LabelMode,
   type MetricRange,
 } from "./appearance";
 import { DEFAULT_MAP_THEME, type MapTheme } from "./mapTheme";
@@ -43,6 +51,10 @@ export interface MapNodeAttributes {
   glowColor: string;
   /** "visible" while the graph is small enough for halos to be affordable. */
   halo: "visible" | "hidden";
+  /** Level of detail: "hidden" for a member of a collapsed cluster (above 400 nodes). */
+  display: DisplayMode;
+  /** Level of detail: which labels are drawn (see `labelMode`). */
+  labelMode: LabelMode;
   opacity: number;
   shape: string;
   label: string;
@@ -61,6 +73,8 @@ export interface MapEdgeAttributes {
   dashSize: number;
   gapSize: number;
   dashOffset: number;
+  /** "hidden" while an endpoint is hidden inside a collapsed cluster. */
+  display: DisplayMode;
   provenance: ViewportEdge["provenance"];
   animated: boolean;
   lastObservedAt: string | null;
@@ -91,7 +105,9 @@ export const MEMBER_SPACING = 0.6 * POINT_SPACING;
 const MEMBER_INNER_SLOTS = 3;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 /** Halos (backdrop + glow) are drawn only up to this many nodes: they cost fill rate. */
-export const HALO_MAX_NODES = 150;
+export const HALO_MAX_NODES = LOD_FULL_MAX_NODES;
+/** Searched nodes that keep a label at reduced detail; the oldest is forgotten first. */
+const SEARCHED_LABELS_MAX = 20;
 
 /**
  * Deterministic layout: a phyllotaxis (sunflower) disc, stretched to the landscape frame. The
@@ -251,6 +267,10 @@ export class MapGraph {
   private settings: MapSettings = DEFAULT_SETTINGS;
   /** Observed-edge ids, rebuilt only when edges or settings change (never per frame). */
   private animatedCache: string[] | null = null;
+  /** Clusters the user expanded: their members stay drawn above the clustering threshold. */
+  private readonly expandedClusters = new Set<string>();
+  /** Nodes reached through search: labelled at reduced detail. */
+  private readonly searched: string[] = [];
 
   get nodeCount(): number {
     return this.graph.order;
@@ -262,6 +282,40 @@ export class MapGraph {
 
   get remainingBudget(): number {
     return Math.max(0, NODE_BUDGET - this.graph.order);
+  }
+
+  /** Level of detail for the nodes currently held (the on-screen count). */
+  get detail(): DetailLevel {
+    return detailLevel(this.graph.order);
+  }
+
+  /** Number of nodes actually drawn (members of collapsed clusters excluded). */
+  get visibleNodeCount(): number {
+    let n = 0;
+    this.graph.forEachNode((_, a) => {
+      if (a.display === "visible") n += 1;
+    });
+    return n;
+  }
+
+  /** True when the cluster is currently one node standing for hidden members. */
+  isExpanded(clusterId: string): boolean {
+    return this.expandedClusters.has(clusterId);
+  }
+
+  /** Marks a cluster expanded (call before its members load) and re-derives visibility. */
+  markExpanded(clusterId: string): void {
+    this.expandedClusters.add(clusterId);
+    this.restyle();
+  }
+
+  /** Keeps the label of a node the user searched for at reduced detail. */
+  markSearched(nodeId: string): void {
+    const at = this.searched.indexOf(nodeId);
+    if (at >= 0) this.searched.splice(at, 1);
+    this.searched.push(nodeId);
+    if (this.searched.length > SEARCHED_LABELS_MAX) this.searched.shift();
+    this.restyle();
   }
 
   getSettings(): MapSettings {
@@ -302,6 +356,8 @@ export class MapGraph {
           haloColor: this.settings.theme.health.unknown.bg,
           glowColor: "transparent",
           halo: "hidden",
+          display: "visible",
+          labelMode: "auto",
           opacity: 1,
           sizeUnknown: true,
         });
@@ -341,6 +397,7 @@ export class MapGraph {
         dashSize: look.dashSize,
         gapSize: look.gapSize,
         dashOffset: 1,
+        display: "visible",
         provenance: edge.provenance,
         animated: look.animated,
         lastObservedAt: edge.last_observed_at,
@@ -366,7 +423,20 @@ export class MapGraph {
     const memberRange: MetricRange | null = metricRange(
       g.mapNodes((_, a) => (a.kind === "cluster" ? a.memberCount : null)),
     );
-    const halo = g.order <= HALO_MAX_NODES ? "visible" : "hidden";
+    const level = detailLevel(g.order);
+    const halo = haloVisible(level) ? "visible" : "hidden";
+    const hiddenIds = new Set<string>();
+    g.forEachNode((id, a) => {
+      const hidden = isCollapsedMember(
+        level,
+        a.kind,
+        id,
+        a.clusterId,
+        a.clusterId !== null && g.hasNode(a.clusterId),
+        a.clusterId !== null && this.expandedClusters.has(a.clusterId),
+      );
+      if (hidden) hiddenIds.add(id);
+    });
     g.forEachNode((id, a) => {
       const look = nodeAppearance(
         a.kind,
@@ -384,13 +454,16 @@ export class MapGraph {
         haloColor: look.haloColor,
         glowColor: look.glowColor,
         halo,
+        display: hiddenIds.has(id) ? "hidden" : "visible",
+        labelMode: labelMode(level, a.kind, this.searched.includes(id)),
         opacity: look.opacity,
         sizeUnknown: look.sizeUnknown,
       });
     });
-    g.forEachEdge((id, a) => {
+    g.forEachEdge((id, a, source, target) => {
       const look = edgeAppearance(a.provenance, settings.animateEdges, settings.theme);
       g.mergeEdgeAttributes(id, {
+        display: hiddenIds.has(source) || hiddenIds.has(target) ? "hidden" : "visible",
         color: look.color,
         size: look.size,
         dashSize: look.dashSize,
@@ -478,6 +551,8 @@ export class MapGraph {
     this.clusterCounts.clear();
     this.pendingEdges.clear();
     this.animatedCache = null;
+    this.expandedClusters.clear();
+    this.searched.length = 0;
   }
 
   /** Min/max of the known values of a metric, for the size legend. */
