@@ -19,7 +19,7 @@ import {
   confidenceText,
   coverageText,
   impactText,
-  ownerText,
+  OwnerRef,
   uncertaintyText,
 } from "./components";
 import { useRecommendation, useRouteToReview } from "./hooks";
@@ -128,7 +128,9 @@ function Detail({
         <EstimateBlock estimate={rec.projected_estimate} />
       </Panel>
       <Panel landmark="region" title={S.owner}>
-        <p data-testid="owner">{ownerText(rec.owner)}</p>
+        <div data-testid="owner">
+          <OwnerRef owner={rec.owner} />
+        </div>
       </Panel>
       <Panel landmark="region" title={S.generator}>
         <p data-testid="generator">

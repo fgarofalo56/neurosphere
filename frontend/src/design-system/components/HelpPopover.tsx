@@ -1,11 +1,5 @@
-import {
-  Button,
-  Popover,
-  PopoverSurface,
-  PopoverTrigger,
-  makeStyles,
-} from "@fluentui/react-components";
-import type { ReactElement, ReactNode } from "react";
+import { Button, Popover, PopoverSurface, makeStyles } from "@fluentui/react-components";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 
 /**
  * Caveats that must stay on a page live here, opened by a labelled button, not as paragraphs at
@@ -40,21 +34,50 @@ function HelpGlyph(): ReactElement {
 
 export function HelpPopover({ label, children }: HelpPopoverProps): ReactElement {
   const styles = useStyles();
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // The Popover is mounted only while it is open. A mounted Fluent Popover registers a Tabster
+  // root, which puts two focusable, aria-hidden sentinels on the body of every page that has a
+  // help button (axe: aria-hidden-focus). Closed, this is a plain button.
   return (
-    <Popover withArrow>
-      <PopoverTrigger disableButtonEnhancement>
-        <Button
-          appearance="subtle"
-          size="small"
-          className={styles.trigger}
-          aria-label={label}
-          title={label}
-          icon={<HelpGlyph />}
-        />
-      </PopoverTrigger>
-      <PopoverSurface aria-label={label} className={styles.surface}>
-        {children}
-      </PopoverSurface>
-    </Popover>
+    <>
+      <Button
+        ref={triggerRef}
+        appearance="subtle"
+        size="small"
+        className={styles.trigger}
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        title={label}
+        icon={<HelpGlyph />}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && open) {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
+      />
+      {open ? (
+        <Popover
+          withArrow
+          open
+          positioning={{ target: triggerRef.current }}
+          onOpenChange={(event, data) => {
+            if (data.open) return;
+            // A click on the trigger is handled by the trigger itself (it toggles).
+            const target = event.target;
+            if (target instanceof Node && triggerRef.current?.contains(target)) return;
+            setOpen(false);
+            triggerRef.current?.focus();
+          }}
+        >
+          <PopoverSurface aria-label={label} className={styles.surface}>
+            {children}
+          </PopoverSurface>
+        </Popover>
+      ) : null}
+    </>
   );
 }

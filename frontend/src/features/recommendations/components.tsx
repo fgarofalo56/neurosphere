@@ -1,7 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { ForbiddenError, type ApiError } from "../../api/index.js";
-import { ErrorState, StatusPill, formatCurrency } from "../../design-system";
+import { EntityName, ErrorState, StatusPill, formatCurrency } from "../../design-system";
 import { STRINGS, fractionText, orUnknown, priceVersionText } from "./strings";
 import type { Coverage, Owner, ProjectedEstimate, Recommendation, Uncertainty } from "./types";
 
@@ -38,9 +38,14 @@ export function EvidenceStatus({ rec }: { readonly rec: Recommendation }): React
 // The contract sends unknown values as `null`, never 0 (and the real API serialises absent
 // optionals as `null`), so every guard below is `== null`: it covers both `null` and `undefined`.
 
-export function ownerText(owner: Owner | null | undefined): string {
-  if (owner == null || owner.owner_id == null) return STRINGS.unknown;
-  return `${owner.owner_id} (${owner.resolution})`;
+/** The owner by name, with the canonical id in the id slot and how the owner was resolved. */
+export function OwnerRef({ owner }: { readonly owner: Owner | null | undefined }): ReactElement {
+  if (owner == null || owner.owner_id == null) return <>{STRINGS.unknown}</>;
+  return (
+    <>
+      <EntityName id={owner.owner_id} kind="owner" /> ({owner.resolution})
+    </>
+  );
 }
 
 export function coverageText(c: Coverage | null | undefined): string {
@@ -172,7 +177,7 @@ export function Facts({ rec }: { readonly rec: Recommendation }): ReactElement {
       </dd>
       <dt className={styles.term}>{STRINGS.sections.owner}</dt>
       <dd className={styles.def} data-testid="card-owner">
-        {ownerText(rec.owner)}
+        <OwnerRef owner={rec.owner} />
       </dd>
     </dl>
   );

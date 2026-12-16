@@ -53,7 +53,9 @@ test.describe("map search", () => {
     await searchAndSelect(page, "ledger", "ledger-service");
     const panel = page.getByTestId("node-panel");
     await expect(panel).toBeVisible();
-    await expect(page.getByTestId("panel-label")).toHaveText("ledger-service");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "ledger-service",
+    );
     await expect(page.getByTestId("panel-kind")).toHaveText("Service");
     await expect(page.getByTestId("facet-environment")).toContainText("production");
     await expect(page.getByTestId("panel-recent-errors")).toBeVisible();
@@ -86,7 +88,9 @@ test.describe("map search", () => {
     await neighbourhood;
     // The node (and no other new one: its neighbour is already loaded) joined the graph.
     await expect(page.getByTestId("node-count")).toContainText("13 nodes, 11 edges");
-    await expect(page.getByTestId("panel-label")).toHaveText("archive-agent");
+    await expect(page.getByTestId("panel-label").locator('[data-slot="entity-name"]')).toHaveText(
+      "archive-agent",
+    );
     await expect(page.getByTestId("node-panel")).toBeVisible();
     await expect(page.getByTestId("map-search-jump-note")).toHaveCount(0);
   });
