@@ -459,7 +459,7 @@ function BriefingBody({
 /**
  * The Briefing home (PRP-142): one written sentence from counts, the four figures in words,
  * "Needs a decision" with one linked button per item, then spending in a sentence with a chart.
- * It composes the reads the classic home and `useAttentionItems` already make (same query keys),
+ * It composes the reads `useAttentionItems` and the overview tiles already make (same query keys),
  * so it adds no request of its own; zero or one connected source shows the first-run state.
  */
 export function BriefingHome(): ReactElement {

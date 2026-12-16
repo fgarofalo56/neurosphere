@@ -77,7 +77,7 @@ export function DataTable<T>({
   getRowProps,
 }: DataTableProps<T>): ReactElement {
   const styles = useStyles();
-  // Density comes from the active layout (classic defers to the UI style); the header and stripe
+  // Density comes from the active layout; the header and stripe
   // treatment come from the style the layout inherits.
   const { density, treatment } = useLayoutPresentation();
   return (

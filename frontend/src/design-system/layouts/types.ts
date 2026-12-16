@@ -6,12 +6,12 @@ import type { StyleColourMode } from "../tokens";
  * mode, density, how its navigation is drawn and its type stacks. It never carries roles,
  * permissions, routes or API behaviour; no-api-import.test.ts enforces that.
  *
- * `classic` is today's shell. It stays the default until PRP-142 item 12, which removes it.
+ * `classic` (the single pre-PRP-142 shell) was removed by item 12; a stored `classic` is ignored.
  */
-export type LayoutId = "classic" | "console" | "briefing" | "map";
+export type LayoutId = "console" | "briefing" | "map";
 
 /** How a layout presents the one navigation model (`groupNavItems`, `isNavItemVisible`). */
-export type LayoutNavigation = "rail" | "topbar" | "tasks" | "drawer";
+export type LayoutNavigation = "rail" | "topbar" | "tasks";
 
 /** System font stacks only (no web fonts, clarification 12). */
 export interface UiLayoutTypography {
@@ -29,12 +29,9 @@ export interface UiLayout {
   readonly id: LayoutId;
   /** Label shown in the account menu's "Layout" group. */
   readonly displayName: string;
-  /**
-   * The UI style the layout inherits (clarification 1). Ignored for `classic`, which keeps the
-   * user's own style choice.
-   */
+  /** The UI style the layout inherits (clarification 1). */
   readonly styleId: UiStyleId;
-  /** Mode applied when neither the user nor the deployment chose one (ignored for `classic`). */
+  /** Mode applied when neither the user nor the deployment chose one. */
   readonly preferredMode: StyleColourMode;
   readonly density: UiDensity;
   readonly navigation: LayoutNavigation;

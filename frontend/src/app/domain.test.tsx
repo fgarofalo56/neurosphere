@@ -24,6 +24,23 @@ import {
   stubResizeObserver,
 } from "./test-support";
 
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
+
 const FINANCE = "commercial:t:sandbox:domain:finance";
 const OPS = "commercial:t:sandbox:domain:ops";
 const NAMELESS = "commercial:t:sandbox:domain:nameless";

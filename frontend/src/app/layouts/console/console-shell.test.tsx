@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Suspense, type ReactElement } from "react";
 import { Outlet, type RouteObject } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { reloadStoredTheme, useThemeStore } from "../../../design-system";
+import { UI_LAYOUT_IDS, reloadStoredTheme, useThemeStore } from "../../../design-system";
 import { useSandboxStore } from "../../../features/sandbox/store";
 import { STRINGS as SANDBOX_STRINGS } from "../../../features/sandbox/strings";
 import { useNavGroupStore } from "../../navGroupStore";
@@ -64,7 +64,7 @@ describe("Console shell contract", () => {
   it("is ready and renders one main, one Primary navigation, the skip link, banner and controls", async () => {
     expect(consoleLayoutModule.ready).toBe(true);
     act(() => {
-      useThemeStore.getState().setSelectableLayouts(["classic", "console"]);
+      useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
     });
     renderConsole();
     const mains = await screen.findAllByRole("main");
@@ -79,9 +79,9 @@ describe("Console shell contract", () => {
     expect(screen.getByRole("button", { name: "Search pages Ctrl K" })).toBeTruthy();
   });
 
-  it("renders the LIVE indicator in the header as classic does (when the style shows it)", async () => {
+  it("renders the LIVE indicator in the header (Console inherits ops-console)", async () => {
     act(() => {
-      useThemeStore.getState().setStyle("ops-console");
+      useThemeStore.getState().setLayout("console");
     });
     renderConsole();
     await screen.findAllByRole("main");

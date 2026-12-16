@@ -7,8 +7,7 @@
 | `contract.ts`                   | item 1 (frozen, additive changes only) | `ShellModel`, `LayoutShellProps`, `LayoutModule { Shell, Home, ready }`                                                                                       |
 | `registry.ts`                   | item 1, then item 12                   | id to module; the Map module behind a dynamic import; `selectableLayoutIds()`, `getLayoutModule()`                                                            |
 | `shared/`                       | item 1                                 | `useShellModel`, `AllPagesNav` (the PRP-140 list), `SkipLink`, `HeaderControls`, `HeaderLogo`, `LiveIndicator`, `PagePalette`, `navIcons`, `PlaceholderShell` |
-| `classic/`                      | item 1; deleted by item 12             | today's shell, unchanged                                                                                                                                      |
-| `console/`, `briefing/`, `map/` | items 4, 5, 6                          | placeholders with `ready: false` until the layout is complete                                                                                                 |
+| `console/`, `briefing/`, `map/` | items 4, 5, 6                          | the three layouts (shell and home); `classic` was removed by item 12                                                                                          |
 
 ## Contract every `Shell` meets (`layout-shell-contract.test.tsx`)
 
@@ -20,7 +19,7 @@
 
 ## Ready flags
 
-A module with `ready: false` is not selectable: it is absent from the account menu, a stored or default choice of it resolves to `classic`, and `getLayoutModule` falls back to `classic`. The Map readiness lives in `map/ready.ts` so the registry can know it without loading the module. Set `ready: true` only when the layout is complete.
+A module with `ready: false` is not selectable: it is absent from the account menu, a stored or default choice of it resolves to the built-in default (Briefing), and `getLayoutModule` falls back to the default module. The Map readiness lives in `map/ready.ts` so the registry can know it without loading the module. Set `ready: true` only when the layout is complete.
 
 ## Tests with a fake ready layout
 

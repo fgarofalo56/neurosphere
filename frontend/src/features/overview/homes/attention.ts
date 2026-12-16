@@ -13,9 +13,6 @@ import { countText, useAwaitingTile, useReviewTile, type PagedList } from "../da
  * each request once. Every item is a LINK to the existing page that does the work (clarification
  * 7): no new write path. A read that failed or was forbidden is left out, never shown as zero, and
  * counted in `unavailable` so the home can say how many reads could not be loaded.
- *
- * Only the layout homes call this hook; the classic home (`OverviewPage`) never does, so the
- * classic request set is unchanged.
  */
 
 export type AttentionKind =

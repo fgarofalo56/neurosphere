@@ -8,7 +8,7 @@ import { ErrorBoundary } from "../../ErrorBoundary";
 import type { LayoutShellProps } from "../contract";
 import { AllPagesNav } from "./AllPagesNav";
 import { MAIN_ID } from "./constants";
-import { HeaderControls } from "./HeaderControls";
+import { HeaderControls, HeaderLogo, LiveIndicator } from "./HeaderControls";
 import { SkipLink } from "./SkipLink";
 
 const useStyles = makeStyles({
@@ -46,6 +46,8 @@ export function PlaceholderShell({ model }: LayoutShellProps): ReactElement {
       <SkipLink />
       <header className={styles.header}>
         <NeuroSphereWordmark size={24} />
+        <HeaderLogo />
+        <LiveIndicator />
         <span className={styles.spacer} />
         <HeaderControls />
       </header>

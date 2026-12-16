@@ -43,8 +43,6 @@ export {
   UiLayoutContext,
   getUiLayout,
   isLayoutId,
-  layoutPreferredMode,
-  layoutStyleId,
   resolveLayoutId,
   useUiLayout,
 } from "./layouts";

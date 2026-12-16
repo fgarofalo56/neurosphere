@@ -1,7 +1,6 @@
 import { lazy } from "react";
 import { DEFAULT_LAYOUT_ID, UI_LAYOUT_IDS, type LayoutId } from "../../design-system/layouts";
 import { briefingLayoutModule } from "./briefing";
-import { classicLayoutModule } from "./classic";
 import { consoleLayoutModule } from "./console";
 import type { LayoutModule } from "./contract";
 import { MAP_LAYOUT_READY } from "./map/ready";
@@ -18,9 +17,8 @@ const mapLayoutLazy: LayoutModule = {
   ready: MAP_LAYOUT_READY,
 };
 
-/** Every layout id mapped to its module. Owned by PRP-142 item 1 (and item 12). */
+/** Every layout id mapped to its module. */
 export const LAYOUT_MODULES: Readonly<Record<LayoutId, LayoutModule>> = {
-  classic: classicLayoutModule,
   console: consoleLayoutModule,
   briefing: briefingLayoutModule,
   map: mapLayoutLazy,

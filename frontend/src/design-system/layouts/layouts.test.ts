@@ -7,16 +7,14 @@ import {
   UI_LAYOUT_IDS,
   getUiLayout,
   isLayoutId,
-  layoutPreferredMode,
-  layoutStyleId,
   resolveLayoutId,
 } from "./index";
 import type { LayoutId, UiLayout } from "./index";
 
-const ALL: readonly LayoutId[] = ["classic", "console", "briefing", "map"];
+const ALL: readonly LayoutId[] = ["console", "briefing", "map"];
 
 describe("layout registry", () => {
-  it("registers exactly the four ids with the owner's labels", () => {
+  it("registers exactly the three ids with the owner's labels", () => {
     expect([...UI_LAYOUT_IDS]).toEqual(ALL);
     expect(Object.keys(UI_LAYOUTS).sort()).toEqual([...ALL].sort());
     expect(UI_LAYOUTS.console.displayName).toBe("Console");
@@ -25,8 +23,10 @@ describe("layout registry", () => {
     for (const id of ALL) expect(UI_LAYOUTS[id].id).toBe(id);
   });
 
-  it("keeps classic as the built-in default until item 12", () => {
-    expect(DEFAULT_LAYOUT_ID).toBe("classic");
+  it("has no classic layout and makes Briefing the built-in default (clarification 3)", () => {
+    expect(DEFAULT_LAYOUT_ID).toBe("briefing");
+    expect(isLayoutId("classic")).toBe(false);
+    expect(getUiLayout("classic").id).toBe("briefing");
   });
 
   it("names the inherited style and navigation of each layout (clarification 1)", () => {
@@ -44,10 +44,10 @@ describe("layout registry", () => {
     });
     expect(UI_LAYOUTS.map).toMatchObject({
       styleId: "enterprise-fluent",
+      preferredMode: "dark",
       density: "compact",
       navigation: "tasks",
     });
-    expect(UI_LAYOUTS.classic.navigation).toBe("drawer");
     for (const id of ALL) expect(UI_STYLES[UI_LAYOUTS[id].styleId]).toBeDefined();
   });
 
@@ -66,7 +66,17 @@ describe("layout registry", () => {
 
   it("validates ids and falls back to the default for unknown ones", () => {
     for (const id of ALL) expect(isLayoutId(id)).toBe(true);
-    for (const bad of ["", "Console", "dashboard", "__proto__", "toString", 1, null, undefined]) {
+    for (const bad of [
+      "",
+      "Console",
+      "classic",
+      "dashboard",
+      "__proto__",
+      "toString",
+      1,
+      null,
+      undefined,
+    ]) {
       expect(isLayoutId(bad)).toBe(false);
     }
     expect(getUiLayout("nope").id).toBe(DEFAULT_LAYOUT_ID);
@@ -91,27 +101,6 @@ describe("layout registry", () => {
 });
 
 describe("layout resolution precedence", () => {
-  const onlyClassic: readonly LayoutId[] = ["classic"];
-
-  it("with no layout but classic selectable, every input resolves to classic", () => {
-    const inputs = [
-      {},
-      { stored: "console" as const },
-      { stored: "map" as const },
-      { storedStyleId: "ops-console" as const },
-      { storedStyleId: "enterprise-fluent" as const },
-      { deployment: "briefing" as const },
-      {
-        stored: "briefing" as const,
-        storedStyleId: "ops-console" as const,
-        deployment: "map" as const,
-      },
-    ];
-    for (const input of inputs) {
-      expect(resolveLayoutId({ ...input, selectable: onlyClassic })).toBe("classic");
-    }
-  });
-
   it("is stored layoutId, then the legacy styleId mapping, then deployment, then default", () => {
     expect(
       resolveLayoutId({
@@ -124,8 +113,9 @@ describe("layout resolution precedence", () => {
     expect(
       resolveLayoutId({ storedStyleId: "ops-console", deployment: "briefing", selectable: ALL }),
     ).toBe("console");
-    expect(resolveLayoutId({ deployment: "briefing", selectable: ALL })).toBe("briefing");
+    expect(resolveLayoutId({ deployment: "console", selectable: ALL })).toBe("console");
     expect(resolveLayoutId({ selectable: ALL })).toBe(DEFAULT_LAYOUT_ID);
+    expect(resolveLayoutId({ selectable: ALL })).toBe("briefing");
   });
 
   it("maps the old styles once: ops-console to Console, enterprise-fluent to Briefing", () => {
@@ -139,16 +129,16 @@ describe("layout resolution precedence", () => {
   });
 
   it("maps a legacy styleId only when that layout is selectable", () => {
-    expect(
-      resolveLayoutId({ storedStyleId: "ops-console", selectable: ["classic", "briefing"] }),
-    ).toBe("classic");
+    expect(resolveLayoutId({ storedStyleId: "ops-console", selectable: ["briefing", "map"] })).toBe(
+      "briefing",
+    );
     expect(
       resolveLayoutId({
         storedStyleId: "ops-console",
-        deployment: "briefing",
-        selectable: ["classic", "briefing"],
+        deployment: "map",
+        selectable: ["briefing", "map"],
       }),
-    ).toBe("briefing");
+    ).toBe("map");
   });
 
   it("never maps a legacy styleId when a layoutId is stored, even an unselectable one", () => {
@@ -156,32 +146,14 @@ describe("layout resolution precedence", () => {
       resolveLayoutId({
         stored: "map",
         storedStyleId: "ops-console",
-        selectable: ["classic", "console"],
+        selectable: ["briefing", "console"],
       }),
-    ).toBe("classic");
+    ).toBe("briefing");
   });
 
   it("ignores a deployment default that is not selectable", () => {
-    expect(resolveLayoutId({ deployment: "map", selectable: ["classic", "console"] })).toBe(
-      "classic",
+    expect(resolveLayoutId({ deployment: "map", selectable: ["briefing", "console"] })).toBe(
+      "briefing",
     );
-  });
-});
-
-describe("effective style and mode of a layout", () => {
-  it("is the layout's style, except classic, which keeps the user's style", () => {
-    expect(layoutStyleId(UI_LAYOUTS.classic, "ops-console")).toBe("ops-console");
-    expect(layoutStyleId(UI_LAYOUTS.classic, "enterprise-fluent")).toBe("enterprise-fluent");
-    expect(layoutStyleId(UI_LAYOUTS.console, "enterprise-fluent")).toBe("ops-console");
-    expect(layoutStyleId(UI_LAYOUTS.briefing, "ops-console")).toBe("enterprise-fluent");
-    expect(layoutStyleId(UI_LAYOUTS.map, "ops-console")).toBe("enterprise-fluent");
-  });
-
-  it("prefers the layout's mode, except classic, which keeps the style's", () => {
-    expect(layoutPreferredMode(UI_LAYOUTS.classic, "dark")).toBe("dark");
-    expect(layoutPreferredMode(UI_LAYOUTS.classic, "light")).toBe("light");
-    expect(layoutPreferredMode(UI_LAYOUTS.console, "light")).toBe("dark");
-    expect(layoutPreferredMode(UI_LAYOUTS.briefing, "dark")).toBe("light");
-    expect(layoutPreferredMode(UI_LAYOUTS.map, "light")).toBe("dark");
   });
 });

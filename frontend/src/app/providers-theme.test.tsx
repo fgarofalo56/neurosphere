@@ -76,26 +76,31 @@ describe("deployment default theme before the shell", () => {
     expect(root.dataset["themePack"]).toBe("default");
   });
 
-  it("applies a deployment default layout only once that layout is ready (PRP-142)", () => {
-    // A layout whose module is still a placeholder changes nothing; a ready one applies with its
-    // own style and preferred mode.
+  it("applies a deployment default layout with its own style and preferred mode (PRP-142)", () => {
     for (const defaultLayout of ["console", "briefing", "map"] as const) {
       const root = renderRedirectScreen({ ...CONFIG, defaultThemeMode: undefined, defaultLayout });
-      if (LAYOUT_MODULES[defaultLayout].ready) {
-        const layout = getUiLayout(defaultLayout);
-        expect(root.dataset["uiLayout"]).toBe(defaultLayout);
-        expect(root.dataset["uiStyle"]).toBe(layout.styleId);
-        expect(root.dataset["theme"]).toBe(layout.preferredMode);
-      } else {
-        expect(root.dataset["uiLayout"]).toBe("classic");
-        expect(root.dataset["uiStyle"]).toBe("enterprise-fluent");
-        expect(root.dataset["theme"]).toBe("light");
-      }
+      const layout = getUiLayout(defaultLayout);
+      expect(LAYOUT_MODULES[defaultLayout].ready).toBe(true);
+      expect(root.dataset["uiLayout"]).toBe(defaultLayout);
+      expect(root.dataset["uiStyle"]).toBe(layout.styleId);
+      expect(root.dataset["theme"]).toBe(layout.preferredMode);
       cleanup();
       reloadStoredTheme();
     }
-    const root = renderRedirectScreen({ ...CONFIG, defaultLayout: "classic" });
-    expect(root.dataset["uiLayout"]).toBe("classic");
     expect(useThemeStore.getState().selectableLayoutIds).toEqual(selectableLayoutIds());
+  });
+
+  it("falls back to Briefing with no default, and for a default that names the removed classic", () => {
+    const none = renderRedirectScreen({ ...CONFIG, defaultThemeMode: undefined });
+    expect(none.dataset["uiLayout"]).toBe("briefing");
+    expect(none.dataset["theme"]).toBe("light");
+    cleanup();
+    reloadStoredTheme();
+    const retired = renderRedirectScreen({
+      ...CONFIG,
+      defaultThemeMode: undefined,
+      defaultLayout: "classic" as never,
+    });
+    expect(retired.dataset["uiLayout"]).toBe("briefing");
   });
 });

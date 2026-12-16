@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import {
   THEME_NAMES,
   THEME_PACKS,
+  UI_LAYOUT_IDS,
   UI_STYLE_IDS,
   getUiStyle,
   reloadStoredTheme,
@@ -36,7 +37,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.localStorage.clear();
-  useThemeStore.getState().setSelectableLayouts(["classic"]);
+  useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
   reloadStoredTheme();
 });
 
@@ -119,13 +120,10 @@ describe("current top item colours", () => {
 });
 
 describe("Briefing shell", () => {
-  it("renders the LIVE indicator in the header as classic does (when the style shows it)", async () => {
-    act(() => {
-      useThemeStore.getState().setStyle("ops-console");
-    });
+  it("shows no LIVE indicator: Briefing inherits enterprise-fluent, which does not draw it", async () => {
     renderLayoutApp({ routeTree: briefingTree(), domains: [adminDomain()], path: "/page" });
     await screen.findAllByRole("main");
-    expect(within(screen.getByRole("banner")).getByText("LIVE")).toBeTruthy();
+    expect(within(screen.getByRole("banner")).queryByText("LIVE")).toBeNull();
   });
 
   it("renders one main, one Primary navigation with exactly five items, the skip link and the header controls", async () => {
@@ -200,7 +198,7 @@ describe("Briefing shell", () => {
 
   it("uses the layout's serif display stack for the brand", async () => {
     act(() => {
-      useThemeStore.getState().setSelectableLayouts(["classic", "briefing"]);
+      useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
       useThemeStore.getState().setLayout("briefing");
     });
     renderLayoutApp({ routeTree: briefingTree(), domains: [viewerDomain()], path: "/page" });

@@ -1,9 +1,26 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, vi, describe, expect, it } from "vitest";
 import { useNavGroupStore } from "./navGroupStore";
 import type { NavItem } from "./navigation";
 import { accountWith, domainEntry, renderShell, stubResizeObserver } from "./test-support";
+
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
 
 /** #94: arrow keys move focus between the group headers and links (no Tabster Mover in the nav). */
 

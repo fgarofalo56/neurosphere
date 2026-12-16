@@ -1,12 +1,12 @@
 import type { LayoutId, UiLayout, UiLayoutTypography } from "./types";
 
 /**
- * Built-in default layout. Stays `classic` until PRP-142 item 12 flips it to `briefing`
- * (clarification 3 and 5), so nothing changes for any user while the layouts are built.
+ * Built-in default layout (PRP-142 clarification 3): the least jargon and the clearest first-run
+ * state. A deployment can set `defaultLayout` in `config.json`; a user's own choice wins.
  */
-export const DEFAULT_LAYOUT_ID: LayoutId = "classic";
+export const DEFAULT_LAYOUT_ID: LayoutId = "briefing";
 
-export const UI_LAYOUT_IDS: readonly LayoutId[] = ["classic", "console", "briefing", "map"];
+export const UI_LAYOUT_IDS: readonly LayoutId[] = ["console", "briefing", "map"];
 
 /** System sans stack (no web fonts). */
 const SANS =
@@ -21,17 +21,6 @@ const SANS_TYPE: UiLayoutTypography = {
   displayFamily: SANS,
   monoFamily: MONO,
   displayWeight: 600,
-};
-
-export const classicLayout: UiLayout = {
-  id: "classic",
-  displayName: "Classic",
-  // Ignored: classic keeps the user's own UI style choice (see the store precedence).
-  styleId: "enterprise-fluent",
-  preferredMode: "light",
-  density: "comfortable",
-  navigation: "drawer",
-  typography: SANS_TYPE,
 };
 
 export const consoleLayout: UiLayout = {
@@ -66,7 +55,6 @@ export const mapLayout: UiLayout = {
 };
 
 export const UI_LAYOUTS: Readonly<Record<LayoutId, UiLayout>> = {
-  classic: classicLayout,
   console: consoleLayout,
   briefing: briefingLayout,
   map: mapLayout,

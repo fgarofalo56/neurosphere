@@ -3,6 +3,7 @@ import { Suspense, type ReactElement } from "react";
 import { Outlet, type RouteObject } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_LAYOUT_ID,
   UI_LAYOUT_IDS,
   getUiLayout,
   reloadStoredTheme,
@@ -51,14 +52,14 @@ beforeAll(stubResizeObserver);
 beforeEach(() => {
   window.localStorage.clear();
   useSandboxStore.setState({ enabled: true });
-  useThemeStore.getState().setSelectableLayouts(["classic"]);
+  useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
   reloadStoredTheme();
 });
 afterEach(() => {
   cleanup();
   useSandboxStore.setState({ enabled: false });
   window.localStorage.clear();
-  useThemeStore.getState().setSelectableLayouts(["classic"]);
+  useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
   reloadStoredTheme();
 });
 
@@ -108,7 +109,7 @@ async function expectContract(): Promise<void> {
 describe("every registered layout module honours the shell contract", () => {
   it("registers a module for every layout id", () => {
     for (const id of UI_LAYOUT_IDS) expect(LAYOUT_MODULES[id]).toBeDefined();
-    expect(LAYOUT_MODULES.classic.ready).toBe(true);
+    expect("classic" in LAYOUT_MODULES).toBe(false);
   });
 
   for (const id of UI_LAYOUT_IDS) {
@@ -138,11 +139,13 @@ describe("every registered layout module honours the shell contract", () => {
     await expectContract();
   });
 
-  it("an unready module falls back to classic", () => {
+  it("an unready module falls back to the default layout module", () => {
     // Registry-driven, so it holds whichever layouts are ready (briefing is a fake ready module here).
     const ids = Object.keys(LAYOUT_MODULES) as (keyof typeof LAYOUT_MODULES)[];
     for (const id of ids) {
-      const expected = LAYOUT_MODULES[id].ready ? LAYOUT_MODULES[id] : LAYOUT_MODULES.classic;
+      const expected = LAYOUT_MODULES[id].ready
+        ? LAYOUT_MODULES[id]
+        : LAYOUT_MODULES[DEFAULT_LAYOUT_ID];
       expect(getLayoutModule(id)).toBe(expected);
     }
     expect(selectableLayoutIds()).toEqual(ids.filter((id) => LAYOUT_MODULES[id].ready));

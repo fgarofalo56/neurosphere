@@ -535,7 +535,7 @@ function RecentActivity({ domainId }: { readonly domainId: string }): ReactEleme
 /**
  * The Console home (PRP-142 item 4): KPI strip with sparklines, daily spend, "Needs attention",
  * sources, cost changes and recent activity, or the first-run state when zero or one source is
- * connected. Composes the reads the classic home and source status already make (same query
+ * connected. Composes the reads the overview tiles and source status already make (same query
  * keys, so a request is made once); it adds no request, route or permission.
  */
 export function ConsoleHome(): ReactElement {
