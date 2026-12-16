@@ -41,6 +41,21 @@ export const BRIEFING_TOP_SPECS: readonly TopSpec[] = [
 
 export const ALL_PAGES_LABEL = "All pages";
 
+/**
+ * The colour pair of the current top-bar item: text token on tinted-background token. Brand
+ * foreground on brand background 2 is below 4.5:1 in light mode, so the current item uses neutral
+ * foreground 1 on neutral background 3 (a guarded pair, 4.5:1 or better in every pack, mode and
+ * high contrast) and carries an underline as a non-colour indicator.
+ */
+export const CURRENT_ITEM_TOKENS = {
+  foreground: "colorNeutralForeground1",
+  background: "colorNeutralBackground3",
+  backgroundHover: "colorNeutralBackground3Hover",
+} as const;
+
+/** The viewport width from which the header never wraps (below it the bar may fold). */
+export const HEADER_ONE_ROW_MIN_WIDTH = "1280px";
+
 /** The top items the model allows, in order; an item whose target entries are all hidden is dropped. */
 export function resolveTopItems(
   items: readonly NavItem[],

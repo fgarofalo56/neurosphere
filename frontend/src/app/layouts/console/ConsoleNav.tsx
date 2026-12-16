@@ -10,7 +10,7 @@ import {
 import { useEffect, useState, type KeyboardEvent, type ReactElement } from "react";
 import { NavIcon } from "../../../design-system";
 import { useNavGroupStore } from "../../navGroupStore";
-import type { NavGroup, NavSection } from "../../navigation";
+import { isGroupOpen, type NavGroup, type NavSection } from "../../navigation";
 import type { LayoutShellProps } from "../contract";
 import { AllPagesNav } from "../shared/AllPagesNav";
 import { navGroupIcon } from "../shared/navIcons";
@@ -113,7 +113,14 @@ export function ConsoleNav({ model, onNavigate }: ConsoleNavProps): ReactElement
   const choose = (section: NavSection): void => {
     setChosen(areaName(section));
     // The page list shows one area: open its group so its pages are not behind a collapsed header.
-    if (section.group !== undefined) setGroupOpen(section.group as NavGroup, true);
+    // Plain navigation within the current or an already open group writes nothing.
+    if (section.group === undefined || section.group === model.currentGroup) return;
+    const group = section.group as NavGroup;
+    const open = isGroupOpen(group, {
+      stored: useNavGroupStore.getState().choices[group],
+      currentGroup: model.currentGroup,
+    });
+    if (!open) setGroupOpen(group, true);
   };
 
   return (

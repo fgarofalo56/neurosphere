@@ -51,9 +51,30 @@ export function sourcesClause(reporting: number, total: number): string {
   return `${numberWord(reporting)} of ${numberWord(total)} sources are reporting`;
 }
 
+/**
+ * The decision clause when nothing is listed but some attention reads failed or were forbidden:
+ * it says what could be checked and does not claim that nothing needs a decision.
+ */
+export function uncheckedDecisionClause(unavailable: number, reads: number): string {
+  const checked = Math.max(reads - unavailable, 0);
+  if (checked <= 0) {
+    const none =
+      reads === 1
+        ? "the check could not be loaded"
+        : `none of the ${numberWord(reads)} checks could be loaded`;
+    return `${none}, so what needs a decision is not known`;
+  }
+  if (checked === 1)
+    return "the one check that could be loaded found nothing that needs a decision";
+  return `the ${numberWord(checked)} checks that could be loaded found nothing that needs a decision`;
+}
+
 export interface BriefingCounts {
   /** Items listed under "Needs a decision". */
   readonly decisions: number;
+  /** Attention reads that were forbidden or failed (default zero) out of `reads`. */
+  readonly unavailable?: number;
+  readonly reads?: number;
   /** Sources whose state is "connected". */
   readonly sourcesReporting: number;
   readonly sourcesTotal: number;
@@ -61,7 +82,12 @@ export interface BriefingCounts {
 
 /** The one opening sentence of the home page. */
 export function briefingSentence(counts: BriefingCounts): string {
-  const sentence = `${decisionClause(counts.decisions)}, and ${sourcesClause(
+  const unavailable = counts.unavailable ?? 0;
+  const decision =
+    counts.decisions <= 0 && unavailable > 0
+      ? uncheckedDecisionClause(unavailable, counts.reads ?? unavailable)
+      : decisionClause(counts.decisions);
+  const sentence = `${decision}, and ${sourcesClause(
     counts.sourcesReporting,
     counts.sourcesTotal,
   )}.`;

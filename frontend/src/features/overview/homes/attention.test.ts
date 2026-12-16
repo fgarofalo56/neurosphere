@@ -1,7 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { QueryProvider, createApiClient } from "../../../api/index.js";
+import { QueryProvider, createApiClient, useApiClient } from "../../../api/index.js";
+import { SOURCE_STATUS_KEY } from "../../source-status/hooks";
+import { SOURCE_STATUS_PATH } from "../../source-status/strings";
 import { buildAttention, useAttentionItems, type AttentionReads } from "./attention";
 
 const DOMAIN = ["commercial", "t", "sandbox", "domain", "finance"].join(":");
@@ -122,6 +125,48 @@ describe("useAttentionItems", () => {
         "/api/v1/sources/status",
       ].sort(),
     );
+  });
+
+  it("keeps a failed read unavailable (not pending) when a second observer refetches it", async () => {
+    let sourceCalls = 0;
+    const fetchImpl = vi.fn<typeof fetch>((input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (new URL(url).pathname === "/api/v1/sources/status") {
+        sourceCalls += 1;
+        // The refetch stays in flight, which is when TanStack Query reports "pending".
+        if (sourceCalls > 1) return new Promise<Response>(() => undefined);
+      }
+      return Promise.resolve(json(403, { status: 403, code: "forbidden" }));
+    });
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => Promise.resolve("test-credential"),
+      fetchImpl,
+      maxRetries: 0,
+    });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryProvider, { client, children });
+    const { result, rerender } = renderHook(
+      ({ second }: { second: boolean }) => {
+        const api = useApiClient();
+        // The second observer of the shared source status read (as a home's own read is).
+        useQuery({
+          queryKey: [SOURCE_STATUS_KEY],
+          queryFn: ({ signal }) => api.get(SOURCE_STATUS_PATH, undefined, signal),
+          staleTime: 60_000,
+          enabled: second,
+        });
+        return useAttentionItems(DOMAIN);
+      },
+      { wrapper, initialProps: { second: false } },
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.unavailable).toBe(4);
+
+    rerender({ second: true });
+    await waitFor(() => expect(sourceCalls).toBe(2));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.unavailable).toBe(4);
   });
 
   it("makes no domain request until the domain is known", async () => {

@@ -14,10 +14,15 @@ import { SandboxBanner } from "../../../features/sandbox/SandboxBanner";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import type { LayoutShellProps } from "../contract";
 import { MAIN_ID } from "../shared/constants";
-import { HeaderControls, HeaderLogo } from "../shared/HeaderControls";
+import { HeaderControls, HeaderLogo, LiveIndicator } from "../shared/HeaderControls";
 import { SkipLink } from "../shared/SkipLink";
 import { AllPagesSheet } from "./AllPagesSheet";
-import { ALL_PAGES_LABEL, resolveTopItems } from "./topItems";
+import {
+  ALL_PAGES_LABEL,
+  CURRENT_ITEM_TOKENS,
+  HEADER_ONE_ROW_MIN_WIDTH,
+  resolveTopItems,
+} from "./topItems";
 
 const MENU_LABEL = "Menu";
 
@@ -39,20 +44,27 @@ const useStyles = makeStyles({
     columnGap: tokens.spacingHorizontalL,
     rowGap: tokens.spacingVerticalS,
     flexWrap: "wrap",
+    // From 1280 px the bar stays on one row (the nav takes the flexible space); below it may fold.
+    [`@media (min-width: ${HEADER_ONE_ROW_MIN_WIDTH})`]: { flexWrap: "nowrap" },
     boxSizing: "border-box",
-    maxWidth: "1240px",
+    maxWidth: "1480px",
     marginInline: "auto",
     minHeight: "64px",
     paddingBlock: tokens.spacingVerticalS,
-    paddingInline: tokens.spacingHorizontalXL,
+    paddingInline: tokens.spacingHorizontalL,
   },
   barCompact: { paddingInline: tokens.spacingHorizontalM, columnGap: tokens.spacingHorizontalS },
-  brand: { display: "inline-flex", alignItems: "center", columnGap: tokens.spacingHorizontalS },
-  nav: { display: "flex", alignItems: "center" },
+  brand: {
+    display: "inline-flex",
+    alignItems: "center",
+    columnGap: tokens.spacingHorizontalS,
+    flexShrink: 0,
+  },
+  nav: { display: "flex", alignItems: "center", flexGrow: 1, minWidth: 0 },
   items: {
     display: "flex",
     alignItems: "center",
-    columnGap: tokens.spacingHorizontalXS,
+    columnGap: tokens.spacingHorizontalXXS,
     margin: 0,
     padding: 0,
     listStyleType: "none",
@@ -62,12 +74,13 @@ const useStyles = makeStyles({
     alignItems: "center",
     minHeight: "36px",
     paddingBlock: "0",
-    paddingInline: tokens.spacingHorizontalL,
+    paddingInline: tokens.spacingHorizontalM,
     borderRadius: "999px",
+    whiteSpace: "nowrap",
     color: tokens.colorNeutralForeground2,
     backgroundColor: "transparent",
     fontFamily: tokens.fontFamilyBase,
-    fontSize: tokens.fontSizeBase400,
+    fontSize: tokens.fontSizeBase300,
     fontWeight: tokens.fontWeightMedium,
     textDecorationLine: "none",
     cursor: "pointer",
@@ -83,15 +96,18 @@ const useStyles = makeStyles({
     },
   },
   itemCurrent: {
-    color: tokens.colorBrandForeground1,
-    backgroundColor: tokens.colorBrandBackground2,
+    color: tokens[CURRENT_ITEM_TOKENS.foreground],
+    backgroundColor: tokens[CURRENT_ITEM_TOKENS.background],
     fontWeight: tokens.fontWeightSemibold,
+    // A non-colour indicator beside the tint.
+    textDecorationLine: "underline",
+    textDecorationThickness: "2px",
+    textUnderlineOffset: "6px",
     ":hover": {
-      color: tokens.colorBrandForeground1,
-      backgroundColor: tokens.colorBrandBackground2Hover,
+      color: tokens[CURRENT_ITEM_TOKENS.foreground],
+      backgroundColor: tokens[CURRENT_ITEM_TOKENS.backgroundHover],
     },
   },
-  spacer: { flexGrow: 1 },
   main: {
     flexGrow: 1,
     minWidth: 0,
@@ -194,7 +210,7 @@ export function BriefingShell({ model }: LayoutShellProps): ReactElement {
               </li>
             </ul>
           </nav>
-          <span className={styles.spacer} />
+          <LiveIndicator />
           <HeaderControls />
         </div>
       </header>
