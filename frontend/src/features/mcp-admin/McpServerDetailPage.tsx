@@ -3,7 +3,7 @@ import { type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
@@ -43,7 +43,10 @@ function ToolsTable({
   if (tools.items.length === 0) {
     return (
       <div data-testid="no-tools">
-        <EmptyState title={STRINGS.noTools} />
+        <EmptyStateWithNext
+          title={STRINGS.noTools}
+          nextText="Sync the server to discover its tools."
+        />
       </div>
     );
   }
@@ -211,7 +214,10 @@ export function McpServerDetailPage(): ReactElement {
     >
       {serverId === "" ? (
         <div data-testid="server-required">
-          <EmptyState title={STRINGS.serverIdRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.serverIdRequired}
+            next={{ label: STRINGS.backToList, to: `/${MCP_ADMIN_LIST_ROUTE}` }}
+          />
         </div>
       ) : (
         <DetailBody key={serverId} serverId={serverId} />

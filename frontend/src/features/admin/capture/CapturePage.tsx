@@ -3,18 +3,19 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { ForbiddenError, type ApiError } from "../../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   LoadingState,
   PageTemplate,
   Panel,
   StatusPill,
   type StatusTone,
 } from "../../../design-system";
-import { AdminTabs } from "../shared/AdminTabs";
 import { QueryErrorState } from "../shared/AdminStates";
 import { useCapturePolicies, useCapturePolicy, useCaptureStatus } from "./hooks";
 import { CAPTURE_STRINGS as S, offReasonText } from "./strings";
 import type { CaptureCounters, CapturePolicyState, CapturePolicyView } from "./types";
+import { ADMIN_NEXT } from "../shared/nextSteps";
 
 const STATE_TONE: Record<CapturePolicyState, StatusTone> = {
   active: "success",
@@ -158,14 +159,18 @@ function PoliciesPanel({
   if (!page.configured) {
     return (
       <div data-testid="empty-state">
-        <EmptyState title={S.notConfigured} />
+        <EmptyStateWithNext title={S.notConfigured} next={ADMIN_NEXT.system} />
       </div>
     );
   }
   if (page.items.length === 0) {
     return (
       <div data-testid="empty-state">
-        <EmptyState title={S.noPolicies} description={S.noPoliciesHint} />
+        <EmptyStateWithNext
+          title={S.noPolicies}
+          next={ADMIN_NEXT.system}
+          description={S.noPoliciesHint}
+        />
       </div>
     );
   }
@@ -188,7 +193,11 @@ function PoliciesPanel({
               </>
             ),
           },
-          { key: "domain", header: H.domain, render: (row) => <code>{row.domain_id}</code> },
+          {
+            key: "domain",
+            header: H.domain,
+            render: (row) => <EntityName id={row.domain_id} kind="domain" />,
+          },
           { key: "sources", header: H.sources, render: (row) => list(row.source_ids) },
           { key: "parts", header: H.parts, render: (row) => list(row.parts) },
           { key: "redaction", header: H.redaction, render: (row) => row.redaction_mode },
@@ -242,7 +251,7 @@ function PolicyFields({ policy }: { readonly policy: CapturePolicyView }): React
       </Field>
       <Field label={F.displayName}>{policy.display_name}</Field>
       <Field label={F.domain}>
-        <code>{policy.domain_id}</code>
+        <EntityName id={policy.domain_id} kind="domain" />
       </Field>
       <Field label={F.sources}>{list(policy.source_ids)}</Field>
       <Field label={F.parts}>{list(policy.parts)}</Field>
@@ -310,8 +319,7 @@ function DetailPanel({
 export function CapturePage(): ReactElement {
   const [selected, setSelected] = useState<string | null>(null);
   return (
-    <PageTemplate title={S.title} description={S.description} layout="stack">
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp} layout="stack">
       <p data-testid="capture-change-note">{S.changeNote}</p>
       <Panel title={S.statusTitle}>
         <StatusPanel />

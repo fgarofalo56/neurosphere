@@ -12,17 +12,15 @@ import {
   Textarea,
 } from "@fluentui/react-components";
 import { useEffect, useState, type ReactElement } from "react";
-import { Link } from "react-router";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   StatusPill,
 } from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import {
   PRODUCERS_KEY,
   useCreateProducer,
@@ -209,17 +207,10 @@ function ProducersBody(): ReactElement {
       ) : null}
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState
+          <EmptyStateWithNext
             title={S.empty}
             description={S.emptyHint}
-            action={
-              <Link
-                data-testid="empty-connectors-link"
-                to={`/${ADMIN_CONNECTORS_ROUTE}#first-sources`}
-              >
-                {SS.producersEmptyLink}
-              </Link>
-            }
+            next={{ label: SS.producersEmptyLink, to: `/${ADMIN_CONNECTORS_ROUTE}#first-sources` }}
           />
         </div>
       ) : (
@@ -399,8 +390,7 @@ function ProducersBody(): ReactElement {
 
 export function ProducersPage(): ReactElement {
   return (
-    <PageTemplate title={S.title} description={S.description}>
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp}>
       <ProducersBody />
     </PageTemplate>
   );

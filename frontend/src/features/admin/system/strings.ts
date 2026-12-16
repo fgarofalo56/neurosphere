@@ -1,6 +1,7 @@
 export const SYSTEM_STRINGS = {
   title: "System",
-  description:
+  description: "Component state, the first-run checklist and where each stored setting comes from.",
+  descriptionHelp:
     "Component state, the first-run checklist and where each stored setting comes from. This page shows state and reason codes only: no configuration value, host or secret is shown.",
   componentsTitle: "Components",
   checklistTitle: "First-run checklist",
@@ -17,6 +18,23 @@ export const SYSTEM_STRINGS = {
   ready: "The deployment reports ready.",
   notReady: "The deployment reports not ready.",
   storedSettings: (status: string): string => `Stored settings: ${status}`,
+  noComponentsNext: "Back to the admin overview",
+  noChecklistNext: "Back to the admin overview",
+  noSettingsNext: "Open models and feature settings",
+  notReported: "not reported",
+  summary: (working: number, total: number, attention: number): string =>
+    `${working.toString()} of ${total.toString()} components work. ${
+      attention === 0 ? "Nothing needs attention." : `${attention.toString()} need attention.`
+    }`,
+  /** Product words for the component names the API reports; others are derived from the name. */
+  componentWords: {
+    authz: "Sign-in and permissions",
+    ingest: "Telemetry ingest",
+    copilot: "Governed assistant",
+    scan: "Discovery scan",
+    admin_config: "Stored settings",
+    write_targets: "Change targets",
+  } as Readonly<Record<string, string | undefined>>,
   noReason: "None",
   yes: "Yes",
   no: "No",

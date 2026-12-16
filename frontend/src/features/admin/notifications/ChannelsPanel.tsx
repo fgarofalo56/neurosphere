@@ -1,7 +1,7 @@
 import { Button, Checkbox, Field, Input, Select } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { DataTable, EmptyState, LoadingState, StatusPill } from "../../../design-system";
+import { DataTable, EmptyStateWithNext, LoadingState, StatusPill } from "../../../design-system";
 import { QueryErrorState } from "../shared/AdminStates";
 import { useAdminGet } from "../shared/transport";
 import { ConfirmedChange, diffRows, type PendingChange } from "./ConfirmedChange";
@@ -392,7 +392,10 @@ export function ChannelsPanel(): ReactElement {
       )}
       {rows.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty.channels} />
+          <EmptyStateWithNext
+            title={S.empty.channels}
+            nextText="Add a channel with the button above."
+          />
         </div>
       ) : (
         <DataTable

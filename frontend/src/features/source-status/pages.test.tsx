@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import type { AccountInfo, IPublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider } from "@azure/msal-react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
@@ -353,8 +353,55 @@ describe("source-aware empty states", () => {
 
   it("falls back to the page text when the status cannot be read", async () => {
     mountCase(CASES[8] as PageCase, { roles: ["Admin"], status: "fail" });
-    expect(await screen.findByTestId("empty-state")).toBeInTheDocument();
+    const empty = await screen.findByTestId("empty-state");
+    expect(empty).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId("source-status-admin-link")).toBeNull());
+    // PRP-142: an unreadable status still names a next step, as a link for an administrator.
+    expect(
+      within(empty).getByRole("link", { name: "Connect a source in Admin Sources" }),
+    ).toHaveAttribute("href", CONNECTORS);
+  });
+
+  it("names the next step for everyone else when the status cannot be read", async () => {
+    mountCase(CASES[8] as PageCase, { roles: ["Viewer"], status: "fail" });
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByText("Ask an administrator to connect a source")).toBeInTheDocument();
+    expect(within(empty).queryByRole("link")).toBeNull();
+  });
+
+  it("shows a skeleton and a next step while the status is still loading, with no extra request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>((input) => {
+      const url = new URL(String(input));
+      return url.pathname === "/api/v1/sources/status"
+        ? new Promise<Response>(() => undefined)
+        : Promise.resolve(pageAnswer(url));
+    });
+    const getToken = (): Promise<string> => Promise.resolve("t");
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      getToken,
+      fetchImpl,
+      maxRetries: 0,
+    });
+    selected.domainId = "dom-1";
+    render(
+      <MsalProvider instance={msalFor(["Admin"])}>
+        <QueryProvider client={client}>
+          <AdminTransportProvider transport={{ baseUrl: "http://api.test", getToken, fetchImpl }}>
+            <MemoryRouter initialEntries={["/?domain_id=dom-1"]}>
+              <CatalogExplorerPage />
+            </MemoryRouter>
+          </AdminTransportProvider>
+        </QueryProvider>
+      </MsalProvider>,
+    );
+    const empty = await screen.findByTestId("empty-state");
+    expect(empty.querySelector('[data-slot="loading-state"]')).not.toBeNull();
+    expect(within(empty).getByRole("link")).toHaveAttribute("href", CONNECTORS);
+    const statusCalls = fetchImpl.mock.calls.filter(([input]) =>
+      String(input).endsWith("/api/v1/sources/status"),
+    );
+    expect(statusCalls).toHaveLength(1);
   });
 
   it("says data has not arrived yet, with the last success time, when sources are connected", async () => {

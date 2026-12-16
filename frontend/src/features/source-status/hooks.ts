@@ -9,6 +9,8 @@ export const SOURCE_STATUS_KEY = "source-status";
 export interface SourceStatusView {
   /** Undefined while loading and when the request failed (403 or any error): pages keep their own text. */
   readonly sources: readonly SourceStatusEntry[] | undefined;
+  /** True while the first read is in flight (never true once it has failed or answered). */
+  readonly loading: boolean;
 }
 
 /** One cached read of the four first sources, shared by every page. Errors are not retried or shown. */
@@ -22,7 +24,7 @@ export function useSourceStatus(): SourceStatusView {
   });
   const body: Partial<SourceStatusResponse> | undefined = query.data;
   const sources = Array.isArray(body?.sources) ? body.sources : undefined;
-  return { sources };
+  return { sources, loading: query.isPending };
 }
 
 /** Display only: the server decides access; this just chooses between a link and a sentence. */

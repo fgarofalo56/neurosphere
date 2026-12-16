@@ -83,13 +83,13 @@ describe("workspace routes", () => {
     expect(screen.queryByTestId("workspace-pages")).toBeNull();
   });
 
-  it("admin landing shows unknown, not zero, when the summaries cannot be read", async () => {
+  it("admin landing says the summaries could not be read, never zero", async () => {
     setup("/workspaces/admin", 200, NS_ROLES);
     await screen.findByTestId("admin-areas");
     await waitFor(() =>
-      expect(screen.getByTestId("checklist-summary").textContent).toContain("Unknown"),
+      expect(screen.getByTestId("checklist-summary").textContent).toContain("could not be read"),
     );
-    expect(screen.getByTestId("restart-summary").textContent).toContain("Unknown");
+    expect(screen.getByTestId("restart-summary").textContent).toContain("could not be read");
   });
 
   it("shows a loading state while the probe is in flight", () => {

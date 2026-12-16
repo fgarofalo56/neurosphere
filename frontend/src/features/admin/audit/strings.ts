@@ -3,6 +3,8 @@ import { EXPORT_ROW_CAP, MAX_RANGE_DAYS } from "./hooks";
 export const AUDIT_STRINGS = {
   title: "Audit search",
   description:
+    "Search audit records across the domains you may read, review denials and check the SIEM sink.",
+  descriptionHelp:
     "Search audit records across the domains you may read, review denials and check the SIEM sink. Actors are pseudonyms: they are never joined to a name.",
   filtersLabel: "Search filters",
   tabs: { search: "Search", denials: "Denials" },

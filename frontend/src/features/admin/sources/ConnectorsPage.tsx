@@ -1,8 +1,20 @@
-import { Button, Checkbox, Field, Input, Select, Textarea } from "@fluentui/react-components";
+import {
+  Button,
+  Checkbox,
+  Field,
+  Input,
+  Select,
+  Textarea,
+  makeStyles,
+  mergeClasses,
+  shorthands,
+  tokens,
+} from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import {
   DataTable,
+  EntityName,
   LoadingState,
   PageTemplate,
   StatusPill,
@@ -10,8 +22,8 @@ import {
 } from "../../../design-system";
 import type { ApiError } from "../../../api/index.js";
 import { ChangeConfirmDialog } from "../../governed-change";
+import { useSandboxStore } from "../../sandbox/store";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { CredentialReferenceField } from "./CredentialReferenceField";
 import {
   EMPTY_CREDENTIAL,
@@ -76,7 +88,148 @@ function SuccessTime({ at }: { readonly at: string | null }): ReactElement {
   return at === null ? <span>{SS.noSuccess}</span> : <time dateTime={at}>{at}</time>;
 }
 
-/** The "First sources" panel: the four sources, their state, and a Connect action per kind. */
+const FEED_ROW = 30;
+const FEED_WIDTH = 320;
+const FEED_HUB_X = 268;
+
+/** Which way each source's line is drawn: a working feed, a failing (broken) one, or a gap. */
+function feedKind(row: SourceStatusRow | undefined): "ok" | "broken" | "none" {
+  if (row === undefined) return "none";
+  if (row.state === "failing") return "broken";
+  return row.state === "connected" || row.state === "connected_no_data" ? "ok" : "none";
+}
+
+/**
+ * Decorative picture of the four sources feeding the estate: a working source is a solid line, a
+ * failing one a broken line, one that is not connected a faint dotted line. The cards below say
+ * the same in words and carry the fix action, so the picture is hidden from assistive technology
+ * and nothing in it moves.
+ */
+function SourceFeeds({
+  byName,
+}: {
+  readonly byName: ReadonlyMap<SourceName, SourceStatusRow>;
+}): ReactElement {
+  const height = SOURCE_ORDER.length * FEED_ROW;
+  const hubY = height / 2;
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width="100%"
+      viewBox={`0 0 ${FEED_WIDTH} ${height}`}
+      style={{ maxWidth: 420, height: "auto" }}
+      data-testid="source-feeds"
+    >
+      {SOURCE_ORDER.map((name, i) => {
+        const kind = feedKind(byName.get(name));
+        const y = i * FEED_ROW + FEED_ROW / 2;
+        const stroke =
+          kind === "ok"
+            ? tokens.colorStatusSuccessForeground1
+            : kind === "broken"
+              ? tokens.colorStatusDangerForeground1
+              : tokens.colorNeutralStroke1;
+        return (
+          <g key={name} data-feed={kind}>
+            <path
+              d={`M 10 ${y} C 150 ${y}, 150 ${hubY}, ${FEED_HUB_X - 14} ${hubY}`}
+              fill="none"
+              stroke={stroke}
+              strokeWidth="2"
+              strokeDasharray={kind === "broken" ? "6 5" : kind === "none" ? "2 4" : undefined}
+            />
+            {kind === "broken" ? (
+              <circle cx="150" cy={(y + hubY) / 2} r="4" fill="none" stroke={stroke} />
+            ) : null}
+          </g>
+        );
+      })}
+      <circle
+        cx={FEED_HUB_X}
+        cy={hubY}
+        r="14"
+        fill={tokens.colorNeutralBackground1}
+        stroke={tokens.colorNeutralStroke1}
+      />
+    </svg>
+  );
+}
+
+const useCardStyles = makeStyles({
+  list: {
+    listStyle: "none",
+    margin: 0,
+    padding: 0,
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+    gap: tokens.spacingHorizontalM,
+  },
+  card: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalL,
+    border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke2}`,
+    borderRadius: tokens.borderRadiusLarge,
+    backgroundColor: tokens.colorNeutralBackground1,
+  },
+  cardFailing: {
+    ...shorthands.borderColor(tokens.colorStatusDangerBorder1),
+    backgroundColor: tokens.colorStatusDangerBackground1,
+  },
+  cardHead: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: tokens.spacingHorizontalS,
+    rowGap: tokens.spacingVerticalXS,
+  },
+  cardName: { fontWeight: tokens.fontWeightSemibold, fontSize: tokens.fontSizeBase400 },
+  meta: { color: tokens.colorNeutralForeground2 },
+  steps: {
+    display: "flex",
+    flexDirection: "column",
+    rowGap: tokens.spacingVerticalS,
+    padding: tokens.spacingHorizontalL,
+    border: `${tokens.strokeWidthThin} dashed ${tokens.colorNeutralStroke1}`,
+    borderRadius: tokens.borderRadiusLarge,
+  },
+  stepList: { margin: 0, paddingInlineStart: tokens.spacingHorizontalXL },
+});
+
+/** The first-run state: shown on a real tenant with zero or one source connected. */
+function FirstRunSteps({
+  connected,
+  total,
+  onStart,
+}: {
+  readonly connected: number;
+  readonly total: number;
+  readonly onStart: () => void;
+}): ReactElement {
+  const styles = useCardStyles();
+  return (
+    <section className={styles.steps} aria-labelledby="first-run-title" data-testid="first-run">
+      <h2 id="first-run-title">{SS.firstRun.title}</h2>
+      <p data-testid="first-run-progress">{SS.firstRun.progress(connected, total)}</p>
+      <ol className={styles.stepList}>
+        {SS.firstRun.steps.map((step) => (
+          <li key={step.title}>
+            <strong>{step.title}</strong> {step.effect}
+          </li>
+        ))}
+      </ol>
+      <div>
+        <Button appearance="primary" onClick={onStart}>
+          {SS.firstRun.start}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+/** The "First sources" panel: the four sources as cards, their state, and a Connect action per kind. */
 function FirstSourcesPanel({
   status,
   statusFailed,
@@ -88,9 +241,15 @@ function FirstSourcesPanel({
   readonly statusLoading: boolean;
   readonly onConnect: (kind: ConnectorKind) => void;
 }): ReactElement {
+  const styles = useCardStyles();
+  const sandbox = useSandboxStore((s) => s.enabled);
   const byName = new Map<SourceName, SourceStatusRow>(
     (status?.sources ?? []).map((r) => [r.source, r]),
   );
+  const connected = (status?.sources ?? []).filter(
+    (r) => r.state === "connected" || r.state === "connected_no_data",
+  ).length;
+  const firstRun = !sandbox && status !== undefined && connected <= 1;
   return (
     <section
       aria-labelledby="first-sources-title"
@@ -100,67 +259,63 @@ function FirstSourcesPanel({
       <h2 id="first-sources-title">{SS.panelTitle}</h2>
       <p>{SS.panelIntro}</p>
       {statusFailed ? <p data-testid="status-unavailable-note">{SS.statusNote}</p> : null}
-      <DataTable
-        label={SS.panelTitle}
-        rows={SOURCE_ORDER.map((name) => name)}
-        getRowId={(name) => name}
-        getRowProps={(name) => ({ "data-testid": `source-row-${name}` })}
-        columns={[
-          { key: "source", header: SS.headers.source, render: (n) => SS.sources[n] },
-          {
-            key: "state",
-            header: SS.headers.state,
-            render: (n) => {
-              const row = byName.get(n);
-              if (row === undefined) {
-                if (statusLoading) {
-                  return <span data-testid="status-loading">{SS.statusLoading}</span>;
-                }
-                return <span>{statusFailed ? SS.statusUnavailable : SS.statusNotReported}</span>;
-              }
-              const reason = SS.reasonText(row.reason ?? null, SOURCE_KIND[n] ?? null);
-              return (
-                <>
+      {firstRun ? (
+        <FirstRunSteps
+          connected={connected}
+          total={SOURCE_ORDER.length}
+          onStart={() => onConnect("foundry_discovery")}
+        />
+      ) : null}
+      <SourceFeeds byName={byName} />
+      <ul className={styles.list} aria-label={SS.panelTitle}>
+        {SOURCE_ORDER.map((n) => {
+          const row = byName.get(n);
+          const kind = SOURCE_KIND[n];
+          const reason = row === undefined ? null : SS.reasonText(row.reason ?? null, kind ?? null);
+          return (
+            <li
+              key={n}
+              className={mergeClasses(styles.card, row?.state === "failing" && styles.cardFailing)}
+              data-testid={`source-row-${n}`}
+            >
+              <div className={styles.cardHead}>
+                <span className={styles.cardName}>{SS.sources[n]}</span>
+                {row !== undefined ? (
                   <StatusPill label={SS.state[row.state]} tone={STATE_TONE[row.state]} />
-                  {reason === null ? null : <div>{reason}</div>}
-                </>
-              );
-            },
-          },
-          {
-            key: "success",
-            header: SS.headers.lastSuccess,
-            render: (n) => {
-              const row = byName.get(n);
-              return row === undefined ? "-" : <SuccessTime at={row.last_success_at} />;
-            },
-          },
-          {
-            key: "access",
-            header: SS.headers.access,
-            render: (n) => <span>{SS.access[n]}</span>,
-          },
-          {
-            key: "action",
-            header: SS.headers.action,
-            render: (n) => {
-              const kind = SOURCE_KIND[n];
-              return kind === undefined ? (
-                <span>{SS.notAvailableAction}</span>
-              ) : (
-                <Button
-                  size="small"
-                  appearance="primary"
-                  aria-label={SS.connectLabel(SS.sources[n])}
-                  onClick={() => onConnect(kind)}
-                >
-                  {SS.connect}
-                </Button>
-              );
-            },
-          },
-        ]}
-      />
+                ) : statusLoading ? (
+                  <span data-testid="status-loading">
+                    <StatusPill label={SS.statusLoading} tone="pending" />
+                  </span>
+                ) : (
+                  <span>{statusFailed ? SS.statusUnavailable : SS.statusNotReported}</span>
+                )}
+              </div>
+              {reason === null ? null : <div>{reason}</div>}
+              <div className={styles.meta}>
+                {row === undefined ? null : <SuccessTime at={row.last_success_at} />}
+              </div>
+              <details>
+                <summary>{SS.headers.access}</summary>
+                <span>{SS.access[n]}</span>
+              </details>
+              <div>
+                {kind === undefined ? (
+                  <span>{SS.notAvailableAction}</span>
+                ) : (
+                  <Button
+                    size="small"
+                    appearance="primary"
+                    aria-label={SS.connectLabel(SS.sources[n])}
+                    onClick={() => onConnect(kind)}
+                  >
+                    {SS.connect}
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -195,7 +350,13 @@ function RunStatusCell({
   readonly statusLoading: boolean;
   readonly workerAccess: WorkerAccessAction;
 }): ReactElement {
-  if (statusLoading) return <span data-testid="run-status-loading">{SS.statusLoading}</span>;
+  if (statusLoading) {
+    return (
+      <span data-testid="run-status-loading">
+        <StatusPill label={SS.statusLoading} tone="pending" />
+      </span>
+    );
+  }
   if (statusFailed) return <span>{SS.statusColumnUnavailable}</span>;
   if (run === undefined) return <span>{SS.noRunStatus}</span>;
   const missing = run.reason === WORKER_ACCESS_REASON;
@@ -410,7 +571,7 @@ function ConnectorsBody(): ReactElement {
         {readable.map((d) => (
           <Checkbox
             key={d.domain_id}
-            label={`${d.display_name} (${d.domain_id})`}
+            label={d.display_name}
             checked={form.domainIds.includes(d.domain_id)}
             onChange={(_e, data) =>
               setForm({
@@ -519,7 +680,22 @@ function ConnectorsBody(): ReactElement {
           columns={[
             { key: "id", header: S.headers.id, render: (r) => <code>{r.connector_id}</code> },
             { key: "kind", header: S.headers.kind, render: (r) => r.connector_kind },
-            { key: "domains", header: S.headers.domains, render: (r) => r.domain_ids.join(", ") },
+            {
+              key: "domains",
+              header: S.headers.domains,
+              render: (r) => (
+                <span style={{ display: "inline-flex", flexDirection: "column", rowGap: 4 }}>
+                  {r.domain_ids.map((id) => (
+                    <EntityName
+                      key={id}
+                      name={readable.find((d) => d.domain_id === id)?.display_name}
+                      id={id}
+                      kind="domain"
+                    />
+                  ))}
+                </span>
+              ),
+            },
             {
               key: "credential",
               header: S.headers.credential,
@@ -724,8 +900,7 @@ function ConnectorsBody(): ReactElement {
 
 export function ConnectorsPage(): ReactElement {
   return (
-    <PageTemplate title={S.title} description={S.description}>
-      <AdminTabs />
+    <PageTemplate title={S.title} summary={S.description} help={S.descriptionHelp}>
       <ConnectorsBody />
     </PageTemplate>
   );

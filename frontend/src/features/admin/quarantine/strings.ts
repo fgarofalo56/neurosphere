@@ -22,7 +22,8 @@ export function reasonText(code: string): string {
 
 export const QUARANTINE_STRINGS = {
   title: "Quarantine",
-  description:
+  description: "Events the pipeline set aside instead of storing.",
+  descriptionHelp:
     "Events the pipeline set aside instead of storing. This page shows each record's own fields only: never a prompt or response body.",
   replayNote:
     "Replay is a command-line action, not a button on this page. An operator replays a record through the same pipeline the normalizer runs.",

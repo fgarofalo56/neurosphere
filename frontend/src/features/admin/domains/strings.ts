@@ -1,6 +1,7 @@
 export const DOMAIN_STRINGS = {
   title: "Domains",
-  description:
+  description: "The domain registry.",
+  descriptionHelp:
     "The domain registry. Creating a domain makes it addressable for roles and data; retiring one stops new use. The API decides every change.",
   empty: "No domains are registered.",
   loading: "Loading domains",

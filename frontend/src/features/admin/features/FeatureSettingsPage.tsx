@@ -4,7 +4,6 @@ import { useState, type ReactElement } from "react";
 import { LoadingState, PageTemplate, StatusPill } from "../../../design-system";
 import { ChangeConfirmDialog } from "../../governed-change";
 import { QueryErrorState, changeErrorText } from "../shared/AdminStates";
-import { AdminTabs } from "../shared/AdminTabs";
 import { useAdminGet, useEtagMutation } from "../shared/transport";
 import { settingPaths } from "../sources/apiPaths";
 import { CredentialReferenceField } from "../sources/CredentialReferenceField";
@@ -26,6 +25,8 @@ import {
 export const FEATURE_STRINGS = {
   title: "Models and feature settings",
   description:
+    "Runtime settings stored by the platform: endpoints, resource ids and credential references only.",
+  descriptionHelp:
     "Runtime settings stored by the platform: endpoints, resource ids and credential references only. Changes apply after the API and workers restart.",
   loading: "Loading settings",
   restartNotice: "Saved. This setting applies after the API and workers restart.",
@@ -300,8 +301,11 @@ function FeaturesBody(): ReactElement {
 
 export function FeatureSettingsPage(): ReactElement {
   return (
-    <PageTemplate title={FEATURE_STRINGS.title} description={FEATURE_STRINGS.description}>
-      <AdminTabs />
+    <PageTemplate
+      title={FEATURE_STRINGS.title}
+      summary={FEATURE_STRINGS.description}
+      help={FEATURE_STRINGS.descriptionHelp}
+    >
       <FeaturesBody />
     </PageTemplate>
   );

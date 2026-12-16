@@ -1,7 +1,13 @@
 import { Button, Checkbox, Field, Input, Select } from "@fluentui/react-components";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
-import { DataTable, EmptyState, LoadingState, StatusPill } from "../../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  EntityName,
+  LoadingState,
+  StatusPill,
+} from "../../../design-system";
 import { QueryErrorState } from "../shared/AdminStates";
 import { useAdminGet } from "../shared/transport";
 import { QUERY_KEY } from "./ChannelsPanel";
@@ -311,7 +317,10 @@ export function SubscriptionsPanel(): ReactElement {
       )}
       {rows.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={S.empty.subscriptions} />
+          <EmptyStateWithNext
+            title={S.empty.subscriptions}
+            nextText="Add a channel first, then subscribe it to the events you care about."
+          />
         </div>
       ) : (
         <DataTable
@@ -333,7 +342,7 @@ export function SubscriptionsPanel(): ReactElement {
             {
               key: "domain",
               header: "Domain",
-              render: (r) => <code>{r.subscription.domain_id}</code>,
+              render: (r) => <EntityName id={r.subscription.domain_id} kind="domain" />,
             },
             {
               key: "events",
