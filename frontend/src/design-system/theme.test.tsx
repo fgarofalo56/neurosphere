@@ -4,6 +4,7 @@ import { axe } from "vitest-axe";
 import { AppThemeProvider } from "./AppThemeProvider";
 import { LogoSlot } from "./LogoSlot";
 import { ThemeGallery } from "./ThemeGallery";
+import { useUiLayout } from "./layouts";
 import { useUiStyle } from "./styles";
 import { THEME_STORAGE_KEY, reloadStoredTheme, useThemeStore } from "./theme-store";
 import { THEME_NAMES } from "./tokens";
@@ -271,6 +272,218 @@ describe("theme persistence", () => {
     );
     expect(container.querySelector("[data-theme]")?.getAttribute("data-theme-pack")).toBe(
       "sample-agency",
+    );
+  });
+});
+
+describe("layout persistence and precedence (PRP-142)", () => {
+  const ALL_READY = ["classic", "console", "briefing", "map"] as const;
+
+  function stored(): unknown {
+    return JSON.parse(window.localStorage.getItem(THEME_STORAGE_KEY) ?? "null");
+  }
+
+  function seed(record: Record<string, unknown>): void {
+    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(record));
+    reloadStoredTheme();
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    useThemeStore.getState().setSelectableLayouts(["classic"]);
+    reloadStoredTheme();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+    useThemeStore.getState().setSelectableLayouts(["classic"]);
+    reloadStoredTheme();
+  });
+
+  it("with nothing stored and no ready layout, everything is as before PRP-142", () => {
+    const state = useThemeStore.getState();
+    expect(state.layoutId).toBe("classic");
+    expect(state.styleId).toBe("enterprise-fluent");
+    expect(state.themeName).toBe("light");
+    expect(state.selectableLayoutIds).toEqual(["classic"]);
+  });
+
+  it("while only classic is ready, a stored layout or old style changes nothing", () => {
+    seed({ layoutId: "console" });
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    expect(useThemeStore.getState().styleId).toBe("enterprise-fluent");
+    seed({ styleId: "ops-console" });
+    // Today's styleId behaviour is untouched: the user's style and its preferred mode.
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+    expect(useThemeStore.getState().themeName).toBe("dark");
+    useThemeStore.getState().applyDeploymentDefault({ layoutId: "briefing" });
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+  });
+
+  it("setLayout ignores unknown and unready layouts and writes nothing for them", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    useThemeStore.getState().setLayout("console");
+    useThemeStore.getState().setLayout("bogus" as never);
+    expect(setItem).not.toHaveBeenCalled();
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+  });
+
+  it("setLayout stores layoutId in the ns.theme record and applies the layout's style", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    act(() => {
+      useThemeStore.getState().setLayout("console");
+    });
+    expect(stored()).toEqual({ layoutId: "console" });
+    expect(useThemeStore.getState().layoutId).toBe("console");
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+    // No mode chosen: the layout's preferred mode applies.
+    expect(useThemeStore.getState().themeName).toBe("dark");
+    act(() => {
+      useThemeStore.getState().setLayout("briefing");
+    });
+    expect(useThemeStore.getState().styleId).toBe("enterprise-fluent");
+    expect(useThemeStore.getState().themeName).toBe("light");
+    // A chosen mode is kept across layout switches.
+    act(() => {
+      useThemeStore.getState().setTheme("high-contrast");
+      useThemeStore.getState().setLayout("map");
+    });
+    expect(useThemeStore.getState().themeName).toBe("high-contrast");
+    expect(stored()).toEqual({ layoutId: "map", themeName: "high-contrast" });
+    // Restored after a reload.
+    useThemeStore.setState({ layoutId: "classic" });
+    reloadStoredTheme();
+    expect(useThemeStore.getState().layoutId).toBe("map");
+  });
+
+  it("ignores an unknown stored layoutId and drops it on the next write", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    seed({ layoutId: "dashboard", themeName: "dark" });
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    act(() => {
+      useThemeStore.getState().setPack("sample-agency");
+    });
+    expect(stored()).toEqual({ themeName: "dark", packId: "sample-agency" });
+  });
+
+  it("never rewrites a stored record without layoutId until the user chooses one", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    const raw = JSON.stringify({ packId: "sample-agency", styleId: "ops-console" });
+    window.localStorage.setItem(THEME_STORAGE_KEY, raw);
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    reloadStoredTheme();
+    render(
+      <AppThemeProvider>
+        <LogoSlot />
+      </AppThemeProvider>,
+    );
+    useThemeStore.getState().applyDeploymentDefault({ layoutId: "map" });
+    // The old styleId maps to Console in memory only.
+    expect(useThemeStore.getState().layoutId).toBe("console");
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe(raw);
+  });
+
+  it("maps an old styleId once: ops-console to Console, enterprise-fluent to Briefing", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    seed({ styleId: "ops-console" });
+    expect(useThemeStore.getState().layoutId).toBe("console");
+    seed({ styleId: "enterprise-fluent" });
+    expect(useThemeStore.getState().layoutId).toBe("briefing");
+    // A stored layoutId wins over the old style.
+    seed({ styleId: "ops-console", layoutId: "map" });
+    expect(useThemeStore.getState().layoutId).toBe("map");
+    // Picking a UI style later in the session does not switch the layout.
+    seed({});
+    act(() => {
+      useThemeStore.getState().setStyle("ops-console");
+    });
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+  });
+
+  it("maps an old styleId only when that layout is selectable", () => {
+    useThemeStore.getState().setSelectableLayouts(["classic", "briefing"]);
+    seed({ styleId: "ops-console" });
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+    act(() => {
+      useThemeStore.getState().setSelectableLayouts(["classic", "briefing", "console"]);
+    });
+    expect(useThemeStore.getState().layoutId).toBe("console");
+  });
+
+  it("layout precedence is user, then old style, then deployment default, then built-in", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    expect(useThemeStore.getState().layoutId).toBe("classic");
+    useThemeStore.getState().applyDeploymentDefault({ layoutId: "briefing" });
+    expect(useThemeStore.getState().layoutId).toBe("briefing");
+    expect(useThemeStore.getState().themeName).toBe("light");
+    useThemeStore.getState().applyDeploymentDefault({ layoutId: "nope" });
+    expect(useThemeStore.getState().layoutId).toBe("briefing");
+    act(() => {
+      useThemeStore.getState().setLayout("console");
+    });
+    useThemeStore.getState().applyDeploymentDefault({ layoutId: "map" });
+    expect(useThemeStore.getState().layoutId).toBe("console");
+  });
+
+  it("classic keeps the user's style; any other layout overrides it", () => {
+    useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+    act(() => {
+      useThemeStore.getState().setStyle("ops-console");
+    });
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+    act(() => {
+      useThemeStore.getState().setLayout("briefing");
+    });
+    expect(useThemeStore.getState().styleId).toBe("enterprise-fluent");
+    act(() => {
+      useThemeStore.getState().setLayout("classic");
+    });
+    expect(useThemeStore.getState().styleId).toBe("ops-console");
+  });
+
+  it("drops unknown ids from the selectable set and never empties it", () => {
+    useThemeStore.getState().setSelectableLayouts(["bogus"]);
+    expect(useThemeStore.getState().selectableLayoutIds).toEqual(["classic"]);
+    useThemeStore.getState().setSelectableLayouts(["classic", "console", "console", "x"]);
+    expect(useThemeStore.getState().selectableLayoutIds).toEqual(["classic", "console"]);
+  });
+
+  it("renders data-ui-layout and the layout context, with the layout's style", () => {
+    function Probe() {
+      const layout = useUiLayout();
+      const style = useUiStyle();
+      return <span data-testid="layout-probe">{`${layout.id}:${style.id}`}</span>;
+    }
+    const { container } = render(
+      <AppThemeProvider>
+        <Probe />
+      </AppThemeProvider>,
+    );
+    const root = (): Element | null => container.querySelector("[data-theme]");
+    expect(root()?.getAttribute("data-ui-layout")).toBe("classic");
+    expect(screen.getByTestId("layout-probe").textContent).toBe("classic:enterprise-fluent");
+    act(() => {
+      useThemeStore.getState().setSelectableLayouts([...ALL_READY]);
+      useThemeStore.getState().setLayout("console");
+    });
+    expect(root()?.getAttribute("data-ui-layout")).toBe("console");
+    expect(root()?.getAttribute("data-ui-style")).toBe("ops-console");
+    expect(screen.getByTestId("layout-probe").textContent).toBe("console:ops-console");
+  });
+
+  it("the provider derives the style from the layout even when state is set directly", () => {
+    useThemeStore.setState({ layoutId: "briefing", styleId: "ops-console" });
+    const { container } = render(
+      <AppThemeProvider>
+        <LogoSlot />
+      </AppThemeProvider>,
+    );
+    expect(container.querySelector("[data-theme]")?.getAttribute("data-ui-style")).toBe(
+      "enterprise-fluent",
     );
   });
 });

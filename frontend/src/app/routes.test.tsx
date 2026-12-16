@@ -1,7 +1,10 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import { isValidElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../api/index.js";
+import { HomeSwitch } from "../features/overview/homes/HomeSwitch";
+import { overviewRoutes } from "../features/overview/routes";
 import { createAppRoutes } from "./routes";
 
 afterEach(cleanup);
@@ -27,6 +30,14 @@ describe("createAppRoutes", () => {
     renderAt("/");
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "NeuroSphere" })).toBeTruthy();
+  });
+
+  it("serves the index route through HomeSwitch, which renders the classic home today", () => {
+    const element = overviewRoutes.find((r) => r.index === true)?.element;
+    expect(isValidElement(element) ? element.type : null).toBe(HomeSwitch);
+    renderAt("/");
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "NeuroSphere", level: 1 })).toBeTruthy();
   });
 
   it("renders a not-found page for unknown paths", () => {

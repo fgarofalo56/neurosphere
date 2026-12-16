@@ -5,6 +5,7 @@ import { AuthProvider, getToken } from "../auth";
 import { AppThemeProvider, useThemeStore } from "../design-system";
 import { useAppConfig } from "./ConfigContext";
 import { DomainProvider } from "./domain";
+import { selectableLayoutIds } from "./layouts/registry";
 
 export interface ProvidersProps {
   readonly children: ReactNode;
@@ -13,21 +14,32 @@ export interface ProvidersProps {
 }
 
 /**
- * Applies the deployment default theme (pack, mode, UI style) from runtime config before the
- * first paint, so screens that render before the shell (the sign-in redirect) are themed too. A
- * saved user choice still wins inside the store.
+ * Applies the deployment default theme (pack, mode, UI style, layout) from runtime config before
+ * the first paint, so screens that render before the shell (the sign-in redirect) are themed too.
+ * A saved user choice still wins inside the store. The layouts whose module is ready are
+ * registered first, so a default or stored layout only applies once it is selectable (PRP-142).
  */
 function useDeploymentThemeDefault(): void {
   const config = useAppConfig();
   const applyDeploymentDefault = useThemeStore((s) => s.applyDeploymentDefault);
-  const { defaultThemePack, defaultThemeMode, defaultUiStyle } = config;
+  const setSelectableLayouts = useThemeStore((s) => s.setSelectableLayouts);
+  const { defaultThemePack, defaultThemeMode, defaultUiStyle, defaultLayout } = config;
   useLayoutEffect(() => {
+    setSelectableLayouts(selectableLayoutIds());
     applyDeploymentDefault({
       ...(defaultThemePack === undefined ? {} : { packId: defaultThemePack }),
       ...(defaultThemeMode === undefined ? {} : { themeName: defaultThemeMode }),
       ...(defaultUiStyle === undefined ? {} : { styleId: defaultUiStyle }),
+      ...(defaultLayout === undefined ? {} : { layoutId: defaultLayout }),
     });
-  }, [applyDeploymentDefault, defaultThemePack, defaultThemeMode, defaultUiStyle]);
+  }, [
+    applyDeploymentDefault,
+    setSelectableLayouts,
+    defaultThemePack,
+    defaultThemeMode,
+    defaultUiStyle,
+    defaultLayout,
+  ]);
 }
 
 /**

@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ForbiddenError, createQueryHook } from "../api/index.js";
+import { humanizeId } from "../design-system";
 
 /**
  * Domain selection for the app shell and every domain-scoped page.
@@ -43,7 +44,6 @@ export type DomainsStatus = "loading" | "ready" | "forbidden" | "error";
 export const DOMAIN_PARAM = "domain_id";
 export const LAST_DOMAIN_KEY_PREFIX = "ns.lastDomain.";
 export const NO_DOMAINS_MESSAGE = "No domains are assigned to you";
-export const NAME_UNAVAILABLE = "name unavailable";
 
 export const ME_DOMAINS_PATH = "/api/v1/me/domains";
 
@@ -53,12 +53,21 @@ const useMeDomains = createQueryHook<Record<string, never>, MeDomainsResponse>({
     client.get<MeDomainsResponse>(ME_DOMAINS_PATH, undefined, signal),
 });
 
-/** Text shown for a domain: the catalog name, or the ID labelled "name unavailable". */
+/**
+ * Readable name of a domain: the catalog name, or for a domain without one a name derived from
+ * the last segment of its id (`humanizeId`). Never the bare canonical id, never "name
+ * unavailable" (PRP-142); show the id itself as secondary text (`domainSecondaryText`).
+ */
 export function domainLabel(domain: DomainEntry): string {
   if (domain.display_name_source === "derived" || domain.display_name.trim() === "") {
-    return `${domain.domain_id} (${NAME_UNAVAILABLE})`;
+    return humanizeId(domain.domain_id);
   }
   return domain.display_name;
+}
+
+/** Secondary text for a domain: its canonical id, shown after the name in monospace. */
+export function domainSecondaryText(domain: DomainEntry): string {
+  return domain.domain_id;
 }
 
 /**

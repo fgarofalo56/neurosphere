@@ -35,6 +35,38 @@ export type {
   UiStyleId,
   UiStyleState,
 } from "./styles";
+export {
+  DEFAULT_LAYOUT_ID,
+  LEGACY_STYLE_LAYOUT,
+  UI_LAYOUTS,
+  UI_LAYOUT_IDS,
+  UiLayoutContext,
+  getUiLayout,
+  isLayoutId,
+  layoutPreferredMode,
+  layoutStyleId,
+  resolveLayoutId,
+  useUiLayout,
+} from "./layouts";
+export type {
+  LayoutId,
+  LayoutInputs,
+  LayoutNavigation,
+  UiLayout,
+  UiLayoutTypography,
+} from "./layouts";
+// PRP-142 item 2 primitives: placeholder modules created by item 1 and re-exported once here, so
+// item 2 fills them without editing this barrel.
+export { EntityName } from "./components/EntityName";
+export type { EntityNameProps } from "./components/EntityName";
+export { HelpPopover } from "./components/HelpPopover";
+export type { HelpPopoverProps } from "./components/HelpPopover";
+export { humanizeId } from "./components/humanizeId";
+export { KPI_TILE_STATES } from "./components/KpiTile";
+export type { KpiTileState } from "./components/KpiTile";
+export { PAGE_SUMMARY_MAX_CHARS, isPageSummary } from "./page/summary";
+export { NAV_ICON_NAMES, NavIcon } from "./icons/nav-icons";
+export type { NavIconName, NavIconProps } from "./icons/nav-icons";
 export { useThemeStore } from "./theme-store";
 export type { ThemeState } from "./theme-store";
 export {
