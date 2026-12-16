@@ -1,11 +1,15 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_STORAGE_KEY, reloadStoredTheme, useThemeStore } from "../design-system";
+import {
+  THEME_STORAGE_KEY,
+  UI_LAYOUT_IDS,
+  reloadStoredTheme,
+  useThemeStore,
+} from "../design-system";
 import { MAIN_ID } from "./Shell";
 import { harnessDomain, renderLayoutApp } from "./layouts/layout-test-harness";
 import { selectableLayoutIds } from "./layouts/registry";
-import { menuLayoutIds } from "./UserMenu";
 import { stubResizeObserver } from "./test-support";
 
 /**
@@ -16,9 +20,16 @@ const flags = vi.hoisted(() => ({ consoleReady: true }));
 
 // This file tests the switcher with one controllable ready layout (the fake Console below). The
 // real Briefing and Map modules are held unready here so the menu contents stay deterministic.
-vi.mock("./layouts/briefing", () => ({
-  briefingLayoutModule: { Shell: () => null, Home: () => null, ready: false },
-}));
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>Briefing home</h1>,
+      ready: true,
+    },
+  };
+});
 vi.mock("./layouts/map/ready", () => ({ MAP_LAYOUT_READY: false }));
 
 vi.mock("./layouts/console", async () => {
@@ -58,13 +69,13 @@ beforeAll(stubResizeObserver);
 beforeEach(() => {
   flags.consoleReady = true;
   window.localStorage.clear();
-  useThemeStore.getState().setSelectableLayouts(["classic"]);
+  useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
   reloadStoredTheme();
 });
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
-  useThemeStore.getState().setSelectableLayouts(["classic"]);
+  useThemeStore.getState().setSelectableLayouts(UI_LAYOUT_IDS);
   reloadStoredTheme();
 });
 
@@ -74,35 +85,35 @@ async function openAccountMenu(): Promise<void> {
 }
 
 describe("the Layout menu group", () => {
-  it("is absent while no layout but classic is ready (clarification 5)", async () => {
-    flags.consoleReady = false;
-    registerLayouts();
-    expect(useThemeStore.getState().selectableLayoutIds).toEqual(["classic"]);
-    renderLayoutApp({ domains: DOMAINS });
-    await openAccountMenu();
-    expect(await screen.findByRole("menuitemradio", { name: "Light", hidden: true })).toBeTruthy();
-    expect(screen.queryByText("Layout")).toBeNull();
-    expect(screen.queryByRole("menuitemradio", { name: "Classic", hidden: true })).toBeNull();
-    // The UI style group stays until item 12.
-    expect(screen.getByText("UI style")).toBeTruthy();
-  });
-
-  it("lists only ready layouts once one besides classic is ready", async () => {
+  it("lists every ready layout and has no UI style group", async () => {
     registerLayouts();
     renderLayoutApp({ domains: DOMAINS });
     await openAccountMenu();
     const radios = (await screen.findAllByRole("menuitemradio", { hidden: true })).map(
       (r) => r.textContent,
     );
+    expect(screen.getByText("Layout")).toBeTruthy();
     expect(radios).toContain("Console");
-    expect(radios).toContain("Classic");
-    expect(radios).not.toContain("Briefing");
+    expect(radios).toContain("Briefing");
+    expect(radios).not.toContain("Classic");
+    // The Map module is held unready in this file.
     expect(radios).not.toContain("Map");
+    expect(screen.queryByText("UI style")).toBeNull();
+    expect(radios).toContain("Light");
+    expect(radios).toContain("Dark");
   });
 
-  it("menuLayoutIds hides the group for classic alone", () => {
-    expect(menuLayoutIds(["classic"])).toEqual([]);
-    expect(menuLayoutIds(["classic", "map"])).toEqual(["classic", "map"]);
+  it("omits a layout whose module is not ready", async () => {
+    flags.consoleReady = false;
+    registerLayouts();
+    expect(useThemeStore.getState().selectableLayoutIds).toEqual(["briefing"]);
+    renderLayoutApp({ domains: DOMAINS });
+    await openAccountMenu();
+    const radios = (await screen.findAllByRole("menuitemradio", { hidden: true })).map(
+      (r) => r.textContent,
+    );
+    expect(radios).toContain("Briefing");
+    expect(radios).not.toContain("Console");
   });
 });
 
@@ -147,15 +158,15 @@ describe("switching layout", () => {
   it("renders the active layout's home on the index route", async () => {
     registerLayouts();
     renderLayoutApp({ path: "/", domains: DOMAINS });
-    expect(screen.getByRole("heading", { name: "NeuroSphere", level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Briefing home", level: 1 })).toBeTruthy();
     act(() => {
       useThemeStore.getState().setLayout("console");
     });
     expect(await screen.findByRole("heading", { name: "Console home" })).toBeTruthy();
     act(() => {
-      useThemeStore.getState().setLayout("classic");
+      useThemeStore.getState().setLayout("briefing");
     });
-    expect(await screen.findByRole("heading", { name: "NeuroSphere", level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Briefing home", level: 1 })).toBeTruthy();
   });
 
   it("does not move focus on the first render", () => {
@@ -163,7 +174,7 @@ describe("switching layout", () => {
     expect(document.activeElement?.id).not.toBe(MAIN_ID);
   });
 
-  it("falls back to classic when a stored layout is not ready", () => {
+  it("falls back to the default layout when a stored layout is not ready", () => {
     flags.consoleReady = false;
     window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ layoutId: "console" }));
     reloadStoredTheme();

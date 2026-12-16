@@ -1,11 +1,28 @@
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, vi, beforeEach, describe, expect, it } from "vitest";
 import { reloadStoredTheme, useThemeStore } from "../design-system";
 import { NAV_GROUP_STORAGE_KEY, useNavGroupStore } from "./navGroupStore";
 import { NAV_GROUPS, type NavItem } from "./navigation";
 import { accountWith, domainEntry, renderShell, stubResizeObserver } from "./test-support";
 import { buildAppNavItems } from "./workspaceNav";
+
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
 
 /** PRP-140 item 2: collapsible navigation groups (disclosure buttons) in the shell. */
 
@@ -54,15 +71,6 @@ function renderNav(path = "/page", items: readonly NavItem[] = ITEMS) {
 
 function header(nav: HTMLElement, name: string): HTMLElement {
   return within(nav).getByRole("button", { name });
-}
-
-function stubNarrow(): void {
-  window.matchMedia = ((query: string) => ({
-    matches: true,
-    media: query,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-  })) as unknown as typeof window.matchMedia;
 }
 
 describe("collapsible navigation groups", () => {
@@ -279,10 +287,10 @@ describe("collapsible navigation groups", () => {
     expect(overview).toHaveFocus();
   });
 
-  it.each(["ops-console", "enterprise-fluent"] as const)(
-    "works the same in the %s UI style",
+  it.each(["console", "briefing", "map"] as const)(
+    "works the same in the %s layout",
     async (style) => {
-      useThemeStore.getState().setStyle(style);
+      useThemeStore.getState().setLayout(style);
       const { nav } = renderNav("/page");
       const user = userEvent.setup();
       const platform = header(nav, "Platform");
@@ -293,27 +301,4 @@ describe("collapsible navigation groups", () => {
       expect(header(nav, "Quality")).toHaveAttribute("aria-disabled", "true");
     },
   );
-
-  it("in the narrow overlay a header click keeps the drawer open and a link click closes it", async () => {
-    stubNarrow();
-    renderShell({
-      account: accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]),
-      respond: () => new Response(JSON.stringify({ items: [domainEntry("d:1", "One")] })),
-      path: "/page",
-      routes: { extraRoutes: EXTRA_ROUTES, navItems: ITEMS },
-    });
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Open navigation" }));
-    const nav = await screen.findByRole("navigation", { name: "Primary" }, { timeout: 3000 });
-    await user.click(within(nav).getByRole("button", { name: "Platform", hidden: true }));
-    expect(within(nav).getByRole("button", { name: "Platform", hidden: true })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(screen.getByRole("navigation", { name: "Primary", hidden: true })).toBeInTheDocument();
-    await user.click(within(nav).getByRole("link", { name: "Platform page", hidden: true }));
-    await waitFor(() => {
-      expect(screen.queryByRole("navigation", { name: "Primary", hidden: true })).toBeNull();
-    });
-  });
 });

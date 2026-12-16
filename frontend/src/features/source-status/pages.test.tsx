@@ -20,7 +20,6 @@ import { ForecastPage } from "../finops/ForecastPage";
 import { GatewaysPage } from "../gateways/GatewaysPage";
 import { MapPage } from "../map/MapPage";
 import { MapTablePage } from "../map-table/MapTablePage";
-import { OverviewPage } from "../overview/OverviewPage";
 import { QualityPage } from "../quality/QualityPage";
 import { RecommendationListPage } from "../recommendations/RecommendationListPage";
 import { ReconciliationPage } from "../reconciliation/ReconciliationPage";
@@ -289,12 +288,6 @@ const CONNECTORS = "/admin/sources/connectors";
 
 const CASES: readonly PageCase[] = [
   {
-    name: "Overview",
-    ui: () => <OverviewPage />,
-    href: CONNECTORS,
-    domain: "",
-  },
-  {
     name: "Workspace",
     ui: () => <WorkspacePage def={WORKSPACES[0] as (typeof WORKSPACES)[number]} />,
     href: CONNECTORS,
@@ -326,6 +319,9 @@ const CASES: readonly PageCase[] = [
   { name: "Admin gateways", ui: () => <RegisterGatewayPage />, href: "/admin/domains" },
 ];
 
+/** The catalog explorer case, used by the status-failure and data-not-arrived tests. */
+const EXPLORER_CASE = CASES.find((c) => c.name === "Catalog explorer") as PageCase;
+
 function mountCase(c: PageCase, opts: Options) {
   selected.domainId = c.domain ?? "dom-1";
   return mount(c.ui(), c.path === undefined ? opts : { ...opts, path: c.path });
@@ -352,7 +348,7 @@ describe("source-aware empty states", () => {
   });
 
   it("falls back to the page text when the status cannot be read", async () => {
-    mountCase(CASES[8] as PageCase, { roles: ["Admin"], status: "fail" });
+    mountCase(EXPLORER_CASE, { roles: ["Admin"], status: "fail" });
     const empty = await screen.findByTestId("empty-state");
     expect(empty).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId("source-status-admin-link")).toBeNull());
@@ -363,7 +359,7 @@ describe("source-aware empty states", () => {
   });
 
   it("names the next step for everyone else when the status cannot be read", async () => {
-    mountCase(CASES[8] as PageCase, { roles: ["Viewer"], status: "fail" });
+    mountCase(EXPLORER_CASE, { roles: ["Viewer"], status: "fail" });
     const empty = await screen.findByTestId("empty-state");
     expect(within(empty).getByText("Ask an administrator to connect a source")).toBeInTheDocument();
     expect(within(empty).queryByRole("link")).toBeNull();
@@ -405,7 +401,7 @@ describe("source-aware empty states", () => {
   });
 
   it("says data has not arrived yet, with the last success time, when sources are connected", async () => {
-    mountCase(CASES[8] as PageCase, { roles: ["Admin"], status: json(ALL_CONNECTED) });
+    mountCase(EXPLORER_CASE, { roles: ["Admin"], status: json(ALL_CONNECTED) });
     const detail = await screen.findByTestId("source-status-detail");
     expect(detail).toHaveTextContent("data has not arrived yet");
     expect(detail).toHaveTextContent("2026-11-21 10:00 UTC");

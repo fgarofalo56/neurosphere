@@ -67,6 +67,13 @@ function NamedByProduct({
 /** Failed components first, then the ones that work, then the ones that are off. */
 const STATE_RANK: Record<ComponentState, number> = { failed: 0, ok: 1, disabled: 2, not_built: 3 };
 
+/** An unexpected state (a newer API) sorts after every known one instead of producing NaN. */
+function stateRank(state: string): number {
+  return Object.prototype.hasOwnProperty.call(STATE_RANK, state)
+    ? STATE_RANK[state as ComponentState]
+    : Object.keys(STATE_RANK).length;
+}
+
 /** Reasons are codes from the API (never a host or a secret); they render as the code. */
 function Reason({ value }: { readonly value: string | null }): ReactElement {
   return value === null ? <span>{S.noReason}</span> : <code>{value}</code>;
@@ -94,7 +101,7 @@ function ComponentsPanel(): ReactElement {
   }
   if (query.isPending) return <Loading label={S.loadingStatus} />;
   const components = [...asList(query.data.components)].sort(
-    (a, b) => STATE_RANK[a.state] - STATE_RANK[b.state],
+    (a, b) => stateRank(a.state) - stateRank(b.state),
   );
   const working = components.filter((c) => c.state === "ok").length;
   const attention = components.filter((c) => c.state === "failed").length;

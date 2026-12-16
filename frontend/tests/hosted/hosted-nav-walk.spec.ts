@@ -11,6 +11,8 @@ import {
   judge,
   mergeDomainResults,
   navLinkPaths,
+  useLayoutForWalk,
+  WALK_LAYOUTS,
   probePage,
   readBuild,
   readableDomains,
@@ -179,19 +181,26 @@ test.describe("hosted navigation walk", () => {
     writeJson("nav-walk.json", all);
   });
 
-  test("every link in the rendered navigation has an expectation", async ({ page }) => {
-    await restoreSession(page);
-    await prepare(page);
-    await page.goto("/");
-    await page.locator("[data-slot='navigation'] a[href]").first().waitFor({ timeout: 30_000 });
-    const paths = await navLinkPaths(page);
-    expect(paths.length).toBeGreaterThan(0);
-    // A link outside the manifest or the expectations would escape the walk.
-    const unknown = paths.filter(
-      (p) => !manifest.routes.includes(p) || NAV_EXPECTATIONS.routes[p] === undefined,
-    );
-    expect(unknown).toEqual([]);
-  });
+  // Run once per layout: Briefing and Map open "All pages", Console walks its rail areas. The
+  // route walk below runs in the account's own layout (every layout reaches the same routes).
+  for (const layoutId of WALK_LAYOUTS) {
+    test(`every link in the rendered navigation has an expectation in ${layoutId}`, async ({
+      page,
+    }) => {
+      await restoreSession(page);
+      await useLayoutForWalk(page, layoutId);
+      await prepare(page);
+      await page.goto("/");
+      await page.getByRole("navigation", { name: "Primary" }).first().waitFor({ timeout: 30_000 });
+      const paths = await navLinkPaths(page, layoutId);
+      expect(paths.length).toBeGreaterThan(0);
+      // A link outside the manifest or the expectations would escape the walk.
+      const unknown = paths.filter(
+        (p) => !manifest.routes.includes(p) || NAV_EXPECTATIONS.routes[p] === undefined,
+      );
+      expect(unknown).toEqual([]);
+    });
+  }
 
   for (const route of manifest.routes) {
     test(`route ${route} renders with data or an allowed reason`, async ({ page }) => {

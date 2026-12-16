@@ -81,7 +81,7 @@ export function parseConfig(raw: unknown): AppConfig {
 
   const layout = raw["defaultLayout"];
   if (layout !== undefined && !isLayoutId(layout)) {
-    problems.push('"defaultLayout" must be "classic", "console", "briefing" or "map"');
+    problems.push('"defaultLayout" must be "console", "briefing" or "map"');
   }
 
   const cloud = raw["cloud"];

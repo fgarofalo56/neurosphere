@@ -4,7 +4,7 @@ export const BRIEFING_STRINGS = {
   loadingHeadline: "Your briefing",
   loadingDomains: "Loading your domains...",
   noDomains: "No domain is available to this account yet.",
-  noDomainsNext: "Connect a source",
+  noDomainsNext: "Ask an administrator to give you access to a domain.",
   window: { days: 7 },
   figures: {
     spendLabel: "spent in the last 7 days",

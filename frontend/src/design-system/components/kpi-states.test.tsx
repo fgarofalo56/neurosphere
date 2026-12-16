@@ -15,7 +15,7 @@ describe("KpiCard states", () => {
   });
 
   it("value: shows the value, including a real 0", () => {
-    const { container } = renderInLayout("classic", "light", <KpiCard label="Agents" value={0} />);
+    const { container } = renderInLayout("briefing", "light", <KpiCard label="Agents" value={0} />);
     expect(container.querySelector('[data-slot="kpi-value"]')?.textContent).toBe("0");
     expect(container.querySelector('[data-slot="kpi-card"]')?.getAttribute("data-state")).toBe(
       "value",
@@ -24,7 +24,7 @@ describe("KpiCard states", () => {
 
   it("loading: shows a skeleton, no value and no text that says unavailable or unknown", () => {
     const { container } = renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <KpiCard label="Spend" state="loading" value="$5" />,
     );
@@ -38,7 +38,7 @@ describe("KpiCard states", () => {
 
   it("no-data: says No data yet and links to the next step", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <KpiCard label="Coverage" state="no-data" next={{ label: "Connect a source", to: "/c" }} />,
     );
@@ -47,7 +47,7 @@ describe("KpiCard states", () => {
   });
 
   it("no-data without a next step shows the words only", () => {
-    renderInLayout("classic", "light", <KpiCard label="Coverage" state="no-data" />);
+    renderInLayout("briefing", "light", <KpiCard label="Coverage" state="no-data" />);
     expect(screen.getByText("No data yet")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });
@@ -55,7 +55,7 @@ describe("KpiCard states", () => {
   it("error: says Could not load and Retry calls the handler", () => {
     const onRetry = vi.fn();
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <KpiCard label="Violations" state="error" onRetry={onRetry} />,
     );
@@ -65,7 +65,7 @@ describe("KpiCard states", () => {
   });
 
   it("error without a handler has no Retry button", () => {
-    renderInLayout("classic", "light", <KpiCard label="Violations" state="error" />);
+    renderInLayout("briefing", "light", <KpiCard label="Violations" state="error" />);
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 });
@@ -75,7 +75,7 @@ describe("a missing value is never rendered", () => {
   for (const missing of MISSING) {
     it(`value ${JSON.stringify(missing) ?? "undefined"} renders as no data, not the word and not 0`, () => {
       const { container } = renderInLayout(
-        "classic",
+        "briefing",
         "light",
         <KpiCard label="Spend" value={missing as never} />,
       );
@@ -123,7 +123,7 @@ describe("every state in every layout and mode", () => {
 describe("EmptyStateWithNext", () => {
   it("renders a link when given next", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <EmptyStateWithNext title="No policies" next={{ label: "Add a policy", to: "/p" }} />,
     );
@@ -132,7 +132,7 @@ describe("EmptyStateWithNext", () => {
 
   it("renders words when given nextText", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <EmptyStateWithNext title="No sources" nextText="Ask an administrator to connect one." />,
     );
@@ -150,8 +150,25 @@ describe("EmptyStateWithNext", () => {
     expect(both.type).toBe(EmptyStateWithNext);
   });
 
+  it("renders no next step for an empty or blank nextText, and warns in development", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const blank of ["", "   "]) {
+      const { container, unmount } = renderInLayout(
+        "briefing",
+        "light",
+        <EmptyStateWithNext title="No sources" nextText={blank} />,
+      );
+      expect(container.querySelector('[data-slot="empty-next-text"]')).toBeNull();
+      expect(container.querySelector('[data-slot="empty-next"]')).toBeNull();
+      expect(container.querySelector('[data-slot="empty-state"]')?.textContent).toBe("No sources");
+      unmount();
+    }
+    expect(warn).toHaveBeenCalledTimes(2);
+    warn.mockRestore();
+  });
+
   it("the old EmptyState keeps its signature and output for existing callers", () => {
-    const { container } = renderInLayout("classic", "light", <EmptyState title="Nothing" />);
+    const { container } = renderInLayout("briefing", "light", <EmptyState title="Nothing" />);
     expect(container.querySelector('[data-slot="empty-state"]')?.textContent).toBe("Nothing");
   });
 });

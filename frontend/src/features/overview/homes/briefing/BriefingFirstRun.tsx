@@ -1,7 +1,8 @@
 import { Link, makeStyles, mergeClasses, shorthands, tokens } from "@fluentui/react-components";
 import type { CSSProperties, ReactElement } from "react";
 import { StatusPill, useUiLayout } from "../../../../design-system";
-import { CONNECTORS_HREF } from "../../../source-status/strings";
+import { useIsAdmin } from "../../../source-status/hooks";
+import { CONNECTORS_HREF, STRINGS as SOURCE_STRINGS } from "../../../source-status/strings";
 import type { SourceKey, SourceStatusEntry } from "../../../source-status/types";
 import { firstRunHeadline, progressText } from "./briefing-sentences";
 import { LinkButton } from "./LinkButton";
@@ -156,6 +157,9 @@ export function BriefingFirstRun({
 }): ReactElement {
   const styles = useStyles();
   const layout = useUiLayout();
+  // Connecting a source is an administrator's job: anyone else is told to ask one, not sent to a
+  // page they cannot open.
+  const isAdmin = useIsAdmin();
   const display: CSSProperties = {
     fontFamily: layout.typography.displayFamily,
     fontWeight: layout.typography.displayWeight,
@@ -202,9 +206,13 @@ export function BriefingFirstRun({
                 {done ? (
                   <StatusPill tone="success" label={copy.connected} />
                 ) : active ? (
-                  <LinkButton to={CONNECTORS_HREF} appearance="primary">
-                    {step.button}
-                  </LinkButton>
+                  isAdmin ? (
+                    <LinkButton to={CONNECTORS_HREF} appearance="primary">
+                      {step.button}
+                    </LinkButton>
+                  ) : (
+                    <span data-testid="first-run-ask-admin">{SOURCE_STRINGS.askAdmin}</span>
+                  )
                 ) : index === activeIndex + 1 ? (
                   copy.next
                 ) : (

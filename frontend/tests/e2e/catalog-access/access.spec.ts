@@ -16,6 +16,7 @@ import {
   MODES,
   seedPreferences,
 } from "../a11y/axe-support.ts";
+import { openPageList } from "../a11y/layout-chrome-support.ts";
 
 // PRP-73 item 6: the data access page against the mock API (synthetic data). The stub caller is
 // a Viewer, which holds data.read. The page is opened through the navigation entry.
@@ -24,7 +25,8 @@ const D = encodeURIComponent(DOMAIN_OK);
 
 async function openFromNav(page: Page): Promise<void> {
   await page.goto(`/catalog?domain_id=${D}`);
-  await page.getByRole("link", { name: "Data access" }).first().click();
+  const list = await openPageList(page, "briefing");
+  await list.getByRole("link", { name: "Data access" }).first().click();
   await expect(page).toHaveURL(/\/catalog\/access/);
   await expect(page.getByRole("heading", { level: 1, name: "Data access" })).toBeVisible();
 }

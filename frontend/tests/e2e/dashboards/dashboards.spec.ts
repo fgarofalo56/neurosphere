@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../e2e-support/fixtures.ts";
 import { axeViolations } from "../../helpers/axe.ts";
+import { LAYOUTS, seedPreferences } from "../a11y/axe-support.ts";
+import { expectNavLink } from "../a11y/layout-chrome-support.ts";
 import {
   DOMAIN_FORBIDDEN,
   DOMAIN_OK,
@@ -188,9 +190,13 @@ test.describe("reconciliation view", () => {
   });
 });
 
-test("navigation lists the dashboards and reconciliation entries", async ({ page }) => {
-  await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link", { name: "Cost dashboard" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Reconciliation" })).toBeVisible();
-});
+for (const layoutId of LAYOUTS) {
+  test(`navigation lists the dashboards and reconciliation entries in ${layoutId}`, async ({
+    page,
+  }) => {
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto("/");
+    await expectNavLink(page, layoutId, "Cost & usage", "Cost dashboard");
+    await expectNavLink(page, layoutId, "Cost & usage", "Reconciliation");
+  });
+}

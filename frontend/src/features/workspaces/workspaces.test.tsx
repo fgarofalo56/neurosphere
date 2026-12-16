@@ -7,6 +7,17 @@ import { NS_ROLES } from "../../auth/roles";
 import { WORKSPACES, probePath } from "./personas";
 import { workspaceNavItems, workspaceRoutes } from "./routes";
 
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("../../app/layouts/briefing", async () => {
+  const { contractBriefingMock } = await import("../../app/contractShellMock");
+  return contractBriefingMock();
+});
+
 // jsdom has no ResizeObserver, which Fluent MessageBar uses.
 class ResizeObserverStub {
   observe(): void {}

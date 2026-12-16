@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { PageHeader } from "../page";
 import { getUiLayout } from "../layouts";
-import { getUiStyle } from "../styles";
 import {
   DataTable,
   EmptyStateWithNext,
@@ -86,7 +85,7 @@ describe("primitives render in every layout and mode", () => {
 });
 
 describe("variants come from the layout's data", () => {
-  it("DataTable density follows the layout; classic defers to the UI style", () => {
+  it("DataTable density follows the layout", () => {
     const rows = [{ id: "a", name: "x" }] as const;
     const columns = [{ key: "n", header: "Name", render: (r: Row) => r.name }];
     for (const layoutId of NEW_LAYOUTS) {
@@ -101,31 +100,28 @@ describe("variants come from the layout's data", () => {
       cleanup();
       resetLayoutStore();
     }
-    // Classic: the default style (enterprise-fluent) is comfortable; the layout adds nothing.
-    const { container } = renderInLayout(
-      "classic",
-      "light",
-      <DataTable<Row> label="t" columns={columns} rows={rows} getRowId={(r) => r.id} />,
-    );
-    expect(container.querySelector('[data-slot="data-table"]')?.getAttribute("data-density")).toBe(
-      getUiStyle("enterprise-fluent").density,
-    );
+    // Console and Map are dense, Briefing is comfortable (the layout's own data).
+    expect(NEW_LAYOUTS.map((id) => getUiLayout(id).density)).toEqual([
+      "compact",
+      "comfortable",
+      "compact",
+    ]);
   });
 
-  it("the page title uses the layout's display stack; classic sets none", () => {
+  it("the page title uses the layout's display stack: serif in Briefing, sans elsewhere", () => {
     const { container } = renderInLayout("briefing", "light", <PageHeader title="Briefing" />);
     const h1 = container.querySelector("h1");
     expect(h1?.style.fontFamily).toContain("Charter");
     cleanup();
     resetLayoutStore();
-    const classic = renderInLayout("classic", "light", <PageHeader title="Classic" />);
-    expect(classic.container.querySelector("h1")?.getAttribute("style")).toBeNull();
+    const consoleHeader = renderInLayout("console", "light", <PageHeader title="Console" />);
+    expect(consoleHeader.container.querySelector("h1")?.style.fontFamily).not.toContain("Charter");
   });
 });
 
 describe("pending status pill", () => {
   it("has its own tone and the label is the accessible text", () => {
-    renderInLayout("classic", "light", <StatusPill label="Waiting for approval" tone="pending" />);
+    renderInLayout("briefing", "light", <StatusPill label="Waiting for approval" tone="pending" />);
     const pill = screen.getByText("Waiting for approval");
     expect(pill.getAttribute("data-tone")).toBe("pending");
     expect(pill.textContent).toBe("Waiting for approval");
@@ -134,17 +130,17 @@ describe("pending status pill", () => {
 
 describe("loading and error variants", () => {
   it("LoadingState inline is one short line and card adds a title line", () => {
-    const inline = renderInLayout("classic", "light", <LoadingState variant="inline" />);
+    const inline = renderInLayout("briefing", "light", <LoadingState variant="inline" />);
     expect(inline.container.querySelectorAll('[data-slot="loading-state"] > *')).toHaveLength(1);
     cleanup();
     resetLayoutStore();
-    const card = renderInLayout("classic", "light", <LoadingState variant="card" rows={2} />);
+    const card = renderInLayout("briefing", "light", <LoadingState variant="card" rows={2} />);
     expect(card.container.querySelectorAll('[data-slot="loading-state"] > *')).toHaveLength(3);
   });
 
   it("default LoadingState and ErrorState are unchanged (no variant attribute)", () => {
     const { container } = renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <>
         <LoadingState />

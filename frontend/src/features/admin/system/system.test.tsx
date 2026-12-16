@@ -9,7 +9,7 @@ afterEach(cleanup);
 const SECRET = "https://probe-secret-host.invalid/key=s3cr3t-value";
 const STORED = { status: "loaded", reason: null, invalid_keys: [] };
 
-function ok(overrides: { settings?: unknown } = {}) {
+function ok(overrides: { settings?: unknown; extra?: readonly unknown[] } = {}) {
   return fakeFetch((req) => {
     if (req.url.pathname.endsWith("/status")) {
       return {
@@ -43,6 +43,7 @@ function ok(overrides: { settings?: unknown } = {}) {
               blocks_readiness: false,
               step: false,
             },
+            ...(overrides.extra ?? []),
           ],
         },
       };
@@ -194,6 +195,24 @@ describe("SystemPage", () => {
     expect(rows[0]?.textContent).toContain("Telemetry ingest");
     expect(rows[0]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("ingest");
     expect(rows[1]?.textContent).toContain("Sign-in and permissions");
+  });
+
+  it("sorts a state it does not know after every known one, not at an arbitrary place", async () => {
+    const unexpected = {
+      name: "future",
+      state: "paused_by_a_newer_api",
+      required: false,
+      reason: null,
+      blocks_readiness: false,
+      step: false,
+    };
+    renderAdmin(<SystemPage />, ok({ settings: SETTINGS, extra: [unexpected] }).impl);
+    const rows = await screen.findAllByTestId("component-row");
+    expect(rows).toHaveLength(4);
+    expect(rows[0]?.textContent).toContain("Telemetry ingest");
+    expect(rows[3]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("future");
+    // The not-built component, a known state, still comes before it.
+    expect(rows[2]?.querySelector('[data-slot="technical-name"]')?.textContent).toBe("scan");
   });
 
   it("shows loading first", () => {

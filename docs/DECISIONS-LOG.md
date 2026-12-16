@@ -4,6 +4,12 @@ Operator decisions that bind the build but are not architecture (those are ADRs
 in `docs/adr/`). Newest first. Each entry: date, decision, options considered,
 why, and what it changes.
 
+## 2026-12-16
+
+| # | Decision | Options considered | Why | Effect |
+|---|---|---|---|---|
+| D21 | **Three user-selectable layouts (Console, Briefing, Map) replace the single shell; Briefing is the built-in default; the deployment sets a default and each user can override it; classic is removed** | keep one shell and add a UI style switch; three layouts with classic kept as a fourth; three layouts, classic removed | PRP-142 decided that people work in different ways (an operator console, a daily briefing, an estate map), and one shell served none of them well; the old overview page duplicated what the homes now show. A stored old UI style maps once (ops-console to Console, enterprise-fluent to Briefing) so nobody loses their look. The design mockup sources are not in the repository: the layouts were built from the PRP-142 description and the shots recorded under `docs/design/prp-142/`, and any difference from the mockups is not a defect against files nobody can open | PRP-142: `design-system/layouts` (data), `app/layouts/<id>/` (shell), `features/overview/homes/<id>/` (home), one navigation model drawn three ways. The classic shell, its overview page and the UI style choice are deleted in one revertable commit. Browser suites run per layout; the visual baselines are 105 images, regenerated on Linux. No layout widens what a user may do: permissions are unchanged |
+
 ## 2026-11-16
 
 | # | Decision | Options considered | Why | Effect |

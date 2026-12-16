@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { MOCK_API_URL, expect, test } from "../../e2e-support/fixtures.ts";
 import { DOMAIN_OK, INTENT_EXPIRED } from "../../mock-api/server.ts";
-import { STYLES, analyze, seedPreferences } from "./axe-support.ts";
+import { analyze, seedPreferences } from "./axe-support.ts";
 import { Recorder, focusedLabel, tabUntil } from "./precheck-support.ts";
 
 // PRP-24 item 3b: one test per row of docs/accessibility/keyboard-checklist.md "Key flows", driven
@@ -74,38 +74,97 @@ test("skip link: first Tab stop, Enter moves focus into main", async ({ page }) 
   r.finish();
 });
 
-test("primary navigation: reachable by Tab, activates with Enter, current page indicated", async ({
+// PRP-142 item 12: the navigation model is drawn three ways. Briefing and Map open the whole list
+// (every group) in a modal sheet or drawer from a button; Console shows the page list of one area
+// beside an icon rail. The same keys work in each.
+const FULL_LIST_LAYOUTS = ["briefing", "map"] as const;
+
+/** Opens the page list with the keyboard (Enter on its button), as a keyboard user would. */
+async function openListByKeyboard(page: Page, layoutId: (typeof FULL_LIST_LAYOUTS)[number]) {
+  const opener = page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("button", { name: layoutId === "map" ? "Browse all pages" : /^(All pages|Menu)$/ });
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: /^(All pages|Menu)$/ });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+for (const layoutId of FULL_LIST_LAYOUTS) {
+  test(`primary navigation in ${layoutId}: the button is reachable by Tab, the list activates with Enter`, async ({
+    page,
+  }) => {
+    const r = new Recorder(SCOPE, "primary-navigation", layoutId);
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await expect(nav).toBeVisible();
+    await r.must("a navigation stop is reachable by Tab", () =>
+      tabUntil(page, () =>
+        page.evaluate(() => document.activeElement?.closest("[aria-label='Primary']") != null),
+      ),
+    );
+    await r.check("the first navigation stop is a link or a button, never the page behind", () =>
+      expect(nav.locator("a:focus, button:focus").first()).toBeFocused(),
+    );
+    const list = await openListByKeyboard(page, layoutId);
+    await r.check("every nav group has a labelled group", async () => {
+      await expect(list.getByRole("group")).not.toHaveCount(0);
+    });
+    await r.must("Tab reaches the Latency dashboard link", () =>
+      tabUntil(page, () =>
+        page.evaluate(() => document.activeElement?.textContent?.trim() === "Latency dashboard"),
+      ),
+    );
+    await page.keyboard.press("Enter");
+    await r.check("Enter activates the link (client-side navigation)", () =>
+      expect(page).toHaveURL(/\/dashboards\/latency\?/),
+    );
+    await r.check("the list closes after a link is followed", () => expect(list).toBeHidden());
+    r.finish();
+  });
+}
+
+test("primary navigation in console: one Tab stop on the rail, arrows between areas, Enter on a page", async ({
   page,
 }) => {
-  const r = new Recorder(SCOPE, "primary-navigation");
-  await page.goto(`/?domain_id=${DOMAIN}`);
+  const r = new Recorder(SCOPE, "primary-navigation", "console");
+  await seedPreferences(page, { mode: "light", layoutId: "console" });
+  await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
   const nav = page.getByRole("navigation", { name: "Primary" });
   await expect(nav).toBeVisible();
-  await r.must("a navigation link is reachable by Tab", () =>
+  await r.must("the rail is reachable by Tab", () =>
     tabUntil(page, () =>
-      page.evaluate(() => document.activeElement?.closest("[aria-label='Primary']") != null),
+      page.evaluate(() => document.activeElement?.hasAttribute("data-rail-area") === true),
     ),
   );
-  await r.check("the first nav stop is a group header button, not a link", () =>
-    expect(nav.getByRole("button", { name: "Overview", exact: true })).toBeFocused(),
-  );
-  await r.check("every nav group has a labelled group", async () => {
-    await expect(nav.getByRole("group")).not.toHaveCount(0);
+  await r.check("the rail is one Tab stop (roving tabindex)", async () => {
+    await expect(nav.locator("button[data-rail-area][tabindex='0']")).toHaveCount(1);
+    await expect(nav.locator("button[data-rail-area]:not([tabindex='0'])").first()).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
   });
-  await r.must("Tab reaches the Cost dashboard link", () =>
+  await r.check("the rail stop is the current area's button", () =>
+    expect(nav.locator('button[data-rail-area="Cost & usage"]')).toBeFocused(),
+  );
+  await r.check("ArrowDown moves to the next area and Enter shows its pages", async () => {
+    await page.keyboard.press("ArrowDown");
+    await expect(nav.locator('button[data-rail-area="Agents"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(
+      nav.locator('[data-slot="console-page-list"]').getByRole("link", { name: "Map table" }),
+    ).toBeVisible();
+  });
+  await r.must("Tab reaches the Map table link", () =>
     tabUntil(page, () =>
-      page.evaluate(() => document.activeElement?.textContent?.trim() === "Cost dashboard"),
+      page.evaluate(() => document.activeElement?.textContent?.trim() === "Map table"),
     ),
   );
   await page.keyboard.press("Enter");
   await r.check("Enter activates the link (client-side navigation)", () =>
-    expect(page).toHaveURL(/\/dashboards\/cost\?/),
-  );
-  await r.check("the current page is indicated with aria-current", () =>
-    expect(nav.getByRole("link", { name: "Cost dashboard", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    ),
+    expect(page).toHaveURL(/\/map\/table/),
   );
   r.finish();
 });
@@ -119,20 +178,22 @@ const navStop = (page: Page): Promise<string> =>
     return `${kind}:${(el.textContent ?? "").trim()}`;
   });
 
-for (const styleId of STYLES) {
-  test(`primary navigation groups: Tab, Enter, Space and arrow keys in ${styleId}`, async ({
+for (const layoutId of FULL_LIST_LAYOUTS) {
+  test(`primary navigation groups: Tab, Enter, Space and arrow keys in ${layoutId}`, async ({
     page,
   }) => {
-    const r = new Recorder(SCOPE, "primary-navigation-groups", styleId);
-    await seedPreferences(page, { mode: "light", styleId });
+    const r = new Recorder(SCOPE, "primary-navigation-groups", layoutId);
+    await seedPreferences(page, { mode: "light", layoutId });
     await page.goto(`/dashboards/cost?domain_id=${DOMAIN}`);
-    const nav = page.getByRole("navigation", { name: "Primary" });
-    await expect(nav).toBeVisible();
-    const agents = nav.getByRole("button", { name: "Agents", exact: true });
+    const list = await openListByKeyboard(page, layoutId);
+    const agents = list.getByRole("button", { name: "Agents", exact: true });
 
-    // Tab visits headers and links in document order.
+    // Tab visits headers and links in document order, from the first group's header.
     const seen: string[] = [];
     await r.must("Tab walks header, links, header, links down to the Agents header", async () => {
+      const overviewHeader = list.getByRole("button", { name: "Overview", exact: true });
+      await overviewHeader.focus();
+      seen.push("button:Overview");
       for (
         let i = 0;
         i < 60 && !(await agents.evaluate((el) => el === document.activeElement));
@@ -160,16 +221,18 @@ for (const styleId of STYLES) {
       await page.keyboard.press("Enter");
       await expect(agents).toHaveAttribute("aria-expanded", "false");
       await expect(agents).toBeFocused();
-      await expect(nav.getByRole("group", { name: "Agents" }).getByRole("link")).toHaveCount(0);
+      await expect(list.getByRole("group", { name: "Agents" }).getByRole("link")).toHaveCount(0);
     });
     await r.check("Space on a header opens it again and focus stays on the header", async () => {
       await page.keyboard.press("Space");
       await expect(agents).toHaveAttribute("aria-expanded", "true");
       await expect(agents).toBeFocused();
-      await expect(nav.getByRole("group", { name: "Agents" }).getByRole("link")).not.toHaveCount(0);
+      await expect(list.getByRole("group", { name: "Agents" }).getByRole("link")).not.toHaveCount(
+        0,
+      );
     });
     await r.check("the current page's header ignores Enter and Space", async () => {
-      const current = nav.getByRole("button", { name: "Cost & usage", exact: true });
+      const current = list.getByRole("button", { name: "Cost & usage", exact: true });
       await current.focus();
       await page.keyboard.press("Enter");
       await page.keyboard.press("Space");

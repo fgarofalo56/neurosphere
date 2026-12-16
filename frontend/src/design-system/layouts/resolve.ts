@@ -1,7 +1,6 @@
 import type { UiStyleId } from "../styles";
-import type { StyleColourMode } from "../tokens";
 import { DEFAULT_LAYOUT_ID } from "./registry";
-import type { LayoutId, UiLayout } from "./types";
+import type { LayoutId } from "./types";
 
 /**
  * A `styleId` stored before PRP-142 maps once to a layout, only when no `layoutId` is stored and
@@ -19,7 +18,7 @@ export interface LayoutInputs {
   readonly storedStyleId?: UiStyleId | undefined;
   /** The deployment default from `config.json` (`defaultLayout`), if any. */
   readonly deployment?: LayoutId | undefined;
-  /** Layouts whose module is ready; `classic` is always among them while it exists. */
+  /** Layouts whose module is ready (all three today). */
   readonly selectable: readonly LayoutId[];
 }
 
@@ -29,7 +28,6 @@ export interface LayoutInputs {
  * 2. the stored legacy `styleId`, mapped by `LEGACY_STYLE_LAYOUT` (only with no `layoutId`);
  * 3. the deployment default;
  * 4. `DEFAULT_LAYOUT_ID`.
- * With no layout but `classic` selectable the result is always `classic`.
  */
 export function resolveLayoutId(inputs: LayoutInputs): LayoutId {
   const selectable = (id: LayoutId | undefined): id is LayoutId =>
@@ -42,20 +40,4 @@ export function resolveLayoutId(inputs: LayoutInputs): LayoutId {
   }
   if (selectable(inputs.deployment)) return inputs.deployment;
   return DEFAULT_LAYOUT_ID;
-}
-
-/** The effective UI style: the layout's style, except `classic`, which keeps `classicStyleId`. */
-export function layoutStyleId(layout: UiLayout, classicStyleId: UiStyleId): UiStyleId {
-  return layout.id === "classic" ? classicStyleId : layout.styleId;
-}
-
-/**
- * The mode used when neither the user nor the deployment chose one: the layout's preferred mode,
- * except `classic`, which keeps the style's preferred mode.
- */
-export function layoutPreferredMode(
-  layout: UiLayout,
-  classicPreferredMode: StyleColourMode,
-): StyleColourMode {
-  return layout.id === "classic" ? classicPreferredMode : layout.preferredMode;
 }

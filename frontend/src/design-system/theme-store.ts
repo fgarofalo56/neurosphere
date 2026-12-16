@@ -1,14 +1,14 @@
 import { create } from "zustand";
 import {
+  LEGACY_STYLE_LAYOUT,
+  UI_LAYOUT_IDS,
   DEFAULT_LAYOUT_ID,
   getUiLayout,
   isLayoutId,
-  layoutPreferredMode,
-  layoutStyleId,
   resolveLayoutId,
 } from "./layouts";
 import type { LayoutId } from "./layouts";
-import { DEFAULT_UI_STYLE_ID, getUiStyle, isUiStyleId } from "./styles";
+import { isUiStyleId } from "./styles";
 import type { UiStyleId } from "./styles";
 import { DEFAULT_THEME_PACK_ID, THEME_PACKS } from "./themes";
 import { THEME_NAMES } from "./tokens";
@@ -20,10 +20,7 @@ export const THEME_STORAGE_KEY = "ns.theme";
 export interface ThemeState {
   themeName: ThemeName;
   packId: string;
-  /**
-   * Effective UI style: the layout's style, except under `classic`, where it is the user choice,
-   * then the deployment default, then the built-in default.
-   */
+  /** Effective UI style: always the one the effective layout inherits (derived, never chosen). */
   styleId: UiStyleId;
   /** Effective layout (PRP-142); see `layouts/README.md` for the precedence. */
   layoutId: LayoutId;
@@ -31,11 +28,6 @@ export interface ThemeState {
   selectableLayoutIds: readonly LayoutId[];
   setTheme: (name: ThemeName) => void;
   setPack: (packId: string) => void;
-  /**
-   * Choose a UI style. Switches the mode to the style's preferredMode only if the user never
-   * explicitly chose a mode.
-   */
-  setStyle: (styleId: UiStyleId) => void;
   /**
    * Choose a layout. Ignored unless the id is known and selectable. Stored as `layoutId`; the
    * mode follows the layout's preferredMode only if the user never explicitly chose a mode.
@@ -48,7 +40,8 @@ export interface ThemeState {
   setSelectableLayouts: (ids: readonly string[]) => void;
   /**
    * Apply the deployment-level default (from runtime config). A value the user already chose
-   * (kept in local storage) wins; unknown values are ignored.
+   * (kept in local storage) wins; unknown values are ignored. A deployment `styleId` maps to a
+   * layout like an old stored one, unless the deployment also names a `layoutId`.
    */
   applyDeploymentDefault: (defaults: {
     packId?: string;
@@ -73,22 +66,30 @@ interface StoredTheme {
   layoutId?: LayoutId;
 }
 
+/**
+ * `classic` was the single shell of the interim PRP-142 build; it no longer exists. A record that
+ * still names it falls back to the default layout, and its `styleId` does not map to a layout.
+ */
+const RETIRED_LAYOUT_ID = "classic";
+
 /** Reads and validates the stored preference; unknown values are dropped, errors swallowed. */
-function readStored(): StoredTheme {
+function readStored(): { stored: StoredTheme; retiredLayout: boolean } {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (raw === null) return {};
+    if (raw === null) return { stored: {}, retiredLayout: false };
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return { stored: {}, retiredLayout: false };
+    }
     const record = parsed as Record<string, unknown>;
     const out: StoredTheme = {};
     if (isThemePackId(record["packId"])) out.packId = record["packId"];
     if (isThemeName(record["themeName"])) out.themeName = record["themeName"];
     if (isUiStyleId(record["styleId"])) out.styleId = record["styleId"];
     if (isLayoutId(record["layoutId"])) out.layoutId = record["layoutId"];
-    return out;
+    return { stored: out, retiredLayout: record["layoutId"] === RETIRED_LAYOUT_ID };
   } catch {
-    return {};
+    return { stored: {}, retiredLayout: false };
   }
 }
 
@@ -101,13 +102,21 @@ function writeStored(value: StoredTheme): void {
 }
 
 /** What the user has explicitly chosen (loaded from storage, extended by the setters). */
-let chosen: StoredTheme = readStored();
+let chosen: StoredTheme = {};
 
 /**
  * The `styleId` that was stored when the record was read. Only this one maps to a layout (once,
- * at load), so picking a UI style later never switches the layout in the same session.
+ * at load), so it never switches the layout later in the same session. Undefined when the record
+ * named the removed `classic` layout: that user falls back to the default.
  */
-let legacyStyleId: UiStyleId | undefined = chosen.styleId;
+let legacyStyleId: UiStyleId | undefined;
+
+function loadStored(): void {
+  const { stored, retiredLayout } = readStored();
+  chosen = stored;
+  legacyStyleId = retiredLayout ? undefined : stored.styleId;
+}
+loadStored();
 
 /** Deployment defaults applied this session (never written to storage). */
 let deployment: {
@@ -117,33 +126,34 @@ let deployment: {
   layoutId?: LayoutId;
 } = {};
 
-/** Layouts whose module is ready. Only `classic` until the app registers more. */
-let selectable: readonly LayoutId[] = [DEFAULT_LAYOUT_ID];
+/**
+ * Layouts whose module is ready. Seeded with every layout so the first render is already the
+ * resolved layout (no frame shows a shell the registry would not offer); the app narrows it with
+ * `setSelectableLayouts` from the registry.
+ */
+let selectable: readonly LayoutId[] = UI_LAYOUT_IDS;
+
+/** The deployment's layout: `defaultLayout`, else the layout an old `defaultStyle` maps to. */
+function deploymentLayout(): LayoutId | undefined {
+  if (deployment.layoutId !== undefined) return deployment.layoutId;
+  return deployment.styleId === undefined ? undefined : LEGACY_STYLE_LAYOUT[deployment.styleId];
+}
 
 function effectiveLayout(): LayoutId {
   return resolveLayoutId({
     stored: chosen.layoutId,
     storedStyleId: legacyStyleId,
-    deployment: deployment.layoutId,
+    deployment: deploymentLayout(),
     selectable,
   });
 }
 
-/** The style `classic` uses: user choice, then deployment default, then the built-in default. */
-function classicStyle(): UiStyleId {
-  return chosen.styleId ?? deployment.styleId ?? DEFAULT_UI_STYLE_ID;
-}
-
 function effectiveStyle(): UiStyleId {
-  return layoutStyleId(getUiLayout(effectiveLayout()), classicStyle());
+  return getUiLayout(effectiveLayout()).styleId;
 }
 
 function effectiveMode(): ThemeName {
-  const preferred = layoutPreferredMode(
-    getUiLayout(effectiveLayout()),
-    getUiStyle(classicStyle()).preferredMode,
-  );
-  return chosen.themeName ?? deployment.themeName ?? preferred;
+  return chosen.themeName ?? deployment.themeName ?? getUiLayout(effectiveLayout()).preferredMode;
 }
 
 function derived(): Pick<ThemeState, "layoutId" | "styleId" | "themeName"> {
@@ -155,8 +165,7 @@ function derived(): Pick<ThemeState, "layoutId" | "styleId" | "themeName"> {
  * or the built-in defaults. The selectable layouts are app configuration and are kept.
  */
 export function reloadStoredTheme(): void {
-  chosen = readStored();
-  legacyStyleId = chosen.styleId;
+  loadStored();
   deployment = {};
   useThemeStore.setState({
     packId: chosen.packId ?? DEFAULT_THEME_PACK_ID,
@@ -190,12 +199,6 @@ export const useThemeStore = create<ThemeState>()((set) => ({
     writeStored(chosen);
     set({ packId });
   },
-  setStyle: (styleId) => {
-    if (!isUiStyleId(styleId)) return;
-    chosen = { ...chosen, styleId };
-    writeStored(chosen);
-    set({ styleId: effectiveStyle(), themeName: effectiveMode() });
-  },
   setLayout: (layoutId) => {
     if (!isLayoutId(layoutId) || !selectable.includes(layoutId)) return;
     chosen = { ...chosen, layoutId };
@@ -221,7 +224,8 @@ export const useThemeStore = create<ThemeState>()((set) => ({
     // Only recompute what this call can affect, so unrelated direct state is left alone.
     const layoutGiven = isLayoutId(defaults.layoutId);
     const styleGiven = isUiStyleId(defaults.styleId);
-    if (layoutGiven) next.layoutId = effectiveLayout();
+    // A deployment `styleId` can change the layout it maps to, so it recomputes the layout too.
+    if (layoutGiven || styleGiven) next.layoutId = effectiveLayout();
     if (layoutGiven || styleGiven) next.styleId = effectiveStyle();
     if (layoutGiven || styleGiven || isThemeName(defaults.themeName)) {
       next.themeName = effectiveMode();

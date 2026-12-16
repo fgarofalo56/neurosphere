@@ -1,5 +1,7 @@
 import { expect, test } from "../../e2e-support/fixtures.ts";
 import { axeViolations } from "../../helpers/axe.ts";
+import { LAYOUTS, seedPreferences } from "../a11y/axe-support.ts";
+import { expectNavLink } from "../a11y/layout-chrome-support.ts";
 import {
   DOMAIN_FORBIDDEN,
   DOMAIN_NO_PILOT,
@@ -120,8 +122,10 @@ test.describe("forbidden domain", () => {
   });
 });
 
-test("navigation lists the quality entry", async ({ page }) => {
-  await page.goto("/");
-  const nav = page.getByRole("navigation", { name: "Primary" });
-  await expect(nav.getByRole("link", { name: "Quality" })).toBeVisible();
-});
+for (const layoutId of LAYOUTS) {
+  test(`navigation lists the quality entry in ${layoutId}`, async ({ page }) => {
+    await seedPreferences(page, { mode: "light", layoutId });
+    await page.goto("/");
+    await expectNavLink(page, layoutId, "Quality", "Quality");
+  });
+}

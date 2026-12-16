@@ -1,9 +1,9 @@
 import { expect, test } from "../../e2e-support/fixtures.ts";
-import { openSample, seedPreferences, STYLES } from "../a11y/axe-support.ts";
+import { LAYOUTS, openSample, seedPreferences } from "../a11y/axe-support.ts";
 import { ROUTE_SAMPLES } from "../a11y/route-samples.ts";
 
-// PRP-30 item 10: no StatusPill may overflow its parent on home or the cost dashboard, in either
-// UI style. Runs in the default chromium project (no pixel baselines needed).
+// PRP-30 item 10: no StatusPill may overflow its parent on home or the cost dashboard, in each
+// layout. Runs in the default chromium project (no pixel baselines needed).
 
 const PILL = "[data-slot='status-pill']";
 const PAGES = ["/", "/dashboards/cost"] as const;
@@ -16,11 +16,15 @@ interface Overflow {
 for (const pattern of PAGES) {
   const sample = ROUTE_SAMPLES.find((s) => s.pattern === pattern);
   if (!sample) throw new Error(`no route sample for ${pattern}`);
-  for (const styleId of STYLES) {
-    test(`status pills stay inside their parent on ${pattern} in ${styleId}`, async ({ page }) => {
+  for (const layoutId of LAYOUTS) {
+    test(`status pills stay inside their parent on ${pattern} in the ${layoutId} layout`, async ({
+      page,
+    }) => {
+      // The Map home is the canvas and its cards: it draws no status pill.
+      test.skip(pattern === "/" && layoutId === "map", "the Map home has no status pill");
       await page.setViewportSize({ width: 1440, height: 900 });
-      await seedPreferences(page, { mode: "light", styleId });
-      await openSample(page, sample);
+      await seedPreferences(page, { mode: "light", layoutId });
+      await openSample(page, sample, layoutId);
       await expect(page.locator(PILL).first()).toBeVisible();
 
       const result = await page.evaluate((selector) => {

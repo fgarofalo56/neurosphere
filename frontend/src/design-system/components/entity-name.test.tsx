@@ -85,6 +85,28 @@ describe("EntityName", () => {
     vi.unstubAllGlobals();
   });
 
+  it("does not throw when writeText throws synchronously or is not a function", () => {
+    for (const clipboard of [
+      {
+        writeText: () => {
+          throw new Error("blocked by permissions policy");
+        },
+      },
+      {},
+    ]) {
+      vi.stubGlobal("navigator", { ...window.navigator, clipboard });
+      const { unmount } = render(
+        <AppThemeProvider>
+          <EntityName id={ID} />
+        </AppThemeProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Copy id of/ }));
+      expect(screen.getByRole("status").textContent).toBe("");
+      unmount();
+    }
+    vi.unstubAllGlobals();
+  });
+
   for (const layoutId of TEST_LAYOUTS) {
     for (const mode of TEST_MODES) {
       it(`${layoutId} / ${mode}: renders name, id and copy control`, () => {
@@ -101,6 +123,13 @@ describe("humanizeId", () => {
     expect(humanizeId("commercial:acme:prod:domain:viewer-only")).toBe("Viewer only");
     expect(humanizeId("a/b/some_thing")).toBe("Some thing");
     expect(humanizeId("fooBar")).toBe("Foo bar");
-    expect(humanizeId("   ")).toBe("");
+  });
+
+  it("returns a sensible non-empty string for degenerate ids", () => {
+    for (const id of [":", "::", "//", "-", "   ", ""]) {
+      expect(humanizeId(id), JSON.stringify(id)).toBe("Unnamed");
+    }
+    expect(humanizeId("a:b:")).toBe("B");
+    expect(humanizeId("???")).toBe("Unnamed");
   });
 });

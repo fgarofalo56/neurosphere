@@ -63,7 +63,7 @@ export function Shell({ staticItems, useNavItems }: ShellProps): ReactElement {
   }, []);
 
   return (
-    // A lazily loaded layout (Map) suspends here; the classic shell never does.
+    // A lazily loaded layout (Map) suspends here; Console and Briefing never do.
     <Suspense fallback={null}>
       <LayoutShell model={model} />
     </Suspense>

@@ -137,8 +137,11 @@ export function TaskRail({ model, onBrowseAll, browseRef }: TaskRailProps): Reac
   const styles = useStyles();
   const { pathname } = useLocation();
   const onKeyDown = useNavArrowKeys();
-  const counts = useTaskCounts(model.domainId);
   const tasks = resolveTasks(model.items);
+  const counts = useTaskCounts(
+    model.domainId,
+    tasks.map(({ task }) => task.key),
+  );
   return (
     <nav aria-label="Primary" data-slot="navigation" className={styles.rail}>
       <p className={styles.heading}>What do you want to do?</p>

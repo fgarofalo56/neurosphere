@@ -109,7 +109,7 @@ describe("theme defaults", () => {
   });
 
   it("accepts a known default layout and leaves it undefined when absent (PRP-142)", () => {
-    for (const id of ["classic", "console", "briefing", "map"] as const) {
+    for (const id of ["console", "briefing", "map"] as const) {
       expect(parseConfig({ ...valid, defaultLayout: id }).defaultLayout).toBe(id);
     }
     expect(parseConfig(valid).defaultLayout).toBeUndefined();
@@ -117,6 +117,7 @@ describe("theme defaults", () => {
 
   it("rejects an unknown default layout", () => {
     expect(() => parseConfig({ ...valid, defaultLayout: "dashboard" })).toThrow(/defaultLayout/);
+    expect(() => parseConfig({ ...valid, defaultLayout: "classic" })).toThrow(/defaultLayout/);
     expect(() => parseConfig({ ...valid, defaultLayout: 1 })).toThrow(/defaultLayout/);
   });
 });

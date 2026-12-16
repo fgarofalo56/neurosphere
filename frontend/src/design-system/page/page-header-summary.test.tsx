@@ -29,26 +29,26 @@ describe("the 160-character rule", () => {
 
   it("warns in development for a long summary and still renders it", () => {
     const long = "x".repeat(161);
-    renderInLayout("classic", "light", <PageHeader title="T" summary={long} />);
+    renderInLayout("briefing", "light", <PageHeader title="T" summary={long} />);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("160");
     expect(screen.getByText(long)).toBeTruthy();
   });
 
   it("warns for a long description (the older prop) too", () => {
-    renderInLayout("classic", "light", <PageHeader title="T" description={"y".repeat(200)} />);
+    renderInLayout("briefing", "light", <PageHeader title="T" description={"y".repeat(200)} />);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]?.[0])).toContain("description");
   });
 
   it("warns for a second sentence", () => {
-    renderInLayout("classic", "light", <PageHeader title="T" summary="One. Two." />);
+    renderInLayout("briefing", "light", <PageHeader title="T" summary="One. Two." />);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("is silent for a compliant summary, for 160 characters exactly, and for an element", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <>
         <PageHeader title="A" summary="Every agent in this domain." />
@@ -62,7 +62,7 @@ describe("the 160-character rule", () => {
   it("warns once per distinct text, not on every render", () => {
     const long = "w".repeat(170);
     const { rerender } = renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <PageHeader title="T" summary={long} />,
     );
@@ -73,20 +73,20 @@ describe("the 160-character rule", () => {
 
 describe("PageHeader summary and help", () => {
   it("summary wins over description", () => {
-    renderInLayout("classic", "light", <PageHeader title="T" summary="New" description="Old" />);
+    renderInLayout("briefing", "light", <PageHeader title="T" summary="New" description="Old" />);
     expect(screen.getByText("New")).toBeTruthy();
     expect(screen.queryByText("Old")).toBeNull();
   });
 
   it("description alone still renders, as before", () => {
-    renderInLayout("classic", "light", <PageHeader title="T" description="Pending items" />);
+    renderInLayout("briefing", "light", <PageHeader title="T" description="Pending items" />);
     expect(screen.getByText("Pending items")).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("help opens in a popover from a labelled button; its text is not in the page top", () => {
     const { container } = renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <PageHeader title="T" summary="One sentence." help={<span>Longer caveat text.</span>} />,
     );
@@ -102,7 +102,7 @@ describe("PageHeader summary and help", () => {
 
   it("a custom help label is the button's accessible name", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <PageHeader title="T" summary="S." help="Caveat" helpLabel="About cost figures" />,
     );
@@ -111,7 +111,7 @@ describe("PageHeader summary and help", () => {
 
   it("PageTemplate passes summary, help and helpLabel through and keeps one h1", () => {
     renderInLayout(
-      "classic",
+      "briefing",
       "light",
       <PageTemplate title="Cost" summary="Spend this month." help="Caveat" helpLabel="About spend">
         <p>body</p>

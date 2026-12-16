@@ -1,10 +1,27 @@
 import { act, cleanup, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, vi, beforeEach, describe, expect, it } from "vitest";
 import { sandboxRoutes } from "../features/sandbox/routes";
 import { STRINGS } from "../features/sandbox/strings";
 import { useSandboxStore } from "../features/sandbox/store";
 import { accountWith, domainEntry, renderShell, stubResizeObserver } from "./test-support";
 import { useAppNavItems } from "./workspaceNav";
+
+/**
+ * PRP-142 item 12: these tests exercise the shared chrome and the one navigation model
+ * (AllPagesNav, skip link, sandbox entry, domain handling) through the contract shell, which
+ * draws the navigation inline. Each layout's own drawing (rail, top bar and sheet, task rail) is
+ * covered by its tests under `layouts/<id>/` and by the browser specs.
+ */
+vi.mock("./layouts/briefing", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    briefingLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>NeuroSphere</h1>,
+      ready: true,
+    },
+  };
+});
 
 beforeAll(stubResizeObserver);
 beforeEach(() => {

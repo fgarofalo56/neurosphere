@@ -14,7 +14,12 @@ export function humanizeId(id: string): string {
     .replace(/[-_.]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  if (words === "") return id.trim();
+  if (words === "" || !/[\p{L}\p{N}]/u.test(words)) {
+    // No segment survived (":", "//", "-"): show the id when it has any letter or digit in it,
+    // else a fixed word, so a name is never empty or pure punctuation.
+    const raw = id.trim();
+    return /[\p{L}\p{N}]/u.test(raw) ? raw : "Unnamed";
+  }
   const lower = /^[A-Z0-9 ]+$/.test(words) ? words : words.toLowerCase();
   return `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`;
 }

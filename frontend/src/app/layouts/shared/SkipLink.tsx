@@ -18,12 +18,16 @@ const useStyles = makeStyles({
   },
 });
 
-/** Moves focus to the main landmark (`#main-content`). Every layout renders it first. */
+/**
+ * Moves focus to the main landmark (`#main-content`). Every layout renders it first. Returns true
+ * only when focus really landed there: while a lazily loaded layout is still suspended, the old
+ * shell's `main` is hidden and cannot take focus, so the caller tries again once the new one mounts.
+ */
 export function focusMain(): boolean {
   const main = document.getElementById(MAIN_ID);
   if (main === null) return false;
   main.focus();
-  return true;
+  return document.activeElement === main;
 }
 
 /** The first focusable element of every layout: "Skip to main content". */
