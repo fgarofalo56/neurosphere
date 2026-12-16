@@ -215,11 +215,17 @@ export function createMapRenderer(
         labelPosition: "below",
         labelBackgroundColor: theme.label.background,
         labelBackgroundPadding: 2,
-        visibility: { whenState: "isHidden", then: "hidden", else: "visible" },
+        // `display` is the level-of-detail attribute: a member of a collapsed cluster is hidden.
+        visibility: {
+          whenState: "isHidden",
+          then: "hidden",
+          else: { attribute: "display", defaultValue: "visible" },
+        },
+        // Hovered and selected nodes are always labelled; the rest follow `labelMode`.
         labelVisibility: {
           whenState: ["isHovered", "isHighlighted"],
           then: "visible",
-          else: "auto",
+          else: { attribute: "labelMode", defaultValue: "auto" },
         },
         // The health halo: always on for small graphs (the halo attribute), emphasised on
         // hover and selection.
@@ -248,7 +254,11 @@ export function createMapRenderer(
           if (graphState.hasImpact) return state.isAffected ? 1 : DIM_EDGE_OPACITY;
           return graphState.hasHovered && !state.isHighlighted ? DIM_EDGE_OPACITY : 1;
         },
-        visibility: { whenState: "isHidden", then: "hidden", else: "visible" },
+        visibility: {
+          whenState: "isHidden",
+          then: "hidden",
+          else: { attribute: "display", defaultValue: "visible" },
+        },
       },
     },
     settings: {

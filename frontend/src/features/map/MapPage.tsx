@@ -372,6 +372,11 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
   const expandCluster = useCallback(
     async (clusterId: string) => {
       if (revokedRef.current) return;
+      // Above the clustering threshold the members stay hidden until their cluster is expanded.
+      if (!mapGraph.isExpanded(clusterId)) {
+        mapGraph.markExpanded(clusterId);
+        bump();
+      }
       const current = expansions[clusterId];
       if (current?.loading === true) return;
       if (current?.nextCursor === null) return;
@@ -401,7 +406,7 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
         }));
       }
     },
-    [client, domainId, expansions, mapGraph, applyPage],
+    [client, domainId, expansions, mapGraph, applyPage, bump],
   );
 
   // Search jump (also the impact list's "show on map"): select, open the panel and centre once the
@@ -412,6 +417,7 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
     selectedId,
     onGraphChanged: bump,
     onJump: (id) => {
+      mapGraph.markSearched(id); // keeps its label at reduced detail
       setSelectedId(id);
       setCentreTarget((prev) => ({ id, n: (prev?.n ?? 0) + 1 }));
     },
@@ -424,6 +430,17 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
     (id: string) => {
       const attrs = mapGraph.graph.hasNode(id) ? mapGraph.graph.getNodeAttributes(id) : undefined;
       if (attrs?.kind === "cluster") void expandCluster(id);
+    },
+    [mapGraph, expandCluster],
+  );
+
+  // A click on a collapsed cluster expands it once the graph is above the clustering threshold.
+  const onCanvasSelect = useCallback(
+    (id: string | null) => {
+      setSelectedId(id);
+      if (id === null || mapGraph.detail !== "clustered" || !mapGraph.graph.hasNode(id)) return;
+      const attrs = mapGraph.graph.getNodeAttributes(id);
+      if (attrs.kind === "cluster" && !mapGraph.isExpanded(id)) void expandCluster(id);
     },
     [mapGraph, expandCluster],
   );
@@ -581,7 +598,7 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
           impact={incident.highlight}
           theme={theme}
           fitRequest={fitRequest}
-          onSelect={setSelectedId}
+          onSelect={onCanvasSelect}
           onActivate={onActivate}
           {...(scheduler !== undefined && { scheduler })}
         />
