@@ -3,10 +3,9 @@ import { useRef, useState, type ReactElement } from "react";
 import { ForbiddenError, StaleVersionError, type ApiError } from "../../api/index.js";
 import { DataTable, PageTemplate, Panel, StatusPill, Timestamp } from "../../design-system";
 import { ChangeConfirmDialog, type ChangeDiffRow } from "../governed-change";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
 import { NoDataEmptyState } from "../source-status";
 import { useStaleConfirm, useStaleDryRun } from "./explorerHooks";
-import { EntityLink } from "./explorerParts";
+import { DomainRef, EntityRef, NoAccessState } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { StaleAgentOutcomeView, StaleAgentPlanView } from "./explorerTypes";
 
@@ -70,8 +69,12 @@ function CandidatesTable({ plan }: { readonly plan: StaleAgentPlanView }): React
       getRowId={(c) => c.agent_id}
       getRowProps={(c) => ({ "data-testid": "candidate-row", "data-agent": c.agent_id })}
       columns={[
-        { key: "agent", header: S.table.agent, render: (c) => <EntityLink id={c.agent_id} /> },
-        { key: "domain", header: S.table.domain, render: (c) => c.domain_id },
+        {
+          key: "agent",
+          header: S.table.agent,
+          render: (c) => <EntityRef id={c.agent_id} kind="agent" />,
+        },
+        { key: "domain", header: S.table.domain, render: (c) => <DomainRef id={c.domain_id} /> },
         { key: "last", header: S.table.last, render: (c) => <Timestamp value={c.last_observed} /> },
         { key: "etag", header: S.table.etag, render: (c) => <code>{c.etag}</code> },
       ]}
@@ -87,7 +90,11 @@ function OutcomeTable({ outcome }: { readonly outcome: StaleAgentOutcomeView }):
       getRowId={(i) => i.agent_id}
       getRowProps={(i) => ({ "data-testid": "outcome-row", "data-agent": i.agent_id })}
       columns={[
-        { key: "agent", header: S.table.agent, render: (i) => <EntityLink id={i.agent_id} /> },
+        {
+          key: "agent",
+          header: S.table.agent,
+          render: (i) => <EntityRef id={i.agent_id} kind="agent" />,
+        },
         {
           key: "status",
           header: S.table.status,
@@ -119,7 +126,7 @@ export function StaleAgentsPage(): ReactElement {
   const forbidden = dryRun.error instanceof ForbiddenError ? dryRun.error : null;
 
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.description}>
       <div className={styles.stack}>
         <Panel compact>
           <div className={styles.row}>
@@ -146,7 +153,7 @@ export function StaleAgentsPage(): ReactElement {
           </div>
         </Panel>
         {forbidden !== null ? (
-          <ForbiddenState workspace="catalog" correlationId={forbidden.correlationId} />
+          <NoAccessState correlationId={forbidden.correlationId} />
         ) : dryRun.isError ? (
           <p role="alert" data-testid="dry-run-error">
             {errorText(dryRun.error)}

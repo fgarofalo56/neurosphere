@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { StatusPill, Timestamp } from "../../design-system";
-import { EntityLink } from "./explorerParts";
+import { EntityRef, IdText } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { CatalogEntityView } from "./explorerTypes";
 
@@ -46,10 +46,12 @@ function GrantRows({ entity }: { readonly entity: CatalogEntityView }): ReactEle
           ""
         ) : target.kind === "mcp_server" ? (
           <>
-            {target.kind}: <EntityLink id={target.ref} />
+            {target.kind}: <EntityRef id={target.ref} kind={target.kind} />
           </>
         ) : (
-          `${target.kind}: ${target.ref}`
+          <>
+            {target.kind}: <IdText id={target.ref} />
+          </>
         )}
       </dd>
       <dt>{g.enabled}</dt>

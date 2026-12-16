@@ -15,12 +15,13 @@ import { ForbiddenError, StaleVersionError, type ApiError } from "../../api/inde
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
   StatusPill,
   Timestamp,
+  humanizeId,
 } from "../../design-system";
 import { ChangeConfirmDialog, type ChangeDiffRow } from "../governed-change";
 import {
@@ -38,7 +39,15 @@ import { HISTORY_STRINGS } from "./history/strings";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
 import { isFormType } from "./entityFormModel";
 import { REASON_CODES, type ReasonCode } from "./reasonCodes";
-import { EntityLink, LifecyclePill, QueryProblem, edgeHref, mapHref } from "./explorerParts";
+import {
+  DomainRef,
+  EdgeRef,
+  EntityRef,
+  LifecyclePill,
+  QueryProblem,
+  edgeHref,
+  mapHref,
+} from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { CatalogEntityView, GraphResultView } from "./explorerTypes";
 import { CATALOG_EXPLORER_ROUTE } from "./paths";
@@ -57,10 +66,24 @@ const useStyles = makeStyles({
   },
 });
 
-function nameOf(result: GraphResultView, id: string): string {
-  const node = result.nodes.find((n) => n.id === id);
-  return node?.display_name ?? id;
+/** The catalog name of a node, if the result carries one. */
+function catalogNameOf(result: GraphResultView, id: string): string | undefined {
+  const name = result.nodes.find((n) => n.id === id)?.display_name;
+  return name === null || name === undefined || name === "" ? undefined : name;
 }
+
+/** A readable name for a node: its catalog name, else one derived from its id. */
+function nameOf(result: GraphResultView, id: string): string {
+  return catalogNameOf(result, id) ?? humanizeId(id);
+}
+
+/** Heading text for an entity: its name, else a readable name derived from the id. */
+function nameFor(entity: CatalogEntityView): string {
+  const name = entity.display_name;
+  return name === null || name === undefined || name.trim() === "" ? humanizeId(entity.id) : name;
+}
+
+const EXPLORER_NEXT = { label: "Browse the catalog", to: `/${CATALOG_EXPLORER_ROUTE}` } as const;
 
 function Truncation({ result }: { readonly result: GraphResultView }): ReactElement | null {
   if (!result.truncated) return null;
@@ -78,7 +101,7 @@ function NeighborsTable({
     return (
       <>
         <Truncation result={result} />
-        <EmptyState title={L.noNeighbors} testId="no-neighbors" />
+        <EmptyStateWithNext title={L.noNeighbors} next={EXPLORER_NEXT} testId="no-neighbors" />
       </>
     );
   }
@@ -94,7 +117,9 @@ function NeighborsTable({
           {
             key: "edge",
             header: L.table.edge,
-            render: (e) => <Link to={edgeHref(e.edge_id)}>{e.edge_id}</Link>,
+            render: (e) => (
+              <EdgeRef id={e.edge_id} label={humanizeId(relationLabel(e.relation_type))} />
+            ),
           },
           {
             key: "relation",
@@ -111,7 +136,7 @@ function NeighborsTable({
             header: L.table.other,
             render: (e) => {
               const other = e.source_id === entity.id ? e.target_id : e.source_id;
-              return <EntityLink id={other}>{nameOf(result, other)}</EntityLink>;
+              return <EntityRef id={other} name={catalogNameOf(result, other)} />;
             },
           },
           {
@@ -138,7 +163,7 @@ function ImpactTable({ result }: { readonly result: GraphResultView }): ReactEle
     return (
       <>
         <Truncation result={result} />
-        <EmptyState title={L.noImpact} testId="no-impact" />
+        <EmptyStateWithNext title={L.noImpact} next={EXPLORER_NEXT} testId="no-impact" />
       </>
     );
   }
@@ -161,9 +186,9 @@ function ImpactTable({ result }: { readonly result: GraphResultView }): ReactEle
             key: "edges",
             header: L.table.edges,
             render: (p) =>
-              p.edge_ids.map((id) => (
+              p.edge_ids.map((id, index) => (
                 <span key={id}>
-                  <Link to={edgeHref(id)}>{id}</Link>{" "}
+                  <Link to={edgeHref(id)}>{L.edgeLink(index + 1)}</Link>{" "}
                 </span>
               )),
           },
@@ -431,16 +456,18 @@ function Detail({ entity }: { readonly entity: CatalogEntityView }): ReactElemen
   const owners = ownersOf(entity, neighbors.data);
   const f = S.fields;
   return (
-    <Panel compact title={entity.display_name ?? entity.id}>
+    <Panel compact title={nameFor(entity)}>
       <dl>
         <dt>{f.id}</dt>
         <dd data-testid="entity-id">
-          <code>{entity.id}</code>
+          <code data-slot="entity-id">{entity.id}</code>
         </dd>
         <dt>{f.type}</dt>
         <dd>{entity.entity_type}</dd>
         <dt>{f.domain}</dt>
-        <dd>{entity.domain_id}</dd>
+        <dd>
+          <DomainRef id={entity.domain_id} />
+        </dd>
         <dt>{f.lifecycle}</dt>
         <dd data-testid="entity-lifecycle">
           <LifecyclePill value={entity.lifecycle_status} />
@@ -485,7 +512,15 @@ function Detail({ entity }: { readonly entity: CatalogEntityView }): ReactElemen
                 ? S.noOwners
                 : owners.map((id) => (
                     <span key={id}>
-                      <EntityLink id={id} />{" "}
+                      <EntityRef
+                        id={id}
+                        name={
+                          neighbors.data === undefined
+                            ? undefined
+                            : catalogNameOf(neighbors.data, id)
+                        }
+                        kind="owner"
+                      />{" "}
                     </span>
                   ))}
             </dd>
@@ -502,7 +537,9 @@ function EntityBody({ entityId }: { readonly entityId: string }): ReactElement {
   const [tab, setTab] = useState<"details" | "history">("details");
   if (entity.isError) {
     if (entity.error.status === 404)
-      return <EmptyState title={S.notFound} testId="entity-not-found" />;
+      return (
+        <EmptyStateWithNext title={S.notFound} next={EXPLORER_NEXT} testId="entity-not-found" />
+      );
     return (
       <QueryProblem error={entity.error} title={S.failed} onRetry={() => void entity.refetch()} />
     );
@@ -548,11 +585,11 @@ export function CatalogEntityPage(): ReactElement {
   return (
     <PageTemplate
       title={S.title}
-      description={S.description}
+      summary={S.description}
       actions={<Link to={`/${CATALOG_EXPLORER_ROUTE}`}>{S.back}</Link>}
     >
       {entityId === "" ? (
-        <EmptyState title={S.idRequired} testId="entity-required" />
+        <EmptyStateWithNext title={S.idRequired} next={EXPLORER_NEXT} testId="entity-required" />
       ) : (
         <EntityBody key={entityId} entityId={entityId} />
       )}

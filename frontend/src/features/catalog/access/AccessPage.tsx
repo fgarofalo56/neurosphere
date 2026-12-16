@@ -9,8 +9,15 @@ import {
 } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
 import { useSelectedDomain } from "../../../app/domain";
-import { EmptyState, LoadingState, PageTemplate, Panel } from "../../../design-system";
+import {
+  EmptyStateWithNext,
+  LoadingState,
+  PageTemplate,
+  Panel,
+  humanizeId,
+} from "../../../design-system";
 import { useEntityList } from "../explorerHooks";
+import { CATALOG_EXPLORER_ROUTE } from "../paths";
 import { PartialBanner, ProblemView, ResultTable, UnassessedTable } from "./AccessResults";
 import { useAccessQuery, useDependents, useRegionGroups } from "./hooks";
 import { ACCESS_STRINGS as S } from "./strings";
@@ -36,6 +43,8 @@ const useStyles = makeStyles({
 });
 
 const DEPTHS = [1, 2, 3, 4, 5] as const;
+
+const BROWSE_CATALOG = { label: S.results.emptyNext, to: `/${CATALOG_EXPLORER_ROUTE}` } as const;
 
 type Shown = "query" | "dependents" | null;
 
@@ -70,7 +79,7 @@ function WritesPanel({
             <option value="">{Q.assetPlaceholder}</option>
             {assets.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.display_name ?? a.id}
+                {a.display_name ?? humanizeId(a.id)}
               </option>
             ))}
           </Select>
@@ -288,7 +297,7 @@ function QueryResults({ data }: { readonly data: AccessQueryResponse }): ReactEl
         {R.summary(data.rows.length, data.assets.length)}. {R.scanned(data.assets_scanned)}.
       </p>
       {data.rows.length === 0 ? (
-        <EmptyState title={R.empty} testId="access-empty" />
+        <EmptyStateWithNext title={R.empty} next={BROWSE_CATALOG} testId="access-empty" />
       ) : (
         <ResultTable rows={data.rows} label={R.tableLabel} variant="access" />
       )}
@@ -315,7 +324,7 @@ function DependentsResults({ data }: { readonly data: AccessDependentsResponse }
         {S.dependents.total(data.total)}. {R.scanned(data.assets_scanned)}.
       </p>
       {data.groups.length === 0 || data.total === 0 ? (
-        <EmptyState title={R.emptyDependents} testId="access-empty" />
+        <EmptyStateWithNext title={R.emptyDependents} next={BROWSE_CATALOG} testId="access-empty" />
       ) : (
         data.groups.map((g) => (
           <Panel
@@ -360,9 +369,8 @@ export function AccessPage(): ReactElement {
   };
 
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.summary} help={`${S.description} ${S.observedNote}`}>
       <div className={styles.stack}>
-        <p>{S.observedNote}</p>
         <Checkbox
           label={S.options.includeUnassessed}
           checked={includeUnassessed}

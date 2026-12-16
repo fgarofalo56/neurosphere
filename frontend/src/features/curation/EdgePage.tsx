@@ -15,7 +15,7 @@ import { ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -25,7 +25,8 @@ import {
   type StatusTone,
 } from "../../design-system";
 import { ChangeConfirmDialog, type ChangeConfirmSubmit } from "../governed-change";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
+import { DomainRef, EndpointRef, IdText, NoAccessState } from "./refs";
+import { CURATION_REVIEW_QUEUE_ROUTE } from "./paths";
 import {
   decisionDiff,
   decisionErrorMessage,
@@ -102,7 +103,7 @@ function IdList({
     <ul className={styles.ids} data-testid={testId}>
       {ids.map((id) => (
         <li key={id}>
-          <code>{id}</code>
+          <IdText id={id} />
         </li>
       ))}
     </ul>
@@ -126,11 +127,11 @@ function EdgeSummary({
     <div className={styles.stack} data-testid="edge-summary">
       <DetailList
         rows={[
-          { term: s.edge, value: <code data-testid="edge-id">{edge.edge_id}</code> },
+          { term: s.edge, value: <IdText id={edge.edge_id} testId="edge-id" /> },
           { term: s.relation, value: edge.relation_type },
-          { term: s.source, value: <code>{edge.source_id}</code> },
-          { term: s.target, value: <code>{edge.target_id}</code> },
-          { term: s.domain, value: <code>{edge.domain_id}</code> },
+          { term: s.source, value: <EndpointRef id={edge.source_id} kind="source" /> },
+          { term: s.target, value: <EndpointRef id={edge.target_id} kind="target" /> },
+          { term: s.domain, value: <DomainRef id={edge.domain_id} /> },
           {
             term: s.status,
             value: (
@@ -216,7 +217,15 @@ function EdgeSummary({
 
 function HistoryTable({ rows }: { readonly rows: readonly EdgeOverrideRecord[] }): ReactElement {
   const h = STRINGS.history;
-  if (rows.length === 0) return <EmptyState title={h.empty} testId="history-empty" />;
+  if (rows.length === 0) {
+    return (
+      <EmptyStateWithNext
+        title={h.empty}
+        next={{ label: h.emptyNext, to: `/${CURATION_REVIEW_QUEUE_ROUTE}` }}
+        testId="history-empty"
+      />
+    );
+  }
   const columns: DataTableColumn<EdgeOverrideRecord>[] = [
     { key: "decision", header: h.decision, render: (r) => r.decision },
     { key: "reason", header: h.reason, render: (r) => r.reason },
@@ -281,7 +290,10 @@ function ObservationsSection({
     <div className={styles.stack} data-testid="observations">
       <Text className={styles.muted}>{o.kept}</Text>
       {items.length === 0 ? (
-        <EmptyState title={o.empty} />
+        <EmptyStateWithNext
+          title={o.empty}
+          next={{ label: o.emptyNext, to: `/${CURATION_REVIEW_QUEUE_ROUTE}` }}
+        />
       ) : (
         <DataTable label={o.label} columns={columns} rows={items} getRowId={(r) => r.id} />
       )}
@@ -324,7 +336,7 @@ function EdgeBody({ edgeId }: { readonly edgeId: string }): ReactElement {
   if (edgeQuery.isError) {
     const error = edgeQuery.error;
     if (error instanceof ForbiddenError) {
-      return <ForbiddenState workspace="relationship" correlationId={error.correlationId} />;
+      return <NoAccessState correlationId={error.correlationId} />;
     }
     return (
       <ErrorState
@@ -517,9 +529,13 @@ export function EdgePage(): ReactElement {
   const [params] = useSearchParams();
   const edgeId = params.get("edge_id")?.trim() ?? "";
   return (
-    <PageTemplate title={STRINGS.pageTitle} description={STRINGS.pageDescription}>
+    <PageTemplate title={STRINGS.pageTitle} summary={STRINGS.pageDescription}>
       {edgeId === "" ? (
-        <EmptyState title={STRINGS.noEdge} description={STRINGS.noEdgeHint} />
+        <EmptyStateWithNext
+          title={STRINGS.noEdge}
+          description={STRINGS.noEdgeHint}
+          next={{ label: STRINGS.noEdgeNext, to: `/${CURATION_REVIEW_QUEUE_ROUTE}` }}
+        />
       ) : (
         <EdgeBody edgeId={edgeId} />
       )}

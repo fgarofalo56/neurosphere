@@ -3,9 +3,11 @@ export const STRINGS = {
   title: "Gateway publication",
   description:
     "Publish and unpublish draft an audited action. Nothing reaches the gateway until the action is validated, confirmed and approved by another person.",
+  summary: "Publish or unpublish grants and MCP servers; each change is an audited action.",
   navLabel: "Publication",
   loading: "Loading...",
   domainRequired: "Choose a domain to view catalog entities.",
+  domainRequiredNext: "Choose a domain from the domain menu in the page header.",
   grants: {
     title: "Grants",
     empty: "No grants in this domain.",
@@ -41,6 +43,7 @@ export const STRINGS = {
       denied: "Denied (removal pending)",
     },
     statusUnavailable: "Publication status is not available.",
+    checking: "Checking status",
   },
   publish: "Publish",
   unpublish: "Unpublish",

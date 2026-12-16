@@ -196,7 +196,7 @@ describe("who writes to this data asset", () => {
       include_unassessed: false,
     });
     const r = within(table).getByTestId("access-row");
-    expect(within(r).getByRole("link", { name: "Budget bot" }).getAttribute("href")).toBe(
+    expect(within(r).getByRole("link", { name: "Open Budget bot" }).getAttribute("href")).toBe(
       `/catalog/entity?entity_id=${encodeURIComponent("commercial:contoso:catalog:agent:budget-bot")}`,
     );
     expect(within(r).getByText("Inferred")).toBeTruthy();

@@ -5,16 +5,18 @@ import { Link } from "react-router";
 import { ForbiddenError, type ApiError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
   StatusPill,
+  humanizeId,
 } from "../../design-system";
 import { ChangeConfirmDialog, type ChangeDiffRow } from "../governed-change";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
 import { useResolveReviewItem, useReviewQueue } from "./data";
 import { edgeHref } from "./paths";
+import { DomainRef, NoAccessState } from "./refs";
 import { STRINGS } from "./strings";
 import type { ReviewItemView, ReviewResolution } from "./types";
 
@@ -108,10 +110,21 @@ function Queue({ items }: { readonly items: readonly ReviewItemView[] }): ReactE
           {
             key: "edge",
             header: S.table.edge,
-            render: (r) => <Link to={edgeHref(r.edge_id)}>{r.edge_id}</Link>,
+            render: (r) => (
+              <span style={{ display: "inline-flex", alignItems: "flex-start", columnGap: 8 }}>
+                <EntityName name={humanizeId(r.relation_type)} id={r.edge_id} kind="relationship" />
+                <Link
+                  to={edgeHref(r.edge_id)}
+                  aria-label={`Open ${humanizeId(r.relation_type)} relationship`}
+                  style={{ minHeight: 24, padding: "4px 0" }}
+                >
+                  Open
+                </Link>
+              </span>
+            ),
           },
           { key: "relation", header: S.table.relation, render: (r) => r.relation_type },
-          { key: "domain", header: S.table.domain, render: (r) => r.domain_id },
+          { key: "domain", header: S.table.domain, render: (r) => <DomainRef id={r.domain_id} /> },
           {
             key: "reason",
             header: S.table.reason,
@@ -182,7 +195,7 @@ function Body(): ReactElement {
   const q = useReviewQueue({ limit: PAGE_LIMIT });
   if (q.isError) {
     if (q.error instanceof ForbiddenError) {
-      return <ForbiddenState workspace="catalog" correlationId={q.error.correlationId} />;
+      return <NoAccessState correlationId={q.error.correlationId} />;
     }
     return (
       <ErrorState
@@ -200,14 +213,22 @@ function Body(): ReactElement {
       </div>
     );
   }
-  if (q.data.items.length === 0) return <EmptyState title={S.empty} testId="empty-state" />;
+  if (q.data.items.length === 0) {
+    return (
+      <EmptyStateWithNext
+        title={S.empty}
+        next={{ label: S.emptyNext, to: "/catalog" }}
+        testId="empty-state"
+      />
+    );
+  }
   return <Queue items={q.data.items} />;
 }
 
 export function ReviewQueuePage(): ReactElement {
   const styles = useStyles();
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.summary} help={S.description}>
       <div className={styles.stack}>
         <Body />
       </div>

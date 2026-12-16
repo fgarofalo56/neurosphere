@@ -2,7 +2,7 @@ import { Button, Dropdown, Field, Option, makeStyles, tokens } from "@fluentui/r
 import { useMemo, useState, type ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   Panel,
@@ -100,9 +100,10 @@ export function HistoryTab({ entity }: { readonly entity: CatalogEntityView }): 
   let content: ReactElement;
   if (revisions.isError) {
     content = isRevisionsUnavailable(revisions.error) ? (
-      <EmptyState
+      <EmptyStateWithNext
         title={H.unavailableTitle}
         description={H.unavailable}
+        next={{ label: H.enableLink, to: "/admin/system" }}
         testId="history-unavailable"
       />
     ) : (
@@ -115,7 +116,7 @@ export function HistoryTab({ entity }: { readonly entity: CatalogEntityView }): 
   } else if (revisions.data === undefined) {
     content = <LoadingState label={H.loading} rows={4} />;
   } else if (rows.length === 0) {
-    content = <EmptyState title={H.empty} testId="history-empty" />;
+    content = <EmptyStateWithNext title={H.empty} nextText={H.emptyNext} testId="history-empty" />;
   } else {
     content = (
       <>

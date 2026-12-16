@@ -10,7 +10,7 @@ import {
 import { useState, type ReactElement } from "react";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
@@ -18,9 +18,10 @@ import {
   Timestamp,
 } from "../../design-system";
 import { useRecertifications } from "./explorerHooks";
-import { EntityLink, QueryProblem } from "./explorerParts";
+import { DomainRef, EntityRef, QueryProblem } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { RecertInclude } from "./explorerTypes";
+import { CATALOG_EXPLORER_ROUTE } from "./paths";
 
 const S = EXPLORER_STRINGS.recertifications;
 
@@ -57,7 +58,13 @@ function Queue({
   const rows = q.data.pages.flatMap((p) => p.items);
   const scanned = q.data.pages[q.data.pages.length - 1]?.scanned ?? 0;
   if (rows.length === 0 && !q.hasNextPage) {
-    return <EmptyState title={S.empty} testId="empty-state" />;
+    return (
+      <EmptyStateWithNext
+        title={S.empty}
+        next={{ label: S.emptyNext, to: `/${CATALOG_EXPLORER_ROUTE}` }}
+        testId="empty-state"
+      />
+    );
   }
   return (
     <>
@@ -68,8 +75,12 @@ function Queue({
         getRowId={(r) => r.owner_id}
         getRowProps={(r) => ({ "data-testid": "recert-row", "data-owner": r.owner_id })}
         columns={[
-          { key: "owner", header: S.table.owner, render: (r) => <EntityLink id={r.owner_id} /> },
-          { key: "domain", header: S.table.domain, render: (r) => r.domain_id },
+          {
+            key: "owner",
+            header: S.table.owner,
+            render: (r) => <EntityRef id={r.owner_id} kind="owner" />,
+          },
+          { key: "domain", header: S.table.domain, render: (r) => <DomainRef id={r.domain_id} /> },
           { key: "kind", header: S.table.kind, render: (r) => r.owner_kind },
           {
             key: "recertified",
@@ -110,7 +121,7 @@ export function RecertificationsPage(): ReactElement {
   const n = Number(days);
   const valid = Number.isInteger(n) && n >= 0 && n <= 365;
   return (
-    <PageTemplate title={S.title} description={S.description}>
+    <PageTemplate title={S.title} summary={S.description}>
       <div className={styles.stack}>
         <Panel compact>
           <div className={styles.row}>

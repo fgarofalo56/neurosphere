@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
@@ -41,7 +41,15 @@ describe("entity type renderers", () => {
       limits: { mcp_calls_per_minute: 60 },
     });
     expect(screen.getByTestId("grant-principal")).toHaveTextContent("Ana (user)");
-    expect(screen.getByRole("link", { name: "commercial:e2e:catalog:mcp_server:t" })).toBeTruthy();
+    const target = within(screen.getByTestId("grant-target"));
+    expect(target.getByRole("link", { name: "Open T" })).toHaveAttribute(
+      "href",
+      "/catalog/entity?entity_id=commercial%3Ae2e%3Acatalog%3Amcp_server%3At",
+    );
+    expect(target.getByText("commercial:e2e:catalog:mcp_server:t")).toHaveAttribute(
+      "data-slot",
+      "entity-id",
+    );
     expect(screen.getByTestId("grant-limits")).toHaveTextContent("60 MCP calls/min");
   });
 

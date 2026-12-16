@@ -240,7 +240,11 @@ describe("History tab", () => {
       [NEIGHBORS]: json(graph(false)),
     });
     const state = await screen.findByTestId("history-unavailable");
-    expect(state).toHaveTextContent("History is unavailable");
+    expect(state).toHaveTextContent("History is not enabled");
+    expect(within(state).getByRole("link", { name: "Open system settings" })).toHaveAttribute(
+      "href",
+      "/admin/system",
+    );
     expect(screen.queryByTestId("history-error")).toBeNull();
     expect(screen.queryByTestId("history-load-more")).toBeNull();
   });
