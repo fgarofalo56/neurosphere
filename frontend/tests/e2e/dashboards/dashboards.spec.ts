@@ -159,7 +159,11 @@ test.describe("reconciliation view", () => {
     );
 
     await expect(page.getByTestId("reconciliation-view")).toBeVisible();
+    // The caveat lives in the help popover, not as a paragraph at the top of the page.
+    await expect(page.getByTestId("disclaimer")).toHaveCount(0);
+    await page.getByRole("button", { name: "About these figures" }).click();
     await expect(page.getByTestId("disclaimer")).toContainText("Not all spend is observable");
+    await page.keyboard.press("Escape");
 
     const gateway = page.getByTestId("source-gateway");
     await expect(gateway.getByTestId("granularity")).toHaveText("per request");

@@ -2,7 +2,13 @@ import { Button, Field, Select, makeStyles, tokens } from "@fluentui/react-compo
 import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
-import { DataTable, EmptyState, LoadingState, PageTemplate, Timestamp } from "../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  LoadingState,
+  PageTemplate,
+  Timestamp,
+} from "../../design-system";
 import { PublicationBadge, QueryErrorState } from "./components";
 import { useReportList } from "./hooks";
 import { reportViewHref } from "./paths";
@@ -92,7 +98,11 @@ function ListBody({
     <>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={STRINGS.empty} />
+          <EmptyStateWithNext
+            title={STRINGS.empty}
+            description={STRINGS.emptyHow}
+            next={{ label: STRINGS.emptyNext, to: STRINGS.emptyNextTo }}
+          />
         </div>
       ) : (
         <ReportTable items={items} />
@@ -148,12 +158,16 @@ export function ReportsListPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.listTitle}
+      summary={STRINGS.listSummary}
       toolbar={<ReportFilters key={String(pending)} pending={pending} />}
       toolbarLabel="Report filters"
     >
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            next={{ label: STRINGS.domainRequiredNext, to: "/" }}
+          />
         </div>
       ) : (
         // Re-keyed so a new filter resets the cursor history.

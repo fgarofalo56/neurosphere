@@ -229,7 +229,7 @@ describe("ForecastPage", () => {
     expect(screen.getByTestId("band-estimated").textContent).toContain("dashed");
   });
 
-  it("states 'forecast unavailable: <reason>' and draws no bounds", async () => {
+  it("states 'no forecast: <reason>' and draws no bounds", async () => {
     useApi(() =>
       json(
         body({
@@ -248,7 +248,7 @@ describe("ForecastPage", () => {
     );
     renderPage();
     const box = await screen.findByTestId("forecast-unavailable-estimated");
-    expect(box.textContent).toContain("forecast unavailable: insufficient_complete_history");
+    expect(box.textContent).toContain("no forecast: insufficient_complete_history");
     expect(screen.queryByTestId("band-estimated")).toBeNull();
     // The invoiced series still has its forecast.
     expect(screen.getByTestId("band-invoiced")).toBeTruthy();
@@ -275,7 +275,7 @@ describe("ForecastPage", () => {
     await waitFor(() => expect(screen.getByTestId("error-state")).toBeTruthy());
   });
 
-  it("shows 'Forecast unavailable' with the reason and no retry on a 409 with a reason", async () => {
+  it("shows 'No forecast for this request' with the reason and no retry on a 409 with a reason", async () => {
     useApi(() =>
       json(
         { code: "stale_version", reason: "price_version_unresolved", correlation_id: "c9" },
@@ -284,7 +284,7 @@ describe("ForecastPage", () => {
     );
     renderPage();
     const box = await screen.findByTestId("forecast-unavailable");
-    expect(box.textContent).toContain("Forecast unavailable");
+    expect(box.textContent).toContain("No forecast for this request");
     expect(box.textContent).toContain("price_version_unresolved");
     expect(box.textContent).toContain("An operator must load a price sheet");
     expect(within(box).queryByRole("button")).toBeNull();
@@ -320,5 +320,41 @@ describe("wording", () => {
       const text = src.split("savings_claim").join("").toLowerCase();
       expect(text.includes("saving"), path).toBe(false);
     }
+  });
+});
+
+describe("ForecastPage PRP-142 states", () => {
+  it("shows a summary sentence, a help button and No data yet tiles with a link", async () => {
+    useApi(() => json(body()));
+    renderPage();
+    const est = await screen.findByTestId("series-estimated");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+    expect(screen.getByRole("button", { name: "About this forecast" })).toBeTruthy();
+    const tile = est.querySelector('[data-slot="kpi-card"][data-state="no-data"]');
+    expect(tile).not.toBeNull();
+    expect(
+      within(tile as HTMLElement)
+        .getByRole("link")
+        .getAttribute("href"),
+    ).toBe("/admin/sources/connectors");
+    for (const kpi of est.querySelectorAll('[data-slot="kpi-card"]')) {
+      expect(kpi.textContent).not.toMatch(/unknown/i);
+    }
+  });
+
+  it("explains a 409 with another reason without the word unavailable", async () => {
+    useApi(() => json({ code: "stale_version", reason: "no_history", correlation_id: "c7" }, 409));
+    renderPage();
+    const box = await screen.findByTestId("forecast-unavailable");
+    expect(box.textContent).not.toMatch(/unavailable/i);
+  });
+
+  it("links the domain prompt to the overview", () => {
+    useApi(() => json(body()));
+    renderPage("");
+    expect(
+      within(screen.getByTestId("domain-required")).getByRole("link").getAttribute("href"),
+    ).toBe("/");
   });
 });

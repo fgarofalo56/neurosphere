@@ -125,7 +125,7 @@ describe("FederationPage", () => {
     expect(within(cells).getByTestId("cell-cell-a").getAttribute("data-state")).toBe("ok");
     expect(within(cells).getByTestId("cell-cell-b").textContent).toContain("denied");
     expect(within(cells).getByTestId("cell-cell-b").textContent).toContain("not included");
-    expect(within(cells).getByTestId("cell-cell-c").textContent).toContain("unavailable");
+    expect(within(cells).getByTestId("cell-cell-c").textContent).toContain("did not answer");
     expect(within(cells).getByTestId("cell-cell-c").textContent).toContain("not included");
     expect(screen.getByTestId("incomplete-notice")).toBeTruthy();
   });
@@ -209,5 +209,37 @@ describe("FederationPage", () => {
     useApi(() => json({ code: "internal", correlation_id: "c2" }, 500));
     renderPage();
     await waitFor(() => expect(screen.getByTestId("error-state")).toBeTruthy());
+  });
+});
+
+describe("FederationPage PRP-142 states", () => {
+  it("shows domains by name with the id second", async () => {
+    useApi(() => json(SUMMARY));
+    renderPage();
+    const domains = await screen.findByTestId("domains-panel");
+    const ids = domains.querySelectorAll('[data-slot="entity-id"]');
+    expect(ids.length).toBe(SUMMARY.domains.length);
+    expect(domains.querySelectorAll('[data-slot="entity-name"]').length).toBe(ids.length);
+  });
+
+  it("gives every empty state a link and asserts its target", async () => {
+    useApi(() => json({ ...SUMMARY, cells: [], domains: [], totals: [] }));
+    renderPage();
+    const body = await screen.findByTestId("federation-body");
+    const links = [...body.querySelectorAll('[data-slot="empty-state"] a')].map((a) =>
+      a.getAttribute("href"),
+    );
+    expect(links).toEqual([
+      "/admin/system",
+      "/admin/sources/connectors",
+      "/admin/sources/connectors",
+    ]);
+  });
+
+  it("never prints the word unavailable for a cell that did not answer", async () => {
+    useApi(() => json(SUMMARY));
+    renderPage();
+    const cells = await screen.findByTestId("cells-panel");
+    expect(cells.textContent).not.toMatch(/unavailable/i);
   });
 });
