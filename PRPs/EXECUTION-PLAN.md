@@ -62,7 +62,7 @@ on a red `main`.
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-142: Three switchable layouts (Console, Briefing, Map) and the usability pass on every page](backlog/PRP-142-switchable-layouts-console-briefing-map.md) | sonnet | required | none | - | - | `prp-142-switchable-layouts` |
+| 1 | [PRP-142: Three switchable layouts (Console, Briefing, Map) and the usability pass on every page](active/PRP-142-switchable-layouts-console-briefing-map.md) | sonnet | required | none | - | - | `prp-142-switchable-layouts` |
 
 Gate before the next wave: integration check passes.
 
@@ -347,7 +347,7 @@ Paste one into a fresh Claude Code session started at the repo root.
 ### PRP-142 (W24b)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-142-switchable-layouts-console-briefing-map.md
+/prp:prp-execute PRPs/active/PRP-142-switchable-layouts-console-briefing-map.md
 
 Context for this run: wave W24b of PRPs/EXECUTION-PLAN.md, branch prp-142-switchable-layouts cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

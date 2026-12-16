@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroSphere, direction A: Operations console</title>
+<style>
+:root{
+  --f:"Bahnschrift","DIN Alternate","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --r:5px;
+}
+[data-theme=dark]{
+  --bg:#0d1218;--panel:#131a23;--panel2:#18212c;--raise:#1e2936;--line:#263241;--line2:#33425a;
+  --text:#e4e9f0;--muted:#9aa7b8;--faint:#6f7d90;
+  --accent:#4cc9e0;--accent-bg:#12313a;--on-accent:#04222a;
+  --ok:#45c08a;--warn:#e5ad45;--crit:#f2707a;--crit-bg:#34181d;--warn-bg:#33270f;--ok-bg:#12291f;
+  --agent:#8fb4ff;--model:#c9a2f5;--tool:#f0b86a;--data:#6fd3b4;--gateway:#9aa7b8;
+}
+[data-theme=light]{
+  --bg:#eef1f5;--panel:#ffffff;--panel2:#f6f8fa;--raise:#eaeef3;--line:#d5dbe3;--line2:#b9c2ce;
+  --text:#16202b;--muted:#4f5c6d;--faint:#6b7889;
+  --accent:#0a6f83;--accent-bg:#dcf1f5;--on-accent:#ffffff;
+  --ok:#157347;--warn:#8a5a00;--crit:#bf2532;--crit-bg:#fbe6e8;--warn-bg:#fbf0d6;--ok-bg:#def3e8;
+  --agent:#2456b8;--model:#7a3fb8;--tool:#9a5b00;--data:#0d7a5c;--gateway:#4f5c6d;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:13px/1.45 var(--f);background:var(--bg);color:var(--text);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:3px}
+.i{flex:none;vertical-align:-3px}
+.mono{font-family:var(--mono);font-size:11px;color:var(--faint);letter-spacing:0}
+.muted{color:var(--muted)}
+h1,h2,h3{margin:0;font-weight:600}
+h1{font-size:18px;letter-spacing:.01em}
+h2{font-size:13px;color:var(--muted);font-weight:500}
+
+/* shell */
+.shell{display:grid;grid-template-columns:48px 208px 1fr;grid-template-rows:44px 1fr;height:100vh}
+.shell.collapsed{grid-template-columns:48px 0 1fr}
+.shell.collapsed .side{display:none}
+.rail{grid-row:1/3;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:2px}
+.logo{width:28px;height:28px;margin-bottom:10px;color:var(--accent)}
+.rail button{width:36px;height:34px;border:0;background:none;border-radius:var(--r);color:var(--muted);display:grid;place-items:center;position:relative}
+.rail button:hover{background:var(--raise);color:var(--text)}
+.rail button[aria-pressed=true]{color:var(--accent);background:var(--accent-bg)}
+.rail button[aria-pressed=true]::before{content:"";position:absolute;left:-6px;top:7px;bottom:7px;width:2px;background:var(--accent);border-radius:2px}
+.rail .sp{flex:1}
+.pip{position:absolute;top:4px;right:4px;min-width:14px;height:14px;border-radius:7px;background:var(--crit);color:#fff;font-size:9.5px;line-height:14px;text-align:center;font-weight:700}
+[data-theme=dark] .pip{color:#2a0a0e}
+.side{background:var(--panel);border-right:1px solid var(--line);grid-row:1/3;padding:10px 8px;overflow:auto}
+.side h3{font-size:14px;padding:6px 8px 10px;display:flex;justify-content:space-between;align-items:center}
+.side a,.side span.na{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--r);color:var(--text);text-decoration:none}
+.side a:hover{background:var(--raise)}
+.side a[aria-current=page]{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.side span.na{color:var(--faint)}
+.side .cnt{margin-left:auto;font-size:11px;color:var(--muted)}
+.side .cnt.bad{color:var(--crit);font-weight:700}
+.side hr{border:0;border-top:1px solid var(--line);margin:10px 4px}
+.side .hint{font-size:11.5px;color:var(--faint);padding:0 8px;line-height:1.5}
+.top{display:flex;align-items:center;gap:var(--s3);padding:0 var(--s4);border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+.crumb{display:flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
+.crumb b{color:var(--text);font-weight:600}
+.cmd{margin-left:auto;display:flex;align-items:center;gap:8px;width:300px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--muted);text-align:left}
+.cmd:hover{border-color:var(--line2)}
+kbd{margin-left:auto;font:10.5px var(--mono);border:1px solid var(--line2);border-radius:3px;padding:0 4px;color:var(--muted)}
+.sel{height:28px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:0 6px}
+.ib{width:28px;height:28px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);display:grid;place-items:center;color:var(--muted)}
+.ib:hover{color:var(--text);border-color:var(--line2)}
+.me{width:26px;height:26px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center;font-size:11px;font-weight:700}
+main{overflow:auto;padding:var(--s4) var(--s5) var(--s6)}
+.ph{display:flex;align-items:flex-end;gap:var(--s3);margin-bottom:var(--s4)}
+.ph p{margin:2px 0 0;color:var(--muted)}
+.ph .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* primitives */
+.btn{height:28px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--panel2);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--raise)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:0;overflow:hidden}
+.panel>header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.panel>header h2{color:var(--text);font-weight:600}
+.panel>header .r{margin-left:auto;display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+.st{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.st.ok{color:var(--ok)}.st.warn{color:var(--warn)}.st.crit{color:var(--crit)}.st.idle{color:var(--muted)}
+.st.warn::before{border-radius:1px;transform:rotate(45deg)}
+.st.crit::before{border-radius:1px}
+.st.idle::before{background:none;border:1.5px solid currentColor}
+.tag{display:inline-block;padding:0 6px;border-radius:3px;font-size:11.5px;line-height:18px;font-weight:600}
+.tag.High{background:var(--crit-bg);color:var(--crit)}.tag.Medium{background:var(--warn-bg);color:var(--warn)}.tag.Low{background:var(--raise);color:var(--muted)}
+.up{color:var(--crit)}.dn{color:var(--ok)}
+table{width:100%;border-collapse:collapse}
+th{font-weight:500;color:var(--muted);text-align:left;font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel)}
+.tw th{position:sticky;top:0;z-index:1}
+td{padding:5px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--panel2)}
+td.n,th.n{text-align:right}
+td .nm{font-weight:600}
+td.wrap{white-space:normal;color:var(--muted);min-width:170px}
+.qbar{display:inline-block;width:44px;height:4px;border-radius:2px;background:var(--raise);vertical-align:middle;margin-right:6px;overflow:hidden}
+.qbar i{display:block;height:100%;background:var(--accent)}
+.sk{display:inline-block;height:10px;border-radius:3px;background:linear-gradient(90deg,var(--raise),var(--line),var(--raise));background-size:200% 100%;animation:sk 1.4s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+
+/* home */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);margin-bottom:var(--s3)}
+.kpi{padding:10px 14px;border-right:1px solid var(--line);min-width:0}
+.kpi:last-child{border-right:0}
+.kpi .l{color:var(--muted);font-size:12px;display:flex;justify-content:space-between}
+.kpi .v{font-size:24px;font-weight:600;line-height:1.25;display:flex;align-items:baseline;gap:8px}
+.kpi .v small{font-size:12px;font-weight:500}
+.kpi .d{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:6px;height:22px}
+.g2{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:var(--s3);margin-bottom:var(--s3)}
+.g3{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.3fr) minmax(0,1fr);gap:var(--s3)}
+.costwrap{display:grid;grid-template-columns:minmax(0,1fr) 220px}
+.costwrap>div{padding:10px 12px}
+.costwrap .by{border-left:1px solid var(--line)}
+.cc-grid{stroke:var(--line);stroke-width:1}.cc-axis{fill:var(--faint);font:10.5px var(--f)}
+.cc-bar{fill:var(--accent);opacity:.75}.cc-bar.hot{fill:var(--warn);opacity:1}
+.cc-mark line{stroke:var(--warn);stroke-dasharray:2 3}.cc-mark circle{display:none}.cc-mark text{fill:var(--warn);font:11px var(--f)}
+.by .row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:8px;font-size:12px}
+.by .dbar{grid-column:1/3;height:4px;background:var(--raise);border-radius:2px}
+.by .dbar i{display:block;height:100%;background:var(--accent);border-radius:2px;opacity:.8}
+.att{list-style:none;margin:0;padding:0}
+.att li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;padding:9px 12px;border-bottom:1px solid var(--line);align-items:center}
+.att li:last-child{border-bottom:0}
+.att .t{font-weight:600}.att .b{grid-column:2;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .btn{grid-row:1/3;grid-column:3}
+.att .tag{grid-row:1/3}
+.srcrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 12px;border-bottom:1px solid var(--line)}
+.srcrow:last-child{border-bottom:0}
+.srcrow .x{grid-column:1/3;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.ticks{display:inline-flex;gap:2px}
+.ticks i{width:4px;height:12px;border-radius:1px;background:var(--ok)}
+.ticks i.f{background:var(--crit)}.ticks i.w{background:var(--warn)}.ticks i.e{background:var(--raise)}
+.feed{list-style:none;margin:0;padding:4px 0}
+.feed li{display:grid;grid-template-columns:54px 1fr;gap:8px;padding:5px 12px;font-size:12.5px}
+.feed time{color:var(--faint);font-size:11.5px}
+.feed b{font-weight:600}
+.empty{padding:22px 16px;text-align:center;color:var(--muted)}
+.empty .i{color:var(--faint);margin-bottom:6px}
+.empty b{display:block;color:var(--text);font-weight:600;margin-bottom:2px}
+
+/* map */
+.mapgrid{display:grid;grid-template-columns:178px minmax(0,1fr) 292px;gap:var(--s3);height:calc(100vh - 44px - 16px - 58px - 24px)}
+.mapgrid .panel{overflow:auto}
+.flt{padding:10px 12px;border-bottom:1px solid var(--line)}
+.flt h3{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:6px}
+.flt label{display:flex;align-items:center;gap:7px;padding:3px 0}
+.flt label .cnt{margin-left:auto;color:var(--faint);font-size:11.5px}
+.flt input{accent-color:var(--accent)}
+.sw{width:9px;height:9px;border-radius:2px;flex:none}
+.canvas{position:relative;overflow:hidden!important;background:
+  linear-gradient(var(--line) 1px,transparent 1px) 0 0/100% 40px,var(--panel)}
+[data-theme=dark] .canvas{background:linear-gradient(#1a2330 1px,transparent 1px) 0 0/100% 40px,var(--panel)}
+.canvas svg{width:100%;height:calc(100% - 40px);display:block}
+.colh{fill:var(--faint);font:11.5px var(--f)}
+.edge{fill:none;stroke:var(--line2);stroke-width:1.1;opacity:.8}
+.edge.on{stroke:var(--accent);stroke-width:1.8;opacity:1}
+.edge.dim{opacity:.18}
+.node{cursor:pointer}
+.node rect.b{fill:var(--panel2);stroke:var(--line2);stroke-width:1}
+.node:hover rect.b{stroke:var(--muted)}
+.node.sel rect.b{stroke:var(--accent);stroke-width:2;fill:var(--accent-bg)}
+.node.dim{opacity:.28}
+.node text{fill:var(--text);font:12.5px var(--f)}
+.node rect.k{stroke:none}
+.node:focus-visible{outline:none}.node:focus-visible rect.b{stroke:var(--accent);stroke-width:2.5}
+.node .flag{fill:var(--crit)}.node .flagw{fill:var(--warn)}
+.legend{position:absolute;left:10px;bottom:8px;display:flex;gap:12px;font-size:11.5px;color:var(--muted);background:var(--panel);padding:4px 8px;border:1px solid var(--line);border-radius:var(--r)}
+.legend span{display:flex;align-items:center;gap:5px}
+.det{padding:12px}
+.det .ty{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.det h3{font-size:17px;margin:4px 0 2px}
+.kv{display:grid;grid-template-columns:92px 1fr;gap:5px 8px;margin:12px 0;font-size:12.5px}
+.kv dt{color:var(--muted)}.kv dd{margin:0}
+.det h4{font-size:12px;color:var(--muted);font-weight:500;margin:14px 0 6px;padding-top:10px;border-top:1px solid var(--line)}
+.conn{display:flex;flex-direction:column;gap:2px}
+.conn button{display:flex;align-items:center;gap:7px;border:0;background:none;padding:4px 6px;border-radius:var(--r);text-align:left}
+.conn button:hover{background:var(--raise)}
+.vio{background:var(--crit-bg);border-left:2px solid var(--crit);padding:7px 9px;border-radius:0 var(--r) var(--r) 0;font-size:12.5px;margin-bottom:6px}
+.vio b{display:block}
+
+/* catalog */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:var(--s3)}
+.tabs button{border:0;background:none;padding:7px 12px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--text);border-color:var(--accent);font-weight:600}
+.tabs .cnt{font-size:11px;background:var(--raise);border-radius:8px;padding:0 6px;margin-left:5px}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.bar input[type=search]{height:26px;width:220px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);padding:0 8px}
+.chip{height:24px;padding:0 9px;border:1px solid var(--line);border-radius:12px;background:none;font-size:12px;color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent);color:var(--accent);font-weight:600}
+.tw{overflow:auto;max-height:calc(100vh - 250px)}
+
+/* sources */
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.seg button{border:0;background:var(--panel2);padding:0 10px;height:26px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.src{display:grid;grid-template-columns:34px minmax(200px,1.3fr) 130px 150px 150px minmax(150px,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.src:last-child{border-bottom:0}
+.src .ic{width:34px;height:34px;border-radius:var(--r);background:var(--raise);display:grid;place-items:center;color:var(--muted)}
+.src .nm{font-weight:600;font-size:14px}
+.src .lb{font-size:11.5px;color:var(--faint);display:block}
+.src .err{grid-column:2/8;background:var(--crit-bg);border:1px solid color-mix(in srgb,var(--crit) 40%,transparent);border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:center}
+.src .err .i{color:var(--crit)}
+.src .err b{display:block;color:var(--text)}
+.src .err span{color:var(--muted);font-size:12.5px}
+.src .err .btn{margin-left:auto}
+.src.is-error{border-left:2px solid var(--crit)}
+.spin{width:12px;height:12px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:inline-block;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.first{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s5);padding:var(--s6)}
+.first h3{font-size:22px;margin-bottom:6px}
+.steps{list-style:none;padding:0;margin:20px 0 0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px 1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+.steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:12px;color:var(--muted);grid-row:1/3}
+.steps li.now::before{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.steps b{font-weight:600}.steps span{grid-column:2;color:var(--muted);font-size:12.5px}
+.steps .btn{grid-row:1/3;grid-column:3}
+.ghost{border:1px dashed var(--line2);border-radius:var(--r);padding:14px;color:var(--faint)}
+.ghost .row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.ghost .row:last-child{border:0}
+
+dialog{border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--text);padding:0;width:520px;margin-top:14vh;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(5,9,14,.55)}
+dialog input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:12px 14px;font-size:15px;outline:none}
+dialog ul{list-style:none;margin:0;padding:6px;max-height:300px;overflow:auto}
+dialog li button{width:100%;display:flex;gap:10px;align-items:center;border:0;background:none;padding:7px 10px;border-radius:var(--r);text-align:left}
+dialog li button:hover,dialog li button:focus-visible{background:var(--accent-bg);outline:none}
+dialog li .k{margin-left:auto;color:var(--faint);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <nav class="rail" aria-label="Product areas" id="rail"></nav>
+  <nav class="side" aria-label="Pages in this area" id="side"></nav>
+  <header class="top">
+    <button class="ib" id="collapse" aria-label="Collapse page list" title="Collapse page list"></button>
+    <div class="crumb" id="crumb"></div>
+    <button class="cmd" id="cmdBtn" aria-haspopup="dialog"><span id="cmdIc"></span>Search agents, policies, pages<kbd>Ctrl K</kbd></button>
+    <select class="sel" aria-label="Domain"><option>All domains</option></select>
+    <select class="sel" aria-label="Time range"><option>Last 30 days</option><option>Last 7 days</option><option>Last 24 hours</option></select>
+    <button class="ib" id="themeToggle"></button>
+    <span class="me" title="Frank Garofalo, estate owner">FG</span>
+  </header>
+  <main id="main">
+    <section data-screen="home"></section>
+    <section data-screen="map"></section>
+    <section data-screen="catalog"></section>
+    <section data-screen="sources"></section>
+  </main>
+</div>
+<dialog id="pal" aria-label="Search and jump"><input id="palIn" placeholder="Jump to a page or an agent" aria-label="Search"><ul id="palList"></ul></dialog>
+
+<script>
+/* Shared sample data and helpers, inlined into each direction file by build.py. All data is invented. */
+const NS = (() => {
+  let seed = 20261215;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const series = (n, base, vol, drift = 0) => {
+    const out = []; let v = base;
+    for (let i = 0; i < n; i++) { v = Math.max(base * 0.2, v + (rnd() - 0.5) * vol + drift); out.push(+v.toFixed(2)); }
+    return out;
+  };
+
+  const domains = [
+    { key: "care", name: "Customer Care", lead: "Priya Raman" },
+    { key: "fin", name: "Finance", lead: "Marcus Oyelaran" },
+    { key: "people", name: "People", lead: "Hannah Lindqvist" },
+    { key: "eng", name: "Engineering", lead: "Diego Fuentes" },
+    { key: "loom", name: "Loom", lead: "Aiko Tanaka" },
+    { key: "legal", name: "Legal & Risk", lead: "Samuel Adeyemi" },
+    { key: "field", name: "Field Operations", lead: "Corinne Baptiste" },
+  ];
+  const models = [
+    { id: "m-41mini", name: "gpt-4.1-mini", vendor: "Azure OpenAI", region: "East US 2", share: 41 },
+    { id: "m-41", name: "gpt-4.1", vendor: "Azure OpenAI", region: "East US 2", share: 22 },
+    { id: "m-4o", name: "gpt-4o", vendor: "Azure OpenAI", region: "Sweden Central", share: 14 },
+    { id: "m-o4mini", name: "o4-mini", vendor: "Azure OpenAI", region: "East US 2", share: 9 },
+    { id: "m-phi4", name: "Phi-4", vendor: "Azure AI Foundry", region: "West US 3", share: 8 },
+    { id: "m-emb", name: "text-embedding-3-large", vendor: "Azure OpenAI", region: "East US 2", share: 6 },
+  ];
+  const owners = ["Priya Raman", "Marcus Oyelaran", "Hannah Lindqvist", "Diego Fuentes", "Aiko Tanaka", "Samuel Adeyemi",
+    "Corinne Baptiste", "Tomasz Wrona", "Leila Haddad", "Ben Whitaker", "Nadia Okafor", "Jun Park"];
+  const platforms = ["Azure AI Foundry", "Azure AI Foundry", "Azure AI Foundry", "Copilot Studio", "Custom (API Management)"];
+  const names = {
+    care: ["Claims Intake Assistant", "Policy Q&A Helper", "Refund Triage Agent", "Call Summary Writer", "Complaint Router", "Member Onboarding Guide", "Renewal Reminder Agent"],
+    fin: ["Invoice Matching Agent", "Expense Audit Assistant", "Forecast Explainer", "Vendor Risk Screener", "Month-End Close Helper", "Contract Clause Finder"],
+    people: ["HR Benefits Guide", "Recruiting Screener", "Onboarding Buddy", "Leave Policy Helper", "Learning Path Advisor"],
+    eng: ["Code Review Companion", "Incident Summarizer", "Release Notes Drafter", "Runbook Navigator", "Test Case Generator", "Dependency Advisor", "Log Triage Agent"],
+    loom: ["Loom Research Assistant", "Loom Data Steward", "Loom Lineage Explainer", "Loom Query Coach", "Loom Catalog Tagger", "Loom Access Advisor"],
+    legal: ["Contract Review Assistant", "Regulatory Watch Agent", "Privacy Request Handler", "Policy Drift Monitor"],
+    field: ["Field Dispatch Planner", "Parts Lookup Agent", "Safety Checklist Coach", "Work Order Summarizer", "Site Survey Assistant"],
+  };
+  const special = {
+    "Refund Triage Agent": { status: "In review" }, "Vendor Risk Screener": { status: "In review" },
+    "Loom Access Advisor": { status: "In review" }, "Site Survey Assistant": { status: "In review" },
+    "Recruiting Screener": { status: "Suspended" },
+    "Log Triage Agent": { status: "Unregistered", owner: null }, "Parts Lookup Agent": { status: "Unregistered", owner: null },
+    "Renewal Reminder Agent": { status: "Unregistered", owner: null },
+  };
+  const agents = [];
+  domains.forEach((d) => names[d.key].forEach((n) => {
+    const sp = special[n] || {};
+    const model = pick(models.slice(0, 5));
+    const base = 20 + rnd() * 380;
+    const spark = series(14, base / 14, base / 110, (rnd() - 0.42) * (base / 420));
+    const cost = spark.reduce((a, b) => a + b, 0) * 2.1;
+    agents.push({
+      id: "agt-" + Math.floor(rnd() * 0xfffff).toString(16).padStart(5, "0"),
+      name: n, domain: d.name, dkey: d.key,
+      owner: sp.owner === null ? null : pick(owners),
+      model: model.name, platform: sp.status === "Unregistered" ? "Custom (API Management)" : pick(platforms),
+      status: sp.status || "Approved",
+      cost: +cost.toFixed(0), calls: Math.floor(cost * (38 + rnd() * 90)),
+      p95: +(0.7 + rnd() * 3.6).toFixed(1), quality: sp.status === "Unregistered" ? null : Math.floor(71 + rnd() * 27),
+      spark, trend: +(((spark[13] - spark[0]) / spark[0]) * 100).toFixed(0),
+      violations: 0,
+    });
+  }));
+  const A = (n) => agents.find((a) => a.name === n);
+  /* Keep the named storylines consistent with the violations below. */
+  Object.assign(A("Month-End Close Helper"), { cost: 1240, trend: 38, model: "gpt-4.1" });
+  Object.assign(A("Recruiting Screener"), { model: "gpt-4o" });
+  Object.assign(A("Parts Lookup Agent"), { model: "Phi-4" });
+  Object.assign(A("Loom Query Coach"), { model: "gpt-4o" });
+  Object.assign(A("Code Review Companion"), { cost: 936, trend: -6 });
+
+  const policies = [
+    { name: "Every agent has a named owner", scope: "All domains", mode: "Enforced", breaches: 3, updated: "Dec 2" },
+    { name: "Personal data stays in approved regions", scope: "Customer Care, People", mode: "Enforced", breaches: 1, updated: "Nov 21" },
+    { name: "Only approved models in production", scope: "All domains", mode: "Enforced", breaches: 2, updated: "Dec 9" },
+    { name: "Monthly spend limit per agent", scope: "Finance, Engineering", mode: "Warn only", breaches: 2, updated: "Dec 11" },
+    { name: "Evaluation before publication", scope: "All domains", mode: "Enforced", breaches: 1, updated: "Oct 30" },
+    { name: "Human approval for write actions", scope: "Finance, Legal & Risk", mode: "Enforced", breaches: 0, updated: "Nov 4" },
+    { name: "Prompt and response capture consent", scope: "People", mode: "Draft", breaches: 0, updated: "Dec 12" },
+  ];
+  const V = (agent, policy, sev, age, detail, state = "Open") => {
+    const a = A(agent); a.violations++;
+    return { agent, id: a.id, domain: a.domain, owner: a.owner, policy, sev, age, detail, state };
+  };
+  const violations = [
+    V("Log Triage Agent", "Every agent has a named owner", "High", "6 days", "Discovered through API Management traffic, never registered"),
+    V("Recruiting Screener", "Personal data stays in approved regions", "High", "2 days", "Called gpt-4o in Sweden Central with candidate records", "Suspended"),
+    V("Parts Lookup Agent", "Only approved models in production", "High", "4 days", "Uses a Phi-4 deployment that has not been reviewed"),
+    V("Parts Lookup Agent", "Every agent has a named owner", "Medium", "4 days", "No owner assigned since discovery"),
+    V("Month-End Close Helper", "Monthly spend limit per agent", "Medium", "1 day", "$1,240 spent against a $900 limit"),
+    V("Code Review Companion", "Monthly spend limit per agent", "Low", "3 days", "At 104% of limit, trending down"),
+    V("Renewal Reminder Agent", "Every agent has a named owner", "Medium", "9 days", "Owner left the company on Dec 6"),
+    V("Vendor Risk Screener", "Evaluation before publication", "Medium", "5 hours", "Published to Finance without a passing evaluation run", "Exception requested"),
+    V("Loom Query Coach", "Only approved models in production", "Low", "12 days", "Still pinned to a retired gpt-4o version", "Acknowledged"),
+  ];
+
+  const cost = series(30, 1480, 260, 14).map((v, i) => +(v + (i % 7 > 4 ? -340 : 0)).toFixed(0));
+  cost[26] += 520; cost[27] += 610;
+  const costDays = cost.map((_, i) => { const d = new Date(2026, 10, 16 + i); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); });
+  const costByDomain = domains.map((d) => ({ name: d.name, v: agents.filter((a) => a.dkey === d.key).reduce((s, a) => s + a.cost, 0) }))
+    .sort((a, b) => b.v - a.v);
+
+  const sources = [
+    { key: "foundry", name: "Azure AI Foundry", what: "Agents, model deployments and evaluations", state: "ok", status: "Connected",
+      last: "4 minutes ago", next: "in 11 minutes", found: "31 agents, 9 deployments", scope: "5 of 7 domains", runs: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+    { key: "apim", name: "API Management", what: "Gateways, traffic and unregistered callers", state: "error", status: "Needs access",
+      last: "Failed 38 minutes ago", next: "paused", found: "2 gateways, 9 agents (stale)", scope: "4 of 7 domains", runs: [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0],
+      error: { title: "Worker has no access to domain Loom", body: "The sync worker identity is missing the Reader role on the Loom gateway, so traffic from 6 agents is not being collected.", fix: "Grant access" } },
+    { key: "cost", name: "Cost and billing", what: "Daily spend by subscription, deployment and tag", state: "ok", status: "Connected",
+      last: "Today, 06:10", next: "tomorrow, 06:00", found: "30 days of spend, 3 subscriptions", scope: "All domains", runs: [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1] },
+    { key: "monitor", name: "Azure Monitor", what: "Latency, errors and traces for agents and models", state: "idle", status: "Not connected",
+      last: "Never", next: "", found: "", scope: "", runs: [] },
+  ];
+
+  const attention = [
+    { sev: "High", kind: "violation", title: "3 agents have no owner", body: "Log Triage Agent, Parts Lookup Agent and Renewal Reminder Agent", action: "Assign owners", go: "governance" },
+    { sev: "High", kind: "source", title: "API Management stopped syncing", body: "Worker has no access to domain Loom", action: "Grant access", go: "sources" },
+    { sev: "Medium", kind: "cost", title: "Finance spend is 34% over last week", body: "Month-End Close Helper passed its $900 limit yesterday", action: "Investigate cost", go: "catalog" },
+    { sev: "Medium", kind: "approval", title: "4 agents are waiting for review", body: "Oldest request: Refund Triage Agent, 3 days", action: "Open review queue", go: "catalog" },
+    { sev: "Low", kind: "approval", title: "1 exception request to decide", body: "Vendor Risk Screener, evaluation before publication", action: "Decide", go: "governance" },
+  ];
+
+  /* Topology subset: enough to read at 1440px. */
+  const gAgents = ["Claims Intake Assistant", "Refund Triage Agent", "Invoice Matching Agent", "Month-End Close Helper", "Recruiting Screener",
+    "Code Review Companion", "Log Triage Agent", "Loom Research Assistant", "Loom Query Coach", "Contract Review Assistant", "Field Dispatch Planner", "Parts Lookup Agent"];
+  const tools = [
+    { id: "t-crm", name: "CRM lookup", sub: "Dynamics 365 connector" }, { id: "t-search", name: "Enterprise search", sub: "Azure AI Search index" },
+    { id: "t-erp", name: "Ledger query", sub: "SAP read-only tool" }, { id: "t-git", name: "Repository reader", sub: "GitHub MCP server" },
+    { id: "t-ticket", name: "Ticket writer", sub: "ServiceNow action" }, { id: "t-sql", name: "Loom SQL runner", sub: "Bounded query tool" },
+  ];
+  const data = [
+    { id: "d-claims", name: "Claims records", sub: "Contains personal data" }, { id: "d-ledger", name: "General ledger", sub: "Finance restricted" },
+    { id: "d-hr", name: "Candidate profiles", sub: "Contains personal data" }, { id: "d-lake", name: "Loom lakehouse", sub: "142 governed tables" },
+    { id: "d-docs", name: "Contract library", sub: "SharePoint, 18k files" },
+  ];
+  const gateways = [{ id: "g-main", name: "Corporate AI gateway", sub: "API Management, East US 2" }, { id: "g-loom", name: "Loom gateway", sub: "API Management, West US 3" }];
+  const nodes = [
+    ...gAgents.map((n) => { const a = A(n); return { id: a.id, type: "agent", name: a.name, sub: a.domain, status: a.status, dkey: a.dkey, ref: a }; }),
+    ...gateways.map((g) => ({ ...g, type: "gateway", status: g.id === "g-loom" ? "Not syncing" : "Healthy" })),
+    ...models.slice(0, 5).map((m) => ({ id: m.id, type: "model", name: m.name, sub: m.vendor + ", " + m.region, status: m.name === "Phi-4" ? "Not reviewed" : "Approved" })),
+    ...tools.map((t) => ({ ...t, type: "tool", status: "Approved" })),
+    ...data.map((d) => ({ ...d, type: "data", status: "Governed" })),
+  ];
+  const id = (n) => A(n).id;
+  const E = [
+    ["Claims Intake Assistant", "g-main"], ["Refund Triage Agent", "g-main"], ["Invoice Matching Agent", "g-main"], ["Month-End Close Helper", "g-main"],
+    ["Recruiting Screener", "g-main"], ["Code Review Companion", "g-main"], ["Log Triage Agent", "g-main"], ["Contract Review Assistant", "g-main"],
+    ["Field Dispatch Planner", "g-main"], ["Loom Research Assistant", "g-loom"], ["Loom Query Coach", "g-loom"], ["Parts Lookup Agent", "g-loom"],
+    ["Claims Intake Assistant", "t-crm"], ["Refund Triage Agent", "t-crm"], ["Refund Triage Agent", "t-ticket"], ["Invoice Matching Agent", "t-erp"],
+    ["Month-End Close Helper", "t-erp"], ["Recruiting Screener", "t-search"], ["Code Review Companion", "t-git"], ["Log Triage Agent", "t-ticket"],
+    ["Loom Research Assistant", "t-search"], ["Loom Research Assistant", "t-sql"], ["Loom Query Coach", "t-sql"], ["Contract Review Assistant", "t-search"],
+    ["Field Dispatch Planner", "t-ticket"], ["Parts Lookup Agent", "t-erp"],
+  ].map(([a, b]) => [id(a), b]).concat([
+    ["g-main", "m-41mini"], ["g-main", "m-41"], ["g-main", "m-4o"], ["g-main", "m-o4mini"], ["g-loom", "m-41"], ["g-loom", "m-phi4"], ["g-loom", "m-41mini"],
+    ["t-crm", "d-claims"], ["t-erp", "d-ledger"], ["t-search", "d-docs"], ["t-search", "d-hr"], ["t-sql", "d-lake"], ["t-git", "d-docs"],
+  ]);
+  const neighbours = (nid) => { const s = new Set([nid]); E.forEach(([a, b]) => { if (a === nid) s.add(b); if (b === nid) s.add(a); }); return s; };
+
+  const P = {
+    home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+    map: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><path d="M8.3 7l7.3.7M7 8.4l1.4 7.2M11 16.6l5.4-6.6"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.6-2.9 8.3-7 10-4.100-1.700-7-5.400-7-10V6z"/><path d="M9 12l2.200 2.200L15.500 10"/>',
+    plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.800 1.800M17.200 17.200L19 19M5 19l1.800-1.800M17.200 6.800L19 5"/>',
+    moon: '<path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>', down: '<path d="M6 9l6 6 6-6"/>',
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4.500M12 17.300v.200"/>',
+    check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
+    coin: '<circle cx="12" cy="12" r="8.500"/><path d="M14.500 9.300c-.500-.900-1.400-1.300-2.500-1.300-1.500 0-2.600.800-2.600 2 0 2.800 5.300 1.200 5.300 4 0 1.200-1.200 2-2.700 2-1.200 0-2.200-.500-2.700-1.400M12 6.500V8M12 16v1.500"/>',
+    agent: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4.500M9.500 13v1.500M14.500 13v1.500"/><circle cx="12" cy="3.800" r="1"/>',
+    model: '<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
+    tool: '<path d="M14.500 6.500a4 4 0 0 0 5 5L11 20a2.100 2.100 0 0 1-3-3l8.500-8.500z" transform="rotate(-8 12 12)"/>',
+    data: '<ellipse cx="12" cy="6" rx="7" ry="2.800"/><path d="M5 6v6c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800V6M5 12v6c0 1.500 3.100 2.800 7 2.800s7-1.300 7-2.800v-6"/>',
+    gateway: '<path d="M4 20V9l8-5 8 5v11M9 20v-6h6v6"/>',
+    filter: '<path d="M4 6h16l-6 7v5l-4 2v-7z"/>',
+    spark: '<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM18.500 16l.700 2 2 .700-2 .700-.700 2-.700-2-2-.700 2-.700z"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', user: '<circle cx="12" cy="8" r="3.500"/><path d="M5 20c.600-3.500 3.400-5.500 7-5.500s6.400 2 7 5.500"/>',
+    refresh: '<path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300M19.500 4v4h-4"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    doc: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M5.600 18.400l1.800-1.800M16.600 7.400l1.800-1.800"/>',
+    chart: '<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>', star: '<path d="M12 4l2.400 5 5.400.700-4 3.800 1 5.500L12 16.400 7.200 19l1-5.500-4-3.800 5.400-.700z"/>',
+    panel: '<rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M9 4.500v15"/>', play: '<path d="M8 5.500v13l10.500-6.500z"/>',
+    send: '<path d="M4 12l16-7-6 15-3-6z"/>', zoom: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  };
+  const icon = (n, s = 16, cls = "") =>
+    `<svg class="i ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
+
+  const spark = (vals, w = 80, h = 22, o = {}) => {
+    const mn = Math.min(...vals), mx = Math.max(...vals), r = mx - mn || 1;
+    const pts = vals.map((v, i) => [(i / (vals.length - 1)) * (w - 2) + 1, h - 2 - ((v - mn) / r) * (h - 4)]);
+    const d = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+    const fill = o.fill ? `<path d="${d}L${w - 1} ${h}L1 ${h}Z" fill="${o.color || "currentColor"}" opacity=".14"/>` : "";
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${fill}<path d="${d}" fill="none" stroke="${o.color || "currentColor"}" stroke-width="${o.sw || 1.4}" stroke-linejoin="round" stroke-linecap="round"/>${o.dot ? `<circle cx="${pts.at(-1)[0]}" cy="${pts.at(-1)[1]}" r="2" fill="${o.color || "currentColor"}"/>` : ""}</svg>`;
+  };
+
+  /* Cost chart: returns SVG markup; styling comes from CSS classes (.cc-grid, .cc-line, .cc-area, .cc-axis, .cc-mark). */
+  const costChart = (w, h, o = {}) => {
+    const pl = 44, pr = 12, pt = 10, pb = 22, mx = 3000, iw = w - pl - pr, ih = h - pt - pb;
+    const x = (i) => pl + (i / (cost.length - 1)) * iw, y = (v) => pt + ih - (v / mx) * ih;
+    const line = cost.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
+    let g = "";
+    [0, 1000, 2000, 3000].forEach((t) => { g += `<line class="cc-grid" x1="${pl}" x2="${w - pr}" y1="${y(t)}" y2="${y(t)}"/><text class="cc-axis" x="${pl - 8}" y="${y(t) + 3.5}" text-anchor="end">$${t / 1000}k</text>`; });
+    [0, 7, 14, 21, 29].forEach((i) => { g += `<text class="cc-axis" x="${x(i)}" y="${h - 5}" text-anchor="${i === 29 ? "end" : i ? "middle" : "start"}">${costDays[i]}</text>`; });
+    const bars = o.bars ? cost.map((v, i) => `<rect class="cc-bar${i >= 26 && i <= 27 ? " hot" : ""}" x="${(x(i) - iw / 70).toFixed(1)}" width="${(iw / 35).toFixed(1)}" y="${y(v).toFixed(1)}" height="${(pt + ih - y(v)).toFixed(1)}" rx="1.5"><title>${costDays[i]}: $${v.toLocaleString()}</title></rect>`).join("") : "";
+    const body = o.bars ? bars : `<path class="cc-area" d="${line}L${x(29)} ${pt + ih}L${pl} ${pt + ih}Z"/><path class="cc-line" d="${line}"/>`;
+    const mark = `<g class="cc-mark"><line x1="${x(27)}" x2="${x(27)}" y1="${y(cost[27]) - 4}" y2="${pt + 2}"/><circle cx="${x(27)}" cy="${y(cost[27])}" r="3.500"/><text x="${x(27) - 8}" y="${pt + 10}" text-anchor="end">${o.note || "Month-end close run"}</text></g>`;
+    return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Daily AI spend for the last 30 days, peaking on ${costDays[27]}">${g}${body}${mark}</svg>`;
+  };
+
+  const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+  const total = cost.reduce((a, b) => a + b, 0);
+  const prev = total / 1.12;
+
+  const initTheme = (def) => {
+    const root = document.documentElement, btn = document.getElementById("themeToggle");
+    const set = (t) => { root.dataset.theme = t; if (btn) { btn.innerHTML = icon(t === "dark" ? "sun" : "moon", 16); btn.setAttribute("aria-label", "Switch to " + (t === "dark" ? "light" : "dark") + " theme"); btn.title = btn.getAttribute("aria-label"); } };
+    set(def); if (btn) btn.addEventListener("click", () => set(root.dataset.theme === "dark" ? "light" : "dark"));
+  };
+  /* Screens are <section data-screen="x">; anything with data-go="x" navigates. */
+  const router = (first, onShow) => {
+    const show = (s) => {
+      document.querySelectorAll("[data-screen]").forEach((el) => { el.hidden = el.dataset.screen !== s; });
+      document.querySelectorAll("[data-go]").forEach((el) => { if (el.dataset.nav !== undefined) el.setAttribute("aria-current", el.dataset.go === s ? "page" : "false"); });
+      document.documentElement.dataset.view = s; if (onShow) onShow(s);
+    };
+    document.addEventListener("click", (e) => { const t = e.target.closest("[data-go]"); if (t) { e.preventDefault(); show(t.dataset.go); } });
+    show(first); return show;
+  };
+  const initials = (n) => n.split(" ").map((p) => p[0]).slice(0, 2).join("");
+
+  return { domains, models, agents, policies, violations, cost, costDays, costByDomain, sources, attention, nodes, edges: E, neighbours, tools, data, gateways,
+    icon, spark, costChart, money, total, prev, initTheme, router, initials, A };
+})();
+
+</script>
+<script>
+const {icon:I, money:M} = NS, $ = (s, r=document) => r.querySelector(s);
+const tone = (s) => /Approved|Healthy|Governed|Connected|Enforced/.test(s) ? "ok" : /review|Exception|Acknowledged|Not reviewed|Warn|Draft/.test(s) ? "warn" : /Never|Not connected/.test(s) ? "idle" : "crit";
+const st = (s) => `<span class="st ${tone(s)}">${s}</span>`;
+const open = NS.violations.filter(v => v.state !== "Acknowledged").length;
+
+/* ---------- navigation ---------- */
+const GROUPS = [
+  ["Overview","home",[["Home","home"],["What changed"],["My watchlist"]]],
+  ["Cost & usage","coin",[["Spend"],["Budgets and limits"],["Usage by model"],["Pricing"]]],
+  ["Agents","agent",[["Map","map"],["Map table"],["Trace replay"],["Catalog","catalog","cat",NS.agents.length],["Data access"]]],
+  ["Quality","star",[["Quality"],["Recommendations"],["Find an agent"],["Evaluations"]]],
+  ["Review & curation","check",[["Review queue",,,4],["Curation"]]],
+  ["Governance","shield",[["Violations","catalog","gov",open,1],["Policies","catalog","gov"],["Exceptions",,,1],["Actions"],["Gateways"],["Publication"],["Audit log"],["Interactions"]]],
+  ["Reports","doc",[["Reports"],["Scheduled exports"]]],
+  ["Platform","model",[["Deployments"],["Workspaces"]]],
+  ["Admin","gear",[["Sources","sources",,1,1],["Identity"],["Domains"],["System"],["Pricing"],["Features"],["Capture"],["Notifications"]]],
+];
+let group = 0, catTab = "cat";
+const where = {home:0, map:2, sources:8};
+function drawNav(view){
+  $("#rail").innerHTML = `<svg class="logo" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8" aria-label="NeuroSphere"><circle cx="14" cy="14" r="10.500"/><ellipse cx="14" cy="14" rx="4.500" ry="10.500"/><path d="M4 11h20M4 17h20"/></svg>` +
+    GROUPS.map((g,i)=>`<button data-g="${i}" aria-pressed="${i===group}" aria-label="${g[0]}" title="${g[0]}">${I(g[1],18)}${i===5?`<span class="pip">${open}</span>`:i===8?`<span class="pip">1</span>`:""}</button>${i===7?'<span class="sp"></span>':""}`).join("");
+  const g = GROUPS[group];
+  $("#side").innerHTML = `<h3>${g[0]}</h3>` + g[2].map(([l,go,tab,cnt,bad]) => {
+    const c = cnt ? `<span class="cnt${bad?" bad":""}">${cnt}</span>` : "";
+    const cur = go === view && (go !== "catalog" || (tab||"cat") === catTab && !(l==="Policies"));
+    return go ? `<a href="#" data-go="${go}" ${tab?`data-tab="${tab}"`:""} aria-current="${cur?"page":"false"}">${l}${c}</a>` : `<span class="na" title="Not built in this mockup">${l}${c}</span>`;
+  }).join("") + `<hr><p class="hint">Greyed pages exist in the product and are not drawn in this mockup.</p>`;
+  const page = {home:"Home", map:"Map", catalog: catTab==="gov"?"Violations and policies":"Catalog", sources:"Sources"}[view];
+  $("#crumb").innerHTML = `${g[0]} ${I("chev",12)} <b>${page}</b>`;
+}
+$("#rail").addEventListener("click", e => { const b = e.target.closest("[data-g]"); if(!b) return; group = +b.dataset.g;
+  const first = GROUPS[group][2].find(p => p[1]); if(first){ if(first[2]) catTab = first[2]; else if(first[1]==="catalog") catTab="cat"; show(first[1]); } else drawNav(document.documentElement.dataset.view); });
+document.addEventListener("click", e => { const a = e.target.closest("[data-tab]"); if(a){ catTab = a.dataset.tab; } }, true);
+$("#collapse").innerHTML = I("panel",16);
+$("#collapse").onclick = () => $("#shell").classList.toggle("collapsed");
+$("#cmdIc").innerHTML = I("search",14);
+
+/* ---------- home ---------- */
+function home(){
+  const delta = Math.round((NS.total/NS.prev-1)*100), calls = NS.agents.reduce((s,a)=>s+a.calls,0);
+  const movers = [...NS.agents].sort((a,b)=>b.trend-a.trend).slice(0,7);
+  const k = (l,v,d,x="") => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}${x}</div></div>`;
+  $('[data-screen=home]').innerHTML = `
+  <div class="ph"><div><h1>Estate overview</h1><p>7 domains, 4 sources, updated 4 minutes ago</p></div>
+    <div class="acts"><button class="btn">${I("refresh",14)}Refresh</button><button class="btn">${I("doc",14)}Export</button></div></div>
+  <div class="panel kpis">
+    ${k("Agents", `${NS.agents.length}<small class="st crit">3 unregistered</small>`, "37 registered, 4 in review")}
+    ${k("Spend, 30 days", `${M(NS.total)}<small class="up">+${delta}%</small>`, "vs prior 30 days", NS.spark(NS.cost,70,20,{color:"var(--accent)",fill:1}))}
+    ${k("Calls, 30 days", (calls/1e6).toFixed(2)+"M", "0.4% failed", NS.spark(NS.cost.map((v,i)=>v*(1+Math.sin(i)/9)),70,20,{color:"var(--muted)"}))}
+    ${k("Latency, p95", `2.3<small class="muted">s</small>`, `<span class="dn">0.2 s faster</span>`, NS.spark([2.9,2.8,2.6,2.7,2.5,2.6,2.4,2.5,2.3,2.4,2.3],70,20,{color:"var(--ok)"}))}
+    ${k("Open violations", `${open}<small class="st crit">3 high</small>`, "2 new since yesterday")}
+    <div class="kpi" aria-busy="true"><div class="l">Quality, median <span>${I("refresh",12)}</span></div><div class="v"><span class="sk" style="width:64px;height:22px;margin:4px 0"></span></div><div class="d">Evaluating, 26 of 40 done</div></div>
+  </div>
+  <div class="g2">
+    <div class="panel"><header><h2>Daily spend</h2><div class="r">All domains<button class="btn sm" data-go="catalog">Open cost by agent</button></div></header>
+      <div class="costwrap"><div>${NS.costChart(520,236,{bars:1})}</div>
+      <div class="by">${NS.costByDomain.map(d=>`<div class="row"><span>${d.name}</span><span>${M(d.v)}</span><div class="dbar"><i style="width:${d.v/NS.costByDomain[0].v*100}%"></i></div></div>`).join("")}</div></div></div>
+    <div class="panel"><header><h2>Needs attention</h2><div class="r">${NS.attention.length} items</div></header>
+      <ul class="att">${NS.attention.map(a=>`<li><span class="tag ${a.sev}">${a.sev}</span><span class="t">${a.title}</span><span class="b">${a.body}</span><button class="btn sm" ${a.go==="governance"?'data-go="catalog" data-tab="gov"':`data-go="${a.go}"${a.go==="catalog"?' data-tab="cat"':""}`}>${a.action}</button></li>`).join("")}</ul></div>
+  </div>
+  <div class="g3">
+    <div class="panel"><header><h2>Sources</h2><div class="r"><button class="btn sm" data-go="sources">Manage</button></div></header>
+      ${NS.sources.map(s=>`<div class="srcrow"><b>${s.name}</b>${st(s.status)}<div class="x"><span>${s.state==="error"?s.error.title:s.state==="idle"?"Connect to add latency and error data":s.found}</span><span class="ticks" title="Last 12 runs">${(s.runs.length?s.runs:Array(12).fill(3)).map(r=>`<i class="${["f","","w","e"][r]}"></i>`).join("")}</span></div></div>`).join("")}</div>
+    <div class="panel"><header><h2>Biggest cost changes, 14 days</h2></header>
+      <table><thead><tr><th>Agent</th><th class="n">30 days</th><th class="n">Change</th><th></th></tr></thead><tbody>
+      ${movers.map(a=>`<tr><td><span class="nm">${a.name}</span></td><td class="n">${M(a.cost)}</td><td class="n ${a.trend>0?"up":"dn"}">${a.trend>0?"+":""}${a.trend}%</td><td>${NS.spark(a.spark,60,18,{color:a.trend>0?"var(--crit)":"var(--ok)"})}</td></tr>`).join("")}</tbody></table></div>
+    <div class="panel"><header><h2>Activity</h2><div class="r">Audit trail</div></header>
+      <ul class="feed">
+        <li><time>09:42</time><span><b>Aiko Tanaka</b> approved Loom Catalog Tagger for publication</span></li>
+        <li><time>09:17</time><span><b>Policy engine</b> suspended Recruiting Screener, data left approved region</span></li>
+        <li><time>08:55</time><span><b>Marcus Oyelaran</b> requested an exception for Vendor Risk Screener</span></li>
+        <li><time>08:31</time><span><b>API Management sync</b> failed, no access to domain Loom</span></li>
+        <li><time>06:10</time><span><b>Cost and billing sync</b> imported spend for Dec 14</span></li>
+        <li><time>Dec 14</time><span><b>Diego Fuentes</b> raised the spend limit for Code Review Companion</span></li>
+      </ul>
+      <header style="border-top:1px solid var(--line)"><h2>Exceptions expiring</h2></header>
+      <div class="empty">${I("check",18)}<b>Nothing expires in the next 14 days</b>2 active exceptions, next review Jan 9</div></div>
+  </div>`;
+}
+
+/* ---------- map ---------- */
+const pos = {}; let sel = null, hide = new Set(), onlyIssues = false, GW = 640, GH = 700, HEAD = {};
+function layout(){ const c = $(".canvas"); GW = Math.max(560, c.clientWidth); GH = Math.max(520, c.clientHeight - 40);
+  const w1 = 186, w2 = 150, w3 = 158, x2 = (GW - w2) / 2 + 8, x3 = GW - w3 - 16, g = (GH - 50) / 12;
+  const put = (type, x, w, y0, gap) => { HEAD[type] = [x, y0 - 10]; NS.nodes.filter(n=>n.type===type).forEach((n,i)=>pos[n.id]={x, w, y:y0+i*gap}); };
+  put("agent",16,w1,34,g); put("gateway",x2,w2,34+g*0.5,g); put("tool",x2,w2,34+g*4,g*1.25); put("model",x3,w3,34,g*1.05); put("data",x3,w3,34+g*6.4,g*1.05); }
+const nodeIssue = (n) => n.ref && n.ref.violations ? "crit" : /Not|review/.test(n.status) ? "warn" : "";
+function map(){
+  const types = [["agent","Agents"],["gateway","Gateways"],["model","Models"],["tool","Tools"],["data","Data sources"]];
+  $('[data-screen=map]').innerHTML = `
+  <div class="ph"><div><h1>Agent map</h1><p>Who calls what: 12 agents routed through 2 gateways to 5 models, 6 tools and 5 data sources</p></div>
+    <div class="acts"><div class="seg"><button aria-pressed="true">Graph</button><button aria-pressed="false">Table</button></div><button class="btn">${I("play",14)}Replay a trace</button></div></div>
+  <div class="mapgrid">
+    <div class="panel"><div class="flt"><h3>Show</h3>${types.map(([t,l])=>`<label><input type="checkbox" checked data-type="${t}"><span class="sw" style="background:var(--${t})"></span>${l}<span class="cnt">${NS.nodes.filter(n=>n.type===t).length}</span></label>`).join("")}</div>
+      <div class="flt"><h3>Focus</h3><label><input type="checkbox" id="issues">Only items with issues</label></div>
+      <div class="flt"><h3>Domain</h3><select class="sel" style="width:100%" id="mapDom"><option value="">All domains</option>${NS.domains.map(d=>`<option value="${d.key}">${d.name}</option>`).join("")}</select></div>
+      <div class="flt" style="border:0"><h3>Showing</h3><span class="muted" style="font-size:12px">A readable slice of the estate: the 12 agents with the most traffic. Open the map table for all 40.</span></div></div>
+    <div class="panel canvas"><svg id="g" preserveAspectRatio="xMinYMin meet" role="group" aria-label="Topology graph"></svg>
+      <div class="legend"><span><i class="sw" style="background:var(--crit)"></i>Policy violation</span><span><i class="sw" style="background:var(--warn);transform:rotate(45deg)"></i>Needs review</span><span>Select a node to trace its connections</span></div></div>
+    <div class="panel" id="det" aria-live="polite"></div>
+  </div>`;
+  $('[data-screen=map]').addEventListener("change", e => {
+    if(e.target.dataset.type){ e.target.checked ? hide.delete(e.target.dataset.type) : hide.add(e.target.dataset.type); }
+    if(e.target.id==="issues") onlyIssues = e.target.checked;
+    if(e.target.id==="mapDom") dom = e.target.value;
+    drawGraph();
+  });
+  drawGraph(); select(NS.A("Recruiting Screener").id);
+}
+let dom = "";
+function drawGraph(){
+  const vis = (n) => !hide.has(n.type), byId = Object.fromEntries(NS.nodes.map(n=>[n.id,n]));
+  const nb = sel ? NS.neighbours(sel) : null;
+  const dimmed = (n) => (nb && !nb.has(n.id)) || (onlyIssues && !nodeIssue(n)) || (dom && n.type==="agent" && n.dkey!==dom);
+  layout(); $("#g").setAttribute("viewBox", `0 0 ${GW} ${GH}`);
+  let s = [["agent","Agents"],["gateway","Gateways"],["tool","Tools"],["model","Models"],["data","Data sources"]].map(([t,l])=>hide.has(t)?"":`<text class="colh" x="${HEAD[t][0]}" y="${HEAD[t][1]}">${l}</text>`).join("");
+  NS.edges.forEach(([a,b]) => { const A=byId[a], B=byId[b]; if(!vis(A)||!vis(B)) return; const p=pos[a], q=pos[b];
+    const x1=p.x+p.w, y1=p.y+14, x2=q.x, y2=q.y+14, mx=(x1+x2)/2, on = sel && (a===sel||b===sel);
+    s += `<path class="edge ${on?"on":sel||onlyIssues?"dim":""}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/>`; });
+  NS.nodes.filter(vis).forEach(n => { const p=pos[n.id], iss=nodeIssue(n);
+    s += `<g class="node ${n.id===sel?"sel":""} ${dimmed(n)?"dim":""}" tabindex="0" role="button" aria-label="${n.type}: ${n.name}, ${n.status}" data-id="${n.id}" transform="translate(${p.x} ${p.y})">
+      <rect class="b" width="${p.w}" height="28" rx="5"/><rect class="k" x="0" y="0" width="4" height="28" rx="2" fill="var(--${n.type})"/>
+      <text x="13" y="18.500">${n.name}</text>${iss?`<rect class="${iss==="crit"?"flag":"flagw"}" x="${p.w-17}" y="10" width="8" height="8" rx="${iss==="crit"?1.5:0}" ${iss==="warn"?`transform="rotate(45 ${p.w-13} 14)"`:""}/>`:""}</g>`; });
+  $("#g").innerHTML = s;
+}
+function select(id){ sel = id; drawGraph(); const n = NS.nodes.find(x=>x.id===id), a = n.ref;
+  const nb = [...NS.neighbours(id)].filter(x=>x!==id).map(x=>NS.nodes.find(y=>y.id===x));
+  const vs = a ? NS.violations.filter(v=>v.id===a.id) : [];
+  $("#det").innerHTML = `<div class="det"><div class="ty"><span class="sw" style="background:var(--${n.type})"></span>${n.type[0].toUpperCase()+n.type.slice(1)}</div>
+    <h3>${n.name}</h3><span class="mono">${n.id}</span>
+    <dl class="kv"><dt>Status</dt><dd>${st(n.status)}</dd>${a?`<dt>Domain</dt><dd>${a.domain}</dd><dt>Owner</dt><dd>${a.owner||'<span class="st crit">No owner</span>'}</dd><dt>Model</dt><dd>${a.model}</dd><dt>Built on</dt><dd>${a.platform}</dd>
+      <dt>Spend, 30 d</dt><dd>${M(a.cost)} <span class="${a.trend>0?"up":"dn"}">${a.trend>0?"+":""}${a.trend}%</span></dd><dt>Latency, p95</dt><dd>${a.p95} s</dd><dt>Quality</dt><dd>${a.quality??"Not evaluated"}</dd>`:`<dt>Details</dt><dd>${n.sub}</dd>`}</dl>
+    ${a?NS.spark(a.spark,274,40,{color:"var(--accent)",fill:1}):""}
+    ${vs.length?`<h4>Violations</h4>${vs.map(v=>`<div class="vio"><b>${v.policy}</b>${v.detail}</div>`).join("")}`:""}
+    <h4>Connected to</h4><div class="conn">${nb.map(x=>`<button data-sel="${x.id}"><span class="sw" style="background:var(--${x.type})"></span>${x.name}<span class="muted" style="margin-left:auto;font-size:11.5px">${x.type}</span></button>`).join("")}</div>
+    <h4>Actions</h4><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm pri" data-go="catalog">Open in catalog</button><button class="btn sm">Trace replay</button><button class="btn sm" id="clr">Clear selection</button></div></div>`;
+}
+document.addEventListener("click", e => { const n = e.target.closest(".node,[data-sel]"); if(n) select(n.dataset.id||n.dataset.sel);
+  if(e.target.id==="clr"){ sel=null; drawGraph(); $("#det").innerHTML = `<div class="empty" style="padding-top:80px">${I("map",22)}<b>Nothing selected</b>Select a node to see its owner, cost and connections.</div>`; } });
+document.addEventListener("keydown", e => { if((e.key==="Enter"||e.key===" ") && e.target.classList?.contains("node")){ e.preventDefault(); select(e.target.dataset.id); document.querySelector(`.node[data-id="${e.target.dataset.id}"]`)?.focus(); } });
+
+/* ---------- catalog and governance ---------- */
+let q = "", fs = "All";
+function catalog(){
+  const sts = ["All","Approved","In review","Unregistered","Suspended"];
+  $('[data-screen=catalog]').innerHTML = `
+  <div class="ph"><div><h1>${catTab==="gov"?"Violations and policies":"Agent catalog"}</h1><p>${catTab==="gov"?`${open} open violations across ${NS.policies.length} policies`:`${NS.agents.length} agents across 7 domains`}</p></div>
+    <div class="acts">${catTab==="gov"?`<button class="btn pri">${I("plus",14)}New policy</button>`:`<button class="btn">${I("doc",14)}Export CSV</button><button class="btn pri">${I("plus",14)}Register agent</button>`}</div></div>
+  <div class="tabs" role="tablist"><button role="tab" aria-selected="${catTab==="cat"}" data-ct="cat">Catalog<span class="cnt">${NS.agents.length}</span></button><button role="tab" aria-selected="${catTab==="gov"}" data-ct="gov">Violations and policies<span class="cnt">${open}</span></button></div>
+  ${catTab==="cat" ? `<div class="panel"><div class="bar"><input type="search" id="q" placeholder="Filter by name, owner or model" aria-label="Filter agents" value="${q}">
+      ${sts.map(s=>`<button class="chip" aria-pressed="${fs===s}" data-fs="${s}">${s}${s==="All"?"":" "+NS.agents.filter(a=>a.status===s).length}</button>`).join("")}<span class="muted" style="margin-left:auto" id="cnt"></span></div>
+    <div class="tw"><table><thead><tr><th>Agent</th><th>Domain</th><th>Owner</th><th>Model</th><th>Status</th><th class="n">Spend, 30 d</th><th>14-day trend</th><th class="n">p95</th><th>Quality</th><th class="n">Violations</th></tr></thead><tbody id="rows"></tbody></table><div id="none"></div></div></div>`
+  : `<div class="panel" style="margin-bottom:12px"><header><h2>Violations</h2><div class="r">Sorted by severity</div></header><div class="tw" style="max-height:none"><table><thead><tr><th>Severity</th><th>Agent</th><th>Policy</th><th>What happened</th><th>Owner</th><th>Open for</th><th>State</th><th></th></tr></thead><tbody>
+      ${NS.violations.map(v=>`<tr><td><span class="tag ${v.sev}">${v.sev}</span></td><td><span class="nm">${v.agent}</span><br><span class="mono">${v.id}</span></td><td>${v.policy}</td><td class="wrap">${v.detail}</td><td>${v.owner||'<span class="st crit">No owner</span>'}</td><td>${v.age}</td><td>${st(v.state)}</td><td><button class="btn sm">${v.owner?"Review":"Assign"}</button></td></tr>`).join("")}</tbody></table></div></div>
+    <div class="panel"><header><h2>Policies</h2></header><table><thead><tr><th>Policy</th><th>Applies to</th><th>Mode</th><th class="n">Open violations</th><th>Last changed</th></tr></thead><tbody>
+      ${NS.policies.map(p=>`<tr><td><span class="nm">${p.name}</span></td><td class="muted">${p.scope}</td><td>${st(p.mode)}</td><td class="n ${p.breaches?"up":"muted"}">${p.breaches||"None"}</td><td class="muted">${p.updated}</td></tr>`).join("")}</tbody></table></div>`}`;
+  if(catTab==="cat") rows();
+}
+function rows(){
+  const t = q.toLowerCase(), list = NS.agents.filter(a => (fs==="All"||a.status===fs) && (!t || (a.name+a.owner+a.model+a.domain).toLowerCase().includes(t)));
+  $("#rows").innerHTML = list.map(a=>`<tr><td><span class="nm">${a.name}</span> <span class="mono">${a.id}</span></td><td>${a.domain}</td><td>${a.owner||'<span class="st crit">No owner</span>'}</td><td class="muted">${a.model}</td><td>${st(a.status)}</td>
+    <td class="n">${M(a.cost)}</td><td>${NS.spark(a.spark,64,16,{color:a.trend>15?"var(--crit)":"var(--muted)"})} <span class="${a.trend>0?"up":"dn"}" style="font-size:12px">${a.trend>0?"+":""}${a.trend}%</span></td><td class="n">${a.p95} s</td>
+    <td>${a.quality?`<span class="qbar"><i style="width:${a.quality}%"></i></span>${a.quality}`:'<span class="muted">Not evaluated</span>'}</td><td class="n ${a.violations?"up":"muted"}">${a.violations||"0"}</td></tr>`).join("");
+  $("#cnt").textContent = `${list.length} of ${NS.agents.length}`;
+  $("#none").innerHTML = list.length ? "" : `<div class="empty" style="padding:48px">${I("search",22)}<b>No agents match these filters</b>Nothing matches "${q||fs}". <button class="btn sm" id="clrf" style="margin-top:10px">Clear filters</button></div>`;
+}
+document.addEventListener("input", e => { if(e.target.id==="q"){ q = e.target.value; rows(); } });
+document.addEventListener("click", e => { const c = e.target.closest("[data-fs]"); if(c){ fs = c.dataset.fs; catalog(); }
+  const t = e.target.closest("[data-ct]"); if(t){ catTab = t.dataset.ct; group = catTab==="gov"?5:2; show("catalog"); }
+  if(e.target.id==="clrf"){ q=""; fs="All"; catalog(); } });
+
+/* ---------- sources ---------- */
+let first = false, fixing = 0;
+function sources(){
+  const ic = {foundry:"model", apim:"gateway", cost:"coin", monitor:"chart"};
+  const row = (s) => { const err = s.state==="error" && fixing<2;
+    const status = s.state==="error" ? (fixing===1?`<span><span class="spin"></span> Checking access</span>`:fixing===2?st("Connected"):st(s.status)) : st(s.status);
+    return `<div class="src ${err&&!fixing?"is-error":""}"><span class="ic">${I(ic[s.key],18)}</span><div><span class="nm">${s.name}</span><span class="lb">${s.what}</span></div>
+      <div><span class="lb">Status</span>${status}</div><div><span class="lb">Last run</span>${s.state==="error"&&fixing===2?"Just now":s.last}</div><div><span class="lb">Next run</span>${s.state==="error"&&fixing===2?"in 15 minutes":s.next||"Not scheduled"}</div>
+      <div><span class="lb">${s.runs.length?"Last 12 runs":"Adds"}</span>${s.runs.length?`<span class="ticks">${s.runs.map((r,i)=>`<i class="${fixing===2&&i===11?"":["f","","w"][r]}"></i>`).join("")}</span><span class="lb" style="color:var(--muted)">${s.found}</span>`:`<span class="muted">Latency, error rates, traces</span>`}</div>
+      <div>${s.state==="idle"?`<button class="btn pri">${I("plug",14)}Connect</button>`:`<button class="btn">${I("refresh",14)}Run now</button>`}</div>
+      ${err&&!fixing?`<div class="err" role="alert">${I("alert",20)}<div><b>${s.error.title}</b><span>${s.error.body}</span></div><button class="btn" >View run log</button><button class="btn pri" id="grant" style="margin-left:0">${I("check",14)}${s.error.fix}</button></div>`:""}</div>`; };
+  $('[data-screen=sources]').innerHTML = `
+  <div class="ph"><div><h1>Sources</h1><p>${first?"Nothing is connected yet":"3 of 4 connected, 1 needs access"}</p></div>
+    <div class="acts"><div class="seg" role="group" aria-label="Preview state"><button aria-pressed="${!first}" data-first="0">Running estate</button><button aria-pressed="${first}" data-first="1">First run</button></div>
+    <button class="btn pri">${I("plus",14)}Add source</button></div></div>
+  ${first ? `<div class="panel first"><div><h3>Connect your first source</h3><p class="muted" style="max-width:52ch;margin:0">NeuroSphere reads your agents, models and spend from the systems you already run. Start with Azure AI Foundry; the first sync takes about two minutes.</p>
+      <ol class="steps"><li class="now"><b>Connect Azure AI Foundry</b><span>Finds agents, model deployments and evaluations</span><button class="btn pri">${I("plug",14)}Connect Foundry</button></li>
+      <li><b>Add cost and billing</b><span>Puts a daily price on every agent and model</span><button class="btn" disabled>After step 1</button></li>
+      <li><b>Add API Management and Azure Monitor</b><span>Traffic, latency and agents nobody registered</span><button class="btn" disabled>Optional</button></li>
+      <li><b>Invite domain owners</b><span>So every agent has someone accountable</span><button class="btn" disabled>Optional</button></li></ol></div>
+    <div><h2 style="margin-bottom:8px">What appears after the first sync</h2><div class="ghost">${["Agents discovered","Model deployments","Daily spend","Agents with no owner"].map((l,i)=>`<div class="row"><span style="flex:1">${l}</span><span class="sk" style="width:${[46,30,72,24][i]}px;animation:none"></span></div>`).join("")}</div>
+      <p class="muted" style="font-size:12.500px">Needs: a Reader role on the Foundry project for the sync worker. <a href="#" style="color:var(--accent)">Copy the role assignment command</a></p></div></div>`
+  : `<div class="panel">${NS.sources.map(row).join("")}</div>
+    <div class="g2" style="margin-top:12px;grid-template-columns:1fr 1fr"><div class="panel"><header><h2>Coverage by domain</h2><div class="r">Which sources report on each domain</div></header>
+      <table><thead><tr><th>Domain</th><th>Foundry</th><th>API Management</th><th>Cost</th><th>Monitor</th></tr></thead><tbody>${NS.domains.map((d,i)=>`<tr><td><span class="nm">${d.name}</span></td><td>${i<5?st("Connected"):'<span class="st idle">No agents here</span>'}</td><td>${d.key==="loom"&&fixing<2?'<span class="st crit">No access</span>':i%3===2&&d.key!=="loom"?'<span class="st idle">Not routed</span>':st("Connected")}</td><td>${st("Connected")}</td><td><span class="st idle">Not connected</span></td></tr>`).join("")}</tbody></table></div>
+    <div class="panel"><header><h2>Recent runs</h2></header><table><thead><tr><th>Started</th><th>Source</th><th>Result</th><th class="n">Duration</th><th>Changes</th></tr></thead><tbody>
+      <tr><td>09:56</td><td>Azure AI Foundry</td><td>${st("Connected").replace("Connected","Succeeded")}</td><td class="n">48 s</td><td class="muted">1 agent updated</td></tr>
+      <tr><td>09:22</td><td>API Management</td><td><span class="st crit">Failed</span></td><td class="n">3 s</td><td class="muted">No access to domain Loom</td></tr>
+      <tr><td>09:41</td><td>Azure AI Foundry</td><td>${st("Connected").replace("Connected","Succeeded")}</td><td class="n">51 s</td><td class="muted">No changes</td></tr>
+      <tr><td>06:10</td><td>Cost and billing</td><td>${st("Connected").replace("Connected","Succeeded")}</td><td class="n">2 m 14 s</td><td class="muted">Spend for Dec 14 imported</td></tr>
+      <tr><td>Dec 14</td><td>Cost and billing</td><td><span class="st warn">Partial</span></td><td class="n">4 m 02 s</td><td class="muted">1 subscription retried</td></tr></tbody></table></div></div>`}`;
+}
+document.addEventListener("click", e => { const f = e.target.closest("[data-first]"); if(f){ first = f.dataset.first==="1"; sources(); }
+  if(e.target.closest("#grant")){ fixing = 1; sources(); setTimeout(()=>{ fixing = 2; sources(); }, 1400); } });
+
+/* ---------- palette ---------- */
+const pal = $("#pal");
+function palDraw(){ const t = $("#palIn").value.toLowerCase();
+  const items = [["Home","home","home","Page"],["Agent map","map","map","Page"],["Agent catalog","list","catalog","Page"],["Violations and policies","shield","catalog","Page"],["Sources","plug","sources","Page"],
+    ...NS.agents.map(a=>[a.name,"agent","catalog",a.domain])].filter(x=>x[0].toLowerCase().includes(t)).slice(0,9);
+  $("#palList").innerHTML = items.length ? items.map(x=>`<li><button data-go="${x[2]}" ${x[0].startsWith("Viol")?'data-tab="gov"':x[2]==="catalog"?'data-tab="cat"':""}>${I(x[1],15)}${x[0]}<span class="k">${x[3]}</span></button></li>`).join("") : `<li class="empty">No page or agent matches "${$("#palIn").value}"</li>`; }
+$("#cmdBtn").onclick = () => { pal.showModal(); $("#palIn").value=""; palDraw(); };
+$("#palIn").oninput = palDraw;
+pal.addEventListener("click", e => { if(e.target===pal || e.target.closest("[data-go]")) pal.close(); });
+document.addEventListener("keydown", e => { if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); $("#cmdBtn").click(); } });
+
+/* ---------- boot ---------- */
+window.NS_TEST = { home:['[data-g="0"]'], map:['[data-g="2"]'], catalog:['[data-g="2"]','#side [data-go=catalog]'], sources:['[data-g="8"]'],
+  governance:['[data-g="5"]'], firstrun:['[data-g="8"]','[data-first="1"]'] };
+home(); map(); sources();
+NS.initTheme("dark");
+const show = NS.router("home", (v) => { if(v in where) group = where[v]; if(v==="catalog"){ group = catTab==="gov"?5:2; catalog(); } if(v==="map") drawGraph(); drawNav(v); $("#main").scrollTop = 0; });
+</script>
+</body>
+</html>

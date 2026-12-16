@@ -1,6 +1,7 @@
 ---
 name: PRP-142-switchable-layouts-console-briefing-map
-status: backlog
+status: active
+started: 2026-12-16
 execution: session
 max_lanes: 4
 priority: P0
@@ -68,8 +69,8 @@ Every criterion below is checked in a browser (Playwright on the mock API in CI,
 | # | Question | Options offered | Decision |
 |---|---|---|---|
 | 1 | How do the three layouts relate to the two PRP-30 UI styles | (a) layouts replace the styles as the user's choice, each layout inherits one style; (b) layout and style are two independent settings | **(a).** A layout names the style it inherits: Console inherits `ops-console`, Briefing inherits `enterprise-fluent`, Map inherits `enterprise-fluent` surfaces with compact rails. The "UI style" menu group is removed; `UiStyleId` and `useUiStyle()` stay as the internal token layer so the PRP-30 primitives keep working. Theme mode (light, dark, high contrast) and theme pack stay independent of the layout. Reason: (b) is 3 layouts x 2 styles x 3 modes, six looks to design and test for no user need, and the owner asked for three options, not six |
-| 2 | Names | Operations console, Executive governance, Graph-native; Console, Briefing, Map | Console, Briefing, Map (ids `console`, `briefing`, `map`). ASSUMPTION, owner may rename; the labels are one constant each |
-| 3 | Built-in default layout | Console; Briefing; Map | ASSUMPTION: Briefing. It has the least jargon, the clearest first-run state and is light-first like today's default style. A deployment can set `defaultLayout`. Owner to confirm |
+| 2 | Names | Operations console, Executive governance, Graph-native; Console, Briefing, Map | Console, Briefing, Map (ids `console`, `briefing`, `map`). Confirmed by the owner 2026-12-16; the labels are one constant each |
+| 3 | Built-in default layout | Console; Briefing; Map | Briefing (confirmed by the owner 2026-12-16). It has the least jargon, the clearest first-run state and is light-first like today's default style. A deployment can set `defaultLayout`. |
 | 4 | Where the choice is stored | the existing `ns.theme` record; a new key; the server | The existing `ns.theme` record, new field `layoutId`, same guarded read and write as `styleId` (`theme-store.ts:49-72`). Client-side only in this PRP |
 | 5 | What happens to today's shell while the layouts are built | switch at once; keep it as the default until the layouts are complete | Keep it as `classic`, the default, until item 12. The Layout menu group lists a layout only when its module says `ready: true`, so nothing changes for a user until a layout is complete. Item 12 makes the clarification 3 layout the default and removes `classic`, the classic home and their baselines in one revertable commit |
 | 6 | Who owns the grouped navigation of PRP-140 | rewrite per layout; one model, three presentations | One model (`groupNavItems`, `isNavItemVisible`, nine groups). The collapsible list of PRP-140 moves unchanged into a shared `AllPagesNav` and is the page list of Console, the "All pages" sheet of Briefing and "Browse all pages" in Map. Its tests keep their assertions |
@@ -402,14 +403,14 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 2, 3 and 10 are assumptions for the owner to confirm at plan approval; the rest are decided)
+- [x] All clarification questions are decided (rows 2, 3 and 10 confirmed by the owner at plan approval, 2026-12-16)
 - [x] Referenced paths verified in the worktree at `a7c19643`; files that exist only on the PR #541 branch are marked; new files are marked or listed under owns
-- [ ] PR #541 merged into `origin/main` (checked again at plan approval)
+- [x] PR #541 merged into `origin/main` (merged 2026-12-15, checked at plan approval)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
-| 1 Layout contract, store, shell seam, switcher | todo | | opus; review required |
+| 1 Layout contract, store, shell seam, switcher | in-progress | item worktree | opus; review required; dispatched 2026-12-16 |
 | 2 Shared primitives | todo | | review required |
 | 3 Map renderer split and estate canvas | todo | | |
 | 4 Console shell and home | todo | | review required |

@@ -4,13 +4,14 @@
 
 ## Active
 
-_none_
+| PRP | Priority | Progress | Items | Models | Review |
+|---|---|---|---|---|---|
+| [PRP-142-switchable-layouts-console-briefing-map](active/PRP-142-switchable-layouts-console-briefing-map.md) | P0 | 0/12 (0%) | todo 11, in-progress 1 | sonnet / sonnet | required |
 
 ## Backlog
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-142-switchable-layouts-console-briefing-map](backlog/PRP-142-switchable-layouts-console-briefing-map.md) | P0 | 1 | - | - | sonnet / sonnet | required |
 | [PRP-112-gateway-policy-enforcement-apim](backlog/PRP-112-gateway-policy-enforcement-apim.md) | P1 | 112 | PRP-99-governance-contracts-a, PRP-105-policy-engine-core, PRP-108-agent-approval-gate-and-platform-control-actions | - | opus / opus | required |
 | [PRP-113-tool-call-guard-mcp-and-copilot](backlog/PRP-113-tool-call-guard-mcp-and-copilot.md) | P1 | 113 | PRP-105-policy-engine-core, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-108-agent-approval-gate-and-platform-control-actions | - | opus / opus | required |
 | [PRP-114-policy-decision-api-and-sdk-guard](backlog/PRP-114-policy-decision-api-and-sdk-guard.md) | P1 | 114 | PRP-105-policy-engine-core, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-107-notification-channels-and-subscriptions, PRP-110-governance-contracts-b | - | opus / opus | required |
