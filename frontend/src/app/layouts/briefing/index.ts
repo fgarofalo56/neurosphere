@@ -1,13 +1,10 @@
 import { BriefingHome } from "../../../features/overview/homes/briefing/BriefingHome";
 import type { LayoutModule } from "../contract";
-import { PlaceholderShell } from "../shared/PlaceholderShell";
+import { BriefingShell } from "./BriefingShell";
 
-/**
- * Placeholder created by PRP-142 item 1. Item 5 owns this folder: it replaces the shell and sets
- * `ready: true` once the Briefing layout is complete.
- */
+/** The Briefing layout (PRP-142 item 5): top bar with five items, "All pages" sheet, written home. */
 export const briefingLayoutModule: LayoutModule = {
-  Shell: PlaceholderShell,
+  Shell: BriefingShell,
   Home: BriefingHome,
-  ready: false,
+  ready: true,
 };
