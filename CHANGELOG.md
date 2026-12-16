@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.9] - 2026-12-16
+
+Usability pass (issue 540), second part: the three switchable layouts. The classic single shell is removed.
+
+Contract schemas shipped: the same set as 0.1.0-rc.8, with no schema or OpenAPI change.
+
+Migration ids per target: no new migration on any target.
+
+### Added
+- Three switchable layouts, Console, Briefing and Map, each with its own shell and home, chosen per user from the account menu (PRP-142).
+- A deployment default layout (`defaultLayout`), overridable by each user (PRP-142).
+- Tester note for the three layouts: `docs/accessibility/prp-142-layouts-tester-note.md` (unsigned; an automated pre-check is not a human test) (PRP-142).
+
+### Changed
+- Briefing is the built-in default layout. A stored old UI style maps once (ops-console to Console, enterprise-fluent to Briefing) and is not rewritten until the user chooses (PRP-142).
+- The browser suites run each layout: the axe and keyboard matrices, the shell, the overview and a new layout switch and page-rules spec; the visual baselines are re-planned as 105 images across the layouts (PRP-142).
+- A user who cannot open Admin is told to ask an administrator instead of being linked to Connectors from the Briefing first run and the sandbox page (PRP-142).
+
+### Removed
+- The classic single shell, its overview page and its tiles, and the separate UI style choice (PRP-142).
+
 ## [0.1.0-rc.8] - 2026-12-15
 
 Usability pass (issue 540), the multi-cloud composition seams and the governance foundations.
