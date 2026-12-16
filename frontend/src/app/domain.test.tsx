@@ -3,7 +3,8 @@ import { MsalProvider } from "@azure/msal-react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createApiClient, QueryProvider } from "../api/index.js";
+import { useQuery } from "@tanstack/react-query";
+import { createApiClient, ForbiddenError, QueryProvider } from "../api/index.js";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
 import { registerTokenSource } from "../auth/token";
 import { humanizeId } from "../design-system";
@@ -161,6 +162,64 @@ describe("domain switcher", () => {
     renderShell({ account: newAccount(), respond: () => problemResponse(500) });
     expect(await screen.findByText("Domains could not be loaded")).toBeInTheDocument();
     expect(screen.queryByText(NO_DOMAINS_MESSAGE)).toBeNull();
+  });
+});
+
+/** A page whose one read is refused, like a domain-scoped page on a domain the caller lacks. */
+function RefusedRead() {
+  useQuery({
+    queryKey: ["test", "refused-read"],
+    queryFn: () =>
+      Promise.reject(
+        new ForbiddenError({ status: 403, retryable: false, correlationId: "corr-test" }),
+      ),
+    retry: false,
+  });
+  return <p>page body</p>;
+}
+
+describe("a URL domain the API refuses", () => {
+  const gone = "commercial:t:sandbox:domain:gone";
+  const routes = { extraRoutes: [{ path: "refused", element: <RefusedRead /> }] };
+
+  it("says so in the header and switches to a readable domain on request", async () => {
+    const { router } = renderShell({
+      account: newAccount(),
+      respond: ok(),
+      path: `/refused?domain_id=${encodeURIComponent(gone)}`,
+      routes,
+    });
+    const note = await screen.findByTestId("domain-refused-note");
+    expect(note).toHaveTextContent("You do not have access to Gone.");
+    expect(note.textContent).not.toContain("commercial:");
+    // The URL is still the source of truth until the caller chooses.
+    expect(router.state.location.search).toBe(`?domain_id=${encodeURIComponent(gone)}`);
+    await userEvent.setup().click(within(note).getByRole("button", { name: "Switch to Finance" }));
+    await waitFor(() =>
+      expect(router.state.location.search).toBe(`?domain_id=${encodeURIComponent(FINANCE)}`),
+    );
+    expect(screen.queryByTestId("domain-refused-note")).toBeNull();
+  });
+
+  it("stays silent for an unlisted domain nothing has refused, and for a listed one", async () => {
+    renderShell({
+      account: newAccount(),
+      respond: ok(),
+      path: `/page?domain_id=${encodeURIComponent(gone)}`,
+    });
+    await screen.findByRole("combobox", { name: "Domain" });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId("domain-refused-note")).toBeNull();
+    cleanup();
+    renderShell({
+      account: newAccount(),
+      respond: ok(),
+      path: `/refused?domain_id=${encodeURIComponent(OPS)}`,
+      routes,
+    });
+    await screen.findByText("page body");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId("domain-refused-note")).toBeNull();
   });
 });
 
