@@ -234,6 +234,7 @@ class CatalogProjection:
             or event.domain_id.root not in scope.allowed_domains
         ):
             self.stats.agent_draft_out_of_scope += 1  # nothing to quarantine: no edge candidate
+            self._note_out_of_scope()
             return
         entity = agent_discovery_entity(loaded, format_timestamp(self._clock()))
         if entity is None:
@@ -294,6 +295,7 @@ class CatalogProjection:
         ):
             await self._quarantine(candidate, REASON_OUT_OF_SCOPE, entry_id)
             self.stats.skipped_out_of_scope += 1
+            self._note_out_of_scope()
             self._maybe_warn()
             return
         now = self._clock()
@@ -336,6 +338,25 @@ class CatalogProjection:
                 outbox_entry_id=entry_id,
                 quarantined_at=self._clock(),
             )
+        )
+
+    def _note_out_of_scope(self) -> None:
+        """One structured line at the 1st, 2nd, 4th, 8th... drop (counts only, never an id).
+
+        A connector whose domain the worker cannot read looks healthy while its events vanish
+        here (#540); the line makes the drop visible without logging every event.
+        """
+        total = self.stats.skipped_out_of_scope + self.stats.agent_draft_out_of_scope
+        if total & (total - 1):
+            return
+        _LOG.warning(
+            "catalog projection dropped out-of-scope events (worker lacks the event domain)",
+            extra={
+                "event": "worker.catalog_projection_out_of_scope",
+                "out_of_scope_total": total,
+                "edge_candidates": self.stats.skipped_out_of_scope,
+                "agent_drafts": self.stats.agent_draft_out_of_scope,
+            },
         )
 
     def _maybe_warn(self) -> None:

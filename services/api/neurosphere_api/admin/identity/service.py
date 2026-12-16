@@ -406,6 +406,10 @@ class IdentityAdminService:
         await self._check_target(principal_id)
         return await self._load(principal_id)
 
+    async def refuse(self, reason: str, message: str) -> ForbiddenError:
+        """A 403 with ``reason`` and a recorded denial, for callers that pre-check a change."""
+        return await self._deny(reason, message=message)
+
     async def require_policy_manage(self, domains: Iterable[str]) -> None:
         """403 ``policy_manage_required`` (denial recorded) unless the actor manages all of them."""
         managed = self.managed_domains()
