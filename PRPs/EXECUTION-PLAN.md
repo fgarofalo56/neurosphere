@@ -58,14 +58,6 @@ on a red `main`.
 
 ## Waves and merge order
 
-### W24b
-
-| Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
-|---|---|---|---|---|---|---|---|
-| 1 | [PRP-142: Three switchable layouts (Console, Briefing, Map) and the usability pass on every page](active/PRP-142-switchable-layouts-console-briefing-map.md) | sonnet | required | none | - | - | `prp-142-switchable-layouts` |
-
-Gate before the next wave: integration check passes.
-
 ### W25
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
@@ -205,9 +197,6 @@ Gate before the next wave: No Azure import remains outside adapter modules; the 
 
 ```mermaid
 flowchart LR
-  subgraph W24b
-    P142["PRP-142"]
-  end
   subgraph W25
     P81["PRP-81"]
     P112["PRP-112"]
@@ -330,7 +319,6 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 | Wave | PRP | Tier-1 files it owns |
 |---|---|---|
-| W24b | PRP-142 | `frontend/src/app/Shell.tsx`<br>`frontend/src/app/Providers.tsx`<br>`frontend/src/app/domain.tsx` |
 | W30 | PRP-127 | `packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
 | W32 | PRP-83 | `infra/bicep/modules/cosmos.bicep`<br>`infra/bicep/modules/storage.bicep`<br>`infra/bicep/modules/eventhubs.bicep`<br>`infra/bicep/modules/search.bicep`<br>`infra/bicep/modules/main.bicep` |
 | W32 | PRP-131 | `packages/core/neurosphere_core/stores/containers.py`<br>`infra/compose/cosmos-containers.json`<br>`infra/demo/modules/cosmos-data.bicep` |
@@ -343,14 +331,6 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 ## Kickoff prompts
 
 Paste one into a fresh Claude Code session started at the repo root.
-
-### PRP-142 (W24b)
-
-```text
-/prp:prp-execute PRPs/active/PRP-142-switchable-layouts-console-briefing-map.md
-
-Context for this run: wave W24b of PRPs/EXECUTION-PLAN.md, branch prp-142-switchable-layouts cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
 
 ### PRP-81 (W25)
 
