@@ -9,6 +9,7 @@ item id                            component            complete when
 =================================  ===================  =========================================
 ``optional.<component>``           each optional one    the component is ``ok``
 ``ingest.producers``               ``ingest``           ingestion is composed with producers
+``ingestion.sources``              ``ingestion``        no connector run failed and one succeeded
 ``write_targets.registered``       ``write_targets``    a write connector is registered
 ``stored_settings.store``          ``admin_config``     the stored-settings read succeeded
 ``auth.customer_binding``          ``authz``            ``NS_AUTH_CUSTOMER_ID`` is set
@@ -26,6 +27,7 @@ from typing import Final
 from neurosphere_contracts.admin.v1.first_run_checklist_item import FirstRunChecklistItem
 from neurosphere_core.admin.runtime import StoredSettingsSnapshot
 
+from neurosphere_api.admin.system.ingestion import IngestionHealth
 from neurosphere_api.runtime.status import ComponentRegistry, ComponentStatus
 
 __all__ = ["RUNBOOK", "build_checklist", "checklist_item_ids"]
@@ -79,6 +81,15 @@ def _ingest(registry: ComponentRegistry) -> FirstRunChecklistItem:
             required=False,
         )
     return item
+
+
+def _ingestion(health: IngestionHealth) -> FirstRunChecklistItem:
+    anchor = "ingestion-sources"
+    item_id = "ingestion.sources"
+    if health.state == "ok":
+        return _item(item_id, "ingestion", "complete", None, anchor, required=False)
+    status = "error" if health.state == "failing" else "missing"
+    return _item(item_id, "ingestion", status, health.reason, anchor, required=False)
 
 
 def _write_targets(
@@ -143,10 +154,12 @@ def build_checklist(
     *,
     registered_write_targets: Iterable[str],
     customer_binding: str,
+    ingestion: IngestionHealth,
 ) -> list[FirstRunChecklistItem]:
     return [
         *_optional(registry),
         _ingest(registry),
+        _ingestion(ingestion),
         _write_targets(registered_write_targets, snapshot),
         _store(snapshot),
         _binding(customer_binding),
@@ -157,6 +170,10 @@ def checklist_item_ids(registry: ComponentRegistry) -> tuple[str, ...]:
     """Every item id in order (the runbook lists them; a test pins the list)."""
     empty = StoredSettingsSnapshot.empty("unconfigured", "stored_settings_unconfigured")
     items = build_checklist(
-        registry, empty, registered_write_targets=(), customer_binding="missing"
+        registry,
+        empty,
+        registered_write_targets=(),
+        customer_binding="missing",
+        ingestion=IngestionHealth(state="ok", reason=None),
     )
     return tuple(i.item_id.root for i in items)

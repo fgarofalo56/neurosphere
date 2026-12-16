@@ -9,3 +9,8 @@
 - Navigation entries are gated by the permission their API needs, taken from what the server derived for the caller instead of the ID token role claims, so a signed-in user is not shown pages whose API answers 403 (audit, compliance, governance trail, interactions, review queue, workspaces and every admin area). The `owner` token value is no longer displayed as Steward.
 - A Foundry discovery run that fails because the worker cannot reach its domain is recorded with the reason `worker_domain_access_missing` instead of `tick_error`.
 - The First sources table shows a loading state while the source status loads; "status unavailable" now means the request failed.
+- The `gateway_poll`, `billing_export` and `azure_monitor_ai` roles check, at the start of every tick, that the ingestion worker has access to each domain of their connector. When it does not, no events are posted and the run is recorded as failed with the reason `worker_domain_access_missing` (before, events were silently dropped by the catalog projection while the run reported success). The catalog projection logs a count-only warning (no ids) at the 1st, 2nd, 4th, 8th... out-of-scope drop.
+- `GET /api/v1/admin/system/status` carries `ingestion` (`ok`, `no_data` or `failing`, with a reason code) and `attention`, derived from the stored connector run statuses; the first-run checklist gains the item `ingestion.sources`. `/readyz` is unchanged.
+
+### Fixed
+- Worker access (#540 review follow-ups): a revoke refuses (409 `connector_list_truncated`) instead of acting on a possibly truncated connector list; a grant answers 403 `worker_assignment_spans_unmanaged_domains` before any write when the worker's shared assignment names domains the caller cannot manage.

@@ -61,6 +61,7 @@ carries a reason code. The item ids are stable:
 | `optional.notifications` | `notifications` | as above | as above |
 | `optional.quarantine_reader` | `quarantine_reader` | as above | as above |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
+| `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |
 | `stored_settings.store` | `admin_config` | the stored-settings read at startup succeeded | `stored_settings_unavailable`, `stored_settings_unconfigured` |
 | `auth.customer_binding` | `authz` | `NS_AUTH_CUSTOMER_ID` is set | `local_default_customer` (not applicable, local only), `customer_id_missing` |
@@ -74,6 +75,17 @@ the reason. Required components are in `/status`, not in the checklist.
 
 Producers are managed in the producer admin (PRP-41, `/api/v1/admin/sources/producers`) and
 ingest is configured as in `runbooks/ingest.md`.
+
+### Ingestion sources
+
+`GET /status` also carries `ingestion` (`state` `ok`, `no_data` or `failing`, plus a reason code)
+and `attention`. They come from the stored connector run statuses that `/api/v1/admin/sources/status`
+reads: `failing` when the latest run of any connector failed, `no_data` when no connector has ever
+succeeded, `ok` otherwise. `attention` is true when the deployment is not ready or ingestion is not
+`ok`, so a screen should not say "ready" without qualification. This never changes `/readyz`: a
+failing source does not take the API out of rotation. A reason of `worker_domain_access_missing`
+means the ingestion worker has no access to the connector's domain; grant it from the Connectors
+page.
 
 ### Write targets
 

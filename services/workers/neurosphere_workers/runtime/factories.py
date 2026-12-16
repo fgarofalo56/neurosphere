@@ -169,6 +169,7 @@ from neurosphere_workers.ingestion.gateway_poll import (
     IngestClient,
     default_connector_factory,
 )
+from neurosphere_workers.ingestion.scope_guard import ScopeGuardedTick
 from neurosphere_workers.ingestion.settings import IngestionSettings
 from neurosphere_workers.ingestion.wiring import build_pipeline_deps
 from neurosphere_workers.lifecycle.assembly import LifecycleParts, assemble, build_targets
@@ -1540,7 +1541,7 @@ async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Ro
     )
     recorded = StatusRecordingTick(
         "gateway_poll",
-        poller.tick,
+        ScopeGuardedTick(poller.tick, _lazy_scopes(cfg, cosmos), poll.domains),
         lambda: observe_gateway(observed.drain()),
         status_repo,
         customer_id=customer,
@@ -1597,7 +1598,7 @@ async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -
     )
     recorded = StatusRecordingTick(
         "azure_monitor_ai",
-        poller.tick,
+        ScopeGuardedTick(poller.tick, _lazy_scopes(cfg, cosmos), [settings.domain_id]),
         lambda: poller.last_status,
         status_repo,
         customer_id=customer,
@@ -1733,9 +1734,10 @@ async def build_billing_export(cfg: RuntimeConfig, lifetime: ClientLifetime) -> 
         domain_id=export.domain_id,
         batch_size=export.batch_size,
     )
+    cosmos = await _cosmos(cfg, lifetime)
     recorded = StatusRecordingTick(
         "billing_export",
-        poller.tick,
+        ScopeGuardedTick(poller.tick, _lazy_scopes(cfg, cosmos), [export.domain_id]),
         lambda: observe_billing(poller.last_status),
         status_repo,
         customer_id=cfg.customer_id,

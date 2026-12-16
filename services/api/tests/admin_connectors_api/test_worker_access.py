@@ -23,6 +23,7 @@ from connectors_harness import (  # pyright: ignore[reportMissingImports]
     configure_env,
     gateway_body,
 )
+from neurosphere_api.admin.sources.connectors import worker_access
 from neurosphere_api.runtime.pseudonym import local_dev_pseudonym_key
 from neurosphere_core.auth.scope import PrincipalPolicy, PrincipalPseudonymizer
 from neurosphere_core.cloud import CloudName
@@ -236,3 +237,61 @@ def test_grant_on_a_domain_the_caller_does_not_manage_is_403(world: ConnectorsWo
     assert response.status_code == 403
     assert response.json()["reason"] == "policy_manage_required"
     assert _worker_policy(world) is None
+
+
+def test_revoke_without_policy_manage_on_the_domains_is_403_and_changes_nothing(
+    world: ConnectorsWorld,
+) -> None:
+    _create(world, "gw-a", FINANCE)
+    assert _call(world, "POST", "gw-a").status_code == 200
+    before = _worker_policy(world)
+    response = _call(world, "DELETE", "gw-a", who=CONTROL_ONLY_ADMIN)
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "policy_manage_required"
+    assert _worker_policy(world) == before
+
+
+def test_revoke_with_a_truncated_connector_list_fails_closed(
+    world: ConnectorsWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _create(world, "gw-a", FINANCE)
+    _create(world, "gw-b", OPERATIONS)
+    assert _call(world, "POST", "gw-a").status_code == 200
+    before = _worker_policy(world)
+    monkeypatch.setattr(worker_access, "_LIMIT", 2)  # two configs fill the page: may be truncated
+    response = _call(world, "DELETE", "gw-a")
+    assert response.status_code == 409, response.text
+    assert response.json()["reason"] == "connector_list_truncated"
+    assert _worker_policy(world) == before
+
+
+def test_grant_refuses_before_any_write_when_the_shared_assignment_spans_unmanaged_domains(
+    world: ConnectorsWorld,
+) -> None:
+    _create(world, "gw-a", FINANCE)
+    _create(world, "gw-b", OPERATIONS)
+    assert _call(world, "POST", "gw-a").status_code == 200
+    policy = _worker_policy(world)
+    assert policy is not None
+    # The shared assignment already names a domain the caller cannot manage (set by someone else).
+    widened = tuple(
+        a.model_copy(update={"domain_ids": (*a.domain_ids, DOMAIN)})
+        if a.assignment_id == ASSIGNMENT
+        else a
+        for a in policy.role_assignments
+    )
+    world.policies.put_principal(
+        policy.model_copy(
+            update={
+                "role_assignments": widened,
+                "domain_memberships": (*policy.domain_memberships, DOMAIN),
+            }
+        )
+    )
+    before = _worker_policy(world)
+    records = len(world.records())
+    response = _call(world, "POST", "gw-b")
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "worker_assignment_spans_unmanaged_domains"
+    assert _worker_policy(world) == before  # no membership was written either
+    assert not any(r.get("operation") == "policy.membership_add" for r in world.records()[records:])

@@ -20,6 +20,7 @@ from neurosphere_core.errors import DependencyTransientError
 
 from neurosphere_api.admin.system.checklist import build_checklist
 from neurosphere_api.admin.system.deps import AdminScope
+from neurosphere_api.admin.system.ingestion import read_ingestion
 from neurosphere_api.admin.system.models import (
     ChecklistPage,
     ComponentView,
@@ -79,8 +80,9 @@ def build_router() -> APIRouter:
     router = APIRouter(tags=["admin-system"])
 
     @router.get("/status", response_model=SystemStatus)
-    async def system_status(request: Request, _scope: AdminScope, plane: Plane) -> SystemStatus:
+    async def system_status(request: Request, scope: AdminScope, plane: Plane) -> SystemStatus:
         registry = _registry(request)
+        ingestion = await read_ingestion(request, scope)
         components = [
             ComponentView(
                 name=s.name,
@@ -94,18 +96,21 @@ def build_router() -> APIRouter:
         ]
         return SystemStatus(
             ready=registry.ready,
+            attention=(not registry.ready) or ingestion.state != "ok",
+            ingestion=ingestion,
             components=components,
             probes=await _probes(request, plane),
             stored_settings=stored_state(plane.applied),
         )
 
     @router.get("/checklist", response_model=ChecklistPage)
-    async def system_checklist(request: Request, _scope: AdminScope, plane: Plane) -> ChecklistPage:
+    async def system_checklist(request: Request, scope: AdminScope, plane: Plane) -> ChecklistPage:
         items = build_checklist(
             _registry(request),
             plane.applied,
             registered_write_targets=_registered_write_targets(request),
             customer_binding=plane.customer_binding,
+            ingestion=await read_ingestion(request, scope),
         )
         return ChecklistPage(items=items)
 
