@@ -7,6 +7,7 @@ import {
   A11Y_TAGS,
   type AxeRecord,
   type Impact,
+  type LayoutChoice,
   type Mode,
   RECORD_DIR,
   type StyleId,
@@ -25,6 +26,8 @@ export {
   ALL_IMPACTS,
   type AxeRecord,
   type Impact,
+  LAYOUTS,
+  type LayoutChoice,
   MODES,
   type Mode,
   PACKS,
@@ -45,13 +48,20 @@ export const TABSTER_SENTINEL = "[data-tabster-dummy]";
 /** Seeds the persisted theme and sandbox preferences before any page script runs. */
 export async function seedPreferences(
   page: Page,
-  opts: { mode: Mode; packId?: string; styleId?: StyleId; sandbox?: boolean },
+  opts: {
+    mode: Mode;
+    packId?: string;
+    styleId?: StyleId;
+    layoutId?: LayoutChoice;
+    sandbox?: boolean;
+  },
 ): Promise<void> {
   await page.addInitScript(
     (p) => {
-      // styleId is written only when a style is given, exactly as the store does.
+      // styleId and layoutId are written only when given, exactly as the store does.
       const stored: Record<string, string> = { packId: p.packId, themeName: p.mode };
       if (p.styleId) stored["styleId"] = p.styleId;
+      if (p.layoutId) stored["layoutId"] = p.layoutId;
       window.localStorage.setItem("ns.theme", JSON.stringify(stored));
       if (p.sandbox) {
         window.localStorage.setItem(
@@ -64,6 +74,7 @@ export async function seedPreferences(
       mode: opts.mode,
       packId: opts.packId ?? "default",
       styleId: opts.styleId ?? "",
+      layoutId: opts.layoutId ?? "",
       sandbox: opts.sandbox ?? false,
     },
   );
@@ -131,6 +142,8 @@ export function record(rec: AxeRecord): void {
     rec.mode,
     rec.packId,
     rec.styleId ?? "",
+    // Appended only when a layout was seeded, so the keys of existing records are unchanged.
+    ...(rec.layoutId === undefined ? [] : [rec.layoutId]),
     rec.sandboxMode,
   ]
     .join("__")

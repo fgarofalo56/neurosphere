@@ -14,6 +14,7 @@ import {
   THEME_PACKS,
   reloadStoredTheme,
   useThemeStore,
+  type LayoutId,
   type ThemeName,
   type UiStyleId,
 } from "../design-system";
@@ -28,6 +29,22 @@ import { accountWith, domainEntry, stubResizeObserver } from "./test-support";
  * single request the app makes, nor any route-guard outcome. The baseline is the default pack in
  * light mode; every other pack and mode must reproduce it exactly.
  */
+
+/**
+ * PRP-142: a fake READY Console layout (the real one is a placeholder until item 4). Its shell is
+ * the contract placeholder shell; its home is a heading only, so the home route is compared on the
+ * shell's own requests and every page route on the full request set.
+ */
+vi.mock("./layouts/console", async () => {
+  const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
+  return {
+    consoleLayoutModule: {
+      Shell: PlaceholderShell,
+      Home: () => <h1>Console home</h1>,
+      ready: true,
+    },
+  };
+});
 
 beforeAll(stubResizeObserver);
 beforeEach(() => {
@@ -111,6 +128,7 @@ interface Observed {
   readonly pack: string | null;
   readonly mode: string | null;
   readonly style: string | null;
+  readonly layout: string | null;
   readonly live: boolean;
 }
 
@@ -120,8 +138,9 @@ async function observe(
   packId: string,
   mode: ThemeName,
   styleId: UiStyleId = DEFAULT_UI_STYLE_ID,
+  layoutId: LayoutId = "classic",
 ): Promise<Observed> {
-  useThemeStore.setState({ packId, themeName: mode, styleId });
+  useThemeStore.setState({ packId, themeName: mode, styleId, layoutId });
   const account: AccountInfo = accountWith(`home-${crypto.randomUUID()}`, ["Viewer"]);
   const fetchImpl = vi.fn<typeof fetch>((input) =>
     Promise.resolve(answer(String(input), scenario)),
@@ -171,6 +190,7 @@ async function observe(
     pack: root?.getAttribute("data-theme-pack") ?? null,
     mode: root?.getAttribute("data-theme") ?? null,
     style: root?.getAttribute("data-ui-style") ?? null,
+    layout: root?.getAttribute("data-ui-layout") ?? null,
     live: container.querySelector("[data-slot='live-indicator']") !== null,
   };
   unmount();
@@ -251,5 +271,55 @@ describe("UI styles do not change requests or route-guard outcomes", () => {
     expect(enterprise.live).toBe(false);
     expect(ops.live).toBe(true);
     expect(ops.requests).toEqual(enterprise.requests);
+  }, 60_000);
+});
+
+describe("layouts do not change requests or route-guard outcomes (PRP-142)", () => {
+  const PAGE_CASES = CASES.filter(([path]) => path !== "/");
+
+  it("classic is the layout of every run above and is the provider's data-ui-layout", async () => {
+    const run = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "light");
+    expect(run.layout).toBe("classic");
+    expect(run.requests.length).toBeGreaterThan(0);
+  }, 60_000);
+
+  for (const [path, scenario] of PAGE_CASES) {
+    it(`${path} (${scenario}) is identical in classic and in a ready layout, every mode`, async () => {
+      const baseline = await observe(path, scenario, DEFAULT_THEME_PACK_ID, "light");
+      expect(baseline.layout).toBe("classic");
+      for (const layoutId of ["classic", "console"] as const) {
+        for (const mode of THEME_NAMES) {
+          const run = await observe(
+            path,
+            scenario,
+            DEFAULT_THEME_PACK_ID,
+            mode,
+            DEFAULT_UI_STYLE_ID,
+            layoutId,
+          );
+          // The layout really was applied, so identical requests are not a vacuous result.
+          expect(run.layout).toBe(layoutId);
+          expect(run.style).toBe(layoutId === "console" ? "ops-console" : DEFAULT_UI_STYLE_ID);
+          expect(run.requests).toEqual(baseline.requests);
+          expect(run.outcome).toBe(baseline.outcome);
+        }
+      }
+    }, 60_000);
+  }
+
+  it("the home route: a layout's chrome adds no request beyond what classic makes", async () => {
+    const classic = await observe("/", "allowed", DEFAULT_THEME_PACK_ID, "light");
+    const layout = await observe(
+      "/",
+      "allowed",
+      DEFAULT_THEME_PACK_ID,
+      "light",
+      DEFAULT_UI_STYLE_ID,
+      "console",
+    );
+    expect(layout.layout).toBe("console");
+    const classicKeys = new Set(classic.requests.map((r) => `${r.method} ${r.url}`));
+    const extra = layout.requests.filter((r) => !classicKeys.has(`${r.method} ${r.url}`));
+    expect(extra).toEqual([]);
   }, 60_000);
 });
