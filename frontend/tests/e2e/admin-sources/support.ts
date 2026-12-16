@@ -19,9 +19,28 @@ export async function actAsAdmin(page: Page): Promise<void> {
 }
 
 export async function axeViolations(page: Page) {
+  // After a modal dialog closes, Fluent's Tabster lifts `aria-hidden` from the app root a moment
+  // later; axe run in that gap reports aria-hidden-focus on `#root` (issue 472). Wait for the root
+  // to be exposed again unless a dialog is open. A root that stays hidden still fails below.
+  await page
+    .waitForFunction(
+      () =>
+        document.querySelector('[role="dialog"]') !== null ||
+        document.getElementById("root")?.getAttribute("aria-hidden") !== "true",
+      undefined,
+      { timeout: 5000 },
+    )
+    .catch(() => undefined);
   const results = await new AxeBuilder({ page })
     .withTags([...WCAG_TAGS])
     .exclude("[data-tabster-dummy]")
     .analyze();
-  return results.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
+  // Each node's selector and markup are part of the result, so a CI failure names the element
+  // (issue 472: an intermittent aria-hidden-focus whose node was never recorded).
+  return results.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    nodes: v.nodes.length,
+    elements: v.nodes.map((n) => `${n.target.join(" ")} :: ${n.html.slice(0, 240)}`),
+  }));
 }
