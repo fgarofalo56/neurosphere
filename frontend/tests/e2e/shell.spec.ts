@@ -220,9 +220,10 @@ test("domain switcher lists domains, writes the URL and carries it into nav link
   await expect(page.getByRole("option", { name: "Finance" })).toBeVisible();
   await expect(
     page.getByRole("option", {
-      name: "commercial:e2e:sandbox:domain:viewer-only (name unavailable)",
+      name: /^Viewer only/,
     }),
   ).toBeVisible();
+  await expect(page.getByRole("option", { name: /name unavailable/ })).toHaveCount(0);
   await page.getByRole("option", { name: "Finance" }).click();
 
   await expect(page).toHaveURL(new RegExp(`domain_id=${encodeURIComponent(DOMAIN_OK)}`));

@@ -1,7 +1,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// These tests parse every source file; a loaded machine or CI shard exceeds the 5 s default.
+vi.setConfig({ testTimeout: 30_000 });
 
 /**
  * PRP-142: there is one set of pages. No file under `src/features/` reads the layout, except the

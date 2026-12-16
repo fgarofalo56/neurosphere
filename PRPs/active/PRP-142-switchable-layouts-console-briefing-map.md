@@ -410,9 +410,9 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
-| 1 Layout contract, store, shell seam, switcher | in-progress | item worktree | opus; review required; dispatched 2026-12-16 |
-| 2 Shared primitives | todo | | review required |
-| 3 Map renderer split and estate canvas | todo | | |
+| 1 Layout contract, store, shell seam, switcher | merged | worktree-agent-a76e8a0715217936d | opus; review APPROVE; typecheck, lint, vitest 1900 pass (2 scanner tests needed a 30 s timeout under load), Playwright shell/aria-tree/keyboard 115 pass; Snyk 0 new; merge 16cb419d; 2026-12-16 |
+| 2 Shared primitives | in-progress | item worktree | review required; dispatched 2026-12-16 |
+| 3 Map renderer split and estate canvas | in-progress | item worktree | dispatched 2026-12-16 |
 | 4 Console shell and home | todo | | review required |
 | 5 Briefing shell and home | todo | | review required |
 | 6 Map shell and home | todo | | review required |
