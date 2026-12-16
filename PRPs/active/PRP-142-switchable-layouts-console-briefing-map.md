@@ -411,11 +411,11 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
 | 1 Layout contract, store, shell seam, switcher | merged | worktree-agent-a76e8a0715217936d | opus; review APPROVE; typecheck, lint, vitest 1900 pass (2 scanner tests needed a 30 s timeout under load), Playwright shell/aria-tree/keyboard 115 pass; Snyk 0 new; merge 16cb419d; 2026-12-16 |
-| 2 Shared primitives | in-progress | item worktree | review required; dispatched 2026-12-16 |
-| 3 Map renderer split and estate canvas | in-progress | item worktree | dispatched 2026-12-16 |
-| 4 Console shell and home | todo | | review required |
-| 5 Briefing shell and home | todo | | review required |
-| 6 Map shell and home | todo | | review required |
+| 2 Shared primitives | merged | worktree-agent-ad67114c4e749d28d | review APPROVE; typecheck, lint, vitest 763 touched pass; Snyk 0; merge 6dcbaeba; 2026-12-16 |
+| 3 Map renderer split and estate canvas | merged | worktree-agent-ad63b5e2193aa41df | typecheck, lint, vitest 407 touched pass; entry chunk 2575 to 1512 kB, entry-chunk test pass; Snyk 0; merge d7ecab8c; 2026-12-16 |
+| 4 Console shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
+| 5 Briefing shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
+| 6 Map shell and home | in-progress | item worktree | review required; dispatched 2026-12-16 |
 | 7 Cost and usage pages | todo | | |
 | 8 Agents and map pages | todo | | |
 | 9 Catalog pages | todo | | |
