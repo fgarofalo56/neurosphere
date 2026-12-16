@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { QueryProvider, createApiClient } from "../../../api/index.js";
+import { canonicalIdsOutsideSlot } from "../../governance/shared/idSlotSupport";
 import { ConfirmationDialog } from "../components";
 import fixture from "../__fixtures__/button-intent-request.json";
 import { actionsNavItems, actionsRoutes, buildDraftIntentRequest } from "../index";
@@ -522,5 +523,56 @@ describe("propose model swap (button flow)", () => {
     expect(withoutKey(body)).toEqual(withoutKey(fixture));
     const confirm = calls.find((c) => c.path.endsWith("/confirm"));
     expect(confirm?.body).toEqual({ confirmation_hash: HASH });
+  });
+});
+
+describe("PRP-142 item 10: names and next steps", () => {
+  it("the confirmation keeps the exact target id (in its id slot), version and every diff operation", async () => {
+    setup(DETAIL_PATH, { [`GET ${BASE}/${INTENT_ID}`]: { status: 200, body: view() } });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Review and confirm" }));
+    const dialog = await screen.findByRole("alertdialog", { hidden: true });
+    const target = within(dialog).getByTestId("confirm-target");
+    expect(target.textContent).toBe(TARGET);
+    expect(target.querySelector('[data-slot="entity-id"]')?.textContent).toBe(TARGET);
+    expect(within(dialog).getByTestId("confirm-version").textContent).toBe("etag-7");
+    expect(within(dialog).getAllByTestId("diff-op")).toHaveLength(2);
+  });
+
+  it("the detail page shows the target by name with its exact id inside the id slot", async () => {
+    setup(DETAIL_PATH, { [`GET ${BASE}/${INTENT_ID}`]: { status: 200, body: view() } });
+    const target = await screen.findByTestId("detail-target");
+    expect(target.querySelector('[data-slot="entity-id"]')?.textContent).toBe(TARGET);
+    expect(within(target).getByText("Support gpt")).toBeTruthy();
+    expect(screen.getByTestId("detail-version").textContent).toBe("etag-7");
+    expect(canonicalIdsOutsideSlot(screen.getByTestId("action-detail"))).toEqual([]);
+  });
+
+  it("the list shows each target by name with the id in the id slot", async () => {
+    setup(`/actions?domain_id=${encodeURIComponent(DOMAIN)}`, {
+      [`GET ${BASE}`]: { status: 200, body: { items: [view()], next_cursor: null } },
+    });
+    const row = await screen.findByTestId("action-row");
+    expect(row.querySelector('[data-slot="entity-id"]')?.textContent).toBe(TARGET);
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("an empty list links to the propose page for the same domain", async () => {
+    setup(`/actions?domain_id=${encodeURIComponent(DOMAIN)}`, {
+      [`GET ${BASE}`]: { status: 200, body: { items: [], next_cursor: null } },
+    });
+    const empty = await screen.findByTestId("empty-state");
+    const href = new URL(within(empty).getByRole("link").getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/actions/propose");
+    expect(href.searchParams.get("domain_id")).toBe(DOMAIN);
+  });
+
+  it("shows a 403 as No access", async () => {
+    setup(`/actions?domain_id=${encodeURIComponent(DOMAIN)}`, {
+      [`GET ${BASE}`]: problem(403, "forbidden"),
+    });
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeTruthy();
+    expect(denied.textContent).toContain("You do not have access to this domain");
   });
 });

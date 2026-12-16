@@ -8,6 +8,7 @@ import { ViolationPage } from "./ViolationPage";
 import { ViolationsPage } from "./ViolationsPage";
 import { VIOLATION_LINKS } from "./violationLinks";
 import { VIOLATION_STRINGS } from "./violationStrings";
+import { canonicalIdsOutsideSlot } from "../shared/idSlotSupport";
 
 // SYNTHETIC fixtures only.
 
@@ -355,5 +356,91 @@ describe("violation page", () => {
   it("shows not found on 404", async () => {
     setup(DETAIL("viol-x"), () => problem(404, "unexpected", "violation_not_found"));
     expect(await screen.findByTestId("violation-not-found")).toBeInTheDocument();
+  });
+});
+
+describe("PRP-142 item 10: plain status, names and next steps", () => {
+  const CANON = ["commercial", "e2e", "sandbox", "agent", "support-bot"].join(":");
+
+  it("shows what happened and what state it is in, not the enum value", async () => {
+    setup(LIST, listResponder);
+    const rows = await screen.findAllByTestId("violation-row");
+    expect(within(rows[0] as HTMLElement).getByText("Found, not yet resolved")).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).queryByText("Open")).toBeNull();
+  });
+
+  it("shows a resolved and an excepted violation in plain words", async () => {
+    setup(LIST, () =>
+      json({
+        items: [
+          view(violation("viol-r", { status: "resolved" })),
+          view(violation("viol-x", { status: "excepted" })),
+          view(violation("viol-s", { status: "superseded" })),
+        ],
+        next_cursor: null,
+      }),
+    );
+    expect(await screen.findByText("Found, then resolved")).toBeInTheDocument();
+    expect(screen.getByText("Found, covered by an approved exception")).toBeInTheDocument();
+    expect(screen.getByText("Replaced by a newer finding")).toBeInTheDocument();
+  });
+
+  it("keeps the subject id inside the id slot and its link name exact", async () => {
+    setup(LIST, () =>
+      json({
+        items: [
+          view(violation("viol-c", { subject: { canonical_id: CANON, entity_type: "agent" } })),
+        ],
+        next_cursor: null,
+      }),
+    );
+    const row = await screen.findByTestId("violation-row");
+    expect(within(row).getByText("Support bot")).toBeInTheDocument();
+    expect(row.querySelector('[data-slot="entity-id"]')?.textContent).toBe(CANON);
+    expect(within(row).getByRole("link", { name: `Open violation ${CANON}` })).toBeInTheDocument();
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("the empty list points at the policies page", async () => {
+    setup(LIST, () => json({ items: [], next_cursor: null }));
+    const empty = await screen.findByTestId("empty-state");
+    const href = new URL(within(empty).getByRole("link").getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/governance/policies");
+    expect(href.searchParams.get("domain_id")).toBe(DOMAIN);
+  });
+
+  it("shows a switched-off policy engine as Not enabled with the admin link", async () => {
+    setup(LIST, () => problem(503, "capability_unavailable", "disabled_by_policy"));
+    const off = await screen.findByTestId("engine-off");
+    expect(within(off).getByText("Not enabled")).toBeInTheDocument();
+    expect(within(off).getByRole("link").getAttribute("href")).toBe("/admin/system");
+  });
+
+  it("shows 403 as No access", async () => {
+    setup(LIST, () => problem(403, "forbidden", "govpolicy_read_forbidden"));
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeInTheDocument();
+  });
+
+  it("the detail page shows the plain status, an id slot and a next step for no exceptions", async () => {
+    setup(
+      DETAIL("viol-a"),
+      detailResponder(
+        violation("viol-a", { subject: { canonical_id: CANON, entity_type: "agent" } }),
+      ),
+    );
+    const detail = await screen.findByTestId("violation-detail");
+    expect(within(detail).getByText("Found, not yet resolved")).toBeInTheDocument();
+    expect(detail.querySelector('[data-slot="entity-id"]')?.textContent).toBe(CANON);
+    const none = await screen.findByTestId("no-exceptions");
+    expect(within(none).getByText(VIOLATION_STRINGS.detail.noExceptionsNext)).toBeInTheDocument();
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("a missing violation links back to the list", async () => {
+    setup(DETAIL("viol-gone"), () => problem(404, "not_found", "violation_not_found"));
+    const missing = await screen.findByTestId("violation-not-found");
+    const href = new URL(within(missing).getByRole("link").getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/governance/violations");
   });
 });

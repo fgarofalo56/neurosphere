@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { useSelectedDomain } from "../../app/domain";
-import { EmptyState, LoadingState, PageTemplate } from "../../design-system";
+import { EmptyStateWithNext, LoadingState, PageTemplate } from "../../design-system";
 import { EmergencyBanner, QueryErrorState } from "../actions/components";
 import { NoDataEmptyState } from "../source-status";
 import { GatewayModePanel } from "./GatewayModePanel";
@@ -51,11 +51,11 @@ function Body({ domainId }: { readonly domainId: string }): ReactElement {
 export function GatewaysPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.description}>
+    <PageTemplate title={STRINGS.title} summary={STRINGS.description} help={STRINGS.help}>
       <EmergencyBanner />
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : (
         <Body key={domainId} domainId={domainId} />

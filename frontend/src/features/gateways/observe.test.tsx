@@ -175,3 +175,35 @@ describe("gateway detail", () => {
     expect(await screen.findByTestId("gateway-required")).toBeInTheDocument();
   });
 });
+
+describe("PRP-142 item 10: every empty state has a next step", () => {
+  const entry = `/gateways/detail?gateway_id=${GW}`;
+
+  it("an unsynced inventory links to Admin Gateways", async () => {
+    setup(entry, { [gatewayPath(DOMAIN, GW)]: { status: 200, body: registration } });
+    const empty = await screen.findByTestId("inventory-empty");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/admin/gateways");
+  });
+
+  it("an unknown gateway links back to the gateways list", async () => {
+    setup(entry, {});
+    const missing = await screen.findByTestId("gateway-not-found");
+    expect(within(missing).getByRole("link").getAttribute("href")).toBe("/gateways");
+  });
+
+  it("a missing gateway id links back to the gateways list", async () => {
+    setup("/gateways/detail", {});
+    const required = await screen.findByTestId("gateway-required");
+    expect(within(required).getByRole("link").getAttribute("href")).toBe("/gateways");
+  });
+
+  it("keeps the page top to one short sentence", async () => {
+    setup(entry, {
+      [gatewayPath(DOMAIN, GW)]: { status: 200, body: registration },
+      [gatewayInventoryPath(DOMAIN, GW)]: { status: 200, body: inventory },
+    });
+    await screen.findByTestId("inventory-apis");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+  });
+});

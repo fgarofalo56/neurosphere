@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../../../api";
+import { canonicalIdsOutsideSlot } from "../shared/idSlotSupport";
 import { ExceptionsPage } from "./ExceptionsPage";
 import { ViolationPage } from "./ViolationPage";
 import {
@@ -426,3 +427,25 @@ function renderWithFetch(fetchImpl: typeof fetch): void {
     </QueryProvider>,
   );
 }
+
+describe("PRP-142 item 10: names and next steps on the exceptions list", () => {
+  const CANON = ["commercial", "e2e", "sandbox", "agent", "support-bot"].join(":");
+
+  it("shows the subject by name with its exact id inside the id slot", async () => {
+    setup(LIST, () => json({}), [
+      exceptionView("exc-1", { subject: { canonical_id: CANON, entity_type: "agent" } }),
+    ]);
+    const row = await screen.findByTestId("exception-row");
+    expect(within(row).getByText("Support bot")).toBeInTheDocument();
+    expect(row.querySelector('[data-slot="entity-id"]')?.textContent).toBe(CANON);
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("an empty list points at the violations an exception could cover", async () => {
+    setup(LIST, () => json({}), []);
+    const empty = await screen.findByTestId("empty-state");
+    const href = new URL(within(empty).getByRole("link").getAttribute("href") ?? "", "http://x");
+    expect(href.pathname).toBe("/governance/violations");
+    expect(href.searchParams.get("domain_id")).toBe(DOMAIN);
+  });
+});

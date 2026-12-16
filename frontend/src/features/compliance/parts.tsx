@@ -9,7 +9,7 @@ import {
   type DataTableColumn,
   type StatusTone,
 } from "../../design-system";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
+import { NoAccessState } from "../governance/shared/states";
 import type { AuditDomain } from "../audit/types";
 import { countText, type Observation, type SummaryWord, type SupportStatus } from "./data";
 import { STRINGS } from "./strings";
@@ -51,7 +51,7 @@ export function ProblemState({
   readonly onRetry: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
-    return <ForbiddenState workspace={STRINGS.workspace} correlationId={error.correlationId} />;
+    return <NoAccessState what={STRINGS.noAccessWhat} correlationId={error.correlationId} />;
   }
   const reference =
     "correlationId" in error && typeof error.correlationId === "string" && error.correlationId

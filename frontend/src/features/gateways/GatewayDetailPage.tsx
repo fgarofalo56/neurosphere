@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
   LoadingState,
   PageTemplate,
   Panel,
@@ -14,6 +14,8 @@ import { EmergencyBanner, QueryErrorState } from "../actions/components";
 import { GatewayObserveSummary } from "./GatewayObserveSummary";
 import { useGatewayDetail, useGatewayInventory } from "./hooks";
 import { GATEWAYS_ROUTE } from "./paths";
+
+const ADMIN_GATEWAYS_PATH = "/admin/gateways";
 import { STRINGS } from "./strings";
 import type { BackendEntry, GatewayInventory, GatewayRegistration } from "./types";
 
@@ -48,7 +50,10 @@ function Section<T>({
   return (
     <Panel title={`${title} (${String(rows.length)})`} testId={testId}>
       {rows.length === 0 ? (
-        <EmptyState title={D.emptyTable} />
+        <EmptyStateWithNext
+          title={D.emptyTable}
+          next={{ label: D.emptyTableNext, to: ADMIN_GATEWAYS_PATH }}
+        />
       ) : (
         <DataTable
           label={title}
@@ -218,7 +223,10 @@ function Inventory({
     if (query.error.status === 404) {
       return (
         <div data-testid="inventory-empty">
-          <EmptyState title={D.noInventory} />
+          <EmptyStateWithNext
+            title={D.noInventory}
+            next={{ label: D.noInventoryNext, to: ADMIN_GATEWAYS_PATH }}
+          />
         </div>
       );
     }
@@ -286,7 +294,10 @@ function Body({
     if (query.error.status === 404) {
       return (
         <div data-testid="gateway-not-found">
-          <EmptyState title={D.notFound} />
+          <EmptyStateWithNext
+            title={D.notFound}
+            next={{ label: D.back, to: `/${GATEWAYS_ROUTE}` }}
+          />
         </div>
       );
     }
@@ -322,17 +333,21 @@ export function GatewayDetailPage(): ReactElement {
   return (
     <PageTemplate
       title={D.title}
-      description={D.description}
+      summary={D.description}
+      help={D.help}
       actions={<Link to={`/${GATEWAYS_ROUTE}`}>{D.back}</Link>}
     >
       <EmergencyBanner />
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : gatewayId === "" ? (
         <div data-testid="gateway-required">
-          <EmptyState title={D.idRequired} />
+          <EmptyStateWithNext
+            title={D.idRequired}
+            next={{ label: D.back, to: `/${GATEWAYS_ROUTE}` }}
+          />
         </div>
       ) : (
         <Body key={`${domainId}/${gatewayId}`} domainId={domainId} gatewayId={gatewayId} />

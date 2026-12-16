@@ -12,8 +12,8 @@ import { useState, type ReactElement } from "react";
 import { useSearchParams } from "react-router";
 import { ForbiddenError, type ApiError } from "../../../api/index.js";
 import { useSelectedDomain } from "../../../app/domain";
-import { EmptyState, ErrorState, LoadingState, PageTemplate } from "../../../design-system";
-import { ForbiddenState } from "../../workspaces/ForbiddenState";
+import { EmptyStateWithNext, ErrorState, LoadingState, PageTemplate } from "../../../design-system";
+import { NoAccessState, NotEnabledState } from "../shared/states";
 import { useCreatePolicy, useGovernanceStatus, usePolicy, useSaveDraft } from "./data";
 import {
   KNOWN_RULE_KINDS,
@@ -29,7 +29,7 @@ import {
   type RuleErrors,
 } from "./editorModel";
 import { EDITOR_STRINGS as S } from "./editorStrings";
-import { GOVPOLICY_DOMAIN_PARAM, GOVPOLICY_POLICY_PARAM } from "./paths";
+import { GOVPOLICY_DOMAIN_PARAM, GOVPOLICY_POLICIES_ROUTE, GOVPOLICY_POLICY_PARAM } from "./paths";
 import { AppliesToForm, formFor } from "./ruleForms";
 import { LIMITS, MODES, SEVERITIES, type PolicyFieldsDraft } from "./ruleForms/validation";
 import { MODE_LABELS, RULE_KIND_LABELS, SEVERITY_LABELS, SHARED_STRINGS, labelOf } from "./strings";
@@ -90,20 +90,25 @@ function LoadError({
   readonly onRetry: () => void;
 }): ReactElement {
   if (error instanceof ForbiddenError || error.status === 403) {
-    return <ForbiddenState workspace="governance policy" correlationId={error.correlationId} />;
+    return <NoAccessState what="governance policy" correlationId={error.correlationId} />;
   }
   if (isUnavailable(error)) {
     return (
-      <ErrorState
-        tone="warning"
+      <NotEnabledState
+        what="Policy editing"
         testId="policy-unavailable"
-        title={S.unavailableTitle}
-        message={`${S.unavailableMessage} ${error.problem?.reason ?? SHARED_STRINGS.unknown}.`}
+        detail={`Reason: ${error.problem?.reason ?? SHARED_STRINGS.unknown}.`}
       />
     );
   }
   if (error.status === 404) {
-    return <EmptyState testId="policy-not-found" title={S.notFound} />;
+    return (
+      <EmptyStateWithNext
+        testId="policy-not-found"
+        title={S.notFound}
+        next={{ label: S.backToList, to: `/${GOVPOLICY_POLICIES_ROUTE}` }}
+      />
+    );
   }
   return (
     <ErrorState
@@ -627,7 +632,9 @@ export function PolicyEditorPage(): ReactElement {
   const title = isNew ? S.titleNew : S.titleEdit;
   let content: ReactElement;
   if (domainId === "") {
-    content = <EmptyState testId="no-domain" title={S.noDomain} />;
+    content = (
+      <EmptyStateWithNext testId="no-domain" title={S.noDomain} nextText={S.noDomainNext} />
+    );
   } else if (isNew) {
     content = (
       <EditorBody
@@ -659,7 +666,7 @@ export function PolicyEditorPage(): ReactElement {
   }
 
   return (
-    <PageTemplate title={title} description={S.description} data-testid="policy-editor">
+    <PageTemplate title={title} summary={S.description} help={S.help} data-testid="policy-editor">
       {notice === undefined ? null : (
         <MessageBar intent="success" data-testid="save-notice">
           <MessageBarBody>{notice}</MessageBarBody>

@@ -9,7 +9,7 @@ import type { ReactElement, ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { ApiError } from "../../../api/index.js";
 import {
-  EmptyState,
+  EmptyStateWithNext,
   ErrorState,
   LoadingState,
   PageTemplate,
@@ -17,11 +17,12 @@ import {
   Timestamp,
   type StatusTone,
 } from "../../../design-system";
-import { ForbiddenState } from "../../workspaces/ForbiddenState";
+import { NoAccessState, NotEnabledState } from "../shared/states";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "../../admin/notifications/paths";
 import { entityHref } from "../../catalog/paths";
 import { actionIntentHref, auditHref, interactionHref, violationHref } from "../policy/paths";
 import { useGovernanceTrail } from "./data";
+import { GOVPOLICY_VIOLATIONS_ROUTE } from "../policy/paths";
 import { GOVERNANCE_TRAIL_VIOLATION_PARAM } from "./paths";
 import { STRINGS } from "./strings";
 import type { GovernanceTrail, TrailStep, TrailStepStatus } from "./types";
@@ -176,10 +177,12 @@ function StepRow({
                 {refs.map((r) => (
                   <li key={`${r.text}`}>
                     {r.href === null ? (
-                      <span className={styles.mono}>{r.text}</span>
+                      <span className={styles.mono} data-slot="entity-id">
+                        {r.text}
+                      </span>
                     ) : (
                       <Link to={r.href} className={`${styles.link} ${styles.mono}`}>
-                        {r.text}
+                        <span data-slot="entity-id">{r.text}</span>
                       </Link>
                     )}
                   </li>
@@ -193,7 +196,9 @@ function StepRow({
               STRINGS.sourcesNone
             ) : (
               <>
-                <span className={styles.mono}>{step.audit_ids.join(", ")}</span>{" "}
+                <span className={styles.mono} data-slot="entity-id">
+                  {step.audit_ids.join(", ")}
+                </span>{" "}
                 <Link to={auditHref(trail.domain_id)} className={styles.link}>
                   {STRINGS.openAuditLog}
                 </Link>
@@ -259,8 +264,15 @@ function TrailBody({ trail }: { readonly trail: GovernanceTrail }): ReactElement
   return (
     <div className={styles.stack}>
       <p className={styles.muted}>
-        {STRINGS.violationLabel}: <span className={styles.mono}>{trail.violation_id}</span>.{" "}
-        {STRINGS.domainLabel}: <span className={styles.mono}>{trail.domain_id}</span>.
+        {STRINGS.violationLabel}:{" "}
+        <span className={styles.mono} data-slot="entity-id">
+          {trail.violation_id}
+        </span>
+        . {STRINGS.domainLabel}:{" "}
+        <span className={styles.mono} data-slot="entity-id">
+          {trail.domain_id}
+        </span>
+        .
       </p>
       <Banners trail={trail} />
       <ol className={styles.list} aria-label={STRINGS.stepsLabel} data-testid="trail-steps">
@@ -284,10 +296,7 @@ export function TrailProblem({
   switch (error.status) {
     case 403:
       return (
-        <ForbiddenState
-          workspace={STRINGS.forbiddenWorkspace}
-          correlationId={error.correlationId}
-        />
+        <NoAccessState what={STRINGS.forbiddenWorkspace} correlationId={error.correlationId} />
       );
     case 404:
       return (
@@ -309,11 +318,10 @@ export function TrailProblem({
       );
     case 503:
       return (
-        <ErrorState
-          tone="warning"
-          title={STRINGS.unavailableTitle}
-          message={`${STRINGS.unavailableBody}${reference}`}
+        <NotEnabledState
+          what="The governance plane"
           testId="trail-unavailable"
+          detail={`${STRINGS.unavailableBody}${reference}`}
         />
       );
     default:
@@ -340,7 +348,12 @@ export function TrailPage(): ReactElement {
   let body: ReactNode;
   if (violationId === "") {
     body = (
-      <EmptyState title={STRINGS.emptyTitle} description={STRINGS.emptyBody} testId="trail-empty" />
+      <EmptyStateWithNext
+        title={STRINGS.emptyTitle}
+        description={STRINGS.emptyBody}
+        next={{ label: STRINGS.emptyNext, to: `/${GOVPOLICY_VIOLATIONS_ROUTE}` }}
+        testId="trail-empty"
+      />
     );
   } else if (query.isPending) {
     body = <LoadingState label={STRINGS.loading} rows={4} />;
@@ -353,7 +366,8 @@ export function TrailPage(): ReactElement {
   return (
     <PageTemplate
       title={STRINGS.pageTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       data-testid="trail-page"
       busy={violationId !== "" && query.isPending}
     >

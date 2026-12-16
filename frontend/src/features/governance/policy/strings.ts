@@ -42,6 +42,22 @@ export const VIOLATION_STATUS_LABELS: Readonly<Record<string, string>> = {
   superseded: "Superseded",
 };
 
+/**
+ * PRP-142: what happened and what state it is in, in plain words, instead of the enum value.
+ * A status this UI does not know is shown as received.
+ */
+export const VIOLATION_STATUS_PHRASES: Readonly<Record<string, string>> = {
+  open: "Found, not yet resolved",
+  excepted: "Found, covered by an approved exception",
+  resolved: "Found, then resolved",
+  superseded: "Replaced by a newer finding",
+};
+
+export function violationPhrase(status: string | null | undefined): string {
+  if (status === null || status === undefined || status === "") return UNKNOWN;
+  return VIOLATION_STATUS_PHRASES[status] ?? status;
+}
+
 export const EXCEPTION_STATUS_LABELS: Readonly<Record<string, string>> = {
   requested: "Requested",
   approved: "Approved",

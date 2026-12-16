@@ -9,6 +9,7 @@ import { PolicyPage } from "./PolicyPage";
 import { POLICY_STRINGS } from "./policyStrings";
 import { SDK_STATEMENT } from "./capabilities";
 import { SHARED_STRINGS } from "./strings";
+import { canonicalIdsOutsideSlot } from "../shared/idSlotSupport";
 
 // SYNTHETIC mock data only; the page is rendered against the real PRP-106 mock handler.
 
@@ -182,14 +183,16 @@ describe("PoliciesPage", () => {
 
   it("shows the forbidden state, not an error, on a 403", async () => {
     setup(listPath(GOVPOLICY_DOMAIN_FORBIDDEN));
-    expect(await screen.findByTestId("forbidden-state")).toBeInTheDocument();
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeInTheDocument();
     expect(screen.queryByTestId("error-state")).toBeNull();
   });
 
-  it("shows engine-off as unavailable, not as a failure", async () => {
+  it("shows engine-off as Not enabled with a link to the admin page, not as a failure", async () => {
     setup(listPath(GOVPOLICY_DOMAIN_ENGINE_OFF));
     const off = await screen.findByTestId("engine-off");
-    expect(within(off).getByText(POLICY_STRINGS.list.unavailableTitle)).toBeInTheDocument();
+    expect(within(off).getByText("Not enabled")).toBeInTheDocument();
+    expect(within(off).getByRole("link").getAttribute("href")).toBe("/admin/system");
     expect(screen.queryByTestId("error-state")).toBeNull();
   });
 
@@ -458,6 +461,67 @@ describe("PolicyPage: other states", () => {
     await user.click(await screen.findByRole("button", { name: POLICY_STRINGS.stage.publish }));
     expect(await screen.findByTestId("stage-error")).toHaveTextContent(
       POLICY_STRINGS.stage.forbidden,
+    );
+  });
+});
+
+describe("PRP-142 item 10: policies as sentences, names and next steps", () => {
+  it("shows each policy as a plain sentence with the rule kind and id secondary", async () => {
+    setup(listPath(GOVPOLICY_DOMAIN));
+    const rows = await screen.findAllByTestId("policy-row");
+    for (const row of rows) {
+      const sentence = within(row).getByTestId("policy-sentence").textContent ?? "";
+      expect(sentence.length).toBeGreaterThan(10);
+      expect(sentence.endsWith(".")).toBe(true);
+      // The enum value never stands in for the sentence.
+      expect(sentence).not.toMatch(/^[a-z]+_[a-z_]+$/);
+    }
+    const published = rows.find((r) => within(r).queryByText("PII handling") !== null);
+    expect(published).toBeDefined();
+    expect(within(published as HTMLElement).getByText(/Rule kind:/)).toBeInTheDocument();
+    const idSlot = (published as HTMLElement).querySelector('[data-slot="entity-id"]');
+    expect(idSlot?.textContent).toBe(POLICY_PII_ID);
+  });
+
+  it("the page top is one short sentence", async () => {
+    setup(listPath(GOVPOLICY_DOMAIN));
+    await screen.findAllByTestId("policy-row");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
+  });
+
+  it("an empty domain names the next step and links to it", async () => {
+    setup(listPath(GOVPOLICY_DOMAIN_EMPTY));
+    const empty = await screen.findByTestId("empty-state");
+    const link = within(empty).getByRole("link", { name: "New policy" });
+    expect(link.getAttribute("href")).toBe(
+      `/governance/policy/edit?domain_id=${enc(GOVPOLICY_DOMAIN_EMPTY)}`,
+    );
+  });
+
+  it("a policy page states each rule as a sentence and keeps ids inside the id slot", async () => {
+    setup(policyPath(POLICY_PII_ID));
+    const cards = await screen.findAllByTestId("rule-card");
+    for (const card of cards) {
+      expect(within(card).getByTestId("rule-sentence").textContent ?? "").not.toBe("");
+    }
+    await screen.findByTestId("binding-row-gateway");
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("a missing policy links back to the list", async () => {
+    setup(policyPath("pol-nope"));
+    const missing = await screen.findByTestId("policy-not-found");
+    expect(within(missing).getByRole("link").getAttribute("href")).toBe(
+      `/governance/policies?domain_id=${enc(GOVPOLICY_DOMAIN)}`,
+    );
+  });
+
+  it("an unselected policy links back to the list", async () => {
+    setup(`/governance/policy?domain_id=${enc(GOVPOLICY_DOMAIN)}`);
+    const required = await screen.findByTestId("policy-required");
+    expect(within(required).getByRole("link").getAttribute("href")).toBe(
+      `/governance/policies?domain_id=${enc(GOVPOLICY_DOMAIN)}`,
     );
   });
 });

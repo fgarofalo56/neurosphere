@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { QueryProvider, createApiClient } from "../../api/index.js";
+import { canonicalIdsOutsideSlot } from "../governance/shared/idSlotSupport";
 import { toUtc } from "./hooks";
 import { caseRefProblem } from "./PurposeFields";
 import { interactionsRoutes } from "./routes";
@@ -256,13 +257,16 @@ describe("interaction explorer list", () => {
   it("shows the not-configured state when the explorer is off (503 reason in the body)", async () => {
     setup(LIST, () => problem(503, "dependency_transient", "interaction_explorer_unconfigured"));
     const state = await screen.findByTestId("explorer-unconfigured");
-    expect(state).toHaveTextContent(STRINGS.errors.explorerUnconfiguredTitle);
+    expect(state).toHaveTextContent("Not enabled");
+    expect(state).toHaveTextContent(STRINGS.errors.explorerUnconfigured);
+    expect(within(state).getByRole("link").getAttribute("href")).toBe("/admin/capture");
     expect(screen.queryByTestId("error-state")).toBeNull();
   });
 
   it("shows the forbidden state for a domain without data.read", async () => {
     setup(LIST, () => problem(403, "forbidden", "permission_denied"));
-    expect(await screen.findByTestId("forbidden-state")).toBeInTheDocument();
+    const denied = await screen.findByTestId("forbidden-state");
+    expect(within(denied).getByText("No access")).toBeInTheDocument();
   });
 
   it("has no axe violations with the detail open", async () => {
@@ -487,5 +491,30 @@ describe("export", () => {
     expect(await within(dialog).findByTestId("export-not_found")).toHaveTextContent(
       STRINGS.errors.exportEmpty,
     );
+  });
+});
+
+describe("PRP-142 item 10: names and next steps", () => {
+  it("shows the agent by name with its exact id inside the id slot", async () => {
+    setup(OPEN);
+    const detail = await screen.findByTestId("interaction-detail");
+    expect(within(detail).getByText("Support bot")).toBeInTheDocument();
+    const slots = [...detail.querySelectorAll('[data-slot="entity-id"]')].map((n) => n.textContent);
+    expect(slots).toContain(AGENT);
+    await screen.findAllByTestId("interaction-row");
+    expect(canonicalIdsOutsideSlot(document.body)).toEqual([]);
+  });
+
+  it("an empty list says what to do next and links to the capture settings", async () => {
+    setup(LIST, () => json({ items: [], continuation: null }));
+    const empty = await screen.findByTestId("empty-state");
+    expect(within(empty).getByRole("link").getAttribute("href")).toBe("/admin/capture");
+  });
+
+  it("keeps the page top to one short sentence", async () => {
+    setup(LIST, () => json(PAGE));
+    await screen.findAllByTestId("interaction-row");
+    const summary = document.querySelector('[data-slot="page-summary"]');
+    expect((summary?.textContent ?? "").length).toBeLessThanOrEqual(160);
   });
 });

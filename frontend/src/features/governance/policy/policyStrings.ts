@@ -11,8 +11,11 @@ export const POLICY_STRINGS = {
   list: {
     title: "Policies",
     description:
-      "Governance policies of the selected domain: the latest version of each, with its status, mode and severity.",
+      "Each policy of the selected domain, written as one sentence, with its status and how many rules it has.",
     domainRequired: "Select a domain to list its policies.",
+    domainNext: "Choose a domain in the header, then this list fills in.",
+    technical: "Policy id:",
+    ruleKind: "Rule kind:",
     tableLabel: "Policies",
     newPolicy: "New policy",
     loadMore: "Load more policies",
@@ -35,9 +38,9 @@ export const POLICY_STRINGS = {
 
   page: {
     title: "Policy",
-    description:
-      "Rules, versions, enforcement bindings and what each enforcement point can and cannot do.",
+    description: "One policy: what each rule says, its versions, and where it is enforced.",
     domainRequired: "Select a domain and a policy to see it.",
+    domainNext: "Choose a domain in the header, then open a policy from the list.",
     policyRequired: "No policy was chosen. Open one from the policies list.",
     backToList: "Back to policies",
     loadFailed: "Could not load this policy",
@@ -114,6 +117,7 @@ export const POLICY_STRINGS = {
   bindings: {
     tableLabel: "Enforcement bindings of this policy",
     none: "No enforcement bindings for this policy.",
+    noneNext: "Open the actions list to see what enforcement is pending",
     failed: "Could not load the bindings",
     columns: {
       point: "Point",

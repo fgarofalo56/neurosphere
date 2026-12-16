@@ -1,7 +1,7 @@
 import { makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
-import { EmptyState, LoadingState, PageTemplate, Panel } from "../../design-system";
+import { EmptyStateWithNext, LoadingState, PageTemplate, Panel } from "../../design-system";
 import { useBundle } from "./data";
 import { ObservationsTable, ProblemState, SummaryPill, SupportPill } from "./parts";
 import {
@@ -24,6 +24,13 @@ const useStyles = makeStyles({
   },
   dd: { margin: 0, overflowWrap: "anywhere" },
 });
+
+function backTo(domainId: string, frameworkId: string): string {
+  return `/${COMPLIANCE_ROUTE}?${new URLSearchParams({
+    [COMPLIANCE_DOMAIN_PARAM]: domainId,
+    [COMPLIANCE_FRAMEWORK_PARAM]: frameworkId,
+  }).toString()}`;
+}
 
 function Detail({
   domainId,
@@ -55,10 +62,11 @@ function Detail({
   const entry = query.data.controls.find((c) => c.control.control_id === controlId);
   if (entry === undefined) {
     return (
-      <EmptyState
+      <EmptyStateWithNext
         testId="control-missing"
         title={STRINGS.detailMissingTitle}
         description={STRINGS.detailMissingBody}
+        next={{ label: STRINGS.detailBack, to: backTo(domainId, frameworkId) }}
       />
     );
   }
@@ -116,23 +124,22 @@ export function ControlDetailPage(): ReactElement {
   const domainId = params.get(COMPLIANCE_DOMAIN_PARAM) ?? "";
   const frameworkId = params.get(COMPLIANCE_FRAMEWORK_PARAM) ?? "";
   const controlId = params.get(COMPLIANCE_CONTROL_PARAM) ?? "";
-  const back = `/${COMPLIANCE_ROUTE}?${new URLSearchParams({
-    [COMPLIANCE_DOMAIN_PARAM]: domainId,
-    [COMPLIANCE_FRAMEWORK_PARAM]: frameworkId,
-  }).toString()}`;
+  const back = backTo(domainId, frameworkId);
   return (
     <PageTemplate
       title={STRINGS.detailTitle}
-      description={STRINGS.pageDescription}
+      summary={STRINGS.pageDescription}
+      help={STRINGS.pageHelp}
       data-testid="compliance-control-page"
       toolbarLabel={STRINGS.toolbarLabel}
       toolbar={<Link to={back}>{STRINGS.detailBack}</Link>}
     >
       {domainId === "" || frameworkId === "" || controlId === "" ? (
-        <EmptyState
+        <EmptyStateWithNext
           testId="control-missing"
           title={STRINGS.detailMissingTitle}
           description={STRINGS.detailMissingBody}
+          next={{ label: STRINGS.detailBack, to: back }}
         />
       ) : (
         <Detail domainId={domainId} frameworkId={frameworkId} controlId={controlId} />

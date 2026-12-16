@@ -2,19 +2,23 @@ import { Button, Field, Input, Select, makeStyles, tokens } from "@fluentui/reac
 import { useState, type ReactElement } from "react";
 import { Link, useSearchParams } from "react-router";
 import { domainLabel, useSelectedDomain } from "../../app/domain";
+import { ADMIN_CAPTURE_ROUTE } from "../admin/capture/paths";
 import { ForbiddenError, type ApiError } from "../../api/index.js";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState,
   LoadingState,
   PageTemplate,
   StatusPill,
   Timestamp,
   type DataTableColumn,
+  humanizeId,
   type StatusTone,
 } from "../../design-system";
-import { ForbiddenState } from "../workspaces/ForbiddenState";
+import { IdOrText } from "../governance/shared/ids";
+import { NoAccessState, NotEnabledState } from "../governance/shared/states";
 import { ExportDialog } from "./ExportDialog";
 import { timeOk, useInteraction, useInteractionList } from "./hooks";
 import { EXPLORER_UNCONFIGURED, reasonOf } from "./problems";
@@ -43,6 +47,7 @@ const useStyles = makeStyles({
     alignItems: "end",
   },
   actions: { display: "flex", flexWrap: "wrap", gap: tokens.spacingHorizontalS },
+  plainList: { margin: 0, padding: 0, listStyleType: "none" },
   facts: {
     display: "grid",
     gridTemplateColumns: "max-content 1fr",
@@ -71,6 +76,18 @@ function totalFindings(record: InteractionRecord): number {
   return (record.findings_summary ?? []).reduce((sum, f) => sum + f.count, 0);
 }
 
+/** An optional id: a name with the id secondary, or "not reported". Non-canonical ids stay plain. */
+function OptionalEntity({
+  id,
+  kind,
+}: {
+  readonly id: string | null | undefined;
+  readonly kind?: string;
+}): ReactElement {
+  if (id === null || id === undefined || id === "") return <>{STRINGS.notReported}</>;
+  return kind === undefined ? <IdOrText value={id} /> : <EntityName id={id} kind={kind} />;
+}
+
 function LoadError({
   error,
   what,
@@ -79,15 +96,17 @@ function LoadError({
   readonly what: string;
 }): ReactElement {
   if (error instanceof ForbiddenError) {
-    return <ForbiddenState workspace={STRINGS.title} correlationId={error.correlationId} />;
+    return <NoAccessState what="the interaction explorer" correlationId={error.correlationId} />;
   }
   // Explorer off is a stated deployment state, not a failure: content capture is opt-in.
   if (reasonOf(error) === EXPLORER_UNCONFIGURED) {
     return (
       <div data-testid="explorer-unconfigured">
-        <EmptyState
-          title={STRINGS.errors.explorerUnconfiguredTitle}
-          description={STRINGS.errors.explorerUnconfigured}
+        <NotEnabledState
+          what="The interaction explorer"
+          detail={STRINGS.errors.explorerUnconfigured}
+          to={`/${ADMIN_CAPTURE_ROUTE}`}
+          nextLabel={STRINGS.errors.explorerUnconfiguredNext}
         />
       </div>
     );
@@ -224,12 +243,12 @@ function InteractionList({
     {
       key: "agent",
       header: STRINGS.columns.agent,
-      render: (r) => r.agent_id ?? STRINGS.notReported,
+      render: (r) => <OptionalEntity id={r.agent_id} kind="agent" />,
     },
     {
       key: "principal",
       header: STRINGS.columns.principal,
-      render: (r) => r.principal_id ?? STRINGS.notReported,
+      render: (r) => <OptionalEntity id={r.principal_id} />,
     },
     {
       key: "findings",
@@ -254,7 +273,10 @@ function InteractionList({
       </h2>
       {items.length === 0 ? (
         <div data-testid="empty-state">
-          <EmptyState title={STRINGS.noInteractions} />
+          <EmptyStateWithNext
+            title={STRINGS.noInteractions}
+            next={{ label: STRINGS.noInteractionsNext, to: `/${ADMIN_CAPTURE_ROUTE}` }}
+          />
         </div>
       ) : (
         <DataTable
@@ -316,15 +338,33 @@ export function InteractionDetail({
         <dt>{D.source}</dt>
         <dd>{record.capture_source}</dd>
         <dt>{D.agent}</dt>
-        <dd>{record.agent_id ?? STRINGS.notReported}</dd>
+        <dd>
+          <OptionalEntity id={record.agent_id} kind="agent" />
+        </dd>
         <dt>{D.tool}</dt>
-        <dd>{record.tool_id ?? STRINGS.notReported}</dd>
+        <dd>
+          <OptionalEntity id={record.tool_id} kind="tool" />
+        </dd>
         <dt>{D.principal}</dt>
-        <dd>{record.principal_id ?? STRINGS.notReported}</dd>
+        <dd>
+          <OptionalEntity id={record.principal_id} />
+        </dd>
         <dt>{D.model}</dt>
         <dd>{modelText}</dd>
         <dt>{D.dataAssets}</dt>
-        <dd>{assets.length === 0 ? STRINGS.none : assets.join(", ")}</dd>
+        <dd>
+          {assets.length === 0 ? (
+            STRINGS.none
+          ) : (
+            <ul className={styles.plainList}>
+              {assets.map((a) => (
+                <li key={a}>
+                  <EntityName id={a} kind="data asset" />
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
         <dt>{D.parts}</dt>
         <dd data-testid="detail-parts">
           {record.parts.length === 0
@@ -417,7 +457,7 @@ function DomainPicker(): ReactElement | null {
     <Field label={STRINGS.domainLabel}>
       <Select value={domainId} onChange={(_e, d) => setDomain(d.value)} data-testid="domain-picker">
         {domains.some((d) => d.domain_id === domainId) ? null : (
-          <option value={domainId}>{domainId}</option>
+          <option value={domainId}>{humanizeId(domainId)}</option>
         )}
         {domains.map((d) => (
           <option key={d.domain_id} value={d.domain_id}>
@@ -436,10 +476,10 @@ export function InteractionsPage(): ReactElement {
   const [filters, setFilters] = useState<InteractionFilters>(EMPTY_FILTERS);
   const interactionId = params.get(INTERACTION_PARAM) ?? "";
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.description}>
+    <PageTemplate title={STRINGS.title} summary={STRINGS.description} help={STRINGS.help}>
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext title={STRINGS.domainRequired} nextText={STRINGS.domainNext} />
         </div>
       ) : (
         <>

@@ -162,7 +162,9 @@ test.describe("review", () => {
     await reset(request, INTENT_REVIEW);
     await page.goto(itemUrl(ITEM_MAKER_CHECKER));
     const change = page.getByTestId("intent-under-review");
-    await expect(change.getByTestId("review-target")).toHaveText(TARGET);
+    await expect(change.getByTestId("review-target").locator('[data-slot="entity-id"]')).toHaveText(
+      TARGET,
+    );
     await expect(change.getByTestId("review-version")).toHaveText("etag-7");
     await expect(page.getByTestId("review-diff").locator("li")).toHaveCount(2);
 
