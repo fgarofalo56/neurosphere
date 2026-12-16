@@ -1,7 +1,18 @@
-import { makeStyles, mergeClasses, shorthands, tokens } from "@fluentui/react-components";
+import {
+  Button,
+  Skeleton,
+  SkeletonItem,
+  makeStyles,
+  mergeClasses,
+  shorthands,
+  tokens,
+} from "@fluentui/react-components";
 import { useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { useUiStyle, type HealthState } from "../styles";
+import { resolveKpiState, type KpiTileNext, type KpiTileState } from "./KpiTile";
+import { PageLink } from "./PageLink";
 import { HealthIndicator } from "./status";
+import { useLayoutPresentation } from "./useLayoutPresentation";
 
 const useStyles = makeStyles({
   root: {
@@ -38,6 +49,17 @@ const useStyles = makeStyles({
   valueCompact: { fontSize: tokens.fontSizeBase600, lineHeight: tokens.lineHeightBase600 },
   tabular: { fontVariantNumeric: "tabular-nums" },
   mono: { fontFamily: tokens.fontFamilyMonospace, letterSpacing: "-0.02em" },
+  stateText: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    rowGap: tokens.spacingVerticalXXS,
+    fontSize: tokens.fontSizeBase400,
+    lineHeight: tokens.lineHeightBase400,
+    fontWeight: tokens.fontWeightSemibold,
+    color: tokens.colorNeutralForeground2,
+  },
+  skeleton: { display: "flex", alignItems: "center", minHeight: "32px", width: "60%" },
   deltaGlyph: { display: "inline-block", verticalAlign: "-1px", marginInlineEnd: "4px" },
   meta: {
     display: "flex",
@@ -57,8 +79,18 @@ export interface KpiDelta {
 
 export interface KpiCardProps {
   readonly label: string;
-  /** Preformatted value; pass the format helpers' output ("unknown" for missing, never 0). */
-  readonly value: ReactNode;
+  /**
+   * Preformatted value. Missing data is not a value: leave it out and set `state="no-data"` (an
+   * absent value, an empty string and the legacy word "unknown" all render as no data, never as
+   * the word and never as 0).
+   */
+  readonly value?: ReactNode;
+  /** `value` (default) | `loading` | `no-data` | `error`. See `KPI_TILE_STATES`. */
+  readonly state?: KpiTileState;
+  /** The next step linked under "No data yet". */
+  readonly next?: KpiTileNext;
+  /** When set, the error state shows a Retry button that calls it. */
+  readonly onRetry?: () => void;
   readonly delta?: KpiDelta;
   readonly status?: HealthState;
   /**
@@ -104,6 +136,9 @@ const DIRECTION_WORDS = { up: "up", down: "down", flat: "unchanged" } as const;
 export function KpiCard({
   label,
   value,
+  state,
+  next,
+  onRetry,
   delta,
   status,
   accent,
@@ -112,7 +147,9 @@ export function KpiCard({
 }: KpiCardProps): ReactElement {
   const styles = useStyles();
   const labelId = useId();
-  const { density, treatment, health } = useUiStyle();
+  const { health } = useUiStyle();
+  const { density, treatment, displayFamily, displayWeight } = useLayoutPresentation();
+  const tileState = resolveKpiState(state, value);
   const edge = treatment.kpiAccent === "edge";
   const accentState = accent ?? status;
   const edgeStyle: CSSProperties | undefined = edge
@@ -137,6 +174,8 @@ export function KpiCard({
       )}
       style={edgeStyle}
       data-slot="kpi-card"
+      data-state={tileState}
+      aria-busy={tileState === "loading" ? true : undefined}
       data-testid={testId}
       data-accent={edge ? (accentState ?? "none") : undefined}
     >
@@ -146,18 +185,47 @@ export function KpiCard({
       >
         {label}
       </span>
-      <span
-        className={mergeClasses(
-          styles.value,
-          density === "compact" && styles.valueCompact,
-          treatment.numerals === "tabular" && styles.tabular,
-          treatment.monoNumerals && styles.mono,
-        )}
-        data-slot="kpi-value"
-      >
-        {value}
-      </span>
-      {delta === undefined && status === undefined ? null : (
+      {tileState === "value" ? (
+        <span
+          className={mergeClasses(
+            styles.value,
+            density === "compact" && styles.valueCompact,
+            treatment.numerals === "tabular" && styles.tabular,
+            treatment.monoNumerals && styles.mono,
+          )}
+          style={
+            displayFamily === undefined
+              ? undefined
+              : { fontFamily: displayFamily, fontWeight: displayWeight }
+          }
+          data-slot="kpi-value"
+        >
+          {value}
+        </span>
+      ) : tileState === "loading" ? (
+        <Skeleton
+          aria-label={`${label}: loading`}
+          className={styles.skeleton}
+          data-slot="kpi-skeleton"
+        >
+          <SkeletonItem size={28} />
+        </Skeleton>
+      ) : tileState === "no-data" ? (
+        <span className={styles.stateText} data-slot="kpi-no-data">
+          <span>No data yet</span>
+          {next === undefined ? null : <PageLink to={next.to}>{next.label}</PageLink>}
+        </span>
+      ) : (
+        <span className={styles.stateText} role="alert" data-slot="kpi-error">
+          <span>Could not load</span>
+          {onRetry === undefined ? null : (
+            <Button size="small" appearance="secondary" onClick={onRetry}>
+              Retry
+            </Button>
+          )}
+        </span>
+      )}
+      {tileState !== "value" || (delta === undefined && status === undefined) ? null : (
         <span className={styles.meta}>
           {delta === undefined ? null : (
             <span data-slot="kpi-delta" data-direction={delta.direction}>
@@ -169,7 +237,9 @@ export function KpiCard({
           {status === undefined ? null : <HealthIndicator state={status} />}
         </span>
       )}
-      {sparkline === undefined ? null : <div data-slot="kpi-sparkline">{sparkline}</div>}
+      {tileState !== "value" || sparkline === undefined ? null : (
+        <div data-slot="kpi-sparkline">{sparkline}</div>
+      )}
     </div>
   );
 }
