@@ -614,6 +614,7 @@
       "neurosphere_core:ClientLifetime",
       "neurosphere_core:CosmosGatewayStore",
       "neurosphere_core:Settings",
+      "neurosphere_workers:AcceptedContent",
       "neurosphere_workers:AuthSettings",
       "neurosphere_workers:BackoffPolicy",
       "neurosphere_workers:GatewayPollSettings",

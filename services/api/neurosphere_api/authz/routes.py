@@ -96,6 +96,11 @@ PRODUCER_AUTHENTICATED_PATHS: Final = frozenset(
         "/v1/ingest/otlp/traces",
         "/v1/ingest/otlp/metrics",
         "/v1/ingest/events",
+        # PRP-111: opt-in content push and the question whether it is wanted.
+        "/api/v1/ingest/interactions",
+        "/api/v1/ingest/capture-scope",
+        "/v1/ingest/interactions",
+        "/v1/ingest/capture-scope",
     }
 )
 

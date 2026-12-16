@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from typing import Any
 
 import pytest
@@ -82,6 +83,67 @@ def test_error_status_and_rejections() -> None:
     with pytest.raises(om.MappingError) as bad_id:
         om.map_span(bad, SCOPE, NOW)
     assert bad_id.value.reason == "invalid_trace_id"
+
+
+DOMAIN = "commercial:cust-synthetic:neurosphere:domain:support"
+
+
+def _resource(*attrs: dict[str, Any]) -> dict[str, Any]:
+    return {"attributes": list(attrs)}
+
+
+def test_resource_domain_is_stamped_and_absent_changes_nothing() -> None:
+    drops: Counter[str] = Counter()
+    plain = om.map_span(span(), SCOPE, NOW, drops=drops)
+    stamped = om.map_span(
+        span(), SCOPE, NOW, resource=_resource(attr(om.DOMAIN_ATTR, DOMAIN)), drops=drops
+    )
+    assert plain.domain_id is None
+    assert stamped.domain_id is not None
+    assert stamped.domain_id.root == DOMAIN
+    assert drops == Counter()
+    # Only the domain differs: the schema version and every other field are as before.
+    assert {**stamped.model_dump(mode="json"), "domain_id": None} == plain.model_dump(mode="json")
+    assert plain.schema_version == om.SCHEMA_VERSION
+
+
+def test_domain_length_limit() -> None:
+    longest = DOMAIN + "x" * (om.DOMAIN_ID_MAX - len(DOMAIN))
+    for value, expected in ((longest, longest), (longest + "x", None)):
+        event = om.map_span(span(), SCOPE, NOW, resource=_resource(attr(om.DOMAIN_ATTR, value)))
+        assert (event.domain_id.root if event.domain_id else None) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ({"stringValue": ""}, "invalid"),
+        ({"stringValue": "support"}, "invalid"),
+        ({"stringValue": DOMAIN.upper()}, "invalid"),
+        ({"stringValue": DOMAIN + "\n"}, "invalid"),
+        ({"stringValue": " " + DOMAIN}, "invalid"),
+        ({"stringValue": DOMAIN.replace(":domain:", ":agent:")}, "invalid"),
+        ({"stringValue": DOMAIN.replace("commercial", "sovereign")}, "invalid"),
+        ({"intValue": "7"}, "invalid"),
+        ({"arrayValue": {"values": [{"stringValue": DOMAIN}]}}, "invalid"),
+        ({"stringValue": DOMAIN.replace("cust-synthetic", "cust-synthetic2")}, "foreign"),
+        ({"stringValue": DOMAIN.replace("commercial", "government")}, "foreign"),
+    ],
+)
+def test_unusable_domain_is_counted_never_stamped(value: dict[str, Any], reason: str) -> None:
+    drops: Counter[str] = Counter()
+    resource = _resource({"key": om.DOMAIN_ATTR, "value": value})
+    event = om.map_span(span(), SCOPE, NOW, resource=resource, drops=drops)
+    assert event.domain_id is None
+    assert drops == Counter({f"neurosphere.domain_id:{reason}": 1})
+
+
+def test_span_level_domain_is_ignored() -> None:
+    drops: Counter[str] = Counter()
+    for value in (DOMAIN, "support"):
+        event = om.map_span(span(attrs={om.DOMAIN_ATTR: value}), SCOPE, NOW, drops=drops)
+        assert event.domain_id is None
+    assert drops == Counter()
 
 
 def test_endpoint_partial_success_for_spans(harness: Harness) -> None:

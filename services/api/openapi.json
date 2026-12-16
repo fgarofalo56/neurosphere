@@ -3960,6 +3960,13 @@
             "title": "Cleanup Failed",
             "type": "integer"
           },
+          "dropped_reasons": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Dropped Reasons",
+            "type": "object"
+          },
           "failure_record_failed": {
             "title": "Failure Record Failed",
             "type": "integer"
@@ -3988,6 +3995,7 @@
           "capture_skipped_no_policy",
           "capture_skipped_item_cap",
           "skipped_reasons",
+          "dropped_reasons",
           "capture_failed",
           "capture_failed_total",
           "capture_shed",
@@ -4222,6 +4230,112 @@
         "title": "CaptureSamplingView",
         "type": "object"
       },
+      "CaptureScopeAnswer": {
+        "additionalProperties": false,
+        "description": "Whether content for one source and domain would be captured, and nothing else: no reason\nfor a refusal, no sampling, no other policy detail.",
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "cache_ttl_seconds": {
+            "title": "Cache Ttl Seconds",
+            "type": "integer"
+          },
+          "capture_policy_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Policy Version"
+          },
+          "max_part_chars": {
+            "title": "Max Part Chars",
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "enum": [
+                "prompt",
+                "response",
+                "system_instructions",
+                "tool_input",
+                "tool_output"
+              ],
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "parts",
+          "max_part_chars",
+          "capture_policy_version",
+          "cache_ttl_seconds"
+        ],
+        "title": "CaptureScopeAnswer",
+        "type": "object"
+      },
+      "CaptureSourceView": {
+        "additionalProperties": false,
+        "description": "One place content can come from, as far as the ingest edge knows.\n\n``ok`` means only that the edge accepts content from this source. Whether anything is sent\nis decided elsewhere: the agent's own opt-in, and for ``gateway_log`` the worker switch\n``NS_GATEWAY_POLL_CAPTURE_ENABLED``, which the API cannot see. ``captured`` is\ndeployment-wide, so it is ``null`` whenever ``counters`` is; for ``otlp_tool_parts`` it\ncounts spans captured with a tool part.",
+        "properties": {
+          "captured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "sdk",
+              "otlp_tool_parts",
+              "gateway_log"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "disabled",
+              "not_supported"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "state",
+          "reason",
+          "captured"
+        ],
+        "title": "CaptureSourceView",
+        "type": "object"
+      },
       "CaptureStatusView": {
         "additionalProperties": false,
         "description": "Whether capture is on and, when off, the reason code.\n\n``counters`` are deployment-wide, so they are present only for a customer-wide caller and\nonly once the capture edge has been built; a domain-scoped view gets ``null``.",
@@ -4274,6 +4388,13 @@
             "title": "Policies Truncated",
             "type": "boolean"
           },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CaptureSourceView"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "state": {
             "enum": [
               "active",
@@ -4291,7 +4412,8 @@
           "policies",
           "policies_truncated",
           "counters",
-          "counters_scope"
+          "counters_scope",
+          "sources"
         ],
         "title": "CaptureStatusView",
         "type": "object"
@@ -5289,6 +5411,54 @@
           "consented_subscriptions"
         ],
         "title": "ConsentRecord",
+        "type": "object"
+      },
+      "ContentIngestResult": {
+        "additionalProperties": false,
+        "description": "202 body of the content route: the event's result and what became of its content.\n\n``capture`` never says why: the reason codes are counted on the capture status.",
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "capture": {
+            "enum": [
+              "captured",
+              "skipped_no_policy",
+              "dropped",
+              "shed",
+              "failed"
+            ],
+            "title": "Capture",
+            "type": "string"
+          },
+          "dropped_fields": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Dropped Fields",
+            "type": "object"
+          },
+          "ignored": {
+            "items": {
+              "$ref": "#/components/schemas/IgnoredItem"
+            },
+            "title": "Ignored",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedItem"
+            },
+            "title": "Rejected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accepted",
+          "capture"
+        ],
+        "title": "ContentIngestResult",
         "type": "object"
       },
       "ContentPart": {
@@ -37895,6 +38065,28 @@
         ]
       }
     },
+    "/api/v1/ingest/capture-scope": {
+      "post": {
+        "description": "Whether content for one of the caller's own sources and a domain would be captured.\n\nBody: `{\"domain_id\": str, \"source_id\": str}`; `source_id` may be left out by a producer\nwith one source. Ask before sending content, and again after `cache_ttl_seconds`.",
+        "operationId": "capture_scope_api_v1_ingest_capture_scope_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureScopeAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capture Scope",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
     "/api/v1/ingest/events": {
       "post": {
         "operationId": "events_api_v1_ingest_events_post",
@@ -37911,6 +38103,28 @@
           }
         },
         "summary": "Events",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/api/v1/ingest/interactions": {
+      "post": {
+        "description": "One telemetry CloudEvent with its opt-in content: `{\"event\": ..., \"content\": ...}`.\n\nThe event is processed as on `/events`. The content is captured only under an approved\ncapture policy and is otherwise dropped; `capture` says which.",
+        "operationId": "interactions_api_v1_ingest_interactions_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentIngestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Interactions",
         "tags": [
           "ingest"
         ]
@@ -43603,6 +43817,29 @@
         ]
       }
     },
+    "/v1/ingest/capture-scope": {
+      "post": {
+        "deprecated": true,
+        "description": "Whether content for one of the caller's own sources and a domain would be captured.\n\nBody: `{\"domain_id\": str, \"source_id\": str}`; `source_id` may be left out by a producer\nwith one source. Ask before sending content, and again after `cache_ttl_seconds`.",
+        "operationId": "capture_scope_v1_ingest_capture_scope_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureScopeAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capture Scope",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
     "/v1/ingest/events": {
       "post": {
         "deprecated": true,
@@ -43620,6 +43857,29 @@
           }
         },
         "summary": "Events",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
+    "/v1/ingest/interactions": {
+      "post": {
+        "deprecated": true,
+        "description": "One telemetry CloudEvent with its opt-in content: `{\"event\": ..., \"content\": ...}`.\n\nThe event is processed as on `/events`. The content is captured only under an approved\ncapture policy and is otherwise dropped; `capture` says which.",
+        "operationId": "interactions_v1_ingest_interactions_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentIngestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Interactions",
         "tags": [
           "ingest"
         ]

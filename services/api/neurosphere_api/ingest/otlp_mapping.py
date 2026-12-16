@@ -18,7 +18,14 @@ outcome               ``status.code``: OK -> success, ERROR -> error, UNSET -> u
 span_kind             ``gen_ai.operation.name`` via ``_OPERATION_KIND``, else unknown
 provider, model, ...  attribute tables ``PROVIDER_ATTRS`` etc. below
 request_id            ``REQUEST_ID_ATTRS``
+domain_id             RESOURCE attribute ``DOMAIN_ATTR``, only when it is a canonical
+                      domain id of the producer's own cloud and customer, else null
 ====================  ===========================================================
+
+A ``neurosphere.domain_id`` resource attribute that is malformed (``invalid``) or names another
+cloud or customer (``foreign``) is not stamped and is counted per span under
+``neurosphere.domain_id:<reason>``, never echoed; the span is still accepted. A span attribute of
+that name is ignored. With no domain an event is never captured (GD-46).
 
 Metrics (``resourceMetrics[].scopeMetrics[].metrics[]``): only ``sum`` and ``gauge`` whose metric
 name is in ``TOKEN_METRICS`` map; each data point becomes one TelemetryEvent carrying that one
@@ -51,6 +58,13 @@ SCHEMA_VERSION_IDENTITY: Final = "1.1.0"
 CLAIM_CUSTOMER_ATTR: Final = "neurosphere.customer_id"
 CLAIM_SOURCE_ATTR: Final = "neurosphere.source_id"
 CLAIM_CLOUD_ATTR: Final = "neurosphere.cloud"
+
+# Resource attribute naming the domain the producer's spans belong to (issue #414).
+DOMAIN_ATTR: Final = "neurosphere.domain_id"
+DOMAIN_ID_MAX: Final = 256
+_DOMAIN_ID = re.compile(
+    r"(commercial|government):([a-z0-9._-]+):[a-z0-9._-]+:domain:[a-z0-9._/=-]+"
+)
 
 PROVIDER_ATTRS: Final = ("gen_ai.provider.name", "gen_ai.system", "llm.provider")
 MODEL_ATTRS: Final = (
@@ -282,6 +296,27 @@ def _mcp_server_ref(attrs: Mapping[str, Any], drops: Counter[str] | None) -> str
     return None
 
 
+def _resource_domain(
+    resource_attrs: Mapping[str, Any], scope: Scope, drops: Counter[str] | None
+) -> str | None:
+    """The producer's domain, or ``None`` (absent, malformed or not the producer's own)."""
+    if DOMAIN_ATTR not in resource_attrs:
+        return None
+    value = resource_attrs[DOMAIN_ATTR]
+    match = (
+        _DOMAIN_ID.fullmatch(value)
+        if isinstance(value, str) and len(value) <= DOMAIN_ID_MAX
+        else None
+    )
+    if match is None:
+        _count_drop(drops, DOMAIN_ATTR, "invalid")
+        return None
+    if match.groups() != (scope.cloud, scope.customer_id):
+        _count_drop(drops, DOMAIN_ATTR, "foreign")
+        return None
+    return match.group()
+
+
 def _as_count(value: Any) -> int | None:
     """Non-negative integer or None. Accepts JSON ints, int64 strings and integral doubles."""
     if isinstance(value, bool):
@@ -391,6 +426,7 @@ def map_span(
             "ingestion_time": ingestion_time,
             "cloud": scope.cloud,
             "customer_id": scope.customer_id,
+            "domain_id": _resource_domain(resource_attrs, scope, drops),
             "source_id": scope.source_id,
             "external_agent_id": _first_text(attrs, AGENT_ID_ATTRS),
             "request_id": _first_text(attrs, REQUEST_ID_ATTRS),

@@ -53,6 +53,11 @@ def test_producer_authenticated_paths_are_exact() -> None:
         "/v1/ingest/otlp/traces",
         "/v1/ingest/otlp/metrics",
         "/v1/ingest/events",
+        # PRP-111: opt-in content push and capture scope, both forms.
+        "/api/v1/ingest/interactions",
+        "/api/v1/ingest/capture-scope",
+        "/v1/ingest/interactions",
+        "/v1/ingest/capture-scope",
     }
     assert not PRODUCER_AUTHENTICATED_PATHS & public_paths_for(FastAPI())
 

@@ -13,6 +13,14 @@ mapped ``TelemetryEvent`` before its hub message is built. The service drops its
 to the parsed document and the extracted parts before publish; this is reference hygiene, not
 erasure: the raw request bytes (and any copies Python has not yet collected) stay in memory
 until the request completes. With no capture attached (or capture off) the path is unchanged.
+
+Content push (PRP-111): :meth:`IngestService.ingest_with_content` takes one telemetry CloudEvent
+and its ``ContentEnvelope``. The content is detached before any walk of the document and goes
+only to the same capture pipeline; nothing wrong with it ever costs the telemetry event.
+:meth:`IngestService.capture_scope` tells a producer whether sending content is worth it.
+
+Only that pipeline sets ``payload_ref``: one in a producer's telemetry data would claim a capture
+that never happened, so it is removed and counted in ``dropped_fields`` before validation.
 """
 
 from __future__ import annotations
@@ -22,12 +30,12 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final, get_args
 
 from neurosphere_contracts.cost.v1.cost_record import CostRecord
 from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
 from neurosphere_core.errors import ForbiddenError, InvalidSchemaError, RateLimitedError
-from neurosphere_core.interactions import ExtractedBody
+from neurosphere_core.interactions import ExtractedBody, PartName
 from neurosphere_core.payload import (
     CLOUDEVENT_TYPE_COST,
     CLOUDEVENT_TYPE_TELEMETRY,
@@ -44,18 +52,26 @@ from neurosphere_api.ingest import otlp_mapping as om
 from neurosphere_api.ingest.auth import Authenticator, ProducerRegistration
 from neurosphere_api.ingest.capture import (
     CaptureJob,
+    CaptureOutcome,
     EdgeCapture,
     edge_correlation_id,
+    max_part_chars_of,
     surviving_items,
 )
 from neurosphere_api.ingest.cloudevents import BATCH_MEDIA_TYPE, STRUCTURED_MEDIA_TYPE, CloudEvent
 from neurosphere_api.ingest.limits import TokenBucketLimiter, check_depth
 from neurosphere_api.ingest.publisher import Publisher
-from neurosphere_api.ingest.reasons import ReasonCode
+from neurosphere_api.ingest.reasons import ContentDropReason, ReasonCode
 from neurosphere_api.ingest.settings import IngestSettings
 
 #: Retry-After for an overloaded edge: short, the in-flight slots free in milliseconds.
 _OVERLOAD_RETRY_AFTER_SECONDS = 1
+#: How long a producer may reuse a capture-scope answer: the bound on how long it keeps sending
+#: content (dropped here) after a policy is turned off.
+CAPTURE_SCOPE_CACHE_TTL_SECONDS: Final = 60
+#: The telemetry field only the capture pipeline may set.
+_PAYLOAD_REF: Final = "payload_ref"
+_PART_NAMES: Final[tuple[PartName, ...]] = get_args(PartName)
 
 
 class RejectedItem(BaseModel):
@@ -78,6 +94,27 @@ class IngestResult(BaseModel):
     rejected: list[RejectedItem] = Field(default_factory=list)
     ignored: list[IgnoredItem] = Field(default_factory=list)
     dropped_fields: dict[str, int] = Field(default_factory=dict)
+
+
+class ContentIngestResult(IngestResult):
+    """202 body of the content route: the event's result and what became of its content.
+
+    ``capture`` never says why: the reason codes are counted on the capture status.
+    """
+
+    capture: CaptureOutcome
+
+
+class CaptureScopeAnswer(BaseModel):
+    """Whether content for one source and domain would be captured, and nothing else: no reason
+    for a refusal, no sampling, no other policy detail."""
+
+    model_config = ConfigDict(extra="forbid")
+    allowed: bool
+    parts: list[PartName]
+    max_part_chars: int
+    capture_policy_version: int | None
+    cache_ttl_seconds: int
 
 
 def _utc_z(moment: datetime) -> str:
@@ -299,7 +336,8 @@ class IngestService:
             doc, dropped = self._parse(raw)
         else:
             parsed = self._load(raw)
-            bodies = capture.collect(self._raw_spans(parsed))  # before the drop
+            # Before the drop.
+            bodies = capture.collect(self._raw_spans(parsed), spans=True)
             doc, dropped = drop_body_fields(parsed)
             del parsed
         received_at = _utc_z(self._now())
@@ -322,7 +360,8 @@ class IngestService:
                         if bodies is not None and capture is not None:
                             body = bodies[index] if index < len(bodies) else None
                             if body is not None:
-                                jobs.append(CaptureJob(len(messages), scope, event, body))
+                                kind = producer.sources[scope.source_id]
+                                jobs.append(CaptureJob(len(messages), scope, kind, event, body))
                         messages.append(
                             self._telemetry_message(producer, scope, event, received_at)
                         )
@@ -448,12 +487,17 @@ class IngestService:
         jobs: list[CaptureJob] = []
         for index, item in enumerate(items):
             try:
-                message, scope, telemetry = self._cloudevent_item(producer, item, received_at)
+                message, scope, telemetry = self._cloudevent_item(
+                    producer, item, received_at, dropped
+                )
                 if bodies is not None and telemetry is not None:
                     body = bodies[index] if index < len(bodies) else None
                     if body is not None:
+                        kind = producer.sources[scope.source_id]
                         jobs.append(
-                            CaptureJob(len(messages), scope, telemetry, body, message.cost_center)
+                            CaptureJob(
+                                len(messages), scope, kind, telemetry, body, message.cost_center
+                            )
                         )
                 messages.append(message)
             except om.MappingError as exc:
@@ -466,6 +510,114 @@ class IngestService:
             jobs.clear()
             bodies.clear()
         return await self._finish(messages, rejected, [], dropped)
+
+    # -- content push (PRP-111) ------------------------------------------------------------
+    def _load_private(self, raw: bytes) -> Any:
+        """:meth:`_load` for a body that holds content: the parser's error keeps the whole
+        document, so the error raised here has neither cause nor context."""
+        check_depth(raw, self.settings.max_depth)
+        try:
+            return json.loads(raw)
+        except (ValueError, RecursionError):
+            malformed = InvalidSchemaError(
+                "Body is not valid JSON.", reason=ReasonCode.MALFORMED_JSON
+            )
+        raise malformed
+
+    async def ingest_with_content(
+        self,
+        producer: ProducerRegistration,
+        raw: bytes,
+        *,
+        correlation_id: str | None = None,
+    ) -> ContentIngestResult:
+        """``{"event": <CloudEvent>, "content": <ContentEnvelope>}``: the event as one
+        ``/events`` item (telemetry only), the content to the capture pipeline or nowhere.
+
+        A missing or unusable ``content`` is a content problem, not a shape error.
+        """
+        doc = self._load_private(raw)
+        if (
+            not isinstance(doc, dict)
+            or not doc.keys() <= {"event", "content"}
+            or not isinstance(doc.get("event"), dict)
+        ):
+            raise self._envelope_error()
+        content = doc.pop("content", None)  # detached before any walk of the document
+        item, dropped = drop_body_fields(doc["event"])
+        del doc
+
+        capture = self._active_capture()
+        if capture is None:
+            content = None  # never looked at
+            if self._capture is not None:
+                self._capture.count_inactive()
+        outcome: CaptureOutcome = "skipped_no_policy"
+        received_at = _utc_z(self._now())
+        messages: list[HubMessage] = []
+        rejected: list[RejectedItem] = []
+        try:
+            message, scope, telemetry = self._cloudevent_item(
+                producer, item, received_at, dropped, telemetry_only=True
+            )
+        except om.MappingError as exc:
+            rejected.append(RejectedItem(index=0, reason_code=exc.reason))
+            if capture is not None:
+                capture.count_dropped(ContentDropReason.EVENT_REJECTED)
+                outcome = "dropped"
+        else:
+            messages.append(message)
+            if capture is not None and telemetry is not None:
+                outcome, captured = await capture.capture_content(
+                    content,
+                    scope=scope,
+                    event=telemetry,
+                    source_kind=producer.sources[scope.source_id],
+                    correlation_id=edge_correlation_id(correlation_id),
+                )
+                if captured is not None:
+                    try:
+                        messages[0] = self._telemetry_message(
+                            producer, scope, captured, received_at, message.cost_center
+                        )
+                    except ValidationError:
+                        # Never expected; the item is published as mapped, without the pointer.
+                        capture.count_failure("message_rejected")
+                        outcome = "failed"
+        del content  # drop our reference before publish (raw bytes stay alive)
+        result = await self._finish(messages, rejected, [], dropped)
+        return ContentIngestResult(
+            accepted=result.accepted,
+            rejected=result.rejected,
+            ignored=result.ignored,
+            dropped_fields=result.dropped_fields,
+            capture=outcome,
+        )
+
+    def capture_scope(self, producer: ProducerRegistration, raw: bytes) -> CaptureScopeAnswer:
+        """``{"domain_id": str, "source_id"?: str}``: would content for it be captured?
+
+        The source must be one of the caller's own (403 otherwise, as for a payload claim); a
+        domain that is not covered, unknown or foreign all get the same refusal.
+        """
+        doc = self._load_private(raw)
+        if not isinstance(doc, dict) or not doc.keys() <= {"domain_id", "source_id"}:
+            raise self._envelope_error()
+        domain_id, source_id = doc.get("domain_id"), doc.get("source_id")
+        if not isinstance(domain_id, str) or not isinstance(source_id, str | None):
+            raise self._envelope_error()
+        scope = resolve_scope(producer, om.Claims(None, source_id, None))
+        capture = self._capture
+        kind = producer.sources[scope.source_id]
+        policy = None if capture is None else capture.policy_for(scope, domain_id, kind)
+        allowed = frozenset[str]() if policy is None else {part.root for part in policy.parts}
+        return CaptureScopeAnswer(
+            allowed=policy is not None,
+            parts=[name for name in _PART_NAMES if name in allowed],
+            max_part_chars=0 if policy is None else max_part_chars_of(policy),
+            capture_policy_version=None if policy is None else policy.version,
+            cache_ttl_seconds=CAPTURE_SCOPE_CACHE_TTL_SECONDS,
+        )
 
     @staticmethod
     def _cost_request_id(event: CloudEvent, data: dict[str, Any]) -> str | None:
@@ -503,25 +655,32 @@ class IngestService:
         elif own != extension:
             self.cost_center_mismatches += 1
 
-    def _cloudevent_message(
-        self, producer: ProducerRegistration, item: Any, received_at: str
-    ) -> HubMessage:
-        return self._cloudevent_item(producer, item, received_at)[0]
-
     def _cloudevent_item(
-        self, producer: ProducerRegistration, item: Any, received_at: str
+        self,
+        producer: ProducerRegistration,
+        item: Any,
+        received_at: str,
+        dropped: dict[str, int],
+        *,
+        telemetry_only: bool = False,
     ) -> tuple[HubMessage, om.Scope, TelemetryEvent | None]:
         """The hub message of one CloudEvent, its stamped scope and (telemetry only) the
-        validated ``TelemetryEvent`` the message was built from."""
+        validated ``TelemetryEvent`` the message was built from. Counts a removed
+        ``payload_ref`` in ``dropped``."""
         try:
             event = CloudEvent.model_validate(item)
         except ValidationError as exc:
             raise om.MappingError(ReasonCode.INVALID_CLOUDEVENT) from exc
-        if event.type not in (CLOUDEVENT_TYPE_TELEMETRY, CLOUDEVENT_TYPE_COST):
+        if event.type != CLOUDEVENT_TYPE_TELEMETRY and (
+            telemetry_only or event.type != CLOUDEVENT_TYPE_COST
+        ):
             raise om.MappingError(ReasonCode.UNSUPPORTED_EVENT_TYPE)
         if event.data is None:
             raise om.MappingError(ReasonCode.INVALID_EVENT)
         data = dict(event.data)
+        # A null one claims nothing (any serialised TelemetryEvent has it), so it is not counted.
+        if event.type == CLOUDEVENT_TYPE_TELEMETRY and data.pop(_PAYLOAD_REF, None) is not None:
+            dropped[_PAYLOAD_REF] = dropped.get(_PAYLOAD_REF, 0) + 1
 
         def text(name: str) -> str | None:
             value = data.get(name)

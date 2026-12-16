@@ -119,3 +119,14 @@ def test_capture_admin_routes_boot_under_the_check() -> None:
         entry = entries[(path, ("GET",))]
         assert entry.compliant
         assert entry.permissions == ("config.manage",)
+
+
+@pytest.mark.parametrize("prefix", ["/api/v1/ingest", "/v1/ingest"])
+def test_content_push_routes_boot_under_the_check(prefix: str) -> None:
+    """PRP-111: both prefix forms are producer-authenticated, POST-only and never public."""
+    entries = {(e.path, e.methods): e for e in route_inventory(main.create())}
+    for route in ("interactions", "capture-scope"):
+        entry = entries[(f"{prefix}/{route}", ("POST",))]
+        assert entry.compliant
+        assert entry.producer_authenticated
+        assert not entry.public

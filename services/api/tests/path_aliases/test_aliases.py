@@ -173,3 +173,14 @@ def test_both_ingest_forms_accept_the_same_producer_identically() -> None:
     assert old.status_code == new.status_code == 202
     assert old.json() == new.json()
     assert len(edge.publisher.messages) == 2
+
+
+def test_both_capture_scope_forms_answer_the_same_producer_identically() -> None:
+    edge = ingest_edge()
+    client = TestClient(edge.app)
+    question = {"domain_id": "commercial:contoso:neurosphere:domain:support"}
+    old = client.post("/v1/ingest/capture-scope", json=question, headers=edge.auth)
+    new = client.post("/api/v1/ingest/capture-scope", json=question, headers=edge.auth)
+    assert old.status_code == new.status_code == 200
+    assert old.json() == new.json()
+    assert old.json()["allowed"] is False
