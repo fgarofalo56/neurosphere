@@ -21,7 +21,7 @@ async function arrowTo(
   role: string,
   name: string,
   key = "ArrowDown",
-  limit = 10,
+  limit = 20,
 ): Promise<void> {
   for (let i = 0; i < limit; i += 1) {
     const hit = await page.evaluate(

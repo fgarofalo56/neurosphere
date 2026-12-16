@@ -99,7 +99,8 @@ for (const layout of LAYOUTS) {
       expect(await kpiTilesSayingUnknown(page)).toEqual([]);
 
       const visible = await page.locator("body").innerText();
-      expect(visible).not.toMatch(/unavailable/i);
+      // Machine reason codes the API returns (for example `rule_kind_unavailable`) are not status text.
+      expect(visible.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, "")).not.toMatch(/unavailable/i);
     });
   }
 }

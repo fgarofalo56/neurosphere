@@ -419,7 +419,7 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 | 7 Cost and usage pages | merged | worktree-agent-a27d00b10ff393847 | typecheck 0, lint 0, vitest 183/183 family; Playwright family + 3-layout spec pass after fix 4907d17d; merge 06bd2f49 |
 | 8 Agents and map pages | merged | worktree-agent-ab0aa4a1c326c3e29 | typecheck 0, lint 0, vitest 318/318 family; Playwright map-live 34/34 alone, 3-layout spec pass after fix 4907d17d; merge 0df614f1 |
 | 9 Catalog pages | merged | worktree-agent-a0478a3b64535dcfe | typecheck 0, lint 0, vitest 151/151 family; Playwright catalog family + 3-layout spec 79/79; merge cee4ab81 |
-| 10 Governance pages | review | worktree-agent-af3204610c4eddc14 | implementer gates green (13863464); review in progress |
+| 10 Governance pages | merged | worktree-agent-af3204610c4eddc14 | review APPROVE; typecheck 0, lint 0, vitest 187/187 governance; Playwright governance family + 3-layout spec pass after orchestrator fix; merge b90fb949 |
 | 11 Admin and platform pages | in-progress | item worktree | dispatched 2026-12-16; review required |
 | 12 Hardening, default flip, hosted walk | todo | | review required |
 

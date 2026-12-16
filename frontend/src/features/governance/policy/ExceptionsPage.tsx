@@ -95,7 +95,12 @@ function ExceptionList({
     {
       key: "requester",
       header: S.columns.requester,
-      render: (e) => e.exception.requested_by ?? UNKNOWN,
+      render: (e) =>
+        e.exception.requested_by == null ? (
+          UNKNOWN
+        ) : (
+          <EntityName id={e.exception.requested_by} kind="person" />
+        ),
     },
     {
       key: "expires",
