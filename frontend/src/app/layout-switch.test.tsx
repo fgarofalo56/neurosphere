@@ -14,6 +14,13 @@ import { stubResizeObserver } from "./test-support";
  */
 const flags = vi.hoisted(() => ({ consoleReady: true }));
 
+// This file tests the switcher with one controllable ready layout (the fake Console below). The
+// real Briefing and Map modules are held unready here so the menu contents stay deterministic.
+vi.mock("./layouts/briefing", () => ({
+  briefingLayoutModule: { Shell: () => null, Home: () => null, ready: false },
+}));
+vi.mock("./layouts/map/ready", () => ({ MAP_LAYOUT_READY: false }));
+
 vi.mock("./layouts/console", async () => {
   const { PlaceholderShell } = await import("./layouts/shared/PlaceholderShell");
   function FakeConsoleShell(props: Parameters<typeof PlaceholderShell>[0]) {
