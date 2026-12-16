@@ -1,6 +1,10 @@
 import { Button, makeStyles, tokens } from "@fluentui/react-components";
 import { LogoSlot } from "./LogoSlot";
+import { EmptyStateWithNext, KpiCard, StatusPill } from "./components";
+import { EntityName } from "./components/EntityName";
+import { HelpPopover } from "./components/HelpPopover";
 import { NODE_TYPES, NodeTypeIcon } from "./icons";
+import { NAV_ICON_NAMES, NavIcon } from "./icons/nav-icons";
 import { useThemeStore } from "./theme-store";
 import { THEME_NAMES, typographyScale } from "./tokens";
 import type { ThemeName, TypeScaleName } from "./tokens";
@@ -40,6 +44,10 @@ const useStyles = makeStyles({
     border: `${tokens.strokeWidthThin} solid ${tokens.colorNeutralStroke1}`,
   },
 });
+
+function noop(): void {
+  /* gallery only */
+}
 
 const TYPE_SAMPLES: readonly TypeScaleName[] = [
   "display",
@@ -112,6 +120,45 @@ export function ThemeGallery() {
         <div className={styles.row}>
           {NODE_TYPES.map((t) => (
             <NodeTypeIcon key={t} type={t} showLabel />
+          ))}
+        </div>
+      </section>
+      <section aria-labelledby="gallery-primitives">
+        <h2 id="gallery-primitives" style={typographyScale.subtitle}>
+          Shared primitives
+        </h2>
+        <div className={styles.row}>
+          <KpiCard label="Agents" value="12" />
+          <KpiCard label="Spend" state="loading" />
+          <KpiCard
+            label="Coverage"
+            state="no-data"
+            next={{ label: "Connect a source", to: "/admin/sources/connectors" }}
+          />
+          <KpiCard label="Violations" state="error" onRetry={noop} />
+        </div>
+        <div className={styles.row}>
+          <StatusPill label="Healthy" tone="success" />
+          <StatusPill label="Waiting for approval" tone="pending" />
+          <StatusPill label="Failing" tone="danger" />
+          <EntityName
+            name="Billing assistant"
+            id="commercial:acme:prod:agent:billing-assistant"
+            kind="agent"
+          />
+          <HelpPopover label="About the primitives">
+            Caveats that must stay on a page go here, not at the top of the page.
+          </HelpPopover>
+        </div>
+        <EmptyStateWithNext
+          title="No policies yet"
+          next={{ label: "Add a policy", to: "/governance/policies" }}
+        />
+        <div className={styles.row}>
+          {NAV_ICON_NAMES.map((name) => (
+            <span key={name} title={name}>
+              <NavIcon name={name} />
+            </span>
           ))}
         </div>
       </section>

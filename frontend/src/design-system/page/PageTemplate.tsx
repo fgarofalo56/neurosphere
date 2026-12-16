@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { useLayoutPresentation } from "../components/useLayoutPresentation";
 import { useUiStyle } from "../styles";
 import { PageHeader } from "./PageHeader";
 import { PageToolbar } from "./PageToolbar";
@@ -88,7 +89,17 @@ export type PageLayout = "stack" | "grid" | "split";
 export interface PageTemplateProps {
   /** Page title (the page's one `h1`); also the accessible name of the page region. */
   readonly title: string;
-  readonly description?: ReactNode;
+  /** One sentence of at most 160 characters under the title (replaces `description`). */
+  readonly summary?: string;
+  /** Caveats shown in a help popover opened by a labelled button next to the summary. */
+  readonly help?: ReactNode;
+  /** Accessible name of the help button. Defaults to "About this page". */
+  readonly helpLabel?: string;
+  /**
+   * Older name of `summary`; same one-sentence rule. A React element is still accepted for the
+   * one existing caller that passes a link (deprecated, no length rule applies to elements).
+   */
+  readonly description?: string | ReactElement;
   /** Page-level actions shown beside the title. */
   readonly actions?: ReactNode;
   /** Filter controls shown in a `PageToolbar` under the header; omit for no toolbar. */
@@ -119,6 +130,9 @@ export interface PageTemplateProps {
  */
 export function PageTemplate({
   title,
+  summary,
+  help,
+  helpLabel,
   description,
   actions,
   toolbar,
@@ -131,7 +145,8 @@ export function PageTemplate({
 }: PageTemplateProps): ReactElement {
   const styles = useStyles();
   const titleId = useId();
-  const { density, treatment } = useUiStyle();
+  const { treatment } = useUiStyle();
+  const { density } = useLayoutPresentation();
   const compact = density === "compact";
   const kpiCols = kpis === undefined ? 1 : kpiColumns(countKpis(kpis), treatment.kpiMaxAcross);
   return (
@@ -145,6 +160,9 @@ export function PageTemplate({
       <PageHeader
         title={title}
         titleId={titleId}
+        {...(summary === undefined ? {} : { summary })}
+        {...(help === undefined ? {} : { help })}
+        {...(helpLabel === undefined ? {} : { helpLabel })}
         {...(description === undefined ? {} : { description })}
         {...(actions === undefined ? {} : { actions })}
       />
