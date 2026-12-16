@@ -416,9 +416,9 @@ New routes, pages, permissions, API calls or contracts; one-click writes from th
 | 4 Console shell and home | merged | worktree-agent-aa8d2fe7de5415ec6 | review APPROVE; typecheck, lint pass; merge 59c3d080; classic a11y specs 80 pass after seeding pin; 2026-12-16 |
 | 5 Briefing shell and home | merged | worktree-agent-a9b8bcb4f4f8e0055 | review APPROVE; typecheck pass; merge 6196c981; 2026-12-16 |
 | 6 Map shell and home | merged | worktree-agent-a682fea3cc2b74b27 | review APPROVE; typecheck, lint, build pass; renderer only in the lazy motion chunk; merge 0b726f36; full vitest 2108 of 2112, the 4 pass alone (load timeouts); 2026-12-16 |
-| 7 Cost and usage pages | todo | | |
-| 8 Agents and map pages | todo | | |
-| 9 Catalog pages | todo | | |
+| 7 Cost and usage pages | in-progress | item worktree | dispatched 2026-12-16 |
+| 8 Agents and map pages | in-progress | item worktree | dispatched 2026-12-16 |
+| 9 Catalog pages | in-progress | item worktree | dispatched 2026-12-16 |
 | 10 Governance pages | todo | | review required |
 | 11 Admin and platform pages | todo | | review required |
 | 12 Hardening, default flip, hosted walk | todo | | review required |

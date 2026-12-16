@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-142-switchable-layouts-console-briefing-map](active/PRP-142-switchable-layouts-console-briefing-map.md) | P0 | 6/12 (50%) | todo 6, merged 6 | sonnet / sonnet | required |
+| [PRP-142-switchable-layouts-console-briefing-map](active/PRP-142-switchable-layouts-console-briefing-map.md) | P0 | 6/12 (50%) | todo 3, in-progress 3, merged 6 | sonnet / sonnet | required |
 
 ## Backlog
 
