@@ -96,9 +96,9 @@ describe("EvaluationsPage", () => {
     const row = await screen.findByTestId("evaluation-row");
     expect(within(row).getByText("groundedness")).toBeTruthy();
     expect(within(row).getByText(STRINGS.scoreText(0.8125, 0, 1))).toBeTruthy();
-    expect(
-      within(row).getByText(/llm_judge: commercial:test:catalog:model_deployment:judge v3 p2/),
-    ).toBeTruthy();
+    expect(within(row).getByText("llm_judge: v3 p2")).toBeTruthy();
+    // The judge model id is secondary text, inside the entity-id slot.
+    expect(row.querySelector('[data-slot="entity-id"]')?.textContent).toBeTruthy();
     expect(within(row).getByText(/cohen_kappa 0.71 \(n=120\)/)).toBeTruthy();
     expect(within(row).getByText("bootstrap, 0.7421875 to 0.8828125, level 0.95")).toBeTruthy();
     expect(screen.getByTestId("evaluations-count").textContent).toBe(STRINGS.endNote(1));

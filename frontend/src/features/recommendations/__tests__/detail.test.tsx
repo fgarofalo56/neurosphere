@@ -118,7 +118,11 @@ describe("recommendation detail", () => {
   it("has no execute, apply, merge or swap control, only Route to review", async () => {
     setupPage(detailPath(), { detail: detail() });
     await screen.findByTestId("coverage");
-    const labels = screen.queryAllByRole("button").map((b) => b.textContent);
+    // The help button and the id copy controls are not actions on the recommendation.
+    const labels = screen
+      .queryAllByRole("button")
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "")
+      .filter((name) => !name.startsWith("Copy ") && name !== "About recommendations");
     expect(labels).toEqual(["Route to review"]);
     expect(
       screen.queryByRole("button", { name: /execut|apply|merge|swap|consolidate/i }),

@@ -21,7 +21,8 @@ import { Link } from "react-router";
 import { useSelectedDomain } from "../../app/domain";
 import {
   DataTable,
-  EmptyState,
+  EmptyStateWithNext,
+  EntityName,
   ErrorState as StyledErrorState,
   LoadingState,
   PageTemplate,
@@ -64,6 +65,8 @@ import {
   truncationText,
 } from "./strings";
 import type { SearchMatch, ViewportEdge, ViewportNode } from "./types";
+
+const CATALOG_PATH = "/catalog";
 
 const useStyles = makeStyles({
   table: { borderCollapse: "collapse", width: "100%" },
@@ -119,7 +122,13 @@ interface PendingFocus {
   readonly clusterId: string;
 }
 
-function ErrorState({ error }: { readonly error: ApiError }): ReactElement {
+function ErrorState({
+  error,
+  onRetry,
+}: {
+  readonly error: ApiError;
+  readonly onRetry?: () => void;
+}): ReactElement {
   if (error instanceof ForbiddenError) {
     return <ForbiddenState workspace="Map" correlationId={error.correlationId} />;
   }
@@ -127,10 +136,14 @@ function ErrorState({ error }: { readonly error: ApiError }): ReactElement {
   const text =
     error instanceof UnauthorizedError
       ? "Your session is not signed in or has expired. Sign in again to view the map."
-      : "The request failed or the service is unavailable. This is not an empty result.";
+      : "The request failed. This is not an empty result.";
   return (
     <div data-testid="error-state">
-      <StyledErrorState title="Could not load the map" message={`${text}${ref}`} />
+      <StyledErrorState
+        title="Could not load the map"
+        message={`${text}${ref}`}
+        {...(onRetry !== undefined && { onRetry })}
+      />
     </div>
   );
 }
@@ -156,6 +169,12 @@ const PROVENANCE_TONE: Readonly<Record<ViewportEdge["provenance"], StatusTone>> 
   inferred: "warning",
 };
 
+/** A loaded node shows its label; an endpoint that is not loaded shows a readable name, id second. */
+function endpointName(labels: ReadonlyMap<string, string>, id: string): ReactElement | string {
+  const label = labels.get(id);
+  return label ?? <EntityName id={id} />;
+}
+
 function ConnectionsTable({
   edges,
   labels,
@@ -166,7 +185,11 @@ function ConnectionsTable({
   if (edges.length === 0) {
     return (
       <div data-testid="no-connections">
-        <NoDataEmptyState what={STRINGS.noConnections} sources={["foundry", "apim_gateway"]} />
+        <NoDataEmptyState
+          what={STRINGS.noConnections}
+          sources={["foundry", "apim_gateway"]}
+          extraLinks={[{ label: STRINGS.emptyBrowseCatalog, href: CATALOG_PATH }]}
+        />
       </div>
     );
   }
@@ -174,12 +197,12 @@ function ConnectionsTable({
     {
       key: "source",
       header: STRINGS.connections.source,
-      render: (e) => labels.get(e.source) ?? e.source,
+      render: (e) => endpointName(labels, e.source),
     },
     {
       key: "target",
       header: STRINGS.connections.target,
-      render: (e) => labels.get(e.target) ?? e.target,
+      render: (e) => endpointName(labels, e.target),
     },
     {
       key: "provenance",
@@ -412,7 +435,7 @@ function MapTable({ domainId, filters, signature, target }: MapTableProps): Reac
     return map;
   }, [sections]);
 
-  if (query.isError) return <ErrorState error={query.error} />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (query.isPending) {
     return (
       <div aria-busy="true" data-testid="map-table-loading">
@@ -427,7 +450,11 @@ function MapTable({ domainId, filters, signature, target }: MapTableProps): Reac
   if (last === undefined || !hasNodes) {
     return (
       <div data-testid="empty-state">
-        <NoDataEmptyState what={STRINGS.empty} sources={["foundry", "apim_gateway"]} />
+        <NoDataEmptyState
+          what={STRINGS.empty}
+          sources={["foundry", "apim_gateway"]}
+          extraLinks={[{ label: STRINGS.emptyBrowseCatalog, href: CATALOG_PATH }]}
+        />
       </div>
     );
   }
@@ -608,7 +635,12 @@ export function MapTablePage(): ReactElement {
   for (const [key, value] of Object.entries(query)) mapParams.set(key, value);
   const mapHref = mapParams.size === 0 ? MAP_PATH : `${MAP_PATH}?${mapParams.toString()}`;
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.intro}>
+    <PageTemplate
+      title={STRINGS.title}
+      summary={STRINGS.summary}
+      helpLabel={STRINGS.helpLabel}
+      help={<p>{STRINGS.helpReadOnly}</p>}
+    >
       <p>
         <Link to={mapHref} className={styles.link}>
           {STRINGS.viewAsMap}
@@ -616,7 +648,10 @@ export function MapTablePage(): ReactElement {
       </p>
       {domainId === "" ? (
         <div data-testid="domain-required">
-          <EmptyState title={STRINGS.domainRequired} />
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
         </div>
       ) : (
         <>

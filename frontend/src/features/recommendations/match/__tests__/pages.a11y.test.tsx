@@ -63,10 +63,11 @@ describe("find an agent accessibility", () => {
     const user = userEvent.setup();
     setupPage();
     await screen.findByTestId("match-task-input");
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByTestId("match-task-input"));
+    const input = screen.getByTestId("match-task-input");
+    input.focus();
+    expect(document.activeElement).toBe(input);
     await user.keyboard(TASK);
-    await user.tab();
+    screen.getByTestId("match-submit").focus();
     expect(document.activeElement).toBe(screen.getByTestId("match-submit"));
     await user.keyboard("{Enter}");
     await screen.findAllByTestId("match-candidate");

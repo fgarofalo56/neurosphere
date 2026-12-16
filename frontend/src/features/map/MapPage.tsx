@@ -21,6 +21,7 @@ import { Link } from "react-router";
 import { ForbiddenError, useApiClient, type ApiError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import {
+  EmptyStateWithNext,
   ErrorState as StyledErrorState,
   LoadingState,
   PageTemplate,
@@ -57,6 +58,8 @@ import {
   type ViewportResponse,
 } from "./types";
 import type { LiveStatus } from "./realtime";
+
+const CATALOG_PATH = "/catalog";
 
 const useStyles = makeStyles({
   layout: {
@@ -124,7 +127,13 @@ const ANIMATION_TEXT: Readonly<Record<AnimationGate, string>> = {
   unknown: STRINGS.edgeAnimationOffUnknown,
 };
 
-function ErrorState({ error }: { readonly error: ApiError }): ReactElement {
+function ErrorState({
+  error,
+  onRetry,
+}: {
+  readonly error: ApiError;
+  readonly onRetry?: () => void;
+}): ReactElement {
   if (error instanceof ForbiddenError) {
     return <ForbiddenState workspace="Live map" correlationId={error.correlationId} />;
   }
@@ -132,6 +141,7 @@ function ErrorState({ error }: { readonly error: ApiError }): ReactElement {
     <div data-testid="error-state">
       <StyledErrorState
         title={STRINGS.errorTitle}
+        {...(onRetry !== undefined && { onRetry })}
         message={`${STRINGS.errorBody}${error.correlationId !== "" ? ` (reference ${error.correlationId})` : ""}`}
       />
     </div>
@@ -447,7 +457,9 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
 
   // With filters active the bar must stay reachable (a rejected filter is cleared from it), so the
   // error is shown inline below; without filters it replaces the page as before.
-  if (initial.isError && filterState.activeCount === 0) return <ErrorState error={initial.error} />;
+  if (initial.isError && filterState.activeCount === 0) {
+    return <ErrorState error={initial.error} onRetry={() => void initial.refetch()} />;
+  }
   if (initial.isPending) {
     return (
       <div aria-busy="true" data-testid="map-loading">
@@ -508,7 +520,9 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
           </div>
         ) : null}
 
-        {initial.isError ? <ErrorState error={initial.error} /> : null}
+        {initial.isError ? (
+          <ErrorState error={initial.error} onRetry={() => void initial.refetch()} />
+        ) : null}
 
         {incident.banner !== null && !revoked ? (
           <MessageBar intent="warning" data-testid="impact-banner">
@@ -584,7 +598,11 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
         mapGraph.nodeCount === 0 &&
         !revoked ? (
           <div data-testid="empty-state">
-            <NoDataEmptyState what={STRINGS.empty} sources={["foundry", "apim_gateway"]} />
+            <NoDataEmptyState
+              what={STRINGS.empty}
+              sources={["foundry", "apim_gateway"]}
+              extraLinks={[{ label: STRINGS.emptyBrowseCatalog, href: CATALOG_PATH }]}
+            />
           </div>
         ) : null}
 
@@ -644,9 +662,25 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
 export function MapPage(): ReactElement {
   const { domainId } = useSelectedDomain();
   return (
-    <PageTemplate title={STRINGS.title} description={STRINGS.intro}>
+    <PageTemplate
+      title={STRINGS.title}
+      summary={STRINGS.summary}
+      helpLabel={STRINGS.helpLabel}
+      help={
+        <>
+          <p>{STRINGS.helpPseudonyms}</p>
+          <p>{STRINGS.helpReadOnly}</p>
+          <p>{STRINGS.helpTable}</p>
+        </>
+      }
+    >
       {domainId === "" ? (
-        <p data-testid="domain-required">{STRINGS.domainRequired}</p>
+        <div data-testid="domain-required">
+          <EmptyStateWithNext
+            title={STRINGS.domainRequired}
+            nextText={STRINGS.domainRequiredNext}
+          />
+        </div>
       ) : (
         <MapView key={domainId} domainId={domainId} />
       )}

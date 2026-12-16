@@ -11,8 +11,13 @@ import type {
 
 export const STRINGS = {
   title: "Live map",
-  intro:
-    "Agent topology for one domain. Pseudonyms are shown exactly as served. This view is read-only.",
+  summary: "See which agents use which models, tools and data in this domain.",
+  helpLabel: "About the live map",
+  helpPseudonyms: "Pseudonyms are shown exactly as served.",
+  helpReadOnly: "This view is read-only; nothing here changes anything.",
+  helpTable: "The table view shows the same data for keyboard and screen reader use.",
+  domainRequiredNext: "Pick a domain in the domain picker at the top of the page.",
+  emptyBrowseCatalog: "Browse the catalog",
   domainRequired: "Choose a domain to view its map.",
   loading: "Loading map...",
   mapRegionName: "Agent topology map (WebGL graphic). The table view is the accessible equivalent.",
@@ -77,7 +82,7 @@ export const STRINGS = {
   liveLive: "Live updates: connected",
   liveReconnecting: "Live updates: connection lost, reconnecting",
   liveDisconnected: "Live updates: disconnected. The map is a snapshot and is not updating.",
-  liveUnavailable: "Live updates unavailable. The map is a snapshot and is not updating.",
+  liveUnavailable: "Live updates could not start. The map is a snapshot and is not updating.",
   liveUnauthenticated: "Live updates: sign-in expired. The map is a snapshot and is not updating.",
   accessRevoked:
     "Access revoked: your access to this domain was revoked or is not permitted. The map data has been removed from this view.",

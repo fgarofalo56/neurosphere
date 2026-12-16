@@ -17,7 +17,12 @@ export const MATCH_STRINGS = {
   unobservedSignals: "Signals not observed",
   unobservedDetail: "These signals had no data and did not affect the ranking.",
   emptyState: "No agents or tools match. Try broader wording, or choose a domain filter.",
+  emptyNext: "Browse the catalog",
+  summary: "Describe a task and get a ranked list of the agents and tools that fit it.",
+  helpLabel: "About Find an agent",
+  help: "Confidence reflects how much observed evidence backs a ranking. It is not a probability of success.",
   domainRequired: "Choose a domain to find an agent.",
+  domainRequiredNext: "Pick a domain in the domain picker at the top of the page.",
   forbidden: "You do not have access to this domain",
   failed: "Could not complete the search",
   feedbackFailed: "Could not record the decision",
@@ -59,12 +64,13 @@ export const MATCH_STRINGS = {
     acceptanceRate: "Acceptance rate",
     noFeedback: "No feedback yet",
     outcomeNote: "The acceptance rate is an outcome to observe, not a target that has been met.",
-    unavailable: "Match outcomes are unavailable",
+    unavailable: "Match outcomes could not be loaded",
     section: "Match outcomes and catalog completeness",
   },
   completeness: {
     title: "Catalog completeness",
     notAvailable: "Not available",
+    next: "Open the catalog",
   },
 } as const;
 

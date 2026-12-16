@@ -1,7 +1,7 @@
 import { Button, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
 import { useRef, type ReactElement } from "react";
 import { Link } from "react-router";
-import { StatusPill, useUiStyle } from "../../../design-system";
+import { StatusPill, humanizeId, useUiStyle } from "../../../design-system";
 import { CATALOG_ENTITY_ROUTE } from "../../catalog/paths";
 import { MAP_PATH } from "../../map/paths";
 import { ExplanationList } from "./ExplanationList";
@@ -45,6 +45,11 @@ const useStyles = makeStyles({
   def: { margin: 0, overflowWrap: "anywhere" },
   actions: { display: "flex", flexWrap: "wrap", columnGap: tokens.spacingHorizontalS },
   list: { margin: 0, paddingLeft: tokens.spacingHorizontalL, overflowWrap: "anywhere" },
+  relId: {
+    fontFamily: tokens.fontFamilyMonospace,
+    fontSize: tokens.fontSizeBase200,
+    color: tokens.colorNeutralForeground2,
+  },
 });
 
 export function entityHref(entityId: string): string {
@@ -90,10 +95,11 @@ export function MatchCandidateCard({
     }
   }
 
-  function decide(next: FeedbackDecision): void {
+  // mutateAsync, not mutate callbacks: switching layout remounts the page and drops callbacks.
+  async function decide(next: FeedbackDecision): Promise<void> {
     if (feedback.isPending || next === decision) return;
-    feedback.mutate(
-      {
+    try {
+      await feedback.mutateAsync({
         domainId,
         request: {
           schema_version: "1.0.0",
@@ -101,15 +107,13 @@ export function MatchCandidateCard({
           entity_id: candidate.entity_id,
           decision: next,
         },
-      },
-      {
-        onSuccess: () => {
-          onConfirmed(candidate.entity_id, next);
-          keepFocus();
-        },
-        onError: keepFocus,
-      },
-    );
+      });
+      onConfirmed(candidate.entity_id, next);
+      keepFocus();
+    } catch {
+      // The error is shown from `feedback.error`; the previous decision stays.
+      keepFocus();
+    }
   }
 
   const state =
@@ -167,7 +171,10 @@ export function MatchCandidateCard({
             {candidate.relations.map((r) => (
               <li key={`${r.relation_type}|${r.direction}|${r.entity_id}`}>
                 {r.relation_type} ({r.direction}){" "}
-                <Link to={entityHref(r.entity_id)}>{r.entity_id}</Link>
+                <Link to={entityHref(r.entity_id)}>{humanizeId(r.entity_id)}</Link>{" "}
+                <span className={styles.relId} data-slot="entity-id">
+                  {r.entity_id}
+                </span>
               </li>
             ))}
           </ul>
@@ -187,7 +194,7 @@ export function MatchCandidateCard({
           appearance={decision === "accepted" ? "primary" : "secondary"}
           aria-pressed={decision === "accepted"}
           disabledFocusable={feedback.isPending}
-          onClick={() => decide("accepted")}
+          onClick={() => void decide("accepted")}
         >
           {S.accept}
         </Button>
@@ -196,7 +203,7 @@ export function MatchCandidateCard({
           appearance={decision === "rejected" ? "primary" : "secondary"}
           aria-pressed={decision === "rejected"}
           disabledFocusable={feedback.isPending}
-          onClick={() => decide("rejected")}
+          onClick={() => void decide("rejected")}
         >
           {S.reject}
         </Button>
