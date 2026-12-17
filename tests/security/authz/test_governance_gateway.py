@@ -366,7 +366,8 @@ def test_an_in_scope_holder_reaches_the_route(allowed: Seeded, route: Route) -> 
 
 def _masked(response: Any, value: str) -> str:
     body = dict(response.json())
-    assert isinstance(body.pop("correlation_id", None), str)
+    correlation = body.pop("correlation_id", None)
+    assert isinstance(correlation, str)
     return json.dumps(body, sort_keys=True).replace(value, "<id>")
 
 

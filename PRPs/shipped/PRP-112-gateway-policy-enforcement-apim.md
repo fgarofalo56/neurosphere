@@ -195,7 +195,7 @@ Parallelization: item 1 first (it decides what is coded). Items 2 and 3 [P] afte
 - Must NOT touch: `runtime/builders/**` (the routes read `app.state` planes published by PRP-105 and the action plane).
 - Depends on: items 2 and 4.
 - Acceptance criteria: criteria 1, 2, 6 and 8 at the route level.
-- Tests: `services/api/tests/governance_gateway_api/test_routes.py`, `test_record.py`, `test_government.py`.
+- Tests: `services/api/tests/governance_gateway_api/test_govgateway_routes.py`, `test_record.py`, `test_government.py`.
 - Pattern references: `catalog/grant_publish.py`, `routers.py:106-109`.
 
 ### Item 6 - Bindings page
@@ -267,10 +267,10 @@ Blocking inside third-party SaaS or for traffic that does not pass a NeuroSphere
 ## Completion note (filled at ship)
 - Date and PR: 2026-12-17, PR #567 (branch `prp-112-gateway-enforcement`), one session, items in order, no sub-agents. CI on the final head is required before merge.
 - Acceptance evidence:
-  - AC1 met: `services/api/tests/governance_gateway_api/test_routes.py::test_audit_binding_never_drafts_and_the_gateway_is_untouched`; core `test_compile.py::test_apply_refused_unless_enforce`.
-  - AC2 partly met: `test_routes.py::test_enforce_drafts_a_canary_with_the_connector_plan` (connector dry-run plan, `test /plan_digest`, `requires_approval` and `self_approval_forbidden` true). Not met: the API and page show the plan steps, allowed deployments and products, not the rendered fragment text or before and after digests.
+  - AC1 met: `services/api/tests/governance_gateway_api/test_govgateway_routes.py::test_audit_binding_never_drafts_and_the_gateway_is_untouched`; core `test_compile.py::test_apply_refused_unless_enforce`.
+  - AC2 partly met: `test_govgateway_routes.py::test_enforce_drafts_a_canary_with_the_connector_plan` (connector dry-run plan, `test /plan_digest`, `requires_approval` and `self_approval_forbidden` true). Not met: the API and page show the plan steps, allowed deployments and products, not the rendered fragment text or before and after digests.
   - AC3 partly met: `connectors/reference/apim-gateway/tests/test_apim_gov_enforcement.py::test_products_not_owned_are_refused_and_nothing_is_written`, `test_a_customer_product_can_never_be_addressed` (`resource_not_owned`). Not met: the binding state is not set to `not_supported`; the refusal is returned to the caller and nothing is written.
-  - AC4 met: core `test_compile.py::test_all_needs_an_earlier_apply_and_widens_to_every_product`; `test_routes.py::test_all_needs_a_verified_canary_first`; `test_executor_apim.py::test_canary_then_all_then_remove_through_the_executor`.
+  - AC4 met: core `test_compile.py::test_all_needs_an_earlier_apply_and_widens_to_every_product`; `test_govgateway_routes.py::test_all_needs_a_verified_canary_first`; `test_executor_apim.py::test_canary_then_all_then_remove_through_the_executor`.
   - AC5 met: `packages/core/tests/governance_enforcement_gateway/test_executor_apim.py` (canary, all, remove; forced verify mismatch rolled back; `check_gateway_binding` refuses another domain's gateway).
   - AC6 partly met: `test_record.py::test_record_a_verified_apply_sets_applied_and_never_mode`, `test_record_refuses_an_unexecuted_intent`, `test_remove_restores_and_records_pending`, `test_check_matches_then_detects_drift`, `test_check_of_a_missing_fragment_is_drift`. Deviation: check dry-runs the last recorded apply plan (what the gateway should hold), not a freshly compiled desired plan.
   - AC7 met: `test_apim_gov_enforcement.py::test_remove_restores_prior_policies_and_deletes_only_the_created_fragment`, `test_remove_keeps_a_found_fragment`, `test_remove_after_grant_unpublish_counts_the_product_as_removed`.
