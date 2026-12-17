@@ -410,16 +410,9 @@ const ENTRIES: readonly Entry[] = [
     route: "/review/item",
     via: { list: "/review", link: "a[href^='/review/item']" },
   },
-  {
-    route: "/sandbox",
-    expected: [
-      {
-        status: 503,
-        pathPrefix: "/api/v1/sandbox/status",
-        why: "sandbox mode reads the isolated sandbox database, which only `make seed` creates",
-      },
-    ],
-  },
+  // The stand-in stack never runs the sandbox seed: status answers 200 with available false
+  // (sandbox_not_seeded) and the page says so. It used to be an allowed 503 (issue 560).
+  { route: "/sandbox" },
   workspace("admin"),
   workspace("analyst"),
   workspace("auditor"),

@@ -40,6 +40,7 @@ from neurosphere_api.sandbox.repository import (
     CosmosSandboxStore,
     SandboxRepository,
 )
+from neurosphere_api.sandbox.repository_cosmos import NOT_SEEDED
 
 __all__ = ["PREFIX", "build_router", "register"]
 
@@ -99,8 +100,22 @@ def build_router() -> APIRouter:
                 relations=0,
                 total=0,
             )
-        counts = dict(await repo.counts_by_kind())
-        relations = await repo.count_container(RELATIONS_CONTAINER)
+        try:
+            counts = dict(await repo.counts_by_kind())
+            relations = await repo.count_container(RELATIONS_CONTAINER)
+        except NotFoundError as exc:
+            # A local stack that never ran the sandbox seed: a state the shell reads on every
+            # page, so it is an answer and not an error. A store that fails is still a 503.
+            if exc.reason != NOT_SEEDED:
+                raise
+            return SandboxSummary(
+                available=False,
+                unavailable_reason=NOT_SEEDED,
+                database=None,
+                counts={},
+                relations=0,
+                total=0,
+            )
         return SandboxSummary(
             database=repo.database,
             counts=counts,

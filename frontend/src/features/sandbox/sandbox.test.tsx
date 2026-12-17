@@ -239,6 +239,18 @@ describe("sandbox page", () => {
     expect(screen.queryByTestId("sandbox-total")).toBeNull();
   });
 
+  it("says a local stack has not been seeded, and how to seed it", async () => {
+    setup({
+      status: 200,
+      body: { ...WITHOUT_SANDBOX, unavailable_reason: "sandbox_not_seeded" },
+    });
+    const box = await screen.findByTestId("sandbox-not-available");
+    expect(box.textContent).toContain(STRINGS.notSeeded);
+    expect(box.textContent).toContain("make seed");
+    expect(box.textContent).not.toContain(STRINGS.notInDeployment);
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
   it("says the sandbox is not in this deployment, with no switch and no retry", async () => {
     setup({ status: 200, body: WITHOUT_SANDBOX });
     const box = await screen.findByTestId("sandbox-not-available");

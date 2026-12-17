@@ -25,7 +25,7 @@ from neurosphere_api.sandbox.repository import (
     SandboxRepository,
 )
 from neurosphere_core.auth.scope import Role
-from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError, NotFoundError
 
 ADMIN = "a1b2c3d4-0000-4000-8000-000000000003"
 
@@ -274,6 +274,55 @@ def test_status_reports_no_sandbox_as_a_state_not_an_error(
     assert body["database"] is None
     assert body["counts"] == {}
     assert body["total"] == 0
+
+
+def test_status_reports_an_unseeded_local_sandbox_as_a_state(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A local stack that never ran the seed: the shell reads status on every page (issue 560)."""
+    h, fake = _make()
+
+    async def missing(database: str, container: str, kind: str | None) -> int:
+        raise NotFoundError("the sandbox has not been seeded", reason="sandbox_not_seeded")
+
+    monkeypatch.setattr(fake, "count", missing)
+    response = h.client.get(f"{PREFIX}/status", headers=h.auth(ALICE))
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["available"], body["unavailable_reason"]) == (False, "sandbox_not_seeded")
+    assert body["counts"] == {}
+
+
+def test_status_still_fails_when_the_store_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    h, fake = _make()
+
+    async def down(database: str, container: str, kind: str | None) -> int:
+        raise DependencyTransientError("down", reason="sandbox_store_unavailable")
+
+    monkeypatch.setattr(fake, "count", down)
+    response = h.client.get(f"{PREFIX}/status", headers=h.auth(ALICE))
+    assert response.status_code == 503
+    assert response.json()["reason"] == "sandbox_store_unavailable"
+
+
+async def test_the_cosmos_store_maps_a_missing_database_to_not_seeded() -> None:
+    from azure.cosmos.exceptions import CosmosResourceNotFoundError
+    from neurosphere_api.sandbox.repository_cosmos import CosmosSandboxStore
+
+    class Missing:
+        def get_database_client(self, name: str) -> Missing:
+            return self
+
+        def get_container_client(self, name: str) -> Missing:
+            return self
+
+        def query_items(self, **kwargs: Any) -> Any:
+            raise CosmosResourceNotFoundError(message="Owner resource does not exist")
+
+    store = CosmosSandboxStore(Missing())  # type: ignore[arg-type]
+    with pytest.raises(NotFoundError) as info:
+        await store.count("sandbox-neurosphere", ENTITIES_CONTAINER, None)
+    assert info.value.reason == "sandbox_not_seeded"
 
 
 def test_status_with_a_sandbox_says_available() -> None:
