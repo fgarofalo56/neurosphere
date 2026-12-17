@@ -3325,6 +3325,90 @@
         "title": "BiasCheck",
         "type": "object"
       },
+      "BindingApplyBody": {
+        "additionalProperties": false,
+        "description": "``POST .../apply``: ``canary`` (one product) first, then ``all``, each its own intent.",
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "gateway_id": {
+            "anyOf": [
+              {
+                "pattern": "^gw-[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Id"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "rollout": {
+            "default": "canary",
+            "enum": [
+              "canary",
+              "all"
+            ],
+            "title": "Rollout",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "BindingApplyBody",
+        "type": "object"
+      },
+      "BindingCheckBody": {
+        "additionalProperties": false,
+        "description": "``POST .../check``: dry-run the last recorded apply against the gateway (never applies).",
+        "properties": {},
+        "title": "BindingCheckBody",
+        "type": "object"
+      },
+      "BindingCheckView": {
+        "description": "``POST .../check``: whether the gateway still holds the recorded plan.",
+        "properties": {
+          "binding": {
+            "$ref": "#/components/schemas/EnforcementBindingView"
+          },
+          "drifted": {
+            "title": "Drifted",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "binding",
+          "drifted"
+        ],
+        "title": "BindingCheckView",
+        "type": "object"
+      },
       "BindingList": {
         "properties": {
           "items": {
@@ -3339,6 +3423,61 @@
           "items"
         ],
         "title": "BindingList",
+        "type": "object"
+      },
+      "BindingRecordBody": {
+        "additionalProperties": false,
+        "description": "``POST .../record``: the executed ``gateway_policy_apply`` intent to record.",
+        "properties": {
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id"
+        ],
+        "title": "BindingRecordBody",
+        "type": "object"
+      },
+      "BindingRemoveBody": {
+        "additionalProperties": false,
+        "description": "``POST .../remove``: undo every verified apply on the gateway (binding back in audit/off).",
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "gateway_id": {
+            "anyOf": [
+              {
+                "pattern": "^gw-[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Id"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "BindingRemoveBody",
         "type": "object"
       },
       "BindingView": {
@@ -8164,6 +8303,102 @@
         "title": "EncryptedObjectRef",
         "type": "object"
       },
+      "EnforcementBindingList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EnforcementBindingView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "EnforcementBindingList",
+        "type": "object"
+      },
+      "EnforcementBindingView": {
+        "description": "One binding with what its point can block and, for the gateway, why it cannot act.\n\n``advisory`` is set when nothing can be written: \"Government: audit only, the gateway cannot\nbe managed in this cloud\" or \"gateway in observe mode\" (the target gateway). ``note`` states\nhow far the control is verified.",
+        "properties": {
+          "advisory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advisory"
+          },
+          "binding": {
+            "additionalProperties": true,
+            "title": "Binding",
+            "type": "object"
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointCapabilityView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "gateway_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gateway Id"
+          },
+          "gateways": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayChoiceView"
+            },
+            "title": "Gateways",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "binding",
+          "etag",
+          "version",
+          "retired"
+        ],
+        "title": "EnforcementBindingView",
+        "type": "object"
+      },
       "Entity": {
         "anyOf": [
           {
@@ -10012,6 +10247,43 @@
           "detail"
         ],
         "title": "Gap",
+        "type": "object"
+      },
+      "GatewayChoiceView": {
+        "description": "A gateway registered in the binding's domain, for a binding without a target.",
+        "properties": {
+          "cloud": {
+            "enum": [
+              "commercial",
+              "government"
+            ],
+            "title": "Cloud",
+            "type": "string"
+          },
+          "gateway_id": {
+            "title": "Gateway Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "observe",
+              "manage"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway_id",
+          "name",
+          "cloud",
+          "mode"
+        ],
+        "title": "GatewayChoiceView",
         "type": "object"
       },
       "GatewayDetail": {
@@ -37141,6 +37413,402 @@
         "summary": "Sync Gateway",
         "tags": [
           "gateways"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings": {
+      "get": {
+        "operationId": "list_enforcement_bindings_api_v1_governance_enforcement_gateway_domains__domain__bindings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "policy_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Policy Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "point",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "gateway",
+                    "tool_call",
+                    "mcp_server",
+                    "mcp_client",
+                    "sdk",
+                    "budget",
+                    "registration"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Point"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementBindingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Enforcement Bindings",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}": {
+      "get": {
+        "operationId": "get_enforcement_binding_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "pattern": "^b-[0-9a-f]{32}$",
+              "title": "Binding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementBindingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Enforcement Binding",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/apply": {
+      "post": {
+        "operationId": "draft_gateway_apply_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "pattern": "^b-[0-9a-f]{32}$",
+              "title": "Binding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingApplyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Gateway Apply",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/check": {
+      "post": {
+        "operationId": "check_gateway_binding_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "pattern": "^b-[0-9a-f]{32}$",
+              "title": "Binding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingCheckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BindingCheckView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Gateway Binding",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/record": {
+      "post": {
+        "operationId": "record_gateway_apply_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__record_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "pattern": "^b-[0-9a-f]{32}$",
+              "title": "Binding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingRecordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnforcementBindingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Gateway Apply",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/remove": {
+      "post": {
+        "operationId": "draft_gateway_remove_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "binding_id",
+            "required": true,
+            "schema": {
+              "pattern": "^b-[0-9a-f]{32}$",
+              "title": "Binding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindingRemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft Gateway Remove",
+        "tags": [
+          "governance-enforcement"
         ]
       }
     },

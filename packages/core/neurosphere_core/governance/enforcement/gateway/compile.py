@@ -2,8 +2,8 @@
 
 Rules (PRP-112 clarifications 1 to 4 and 8):
 
-* only a ``gateway`` binding whose target names a registered gateway compiles
-  (``binding_not_gateway``, ``gateway_target_required``);
+* only a ``gateway`` binding compiles, for one gateway: its target, or the one the caller names
+  when the binding has no target (``binding_not_gateway``, ``gateway_target_required``);
 * the binding's policy must be the published definition given (``policy_mismatch``,
   ``policy_not_published``);
 * every rule must be ``model_allow_list`` (``rule_kind_not_gateway``): no other PRP-99 kind has a
@@ -94,15 +94,25 @@ def _bad(reason: str, detail: str) -> InvalidSchemaError:
     return InvalidSchemaError(detail, reason=reason)
 
 
-def gateway_of_binding(binding: EnforcementBinding) -> str:
-    """The gateway id a gateway binding targets (``gateway_target_required`` otherwise)."""
+def gateway_of_binding(binding: EnforcementBinding, gateway_id: str | None = None) -> str:
+    """The gateway a plan for ``binding`` writes to.
+
+    A binding with a target names its gateway (``gateway_id``, when given, must be that one). A
+    binding without a target (what the PRP-105 lifecycle creates) covers every gateway of its
+    domain, so the caller names one; the route checks it is registered in the binding's domain.
+    Anything else is ``gateway_target_required``.
+    """
     if binding.point.root != "gateway":
         raise _bad(BINDING_NOT_GATEWAY, "the binding is not on the gateway point")
     target = binding.target
-    tail = target.canonical_id.rsplit(":", 1)[-1] if target is not None else ""
-    if not _GATEWAY.fullmatch(tail):
-        raise _bad(GATEWAY_TARGET_REQUIRED, "a gateway binding must target one registered gateway")
-    return tail
+    if target is not None:
+        tail = target.canonical_id.rsplit(":", 1)[-1]
+        if not _GATEWAY.fullmatch(tail) or (gateway_id is not None and gateway_id != tail):
+            raise _bad(GATEWAY_TARGET_REQUIRED, "the binding targets another gateway")
+        return tail
+    if gateway_id is None or not _GATEWAY.fullmatch(gateway_id):
+        raise _bad(GATEWAY_TARGET_REQUIRED, "name the registered gateway to enforce on")
+    return gateway_id
 
 
 def deployment_name(canonical_id: str, *, cloud: str, customer_id: str) -> str:
@@ -163,9 +173,10 @@ def compile_binding(
     stage: Stage = "apply",
     rollout: Rollout = "canary",
     records: Sequence[str] = (),
+    gateway_id: str | None = None,
 ) -> GatewayEnforcementPlan:
     """The plan for ``stage`` of ``binding`` (see the module rules); pure, no I/O."""
-    gateway_id = gateway_of_binding(binding)
+    gateway_id = gateway_of_binding(binding, gateway_id)
     if (
         binding.policy_id.root != definition.policy_id.root
         or binding.customer_id.root != definition.customer_id.root

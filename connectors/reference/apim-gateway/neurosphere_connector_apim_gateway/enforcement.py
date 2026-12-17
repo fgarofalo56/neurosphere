@@ -37,6 +37,8 @@ from neurosphere_connector.write import WriteRequest
 from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError
 from neurosphere_core.governance.enforcement.gateway import (
     GATEWAY_POLICY_APPLY_KIND,
+    VERSION_GOV_ABSENT,
+    VERSION_GOV_PRESENT,
     GatewayEnforcementPlan,
     parse_apply_operations,
 )
@@ -70,8 +72,6 @@ __all__ = [
 
 ENFORCEMENT_ENTITY_TYPE: Final = "enforcement_binding"
 GATEWAY_POLICY_KIND: Final = GATEWAY_POLICY_APPLY_KIND
-VERSION_GOV_ABSENT: Final = "gov-fragment-absent"
-VERSION_GOV_PRESENT: Final = "gov-fragment-present"
 RESOURCE_NOT_OWNED: Final = "resource_not_owned"
 _MISMATCH: Final = "action_kind_mismatch"
 

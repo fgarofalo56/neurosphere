@@ -119,6 +119,20 @@ def test_binding_point_and_target_are_checked() -> None:
     with pytest.raises(InvalidSchemaError) as exc:
         compile_binding(policy(), binding(target=None), owned(GRANT_1))
     assert _reason(exc) == GATEWAY_TARGET_REQUIRED
+    with pytest.raises(InvalidSchemaError) as exc:
+        compile_binding(policy(), binding(target=None), owned(GRANT_1), gateway_id="gw-x")
+    assert _reason(exc) == GATEWAY_TARGET_REQUIRED
+    other = "gw-" + "b" * 32
+    with pytest.raises(InvalidSchemaError) as exc:
+        compile_binding(policy(), binding(), owned(GRANT_1), gateway_id=other)
+    assert _reason(exc) == GATEWAY_TARGET_REQUIRED
+
+
+def test_a_binding_without_target_compiles_for_the_named_gateway() -> None:
+    """The PRP-105 lifecycle creates gateway bindings without a target: the caller names one."""
+    plan = compile_binding(policy(), binding(target=None), owned(GRANT_1), gateway_id=GATEWAY_ID)
+    assert plan.gateway_id == GATEWAY_ID
+    assert compile_binding(policy(), binding(), owned(GRANT_1), gateway_id=GATEWAY_ID) is not None
 
 
 def test_policy_must_match_and_be_published() -> None:

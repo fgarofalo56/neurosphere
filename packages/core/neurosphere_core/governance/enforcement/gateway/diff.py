@@ -23,6 +23,8 @@ __all__ = [
     "GATEWAY_ENFORCEMENT_PATH",
     "GATEWAY_POLICY_APPLY_KIND",
     "PLAN_DIGEST_PATH",
+    "VERSION_GOV_ABSENT",
+    "VERSION_GOV_PRESENT",
     "apply_diff",
     "parse_apply_diff",
     "parse_apply_operations",
@@ -32,6 +34,10 @@ GATEWAY_POLICY_APPLY_KIND: Final = "gateway_policy_apply"
 GATEWAY_ENFORCEMENT_PATH: Final = "/gateway_enforcement"
 PLAN_DIGEST_PATH: Final = "/plan_digest"
 BAD_GATEWAY_ENFORCEMENT_DIFF: Final = "bad_gateway_enforcement_diff"
+# The intent's ``target_version``: whether the binding's governance fragment is on the gateway.
+# Staleness beyond that is caught by the plan digest and the connector's If-Match writes.
+VERSION_GOV_ABSENT: Final = "gov-fragment-absent"
+VERSION_GOV_PRESENT: Final = "gov-fragment-present"
 
 
 def _bad(detail: str) -> InvalidSchemaError:

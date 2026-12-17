@@ -10,7 +10,7 @@ mode never write).
 from __future__ import annotations
 
 import pytest
-from apim_gov_support import (
+from apim_gov_support import (  # pyright: ignore[reportMissingImports]
     BINDING_ID,
     BINDING_TARGET,
     GRANT_1,
@@ -27,7 +27,12 @@ from apim_gov_support import (
     reviewed,
     unpublish,
 )
-from apim_write_support import GATEWAY, GOV_GATEWAY, SERVICE_ETAG, mode_handler
+from apim_write_support import (  # pyright: ignore[reportMissingImports]
+    GATEWAY,
+    GOV_GATEWAY,
+    SERVICE_ETAG,
+    mode_handler,
+)
 from neurosphere_connector_apim_gateway import (
     ApimGatewayAdvisoryConnector,
     ApimGatewayConnector,

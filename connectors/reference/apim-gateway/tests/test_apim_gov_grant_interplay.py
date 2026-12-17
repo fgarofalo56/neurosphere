@@ -8,7 +8,7 @@ unpublish deletes the product policy (and so the include); the governance fragme
 
 from __future__ import annotations
 
-from apim_gov_support import (
+from apim_gov_support import (  # pyright: ignore[reportMissingImports]
     BINDING_ID,
     GRANT_1,
     gov_plan,

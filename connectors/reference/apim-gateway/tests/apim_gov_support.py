@@ -9,7 +9,12 @@ from __future__ import annotations
 import hashlib
 from typing import Any, Literal
 
-from apim_write_support import GATEWAY, GATEWAY_ID, SERVICE_ETAG, mode_handler
+from apim_write_support import (  # pyright: ignore[reportMissingImports]
+    GATEWAY,
+    GATEWAY_ID,
+    SERVICE_ETAG,
+    mode_handler,
+)
 from neurosphere_connector.write import WriteRequest
 from neurosphere_connector_apim_gateway import (
     ApimGatewayConnector,

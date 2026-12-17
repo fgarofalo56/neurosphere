@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `ab71bf2c3a01fd144737740888cf179e3c73f742`. Generated: 2026-12-15.
+> Source commit: `be71d2694f416ab9cc39fe2d03249f0cee351d3d`. Generated: 2026-12-16.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 284 operations on 240 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 290 operations on 246 paths.
 
 ## Status and verification
 
@@ -224,6 +224,12 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/inventory` | Get Inventory |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/mode` | Change Gateway Mode |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/sync` | Sync Gateway |
+| governance-enforcement | GET | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings` | List Enforcement Bindings |
+| governance-enforcement | GET | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}` | Get Enforcement Binding |
+| governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/apply` | Draft Gateway Apply |
+| governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/check` | Check Gateway Binding |
+| governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/record` | Record Gateway Apply |
+| governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/remove` | Draft Gateway Remove |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/bindings` | List Bindings |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/exceptions` | List Exceptions |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/policies` | List Policies |
@@ -1842,6 +1848,54 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Sync Gateway
 - Parameters: `domain` (path, required), `gateway_id` (path, required)
 - Responses: `200` `GatewayDetail`; `422` `HTTPValidationError`
+
+### Tag: governance-enforcement
+
+#### GET `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings`
+
+- Operation id: `list_enforcement_bindings_api_v1_governance_enforcement_gateway_domains__domain__bindings_get`
+- Summary: List Enforcement Bindings
+- Parameters: `domain` (path, required), `policy_id` (query), `point` (query)
+- Responses: `200` `EnforcementBindingList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}`
+
+- Operation id: `get_enforcement_binding_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__get`
+- Summary: Get Enforcement Binding
+- Parameters: `domain` (path, required), `binding_id` (path, required)
+- Responses: `200` `EnforcementBindingView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/apply`
+
+- Operation id: `draft_gateway_apply_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__apply_post`
+- Summary: Draft Gateway Apply
+- Parameters: `domain` (path, required), `binding_id` (path, required)
+- Request body: application/json: `BindingApplyBody` (required)
+- Responses: `201` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/check`
+
+- Operation id: `check_gateway_binding_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__check_post`
+- Summary: Check Gateway Binding
+- Parameters: `domain` (path, required), `binding_id` (path, required)
+- Request body: application/json: `BindingCheckBody` (required)
+- Responses: `200` `BindingCheckView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/record`
+
+- Operation id: `record_gateway_apply_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__record_post`
+- Summary: Record Gateway Apply
+- Parameters: `domain` (path, required), `binding_id` (path, required)
+- Request body: application/json: `BindingRecordBody` (required)
+- Responses: `200` `EnforcementBindingView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/remove`
+
+- Operation id: `draft_gateway_remove_api_v1_governance_enforcement_gateway_domains__domain__bindings__binding_id__remove_post`
+- Summary: Draft Gateway Remove
+- Parameters: `domain` (path, required), `binding_id` (path, required)
+- Request body: application/json: `BindingRemoveBody` (required)
+- Responses: `201` `ActionView`; `422` `HTTPValidationError`
 
 ### Tag: governance-policy
 
