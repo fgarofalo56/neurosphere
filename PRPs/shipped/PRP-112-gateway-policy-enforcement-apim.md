@@ -3,7 +3,7 @@ name: PRP-112-gateway-policy-enforcement-apim
 status: shipped
 started: 2026-12-17
 shipped: 2026-12-17
-pr: PR_NUMBER
+pr: 567
 execution: session
 priority: P1
 order: 112
@@ -265,7 +265,7 @@ Blocking inside third-party SaaS or for traffic that does not pass a NeuroSphere
 | 8 | merged | prp-112-gateway-enforcement | runbook, mkdocs nav, connector README, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-17, PR #PR_NUMBER (branch `prp-112-gateway-enforcement`), one session, items in order, no sub-agents. CI on the final head is required before merge.
+- Date and PR: 2026-12-17, PR #567 (branch `prp-112-gateway-enforcement`), one session, items in order, no sub-agents. CI on the final head is required before merge.
 - Acceptance evidence:
   - AC1 met: `services/api/tests/governance_gateway_api/test_routes.py::test_audit_binding_never_drafts_and_the_gateway_is_untouched`; core `test_compile.py::test_apply_refused_unless_enforce`.
   - AC2 partly met: `test_routes.py::test_enforce_drafts_a_canary_with_the_connector_plan` (connector dry-run plan, `test /plan_digest`, `requires_approval` and `self_approval_forbidden` true). Not met: the API and page show the plan steps, allowed deployments and products, not the rendered fragment text or before and after digests.
