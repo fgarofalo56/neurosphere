@@ -16,7 +16,8 @@ The chosen translator then applies its own full grammar.
 :func:`default_translators` is what a production composition registers (the worker's
 ``build_apim_gateway_connector``): backend swaps, the grant dispatcher (cap naming aligned with
 the publisher's fragment naming, publication checked against the apply-record store) and MCP
-publication with the gateway's API path index.
+publication with the gateway's API path index, and (PRP-112) the governance enforcement translator
+for target kind ``enforcement_binding``.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from neurosphere_connector_apim_gateway.cap import (
     BudgetCapTranslator,
     grant_fragment_id,
 )
+from neurosphere_connector_apim_gateway.enforcement import GatewayPolicyTranslator
 from neurosphere_connector_apim_gateway.gateway import GatewayRef
 from neurosphere_connector_apim_gateway.grants import PUBLICATION_PATH, GrantPublicationTranslator
 from neurosphere_connector_apim_gateway.mcp import ApiPathIndex, McpServerTranslator
@@ -119,6 +121,15 @@ class GrantDispatchTranslator:
     def specs(self, gateway: GatewayRef, request: WriteRequest) -> list[ResourceSpec]:
         return self.route(request).specs(gateway, request)
 
+    async def resolve(
+        self, arm: ApimArm, gateway: GatewayRef, request: WriteRequest
+    ) -> list[ResourceSpec]:
+        """A publication keeps governance includes (PRP-112); a cap plans as before."""
+        translator = self.route(request)
+        if isinstance(translator, GrantPublicationTranslator):
+            return await translator.resolve(arm, gateway, request)
+        return translator.specs(gateway, request)
+
     async def preview(
         self, arm: ApimArm, gateway: GatewayRef, request: WriteRequest
     ) -> list[AttributeChange]:
@@ -148,4 +159,6 @@ def default_translators(
             publication=GrantPublicationTranslator(records=records),
         ),
         McpServerTranslator(paths=paths),
+        # PRP-112: governance allow-list on owned grant products (ownership from ``records``).
+        GatewayPolicyTranslator(records=records),
     ]

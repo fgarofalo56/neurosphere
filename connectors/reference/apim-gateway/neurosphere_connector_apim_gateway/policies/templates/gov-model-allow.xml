@@ -1,0 +1,21 @@
+<fragment>
+	<choose>
+		<when condition='@{
+			var deployment = context.Request.MatchedParameters.ContainsKey("deployment-id") ? context.Request.MatchedParameters["deployment-id"] : null;
+			if (string.IsNullOrEmpty(deployment)) {
+				var body = context.Request.Body == null ? null : context.Request.Body.As&lt;JObject&gt;(preserveContent: true);
+				var model = body == null ? null : body["model"];
+				deployment = model != null &amp;&amp; model.Type == JTokenType.String ? (string)model : null;
+			}
+			return string.IsNullOrEmpty(deployment) || Array.IndexOf(new string[] { [[allowed_deployments]] }, deployment) &lt; 0;
+		}'>
+			<return-response>
+				<set-status code="403" reason="Forbidden" />
+				<set-header name="Content-Type" exists-action="override">
+					<value>application/json</value>
+				</set-header>
+				<set-body>{"error":{"code":"ns_deployment_not_allowed","message":"A NeuroSphere governance policy does not allow this deployment."}}</set-body>
+			</return-response>
+		</when>
+	</choose>
+</fragment>

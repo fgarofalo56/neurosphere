@@ -48,6 +48,7 @@ def test_action_kinds_are_the_prp_34_set() -> None:
         "mcp_server_publish",
         "mcp_server_unpublish",
         "gateway_mode_change",  # PRP-34 item 2
+        "gateway_policy_apply",  # PRP-112
     )
 
 

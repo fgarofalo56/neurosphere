@@ -67,6 +67,7 @@ from neurosphere_connector_apim_gateway.policies import (
     render_api_policy,
     render_grant_fragment,
 )
+from neurosphere_connector_apim_gateway.policy_xml import gov_includes, with_gov_includes
 from neurosphere_connector_apim_gateway.records import ApplyRecordStore
 from neurosphere_connector_apim_gateway.translate import PLAN_DIGEST_PATH
 
@@ -345,6 +346,31 @@ class GrantPublicationTranslator:
                     "target_api_missing", "the target API is not on the gateway"
                 )
         return VERSION_PUBLISHED if product is not None else VERSION_UNPUBLISHED
+
+    async def resolve(
+        self, arm: ApimArm, gateway: GatewayRef, request: WriteRequest
+    ) -> list[ResourceSpec]:
+        """``specs``, keeping any governance include (PRP-112) the live product policy has.
+
+        A grant re-plan renders the product policy from the grant alone; a governance fragment
+        that PRP-112 included in it is NOT drift and must survive the re-plan, so the include
+        is carried over (only ``ns-gov-*`` includes, nothing else of the live document).
+        """
+        specs = self.specs(gateway, request)
+        names = publication_names(request.target.canonical_id)
+        out: list[ResourceSpec] = []
+        for spec in specs:
+            value = (spec.payload or {}).get("value")
+            if spec.name == names.product_policy and spec.operation == "upsert" and value:
+                current = await arm.get(spec.name)
+                live = (current.properties if current is not None else {}).get("value")
+                keep = gov_includes(live) if isinstance(live, str) and live else []
+                if keep:
+                    spec = spec.model_copy(
+                        update={"payload": fragment_payload(with_gov_includes(str(value), keep))}
+                    )
+            out.append(spec)
+        return out
 
     def specs(self, gateway: GatewayRef, request: WriteRequest) -> list[ResourceSpec]:
         operations = _operations(request)

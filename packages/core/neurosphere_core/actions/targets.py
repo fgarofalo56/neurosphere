@@ -84,6 +84,10 @@ ACTION_CONNECTORS: Final[Mapping[str, str]] = MappingProxyType(
         "mcp_server_publish": APIM_GATEWAY_CONNECTOR,
         "mcp_server_unpublish": APIM_GATEWAY_CONNECTOR,
         "gateway_mode_change": APIM_GATEWAY_CONNECTOR,
+        # PRP-112: a governance model allow-list on NeuroSphere-owned grant products. Target
+        # ``enforcement_binding``; deliberately NOT a TARGET_KIND_CONNECTORS entry, so
+        # ``enforcement_mode_change`` on the same entity type keeps reaching platform-control.
+        "gateway_policy_apply": APIM_GATEWAY_CONNECTOR,
         # PRP-108: NeuroSphere's own governed state (the platform-control write target). Until
         # that connector is registered as a write target these kinds stay advisory. No
         # TARGET_KIND_CONNECTORS entry: an entity-type override would capture other kinds
