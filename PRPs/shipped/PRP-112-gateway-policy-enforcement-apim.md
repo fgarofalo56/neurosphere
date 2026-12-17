@@ -1,6 +1,10 @@
 ---
 name: PRP-112-gateway-policy-enforcement-apim
-status: backlog
+status: shipped
+started: 2026-12-17
+shipped: 2026-12-17
+pr: PR_NUMBER
+execution: session
 priority: P1
 order: 112
 review: required
@@ -32,16 +36,16 @@ Out of scope: per-consumer token limits and budget cut-off (they already exist a
 - `docs/PRD.md:31` (actions need "a supported write connector ... unsupported actions are advisory, not catalog-only pretend changes") and `:37` (server-side controls, "approved endpoints"); owner direction 2026-11-16 to plan all identified gaps; design section 2.3 lists the gateway as enforcement point 1.
 
 ## Acceptance criteria
-- [ ] Given a published policy with a `model_allow_list` rule and a `gateway` binding in `audit`, Then no intent can be drafted that writes to the gateway (`binding_not_enforce`), the gateway is untouched, and violations come only from the PRP-105 evaluator over gateway-sourced model aggregates.
+- [x] Given a published policy with a `model_allow_list` rule and a `gateway` binding in `audit`, Then no intent can be drafted that writes to the gateway (`binding_not_enforce`), the gateway is untouched, and violations come only from the PRP-105 evaluator over gateway-sourced model aggregates.
 - [ ] Given the binding moved to `enforce` by an approved `enforcement_mode_change`, When a caller with `action.propose` drafts `gateway_policy_apply` (stage `apply`) for that binding, Then the intent carries the connector's dry-run diff with `test /plan_digest`, the rendered fragment and every product-policy change are shown (names, before and after digests, and the allowed model and deployment list), approval is required and self-approval refused.
 - [ ] The plan writes only `ns-gov-*` fragments and the product policies of `ns-grant-*` products recorded `created` by a NeuroSphere grant publication apply record on the bound gateway; any other API or product is refused `resource_not_owned` and the binding state is `not_supported` for it.
-- [ ] Canary: the first apply for a binding targets exactly one product (`rollout: canary`); a second intent with `rollout: all` is required to widen; each is its own approval.
-- [ ] Executed on the in-memory APIM twin: apply writes in dependency order, verify reads fragment and product policy back and matches, a forced verify mismatch rolls back to the captured prior documents, and the executor's existing `check_gateway_binding` refuses a gateway registered in another domain.
+- [x] Canary: the first apply for a binding targets exactly one product (`rollout: canary`); a second intent with `rollout: all` is required to widen; each is its own approval.
+- [x] Executed on the in-memory APIM twin: apply writes in dependency order, verify reads fragment and product policy back and matches, a forced verify mismatch rolls back to the captured prior documents, and the executor's existing `check_gateway_binding` refuses a gateway registered in another domain.
 - [ ] `POST .../record` accepts only a `succeeded`, verified, non-dry-run `gateway_policy_apply` intent of this binding and then sets binding `state` (`applied` or `pending` after `remove`) with `last_intent_id`, `last_audit_id`, `last_verified_at`; it never changes `mode`. `POST .../check` dry-runs the current desired plan and sets `drifted` when the gateway differs.
-- [ ] Stage `remove` (drafted when the binding returns to `audit` or `off`) deletes only fragments recorded `created` and restores product policies to their captured prior document; a product already deleted by a grant unpublish counts as removed.
+- [x] Stage `remove` (drafted when the binding returns to `audit` or `off`) deletes only fragments recorded `created` and restores product policies to their captured prior document; a product already deleted by a grant unpublish counts as removed.
 - [ ] Government, observe mode or an advisory connector: the intent is advisory ("no supported write connector"), the UI says "Government: audit only, the gateway cannot be managed in this cloud" or "gateway in observe mode", and nothing claims enforcement.
-- [ ] No user- or model-supplied string reaches XML: the allowed list is validated against PRP-99 `ModelAllowListParams` and the name grammar, rendered through the connector's attribute escaping, and a test renders every variant and parses it.
-- [ ] Bindings page lists per point the capability statement from PRP-105 `ENFORCEMENT_POINT_CAPABILITIES`, the mode, the state and the last verified time; routes are scope-filtered, in the inventories and deny every ABAC dimension.
+- [x] No user- or model-supplied string reaches XML: the allowed list is validated against PRP-99 `ModelAllowListParams` and the name grammar, rendered through the connector's attribute escaping, and a test renders every variant and parses it.
+- [x] Bindings page lists per point the capability statement from PRP-105 `ENFORCEMENT_POINT_CAPABILITIES`, the mode, the state and the last verified time; routes are scope-filtered, in the inventories and deny every ABAC dimension.
 - PRP exit: touched suites (incl. every `connectors/reference/apim-gateway/tests` file), `tests/security/authz`, frontend lint/typecheck/test, ruff, pyright, `validate_planning.py` pass; PR open, CI green; G17 enforcement step OPEN.
 
 ## Clarifications (decided)
@@ -251,20 +255,31 @@ Blocking inside third-party SaaS or for traffic that does not pass a NeuroSphere
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | merged | prp-112-gateway-enforcement | session (one implementer, no sub-agents); d0d209b6; ENFORCEMENT-VERIFICATION.md from the orchestrator's Learn excerpts, row 7 corrected in c9508671 |
+| 2 | merged | prp-112-gateway-enforcement | d0d209b6, null-target compile in bc8baaa5; core governance_enforcement_gateway suite passed |
+| 3 | merged | prp-112-gateway-enforcement | c9508671; connector suite 296 passed; `resolve` hook added to the connector (plans need gateway reads) |
+| 4 | merged | prp-112-gateway-enforcement | c9508671 plus 2ceb9956 (three pin tests outside ownership learn the new action kind); executor end to end on the twin |
+| 5 | merged | prp-112-gateway-enforcement | bc8baaa5; openapi.json and docs/reference regenerated; governance_gateway_api 23 passed |
+| 6 | merged | prp-112-gateway-enforcement | 173ca459 page, mock, e2e (5 passed), a11y sample; f1cda917 route and nav pins outside ownership plus composition goldens |
+| 7 | merged | prp-112-gateway-enforcement | 9047808f; ABAC suite 74 passed, gate script refusal tests 12 passed; gate not run (G17 OPEN) |
+| 8 | merged | prp-112-gateway-enforcement | runbook, mkdocs nav, connector README, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files or calling raw APIs):
+- Date and PR: 2026-12-17, PR #PR_NUMBER (branch `prp-112-gateway-enforcement`), one session, items in order, no sub-agents. CI on the final head is required before merge.
+- Acceptance evidence:
+  - AC1 met: `services/api/tests/governance_gateway_api/test_routes.py::test_audit_binding_never_drafts_and_the_gateway_is_untouched`; core `test_compile.py::test_apply_refused_unless_enforce`.
+  - AC2 partly met: `test_routes.py::test_enforce_drafts_a_canary_with_the_connector_plan` (connector dry-run plan, `test /plan_digest`, `requires_approval` and `self_approval_forbidden` true). Not met: the API and page show the plan steps, allowed deployments and products, not the rendered fragment text or before and after digests.
+  - AC3 partly met: `connectors/reference/apim-gateway/tests/test_apim_gov_enforcement.py::test_products_not_owned_are_refused_and_nothing_is_written`, `test_a_customer_product_can_never_be_addressed` (`resource_not_owned`). Not met: the binding state is not set to `not_supported`; the refusal is returned to the caller and nothing is written.
+  - AC4 met: core `test_compile.py::test_all_needs_an_earlier_apply_and_widens_to_every_product`; `test_routes.py::test_all_needs_a_verified_canary_first`; `test_executor_apim.py::test_canary_then_all_then_remove_through_the_executor`.
+  - AC5 met: `packages/core/tests/governance_enforcement_gateway/test_executor_apim.py` (canary, all, remove; forced verify mismatch rolled back; `check_gateway_binding` refuses another domain's gateway).
+  - AC6 partly met: `test_record.py::test_record_a_verified_apply_sets_applied_and_never_mode`, `test_record_refuses_an_unexecuted_intent`, `test_remove_restores_and_records_pending`, `test_check_matches_then_detects_drift`, `test_check_of_a_missing_fragment_is_drift`. Deviation: check dry-runs the last recorded apply plan (what the gateway should hold), not a freshly compiled desired plan.
+  - AC7 met: `test_apim_gov_enforcement.py::test_remove_restores_prior_policies_and_deletes_only_the_created_fragment`, `test_remove_keeps_a_found_fragment`, `test_remove_after_grant_unpublish_counts_the_product_as_removed`.
+  - AC8 partly met: `test_government.py` (5 tests) and the page tests show "Government: audit only, the gateway cannot be managed in this cloud" and "gateway in observe mode". Deviation: Government, observe mode and a missing gateway registry are refused with 409 before drafting instead of drafting an advisory intent.
+  - AC9 met: `test_apim_gov_templates.py` (every variant rendered and parsed, unsafe names never render, DTD refused), core `test_compile.py::test_deployments_outside_scope_or_grammar_are_refused`.
+  - AC10 met: `frontend/src/features/governance/enforcement/bindings.test.tsx` (8 passed), `frontend/tests/e2e/governance-enforcement.spec.ts` (5 passed), a11y route sample; `tests/security/authz/test_governance_gateway.py` (74 passed: every route against no role, missing permission, wrong domain, customer, cloud, expired assignment, no token, plus 404 parity and no route writes `mode`); route inventories updated.
+- Deviations: the connector gained a `resolve` hook because a governance plan needs gateway reads; `target_version` for this kind is fragment presence (`gov-fragment-absent` or `gov-fragment-present`), with the plan digest and If-Match guarding staleness; a binding without a target (as the lifecycle creates them) compiles for a gateway the caller names, and its state is one value across gateways. Out-of-ownership edits, each a pin test or generated file: 2ceb9956 (three tests that list action kinds and translators), f1cda917 (nav and route pins, mock registry order, hosted and real-stack route expectations, composition snapshot goldens with only the six new routes).
+- Descoped items: none of the eight items. Content safety and token limits stay out of scope as planned.
+- OPEN gates: G17 enforcement step (live APIM, `scripts/gates/g17_apim_enforce_live.py`, not run) handed to PRP-136; Government stays OPEN. Everything is verified on the in-memory gateway twin only. `verify-gates.ps1 -Mode full` not run.
+- Env vars for the operator: none new. The live gate reads `NS_LIVE_APPROVED=1` and the token and key variables named by its `--api-token-env` and `--gateway-key-env` flags.
+- Follow-up issues: AC2 fragment text and digests in the draft view; AC3 `not_supported` binding state; AC6 check against a freshly compiled plan; AC8 advisory intent instead of a 409.
+- Product check: an operator with `action.propose` and `govpolicy.manage` can apply, record, check and remove from `/governance/enforcement` without editing files or calling raw APIs, after PRP-108 moves the binding to enforce. Whether the fragment blocks traffic on a real gateway is unknown until PRP-136 runs G17.
