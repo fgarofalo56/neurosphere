@@ -1,7 +1,7 @@
 # Compliance evidence
 
 NeuroSphere maps the metadata it already observes about a customer's AI estate to the controls of
-four frameworks and exports that mapping as an evidence bundle per domain and framework. It maps
+six frameworks and exports that mapping as an evidence bundle per domain and framework. It maps
 and collects. It does not determine compliance, give a score or reach a finding about the estate.
 
 Status: NeuroSphere is not FedRAMP authorized; the authorizing official decides. Nothing in a
@@ -15,11 +15,40 @@ bundle, the page or this runbook is an assessment, an attestation or a legal opi
 | SR 11-7 model risk management guidance | `sr_11_7` | Guidance sections IV to VI (development, validation, governance) |
 | HIPAA Security Rule technical safeguards | `hipaa_technical_safeguards` | 45 CFR 164.312 and the information system activity review specification of 164.308(a)(1)(ii)(D) |
 | OMB M-25-21 | `omb_m_25_21` | Governance roles and the minimum practices for high-impact AI |
+| GDPR, Regulation (EU) 2016/679 | `gdpr` | 20 articles NeuroSphere can speak to: principles, data-subject rights, by-design, security, breach notification and transfers |
+| NIST SP 800-53 Rev 5 | `nist_800_53_r5` | The 64 controls of the SSP mapping (`docs/compliance/ssp/control-mapping.yaml`) |
 
 Control ids and titles were read from the official sources on the date recorded on every control
 (`source_retrieved`) and are short paraphrases with a link, never copied text. The library is YAML
 package data under `packages/core/neurosphere_core/compliance/library/`. Control ids are stable;
 other features cite them.
+
+### Licence rule and what is not mapped yet
+
+The library stores control identifiers and NeuroSphere-written labels of at most 100 characters,
+never the text of a standard. Every new library file starts with a header comment that names the
+source, the retrieval date and a `Licence:` line; a test fails on a file without one. SOC 2 Trust
+Services Criteria (`soc2_tsc`) and ISO/IEC 27001 Annex A (`iso_27001_annex_a`) are not in the
+library: the AICPA publication is behind a free account login and the ISO catalogue refuses
+automated reads, so no identifier list could be read without working around the access terms. A
+licensed copy path from the operator, or a decision to leave them out, closes that.
+
+`nist_800_53_r5.yaml` is generated from the SSP mapping. Edit the SSP file, then run
+`python scripts/compliance_library_sync.py --write`; `--check` and a test fail on drift. Two NIST
+titles (CA-6, PE-2) carry a short own label because the official word is refused by the no-claim
+scan; the ids stay official. GDPR rows that name PRP-83 are `planned` until that PRP's tests exist.
+
+### Adding a control
+
+1. Read the identifier from the official source and note the URL and date in the file header.
+2. Add a row with an id (`<prefix>.<official id, lowercase>`), a label of at most 100 characters in
+   your own words, a support status, `evidence_sources` limited to sources whose observation bears
+   on the control, and repository paths that exist (required for `designed` and
+   `implemented_tested`).
+3. Run the compliance library tests; regenerate the golden bundle with `NS_UPDATE_GOLDEN=1` only
+   when the change is intended.
+
+A mapping is not an assessment: a row says what NeuroSphere can observe or provide, nothing more.
 
 ## Evidence sources
 

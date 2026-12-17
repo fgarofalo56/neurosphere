@@ -67,10 +67,11 @@ def _summary(bundle, control_id: str) -> str:  # type: ignore[no-untyped-def]
     return next(c.summary for c in bundle.controls if c.control.control_id == control_id)
 
 
-async def test_bundle_is_deterministic_and_matches_golden() -> None:
-    first, second = await _bundle(), await _bundle()
+@pytest.mark.parametrize("framework_id", ["nist_ai_rmf", "gdpr", "nist_800_53_r5"])
+async def test_bundle_is_deterministic_and_matches_golden(framework_id: str) -> None:
+    first, second = await _bundle(framework_id), await _bundle(framework_id)
     assert canonical_bytes(first) == canonical_bytes(second)
-    golden = GOLDEN / "nist_ai_rmf.bundle.json"
+    golden = GOLDEN / f"{framework_id}.bundle.json"
     if os.environ.get("NS_UPDATE_GOLDEN") == "1":
         golden.parent.mkdir(exist_ok=True)
         golden.write_bytes(canonical_bytes(first) + b"\n")
@@ -133,7 +134,15 @@ async def test_no_pass_fail_score_in_the_bundle_json() -> None:
 
 
 @pytest.mark.parametrize(
-    "framework_id", ["nist_ai_rmf", "sr_11_7", "hipaa_technical_safeguards", "omb_m_25_21"]
+    "framework_id",
+    [
+        "nist_ai_rmf",
+        "sr_11_7",
+        "hipaa_technical_safeguards",
+        "omb_m_25_21",
+        "gdpr",
+        "nist_800_53_r5",
+    ],
 )
 async def test_rendered_markdown_passes_the_claim_scan_and_lists_the_same_facts(
     framework_id: str,
@@ -149,6 +158,21 @@ async def test_rendered_markdown_passes_the_claim_scan_and_lists_the_same_facts(
     assert (
         canonical_bytes(bundle).decode() and scan_for_claims(canonical_bytes(bundle).decode()) == []
     )
+
+
+def test_a_planted_compliance_claim_is_refused() -> None:
+    assert scan_for_claims("NeuroSphere is SOC 2 compliant.")
+
+
+async def test_new_framework_summaries_are_never_a_verdict() -> None:
+    allowed = {"evidence_present", "evidence_partial", "no_evidence", "customer_responsibility"}
+    for framework_id in ("gdpr", "nist_800_53_r5"):
+        bundle = await _bundle(framework_id)
+        assert bundle.library_version == "1.1.0"
+        assert {c.summary for c in bundle.controls} <= allowed
+        for entry in bundle.controls:
+            if not [s.root for s in entry.evidence_sources.root]:
+                assert entry.summary in {"customer_responsibility", "no_evidence"}
 
 
 async def test_markdown_escapes_cell_content() -> None:
