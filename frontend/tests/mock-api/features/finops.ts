@@ -3,7 +3,8 @@ import type { FeatureMockHandler } from "./context.ts";
 /**
  * PRP-31 item 6 mock: `GET /api/v1/finops/domains/{d}/forecast`. Synthetic numbers only.
  * USD answers a full forecast with one unknown and one incomplete day; EUR answers "forecast
- * unavailable" for both series; GBP answers 409 `price_version_unresolved`; any other currency
+ * unavailable" for both series; GBP answers 200 with `available: false` and reason
+ * `price_version_unresolved`; any other currency
  * answers a plain forecast.
  */
 const FORECAST_PATH = /^\/api\/v1\/finops\/domains\/([^/]+)\/forecast$/;
@@ -38,6 +39,7 @@ function series(
   historyDays: number,
   horizonDays: number,
   available: boolean,
+  unavailableReason = "insufficient_complete_history",
 ) {
   const base = kind === "estimated" ? 120 : 100;
   const points: unknown[] = [];
@@ -84,7 +86,7 @@ function series(
         : null,
     },
     forecast_available: available,
-    forecast_unavailable_reason: available ? null : "insufficient_complete_history",
+    forecast_unavailable_reason: available ? null : unavailableReason,
     fit_points: available ? historyDays - 2 : 0,
     excluded_incomplete_days: 2,
     residual_std: available ? "3.20" : null,
@@ -122,17 +124,11 @@ export const handle: FeatureMockHandler = (ctx) => {
     );
     return true;
   }
-  if (currency === "GBP") {
-    // No price version covers the window: the real API answers 409 with this reason.
-    ctx.problem(
-      409,
-      "stale_version",
-      "price_version_unresolved",
-      "No price version covers the requested window.",
-    );
-    return true;
-  }
-  const available = currency !== "EUR";
+  // GBP: no price version covers the window. The real API answers 200 with `available: false`
+  // (issue 560), no price version and no forecast value in either series.
+  const unpriced = currency === "GBP";
+  const available = currency !== "EUR" && !unpriced;
+  const seriesReason = unpriced ? "price_version_unresolved" : undefined;
   const body = {
     domain_id: domain,
     as_of: isoDay(0),
@@ -146,10 +142,12 @@ export const handle: FeatureMockHandler = (ctx) => {
       horizon_days: horizon,
       savings_claim: false,
     },
-    price_version_id: "synthetic-prices-2026-10",
-    price_version_ids: ["synthetic-prices-2026-10", "synthetic-prices-2026-09"],
-    estimated: series("estimated", currency, history, horizon, available),
-    invoiced: series("invoiced", currency, history, horizon, available),
+    available: !unpriced,
+    unavailable_reason: unpriced ? "price_version_unresolved" : null,
+    price_version_id: unpriced ? null : "synthetic-prices-2026-10",
+    price_version_ids: unpriced ? [] : ["synthetic-prices-2026-10", "synthetic-prices-2026-09"],
+    estimated: series("estimated", currency, history, horizon, available, seriesReason),
+    invoiced: series("invoiced", currency, history, horizon, available, seriesReason),
   };
   ctx.res.writeHead(200, { "content-type": "application/json", ...ctx.cors });
   ctx.res.end(JSON.stringify(body));

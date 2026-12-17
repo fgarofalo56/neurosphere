@@ -28,6 +28,7 @@ Changing them needs a restart.
 |---|---|---|
 | `NS_LIFECYCLE_MODE` | `dry_run` | `dry_run` decides and audits but calls no mutating method. `execute` is the only value that deletes. Any other value is rejected at startup, so a typo cannot enable deletion. |
 | `NS_LIFECYCLE_POLICY_FILE` | unset | Path to a JSON retention policy (see below). Unset, unreadable or invalid means no policy: nothing expires and requests that need a rule are queued as `policy_unset`. |
+| `NS_LIFECYCLE_POLICY_JSON` | unset | The same policy as inline JSON text, for a platform that gives a process settings but no files. Set one of the two. With both set the policy loads as unset with problem `ambiguous`. The hosted template sets it when `interactionContentRetentionDays` is above 0 (deploy flag `--interaction-content-retention-days`). |
 | `NS_LIFECYCLE_MAX_ATTEMPTS` | `5` | How many times a FAILED queued request is retried (exponential backoff, capped at one hour) before it is audited as `failed_final` and dropped. |
 
 The role needs `lifecycle` in `NS_WORKER_ROLES`. Without Cosmos configuration it reports `idle`

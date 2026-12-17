@@ -27,7 +27,12 @@ class SandboxSummary(BaseModel):
     environment: Literal["sandbox"] = "sandbox"
     synthetic: Literal[True] = True
     customer_id: Literal["synthco"] = "synthco"
-    database: str
+    #: ``False`` when this deployment has no sandbox (issue 560): an explicit state, not an error.
+    available: bool = True
+    #: Reason code while ``available`` is ``False``, else ``None``.
+    unavailable_reason: str | None = None
+    #: ``None`` only while ``available`` is ``False``.
+    database: str | None
     counts: dict[str, int]
     relations: int
     total: int

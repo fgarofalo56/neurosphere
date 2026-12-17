@@ -30,7 +30,6 @@ from neurosphere_core.lifecycle.archive_backend import (
     archive_target,
 )
 from neurosphere_core.lifecycle.jobs import JobStore
-from neurosphere_core.lifecycle.policy import load_policy_file
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from neurosphere_core.lifecycle.targets import (
     HoldRegistry,
@@ -125,7 +124,7 @@ def assemble(
     batch_size: int = 50,
 ) -> tuple[LifecycleEngine, LifecycleWorker]:
     """The engine and the worker that feeds it from the job store and records outcomes."""
-    policy = load_policy_file(settings.policy_file)
+    policy = settings.retention_policy()
     engine = LifecycleEngine(
         policy=policy,
         targets=parts.targets,

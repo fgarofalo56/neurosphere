@@ -83,7 +83,7 @@ from neurosphere_core.interactions import (
     capture_setting_enabled,
     content_writes_enabled,
 )
-from neurosphere_core.lifecycle.policy import PolicyState, load_policy_file
+from neurosphere_core.lifecycle.policy import PolicyState
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from pydantic import ValidationError
 
@@ -189,7 +189,7 @@ def _retention(ctx: BuildContext) -> PolicyState | None:
     if isinstance(policy, PolicyState):
         return policy
     try:
-        return load_policy_file(LifecycleSettings().policy_file)
+        return LifecycleSettings().retention_policy()
     except ValidationError:
         return None
 

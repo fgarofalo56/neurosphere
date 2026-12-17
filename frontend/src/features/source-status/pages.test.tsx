@@ -170,7 +170,15 @@ function pageAnswer(url: URL): Response {
       disclaimer: "not_all_spend_observable",
     });
   }
-  if (p.includes("/forecast")) return problem(409, "conflict", "price_version_unresolved");
+  if (p.includes("/forecast")) {
+    // Issue 560: a forecast that cannot be made is a 200 with a stated reason, not a 409.
+    return json({
+      available: false,
+      unavailable_reason: "price_version_unresolved",
+      price_version_id: null,
+      price_version_ids: [],
+    });
+  }
   if (p.includes("/quality")) {
     return json({
       trends: [],

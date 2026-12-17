@@ -22,7 +22,7 @@ export interface Allowed {
   readonly no_rows_reason?: string;
 }
 
-/** An API answer (4xx/5xx) the page may cause. */
+/** An API answer (4xx only) the page may cause. A 5xx fails the walk whatever is listed here. */
 export interface AllowedAnswer {
   readonly status: number;
   readonly path_prefix: string;

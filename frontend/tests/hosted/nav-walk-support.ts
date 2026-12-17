@@ -269,6 +269,14 @@ export function judge(
   }
 
   for (const answer of answers.filter((a) => a.status >= 400)) {
+    // Issue 560: no page may cause a 5xx. A feature that is off answers 200 with a stated
+    // reason, so a 5xx is always a failing dependency and no expectation can excuse it.
+    if (answer.status >= 500) {
+      failures.push(
+        `API ${answer.method} ${redactPath(answer.path)} answered ${String(answer.status)} (a 5xx is never allowed)`,
+      );
+      continue;
+    }
     const match = (expectation.answers ?? []).find(
       (e) => e.status === answer.status && answer.path.startsWith(e.path_prefix),
     );

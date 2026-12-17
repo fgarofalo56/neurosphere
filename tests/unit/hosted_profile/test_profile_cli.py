@@ -125,6 +125,19 @@ def test_governance_profile_defaults_off_and_maps(command: str, tmp_path: Path) 
     assert "governanceProfile" in mod.cm.GENERATED_PARAMS
 
 
+@pytest.mark.parametrize("command", ["plan", "deploy"])
+def test_retention_opt_in_defaults_to_no_policy_and_maps(command: str, tmp_path: Path) -> None:
+    """Issue 560: bodies are kept only when the operator passes a number of days."""
+    assert _args(command).interaction_content_retention_days == 0
+    base = ("--data-mode", "demo", "--copilot-endpoint", "https://e.x")
+    assert _values(command, tmp_path, *base)["interactionContentRetentionDays"] == 0
+    on = _values(command, tmp_path, *base, "--interaction-content-retention-days", "90")
+    assert on["interactionContentRetentionDays"] == 90
+    assert "interactionContentRetentionDays" in mod.cm.GENERATED_PARAMS
+    with pytest.raises(SystemExit):
+        _args(command, "--interaction-content-retention-days", "-1")
+
+
 def test_unknown_governance_profile_is_rejected_by_the_parser() -> None:
     with pytest.raises(SystemExit) as exc:
         _args("plan", "--governance-profile", "on")

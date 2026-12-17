@@ -59,6 +59,7 @@ PARAMETERS = [
     "searchService",
     "hostedProfile",
     "governanceProfile",
+    "interactionContentRetentionDays",
     "budgetAmount",
     "budgetStartDate",
     "budgetContactEmails",
@@ -347,6 +348,11 @@ def test_app_settings_follow_the_wire_contract(arm: dict[str, Any]) -> None:
     common = variables["commonSettings"]
     assert "'NS_ENV', 'prod'" in common
     assert "'NS_STORE_COSMOS_ACCOUNT'" in common
+    # Issue 560: the API reads the quarantine store for /admin/quarantine, so the settings go to
+    # both sites. On the workers only, the API reported quarantine_unconfigured and answered 503.
+    assert "'NS_QUARANTINE_STORAGE_ACCOUNT'" in common
+    assert "'NS_QUARANTINE_CONTAINER'" in common
+    assert "NS_QUARANTINE_" not in str(variables["workersBaseSettings"])
     # PRP-139: the customer id is a parameter now; the default is still the synthetic estate.
     assert "parameters('customerId')" in common
     assert "customerId" not in variables
@@ -365,6 +371,32 @@ def test_app_settings_follow_the_wire_contract(arm: dict[str, Any]) -> None:
     for deployment in _by_type(arm, "Microsoft.Web/sites"):
         refs = _param(deployment, "keyVaultSecretUris")
         assert refs == "[variables('keyVaultReferences')]"
+
+
+def test_the_retention_opt_in_is_off_by_default_and_needs_the_governance_profile(
+    arm: dict[str, Any],
+) -> None:
+    """Issue 560: a hosted site has no files, so the retention policy travels as inline JSON."""
+    variables = arm["variables"]
+    assert arm["parameters"]["interactionContentRetentionDays"]["defaultValue"] == 0
+    assert arm["parameters"]["interactionContentRetentionDays"]["minValue"] == 0
+    assert (
+        variables["retentionOptIn"] == "[greater(parameters('interactionContentRetentionDays'), 0)]"
+    )
+    settings = variables["retentionPolicySettings"]
+    assert settings.startswith(
+        "[if(variables('retentionOptIn'), createObject('NS_LIFECYCLE_POLICY_JSON'"
+    )
+    assert settings.endswith("createObject())]")
+    assert "'interaction_content'" in settings
+    assert "parameters('interactionContentRetentionDays')" in settings
+    # The opt-in is true only once the guard has passed, and the guard names north-star.
+    assert "'retain_prompt_response_bodies', equals(variables('retentionChecks'), 'on')" in settings
+    assert "fail(" in variables["retentionChecks"]
+    assert "north-star" in variables["retentionChecks"]
+    # Both the API (explorer, lifecycle status) and the workers (capture, expiry) read it.
+    for name in ("apiSettingsWithWriteTargets", "workersBaseSettings"):
+        assert "variables('retentionPolicySettings')" in str(variables[name]), name
 
 
 def test_workers_get_their_identity_in_a_second_pass(arm: dict[str, Any]) -> None:

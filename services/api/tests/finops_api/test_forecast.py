@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -14,6 +14,7 @@ from finops_support import (  # pyright: ignore[reportMissingImports]
     CUSTOMER,
     FINANCE,
     MONTH_START,
+    NO_OBSERVATION,
     NOW,
     OPERATIONS,
     OTHER_CUSTOMER_FINANCE,
@@ -119,6 +120,8 @@ def test_response_cites_the_price_version_and_keeps_series_separate() -> None:
         "domain_id",
         "as_of",
         "method",
+        "available",
+        "unavailable_reason",
         "price_version_id",
         "price_version_ids",
         "estimated",
@@ -225,11 +228,60 @@ def test_route_ignores_a_spoofed_customer_and_domain() -> None:
     assert Decimal(first) == Decimal(10)
 
 
-def test_no_price_version_is_a_409_not_a_forecast() -> None:
+def _assert_unavailable(body: dict[str, Any], reason: str) -> None:
+    assert body["available"] is False
+    assert body["unavailable_reason"] == reason
+    assert body["price_version_id"] is None
+    assert body["price_version_ids"] == []
+    for kind in ("estimated", "invoiced"):
+        series = body[kind]
+        assert series["forecast_available"] is False
+        assert series["forecast_unavailable_reason"] == reason
+        assert all(point["forecast"] is None for point in series["points"])
+        assert series["summary"]["horizon_forecast"] is None
+
+
+def test_no_cost_history_is_a_stated_state_not_an_error() -> None:
+    """Issue 560: nothing to forecast from is 200 with a reason, never a 409 or a 5xx."""
     api = make_api([])
     response = api.get(ALICE, FINANCE)
-    assert response.status_code == 409
-    assert response.json()["code"] == "capability_unavailable"
+    assert response.status_code == 200, response.text
+    _assert_unavailable(response.json(), "no_cost_history")
+
+
+def test_cost_without_a_price_version_is_a_stated_state_and_offers_no_forecast() -> None:
+    """Enough invoiced days to fit a line, but no estimated observation cites a price version:
+    the answer says so and carries no forecast value, while the actuals are still reported."""
+    api = make_api(
+        [
+            Spec(MONTH_START + timedelta(days=i), estimated=NO_OBSERVATION, invoiced="5.00")
+            for i in range(20)
+        ]
+    )
+    response = api.get(ALICE, FINANCE, as_of=AS_OF.isoformat(), history_days=10, horizon_days=5)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    _assert_unavailable(body, "price_version_unresolved")
+    known = [p for p in body["invoiced"]["points"] if p["actual"]["status"] == "known"]
+    assert known, "the observed invoiced actuals are still reported"
+
+
+def test_an_unavailable_forecast_cannot_cite_a_version_or_carry_a_forecast() -> None:
+    api = make_api([])
+    payload = api.get(ALICE, FINANCE).json()
+    ForecastResponse.model_validate(payload)
+    with pytest.raises(ValidationError):
+        ForecastResponse.model_validate({**payload, "unavailable_reason": None})
+    with pytest.raises(ValidationError):
+        ForecastResponse.model_validate(
+            {**payload, "price_version_id": VERSION, "price_version_ids": [VERSION]}
+        )
+    with pytest.raises(ValidationError):
+        ForecastResponse.model_validate({**_series_response(), "available": False})
+    with pytest.raises(ValidationError):
+        ForecastResponse.model_validate(
+            {**_series_response(), "unavailable_reason": "no_cost_history"}
+        )
 
 
 def test_future_as_of_and_out_of_range_budgets_are_rejected() -> None:

@@ -463,13 +463,6 @@ def test_09_emergency_disable_round_trip(stack: Stack) -> None:
 )
 def test_10_reads_answer_200(path: str, stack: Stack) -> None:
     response = stack.call("GET", path.replace("{d}", stack.domain))
-    if (
-        response.status_code == 409
-        and path.endswith("/forecast")
-        and response.json().get("reason") == "price_version_unresolved"
-    ):
-        # The typed refusal, not a failure of the route: the compose price sheet
-        # (infra/dev/ledger-prices.dev.json) prices only `synthetic-model`, so every sandbox
-        # estimate is price_unresolved and there is nothing to forecast from.
-        pytest.skip("OPEN: forecast answers 409 price_version_unresolved on the seeded world")
+    # A forecast the API cannot price is a 200 with ``available: false`` (issue 560), so the
+    # seeded world's unpriced estimates no longer need a skip here.
     assert response.status_code == 200, response.text

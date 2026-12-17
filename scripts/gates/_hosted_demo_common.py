@@ -38,7 +38,10 @@ DEPLOY_SHARED: Final = ("hub-subnet", "hub-pe", "hub-dns", "budget")
 OPENAI_USER_ROLE: Final = "5e0bd9bd-7b93-4f28-af87-19fc36ad61bd"
 COSMOS_DATA_CONTRIBUTOR: Final = "00000000-0000-0000-0000-000000000002"
 EVENTHUBS_SENDER_ROLE: Final = "2b629674-e913-4c01-ae53-ef4638d8f975"
-BLOB_CONTRIBUTOR_ROLE: Final = "ba92f5b4-2d11-453d-a403-e96b7ff2f5be"
+# Storage Blob Data Contributor. The id here was wrong until issue 560 (it ended e96b7ff2f5be),
+# so every `seed-access --grant` stopped with RoleDefinitionDoesNotExist; a unit test now keeps
+# it equal to the id the Bicep modules assign.
+BLOB_CONTRIBUTOR_ROLE: Final = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"
 KEYVAULT_SECRETS_USER_ROLE: Final = "4633458b-17de-40ec-b70d-d39de3fe5b0a"
 
 HUB_ZONES: Final = {
@@ -91,6 +94,7 @@ GENERATED_PARAMS: Final = (
     # PRP-82: the hosted profile. Defaults equal the template defaults (baseline, fixture, empty).
     "hostedProfile",
     "governanceProfile",
+    "interactionContentRetentionDays",
     "searchProvider",
     "searchService",
 )
@@ -330,6 +334,29 @@ def write_secret_file(work_dir: Path, value: str) -> Path:
 # --------------------------------------------------------------------------- register book
 
 
+def _register_write_problem(exc: Exception) -> str:
+    """One line for a failed write of the Cosmos register copy. Only the type name of an SDK error
+    is shown (its text may name hosts or tokens); a refusal says its cause and what to do next.
+
+    A refusal that carries an SDK error as its cause came from Cosmos itself: the operator has
+    no data role on the account outside a ``seed-access`` grant, which is the case on every plain
+    ``deploy`` (issue 560). One without a cause is the register's own ownership rule, and its
+    message is ours to print.
+    """
+    kind = type(exc).__name__
+    problem = f"Cosmos register write failed ({kind})"
+    if kind != "ForbiddenError":
+        return problem
+    if exc.__cause__ is None:
+        return f"{problem}: refused by the register's ownership rule ({exc})"
+    return (
+        f"{problem}: Cosmos refused the operator's sign-in, which has no data role on this "
+        "account outside a seed-access grant. The deployment itself is not affected and the local "
+        "register copy was written. To refresh the Cosmos copy run seed-access --grant, which "
+        "saves the register again, then seed-access --revoke"
+    )
+
+
 class RegisterBook:
     """The ownership register: a local JSON export plus an optional Cosmos backend.
 
@@ -404,5 +431,5 @@ class RegisterBook:
             try:
                 self.backend.put_rows(self.rows)
             except Exception as exc:
-                problems.append(f"Cosmos register write failed ({type(exc).__name__})")
+                problems.append(_register_write_problem(exc))
         return problems

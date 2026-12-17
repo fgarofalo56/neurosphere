@@ -30,7 +30,12 @@ function useFocusMainOnLayoutChange(layoutId: string): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const attempt = (): void => {
       attempts += 1;
-      if (focusMain() || attempts >= FOCUS_ATTEMPTS) return;
+      // Focus only: the new shell starts at the top of the page, with its header in view.
+      if (focusMain({ scroll: false })) {
+        document.documentElement.scrollTop = 0;
+        return;
+      }
+      if (attempts >= FOCUS_ATTEMPTS) return;
       timer = setTimeout(attempt, FOCUS_RETRY_MS);
     };
     attempt();

@@ -58,6 +58,10 @@ function setup(path: string, status: number, roles: Parameters<typeof workspaceN
   return fetchImpl;
 }
 
+function calledUrls(fetchImpl: { mock: { calls: unknown[][] } }): string[] {
+  return fetchImpl.mock.calls.map((call) => String(call[0]));
+}
+
 describe("workspace routes", () => {
   it.each(WORKSPACES)("renders the $label route and probes the API", async (def) => {
     const fetchImpl = setup(def.path, 200, NS_ROLES);
@@ -69,7 +73,8 @@ describe("workspace routes", () => {
       await screen.findByTestId("workspace-pages");
     }
     expect(screen.getByRole("heading", { name: `${def.label} workspace` })).toBeTruthy();
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain(probePath(def.persona));
+    // The shell also asks for the sandbox status, so the probe is one of the calls, not the first.
+    expect(calledUrls(fetchImpl).some((url) => url.includes(probePath(def.persona)))).toBe(true);
   });
 
   it("nav shows only entries suggested by roles", async () => {
@@ -88,7 +93,9 @@ describe("workspace routes", () => {
     const fetchImpl = setup("/workspaces/admin", 403, ["Viewer"]);
     await screen.findByTestId("forbidden-state");
     expect(fetchImpl).toHaveBeenCalled();
-    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/api/v1/workspaces/admin");
+    expect(calledUrls(fetchImpl).some((url) => url.includes("/api/v1/workspaces/admin"))).toBe(
+      true,
+    );
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(nav.textContent).not.toContain("Admin");
     expect(screen.queryByTestId("workspace-pages")).toBeNull();

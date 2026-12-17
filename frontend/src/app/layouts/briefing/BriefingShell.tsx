@@ -17,12 +17,7 @@ import { MAIN_ID } from "../shared/constants";
 import { HeaderControls, HeaderLogo, LiveIndicator } from "../shared/HeaderControls";
 import { SkipLink } from "../shared/SkipLink";
 import { AllPagesSheet } from "./AllPagesSheet";
-import {
-  ALL_PAGES_LABEL,
-  CURRENT_ITEM_TOKENS,
-  HEADER_ONE_ROW_MIN_WIDTH,
-  resolveTopItems,
-} from "./topItems";
+import { ALL_PAGES_LABEL, CURRENT_ITEM_TOKENS, resolveTopItems } from "./topItems";
 
 const MENU_LABEL = "Menu";
 
@@ -43,9 +38,10 @@ const useStyles = makeStyles({
     alignItems: "center",
     columnGap: tokens.spacingHorizontalL,
     rowGap: tokens.spacingVerticalS,
+    // The bar may fold at any width. It used to be forced onto one row from 1280 px, and with a
+    // long account label the nav was squeezed under the domain control (issue 560). The nav
+    // below never shrinks, so when the row is full the controls move to a second row instead.
     flexWrap: "wrap",
-    // From 1280 px the bar stays on one row (the nav takes the flexible space); below it may fold.
-    [`@media (min-width: ${HEADER_ONE_ROW_MIN_WIDTH})`]: { flexWrap: "nowrap" },
     boxSizing: "border-box",
     maxWidth: "1480px",
     marginInline: "auto",
@@ -60,7 +56,21 @@ const useStyles = makeStyles({
     columnGap: tokens.spacingHorizontalS,
     flexShrink: 0,
   },
-  nav: { display: "flex", alignItems: "center", flexGrow: 1, minWidth: 0 },
+  // Keeps its own width: its items are never drawn under a neighbour.
+  nav: { display: "flex", alignItems: "center", flexGrow: 1, flexShrink: 0 },
+  // The domain control, sandbox switch and account menu stay together: when the row is full the
+  // group moves to a second row as one, at the right, and never leaves one control stranded.
+  controls: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    flexWrap: "wrap",
+    columnGap: tokens.spacingHorizontalL,
+    rowGap: tokens.spacingVerticalS,
+    marginInlineStart: "auto",
+    minWidth: 0,
+    maxWidth: "100%",
+  },
   items: {
     display: "flex",
     alignItems: "center",
@@ -210,8 +220,10 @@ export function BriefingShell({ model }: LayoutShellProps): ReactElement {
               </li>
             </ul>
           </nav>
-          <LiveIndicator />
-          <HeaderControls />
+          <div className={styles.controls}>
+            <LiveIndicator />
+            <HeaderControls />
+          </div>
         </div>
       </header>
       <SandboxBanner />

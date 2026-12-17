@@ -130,8 +130,10 @@ def test_a_non_200_route_fails_with_the_status() -> None:
     assert "500" in result.detail
 
 
-def test_the_forecast_409_is_an_expected_answer() -> None:
-    key = next(iter(check.EXPECTED_STATUS))
+def test_a_listed_non_200_is_an_expected_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mechanism stays, though the table is empty since issue 560 (the forecast is a 200)."""
+    key = "/api/v1/finops/domains/{domain}/forecast?history_days=30&horizon_days=30&currency=USD"
+    monkeypatch.setattr(check, "EXPECTED_STATUS", {key: 409})
     path = key.split("?")[0].replace("{domain}", DOMAIN)
     call = ApiCall(
         "/api/v1/finops/domains/{domain}/forecast",

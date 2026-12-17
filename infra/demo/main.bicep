@@ -154,6 +154,11 @@ param hostedProfile string = 'baseline'
 ])
 param governanceProfile string = 'off'
 
+@description('Issue 560: the customer retention opt-in for prompt and response bodies, in days. 0 (default) sets no retention policy, so no content can be stored and the interaction explorer stays off. A value above 0 gives the API and the workers a retention policy that opts in and keeps interaction content at most that many days. It needs governanceProfile north-star, which creates the key and the container. It does not turn capture on: that still needs the stored interaction_capture setting and an approved capture policy.')
+@minValue(0)
+@maxValue(3650)
+param interactionContentRetentionDays int = 0
+
 @description('Monthly budget amount for the resource group, in the billing currency.')
 @minValue(1)
 param budgetAmount int = 200
@@ -294,6 +299,11 @@ var commonSettings = union(
     NS_AUTH_CUSTOMER_ID: customerId
     NS_ARCHIVE_STORAGE_ACCOUNT: storageName
     NS_ARCHIVE_CONTAINER: archiveContainer
+    // Both sites: the workers write quarantined events, the API reads them for
+    // /admin/quarantine. With these on the workers only, the API reported
+    // quarantine_unconfigured and the page answered 503 (issue 560).
+    NS_QUARANTINE_STORAGE_ACCOUNT: storageName
+    NS_QUARANTINE_CONTAINER: quarantineContainer
   },
   keyVaultPlainSettings
 )
@@ -350,6 +360,30 @@ var governanceChecks = !northStar
           ? fail('governanceProfile north-star needs the deployment own customerId, never the synthetic synthco.')
           : 'north-star'
 var governanceRoles = northStar ? ['policy_eval', 'notifications', 'actions'] : []
+// Issue 560: an App Service site gets settings, not files, so the retention policy travels as
+// inline JSON (NS_LIFECYCLE_POLICY_JSON). The value starts with '{', never '[': a setting that
+// starts with '[' is re-evaluated as an ARM expression in the nested app service module.
+var retentionOptIn = interactionContentRetentionDays > 0
+var retentionChecks = !retentionOptIn
+  ? 'off'
+  : !northStar
+      ? fail('interactionContentRetentionDays above 0 needs governanceProfile north-star: the content key and container come from that profile.')
+      : 'on'
+var retentionPolicySettings = retentionOptIn
+  ? {
+      NS_LIFECYCLE_POLICY_JSON: string({
+        policy_version: 'hosted-interaction-content-${interactionContentRetentionDays}d'
+        retain_prompt_response_bodies: retentionChecks == 'on'
+        rules: [
+          {
+            data_class: 'interaction_content'
+            min_retention_days: 0
+            max_retention_days: interactionContentRetentionDays
+          }
+        ]
+      })
+    }
+  : {}
 var governanceApiSettings = northStar
   ? {
       NS_GOVPOLICY_ENABLED: governanceChecks == 'north-star' ? 'true' : 'false'
@@ -413,7 +447,8 @@ var apiSettingsWithWriteTargets = union(
   roleMappingSettings,
   profileApiSettings,
   profileSearchSettings,
-  governanceApiSettings
+  governanceApiSettings,
+  retentionPolicySettings
 )
 
 
@@ -447,15 +482,14 @@ var workersBaseSettings = union(
     NS_INGESTION_CONSUMER_GROUP: consumerGroupName
     NS_INGESTION_STORAGE_ACCOUNT: storageName
     NS_INGESTION_CHECKPOINT_CONTAINER: checkpointContainer
-    NS_QUARANTINE_STORAGE_ACCOUNT: storageName
-    NS_QUARANTINE_CONTAINER: quarantineContainer
   },
   recommendationsSettings,
   connectorSettings,
   evaluationPilotSettings,
   writeTargetSettings,
   profileWorkerSettings,
-  governanceWorkerSettings
+  governanceWorkerSettings,
+  retentionPolicySettings
 )
 
 var frontendSettings = {

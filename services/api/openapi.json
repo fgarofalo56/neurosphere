@@ -9701,6 +9701,11 @@
             "title": "As Of",
             "type": "string"
           },
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
           "domain_id": {
             "title": "Domain Id",
             "type": "string"
@@ -9715,18 +9720,39 @@
             "$ref": "#/components/schemas/ForecastMethod"
           },
           "price_version_id": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Price Version Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Version Id"
           },
           "price_version_ids": {
             "items": {
               "type": "string"
             },
-            "minItems": 1,
             "title": "Price Version Ids",
             "type": "array"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_cost_history",
+                  "price_version_unresolved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
           }
         },
         "required": [
@@ -21224,6 +21250,11 @@
       "SandboxSummary": {
         "additionalProperties": false,
         "properties": {
+          "available": {
+            "default": true,
+            "title": "Available",
+            "type": "boolean"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -21238,8 +21269,15 @@
             "type": "string"
           },
           "database": {
-            "title": "Database",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database"
           },
           "environment": {
             "const": "sandbox",
@@ -21260,6 +21298,17 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
           }
         },
         "required": [

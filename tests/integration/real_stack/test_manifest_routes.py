@@ -64,14 +64,9 @@ ROLES: Final = ("viewer", "analyst", "domain_steward", "security_auditor", "admi
 #: The grant script's generator profile (the seed profile "small" is the generator's "tiny").
 GENERATOR_PROFILE: Final = "tiny"
 
-#: Expected non-200 answers: call key -> (status, why). Nothing else may be non-200.
-EXPECTED_STATUS: Final[dict[str, tuple[int, str]]] = {
-    "/api/v1/finops/domains/{domain}/forecast?history_days=30&horizon_days=30&currency=USD": (
-        409,
-        "price_version_unresolved: the dev price sheet prices only synthetic-model, so the seeded "
-        "world has no price version; the page shows its unavailable state (PRP-31 item 15)",
-    ),
-}
+#: Expected non-200 answers: call key -> (status, why). Nothing else may be non-200. Empty since
+#: issue 560: a forecast the API cannot price answers 200 with ``available: false``.
+EXPECTED_STATUS: Final[dict[str, tuple[int, str]]] = {}
 
 #: 200 answers that are empty in every readable domain: call key -> why. Empty on purpose: the
 #: seed rebases its world to the run time (cost window, archive look-back) and writes the catalog

@@ -101,11 +101,9 @@ VIEWPORT_PATH: Final = "/api/v1/map/domains/{domain}/viewport"
 MAX_PAGES: Final = 20
 
 #: Expected non-200 answers (same as ``EXPECTED_STATUS`` in ``test_manifest_routes.py``; a unit test
-#: keeps the two equal). The demo price sheet may or may not price the demo models, so 200 is
-#: accepted for these calls as well.
-EXPECTED_STATUS: Final[dict[str, int]] = {
-    "/api/v1/finops/domains/{domain}/forecast?history_days=30&horizon_days=30&currency=USD": 409,
-}
+#: keeps the two equal). 200 is accepted for these calls as well. Empty since issue 560: a
+#: forecast the API cannot price answers 200 with ``available: false``.
+EXPECTED_STATUS: Final[dict[str, int]] = {}
 
 # Route states.
 DATA: Final = "data"

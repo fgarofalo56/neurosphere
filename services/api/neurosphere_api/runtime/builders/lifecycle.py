@@ -16,7 +16,6 @@ from __future__ import annotations
 import logging
 from typing import Final
 
-from neurosphere_core.lifecycle.policy import load_policy_file
 from neurosphere_core.lifecycle.settings import LifecycleSettings
 from pydantic import ValidationError
 
@@ -53,7 +52,7 @@ def _build(ctx: BuildContext) -> LifecycleApiState:
         queue=ctx.port(ApiPortName.request_queue, customer_id=customer),
         audit=audit,
         mode=settings.mode,
-        policy=load_policy_file(settings.policy_file),
+        policy=settings.retention_policy(),
     )
 
 

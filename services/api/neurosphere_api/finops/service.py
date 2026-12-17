@@ -24,7 +24,6 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Context, Decimal, localcontext
 from typing import Final
 
-from neurosphere_core.errors import CapabilityUnavailableError
 from neurosphere_core.ledger import LedgerEntry, LedgerStore, TimeWindow
 
 from neurosphere_api.finops.models import (
@@ -36,6 +35,7 @@ from neurosphere_api.finops.models import (
     InvoicedSeries,
     SeriesPoint,
     SeriesSummary,
+    UnavailableReason,
     known_amount,
     unknown_amount,
 )
@@ -195,7 +195,10 @@ def _series_fields(
     history_days: list[date],
     horizon_days: list[date],
     observed_through: date,
+    *,
+    no_forecast_reason: str | None = None,
 ) -> dict[str, object]:
+    """One series' fields. ``no_forecast_reason`` set: actuals only, no fit (issue 560)."""
     actual = day_totals(entries, kind, currency, [*history_days, *horizon_days])
     fit: list[tuple[int, Decimal]] = []
     excluded = 0
@@ -206,12 +209,13 @@ def _series_fields(
         else:
             excluded += 1
     horizon_x = [len(history_days) + i for i in range(len(horizon_days))]
-    fitted = fit_and_predict(fit, horizon_x)
+    fitted = fit_and_predict(fit, horizon_x) if no_forecast_reason is None else None
     forecasts = fitted[0] if fitted is not None else []
     reason = (
         None
         if fitted is not None
-        else f"fewer than {MIN_FIT_POINTS} complete history days for {kind} cost"
+        else no_forecast_reason
+        or f"fewer than {MIN_FIT_POINTS} complete history days for {kind} cost"
     )
     points: list[SeriesPoint] = []
     for day in history_days:
@@ -274,8 +278,10 @@ async def build_forecast(
     """Forecast ``horizon_days`` from ``as_of`` using the ``history_days`` before it.
 
     ``customer_id`` and ``domain_id`` must come from the server-derived scope / authorized path.
-    Raises ``CapabilityUnavailableError`` (409 ``price_version_unresolved``) when no estimated
-    observation cites a price version: such a forecast would be rejected by the response model.
+    When no forecast can be made the answer is a state, not an error (issue 560): ``available``
+    is false with reason ``no_cost_history`` (no cost entry in the window) or
+    ``price_version_unresolved`` (no estimated observation cites a price version). Neither series
+    then carries a forecast value; the observed actuals are still reported.
     """
     history = [as_of - timedelta(days=history_days - i) for i in range(history_days)]
     horizon = [as_of + timedelta(days=i) for i in range(horizon_days)]
@@ -293,14 +299,14 @@ async def build_forecast(
         and (entry_filter is None or entry_filter(e))
     ]
     versions = _price_versions(entries)
+    unavailable: UnavailableReason | None = None
     if versions is None:
-        raise CapabilityUnavailableError(
-            "price_version_unresolved",
-            "no estimated cost observation cites a price version, so no forecast can be made",
-        )
+        unavailable = "price_version_unresolved" if entries else "no_cost_history"
     return ForecastResponse(
         domain_id=domain_id,
         as_of=as_of,
+        available=unavailable is None,
+        unavailable_reason=unavailable,
         method=ForecastMethod(
             description=(
                 "Ordinary least squares line over complete daily totals; band is the 95% "
@@ -313,12 +319,28 @@ async def build_forecast(
             history_days=history_days,
             horizon_days=horizon_days,
         ),
-        price_version_id=versions[0],
-        price_version_ids=versions[1],
+        price_version_id=versions[0] if versions is not None else None,
+        price_version_ids=versions[1] if versions is not None else [],
         estimated=EstimatedSeries.model_validate(
-            _series_fields("estimated", entries, currency, history, horizon, today)
+            _series_fields(
+                "estimated",
+                entries,
+                currency,
+                history,
+                horizon,
+                today,
+                no_forecast_reason=unavailable,
+            )
         ),
         invoiced=InvoicedSeries.model_validate(
-            _series_fields("invoiced", entries, currency, history, horizon, today)
+            _series_fields(
+                "invoiced",
+                entries,
+                currency,
+                history,
+                horizon,
+                today,
+                no_forecast_reason=unavailable,
+            )
         ),
     )
