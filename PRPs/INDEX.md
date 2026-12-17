@@ -24,10 +24,9 @@ _none_
 | [PRP-124-openai-chatgpt-enterprise-connector](backlog/PRP-124-openai-chatgpt-enterprise-connector.md) | P1 | 124 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation | - | sonnet / sonnet | required |
 | [PRP-125-anthropic-claude-connector](backlog/PRP-125-anthropic-claude-connector.md) | P1 | 125 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation | - | sonnet / sonnet | required |
 | [PRP-126-shadow-ai-discovery-identity-and-cloud-apps](backlog/PRP-126-shadow-ai-discovery-identity-and-cloud-apps.md) | P1 | 126 | PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation, PRP-118-agent-identity-and-entra-entitlements | PRP-118-agent-identity-and-entra-entitlements (backlog) | sonnet / sonnet | required |
-| [PRP-81-compliance-mappings-soc2-iso27001-gdpr](backlog/PRP-81-compliance-mappings-soc2-iso27001-gdpr.md) | P2 | 71 | PRP-70-contracts-revision-restored-scope | - | sonnet / sonnet | required |
-| [PRP-83-data-subject-requests-and-residency](backlog/PRP-83-data-subject-requests-and-residency.md) | P2 | 74 | PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-102-encrypted-interaction-store-and-retention | PRP-81-compliance-mappings-soc2-iso27001-gdpr (backlog) | sonnet / sonnet | required |
+| [PRP-83-data-subject-requests-and-residency](backlog/PRP-83-data-subject-requests-and-residency.md) | P2 | 74 | PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-102-encrypted-interaction-store-and-retention | - | sonnet / sonnet | required |
 | [PRP-127-ai-system-register-tiering-and-impact-assessments](backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md) | P2 | 127 | PRP-110-governance-contracts-b, PRP-108-agent-approval-gate-and-platform-control-actions | - | sonnet / sonnet | required |
-| [PRP-128-ai-risk-framework-mappings](backlog/PRP-128-ai-risk-framework-mappings.md) | P2 | 128 | PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-70-contracts-revision-restored-scope | PRP-81-compliance-mappings-soc2-iso27001-gdpr (backlog) | sonnet / sonnet | required |
+| [PRP-128-ai-risk-framework-mappings](backlog/PRP-128-ai-risk-framework-mappings.md) | P2 | 128 | PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-70-contracts-revision-restored-scope | - | sonnet / sonnet | required |
 | [PRP-129-cicd-registration-and-policy-gate](backlog/PRP-129-cicd-registration-and-policy-gate.md) | P2 | 129 | PRP-108-agent-approval-gate-and-platform-control-actions, PRP-105-policy-engine-core, PRP-127-ai-system-register-tiering-and-impact-assessments | PRP-127-ai-system-register-tiering-and-impact-assessments (backlog) | opus / opus | required |
 | [PRP-130-owner-reattestation-campaigns](backlog/PRP-130-owner-reattestation-campaigns.md) | P2 | 130 | PRP-105-policy-engine-core, PRP-107-notification-channels-and-subscriptions, PRP-110-governance-contracts-b, PRP-76-catalog-registration-completeness | - | sonnet / sonnet | required |
 | [PRP-131-model-and-agent-cards-and-safety-evaluation-records](backlog/PRP-131-model-and-agent-cards-and-safety-evaluation-records.md) | P2 | 131 | PRP-110-governance-contracts-b, PRP-127-ai-system-register-tiering-and-impact-assessments, PRP-105-policy-engine-core, PRP-108-agent-approval-gate-and-platform-control-actions | PRP-127-ai-system-register-tiering-and-impact-assessments (backlog) | sonnet / sonnet | required |
@@ -56,6 +55,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-81-compliance-mappings-soc2-iso27001-gdpr](shipped/PRP-81-compliance-mappings-soc2-iso27001-gdpr.md) | 2026-12-17 | #564 |
 | [PRP-142-switchable-layouts-console-briefing-map](shipped/PRP-142-switchable-layouts-console-briefing-map.md) | 2026-12-16 | #550 |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](shipped/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | 2026-12-15 | #539 |
 | [PRP-117-connector-runner-and-estate-foundation](shipped/PRP-117-connector-runner-and-estate-foundation.md) | 2026-12-14 | #535 |

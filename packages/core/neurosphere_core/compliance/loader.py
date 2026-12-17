@@ -10,7 +10,10 @@ The library is YAML package data under ``compliance/library/`` (precedent:
   file's framework id;
 * ``designed`` and ``implemented_tested`` support must cite at least one repository path (a test
   checks the paths exist in a checkout; an installed package has no checkout to look in);
-* ``source_retrieved`` is a real date that is not in the future.
+* ``source_retrieved`` is a real date that is not in the future;
+* a control label is at most ``MAX_LABEL_LENGTH`` characters (PRP-81): labels are short
+  paraphrases, never the text of a standard. A framework id with no library file is simply not
+  listed, and a later file for it loads with no code change.
 """
 
 from __future__ import annotations
@@ -33,10 +36,11 @@ from neurosphere_core.compliance.models import (
     MappedControl,
 )
 
-__all__ = ["LIBRARY_DIR", "LibraryLoadError", "load_library"]
+__all__ = ["LIBRARY_DIR", "MAX_LABEL_LENGTH", "LibraryLoadError", "load_library"]
 
 LIBRARY_DIR = Path(__file__).parent / "library"
 _SCHEMA_VERSION = "1.0.0"
+MAX_LABEL_LENGTH = 100
 
 
 class LibraryLoadError(ValueError):
@@ -106,6 +110,11 @@ def _load_file(path: Path, today: date, seen: dict[str, str]) -> LibraryFramewor
             )
         except ValidationError as exc:
             raise LibraryLoadError(f"{label}: invalid row: {_describe(exc)}") from exc
+        if len(control.title) > MAX_LABEL_LENGTH:
+            raise LibraryLoadError(
+                f"{label}: label is {len(control.title)} characters; the limit is "
+                f"{MAX_LABEL_LENGTH} (labels are short paraphrases, not standard text)"
+            )
         if control.control_id in seen:
             raise LibraryLoadError(
                 f"{label}: duplicate control id (also in {seen[control.control_id]})"

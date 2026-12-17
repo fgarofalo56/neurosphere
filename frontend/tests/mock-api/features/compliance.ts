@@ -94,6 +94,55 @@ const FRAMEWORKS: Record<
       },
     ],
   },
+  gdpr: {
+    title: "GDPR, Regulation (EU) 2016/679",
+    version: "oj-2016-119",
+    url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+    controls: [
+      {
+        id: "gdpr.art-32",
+        title: "Security of processing",
+        support: "designed",
+        sources: ["audit_chain"],
+        summary: "evidence_present",
+      },
+      {
+        id: "gdpr.art-17",
+        title: "Right to erasure",
+        support: "planned",
+        sources: [],
+        summary: "no_evidence",
+      },
+      {
+        id: "gdpr.art-35",
+        title: "Data protection impact assessment",
+        support: "customer",
+        sources: [],
+        summary: "customer_responsibility",
+      },
+    ],
+  },
+  nist_800_53_r5: {
+    title: "NIST SP 800-53 Rev 5 (SSP control mapping)",
+    version: "rev5-oscal-5.2.0",
+    url: "https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final",
+    controls: [
+      {
+        id: "nist-800-53.au-2",
+        title: "Event Logging",
+        support: "implemented_tested",
+        sources: ["audit_chain"],
+        summary: "evidence_present",
+      },
+      {
+        id: "nist-800-53.ac-2",
+        title: "Account Management",
+        support: "customer",
+        sources: [],
+        summary: "customer_responsibility",
+      },
+    ],
+  },
 };
 
 const OBSERVATIONS = [
@@ -184,7 +233,7 @@ function bundle(domain: string, frameworkId: string): unknown {
     schema_version: "1.0.0",
     framework_id: frameworkId,
     framework_version: fw.version,
-    library_version: "1.0.0",
+    library_version: "1.1.0",
     domain_id: domain,
     generated_at: WINDOW_END,
     window_start: WINDOW_START,
@@ -240,7 +289,7 @@ export const handle: FeatureMockHandler = (ctx) => {
   }
   if (path === COMPLIANCE_FRAMEWORKS_PATH) {
     json(ctx, 200, {
-      library_version: "1.0.0",
+      library_version: "1.1.0",
       frameworks: Object.entries(FRAMEWORKS).map(([id, fw]) => ({
         framework_id: id,
         title: fw.title,
@@ -260,7 +309,7 @@ export const handle: FeatureMockHandler = (ctx) => {
       return true;
     }
     json(ctx, 200, {
-      library_version: "1.0.0",
+      library_version: "1.1.0",
       framework_id: id,
       title: fw.title,
       framework_version: fw.version,

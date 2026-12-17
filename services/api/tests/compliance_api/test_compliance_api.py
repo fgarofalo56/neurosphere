@@ -24,7 +24,14 @@ FINANCE: str = helpers.FINANCE
 OPERATIONS: str = helpers.OPERATIONS
 OTHER_CUSTOMER_FINANCE: str = helpers.OTHER_CUSTOMER_FINANCE
 NOW = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
-FRAMEWORKS = ("nist_ai_rmf", "sr_11_7", "hipaa_technical_safeguards", "omb_m_25_21")
+FRAMEWORKS = (
+    "nist_ai_rmf",
+    "sr_11_7",
+    "hipaa_technical_safeguards",
+    "omb_m_25_21",
+    "gdpr",
+    "nist_800_53_r5",
+)
 
 
 class Api:

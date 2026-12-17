@@ -1,0 +1,125 @@
+# Regulation (EU) 2016/679 (GDPR), articles NeuroSphere can say something about (PRP-81 item 2).
+# Article numbers and headings were read on source_retrieved from the Publications Office of the EU
+# (CELLAR, resource celex/32016R0679, English XHTML of the Official Journal text, 99 articles);
+# the EUR-Lex page for the same CELEX number is the human-readable copy.
+# Licence: EU legal acts are reusable under Commission Decision 2011/833/EU. No article text is
+# stored; titles below are NeuroSphere-authored short paraphrases of at most 100 characters.
+# This is a mapping, not an assessment, and it is not legal advice. Nothing here says NeuroSphere or
+# a customer meets the Regulation, and nothing here is an adequacy finding or a lawful-basis view.
+# Rows marked planned name PRP-83 (data-subject requests, legal holds and residency), which flips
+# a row only when its own tests exist. Controller and processor duties stay with the customer.
+framework_id: gdpr
+title: GDPR, Regulation (EU) 2016/679
+framework_version: oj-2016-119
+source_url: https://eur-lex.europa.eu/eli/reg/2016/679/oj
+source_retrieved: "2026-12-17"
+controls:
+  - control_id: gdpr.art-5
+    title: Principles for processing personal data, including minimisation and storage limits
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-12
+    title: Transparent information and handling of data-subject requests
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-15
+    title: Right of access by the data subject
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-17
+    title: Right to erasure
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-20
+    title: Right to data portability
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-22
+    title: Automated decision-making and the human review of governed actions
+    support_status: designed
+    evidence_sources: [hitl_decisions]
+    repo_paths:
+      - packages/core/neurosphere_core/hitl/policy.py
+      - packages/core/neurosphere_core/hitl/decisions.py
+  - control_id: gdpr.art-24
+    title: Controller responsibility to be able to demonstrate its measures
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-25
+    title: Data protection by design and by default
+    support_status: designed
+    evidence_sources: []
+    repo_paths:
+      - packages/core/neurosphere_core/auth/scope/pseudonym.py
+      - packages/core/neurosphere_core/interactions/policy.py
+  - control_id: gdpr.art-28
+    title: Processor obligations and processing contracts
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-30
+    title: Records of processing activities
+    support_status: planned
+    evidence_sources: [catalog_ownership]
+    repo_paths: []
+  - control_id: gdpr.art-32
+    title: Security of processing
+    support_status: designed
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/audit/builders.py
+      - packages/core/neurosphere_core/crypto/envelope.py
+      - tests/security/authz/test_api_paths.py
+      - tests/security/authz/test_export_paths.py
+  - control_id: gdpr.art-33
+    title: Notifying the supervisory authority of a personal data breach
+    support_status: customer
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - docs/compliance/plans/incident-response-plan.md
+  - control_id: gdpr.art-34
+    title: Telling data subjects about a high-risk personal data breach
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-35
+    title: Data protection impact assessment
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-44
+    title: General principle for transfers to third countries
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-45
+    title: Transfers on the basis of an adequacy decision
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-46
+    title: Transfers subject to appropriate safeguards
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-47
+    title: Binding corporate rules
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-48
+    title: Demands from third-country courts and authorities for personal data
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: gdpr.art-49
+    title: Derogations for specific transfer situations
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []

@@ -13,10 +13,20 @@ from neurosphere_core.compliance.models import EVIDENCE_SOURCE_IDS, PATH_REQUIRE
 from .helpers import REPO_ROOT
 
 
-def test_four_frameworks_ship() -> None:
+def test_six_frameworks_ship() -> None:
     library = load_library()
     ids = {f.framework.framework_id.root for f in library.frameworks}
-    assert ids == {"nist_ai_rmf", "sr_11_7", "hipaa_technical_safeguards", "omb_m_25_21"}
+    assert ids == {
+        "nist_ai_rmf",
+        "sr_11_7",
+        "hipaa_technical_safeguards",
+        "omb_m_25_21",
+        "gdpr",
+        "nist_800_53_r5",
+    }
+    # soc2_tsc and iso_27001_annex_a stay unwritten until an identifier list can be read lawfully
+    # (PRP-81 completion note); eu_ai_act and iso_42001 wait for PRP-128.
+    assert library.version == "1.1.0"
 
 
 def test_control_ids_are_unique_and_stable_shape() -> None:
