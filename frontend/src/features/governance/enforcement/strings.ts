@@ -2,7 +2,7 @@
 export const STRINGS = {
   title: "Enforcement",
   summary:
-    "Gateway bindings of published policies. Applying one drafts an action that writes a NeuroSphere policy fragment to a managed APIM gateway, after approval.",
+    "Gateway bindings of published policies and the approved actions that write them to a managed APIM gateway.",
   domainRequired: "Choose a domain to see its enforcement bindings",
   domainNext: "Use the domain switcher at the top of the page.",
   loading: "Loading enforcement bindings",
