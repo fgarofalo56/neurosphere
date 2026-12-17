@@ -282,16 +282,9 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
-  {
-    route: "/finops/forecast",
-    expected: [
-      {
-        status: 409,
-        pathPrefix: "/api/v1/finops/domains/",
-        why: "the dev price sheet prices only synthetic-model, so the seeded world has no price version (price_version_unresolved); the page shows its unavailable state",
-      },
-    ],
-  },
+  // The dev price sheet prices only synthetic-model, so the forecast may answer 200 with
+  // `available: false`; the page then shows its unavailable state (issue 560: not a 409).
+  { route: "/finops/forecast" },
   { route: "/gateways" },
   {
     route: "/gateways/detail",
@@ -417,16 +410,9 @@ const ENTRIES: readonly Entry[] = [
     route: "/review/item",
     via: { list: "/review", link: "a[href^='/review/item']" },
   },
-  {
-    route: "/sandbox",
-    expected: [
-      {
-        status: 503,
-        pathPrefix: "/api/v1/sandbox/status",
-        why: "sandbox mode reads the isolated sandbox database, which only `make seed` creates",
-      },
-    ],
-  },
+  // The stand-in stack never runs the sandbox seed: status answers 200 with available false
+  // (sandbox_not_seeded) and the page says so. It used to be an allowed 503 (issue 560).
+  { route: "/sandbox" },
   workspace("admin"),
   workspace("analyst"),
   workspace("auditor"),
@@ -552,12 +538,12 @@ for (const entry of ENTRIES) {
       await expect(page.getByTestId(entry.rows).first()).toBeVisible();
     }
     expect(unexpected(answers, entry.expected ?? [])).toEqual([]);
-    // A forecast the API cannot price (409) is a stated state, not a retryable error.
-    if (
-      entry.route === "/finops/forecast" &&
-      answers.some((a) => a.status === 409 && a.path.startsWith("/api/v1/finops/domains/"))
-    ) {
-      await expect(page.getByTestId("forecast-unavailable")).toBeVisible();
+    // A forecast the API cannot price is a stated state (200, `available: false`): the page
+    // shows either the forecast or that state, never an error.
+    if (entry.route === "/finops/forecast") {
+      await expect(
+        page.getByTestId("forecast-unavailable").or(page.getByTestId("forecast-body")),
+      ).toBeVisible();
     }
   });
 }

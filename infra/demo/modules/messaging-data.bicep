@@ -152,6 +152,18 @@ resource apiArchiveReader 'Microsoft.Authorization/roleAssignments@2022-04-01' =
   }
 }
 
+// The admin quarantine page lists and reads quarantined events (QuarantineReader) and never
+// writes them; replay stays the workers' CLI. Without this the API lists nothing it may read.
+resource apiQuarantineReader 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: quarantine
+  name: guid(quarantine.id, apiPrincipalId, storageBlobDataReader)
+  properties: {
+    principalId: apiPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataReader)
+  }
+}
+
 @description('Event hub name.')
 output eventHubName string = hub.name
 

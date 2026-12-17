@@ -42,7 +42,8 @@ def _missing_allowed_fields(entry: dict[str, Any]) -> list[str]:
             problems.append(f"answers[{index}].reason")
         if not OWNER.match(str(answer.get("owner", ""))):
             problems.append(f"answers[{index}].owner")
-        if not isinstance(answer.get("status"), int) or answer["status"] < 400:
+        # Issue 560: no page on the hosted site may cause a 5xx, so none can be allowed here.
+        if not isinstance(answer.get("status"), int) or not 400 <= answer["status"] < 500:
             problems.append(f"answers[{index}].status")
         if not str(answer.get("path_prefix", "")).startswith("/api/"):
             problems.append(f"answers[{index}].path_prefix")
@@ -156,7 +157,13 @@ def test_the_checker_flags_a_rows_entry_with_neither_reason_nor_sources(
         {"rows": "x", "allowed": {"reason": "", "owner": "PRP-1"}},
         {"allowed": {"reason": "why", "owner": ""}},
         {"allowed": {"reason": "why", "owner": "somebody"}},
-        {"rows": "x", "answers": [{"status": 503, "path_prefix": "/api/v1/x", "reason": "r"}]},
+        {"rows": "x", "answers": [{"status": 404, "path_prefix": "/api/v1/x", "reason": "r"}]},
+        {
+            "rows": "x",
+            "answers": [
+                {"status": 503, "path_prefix": "/api/v1/x", "reason": "r", "owner": "PRP-1"}
+            ],
+        },
     ],
 )
 def test_the_checker_rejects_an_allowed_entry_without_reason_or_owner(

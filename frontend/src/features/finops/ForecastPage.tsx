@@ -1,7 +1,7 @@
 import { Field, Select, makeStyles, tokens } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { useSearchParams } from "react-router";
-import { ApiError, ForbiddenError } from "../../api/index.js";
+import { ForbiddenError } from "../../api/index.js";
 import { useSelectedDomain } from "../../app/domain";
 import { CONNECTORS_HREF, NoDataEmptyState } from "../source-status";
 import {
@@ -339,11 +339,31 @@ function MethodCard({ data }: { readonly data: ForecastResponse }): ReactElement
   );
 }
 
-/** The problem `reason` of an HTTP 409 answer (a retry cannot change it), or null. */
-function conflictReason(error: Error): string | null {
-  if (!(error instanceof ApiError) || error.status !== 409) return null;
-  const reason = error.problem?.reason;
-  return typeof reason === "string" && reason.trim() !== "" ? reason : null;
+const UNAVAILABLE_HINTS: Readonly<Record<string, string>> = {
+  no_cost_history: STRINGS.noCostHistoryHint,
+  price_version_unresolved: STRINGS.priceVersionUnresolvedHint,
+};
+
+/**
+ * The API said no forecast can be made (200, `available: false`): a stated state with the reason
+ * and a next step. No retry, because asking again cannot change the answer.
+ */
+function ForecastUnavailable({ reason }: { readonly reason: string }): ReactElement {
+  return (
+    <NoDataEmptyState
+      testId="forecast-unavailable"
+      what={STRINGS.noForecastTitle}
+      sources={["billing"]}
+      extraLinks={[{ label: STRINGS.setPricesNext, href: "/admin/pricing" }]}
+      description={
+        <>
+          <span data-testid="forecast-unavailable-reason">{`${STRINGS.unavailableReasonPrefix} ${reason}`}</span>
+          <br />
+          {UNAVAILABLE_HINTS[reason] ?? STRINGS.genericUnavailableHint}
+        </>
+      }
+    />
+  );
 }
 
 function ForecastBody({
@@ -363,29 +383,6 @@ function ForecastBody({
     const error = query.error;
     if (error instanceof ForbiddenError) {
       return <ForbiddenState workspace={STRINGS.workspace} correlationId={error.correlationId} />;
-    }
-    const unavailableReason = conflictReason(error);
-    if (unavailableReason !== null) {
-      const hint =
-        unavailableReason === "price_version_unresolved"
-          ? STRINGS.priceVersionUnresolvedHint
-          : STRINGS.genericUnavailableHint;
-      return (
-        <NoDataEmptyState
-          testId="forecast-unavailable"
-          what={STRINGS.noForecastTitle}
-          sources={["billing"]}
-          extraLinks={[{ label: STRINGS.setPricesNext, href: "/admin/pricing" }]}
-          description={
-            <>
-              <span data-testid="forecast-unavailable-reason">{`${STRINGS.unavailableReasonPrefix} ${unavailableReason}`}</span>
-              <br />
-              {hint}
-              {error.correlationId !== "" ? ` (reference ${error.correlationId})` : ""}
-            </>
-          }
-        />
-      );
     }
     return (
       <div data-testid="error-state">
@@ -408,6 +405,9 @@ function ForecastBody({
     );
   }
   const data = query.data;
+  if (data.available === false) {
+    return <ForecastUnavailable reason={data.unavailable_reason ?? STRINGS.noReasonGiven} />;
+  }
   return (
     <div className={styles.stack} data-testid="forecast-body">
       <SeriesPanel series={data.estimated} />

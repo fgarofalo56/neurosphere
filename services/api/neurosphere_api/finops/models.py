@@ -2,8 +2,11 @@
 
 Rules enforced by schema, not by convention:
 
-* A forecast response MUST cite a price version (``price_version_id``, non-empty, and one of
-  ``price_version_ids``). A response without one does not validate.
+* An available forecast MUST cite a price version (``price_version_id``, non-empty, and one of
+  ``price_version_ids``). A response that offers a forecast without one does not validate.
+* A forecast that cannot be made is a state, not an error (issue 560): ``available: false`` with
+  ``unavailable_reason`` (``no_cost_history`` or ``price_version_unresolved``), no price version
+  and no forecast value in either series. The observed actuals are still reported.
 * ``estimated`` and ``invoiced`` are two separate, differently typed series (``kind`` is a
   ``Literal`` per class). There is no combined total anywhere, and an invoiced series cannot be
   placed in the estimated slot or the reverse.
@@ -34,11 +37,15 @@ __all__ = [
     "InvoicedSeries",
     "SeriesPoint",
     "SeriesSummary",
+    "UnavailableReason",
     "known_amount",
     "unknown_amount",
 ]
 
 Phase = Literal["history", "horizon"]
+#: Why no forecast can be made: no cost entry in the window at all, or cost entries of which no
+#: estimated observation cites a price version.
+UnavailableReason = Literal["no_cost_history", "price_version_unresolved"]
 
 
 class _Model(BaseModel):
@@ -170,13 +177,25 @@ class ForecastResponse(_Model):
     domain_id: str
     as_of: date  # first forecast day; history is strictly before it
     method: ForecastMethod
-    price_version_id: str = Field(min_length=1, max_length=128)
-    price_version_ids: list[str] = Field(min_length=1)
+    available: bool = True
+    unavailable_reason: UnavailableReason | None = None
+    price_version_id: str | None = Field(min_length=1, max_length=128)
+    price_version_ids: list[str]
     estimated: EstimatedSeries
     invoiced: InvoicedSeries
 
     @model_validator(mode="after")
     def _cites_version(self) -> Self:
-        if self.price_version_id not in self.price_version_ids:
-            raise ValueError("price_version_id must be one of price_version_ids")
+        if self.available:
+            if self.unavailable_reason is not None:
+                raise ValueError("an available forecast has no unavailable_reason")
+            if self.price_version_id is None or self.price_version_id not in self.price_version_ids:
+                raise ValueError("price_version_id must be one of price_version_ids")
+            return self
+        if self.unavailable_reason is None:
+            raise ValueError("an unavailable forecast states why")
+        if self.price_version_id is not None or self.price_version_ids:
+            raise ValueError("an unavailable forecast cites no price version")
+        if self.estimated.forecast_available or self.invoiced.forecast_available:
+            raise ValueError("an unavailable forecast offers no forecast values")
         return self

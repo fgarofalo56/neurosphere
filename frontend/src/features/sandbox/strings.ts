@@ -32,4 +32,11 @@ export const STRINGS = {
   unavailable: "Service unavailable",
   unavailableDetail: "The service could not be reached. This is not an empty result. Try again.",
   retry: "Retry",
+  notInDeployment: "The sandbox is not available in this deployment",
+  notInDeploymentDetail:
+    "This deployment reads real sources only and has no synthetic dataset. Nothing is wrong and there is nothing to retry.",
+  notInDeploymentNext: "Open the overview",
+  notSeeded: "The sandbox has not been seeded",
+  notSeededDetail:
+    "This stack has no synthetic dataset yet. Run the sandbox seed (make seed) and reload. Until then the Sandbox mode switch stays hidden.",
 } as const;

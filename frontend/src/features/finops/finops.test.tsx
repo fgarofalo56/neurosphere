@@ -275,13 +275,27 @@ describe("ForecastPage", () => {
     await waitFor(() => expect(screen.getByTestId("error-state")).toBeTruthy());
   });
 
-  it("shows 'No forecast for this request' with the reason and no retry on a 409 with a reason", async () => {
-    useApi(() =>
-      json(
-        { code: "stale_version", reason: "price_version_unresolved", correlation_id: "c9" },
-        409,
-      ),
-    );
+  const unavailable = (reason: string): ForecastResponse =>
+    body({
+      available: false,
+      unavailable_reason: reason,
+      price_version_id: null,
+      price_version_ids: [],
+    });
+
+  it("shows the no-cost-history state with no retry when the API says nothing was recorded", async () => {
+    useApi(() => json(unavailable("no_cost_history")));
+    renderPage();
+    const box = await screen.findByTestId("forecast-unavailable");
+    expect(box.textContent).toContain("no_cost_history");
+    expect(box.textContent).toContain("No cost has been recorded for this domain");
+    expect(within(box).queryByRole("button")).toBeNull();
+    expect(screen.queryByTestId("forecast-body")).toBeNull();
+    expect(screen.queryByTestId("error-state")).toBeNull();
+  });
+
+  it("shows 'No forecast for this request' with the reason and no retry when the API says unavailable", async () => {
+    useApi(() => json(unavailable("price_version_unresolved")));
     renderPage();
     const box = await screen.findByTestId("forecast-unavailable");
     expect(box.textContent).toContain("No forecast for this request");
@@ -292,7 +306,7 @@ describe("ForecastPage", () => {
     expect(screen.queryByText(/try again/i)).toBeNull();
   });
 
-  it("keeps the generic error with Try again for a 409 without a reason", async () => {
+  it("treats any 409 as an error with Try again (the API no longer uses it for this state)", async () => {
     useApi(() => json({ code: "stale_version", correlation_id: "c8" }, 409));
     renderPage();
     const err = await screen.findByTestId("error-state");
@@ -343,12 +357,25 @@ describe("ForecastPage PRP-142 states", () => {
     }
   });
 
-  it("explains a 409 with another reason without the word unavailable", async () => {
-    useApi(() => json({ code: "stale_version", reason: "no_history", correlation_id: "c7" }, 409));
-    renderPage();
-    const box = await screen.findByTestId("forecast-unavailable");
-    expect(box.textContent).not.toMatch(/unavailable/i);
-  });
+  it.each(["no_cost_history", "some_later_reason"])(
+    "explains the reason %s without the word unavailable",
+    async (reason) => {
+      useApi(() =>
+        json(
+          body({
+            available: false,
+            unavailable_reason: reason,
+            price_version_id: null,
+            price_version_ids: [],
+          }),
+        ),
+      );
+      renderPage();
+      const box = await screen.findByTestId("forecast-unavailable");
+      expect(box.textContent).toContain(reason);
+      expect(box.textContent).not.toMatch(/unavailable/i);
+    },
+  );
 
   it("links the domain prompt to the overview", () => {
     useApi(() => json(body()));

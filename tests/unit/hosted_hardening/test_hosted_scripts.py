@@ -644,6 +644,48 @@ def test_register_remove_backend_failure_is_reported_by_save_not_hidden(tmp_path
     assert book.save() == []  # reported once
 
 
+def test_a_refused_cosmos_register_write_says_why_and_what_to_do() -> None:
+    """Issue 560: every plain deploy ended with a bare "(ForbiddenError)" and exit 1."""
+    from neurosphere_core.errors import ForbiddenError
+
+    cm = F.load_script().cm
+    refused = ForbiddenError("forbidden")
+    refused.__cause__ = RuntimeError("secret-looking detail that must not be printed")
+    line = cm._register_write_problem(refused)
+    assert line.startswith("Cosmos register write failed (ForbiddenError): ")
+    assert "seed-access --grant" in line
+    assert "seed-access --revoke" in line
+    assert "deployment itself is not affected" in line
+    assert "secret-looking" not in line
+
+
+def test_a_register_rule_refusal_is_not_reported_as_missing_access() -> None:
+    from neurosphere_core.errors import ForbiddenError
+
+    cm = F.load_script().cm
+    line = cm._register_write_problem(
+        ForbiddenError("register ownership cannot be downgraded from reused/shared")
+    )
+    assert "ownership rule" in line
+    assert "cannot be downgraded" in line
+    assert "seed-access" not in line
+
+
+def test_another_register_write_error_shows_its_type_only() -> None:
+    cm = F.load_script().cm
+    line = cm._register_write_problem(RuntimeError("secret-looking detail"))
+    assert line == "Cosmos register write failed (RuntimeError)"
+
+
+def test_the_seed_access_blob_role_is_the_one_the_templates_assign() -> None:
+    """The script's id was wrong (issue 560), so every seed-access grant stopped at the blob
+    role with RoleDefinitionDoesNotExist. The Bicep modules deploy with theirs, so they agree."""
+    cm = F.load_script().cm
+    for module in ("messaging-data.bicep", "governance-rbac.bicep"):
+        text = (ROOT / "infra" / "demo" / "modules" / module).read_text(encoding="utf-8")
+        assert f"var storageBlobDataContributor = '{cm.BLOB_CONTRIBUTOR_ROLE}'" in text, module
+
+
 def test_register_remove_tolerates_a_backend_without_remove_rows(tmp_path: Path) -> None:
     class Legacy:
         def put_rows(self, rows: Sequence[Any]) -> None:

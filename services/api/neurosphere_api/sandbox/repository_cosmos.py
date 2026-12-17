@@ -6,8 +6,10 @@ from typing import Any
 
 from azure.core.exceptions import AzureError
 from azure.cosmos.aio import CosmosClient
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from neurosphere_core.errors import (
     DependencyTransientError,
+    NotFoundError,
 )
 
 from neurosphere_api.sandbox.repository_common import require_container, require_database
@@ -34,6 +36,8 @@ class CosmosSandboxStore:
         try:
             async for value in handle.query_items(query=query, parameters=params):
                 return int(value)
+        except CosmosResourceNotFoundError as exc:
+            raise _not_seeded() from exc
         except AzureError as exc:
             raise _unavailable() from exc
         return 0
@@ -53,6 +57,8 @@ class CosmosSandboxStore:
                 {k: v for k, v in item.items() if not k.startswith("_")}
                 async for item in handle.query_items(query=query, parameters=params)
             ]
+        except CosmosResourceNotFoundError as exc:
+            raise _not_seeded() from exc
         except AzureError as exc:
             raise _unavailable() from exc
 
@@ -64,9 +70,20 @@ class CosmosSandboxStore:
             for item_id in ids:
                 await handle.delete_item(item=item_id, partition_key=item_id)
                 deleted += 1
+        except CosmosResourceNotFoundError as exc:
+            raise _not_seeded() from exc
         except AzureError as exc:
             raise _unavailable() from exc
         return deleted
+
+
+#: Reason code of a local stack whose sandbox database or container was never created.
+NOT_SEEDED = "sandbox_not_seeded"
+
+
+def _not_seeded() -> NotFoundError:
+    """A missing database or container is a state (nothing was seeded), not a failing store."""
+    return NotFoundError("the sandbox has not been seeded", reason=NOT_SEEDED)
 
 
 def _unavailable() -> DependencyTransientError:

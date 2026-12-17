@@ -53,9 +53,6 @@ export const CURRENT_ITEM_TOKENS = {
   backgroundHover: "colorNeutralBackground3Hover",
 } as const;
 
-/** The viewport width from which the header never wraps (below it the bar may fold). */
-export const HEADER_ONE_ROW_MIN_WIDTH = "1280px";
-
 /** The top items the model allows, in order; an item whose target entries are all hidden is dropped. */
 export function resolveTopItems(
   items: readonly NavItem[],

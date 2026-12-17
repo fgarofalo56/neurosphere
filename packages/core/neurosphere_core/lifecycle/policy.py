@@ -90,3 +90,24 @@ def load_policy_file(path: str | Path | None) -> PolicyState:
     if not isinstance(raw, dict):
         return PolicyState(status="unset", problem="invalid")
     return load_policy(raw)
+
+
+def load_policy_source(path: str | Path | None, inline: str | None) -> PolicyState:
+    """Load the policy from a file path or from inline JSON text, whichever one is configured.
+
+    The inline form is for a platform that hands a process settings but no files (an App Service
+    site, issue 560). Both configured is ``ambiguous`` and loads as unset: two sources that could
+    disagree are never ranked. Inline text that is not a JSON object is ``invalid``. Never raises.
+    """
+    has_path = path is not None and bool(str(path).strip())
+    if inline is None or not inline.strip():
+        return load_policy_file(path)
+    if has_path:
+        return PolicyState(status="unset", problem="ambiguous")
+    try:
+        raw = json.loads(inline)
+    except ValueError:
+        return PolicyState(status="unset", problem="invalid")
+    if not isinstance(raw, dict):
+        return PolicyState(status="unset", problem="invalid")
+    return load_policy(raw)

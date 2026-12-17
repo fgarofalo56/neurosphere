@@ -381,6 +381,18 @@ def build_parser() -> argparse.ArgumentParser:
             help="governanceProfile: off, or north-star (needs deployKeyVault and a customer "
             "other than synthco; capture stays off)",
         )
+        # Issue 560: the retention opt-in. Default equals the template default (0, no policy).
+        p.add_argument(
+            "--interaction-content-retention-days",
+            dest="interaction_content_retention_days",
+            type=int,
+            choices=range(0, 3651),
+            metavar="DAYS",
+            default=0,
+            help="interactionContentRetentionDays: 0 sets no retention policy; above 0 opts in to "
+            "keeping prompt and response bodies for at most DAYS (needs --governance-profile "
+            "north-star; capture itself stays off)",
+        )
         p.add_argument(
             "--search-provider",
             dest="search_provider",
@@ -808,6 +820,7 @@ def infra_values(ctx: Ctx) -> dict[str, Any]:
         "createdBy": a.created_by,
         "hostedProfile": a.hosted_profile,
         "governanceProfile": a.governance_profile,
+        "interactionContentRetentionDays": a.interaction_content_retention_days,
         "searchProvider": a.search_provider,
         "searchService": a.search_service,
     }

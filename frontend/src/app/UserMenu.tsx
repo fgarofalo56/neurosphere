@@ -9,6 +9,7 @@ import {
   MenuList,
   MenuPopover,
   MenuTrigger,
+  makeStyles,
 } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import { signOut, useRoles } from "../auth";
@@ -24,6 +25,16 @@ import {
 } from "../design-system";
 import { SandboxToggle } from "../features/sandbox/SandboxToggle";
 import { useDomainData } from "./domain";
+
+const useStyles = makeStyles({
+  accountLabel: {
+    display: "block",
+    maxWidth: "14rem",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+});
 
 const MODE_LABELS: Readonly<Record<ThemeName, string>> = {
   light: "Light",
@@ -47,6 +58,7 @@ export function UserMenu(): ReactElement {
   const layoutId = useThemeStore((s) => s.layoutId);
   const setLayout = useThemeStore((s) => s.setLayout);
   const layoutIds = useThemeStore((s) => s.selectableLayoutIds);
+  const styles = useStyles();
   return (
     <>
       <SandboxToggle />
@@ -64,7 +76,11 @@ export function UserMenu(): ReactElement {
         }}
       >
         <MenuTrigger disableButtonEnhancement>
-          <Button appearance="subtle">{`Account: ${label}`}</Button>
+          <Button appearance="subtle" title={`Account: ${label}`}>
+            {/* Someone with every role has a long label: it is cut with an ellipsis, so the
+                header keeps its place. The full text stays the button's name and its tooltip. */}
+            <span className={styles.accountLabel}>{`Account: ${label}`}</span>
+          </Button>
         </MenuTrigger>
         <MenuPopover>
           <MenuList>

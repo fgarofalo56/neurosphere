@@ -56,10 +56,10 @@ test("an unavailable forecast says why and the controls are bounded", async ({ p
   await expect(page.getByTestId("forecast-unavailable-invoiced")).toBeVisible();
 });
 
-test("a 409 price_version_unresolved shows the unavailable state with no retry", async ({
+test("an unpriced forecast (200, available false) shows the unavailable state with no retry", async ({
   page,
 }) => {
-  const api = page.waitForResponse((r) => r.url().includes("/forecast") && r.status() === 409);
+  const api = page.waitForResponse((r) => r.url().includes("/forecast") && r.status() === 200);
   await page.goto(`${FORECAST}&currency=GBP`);
   await api;
   const box = page.getByTestId("forecast-unavailable");

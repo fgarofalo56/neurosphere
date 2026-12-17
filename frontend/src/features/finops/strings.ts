@@ -18,6 +18,8 @@ export const STRINGS = {
   failedBody: "The service did not return the forecast. Try again.",
   noForecastTitle: "No forecast for this request",
   unavailableReasonPrefix: "Reason:",
+  noCostHistoryHint:
+    "No cost has been recorded for this domain in this window, so there is nothing to project from. Connect a cost source, or wait for the first recorded cost.",
   priceVersionUnresolvedHint:
     "No price version covers this window. An operator must load a price sheet that prices this domain's models.",
   genericUnavailableHint:

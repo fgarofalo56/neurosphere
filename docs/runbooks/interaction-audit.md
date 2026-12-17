@@ -26,7 +26,7 @@ store refuses every write until the customer retention policy opts in.
 
 Two independent gates must both be open before a single byte of content is stored:
 
-1. The customer retention policy (`NS_LIFECYCLE_POLICY_FILE`, see the lifecycle runbook) sets
+1. The customer retention policy (`NS_LIFECYCLE_POLICY_FILE` or `NS_LIFECYCLE_POLICY_JSON`, see the lifecycle runbook) sets
    `retain_prompt_response_bodies: true` AND has a rule for the data class `interaction_content`.
    No policy, an invalid policy, the opt-in set to false, or no such rule refuses every write with
    `content_retention_not_enabled`. The refusal is counted on `ns.interactions.store.refusals`

@@ -59,7 +59,11 @@ export interface ForecastResponse {
   readonly domain_id: string;
   readonly as_of: string;
   readonly method: ForecastMethod;
-  readonly price_version_id: string;
+  /** False when no forecast can be made; `unavailable_reason` then says why. Absent = true. */
+  readonly available?: boolean;
+  readonly unavailable_reason?: string | null;
+  /** Null only while `available` is false. */
+  readonly price_version_id: string | null;
   readonly price_version_ids: readonly string[];
   readonly estimated: CostSeries;
   readonly invoiced: CostSeries;

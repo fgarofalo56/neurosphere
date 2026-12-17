@@ -202,6 +202,17 @@ def test_messaging_roles_are_scoped(demo_arm: dict[str, dict[str, Any]]) -> None
     # The API only ever reads the archive: reader, never contributor.
     api_roles = {r for r, p in by_role.items() if "[parameters('apiPrincipalId')]" in p}
     assert not any("storageBlobDataContributor" in r for r in api_roles)
+    # Issue 560: the admin quarantine page reads quarantined events through the API identity, so
+    # it holds Reader on the quarantine container as well as on the archive (and nothing wider).
+    api_read_scopes = sorted(
+        res["scope"]
+        for res in assignments
+        if res["properties"]["principalId"] == "[parameters('apiPrincipalId')]"
+        and "storageBlobDataReader" in res["properties"]["roleDefinitionId"]
+    )
+    assert len(api_read_scopes) == 2, api_read_scopes
+    assert any("quarantineContainerName" in scope for scope in api_read_scopes)
+    assert any("archiveContainerName" in scope for scope in api_read_scopes)
 
 
 @requires_az

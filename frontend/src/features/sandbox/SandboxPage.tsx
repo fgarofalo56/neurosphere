@@ -68,6 +68,25 @@ export function SandboxPage(): ReactElement {
   }
 
   const data = query.data;
+  if (data.available === false) {
+    // A deployment without a sandbox: a stated state, with no switch and no retry.
+    const notSeeded = data.unavailable_reason === "sandbox_not_seeded";
+    return (
+      <PageTemplate
+        title={STRINGS.pageTitle}
+        summary={STRINGS.pageDescription}
+        help={STRINGS.pageHelp}
+      >
+        <div data-testid="sandbox-not-available">
+          <EmptyStateWithNext
+            title={notSeeded ? STRINGS.notSeeded : STRINGS.notInDeployment}
+            description={notSeeded ? STRINGS.notSeededDetail : STRINGS.notInDeploymentDetail}
+            next={{ label: STRINGS.notInDeploymentNext, to: "/" }}
+          />
+        </div>
+      </PageTemplate>
+    );
+  }
   const entries = Object.entries(data.counts);
   return (
     <PageTemplate

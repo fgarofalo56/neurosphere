@@ -154,6 +154,8 @@ function sandboxStatusBody(): Record<string, unknown> {
     environment: "sandbox",
     synthetic: true,
     customer_id: "synthco",
+    available: true,
+    unavailable_reason: null,
     database: "neurosphere-sandbox",
     counts: SANDBOX_COUNTS,
     relations: SANDBOX_RELATIONS,

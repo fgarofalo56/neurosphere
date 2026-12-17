@@ -32,6 +32,8 @@ A customer-level administrator (customer-level `config.manage`, the same gate as
 
 With the store unconfigured the routes answer 503 `quarantine_unconfigured` and the `quarantine_reader` component is `disabled`. It never blocks readiness.
 
+The hosted template (`infra/demo/main.bicep`) sets both variables on the api and the workers and gives the api identity Storage Blob Data Reader on the container. If the page answers 503 on a hosted site, check that the api site has `NS_QUARANTINE_STORAGE_ACCOUNT`.
+
 ## Local and hosted
 
 - Local compose (`NS_ENV=local`): Azurite through the blob connection string that the compose bootstrap builds for the `api` and `workers` services. Both set `NS_QUARANTINE_CONTAINER`.

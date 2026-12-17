@@ -11,8 +11,11 @@ permission). Sandbox data is ONE shared synthetic dataset (customer ``synthco``)
 so the routes require the permission but do not filter by the caller's domains.
 
 No credentials, no egress: the Cosmos store is built only when ``NS_ENV=local`` (emulator key from
-the environment, via ``neurosphere_core.clients``); any other environment answers 503 until a
-repository is installed on ``app.state.sandbox_repository``.
+the environment, via ``neurosphere_core.clients``). Any other environment has no sandbox unless a
+repository is installed on ``app.state.sandbox_repository``: there ``GET /status`` answers 200 with
+``available: false`` and reason ``sandbox_not_in_deployment`` (a feature that is absent is a state,
+not a failed dependency; issue 560), and the entity and reset routes answer 404 with that reason.
+A sandbox store that is configured and failing still answers 503 ``sandbox_store_unavailable``.
 
 This module deliberately has no ``from __future__ import annotations``: FastAPI must see real
 annotation objects on the route functions.
@@ -25,7 +28,7 @@ from neurosphere_core.auth.scope import Permission
 from neurosphere_core.clients.factories import create_cosmos_client
 from neurosphere_core.clients.lifetime import ClientLifetime
 from neurosphere_core.cloud import Settings, load_settings
-from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.errors import NotFoundError
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.authz import require
@@ -37,6 +40,7 @@ from neurosphere_api.sandbox.repository import (
     CosmosSandboxStore,
     SandboxRepository,
 )
+from neurosphere_api.sandbox.repository_cosmos import NOT_SEEDED
 
 __all__ = ["PREFIX", "build_router", "register"]
 
@@ -47,17 +51,19 @@ _ATTR: Final = "sandbox_repository"
 _LIFETIME_ATTR: Final = "sandbox_lifetime"
 
 
-def get_repository(request: Request) -> SandboxRepository:
-    """The app's sandbox repository; built lazily against the local emulator, else 503."""
+#: Reason code of a deployment without a sandbox (any ``NS_ENV`` but ``local``, none installed).
+NOT_IN_DEPLOYMENT: Final = "sandbox_not_in_deployment"
+
+
+def find_repository(request: Request) -> SandboxRepository | None:
+    """The app's sandbox repository, built lazily against the local emulator; else ``None``."""
     state = request.app.state
     existing = getattr(state, _ATTR, None)
     if isinstance(existing, SandboxRepository):
         return existing
     settings: Settings = load_settings()
     if settings.env != "local":
-        raise DependencyTransientError(
-            "sandbox store is not configured", reason="sandbox_store_unavailable"
-        )
+        return None
     lifetime = ClientLifetime()
     client = create_cosmos_client(settings, lifetime=lifetime)
     repo = SandboxRepository(CosmosSandboxStore(client))
@@ -66,7 +72,16 @@ def get_repository(request: Request) -> SandboxRepository:
     return repo
 
 
+def get_repository(request: Request) -> SandboxRepository:
+    """The sandbox repository, else 404 ``sandbox_not_in_deployment`` (nothing to retry)."""
+    repo = find_repository(request)
+    if repo is None:
+        raise NotFoundError("this deployment has no sandbox", reason=NOT_IN_DEPLOYMENT)
+    return repo
+
+
 Repo = Annotated[SandboxRepository, Depends(get_repository)]
+MaybeRepo = Annotated[SandboxRepository | None, Depends(find_repository)]
 ReadScope = Annotated[IdentityScope, Depends(require(Permission.DATA_READ))]
 ManageScope = Annotated[IdentityScope, Depends(require(Permission.CONFIG_MANAGE))]
 
@@ -75,9 +90,32 @@ def build_router() -> APIRouter:
     router = APIRouter(tags=["sandbox"])
 
     @router.get("/status", response_model=SandboxSummary)
-    async def status(_scope: ReadScope, repo: Repo) -> SandboxSummary:
-        counts = dict(await repo.counts_by_kind())
-        relations = await repo.count_container(RELATIONS_CONTAINER)
+    async def status(_scope: ReadScope, repo: MaybeRepo) -> SandboxSummary:
+        if repo is None:
+            return SandboxSummary(
+                available=False,
+                unavailable_reason=NOT_IN_DEPLOYMENT,
+                database=None,
+                counts={},
+                relations=0,
+                total=0,
+            )
+        try:
+            counts = dict(await repo.counts_by_kind())
+            relations = await repo.count_container(RELATIONS_CONTAINER)
+        except NotFoundError as exc:
+            # A local stack that never ran the sandbox seed: a state the shell reads on every
+            # page, so it is an answer and not an error. A store that fails is still a 503.
+            if exc.reason != NOT_SEEDED:
+                raise
+            return SandboxSummary(
+                available=False,
+                unavailable_reason=NOT_SEEDED,
+                database=None,
+                counts={},
+                relations=0,
+                total=0,
+            )
         return SandboxSummary(
             database=repo.database,
             counts=counts,

@@ -90,7 +90,7 @@ A store read failure keeps the defaults and logs one reason-coded line.
 2. Upload your provider sheet; read `/coverage`; fix any incomplete model and upload a new
    `snapshot_id`.
 3. Restart the ingestion worker; an estimated observation then cites the stored price version, and
-   the forecast route stops answering `price_version_unresolved`.
+   the forecast route stops answering `available: false` with reason `price_version_unresolved`.
 4. Restart the API and the three review roles after changing the review policy.
 
 Not configured here: budget alert delivery, scraping provider prices, a catalog-wide "which models
