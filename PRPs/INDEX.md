@@ -55,7 +55,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
-| [PRP-81-compliance-mappings-soc2-iso27001-gdpr](shipped/PRP-81-compliance-mappings-soc2-iso27001-gdpr.md) | 2026-12-17 | #0 |
+| [PRP-81-compliance-mappings-soc2-iso27001-gdpr](shipped/PRP-81-compliance-mappings-soc2-iso27001-gdpr.md) | 2026-12-17 | #564 |
 | [PRP-142-switchable-layouts-console-briefing-map](shipped/PRP-142-switchable-layouts-console-briefing-map.md) | 2026-12-16 | #550 |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](shipped/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | 2026-12-15 | #539 |
 | [PRP-117-connector-runner-and-estate-foundation](shipped/PRP-117-connector-runner-and-estate-foundation.md) | 2026-12-14 | #535 |

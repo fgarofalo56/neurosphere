@@ -3,7 +3,7 @@ name: PRP-81-compliance-mappings-soc2-iso27001-gdpr
 status: shipped
 started: 2026-12-17
 shipped: 2026-12-17
-pr: 0
+pr: 564
 execution: session
 priority: P2
 order: 71
@@ -238,7 +238,7 @@ A SOC 2 or ISO audit workflow, readiness score, gap percentage or attestation st
 | 6 | done | prp-81-compliance-mappings | sonnet; close-out in the PR |
 
 ## Completion note (filled at ship)
-- Date, PR, merge commit: 2026-12-17, PR #PRNUM, merge commit set by the orchestrator at merge.
+- Date, PR, merge commit: 2026-12-17, PR #564, merge commit set by the orchestrator at merge.
 - Control counts: `gdpr` 20 controls, `nist_800_53_r5` 64 controls; `soc2_tsc` and `iso_27001_annex_a` 0 (not written). Library total 132 controls in six frameworks, `LIBRARY_VERSION` 1.1.0.
 - Sources and dates (all read 2026-12-17): GDPR article numbers and headings from the Publications Office of the EU, `https://publications.europa.eu/resource/celex/32016R0679` (English XHTML of the Official Journal text, 99 articles; the EUR-Lex page for the same CELEX number answered a bot check with HTTP 202, which was not worked around). NIST: OSCAL catalog `https://github.com/usnistgov/oscal-content/blob/main/nist.gov/SP800-53/rev5/yaml/NIST_SP-800-53_rev5_catalog.yaml` (SP 800-53 Rev 5.2.0, last modified 2026-10-22), compared with all 64 SSP rows (64 equal, 0 differ) and the `PT` family title (the SSP uses a shorter form, not stored); landing page `https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final`.
 - Deviations from the blueprint and why:
