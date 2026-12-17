@@ -93,6 +93,7 @@ def test_existing_rows_are_unchanged() -> None:
         "mcp_server_publish": APIM_GATEWAY_CONNECTOR,
         "mcp_server_unpublish": APIM_GATEWAY_CONNECTOR,
         "gateway_mode_change": APIM_GATEWAY_CONNECTOR,
+        "gateway_policy_apply": APIM_GATEWAY_CONNECTOR,  # PRP-112
     }
     assert dict(TARGET_KIND_CONNECTORS) == {
         "apim_backend": APIM_GATEWAY_CONNECTOR,
