@@ -21,6 +21,7 @@ import { finopsNavItems } from "../features/finops/routes";
 import { complianceNavItems } from "../features/compliance/routes";
 import { gatewaysNavItems } from "../features/gateways/routes";
 import { interactionsNavItems } from "../features/interactions/routes";
+import { governanceEnforcementNavItems } from "../features/governance/enforcement/routes";
 import { governancePolicyNavItems } from "../features/governance/policy/routes";
 import { governanceTrailNavItems } from "../features/governance/trail/routes";
 import { MAP_PATH } from "../features/map/paths";
@@ -102,6 +103,7 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...interactionsNavItems(),
       ...governancePolicyNavItems(),
       ...governanceTrailNavItems(),
+      ...governanceEnforcementNavItems(),
       ...complianceNavItems(),
     ]),
     ...inGroup("Reports", [

@@ -219,8 +219,8 @@ def test_the_call_map_covers_exactly_the_manifest() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["routes"]
     # 60: PRP-103 item 5 added /admin/capture (59); PRP-107 item 7 added /admin/notifications.
     # PRP-109 item 3 added /governance/trail (69); PRP-79 item 4 added /admin/quarantine (70).
-    # PRP-117 item 6 added /admin/sources/coverage (71).
-    assert len(manifest) == 71
+    # PRP-117 item 6 added /admin/sources/coverage (71); PRP-112 /governance/enforcement (72).
+    assert len(manifest) == 72
     assert sorted(calls.MANIFEST_CALLS) == sorted(manifest)
 
 

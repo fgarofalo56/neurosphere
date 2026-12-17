@@ -17,6 +17,7 @@ import { handle as executionControl } from "./execution-control.ts";
 import { handle as federation } from "./federation.ts";
 import { handle as finops } from "./finops.ts";
 import { handle as interactions } from "./interactions.ts";
+import { handle as governanceEnforcement } from "./governance-enforcement.ts";
 import { handle as governancePolicy } from "./governance-policy.ts";
 import { handle as governanceTrail } from "./governance-trail.ts";
 import { handle as compliance } from "./compliance.ts";
@@ -67,6 +68,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   governancePolicy,
   // PRP-109 item 3: `/api/v1/governance/trail` only.
   governanceTrail,
+  // PRP-112 item 6: `/api/v1/governance/enforcement/gateway/**` only.
+  governanceEnforcement,
   adminCore,
   // PRP-77: answers only the map-incident fixture domain family; passes everything else.
   mapTopology,
