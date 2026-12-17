@@ -321,6 +321,17 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-112 item 6: the gateway bindings list needs govpolicy.read like the policy lists.
+  {
+    route: "/governance/enforcement",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/governance/enforcement/",
+        why: "the gateway bindings list needs govpolicy.read, which the operator may not hold; the page then shows its forbidden state",
+      },
+    ],
+  },
   {
     route: "/governance/policies",
     expected: [
@@ -427,6 +438,7 @@ const ENTRIES: readonly Entry[] = [
 const NO_DATA: Readonly<Record<string, string>> = {
   // PRP-106: the governance policy engine is on, but no policy, violation or exception is seeded
   // until PRP-109. The lists render their empty state; the detail pages their id-required state.
+  "/governance/enforcement": "no gateway binding until a model allow-list policy is published",
   "/governance/exceptions": "no policy exception until PRP-109 seeds one",
   "/governance/policies": "no published policy until PRP-109 seeds one",
   "/governance/policy": "no published policy until PRP-109 seeds one",
