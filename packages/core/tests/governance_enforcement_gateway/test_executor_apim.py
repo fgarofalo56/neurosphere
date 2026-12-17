@@ -26,6 +26,8 @@ from neurosphere_connector_apim_gateway.grants import VERSION_UNPUBLISHED, publi
 from neurosphere_connector_apim_gateway.policy_xml import gov_includes
 from neurosphere_contracts.actions.v1.action_intent import PrerequisiteResult, ProposedDiff
 from neurosphere_contracts.actions.v1.target_ref import TargetRef
+from neurosphere_contracts.policy.v1.enforcement_binding import EnforcementBinding
+from neurosphere_contracts.policy.v1.policy_definition import PolicyDefinition
 from neurosphere_core.actions import (
     ActionCaller,
     ActionService,
@@ -48,9 +50,10 @@ from neurosphere_core.governance.enforcement.gateway import (
     OwnedProduct,
     apply_diff,
 )
+from neurosphere_core.governance.policy.store import StoredBinding, StoredPolicy
 from neurosphere_workers.actions import ActionExecutor
 from neurosphere_workers.actions.apim import build_apim_gateway_connector
-from neurosphere_workers.actions.targets import check_gateway_binding
+from neurosphere_workers.actions.targets import GatewayEnforcementSources, check_gateway_binding
 
 CUSTOMER = "contoso"
 DOMAIN = "commercial:contoso:catalog:domain:retail"
@@ -71,6 +74,85 @@ FRAGMENT = gov_fragment_path(BINDING_ID)
 P1 = publication_names(GRANT_1).product_policy
 P2 = publication_names(GRANT_2).product_policy
 KIND = "gateway_policy_apply"
+POLICY_ID = "retail-models"
+DEPLOY = f"commercial:{CUSTOMER}:foundry:model_deployment:chat-prod"
+
+
+class Sources:
+    """The PRP-105 policy and binding stores as the executor reads them (one binding, one policy).
+
+    ``mode`` is the binding's current mode: the test flips it the way an approved
+    ``enforcement_mode_change`` would.
+    """
+
+    def __init__(self) -> None:
+        self.mode = "enforce"
+        self.deployments = [DEPLOY]
+
+    async def get(self, customer_id: str, binding_id: str) -> StoredBinding | None:
+        if customer_id != CUSTOMER or binding_id != BINDING_ID:
+            return None
+        body = EnforcementBinding.model_validate(
+            {
+                "schema_version": "1.2.0",
+                "binding_id": BINDING_ID,
+                "cloud": "commercial",
+                "customer_id": CUSTOMER,
+                "domain_id": DOMAIN,
+                "policy_id": POLICY_ID,
+                "point": "gateway",
+                "target": None,
+                "mode": self.mode,
+                "state": "pending",
+            }
+        )
+        return StoredBinding(binding=body, etag="etag-1", version=1)
+
+    async def versions(
+        self, customer_id: str, policy_id: str, *, limit: int = 100
+    ) -> list[StoredPolicy]:
+        if customer_id != CUSTOMER or policy_id != POLICY_ID:
+            return []
+        definition = PolicyDefinition.model_validate(
+            {
+                "schema_version": "1.2.0",
+                "policy_id": POLICY_ID,
+                "policy_version": 1,
+                "previous_version": None,
+                "cloud": "commercial",
+                "customer_id": CUSTOMER,
+                "domain_id": DOMAIN,
+                "display_name": "Retail models",
+                "document_url": None,
+                "status": "published",
+                "mode": "audit",
+                "severity": "medium",
+                "rules": [
+                    {
+                        "rule_id": "model-allow",
+                        "kind": "model_allow_list",
+                        "severity": None,
+                        "applies_to": {
+                            "entity_types": [],
+                            "tags": [],
+                            "environments": [],
+                            "entity_ids": [],
+                        },
+                        "params": {
+                            "allowed_models": [],
+                            "allowed_deployment_ids": list(self.deployments),
+                        },
+                    }
+                ],
+                "content_sha256": "sha256:" + "ab" * 32,
+                "created_by": f"commercial:{CUSTOMER}:entra:person:p-" + "1" * 64,
+                "created_at": "2026-11-01T10:00:00Z",
+                "published_at": "2026-11-02T10:00:00Z",
+                "published_intent_id": "00000001-0000-4000-8000-000000000001",
+                "published_audit_id": "00000002-0000-4000-8000-000000000002",
+            }
+        )
+        return [StoredPolicy(policy=definition, etag="etag-p")]
 
 
 def test_the_kind_maps_to_apim_without_a_target_kind_override() -> None:
@@ -115,9 +197,14 @@ class World:
         self.rechecker = GrantTablePermissionRechecker()
         self.rechecker.grant(MAKER, CUSTOMER, DOMAIN, "action.execute")
         self.control = InMemoryExecutionControl()
+        self.sources = Sources()
+        self.wired: GatewayEnforcementSources | None = GatewayEnforcementSources(
+            policies=self.sources, bindings=self.sources
+        )
+        self.auditor = RecordingActionAuditor()
         self.service = ActionService(
             self.intents,
-            auditor=RecordingActionAuditor(),
+            auditor=self.auditor,
             rechecker=self.rechecker,
             execution_control=self.control,
             clock=lambda: START,
@@ -148,6 +235,7 @@ class World:
             action_connectors=dict(ACTION_CONNECTORS),
             clock=lambda: START,
             gateways=self.store,
+            gateway_enforcement=self.wired,
         )
 
     async def publish(self, grant: str) -> str:
@@ -247,13 +335,13 @@ def _plan(
     return GatewayEnforcementPlan(
         binding_id=BINDING_ID,
         binding_target=BINDING_TARGET,
-        policy_id="retail-models",
+        policy_id=POLICY_ID,
         policy_version=1,
         gateway_id=GW,
         stage=stage,
         rollout=rollout,
         products=tuple(OwnedProduct(grant_id=g, apply_record=r) for g, r in sorted(products)),
-        allowed_deployment_ids=(f"commercial:{CUSTOMER}:foundry:model_deployment:chat-prod",),
+        allowed_deployment_ids=(DEPLOY,),
         allowed_deployments=("chat-prod",),
         records=records,
     )
@@ -292,7 +380,11 @@ async def test_canary_then_all_then_remove_through_the_executor() -> None:
     assert report.outcome == "succeeded"
     assert gov_includes(_policy(world, P2)) != []
 
-    remove = _plan([], stage="remove", records=(canary_token, await _token(world, all_key)))
+    # The second approval of the pair: remove needs the binding back in audit.
+    world.sources.mode = "audit"
+    remove = _plan(
+        [], stage="remove", rollout="all", records=(canary_token, await _token(world, all_key))
+    )
     report, _ = await world.run(remove, VERSION_GOV_PRESENT)
     assert report.outcome == "succeeded"
     assert FRAGMENT not in world.apim.resources
@@ -351,3 +443,90 @@ async def test_the_executor_refuses_the_intent_on_a_gateway_of_another_domain() 
     assert report.outcome == "failed"
     assert report.reason == "gateway_domain_mismatch"
     assert world.apim.writes() == []
+
+
+# -- the binding is re-read at execution (PRP-112 review blocker) ---------------------------
+
+
+async def _approved(world: World, plan: GatewayEnforcementPlan, version: str) -> IntentKey:
+    """An intent through confirm with the connector's own dry-run diff, not yet executed."""
+    request = WriteRequest(
+        target=TargetRef(canonical_id=BINDING_TARGET, entity_type="enforcement_binding"),
+        target_version=version,
+        proposed_diff=apply_diff(plan),
+    )
+    planned = (await world.conn.dry_run(request)).planned_diff
+    return await world._executing(version, planned)  # pyright: ignore[reportPrivateUsage]
+
+
+async def _refused(world: World, key: IntentKey, reason: str) -> None:
+    world.apim.calls.clear()
+    before = {path: value for path, value in world.apim.resources.items()}
+    report = await world.executor().execute(key)
+    assert (report.outcome, report.reason) == ("failed", reason)
+    assert world.apim.writes() == []
+    assert world.apim.resources == before, "the twin changed"
+    stored = await world.service.get(key)
+    assert stored.state == "failed"
+    assert any(e.reason == reason for e in world.auditor.events), "the refusal was not audited"
+
+
+async def test_a_hand_built_allow_list_is_refused_at_execution() -> None:
+    """Path A: a plan whose allow-list is not the published policy's never writes."""
+    world = World()
+    await world.start()
+    r1 = await world.publish(GRANT_1)
+    forged = _plan([(GRANT_1, r1)]).model_copy(
+        update={
+            "allowed_deployment_ids": (
+                f"commercial:{CUSTOMER}:foundry:model_deployment:anything-goes",
+            ),
+            "allowed_deployments": ("anything-goes",),
+        }
+    )
+    key = await _approved(world, forged, VERSION_GOV_ABSENT)
+    await _refused(world, key, "policy_mismatch")
+
+
+async def test_a_hand_built_plan_for_a_binding_in_audit_is_refused_at_execution() -> None:
+    """Path A: one approval of the apply cannot stand in for the enforce mode change."""
+    world = World()
+    await world.start()
+    r1 = await world.publish(GRANT_1)
+    world.sources.mode = "audit"
+    key = await _approved(world, _plan([(GRANT_1, r1)]), VERSION_GOV_ABSENT)
+    await _refused(world, key, "binding_not_enforce")
+
+
+async def test_a_binding_back_in_audit_after_approval_is_refused_at_execution() -> None:
+    """Path B: the binding returns to audit between approval and execution."""
+    world = World()
+    await world.start()
+    r1 = await world.publish(GRANT_1)
+    key = await _approved(world, _plan([(GRANT_1, r1)]), VERSION_GOV_ABSENT)
+    world.sources.mode = "audit"
+    await _refused(world, key, "binding_not_enforce")
+    assert FRAGMENT not in world.apim.resources
+
+
+async def test_a_remove_while_the_binding_is_enforced_is_refused_at_execution() -> None:
+    world = World()
+    await world.start()
+    r1 = await world.publish(GRANT_1)
+    report, canary_key = await world.run(_plan([(GRANT_1, r1)]), VERSION_GOV_ABSENT)
+    assert report.outcome == "succeeded"
+    world.sources.mode = "audit"
+    remove = _plan([], stage="remove", rollout="all", records=(await _token(world, canary_key),))
+    key = await _approved(world, remove, VERSION_GOV_PRESENT)
+    world.sources.mode = "enforce"
+    await _refused(world, key, "binding_still_enforced")
+    assert FRAGMENT in world.apim.resources
+
+
+async def test_without_the_policy_stores_the_kind_fails_closed() -> None:
+    world = World()
+    await world.start()
+    r1 = await world.publish(GRANT_1)
+    key = await _approved(world, _plan([(GRANT_1, r1)]), VERSION_GOV_ABSENT)
+    world.wired = None
+    await _refused(world, key, "gateway_lookup_unconfigured")

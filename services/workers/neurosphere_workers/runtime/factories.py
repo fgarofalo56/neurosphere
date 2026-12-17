@@ -721,6 +721,9 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
         "on_finished": ReviewItemCompletion(hitl, auditor=auditor),
         "gateways": gateways,
     }
+    if APIM_GATEWAY_CONNECTOR in registry.names():
+        # PRP-112: gateway_policy_apply is re-compiled against the binding before it applies.
+        options["gateway_enforcement"] = _gateway_enforcement_sources(cfg, cosmos)
     recorder = _publication_recorder(cfg, cosmos, audit, stack, registry)
     if PLATFORM_CONTROL_CONNECTOR in registry.names():
         # Binds the executed intent's ids and approval for the connector (and keeps the APIM
@@ -741,6 +744,20 @@ async def build_actions(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRun
         auditor=auditor,
         checkpoints=_runtime_checkpoints(cfg, cosmos),
     )
+
+
+def _gateway_enforcement_sources(cfg: RuntimeConfig, cosmos: CosmosClient) -> Any:
+    """PRP-112: the PRP-105 policy and binding stores the executor re-reads at execution."""
+    from neurosphere_workers.actions.targets import GatewayEnforcementSources
+
+    backends: PlatformControlBackends = _store(
+        cfg,
+        WorkerPortName.platform_control_backends,
+        cosmos,
+        db=_database(cfg, cosmos),
+        cloud=cfg.cloud,
+    )
+    return GatewayEnforcementSources(policies=backends.policies, bindings=backends.bindings)
 
 
 def _platform_control_stores(

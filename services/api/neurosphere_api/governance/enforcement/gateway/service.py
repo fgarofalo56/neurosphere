@@ -382,7 +382,9 @@ class GatewayEnforcementService:
                 "channel": channel,
             }
         )
-        return await ActionApi(actions).draft(scope, domain, draft, correlation_id)
+        return await ActionApi(actions).draft(
+            scope, domain, draft, correlation_id, governed_route=True
+        )
 
     async def draft_apply(
         self,

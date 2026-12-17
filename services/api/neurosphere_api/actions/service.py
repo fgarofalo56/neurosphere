@@ -37,6 +37,7 @@ from neurosphere_core.errors import (
     ForbiddenError,
     NeuroSphereError,
 )
+from neurosphere_core.governance.enforcement.gateway import GATEWAY_POLICY_APPLY_KIND
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.actions.approval import decide_maker_checker, refuse_advisory
@@ -58,9 +59,17 @@ from neurosphere_api.actions.models import (
     DraftIntentBody,
 )
 
-__all__ = ["ON_BEHALF_OF_UNRESOLVED", "ActionApi"]
+__all__ = [
+    "GOVERNED_ROUTE_KINDS",
+    "GOVERNED_ROUTE_REQUIRED",
+    "ON_BEHALF_OF_UNRESOLVED",
+    "ActionApi",
+]
 
 ON_BEHALF_OF_UNRESOLVED: Final = "on_behalf_of_unresolved"
+GOVERNED_ROUTE_REQUIRED: Final = "governed_route_required"
+#: Kinds whose diff only a dedicated route may compile (never caller-supplied).
+GOVERNED_ROUTE_KINDS: Final = frozenset({GATEWAY_POLICY_APPLY_KIND})
 
 
 def _reason(exc: NeuroSphereError) -> str:
@@ -126,8 +135,20 @@ class ActionApi:
         correlation_id: str,
         *,
         prerequisite_results: Sequence[PrerequisiteResult] = (),
+        governed_route: bool = False,
     ) -> tuple[ActionView, bool]:
-        """Draft (or replay) an intent. Returns the view and whether it was created now."""
+        """Draft (or replay) an intent. Returns the view and whether it was created now.
+
+        A kind in :data:`GOVERNED_ROUTE_KINDS` is drafted only by its own route, which compiles
+        the diff server-side (``governed_route=True``); the generic, chat and MCP paths are
+        refused 403 ``governed_route_required`` (PRP-112: a hand-built ``gateway_policy_apply``
+        plan would skip the binding's ``enforce`` precondition).
+        """
+        if body.action_kind in GOVERNED_ROUTE_KINDS and not governed_route:
+            raise ForbiddenError(
+                "this action kind is drafted only through its governance route",
+                reason=GOVERNED_ROUTE_REQUIRED,
+            )
         caller = caller_for(scope, correlation_id, body.channel)
         outcome = await self._plane.actions.draft(
             caller,

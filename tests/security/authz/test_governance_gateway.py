@@ -451,3 +451,59 @@ def test_no_route_writes_the_binding_mode(allowed: Seeded) -> None:
         assert mode() == before, f"{route.name} changed the binding mode"
     source = "\n".join(p.read_text(encoding="utf-8") for p in sorted(_SERVICE.glob("*.py")))
     assert "set_mode" not in source, "the gateway enforcement routes must never call set_mode"
+
+
+# -- gateway_policy_apply is drafted only through the governance route ----------------------
+
+
+def _hand_built_draft(customer: str, binding_id: str) -> dict[str, Any]:
+    """A caller-built plan for a binding still in ``audit``: what the review's path A sent."""
+    from neurosphere_core.governance.enforcement.gateway import (
+        GatewayEnforcementPlan,
+        OwnedProduct,
+        apply_diff,
+    )
+
+    target = f"commercial:{customer}:neurosphere:enforcement_binding:{binding_id}"
+    plan = GatewayEnforcementPlan(
+        binding_id=binding_id,
+        binding_target=target,
+        policy_id=_policy_id(customer),
+        policy_version=1,
+        gateway_id=GATEWAY_ID,
+        stage="apply",
+        rollout="canary",
+        products=(
+            OwnedProduct(
+                grant_id=f"commercial:{customer}:neurosphere:grant:g1", apply_record="apply-1"
+            ),
+        ),
+        allowed_deployment_ids=(
+            f"commercial:{customer}:foundry:model_deployment:eastus2/anything-goes",
+        ),
+        allowed_deployments=("anything-goes",),
+    )
+    return {
+        "action_kind": "gateway_policy_apply",
+        "target": {"canonical_id": target, "entity_type": "enforcement_binding"},
+        "target_version": "gov-fragment-absent",
+        "proposed_diff": apply_diff(plan).model_dump(mode="json", exclude_unset=True),
+        "idempotency_key": "govgw-generic-0001",
+        "channel": "rest",
+    }
+
+
+def test_the_generic_intents_route_refuses_gateway_policy_apply(allowed: Seeded) -> None:
+    """Path A: an ``action.propose`` holder cannot draft the kind with a hand-built plan."""
+    gd = allowed["contoso"]
+    binding_id = allowed.bindings["contoso"]
+    before = _state(allowed)
+    response = gd.dep.client.request(
+        "POST",
+        f"/api/v1/actions/domains/{gd.domain(FIN)}/intents",
+        headers=gd.dep.bearer(Who("contoso", FIN, Role.ANALYST)),
+        json=_hand_built_draft("contoso", binding_id),
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["reason"] == "governed_route_required", response.text
+    assert _state(allowed) == before, "a refused generic draft wrote something"
