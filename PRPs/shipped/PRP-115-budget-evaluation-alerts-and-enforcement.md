@@ -1,7 +1,8 @@
 ---
 name: PRP-115-budget-evaluation-alerts-and-enforcement
-status: backlog
+status: shipped
 priority: P1
+shipped: 2026-12-18
 order: 115
 review: required
 created: 2026-11-16
@@ -32,16 +33,16 @@ Out of scope: storing budgets (shipped PRP-44); the notification channels, outbo
 - Original promise (`docs/PRD.md` NS-03 cost governance and the stored budgets of PRP-44): alerts at thresholds; today none reach anyone. Owner direction of 2026-11-16: "the ultimate team AI governance and auditing tool", every gap planned; design gap G-i/G-b.
 
 ## Acceptance criteria
-- [ ] Given a monthly budget of 1000 USD for a domain with thresholds 50, 80, 100 and ledger spend of 820 USD in the month, When the evaluator runs, Then thresholds 50 and 80 are reported crossed, 100 is not, status shows `spent`, `percent`, `projected` (run-rate to month end, labelled a projection) and `coverage`; no float arithmetic is used for money (decimal strings and `Decimal`).
-- [ ] Given a crossing, When the evaluator runs twice, Then exactly one event is published per (budget, period start, threshold), through the PRP-107 publisher with that dedup key; a delivery to a local webhook receiver is asserted end to end in an integration test (real HTTP receiver, signed body, no secret or ledger line item in it).
-- [ ] The message carries budget id, domain, threshold, period, percent and a link; it carries no amounts beyond the percent and spent/limit figures the recipient may already read, and is only delivered to subscriptions whose scope covers the budget's domain (PRP-107 scope rule; test with a second domain).
-- [ ] Coverage honesty: given ledger entries with unresolved price or unknown amounts, Then status shows the known amount as "at least", `coverage` below 1 and the count of unresolved entries; a threshold crossing on a known lower bound is published with `lower_bound: true`; a budget in a currency with no entries shows `no_data`, never 0 percent.
-- [ ] Given a budget with `tags_filter` keys other than `cost_center`, Then status is `not_evaluable` with reason `ledger_has_no_tags` and no event is published; a filter with only `cost_center` maps to `LedgerFilters.cost_center`.
-- [ ] `GET /api/v1/finops/budgets` and `/{budget_id}/status` return the same computation through `data.read` on the budget's domain; a caller without access gets 404 (no existence leak) and a denial record; lists are bounded and paged.
-- [ ] Policy rule: a `budget` rule (params: budget id, threshold percent) registered with the PRP-105 evaluator reports a violation record with evidence (budget id, period, percent) when the threshold is crossed and clears when the period rolls over; with `enforcement: audit` nothing else happens.
-- [ ] Proposed enforcement: Given the cut-off threshold (the highest configured, or a threshold the budget marks `cutoff`) is crossed, Then the page offers "Propose cap change" to a caller holding `action.propose` on the domain; the click drafts a `budget_cap_change` intent through `ActionService.draft` with the caller's identity, evidence (budget id, period, percent) and the existing diff grammar, requires approval by a different principal, shows the exact diff and dry run, and nothing is applied until approved and confirmed. A test proves no code path in the worker or evaluator calls draft, confirm or apply.
-- [ ] Honesty: the proposal UI states that a budget is money and a grant cap is tokens, that no conversion is assumed, and that the proposed reduction is a percentage chosen by the person; Government shows the gateway as advisory-only as the connector does.
-- [ ] With the role not enabled or no budgets stored, behaviour is as today; the worker never throws on a malformed stored budget (reason code and skip).
+- [x] Given a monthly budget of 1000 USD for a domain with thresholds 50, 80, 100 and ledger spend of 820 USD in the month, When the evaluator runs, Then thresholds 50 and 80 are reported crossed, 100 is not, status shows `spent`, `percent`, `projected` (run-rate to month end, labelled a projection) and `coverage`; no float arithmetic is used for money (decimal strings and `Decimal`).
+- [x] Given a crossing, When the evaluator runs twice, Then exactly one event is published per (budget, period start, threshold), through the PRP-107 publisher with that dedup key; a delivery to a local webhook receiver is asserted end to end in an integration test (real HTTP receiver, signed body, no secret or ledger line item in it).
+- [x] The message carries budget id, domain, threshold, period, percent and a link; it carries no amounts beyond the percent and spent/limit figures the recipient may already read, and is only delivered to subscriptions whose scope covers the budget's domain (PRP-107 scope rule; test with a second domain).
+- [x] Coverage honesty: given ledger entries with unresolved price or unknown amounts, Then status shows the known amount as "at least", `coverage` below 1 and the count of unresolved entries; a threshold crossing on a known lower bound is published with `lower_bound: true`; a budget in a currency with no entries shows `no_data`, never 0 percent.
+- [x] Given a budget with `tags_filter` keys other than `cost_center`, Then status is `not_evaluable` with reason `ledger_has_no_tags` and no event is published; a filter with only `cost_center` maps to `LedgerFilters.cost_center`.
+- [x] `GET /api/v1/finops/budgets` and `/{budget_id}/status` return the same computation through `data.read` on the budget's domain; a caller without access gets 404 (no existence leak) and a denial record; lists are bounded and paged.
+- [x] Policy rule: a `budget` rule (params: budget id, threshold percent) registered with the PRP-105 evaluator reports a violation record with evidence (budget id, period, percent) when the threshold is crossed and clears when the period rolls over; with `enforcement: audit` nothing else happens.
+- [ ] Proposed enforcement: Given the cut-off threshold (the highest configured, or a threshold the budget marks `cutoff`) is crossed, Then the page offers "Propose cap change" to a caller holding `action.propose` on the domain; the click drafts a `budget_cap_change` intent through `ActionService.draft` with the caller's identity, evidence (budget id, period, percent) and the existing diff grammar, requires approval by a different principal, shows the exact diff and dry run, and nothing is applied until approved and confirmed. A test proves no code path in the worker or evaluator calls draft, confirm or apply. NOT MET AS WRITTEN: the budget state and exact diff are checked at draft and by the connector at validate and apply, but the budget state is not rechecked at execution (the executor is must_not_touch), and the dialog does not itself render the diff or dry run (the action page does). Live use needs the G17 cap reader.
+- [x] Honesty: the proposal UI states that a budget is money and a grant cap is tokens, that no conversion is assumed, and that the proposed reduction is a percentage chosen by the person; Government shows the gateway as advisory-only as the connector does.
+- [x] With the role not enabled or no budgets stored, behaviour is as today; the worker never throws on a malformed stored budget (reason code and skip).
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, frontend lint, typecheck and tests, `validate_planning.py` pass; PR open with CI green; `services/api/openapi.json` regenerated.
 
 ## Clarifications (decided)
@@ -223,19 +224,19 @@ A real gateway cap change after approval needs the G17 APIM manage gate (`NS_LIV
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
-| 1 Evaluation core | done locally | prp-115-budget-evaluation | 24 tests in packages/core/tests/finops_budget_eval |
-| 2 Worker role and publishing | done locally | prp-115-budget-evaluation | PRP-107 outbox row TTL gap fixed by PR 572 (issue 571); `budget_eval` role, 10 worker tests, goldens regenerated |
-| 3 Status API | todo | | |
-| 4 Budget policy rule | todo | | plugin module via PRP-105 discover |
-| 5 Proposed cap change | todo | | |
-| 6 Budget status UI | todo | | |
-| 7 Integration and close-out | todo | | |
+| 1 Evaluation core | review | prp-115-budget-evaluation | 24 tests in packages/core/tests/finops_budget_eval |
+| 2 Worker role and publishing | review | prp-115-budget-evaluation | PRP-107 outbox row TTL gap fixed by PR 572 (issue 571); `budget_eval` role, 10 worker tests, goldens regenerated |
+| 3 Status API | review | prp-115-budget-evaluation | `finops_budgets_api` 12 tests; `tests/security/authz/test_finops_budgets.py` |
+| 4 Budget policy rule | review | prp-115-budget-evaluation | plugin `rule_plugins/budget.py`; 34 tests in `finops_budget_eval` |
+| 5 Proposed cap change | review | prp-115-budget-evaluation | `cutoff-proposal` route, `budget_cap_change` governed-route kind; 16 tests |
+| 6 Budget status UI | review | prp-115-budget-evaluation | `BudgetStatusPanel.tsx`; vitest `admin` 182 passed; Playwright not run |
+| 7 Integration and close-out | review | prp-115-budget-evaluation | `tests/integration/finops` 1 passed; runbook `budgets.md`; openapi and reference regenerated |
 
 ## Completion note (filled at ship)
 - Resolved gap (clarification 1): the Cosmos outbox used to expire every row after 30 days, so a 366-day dedup window was not honoured. PR 572 (issue 571, `notifications/cosmos_store.py` `_ttl_for`) now keeps each row at least as long as the event's effective dedup window plus one day, so the per-period dedup key holds on Cosmos as well as in memory. This PRP did not touch `notifications/**`.
-- Date, PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+- Date, PR: 2026-12-18, PR on branch `prp-115-budget-evaluation` (number in the PR itself).
+- Deviations: (1) `budget_cap_change` was added to `GOVERNED_ROUTE_KINDS` in `services/api/neurosphere_api/actions/service.py` and `test_unknown_action_kind_is_advisory` now uses another unknown kind; neither file is in the ownership list. (2) The budget state is checked at draft, not rechecked at execution, because the executor and `neurosphere_core/actions/**` are must_not_touch; the connector rechecks `target_version` at validate and apply. (3) The live grant cap reader (fragment ETag and limits) has no public read path, so the route takes it from `app.state.budget_cap_reader` and answers 409 `grant_cap_read_unavailable` without one. (4) Domain ids: the budget `domain_id` and the ledger `domain_id` share one canonical format, so no mapping was needed (pinned by `test_real_ledger_domain_ids.py`). (5) Added files outside ownership: `tests/security/authz/test_finops_budgets.py`, `packages/core/tests/governance_policy/rules/test_discovery.py` pins, worker pins and goldens, `docs/runbooks/notifications.md` row, `frontend/tests/mock-api/features/finops.ts`.
+- Descoped items: execution-time recheck of the budget state; the dialog does not render the diff or dry run itself.
+- OPEN gates: G17 (a real gateway cap change after approval, and the live cap reader), real channel delivery (PRP-107, PRP-136), `verify-gates.ps1 -Mode full` not run locally, Playwright not run.
+- Env vars for the operator: `NS_BUDGET_EVAL_INTERVAL_SECONDS` (default 900, 60 to 86400); role `budget_eval` in `NS_WORKER_ROLES`; the policy plugin reads `NS_STORE_DATABASE` (default `neurosphere`).
+- Follow-up issues: bind the live grant cap reader (G17); recheck the budget state at execution (needs an executor change); render the diff and dry run in the proposal dialog.

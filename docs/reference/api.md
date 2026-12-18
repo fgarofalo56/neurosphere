@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `b6c2df6b81f0f1087974ebc1ebb67fb4ba891ae3`. Generated: 2026-12-17.
+> Source commit: `eebb3f631ac3fb9e2ea0a059576b4631a0105ef8`. Generated: 2026-12-18.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 292 operations on 248 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 295 operations on 251 paths.
 
 ## Status and verification
 
@@ -218,6 +218,9 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | federation | GET | `/api/v1/federation/cell-summary` | Cell Summary |
 | federation | GET | `/api/v1/federation/summary` | Merged Summary |
 | finops | GET | `/api/v1/finops/domains/{domain}/forecast` | Get Forecast |
+| finops-budgets | GET | `/api/v1/finops/budgets` | List Budget Statuses |
+| finops-budgets | POST | `/api/v1/finops/budgets/{budget_id}/cutoff-proposal` | Propose Cutoff |
+| finops-budgets | GET | `/api/v1/finops/budgets/{budget_id}/status` | Get Budget Status |
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways` | List Gateways |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways` | Register Gateway |
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}` | Get Gateway |
@@ -1803,6 +1806,30 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Get Forecast
 - Parameters: `domain` (path, required), `history_days` (query), `horizon_days` (query), `currency` (query), `as_of` (query)
 - Responses: `200` `ForecastResponse`; `422` `HTTPValidationError`
+
+### Tag: finops-budgets
+
+#### GET `/api/v1/finops/budgets`
+
+- Operation id: `list_budget_statuses_api_v1_finops_budgets_get`
+- Summary: List Budget Statuses
+- Parameters: `limit` (query), `cursor` (query)
+- Responses: `200` `BudgetStatusPage`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/finops/budgets/{budget_id}/cutoff-proposal`
+
+- Operation id: `propose_cutoff_api_v1_finops_budgets__budget_id__cutoff_proposal_post`
+- Summary: Propose Cutoff
+- Parameters: `budget_id` (path, required)
+- Request body: application/json: `CutoffProposalBody` (required)
+- Responses: `201` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/finops/budgets/{budget_id}/status`
+
+- Operation id: `get_budget_status_api_v1_finops_budgets__budget_id__status_get`
+- Summary: Get Budget Status
+- Parameters: `budget_id` (path, required)
+- Responses: `200` `BudgetStatusView`; `422` `HTTPValidationError`
 
 ### Tag: gateways
 

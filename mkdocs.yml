@@ -166,6 +166,7 @@ nav:
       - runbooks/platform-control.md
       - runbooks/postgres.md
       - runbooks/new-user-test.md
+      - runbooks/budgets.md
   - Walkthroughs:
       - walkthroughs/admin.md
       - walkthroughs/analyst.md
