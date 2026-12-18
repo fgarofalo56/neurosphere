@@ -346,6 +346,7 @@ def edge(
     world: DecideWorld | None,
     *registrations: tuple[str, dict[str, Any]],
     cloud: CloudName = CloudName.COMMERCIAL,
+    ingest: IngestSettings | None = None,
 ) -> Edge:
     """``registrations``: (producer id, ProducerRegistration overrides). Default: PRODUCER."""
     wanted = registrations or ((PRODUCER, {}),)
@@ -358,7 +359,7 @@ def edge(
     settings = Settings(env="local", cloud=cloud)
     publisher = InMemoryPublisher()
     service = build_service(
-        settings, IngestSettings(), publisher, registry=StaticProducerRegistry(regs)
+        settings, ingest or IngestSettings(), publisher, registry=StaticProducerRegistry(regs)
     )
     app = create_app(settings)
     configure_ingest(app, service)
