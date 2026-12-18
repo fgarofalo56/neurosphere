@@ -6689,6 +6689,45 @@
         "title": "Date",
         "type": "string"
       },
+      "DecideStatusView": {
+        "additionalProperties": false,
+        "description": "``GET /api/v1/governance/decide/status``: the caller's customer's producers only.",
+        "properties": {
+          "advisory": {
+            "default": true,
+            "description": "The SDK guard is cooperative: an agent that does not ask is not constrained.",
+            "title": "Advisory",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "Counters are per API replica since its start. A guard that never reconnects reports no fail-open count.",
+            "title": "Note",
+            "type": "string"
+          },
+          "producers": {
+            "items": {
+              "$ref": "#/components/schemas/ProducerDecideStatus"
+            },
+            "title": "Producers",
+            "type": "array"
+          },
+          "rate_limit_per_minute": {
+            "title": "Rate Limit Per Minute",
+            "type": "integer"
+          },
+          "sdk_failure_mode": {
+            "title": "Sdk Failure Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rate_limit_per_minute",
+          "sdk_failure_mode",
+          "producers"
+        ],
+        "title": "DecideStatusView",
+        "type": "object"
+      },
       "Decimal": {
         "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,12})?$",
         "title": "Decimal",
@@ -8419,6 +8458,16 @@
         ],
         "title": "EnforcementBindingView",
         "type": "object"
+      },
+      "EnforcementMode": {
+        "default": "audit",
+        "enum": [
+          "off",
+          "audit",
+          "enforce"
+        ],
+        "title": "EnforcementMode",
+        "type": "string"
       },
       "Entity": {
         "anyOf": [
@@ -16570,6 +16619,116 @@
         "title": "PolicyCreateBody",
         "type": "object"
       },
+      "PolicyDecisionMatch": {
+        "additionalProperties": false,
+        "description": "One rule that matched the request.",
+        "properties": {
+          "effect": {
+            "enum": [
+              "allow",
+              "deny",
+              "audit"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "policy_id": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "policy_version": {
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "rule_id": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "rule_kind": {
+            "$ref": "#/components/schemas/PolicyRuleKind"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policy_version",
+          "rule_id",
+          "rule_kind",
+          "effect"
+        ],
+        "title": "PolicyDecisionMatch",
+        "type": "object"
+      },
+      "PolicyDecisionResponse": {
+        "additionalProperties": false,
+        "description": "The answer to a PolicyDecisionRequest (PRP-99). cache_ttl_seconds is 0 to 3600: how long the caller may reuse it. degraded is true when the engine answered from a stale or partial policy set.",
+        "properties": {
+          "cache_ttl_seconds": {
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Cache Ttl Seconds",
+            "type": "integer"
+          },
+          "decided_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "decision_id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "degraded": {
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "effect": {
+            "enum": [
+              "allow",
+              "deny",
+              "audit"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyDecisionMatch"
+            },
+            "maxItems": 20,
+            "title": "Matches",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/EnforcementMode"
+          },
+          "policy_set_digest": {
+            "pattern": "^sha256:[a-f0-9]{64}$",
+            "title": "Policy Set Digest",
+            "type": "string"
+          },
+          "reason_codes": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__admin__v1__common__ReasonCode"
+            },
+            "maxItems": 8,
+            "title": "Reason Codes",
+            "type": "array"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "decision_id",
+          "decided_at",
+          "effect",
+          "mode",
+          "matches",
+          "reason_codes",
+          "cache_ttl_seconds",
+          "policy_set_digest",
+          "degraded"
+        ],
+        "title": "PolicyDecisionResponse",
+        "type": "object"
+      },
       "PolicyDraftBody": {
         "additionalProperties": false,
         "description": "``PUT .../draft``: the content of the open draft (the policy id comes from the path).\n\nEach rule is ``{rule_id, kind, severity?, applies_to, params}`` from the PRP-99 closed kind\nlist; the server validates every rule against its kind's parameter model (422\n``invalid_schema`` otherwise) and stamps ``content_sha256``.",
@@ -16691,6 +16850,22 @@
         ],
         "title": "PolicyList",
         "type": "object"
+      },
+      "PolicyRuleKind": {
+        "enum": [
+          "model_allow_list",
+          "data_sensitivity_access",
+          "residency",
+          "budget",
+          "required_owner",
+          "required_attestation",
+          "required_approval",
+          "content_rule",
+          "registration_required",
+          "identity_entitlement"
+        ],
+        "title": "PolicyRuleKind",
+        "type": "string"
       },
       "PolicyStageBody": {
         "additionalProperties": false,
@@ -17740,6 +17915,78 @@
           "sources"
         ],
         "title": "ProducerCreateRequest",
+        "type": "object"
+      },
+      "ProducerDecideStatus": {
+        "additionalProperties": false,
+        "description": "Per-producer counters on this API replica (process-local, reset on restart).",
+        "properties": {
+          "allow": {
+            "default": 0,
+            "title": "Allow",
+            "type": "integer"
+          },
+          "audit": {
+            "default": 0,
+            "title": "Audit",
+            "type": "integer"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "deny": {
+            "default": 0,
+            "title": "Deny",
+            "type": "integer"
+          },
+          "fail_open_reported": {
+            "default": 0,
+            "title": "Fail Open Reported",
+            "type": "integer"
+          },
+          "last_fail_open_report_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fail Open Report At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "not_permitted": {
+            "default": 0,
+            "title": "Not Permitted",
+            "type": "integer"
+          },
+          "producer_id": {
+            "title": "Producer Id",
+            "type": "string"
+          },
+          "rate_limited": {
+            "default": 0,
+            "title": "Rate Limited",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "producer_id"
+        ],
+        "title": "ProducerDecideStatus",
         "type": "object"
       },
       "ProducerPage": {
@@ -37602,6 +37849,50 @@
         "summary": "Sync Gateway",
         "tags": [
           "gateways"
+        ]
+      }
+    },
+    "/api/v1/governance/decide": {
+      "post": {
+        "description": "Ask whether a model call, tool use or data access matches a published policy at the\n`sdk` point. Body: a `PolicyDecisionRequest` naming one of the producer's agents.\n\nAdvisory: the SDK guard is cooperative, not a security boundary.",
+        "operationId": "decide_api_v1_governance_decide_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyDecisionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Decide",
+        "tags": [
+          "governance-decide"
+        ]
+      }
+    },
+    "/api/v1/governance/decide/status": {
+      "get": {
+        "description": "Per-producer decision counters of the caller's customer (this API replica).",
+        "operationId": "decide_status_api_v1_governance_decide_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecideStatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Decide Status",
+        "tags": [
+          "governance-decide"
         ]
       }
     },

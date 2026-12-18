@@ -1,7 +1,8 @@
 ---
 name: PRP-114-policy-decision-api-and-sdk-guard
-status: backlog
+status: shipped
 priority: P1
+shipped: 2026-12-18
 order: 114
 review: required
 created: 2026-11-16
@@ -14,7 +15,7 @@ depends_on: [PRP-105-policy-engine-core, PRP-79-agent-sdk-and-telemetry-onboardi
 wave: W27
 branch: prp-114-decide-and-sdk-guard
 allow_parallel: true
-issues: []
+issues: [575]
 ---
 
 # PRP-114: Workload policy decision API and the cooperative SDK guard
@@ -32,15 +33,15 @@ Out of scope: the decision function itself and its rules (PRP-105); hard enforce
 - `docs/PRD.md:31`: "Recheck current resource permission and policy at execution". Owner direction 2026-11-16: the ultimate team AI governance and auditing tool; the design's section 8 item 6 forbids presenting the SDK guard as a security boundary.
 
 ## Acceptance criteria
-- [ ] Given a producer P whose sources include S and a catalog agent A with `source_id` S in domain D, When P posts a `PolicyDecisionRequest` for A, Then the answer is a `PolicyDecisionResponse` computed by PRP-105's decider over domain D (and customer-wide policies), with `matches` carrying only policy id, version, rule id, rule kind and effect; no rule parameters, display names, document URLs, other subjects or exception details appear in any response or error.
-- [ ] Given an agent id from another customer, another cloud, or a source P does not hold, Then the answer is 403 `subject_not_permitted` with the same body for every case (indistinguishable from an unknown agent); a disabled or unknown producer gets 401 with the existing ingest body; a cloud mismatch gets 403 `cloud_mismatch`.
-- [ ] Data-asset, tool and MCP server ids in the request that are outside D are ignored for matching and named only by count in `reason_codes` (`subject_out_of_scope`); an unregistered agent of P's customer gets `effect: audit` with `agent_not_registered` and no matches.
-- [ ] Requests above `decide_rate_limit_per_minute` per producer get 429 `rate_limited` with `Retry-After`; decisions never consume the producer's ingest rate budget.
-- [ ] Each `deny` and each audit-mode would-deny writes one `govpolicy.decide` audit record on the governance chain with producer id, agent id, matched rule ids, `request_ref` and correlation id, never the request's model or asset list beyond ids; `allow` writes no audit record and increments a counter.
-- [ ] The SDK guard (`check_model`, `check_tool`, `check_data_access`) returns a `GuardDecision` with `effect`, `matches`, `degraded`, `fail_open` and `advisory=True`; it caches by request key for the response's `cache_ttl_seconds` (bounded size); on timeout, network error, 5xx or 429 it returns `allow` with `fail_open=True` and increments `guard.fail_open` in the default mode, and returns `deny` with reason `guard_unavailable` in `fail_closed` mode; it never raises into the agent unless the app calls `require_allowed`.
-- [ ] Fail-open alert: the guard logs one warning per outage and reports the count of fail-open answers on its next successful call (header `X-NS-Guard-Fail-Open`); the API records it per producer on `GET /api/v1/governance/decide/status` (`govpolicy.read`), writes `govpolicy.sdk_fail_open_reported`, and publishes a notification through PRP-107 when that publisher is bound; an outage of a guard that never reconnects stays invisible server-side and the runbook says so.
-- [ ] The words "enforce", "enforced", "block" and "blocked" do not appear in the guard's public names, docstrings, log messages or quickstart section except in the sentence "The guard is cooperative, not a security boundary; enforcement happens only at the gateway (PRP-112) and on NeuroSphere's own tool paths (PRP-113)"; a test checks it.
-- [ ] The decide route is in `PRODUCER_AUTHENTICATED_PATHS`, returns 401 without a credential, and the producer-path tests compare the ingest router to the `/ingest/` subset only; the status route is in every route inventory and boots under `verify_route_permissions`.
+- [x] Given a producer P whose sources include S and a catalog agent A with `source_id` S in domain D, When P posts a `PolicyDecisionRequest` for A, Then the answer is a `PolicyDecisionResponse` computed by PRP-105's decider over domain D (and customer-wide policies), with `matches` carrying only policy id, version, rule id, rule kind and effect; no rule parameters, display names, document URLs, other subjects or exception details appear in any response or error.
+- [x] Given an agent id from another customer, another cloud, or a source P does not hold, Then the answer is 403 `subject_not_permitted` with the same body for every case (indistinguishable from an unknown agent); a disabled or unknown producer gets 401 with the existing ingest body; a cloud mismatch gets 403 `cloud_mismatch`.
+- [x] Data-asset, tool and MCP server ids in the request that are outside D are ignored for matching and named only by count in `reason_codes` (`subject_out_of_scope`); an unregistered agent of P's customer gets `effect: audit` with `agent_not_registered` and no matches.
+- [x] Requests above `decide_rate_limit_per_minute` per producer get 429 `rate_limited` with `Retry-After`; decisions never consume the producer's ingest rate budget.
+- [x] Each `deny` and each audit-mode would-deny writes one `govpolicy.decide` audit record on the governance chain with producer id, agent id, matched rule ids, `request_ref` and correlation id, never the request's model or asset list beyond ids; `allow` writes no audit record and increments a counter.
+- [x] The SDK guard (`check_model`, `check_tool`, `check_data_access`) returns a `GuardDecision` with `effect`, `matches`, `degraded`, `fail_open` and `advisory=True`; it caches by request key for the response's `cache_ttl_seconds` (bounded size); on timeout, network error, 5xx or 429 it returns `allow` with `fail_open=True` and increments `guard.fail_open` in the default mode, and returns `deny` with reason `guard_unavailable` in `fail_closed` mode; it never raises into the agent unless the app calls `require_allowed`.
+- [x] Fail-open alert: the guard logs one warning per outage and reports the count of fail-open answers on its next successful call (header `X-NS-Guard-Fail-Open`); the API records it per producer on `GET /api/v1/governance/decide/status` (`govpolicy.read`), writes `govpolicy.sdk_fail_open_reported`, and publishes a notification through PRP-107 when that publisher is bound; an outage of a guard that never reconnects stays invisible server-side and the runbook says so.
+- [x] The words "enforce", "enforced", "block" and "blocked" do not appear in the guard's public names, docstrings, log messages or quickstart section except in the sentence "The guard is cooperative, not a security boundary; enforcement happens only at the gateway (PRP-112) and on NeuroSphere's own tool paths (PRP-113)"; a test checks it.
+- [x] The decide route is in `PRODUCER_AUTHENTICATED_PATHS`, returns 401 without a credential, and the producer-path tests compare the ingest router to the `/ingest/` subset only; the status route is in every route inventory and boots under `verify_route_permissions`.
 - PRP exit: touched suites, `tests/security/authz`, `tests/security/decide`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `openapi.json` regenerated.
 
 ## Clarifications (decided)
@@ -223,18 +224,18 @@ A security boundary in the SDK (it is cooperative; an agent that does not call i
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
+| 1 | review | prp-114-decide-and-sdk-guard (single session) | `test_decide_service.py` 17 passed |
+| 2 | review | prp-114-decide-and-sdk-guard | routes, builder, producer path; `governance_decide_api` 33 passed, `ingest` + `authz` route inventory + `path_aliases` green, goldens regenerated |
+| 3 | review | prp-114-decide-and-sdk-guard | `test_decide_fail_open_alert.py` 15 passed |
+| 4 | review | prp-114-decide-and-sdk-guard | `connectors/agent-sdk-python` 209 passed (36 in `sdk_guard`) |
+| 5 | review | prp-114-decide-and-sdk-guard | `tests/security/decide` 14 passed, `tests/security/authz/test_governance_decide.py` 7 passed |
+| 6 | review | prp-114-decide-and-sdk-guard | runbook section, changelog, openapi and reference regenerated |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files or calling raw APIs):
+- Date and PR: 2026-12-18, PR on branch `prp-114-decide-and-sdk-guard` (number in the PR itself).
+- Deviations: the agent lookup reads the catalog through a permission-less scope over the customer's registered domains (domain registry, cached 30 s), so a customer with no registered domains has no agent the API can find. Only the `sdk` decision point is answered (others 422 `decision_point_unsupported`). Out-of-domain subjects are counted with two reason codes, `subject_out_of_scope` and `subject_out_of_scope_<n>`. An id shaped like one of the producer's own sources with no active agent answers `audit` / `agent_not_registered` whether it never existed or is retired (no existence oracle); every other unknown id is the shared 403. The service builds its own `PolicyDecider` without PRP-105's recorder and writes `govpolicy.decide` itself (producer as actor, agent as subject, request ref and rule ids in the detail). Media type, body cap and parse errors are 422 (`unsupported_media_type`, `body_too_large`, `invalid_decision_request`) as on the ingest edge. No export line was added to `neurosphere_agent/__init__.py` (docstring only): `from neurosphere_agent import guard` works without it and an eager import would add an import cycle for CodeQL. Test modules carry `decide`/`sdk_guard`/`workload_decide` prefixes for unique basenames. Mechanical inventory lines outside the ownership block: `docs/runbooks/system-settings.md` (one `optional.governance_decide` row), `governance_policy_api/test_builder.py`, `runtime_backends/test_non_azure_composition.py` and the five composition goldens.
+- Descoped items: none.
+- OPEN gates: `verify-gates.ps1 -Mode full` not run locally (CI runs the full suite). No live gate (none defined).
+- Env vars for the operator: `NS_GOVERNANCE_DECIDE_ENABLED` (default true; false answers 503 `capability_unavailable` and guards fall back to their failure mode). Agent side: `NS_AGENT_GUARD_FAILURE_MODE` (`fail_open` default, `fail_closed`).
+- Follow-up issues: #575 (durable status counters, domain-registry lookup, `enforcement` stored setting, status UI, 503 on the status route when off, SDK export line).
+- Product check: a developer can add the guard from quickstart section 8 alone (same URL, token and agent id as step 3). An operator reads per-producer counts on `GET /api/v1/governance/decide/status`; there is no UI page for it yet.

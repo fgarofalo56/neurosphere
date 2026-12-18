@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `b6c2df6b81f0f1087974ebc1ebb67fb4ba891ae3`. Generated: 2026-12-17.
+> Source commit: `eebb3f631ac3fb9e2ea0a059576b4631a0105ef8`. Generated: 2026-12-18.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 292 operations on 248 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 294 operations on 250 paths.
 
 ## Status and verification
 
@@ -224,6 +224,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/inventory` | Get Inventory |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/mode` | Change Gateway Mode |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/sync` | Sync Gateway |
+| governance-decide | POST | `/api/v1/governance/decide` | Decide |
+| governance-decide | GET | `/api/v1/governance/decide/status` | Decide Status |
 | governance-enforcement | GET | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings` | List Enforcement Bindings |
 | governance-enforcement | GET | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}` | Get Enforcement Binding |
 | governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/apply` | Draft Gateway Apply |
@@ -1850,6 +1852,22 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Sync Gateway
 - Parameters: `domain` (path, required), `gateway_id` (path, required)
 - Responses: `200` `GatewayDetail`; `422` `HTTPValidationError`
+
+### Tag: governance-decide
+
+#### POST `/api/v1/governance/decide`
+
+- Operation id: `decide_api_v1_governance_decide_post`
+- Summary: Decide
+- Description: Ask whether a model call, tool use or data access matches a published policy at the `sdk` point. Body: a `PolicyDecisionRequest` naming one of the producer's agents.
+- Responses: `200` `PolicyDecisionResponse`
+
+#### GET `/api/v1/governance/decide/status`
+
+- Operation id: `decide_status_api_v1_governance_decide_status_get`
+- Summary: Decide Status
+- Description: Per-producer decision counters of the caller's customer (this API replica).
+- Responses: `200` `DecideStatusView`
 
 ### Tag: governance-enforcement
 
