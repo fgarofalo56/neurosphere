@@ -223,8 +223,8 @@ A real gateway cap change after approval needs the G17 APIM manage gate (`NS_LIV
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
-| 1 Evaluation core | todo | | |
-| 2 Worker role and publishing | todo | | |
+| 1 Evaluation core | done locally | prp-115-budget-evaluation | 24 tests in packages/core/tests/finops_budget_eval |
+| 2 Worker role and publishing | blocked | | PRP-107 outbox row TTL gap, see completion note |
 | 3 Status API | todo | | |
 | 4 Budget policy rule | todo | | plugin module via PRP-105 discover |
 | 5 Proposed cap change | todo | | |
@@ -232,6 +232,7 @@ A real gateway cap change after approval needs the G17 APIM manage gate (`NS_LIV
 | 7 Integration and close-out | todo | | |
 
 ## Completion note (filled at ship)
+- BLOCKER found 2026-12-18 (clarification 1): `NotificationEvent.dedup_window_seconds` is per event and the outbox does not clamp it, but `CosmosOutboxStore` expires every row after `DEFAULT_ROW_TTL_SECONDS` = 30 days (`notifications/cosmos_store.py:54`, `body["ttl"]`). The dedup lookup only sees live rows, so a 366-day window is not honoured on Cosmos: quarterly and annual budgets (and a monthly one near month end) would re-announce a crossed threshold after about 30 days. The in-memory store honours any window. The fix is a notifications change (row TTL at least the event's dedup window), and `notifications/**` is must_not_touch here. Item 2 onward not started; the orchestrator decides.
 - Date, PR:
 - Deviations:
 - Descoped items:
