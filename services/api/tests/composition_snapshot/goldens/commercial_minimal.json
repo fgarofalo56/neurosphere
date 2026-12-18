@@ -617,7 +617,10 @@
     "POST /api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads read_interaction_content",
     "POST /api/v1/domains/{domain_id}/interaction-exports create_interaction_export",
     "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id} get_interaction_export",
-    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export"
+    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export",
+    "GET /api/v1/finops/budgets list_budget_statuses",
+    "GET /api/v1/finops/budgets/{budget_id}/status get_budget_status",
+    "POST /api/v1/finops/budgets/{budget_id}/cutoff-proposal propose_cutoff"
   ],
   "shared": {
     "action_service": {
@@ -1045,6 +1048,7 @@
         "neurosphere_core:AccessEngine",
         "neurosphere_core:AuditDecisionRecorder",
         "neurosphere_core:AuditRepository",
+        "neurosphere_core:BudgetRuleEvaluator",
         "neurosphere_core:ChainLocks",
         "neurosphere_core:CosmosAdminConfigRepository",
         "neurosphere_core:CosmosAggregateStore",
@@ -1074,6 +1078,7 @@
         "neurosphere_core:RequiredOwnerEvaluator",
         "neurosphere_core:ResidencyEvaluator",
         "neurosphere_core:RuleEvaluatorRegistry",
+        "neurosphere_core:StoreLedgerReader",
         "neurosphere_core:UnavailableKind",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"

@@ -609,6 +609,9 @@
     "POST /api/v1/domains/{domain_id}/interaction-exports create_interaction_export",
     "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id} get_interaction_export",
     "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export",
+    "GET /api/v1/finops/budgets list_budget_statuses",
+    "GET /api/v1/finops/budgets/{budget_id}/status get_budget_status",
+    "POST /api/v1/finops/budgets/{budget_id}/cutoff-proposal propose_cutoff",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1253,6 +1256,7 @@
         "neurosphere_core:AccessEngine",
         "neurosphere_core:AuditDecisionRecorder",
         "neurosphere_core:AuditRepository",
+        "neurosphere_core:BudgetRuleEvaluator",
         "neurosphere_core:CatalogIndexer",
         "neurosphere_core:ChainLocks",
         "neurosphere_core:CompositeIndexSink",
@@ -1288,6 +1292,7 @@
         "neurosphere_core:RuleEvaluatorRegistry",
         "neurosphere_core:SiemExporter",
         "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:StoreLedgerReader",
         "neurosphere_core:UnavailableKind",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
