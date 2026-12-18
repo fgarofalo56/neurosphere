@@ -1,7 +1,8 @@
 ---
 name: PRP-113-tool-call-guard-mcp-and-copilot
-status: backlog
+status: shipped
 priority: P1
+shipped: 2026-12-17
 order: 113
 review: required
 created: 2026-11-16
@@ -32,16 +33,16 @@ Out of scope: gateway enforcement (PRP-112); the workload decision API and the S
 - PRP-105 provides `decide` and bindings but nothing calls it on a tool path.
 
 ## Acceptance criteria
-- [ ] Given no binding for the point in the caller's domains, When a tool is invoked, Then the call behaves exactly as today (existing `packages/core/tests/copilot`, `services/api/tests/copilot_api` and `services/api/tests/mcp_api` pass unchanged) and no decision record is written.
-- [ ] Given a published policy with a `tool_call` binding in `audit` whose rule matches the tool (for example `registration_required` or `data_sensitivity_access` over the tool's catalog edges), When the copilot invokes it, Then the handler runs, the result is unchanged, and one `govpolicy.decide` audit record with effect `audit`, the rule ids, the point and the tool name is written; the tool arguments appear nowhere in audit, logs or metrics.
-- [ ] Given the same binding moved to `enforce` by an approved `enforcement_mode_change`, Then the handler is never called (asserted with a spy), the caller gets `forbidden` reason `policy_denied` with the policy and rule ids only, and a `govpolicy.decide` record with effect `deny` is written.
-- [ ] The same holds for an MCP client call through point `mcp_server` (the NeuroSphere MCP server's tools) and for an outbound external call through point `mcp_client`, where a deny happens before any connection is opened (asserted with the transport fake: zero requests).
-- [ ] A binding with `target` set to one tool or one server applies only to it; a binding with `target` null applies to every tool of that point in its domain; customer-wide policies apply in every domain the caller's scope holds.
-- [ ] Given an active PRP-105 exception for the subject and rule, Then an `enforce` decision is `allow` with the exception id in the record.
-- [ ] Given the decider unavailable or its snapshot stale beyond twice the cache lifetime, Then `enforce` bindings deny with `policy_unavailable` (fail closed inside NeuroSphere's own boundary) and `audit` bindings allow and count `tool_guard_degraded`; neither path raises an unhandled error into the copilot stream or the MCP session.
-- [ ] The decision uses only the server-derived `IdentityScope`; no tool argument can name a scope, domain or policy to widen or skip the check (the existing scope-shaped-key refusal runs first), and the decision never returns ids from domains outside the scope.
-- [ ] The decision adds no I/O to the call path beyond the decider's in-memory snapshot; a test pins that `invoke` makes no store call when the snapshot is fresh.
-- [ ] `GET /api/v1/governance/enforcement/tools/bindings` and `.../decisions/summary` (counts by effect, point, tool, last 24 hours; no arguments) are scope-filtered, in the route inventories and deny every ABAC dimension; the PRP-112 bindings page shows the tool, MCP-server and MCP-client rows with the capability statement "blocks NeuroSphere's own tool calls only".
+- [x] Given no binding for the point in the caller's domains, When a tool is invoked, Then the call behaves exactly as today (existing `packages/core/tests/copilot`, `services/api/tests/copilot_api` and `services/api/tests/mcp_api` pass unchanged) and no decision record is written.
+- [x] Given a published policy with a `tool_call` binding in `audit` whose rule matches the tool (for example `registration_required` or `data_sensitivity_access` over the tool's catalog edges), When the copilot invokes it, Then the handler runs, the result is unchanged, and one `govpolicy.decide` audit record with effect `audit`, the rule ids, the point and the tool name is written; the tool arguments appear nowhere in audit, logs or metrics.
+- [x] Given the same binding moved to `enforce` by an approved `enforcement_mode_change`, Then the handler is never called (asserted with a spy), the caller gets `forbidden` reason `policy_denied` with the policy and rule ids only, and a `govpolicy.decide` record with effect `deny` is written.
+- [x] The same holds for an MCP client call through point `mcp_server` (the NeuroSphere MCP server's tools) and for an outbound external call through point `mcp_client`, where a deny happens before any connection is opened (asserted with the transport fake: zero requests).
+- [x] A binding with `target` set to one tool or one server applies only to it; a binding with `target` null applies to every tool of that point in its domain; customer-wide policies apply in every domain the caller's scope holds.
+- [ ] Given an active PRP-105 exception for the subject and rule, Then an `enforce` decision is `allow` with the exception id in the record. NOT MET as written: the decision is `allow` with the exception id on the `ToolDecision`, but allows are counted, not written to audit (clarification 6), so no record carries the id (follow-up).
+- [x] Given the decider unavailable or its snapshot stale beyond twice the cache lifetime, Then `enforce` bindings deny with `policy_unavailable` (fail closed inside NeuroSphere's own boundary) and `audit` bindings allow and count `tool_guard_degraded`; neither path raises an unhandled error into the copilot stream or the MCP session.
+- [x] The decision uses only the server-derived `IdentityScope`; no tool argument can name a scope, domain or policy to widen or skip the check (the existing scope-shaped-key refusal runs first), and the decision never returns ids from domains outside the scope.
+- [x] The decision adds no I/O to the call path beyond the decider's in-memory snapshot; a test pins that `invoke` makes no store call when the snapshot is fresh.
+- [x] `GET /api/v1/governance/enforcement/tools/bindings` and `.../decisions/summary` (counts by effect, point, tool, last 24 hours; no arguments) are scope-filtered, in the route inventories and deny every ABAC dimension; the PRP-112 bindings page shows the tool, MCP-server and MCP-client rows with the capability statement "blocks NeuroSphere's own tool calls only".
 - PRP exit: touched suites, `tests/security/authz`, frontend lint/typecheck/test, ruff, pyright, `validate_planning.py` pass; PR open, CI green.
 
 ## Clarifications (decided)
@@ -254,20 +255,20 @@ Guards for tool calls inside third-party agents, SaaS assistants or customer cod
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | review | prp-113-tool-call-guard (single session) | `test_registry_hook.py` 11 passed |
+| 2 | review | prp-113-tool-call-guard | core guard; `governance_enforcement_tools` 32 passed |
+| 3 | review | prp-113-tool-call-guard | builder + copilot/MCP server wiring; `test_wiring.py` |
+| 4 | review | prp-113-tool-call-guard | MCP client guard; `test_mcp_client_guard.py`, `mcp_api` 205 passed |
+| 5 | review | prp-113-tool-call-guard | two read routes; `test_routes.py`; openapi, reference docs, goldens regenerated |
+| 6 | review | prp-113-tool-call-guard | rows on `/governance/enforcement`; vitest 115 passed, enforcement e2e 5 passed |
+| 7 | review | prp-113-tool-call-guard | `tests/security/authz` 2193 passed, `tests/security/tool_guard` 10 passed |
+| 8 | review | prp-113-tool-call-guard | runbook, nav, changelog, Tier-3 regenerated |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files or calling raw APIs):
+- Date and PR: 2026-12-17, PR on branch `prp-113-tool-call-guard` (number in the PR itself).
+- Deviations: the copilot engine is built per request with no app reference, so the builder re-publishes `app.state.copilot_extra_ports` as `GuardedExtraPorts` (the guard rides in the extra ports) instead of the engine reading `app.state.tool_guard` (clarification 5). The builder sits between `governance` and `admin` in `default_builders`. Only `data_sensitivity_access` binds to these points in PRP-105's `POINTS_BY_RULE_KIND`, so it is the only rule kind exercised (clarification 3 listed more). The MCP client adapter raises a plain `ForbiddenError` with the same reason and detail as `ToolPolicyDeniedError`, because the client package may not import the copilot package (PRP-22 isolation test). The summary route counts from the guard's in-process counters (`source: process`), not an audit search. External server ids are always derived; no catalog `McpServer` lookup.
+- Descoped items: none.
+- OPEN gates: `verify-gates.ps1 -Mode full` not run locally (CI runs the full suite). Criterion 6 not met as written (no record carries the exception id on an allow).
+- Env vars for the operator: `NS_TOOL_GUARD_ENABLED` (default true; false removes the hook, logged at startup).
+- Follow-up issues: saved-report runs (`reports/service.py`, composed in `planes.py`) invoke registry tools without the guard; exception id on an allow is not audited; catalog `McpServer` id lookup for external servers; durable (audit-search) summary counts.
+- Product check: yes for reading (bindings page rows and counts) and for switching the guard off (one env var). Moving a binding to enforce goes through the existing approved `enforcement_mode_change` action on the policy page.
