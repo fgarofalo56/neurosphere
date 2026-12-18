@@ -159,6 +159,7 @@ nav:
       - runbooks/content-classification.md
       - runbooks/interaction-audit.md
       - runbooks/governance-policy.md
+      - runbooks/gateway-enforcement.md
       - runbooks/notifications.md
       - runbooks/connector-runner.md
       - runbooks/platform-control.md

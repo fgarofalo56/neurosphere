@@ -82,8 +82,11 @@ from neurosphere_workers.actions.targets import (
     ACTION_KIND_MISMATCH,
     DEFAULT_ACTION_CONNECTORS,
     GATEWAY_DOMAIN_MISMATCH,
+    GATEWAY_ENFORCEMENT_REASONS,
     GATEWAY_LOOKUP_UNCONFIGURED,
+    GatewayEnforcementSources,
     check_gateway_binding,
+    check_gateway_enforcement,
     resolve_connector,
 )
 
@@ -123,6 +126,7 @@ _RESOLVE_REASONS: Final = frozenset(
         GATEWAY_DOMAIN_MISMATCH,
         GATEWAY_LOOKUP_UNCONFIGURED,
         GATEWAY_NOT_REGISTERED,
+        *GATEWAY_ENFORCEMENT_REASONS,
     }
 )
 
@@ -257,6 +261,8 @@ class ActionExecutor:
     the target's ``entity_type`` refines it (core ``TARGET_KIND_CONNECTORS``). ``gateways`` is the
     gateway registry lookup the APIM gateway connector's binding is checked against (the gateway
     must be registered in the intent's domain); without it APIM intents fail closed.
+    ``gateway_enforcement`` is the policy and binding stores a ``gateway_policy_apply`` is
+    re-compiled against before its first apply (PRP-112); without it that kind fails closed.
     ``worker_id`` names the lease owner. ``lease`` is renewed on every phase write and every
     ``lease_renewal`` while a connector apply/rollback runs; it must be at least
     ``max_connector_call`` (the declared longest single connector call) and more than twice
@@ -279,6 +285,7 @@ class ActionExecutor:
         sleep: Sleep = asyncio.sleep,
         on_finished: FinishedHook | None = None,
         gateways: GatewayModeLookup | None = None,
+        gateway_enforcement: GatewayEnforcementSources | None = None,
     ) -> None:
         if not isinstance(execution_control, ExecutionControl):
             raise TypeError("execution_control is required: the emergency disable is mandatory")
@@ -304,6 +311,7 @@ class ActionExecutor:
         self._sleep = sleep
         self._on_finished = on_finished
         self._gateways = gateways
+        self._gateway_enforcement = gateway_enforcement
 
     @property
     def worker_id(self) -> str:
@@ -406,6 +414,15 @@ class ActionExecutor:
                 domain_id=stored.domain_id,
                 intent=stored.intent,
             )
+            if not after_apply:
+                # Before the first write only: once an apply may have happened, recovery must
+                # still discover and roll back whatever the binding now says.
+                await check_gateway_enforcement(
+                    stored.intent,
+                    self._gateway_enforcement,
+                    customer_id=stored.customer_id,
+                    domain_id=stored.domain_id,
+                )
             return connector
         except CapabilityUnavailableError as exc:
             reason = exc.reason if exc.reason in _RESOLVE_REASONS else CAPABILITY_UNAVAILABLE

@@ -226,6 +226,7 @@ def test_worker_uses_the_one_core_action_kind_table() -> None:
         "mcp_server_publish": "apim-gateway",
         "mcp_server_unpublish": "apim-gateway",
         "gateway_mode_change": "apim-gateway",
+        "gateway_policy_apply": "apim-gateway",  # PRP-112
         "deploy_plan_apply": "deploy-orchestrator",
         "deploy_uninstall": "deploy-orchestrator",
         # PRP-108: the platform-control governance kinds.

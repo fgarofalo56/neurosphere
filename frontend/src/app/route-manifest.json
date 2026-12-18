@@ -43,6 +43,7 @@
     "/finops/forecast",
     "/gateways",
     "/gateways/detail",
+    "/governance/enforcement",
     "/governance/exceptions",
     "/governance/policies",
     "/governance/policy",

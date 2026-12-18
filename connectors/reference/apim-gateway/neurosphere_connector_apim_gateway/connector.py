@@ -96,6 +96,9 @@ ACTION_KINDS: Final = (
     "mcp_server_unpublish",
     # PRP-34 item 2: the audited observe/manage switch (target ``apim_gateway_mode``).
     "gateway_mode_change",
+    # PRP-112: a governance model allow-list on NeuroSphere-owned grant products (target
+    # ``enforcement_binding``, ``enforcement.GatewayPolicyTranslator``).
+    "gateway_policy_apply",
 )
 # v2 tiers are unverified in Government (PRP-34 gotcha); manage stays disabled until this row
 # says ``available``.
@@ -103,6 +106,15 @@ GOVERNMENT_ROW: Final = "apim.backend_pool.government.any.standard_v2"
 
 #: Refusal when a diff grammar does not belong to the intent's action kind (PRP-34 item 10).
 ACTION_KIND_MISMATCH: Final = "action_kind_mismatch"
+
+
+@runtime_checkable
+class _Resolving(Protocol):
+    """A translator whose desired state depends on the gateway (PRP-112): it plans with reads."""
+
+    async def resolve(
+        self, arm: ApimArm, gateway: GatewayRef, request: WriteRequest
+    ) -> list[ResourceSpec]: ...
 
 
 @runtime_checkable
@@ -234,6 +246,14 @@ class ApimGatewayConnector:
             )
         return translator
 
+    async def _specs(
+        self, translator: IntentTranslator, request: WriteRequest
+    ) -> list[ResourceSpec]:
+        """``resolve`` (reads) when the translator offers it, else the pure ``specs``."""
+        if isinstance(translator, _Resolving):
+            return list(await translator.resolve(self._arm, self.gateway, request))
+        return translator.specs(self.gateway, request)
+
     async def _current_version(self, translator: IntentTranslator, request: WriteRequest) -> str:
         return await translator.current_version(self._arm, self.gateway, request)
 
@@ -243,7 +263,7 @@ class ApimGatewayConnector:
         self._refuse_cloud()
         translator = self._translator(request)
         await self._mode.require_manage()
-        specs = translator.specs(self.gateway, request)
+        specs = await self._specs(translator, request)
         current = await self._current_version(translator, request)
         if current != request.target_version:
             raise StaleVersionError("target changed", reason="target_version_changed")
@@ -346,7 +366,7 @@ class ApimGatewayConnector:
             return await self._mode_handler().verify(request)
         self._refuse_cloud()
         translator = self._translator(request)
-        specs = translator.specs(self.gateway, request)
+        specs = await self._specs(translator, request)
         observed: dict[str, Any] = {}
         checks: list[PatchOperation] = []
         for spec in specs:

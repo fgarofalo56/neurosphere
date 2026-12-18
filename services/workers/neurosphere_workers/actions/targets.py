@@ -20,16 +20,25 @@ With the intent at hand it also ties the diff grammar to the action kind through
 ``check_action`` (PRP-34 item 10: ``WriteRequest`` carries no kind, so e.g. a ``remove`` stage
 under ``mcp_server_publish`` or an unpublish diff under ``grant_publish`` is refused here,
 ``action_kind_mismatch``, before any connector call).
+
+:func:`check_gateway_enforcement` is the execution-time precondition of ``gateway_policy_apply``
+(PRP-112 review): it re-reads the binding and its published policy and requires the intent's
+plan to equal :func:`compile_binding` over them (``apply`` needs the binding in ``enforce``,
+``remove`` needs ``audit``/``off``). The draft route checks the same, but a binding can change
+between approval and execution, and the connector never reads the binding.
 """
 
 from __future__ import annotations
 
+import builtins
 import re
 from collections.abc import Mapping
-from typing import Final
+from dataclasses import dataclass
+from typing import Final, Protocol
 
 from neurosphere_connector.write import WriteConnector, WriteRequest, WriteTargetRegistry
 from neurosphere_contracts.actions.v1.action_intent import ActionIntent
+from neurosphere_contracts.policy.v1.policy_definition import PolicyDefinition
 from neurosphere_core.actions.targets import (
     ACTION_CONNECTORS,
     APIM_GATEWAY_CONNECTOR,
@@ -39,13 +48,40 @@ from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaErr
 from neurosphere_core.gateway.mode import GATEWAY_NOT_REGISTERED
 from neurosphere_core.gateway.models import GATEWAY_ID_PATTERN
 from neurosphere_core.gateway.store import GatewayModeLookup
+from neurosphere_core.governance.enforcement.gateway import (
+    ALLOW_LIST_EMPTY,
+    BINDING_NOT_ENFORCE,
+    BINDING_NOT_GATEWAY,
+    BINDING_STILL_ENFORCED,
+    CANARY_REQUIRED,
+    DEPLOYMENT_NAME_INVALID,
+    DEPLOYMENT_OUT_OF_SCOPE,
+    GATEWAY_POLICY_APPLY_KIND,
+    GATEWAY_TARGET_REQUIRED,
+    GOVERNMENT_AUDIT_ONLY,
+    NO_OWNED_PRODUCTS,
+    POLICY_MISMATCH,
+    POLICY_NOT_PUBLISHED,
+    RULE_KIND_NOT_GATEWAY,
+    compile_binding,
+    parse_apply_diff,
+)
+from neurosphere_core.governance.policy.actions import binding_canonical_id
+from neurosphere_core.governance.policy.store import (
+    BINDING_NOT_FOUND,
+    StoredBinding,
+    StoredPolicy,
+)
 
 __all__ = [
     "ACTION_KIND_MISMATCH",
     "DEFAULT_ACTION_CONNECTORS",
     "GATEWAY_DOMAIN_MISMATCH",
+    "GATEWAY_ENFORCEMENT_REASONS",
     "GATEWAY_LOOKUP_UNCONFIGURED",
+    "GatewayEnforcementSources",
     "check_gateway_binding",
+    "check_gateway_enforcement",
     "connector_name",
     "resolve_connector",
 ]
@@ -146,3 +182,109 @@ async def check_gateway_binding(
         raise _unavailable(
             "the diff does not belong to the intent's action kind", ACTION_KIND_MISMATCH
         ) from None
+
+
+class _BindingReader(Protocol):
+    async def get(self, customer_id: str, binding_id: str) -> StoredBinding | None: ...
+
+
+class _PolicyReader(Protocol):
+    async def versions(
+        self, customer_id: str, policy_id: str, *, limit: int = 100
+    ) -> builtins.list[StoredPolicy]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayEnforcementSources:
+    """The PRP-105 policy and binding stores the gateway enforcement precondition reads."""
+
+    policies: _PolicyReader
+    bindings: _BindingReader
+
+
+#: Closed reasons :func:`check_gateway_enforcement` refuses with (all final, never retried).
+GATEWAY_ENFORCEMENT_REASONS: Final = frozenset(
+    {
+        ALLOW_LIST_EMPTY,
+        BINDING_NOT_ENFORCE,
+        BINDING_NOT_FOUND,
+        BINDING_NOT_GATEWAY,
+        BINDING_STILL_ENFORCED,
+        CANARY_REQUIRED,
+        DEPLOYMENT_NAME_INVALID,
+        DEPLOYMENT_OUT_OF_SCOPE,
+        GATEWAY_TARGET_REQUIRED,
+        GOVERNMENT_AUDIT_ONLY,
+        NO_OWNED_PRODUCTS,
+        POLICY_MISMATCH,
+        POLICY_NOT_PUBLISHED,
+        RULE_KIND_NOT_GATEWAY,
+        "nothing_to_remove",
+    }
+)
+
+
+async def _published(
+    sources: GatewayEnforcementSources, customer_id: str, policy_id: str
+) -> PolicyDefinition:
+    versions = await sources.policies.versions(customer_id, policy_id)
+    published = [s.policy for s in versions if s.policy.status == "published"]
+    if not published:
+        raise _unavailable("the binding's policy is not published", POLICY_NOT_PUBLISHED)
+    return max(published, key=lambda p: p.policy_version)
+
+
+async def check_gateway_enforcement(
+    intent: ActionIntent,
+    sources: GatewayEnforcementSources | None,
+    *,
+    customer_id: str,
+    domain_id: str,
+) -> None:
+    """Refuse a ``gateway_policy_apply`` whose plan is not what the binding compiles to NOW.
+
+    No-op for every other kind. Fails closed without ``sources`` (``gateway_lookup_unconfigured``).
+    Re-reads the binding (in the intent's domain, not retired) and its latest published policy and
+    compiles them with the plan's own gateway, stage, rollout, products and records: the binding
+    mode (``binding_not_enforce`` / ``binding_still_enforced``) and every policy-derived field
+    (allow-list, models, policy version) must match, otherwise ``policy_mismatch``. Products and
+    records are re-checked by the connector against its apply records while it plans. A store
+    outage propagates (the pass is deferred).
+    """
+    if intent.action_kind != GATEWAY_POLICY_APPLY_KIND:
+        return
+    if sources is None:
+        raise _unavailable(
+            "the policy and binding stores are not wired", GATEWAY_LOOKUP_UNCONFIGURED
+        )
+    try:
+        plan = parse_apply_diff(intent.proposed_diff)
+    except InvalidSchemaError:
+        raise _unavailable(
+            "the diff is not a gateway enforcement plan", ACTION_KIND_MISMATCH
+        ) from None
+    stored = await sources.bindings.get(customer_id, plan.binding_id)
+    binding = stored.binding if stored is not None and not stored.retired else None
+    if (
+        binding is None
+        or binding.domain_id.root != domain_id
+        or binding_canonical_id(binding) != plan.binding_target
+        or intent.target.canonical_id != plan.binding_target
+    ):
+        raise _unavailable("no such binding in the intent's domain", BINDING_NOT_FOUND)
+    definition = await _published(sources, customer_id, binding.policy_id.root)
+    try:
+        expected = compile_binding(
+            definition,
+            binding,
+            plan.products,
+            stage=plan.stage,
+            rollout=plan.rollout,
+            records=plan.records,
+            gateway_id=plan.gateway_id,
+        )
+    except (InvalidSchemaError, CapabilityUnavailableError) as exc:
+        reason = exc.reason if exc.reason in GATEWAY_ENFORCEMENT_REASONS else POLICY_MISMATCH
+        raise _unavailable("the binding no longer compiles to this plan", reason) from None
+    if expected != plan:
+        raise _unavailable("the plan differs from the binding's published policy", POLICY_MISMATCH)

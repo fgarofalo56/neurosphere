@@ -348,6 +348,9 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
     "/governance/violations": _SHELL,
     "/governance/violation": _SHELL,
     "/governance/exceptions": _SHELL,
+    # PRP-112 item 6: the bindings list reads the gateway enforcement routes; nothing is seeded,
+    # so the page shows its empty or forbidden state like the policy lists.
+    "/governance/enforcement": _SHELL,
     # PRP-109 item 3: the trail page reads GET /api/v1/governance/trail?violation_id=<uuid> only
     # when the URL carries an id; the manifest sample has none, so the page makes no call. The
     # route is covered by its own route tests (services/api/tests/governance_trail) and the page,

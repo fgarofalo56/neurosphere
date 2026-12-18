@@ -33,6 +33,11 @@ from neurosphere_connector_apim_gateway.connector import (
     manifest_actions,
 )
 from neurosphere_connector_apim_gateway.dispatch import GrantDispatchTranslator, default_translators
+from neurosphere_connector_apim_gateway.enforcement import (
+    GatewayPolicyTranslator,
+    gov_fragment_id,
+    render_gov_fragment,
+)
 from neurosphere_connector_apim_gateway.gateway import GatewayRef
 from neurosphere_connector_apim_gateway.inmemory import InMemoryApim
 from neurosphere_connector_apim_gateway.mode import MODE_TARGET_TYPE, GatewayModeHandler
@@ -74,6 +79,7 @@ __all__ = [
     "ApplyRecordStore",
     "ArmResource",
     "GatewayModeHandler",
+    "GatewayPolicyTranslator",
     "GatewayRef",
     "GatewayResourcesTranslator",
     "GrantDispatchTranslator",
@@ -92,6 +98,8 @@ __all__ = [
     "build_plan",
     "create_apim_connector",
     "default_translators",
+    "gov_fragment_id",
     "manifest_actions",
+    "render_gov_fragment",
     "resource_pointer",
 ]

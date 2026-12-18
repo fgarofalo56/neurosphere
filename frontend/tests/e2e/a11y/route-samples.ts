@@ -126,6 +126,13 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     persona: "auditor",
   },
   {
+    // PRP-112 item 6: the gateway bindings of the policy fixture domain (Viewer persona reads).
+    pattern: "/governance/enforcement",
+    name: "governance enforcement",
+    url: `/governance/enforcement?${gq()}`,
+    ready: "[data-testid='enforcement-binding']",
+  },
+  {
     pattern: "/governance/exceptions",
     name: "governance exceptions",
     url: `/governance/exceptions?${gq()}`,

@@ -19,6 +19,7 @@ import { workspaceRoutes } from "../features/workspaces";
 import { catalogExplorerRoutes } from "../features/catalog/routes";
 import { auditRoutes } from "../features/audit/routes";
 import { interactionsRoutes } from "../features/interactions/routes";
+import { governanceEnforcementRoutes } from "../features/governance/enforcement/routes";
 import { governancePolicyRoutes } from "../features/governance/policy/routes";
 import { governanceTrailRoutes } from "../features/governance/trail/routes";
 import { curationRoutes } from "../features/curation/routes";
@@ -59,6 +60,7 @@ export const appRoutes: readonly RouteObject[] = [
   ...interactionsRoutes,
   ...governancePolicyRoutes,
   ...governanceTrailRoutes,
+  ...governanceEnforcementRoutes,
   ...finopsRoutes,
   ...federationRoutes,
   ...deployRoutes,

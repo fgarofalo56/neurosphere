@@ -124,6 +124,21 @@ codes, never bodies. Log lines carry step index, operation, type and ownership o
 single-quoted so every rendered document parses as XML. A test renders every template variant and
 parses it.
 
+## Governance enforcement (PRP-112)
+
+`GatewayPolicyTranslator` (`enforcement.py`, registered in the default translators) handles
+target kind `enforcement_binding` for the `gateway_policy_apply` action. It renders
+`gov-model-allow.xml` (`policies/governance.py`) into one fragment per binding, named
+`ns-gov-` plus 12 hex of SHA-256 over the binding id, and adds an `include-fragment` of it to each
+`ns-grant-*` product policy that a grant publish apply record shows NeuroSphere created. Rollout
+`canary` touches one product, `all` every owned product (only after a verified canary); `remove`
+restores the product policies and deletes the fragment. Any other fragment or product policy is
+refused with `resource_not_owned`. The allowed deployment names are checked against `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` before rendering, so no
+caller or model text reaches the XML; `policy_xml` refuses DTDs and entities and documents over
+256 KiB. Grant re-plans keep existing `ns-gov-*` includes. What Learn verifies and what stays open
+is in `ENFORCEMENT-VERIFICATION.md`; the runbook is `docs/runbooks/gateway-enforcement.md`.
+Verified on the in-memory twin only; the live step of G17 is OPEN (PRP-136).
+
 ## MCP server publication (PRP-34 item 6)
 
 `mcp.McpServerTranslator` handles target kind `mcp_server` (the catalog `McpServer`) for

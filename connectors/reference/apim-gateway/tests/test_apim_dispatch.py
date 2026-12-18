@@ -35,6 +35,7 @@ from neurosphere_connector_apim_gateway.dispatch import (
     GrantDispatchTranslator,
     grant_diff_family,
 )
+from neurosphere_connector_apim_gateway.enforcement import GatewayPolicyTranslator
 from neurosphere_connector_apim_gateway.grants import (
     APPLY_RECORD_PATH,
     PUBLICATION_PATH,
@@ -140,8 +141,14 @@ def test_default_translators_cover_every_apim_target_kind() -> None:
     records = InMemoryApplyRecordStore()
     translators = default_translators(records=records, paths=None)
     kinds = [t.entity_types for t in translators]
-    assert kinds == [frozenset({"apim_backend"}), frozenset({"grant"}), frozenset({"mcp_server"})]
-    swap, grant, mcp = translators
+    assert kinds == [
+        frozenset({"apim_backend"}),
+        frozenset({"grant"}),
+        frozenset({"mcp_server"}),
+        frozenset({"enforcement_binding"}),  # PRP-112
+    ]
+    swap, grant, mcp, governance = translators
+    assert isinstance(governance, GatewayPolicyTranslator)
     assert isinstance(swap, BackendSwapTranslator)
     assert isinstance(grant, GrantDispatchTranslator)
     assert isinstance(grant.cap, BudgetCapTranslator)

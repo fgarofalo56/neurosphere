@@ -227,7 +227,13 @@ def _translators(connector: object) -> dict[str, Any]:
 async def test_composition_registers_the_default_translators() -> None:
     world = await grant_world()
     translators = _translators(world.connector)
-    assert set(translators) == {"apim_gateway", "apim_backend", "grant", "mcp_server"}
+    assert set(translators) == {
+        "apim_gateway",
+        "apim_backend",
+        "grant",
+        "mcp_server",
+        "enforcement_binding",  # PRP-112
+    }
     grant = translators["grant"]
     assert isinstance(grant, GrantDispatchTranslator)
     assert isinstance(grant.publication, GrantPublicationTranslator)
