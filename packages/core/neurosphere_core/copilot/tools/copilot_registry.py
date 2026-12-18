@@ -18,10 +18,17 @@ Ownership of ``registry.py`` (and so of both seams) is handed to PRP-113/116 aft
 Tool availability: ``graph_query`` needs a bound ``graph``; ``recommend_agent`` needs a bound
 ``matcher``; ``get_timeline`` is always present (its ``changes`` section reports
 ``change_log_unavailable`` when no ``changes`` reader is bound).
+
+PRP-116: ``governance`` is a port SOURCE, resolved each time a registry is built (once per turn),
+so a governance component installed after the copilot builder ran is picked up and a disabled
+one (``None``) removes the governance tools. Each governance tool is registered only when its
+ports are bound (``governance_specs``). ``COPILOT_TOOL_NAMES`` stays the PRP-78 list; the
+governance names are ``GOVERNANCE_TOOL_NAMES``.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -32,6 +39,11 @@ from neurosphere_core.copilot.tools.builtin import (
     ToolDependencies,
     build_default_registry,
 )
+from neurosphere_core.copilot.tools.governance_ports import (
+    GovernancePortSource,
+    GovernanceToolContext,
+)
+from neurosphere_core.copilot.tools.governance_tools import GOVERNANCE_TOOL_NAMES, governance_specs
 from neurosphere_core.copilot.tools.graph import graph_query_spec
 from neurosphere_core.copilot.tools.matching import recommend_agent_spec
 from neurosphere_core.copilot.tools.models import FreshnessPolicy
@@ -57,9 +69,12 @@ from neurosphere_core.scope import IdentityScope
 
 __all__ = [
     "COPILOT_TOOL_NAMES",
+    "GOVERNANCE_TOOL_NAMES",
     "CopilotToolDependencies",
     "build_copilot_registry",
 ]
+
+_LOG = logging.getLogger("neurosphere.copilot.tools")
 
 COPILOT_TOOL_NAMES: Final = (*TOOL_NAMES, "graph_query", "get_timeline", "recommend_agent")
 
@@ -84,6 +99,10 @@ class CopilotToolDependencies:
     changes: ChangeLogReader | None = None
     matcher: AgentMatchReader | None = None
     preferred_domains: Callable[[IdentityScope], Sequence[str]] | None = None
+    governance: GovernancePortSource | None = None
+    """PRP-116: resolves the governance tool ports per registry build (``None`` = no tools)."""
+    correlation_id: str = "copilot-turn"
+    """The turn's correlation id (the governance draft tools' audit records carry it)."""
 
 
 def build_copilot_registry(
@@ -132,5 +151,35 @@ def build_copilot_registry(
                 preferred_domains=deps.preferred_domains,
             )
         )
+    specs.extend(_governance(deps))
     specs.extend(extra_specs)
     return ToolRegistry(specs, sink=sink, observer=observer)  # duplicates raise ValueError
+
+
+def _governance(deps: CopilotToolDependencies) -> list[ToolSpec]:
+    """The governance tools whose ports the source binds now (channel ``chat``).
+
+    A source that raises registers nothing (logged without values): a governance component that
+    cannot answer must never take the copilot's other tools down with it.
+    """
+    if deps.governance is None:
+        return []
+    try:
+        ports = deps.governance()
+    except Exception as exc:
+        _LOG.warning(
+            "copilot governance tools not registered", extra={"error_type": type(exc).__name__}
+        )
+        return []
+    if ports is None:
+        return []
+    return governance_specs(
+        GovernanceToolContext(
+            ports=ports,
+            channel="chat",
+            correlation_id=deps.correlation_id,
+            drafter=deps.drafter,
+            clock=deps.clock,
+            freshness=deps.freshness,
+        )
+    )
