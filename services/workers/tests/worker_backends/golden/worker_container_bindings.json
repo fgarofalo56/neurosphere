@@ -20,10 +20,12 @@
       "admin_config",
       "admin_config",
       "admin_config",
+      "admin_config",
       "aggregates",
       "audit",
       "audit_tail",
       "catalog",
+      "cost-ledger",
       "hitl_decisions",
       "hitl_items",
       "interaction_capture_policies",
@@ -62,10 +64,12 @@
       "admin_config",
       "admin_config",
       "admin_config",
+      "admin_config",
       "aggregates",
       "audit",
       "audit_tail",
       "catalog",
+      "cost-ledger",
       "deploy_plan_approvals",
       "gateways",
       "hitl_decisions",
@@ -135,6 +139,24 @@
     ],
     "cosmos_requested": [
       "admin_config"
+    ]
+  },
+  "budget_eval": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosAdminConfigRepository -> cosmos:admin_config",
+      "neurosphere_core:CosmosLedgerStore -> cosmos:cost-ledger",
+      "neurosphere_core:CosmosOutboxStore -> cosmos:notification_outbox",
+      "neurosphere_core:CosmosPolicyRepository -> cosmos:policy"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "admin_config",
+      "aggregates",
+      "cost-ledger",
+      "notification_outbox",
+      "policy",
+      "revocations"
     ]
   },
   "connector_runner": {
@@ -409,10 +431,12 @@
       "admin_config",
       "admin_config",
       "admin_config",
+      "admin_config",
       "aggregates",
       "audit",
       "audit_tail",
       "catalog",
+      "cost-ledger",
       "hitl_decisions",
       "hitl_items",
       "notification_outbox",

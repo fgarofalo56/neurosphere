@@ -69,6 +69,8 @@ __all__ = [
 ON_BEHALF_OF_UNRESOLVED: Final = "on_behalf_of_unresolved"
 GOVERNED_ROUTE_REQUIRED: Final = "governed_route_required"
 #: Kinds whose diff only a dedicated route may compile (never caller-supplied).
+#: ``budget_cap_change`` is deliberately absent: the generic route stays PRP-34's approval-gated
+#: cap change (it can raise or restore a cap); the cut-off route adds server-made evidence.
 GOVERNED_ROUTE_KINDS: Final = frozenset({GATEWAY_POLICY_APPLY_KIND})
 
 

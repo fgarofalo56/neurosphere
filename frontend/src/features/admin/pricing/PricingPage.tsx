@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { PageTemplate } from "../../../design-system";
 import { BudgetsPanel } from "./BudgetsPanel";
+import { BudgetStatusPanel } from "./BudgetStatusPanel";
 import { PriceSheetsPanel } from "./PriceSheetsPanel";
 
 export const PRICING_STRINGS = {
@@ -18,6 +19,7 @@ export function PricingPage(): ReactElement {
       help={PRICING_STRINGS.descriptionHelp}
     >
       <PriceSheetsPanel />
+      <BudgetStatusPanel />
       <BudgetsPanel />
     </PageTemplate>
   );

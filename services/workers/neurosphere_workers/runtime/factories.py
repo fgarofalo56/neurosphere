@@ -660,6 +660,13 @@ async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> R
     return await _build(cfg, lifetime)
 
 
+async def build_budget_eval(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    """The ``budget_eval`` role (PRP-115); its builder is imported lazily, as above."""
+    from neurosphere_workers.budget_eval.build import build_budget_eval as _build
+
+    return await _build(cfg, lifetime)
+
+
 def warn_if_actions_idle(registry: WriteTargetRegistry) -> bool:
     """Log one structured warning when no write target is registered; returns True if idle.
 
@@ -2270,6 +2277,7 @@ BUILDERS: Final[Mapping[str, RoleBuilder]] = {
     "policy_eval": build_policy_eval,
     "notifications": build_notifications,
     "connector_runner": build_connector_runner,
+    "budget_eval": build_budget_eval,
 }
 
 

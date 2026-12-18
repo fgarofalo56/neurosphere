@@ -27,7 +27,9 @@ def test_all_expands_to_the_wire_contract_list() -> None:
         "policy_eval",
         "notifications",
         "connector_runner",
+        "budget_eval",
     )
+    assert parse_roles("budget_eval") == ("budget_eval",)
     assert parse_roles("connector_runner") == ("connector_runner",)
     assert "connector_runner" in parse_roles("all")
     assert parse_roles("all") == ROLE_NAMES

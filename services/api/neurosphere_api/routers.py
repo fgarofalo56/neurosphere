@@ -211,6 +211,12 @@ def _register_finops(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_finops_budgets(registry: RouterRegistry) -> None:
+    from neurosphere_api.finops.budgets import register
+
+    register(registry)
+
+
 def _register_mcp_server(registry: RouterRegistry) -> None:
     from neurosphere_api.mcp.server import register
 
@@ -427,6 +433,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_governance_tool_guard,
     _register_notifications_admin,
     _register_interactions,
+    _register_finops_budgets,
 )
 
 

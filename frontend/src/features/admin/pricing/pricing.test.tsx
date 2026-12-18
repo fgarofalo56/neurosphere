@@ -96,6 +96,7 @@ describe("PricingPage", () => {
       const custom = extra?.(req);
       if (custom !== undefined) return custom;
       if (req.url.pathname === "/api/v1/me/domains") return { body: DOMAINS };
+      if (req.url.pathname.startsWith("/api/v1/finops/budgets")) return undefined;
       if (req.url.pathname.endsWith("/price-sheets")) return { body: SHEETS };
       if (req.url.pathname.endsWith("/budgets/finance-monthly")) {
         return { body: BUDGET, headers: { ETag: '"budget-1"' } };
@@ -223,5 +224,108 @@ describe("PricingPage", () => {
     await userEvent.click(dialog().getByRole("button", { name: "Confirm change", hidden: true }));
     expect(await dialog().findByText(/changed since you loaded it/)).toBeTruthy();
     expect(calls.find((c) => c.method === "PUT")?.headers.get("If-Match")).toBe('"budget-1"');
+  });
+
+  const GRANT_ID = "commercial:e2e:catalog:grant:team-chat";
+  const STATUS = {
+    budget_id: "finance-monthly",
+    domain_id: FINANCE,
+    period: "monthly",
+    currency: "USD",
+    limit: "1000",
+    state: "ok",
+    reason: null,
+    spent: "1100.00",
+    lower_bound: true,
+    percent: "110.00",
+    coverage: 0.9,
+    crossed: [50, 100],
+    thresholds: [50, 100],
+    cutoff_threshold: 100,
+    cutoff_crossed: true,
+    projected: "1500.00",
+    projection_label: "run-rate projection",
+    projection_days_of_data: 10,
+    projected_exceeds_limit: true,
+    can_propose: true,
+    gateway_advisory_only: true,
+    cloud: "commercial",
+  };
+
+  it("shows status with a labelled projection, a lower bound and the honesty text", async () => {
+    const { impl } = fakeFetch(
+      handler((req) =>
+        req.url.pathname === "/api/v1/finops/budgets"
+          ? { body: { items: [STATUS], next_cursor: null, truncated: false } }
+          : undefined,
+      ),
+    );
+    renderAdmin(<PricingPage />, impl);
+    const row = await screen.findByTestId("budget-status-row");
+    expect(row.textContent).toContain("at least 110.00% of the limit");
+    expect(row.textContent).toContain("Cut-off threshold reached");
+    expect(row.querySelector("progress")?.getAttribute("aria-label")).toContain("finance-monthly");
+    expect((await screen.findByTestId("budget-projection")).textContent).toContain(
+      "run-rate projection",
+    );
+  });
+
+  it("shows a not-evaluable reason and no propose button", async () => {
+    const stuck = {
+      ...STATUS,
+      state: "not_evaluable",
+      reason: "ledger_has_no_tags",
+      can_propose: false,
+    };
+    const { impl } = fakeFetch(
+      handler((req) =>
+        req.url.pathname === "/api/v1/finops/budgets"
+          ? { body: { items: [stuck], next_cursor: null, truncated: false } }
+          : undefined,
+      ),
+    );
+    renderAdmin(<PricingPage />, impl);
+    const row = await screen.findByTestId("budget-status-row");
+    expect(row.textContent).toContain("Not evaluable: ledger_has_no_tags");
+    expect(screen.queryByRole("button", { name: /Propose cap change/ })).toBeNull();
+  });
+
+  it("drafts a cap proposal with the chosen percentage and no target version", async () => {
+    const { impl, calls } = fakeFetch(
+      handler((req) => {
+        if (req.method === "POST" && req.url.pathname.endsWith("/cutoff-proposal")) {
+          return { status: 201, body: { intent: { intent_id: "i-1", state: "drafted" } } };
+        }
+        return req.url.pathname === "/api/v1/finops/budgets"
+          ? { body: { items: [STATUS], next_cursor: null, truncated: false } }
+          : undefined;
+      }),
+    );
+    renderAdmin(<PricingPage />, impl);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Propose cap change: finance-monthly" }),
+    );
+    const dlg = within(await screen.findByTestId("cutoff-dialog"));
+    expect(dlg.getByText(/A budget is money and a grant cap is tokens/)).toBeTruthy();
+    expect(dlg.getByText(/advisory only/)).toBeTruthy();
+    await userEvent.type(dlg.getByLabelText(/Grant id/), GRANT_ID);
+    await userEvent.click(dlg.getByRole("button", { name: "Draft proposal", hidden: true }));
+    expect((await screen.findByTestId("cutoff-done")).textContent).toContain("Nothing is applied");
+    const post = calls.find(
+      (c) => c.method === "POST" && c.url.pathname.endsWith("/cutoff-proposal"),
+    );
+    expect(post?.body).toMatchObject({ grant_id: GRANT_ID, reduction_percent: 20 });
+    expect(Object.keys(post?.body as object).sort()).toEqual([
+      "grant_id",
+      "idempotency_key",
+      "reduction_percent",
+    ]);
+  });
+
+  it("keeps the rest of the page when status is unavailable", async () => {
+    const { impl } = fakeFetch(handler());
+    renderAdmin(<PricingPage />, impl);
+    expect(await screen.findByTestId("budget-status-unavailable")).toBeTruthy();
+    expect((await screen.findAllByTestId("budget-row")).length).toBe(1);
   });
 });

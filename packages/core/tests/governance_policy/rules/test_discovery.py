@@ -180,7 +180,10 @@ def test_builtin_registration_without_a_finding_reader() -> None:
 
     assert set(registry.available_kinds) == set(BUILTIN_KINDS) - {"content_rule"}
     assert registry.unavailable_reason("content_rule") == "finding_reader_unbound"
-    for later in ("budget", "identity_entitlement", "required_attestation"):
+    # PRP-115 ships the ``budget`` plugin; with no Cosmos client it declines for the deployment.
+    assert registry.status("budget") == "evaluator_unavailable"
+    assert registry.unavailable_reason("budget") == "unavailable_in_deployment"
+    for later in ("identity_entitlement", "required_attestation"):
         assert registry.status(later) == "evaluator_unavailable"
         assert registry.unavailable_reason(later) == "no_evaluator"
 
@@ -189,7 +192,9 @@ def test_builtin_registration_with_a_finding_reader() -> None:
     registry = build_rule_registry(_ctx(), finding_reader=FakeFindingReader())
 
     assert set(registry.available_kinds) == set(BUILTIN_KINDS)
-    assert registry.unavailable_kinds == ()
+    assert [(u.kind, u.reason) for u in registry.unavailable_kinds] == [
+        ("budget", "unavailable_in_deployment")
+    ]
 
 
 def test_duplicate_register_is_refused() -> None:

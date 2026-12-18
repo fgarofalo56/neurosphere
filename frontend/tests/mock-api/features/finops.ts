@@ -93,10 +93,73 @@ function series(
   };
 }
 
+/** PRP-115: synthetic budget status, one budget past its cut-off and one with no ledger tags. */
+const BUDGETS_PATH = "/api/v1/finops/budgets";
+const PROPOSAL_PATH = /^\/api\/v1\/finops\/budgets\/[^/]+\/cutoff-proposal$/;
+
+function budgetStatus(id: string, domain: string, over: Record<string, unknown>) {
+  return {
+    budget_id: id,
+    domain_id: domain,
+    period: "monthly",
+    currency: "USD",
+    limit: "1000",
+    state: "ok",
+    reason: null,
+    spent: "1100.00",
+    lower_bound: false,
+    percent: "110.00",
+    coverage: 1,
+    crossed: [50, 80, 100],
+    thresholds: [50, 80, 100],
+    cutoff_threshold: 100,
+    cutoff_crossed: true,
+    projected: "1500.00",
+    projection_label: "run-rate projection",
+    projection_days_of_data: 10,
+    projected_exceeds_limit: true,
+    can_propose: true,
+    gateway_advisory_only: false,
+    cloud: "commercial",
+    ...over,
+  };
+}
+
+function handleBudgets(ctx: Parameters<FeatureMockHandler>[0], url: URL): boolean {
+  if (ctx.req.method === "GET" && url.pathname === BUDGETS_PATH) {
+    const items = ctx.readableDomains.flatMap((d, i) => [
+      budgetStatus(`synthetic-${i}-monthly`, d, {}),
+      budgetStatus(`synthetic-${i}-tagged`, d, {
+        state: "not_evaluable",
+        reason: "ledger_has_no_tags",
+        spent: null,
+        percent: null,
+        crossed: [],
+        cutoff_crossed: false,
+        projected: null,
+        projection_label: null,
+        projection_days_of_data: null,
+        projected_exceeds_limit: false,
+        can_propose: false,
+      }),
+    ]);
+    ctx.res.writeHead(200, { "content-type": "application/json", ...ctx.cors });
+    ctx.res.end(JSON.stringify({ items, next_cursor: null, truncated: false }));
+    return true;
+  }
+  if (ctx.req.method === "POST" && PROPOSAL_PATH.test(url.pathname)) {
+    ctx.res.writeHead(201, { "content-type": "application/json", ...ctx.cors });
+    ctx.res.end(JSON.stringify({ intent: { intent_id: "synthetic-intent-1", state: "drafted" } }));
+    return true;
+  }
+  return false;
+}
+
 export const handle: FeatureMockHandler = (ctx) => {
   // Registry tests pass an empty context to prove placeholders stay inert; stay inert too.
   const url = (ctx as { url?: URL }).url;
   if (url === undefined) return false;
+  if (handleBudgets(ctx, url)) return true;
   const m = FORECAST_PATH.exec(url.pathname);
   if (m === null || ctx.req.method !== "GET") return false;
   const domain = decodeURIComponent(m[1] ?? "");

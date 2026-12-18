@@ -130,3 +130,63 @@ export function useRetireBudget() {
     BudgetView
   >((v) => ({ method: "DELETE", path: pricingPaths.budget(v.budgetId), ifMatch: v.etag }));
 }
+
+export const BUDGET_STATUS_KEY = "finops-budget-status";
+const FINOPS_BUDGETS_API = "/api/v1/finops/budgets";
+
+/** PRP-115: one budget's evaluation (`GET /api/v1/finops/budgets`). Money is a decimal string. */
+export interface BudgetStatusView {
+  readonly budget_id: string;
+  readonly domain_id: string;
+  readonly period: string;
+  readonly currency: string;
+  readonly limit: string;
+  readonly state: "ok" | "no_data" | "not_evaluable";
+  readonly reason: string | null;
+  readonly spent: string | null;
+  readonly lower_bound: boolean;
+  readonly percent: string | null;
+  readonly coverage: number | null;
+  readonly crossed: readonly number[];
+  readonly thresholds: readonly number[];
+  readonly cutoff_threshold: number | null;
+  readonly cutoff_crossed: boolean;
+  readonly projected: string | null;
+  readonly projection_label: string | null;
+  readonly projection_days_of_data: number | null;
+  readonly projected_exceeds_limit: boolean;
+  readonly can_propose: boolean;
+  readonly gateway_advisory_only: boolean;
+  readonly cloud: string;
+}
+export interface BudgetStatusPage {
+  readonly items: readonly BudgetStatusView[];
+  readonly next_cursor: string | null;
+  readonly truncated: boolean;
+}
+export interface CutoffProposalBody {
+  readonly grant_id: string;
+  readonly reduction_percent: number;
+  readonly idempotency_key: string;
+}
+export interface CutoffProposalView {
+  readonly intent: { readonly intent_id: string; readonly state: string };
+}
+
+export function useBudgetStatuses() {
+  return useAdminGet<BudgetStatusPage>(BUDGET_STATUS_KEY, {
+    path: FINOPS_BUDGETS_API,
+    query: { limit: 100 },
+  });
+}
+
+export function useProposeCutoff() {
+  return useEtagMutation<
+    { readonly budgetId: string; readonly body: CutoffProposalBody },
+    CutoffProposalView
+  >((v) => ({
+    method: "POST",
+    path: `${FINOPS_BUDGETS_API}/${encodeURIComponent(v.budgetId)}/cutoff-proposal`,
+    body: v.body,
+  }));
+}
