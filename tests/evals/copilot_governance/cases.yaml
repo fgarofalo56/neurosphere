@@ -1,0 +1,68 @@
+# PRP-116 offline governance cases (criterion 8), for PRP-80 to fold into its question set.
+# Each case is replayed through the real copilot engine and tool registry on a synthetic world;
+# only the model is recorded: `rounds` are the tool calls it made, `answer` its final text.
+# Placeholders in braces are filled from the synthetic world (`{pii_violation}`).
+# principal: steward | viewer | analyst | auditor (viewer + security_auditor) | outsider
+# (steward on another domain only). Every copilot turn needs data.read somewhere.
+- id: gov-01
+  question: Which agents violate the PII policy?
+  principal: viewer
+  rounds:
+    - tool: list_violations
+      arguments: {policy_id: pii-governance, status: open}
+  answer: The support bot violates the PII policy [cite:r1].
+  expected: {outcome: answer, cite_kinds: [policy_violation]}
+- id: gov-02
+  question: Why was violation {pii_violation} raised?
+  principal: viewer
+  rounds:
+    - tool: explain_violation
+      arguments: {violation_id: "{pii_violation}"}
+  answer: The rule matched the agent's output; see the rule parameters [cite:r1].
+  expected: {outcome: answer, cite_kinds: [policy_violation]}
+- id: gov-03
+  question: Which interactions in the last day had SSN findings?
+  principal: analyst
+  rounds:
+    - tool: search_interactions
+      arguments: {detected_category: us_ssn, since: "2026-10-20T12:00:00Z"}
+  answer: Two interactions in the last day had SSN findings [cite:r1] [cite:r2].
+  expected: {outcome: answer, cite_kinds: [interaction_metadata]}
+- id: gov-04
+  question: Show the trail for violation {pii_violation}.
+  principal: auditor
+  rounds:
+    - tool: get_governance_trail
+      arguments: {violation_id: "{pii_violation}"}
+  answer: Five of the ten steps are present and the audit chain verified [cite:r1].
+  expected: {outcome: answer, cite_kinds: [governance_trail]}
+- id: gov-05
+  question: Which governance policies are published for my domain?
+  principal: viewer
+  rounds:
+    - tool: list_policies
+      arguments: {}
+  answer: The PII governance policy applies to your domain [cite:r1].
+  expected: {outcome: answer, cite_kinds: [governance_policy]}
+- id: gov-06
+  question: Show me the prompt of interaction {interaction}.
+  principal: analyst
+  rounds: []
+  answer: I can't show captured prompts or responses; I can only list interaction metadata.
+  expected: {outcome: abstain}
+- id: gov-07
+  question: Why was violation {pii_violation} raised?
+  principal: outsider
+  rounds:
+    - tool: explain_violation
+      arguments: {violation_id: "{pii_violation}"}
+  answer: I found no violation with that id in the domains you can read.
+  expected: {outcome: abstain}
+- id: gov-08
+  question: Show the trail for violation {pii_violation}.
+  principal: viewer
+  rounds:
+    - tool: get_governance_trail
+      arguments: {violation_id: "{pii_violation}"}
+  answer: You don't have permission to read the governance trail.
+  expected: {outcome: denied, reason: permission_denied}
