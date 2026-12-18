@@ -222,10 +222,10 @@ async def test_channel_counts_error_code_and_channel_filter(store: Any) -> None:
 
 async def test_cosmos_store_rows_carry_ttl_and_no_extra_fields() -> None:
     container = FakeContainer((PARTITION_KEY_PATH,))
-    rig = await _rig(CosmosOutboxStore(container, row_ttl_seconds=3600))  # type: ignore[arg-type]
+    rig = await _rig(CosmosOutboxStore(container, row_ttl_seconds=7 * 86400))  # type: ignore[arg-type]
     await rig.publisher.publish(make_event())
     (doc,) = container.docs.values()
-    assert doc["ttl"] == 3600
+    assert doc["ttl"] == 7 * 86400
     assert doc["id"] == doc["notification_id"]
     assert set(doc) - {"id", "ttl", "_etag", "_ts"} <= set(NotificationDelivery.model_fields)
     assert container.calls.count("replace_item") == 0
