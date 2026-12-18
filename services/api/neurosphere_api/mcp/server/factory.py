@@ -77,6 +77,7 @@ from starlette.routing import Route
 from neurosphere_api.actions.common import audit_correlation_id
 from neurosphere_api.authz.state import STATE_ATTRIBUTE as AUTHZ_STATE_ATTRIBUTE
 from neurosphere_api.authz.state import AuthzState
+from neurosphere_api.mcp.server.guard import server_decision_hook
 from neurosphere_api.mcp.server.settings import (
     MCP_PATH,
     McpServerSettings,
@@ -325,7 +326,12 @@ class _Handlers:
         raw = correlation_id_of(request.scope) if isinstance(request, Request) else None
         correlation = audit_correlation_id(raw or str(uuid.uuid4()))
         return build_mcp_registry(
-            self._ports, correlation_id=correlation, clock=self._clock, sink=self._sink
+            self._ports,
+            correlation_id=correlation,
+            clock=self._clock,
+            sink=self._sink,
+            # PRP-113: read per request, so every call is decided by the current guard.
+            decision_hook=server_decision_hook(self._app.state),
         )
 
     # -- tools -----------------------------------------------------------------------------

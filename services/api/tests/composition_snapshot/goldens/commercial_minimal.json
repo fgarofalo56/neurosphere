@@ -21,6 +21,7 @@
     "interactions",
     "interaction_explorer",
     "governance",
+    "tool_guard",
     "admin",
     "analytics"
   ],
@@ -272,6 +273,12 @@
       "step": false
     },
     "sources_status": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "tool_guard": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -590,6 +597,8 @@
     "POST /api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/remove draft_gateway_remove",
     "POST /api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/record record_gateway_apply",
     "POST /api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/check check_gateway_binding",
+    "GET /api/v1/governance/enforcement/tools/domains/{domain}/bindings list_tool_guard_bindings",
+    "GET /api/v1/governance/enforcement/tools/domains/{domain}/decisions/summary get_tool_guard_decision_summary",
     "GET /api/v1/admin/notifications/channel-kinds channel_kinds",
     "GET /api/v1/admin/notifications/channels list_channels",
     "POST /api/v1/admin/notifications/channels create_channel",
@@ -1192,15 +1201,22 @@
       "reaches": [
         "neurosphere_api:ExternalMcpClient",
         "neurosphere_core:AuditRepository",
+        "neurosphere_core:AuditToolGuardRecorder",
         "neurosphere_core:ChainLocks",
         "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBindingStore",
+        "neurosphere_core:CosmosCatalogRepository",
         "neurosphere_core:CosmosMcpServerStore",
         "neurosphere_core:ManifestLimits",
+        "neurosphere_core:McpClientGuard",
         "neurosphere_core:McpClientPolicy",
         "neurosphere_core:McpRegistry",
         "neurosphere_core:NoOutboundCredentials",
+        "neurosphere_core:PolicyDecider",
+        "neurosphere_core:PolicyToolGuard",
         "neurosphere_core:ResultLimits",
         "neurosphere_core:SystemResolver",
+        "neurosphere_core:ToolGuardCounters",
         "neurosphere_core:TransportLimits",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
@@ -1351,6 +1367,28 @@
         "neurosphere_core:CosmosSourceStatusRepository",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
+      ]
+    },
+    "tool_guard": {
+      "class": "neurosphere_api:ToolGuards",
+      "reaches": [
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:AuditToolGuardRecorder",
+        "neurosphere_core:CachedEntityReads",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosBindingStore",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosDocumentBackend",
+        "neurosphere_core:CosmosExceptionStore",
+        "neurosphere_core:CosmosPolicyDefinitionStore",
+        "neurosphere_core:McpClientGuard",
+        "neurosphere_core:PolicyDecider",
+        "neurosphere_core:PolicyToolGuard",
+        "neurosphere_core:ToolGuardCounters",
+        "runtime_api:FakeContainer"
       ]
     },
     "trace_reader": {

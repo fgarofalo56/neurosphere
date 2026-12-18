@@ -453,6 +453,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         planes,
         quarantine,
         sources_status,
+        tool_guard,
     )
 
     return (
@@ -477,6 +478,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         interactions.BUILDER,
         interaction_explorer.BUILDER,  # PRP-104: reuses the interactions store factory
         governance.BUILDER,
+        tool_guard.BUILDER,  # PRP-113: after planes, copilot, mcp and governance
         admin.BUILDER,
         analytics.BUILDER,
     )

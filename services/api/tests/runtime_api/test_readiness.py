@@ -86,6 +86,7 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.interaction_capture.disabled": "ok",
         "composition.interaction_explorer.disabled": "ok",
         "composition.governance_policy.disabled": "ok",
+        "composition.tool_guard.disabled": "ok",
         "composition.notifications.disabled": "ok",
         "composition.quarantine_reader.disabled": "ok",
     }
@@ -208,6 +209,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
         "interactions",
         "interaction_explorer",
         "governance",
+        "tool_guard",
         "admin",
         "analytics",
     ]
@@ -254,6 +256,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
         "interactions",
         "interaction_explorer",
         "governance",
+        "tool_guard",
         "admin",
         "analytics",
     ]

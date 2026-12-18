@@ -60,6 +60,7 @@ carries a reason code. The item ids are stable:
 | `optional.governance_policy` | `governance_policy` | as above | as above |
 | `optional.notifications` | `notifications` | as above | as above |
 | `optional.quarantine_reader` | `quarantine_reader` | as above | as above |
+| `optional.tool_guard` | `tool_guard` | as above | as above |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |

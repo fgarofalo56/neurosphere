@@ -59,6 +59,7 @@ from neurosphere_core.copilot.tools import (
     build_copilot_registry,
     unknown_citations,
 )
+from neurosphere_core.copilot.tools.registry import ToolDecisionHook
 from neurosphere_core.copilot.tools.search_docs import search_docs_spec
 from neurosphere_core.errors import (
     ForbiddenError,
@@ -104,12 +105,27 @@ __all__ = [
     "SYSTEM_PROMPT",
     "ChartPlanValidator",
     "CopilotEngine",
+    "GuardedExtraPorts",
     "ToolPorts",
     "TurnOutcome",
     "reject_all_chart_plans",
 ]
 
 _LOG = get_logger("neurosphere_api.copilot")
+
+
+@dataclass(frozen=True, slots=True)
+class GuardedExtraPorts(CopilotExtraPorts):
+    """``CopilotExtraPorts`` plus the PRP-113 tool-call guard (point ``tool_call``).
+
+    The engine is built per request from ``app.state`` without the app itself, so the
+    ``tool_guard`` builder (which runs after the copilot builder) re-publishes
+    ``app.state.copilot_extra_ports`` as this subclass with the same ports and the guard. Every
+    turn's registry then asks the guard before each handler.
+    """
+
+    decision_hook: ToolDecisionHook | None = None
+
 
 CHART_TOOL: Final = "render_chart"
 _UNREGISTERED: Final = "<unregistered>"
@@ -141,6 +157,10 @@ _REASONS: Final[Mapping[str, str]] = {
     "raw_query_refused": "Free-text queries are never executed; use the structured tools.",
     "chart_plan_rejected": "The chart plan was rejected by the server-side validator.",
     "output_guard": "The answer was withheld because it would disclose protected content.",
+    "policy_denied": "A governance policy in enforce mode refused this tool call.",
+    "policy_unavailable": (
+        "The governance policy decision for this tool is unavailable, so the call was refused."
+    ),
 }
 _DEFAULT_DENIAL: Final = "A policy boundary refused part of this request."
 _ABSTAIN_REASONS: Final[Mapping[str, str]] = {
@@ -400,6 +420,11 @@ class CopilotEngine:
     def ports(self) -> ToolPorts:
         return self._ports
 
+    def _decision_hook(self) -> ToolDecisionHook | None:
+        """The tool-call guard the ``tool_guard`` builder attached, if any."""
+        extra = self._extra
+        return extra.decision_hook if isinstance(extra, GuardedExtraPorts) else None
+
     def _retrieval_specs(self, narrowed: Sequence[str]) -> list[ToolSpec]:
         """``search_docs`` when a docs corpus or a catalog searcher is bound (copilot only)."""
         extra = self._extra
@@ -454,6 +479,11 @@ class CopilotEngine:
                 self._auditor.for_turn(scope, correlation_id) if self._auditor is not None else None
             ),
         )
+        hook = self._decision_hook()
+        if hook is not None:
+            # PRP-113: every invoke of this turn asks the guard after validation, before the
+            # handler; nothing about an earlier call or turn is reused.
+            registry = registry.with_decision_hook(hook, point="tool_call")
         turns: list[ConversationTurn] = [
             *history,
             ConversationTurn(role="user", content=f"{user_text}\n\n{context.prompt_block()}"),
