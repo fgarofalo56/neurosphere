@@ -133,6 +133,34 @@ chain is the domain chain when exactly one domain was consulted, else the custom
 chain. A failed or unconfigured audit write is logged without values and counted on
 `read_audit_stats`; it never changes the answer.
 
+### Governance tools
+
+With the governance policy engine on (`NS_GOVPOLICY_ENABLED`, PRP-105), the copilot and the
+NeuroSphere MCP server also get these tools. With it off they are absent from the copilot and
+return 503 `capability_unavailable` over MCP; nothing else changes.
+
+| Tool | Permission | What it returns |
+|---|---|---|
+| `list_policies` | `govpolicy.read` | policies in the domains you can read, filtered by status or policy id, at most 100 rows |
+| `list_violations` | `govpolicy.read` | violations filtered by status, severity, rule kind or policy id, at most 100 rows |
+| `explain_violation` | `govpolicy.read` | rule kind and parameters, subject, evidence references, first and last seen, count, exception status and a fixed explanation for the rule kind |
+| `request_policy_exception` | `action.propose` on the violation's domain | a `policy_exception` review item in state requested; decide it in the review queue |
+| `draft_enforcement_mode_change` | `action.propose` on the binding's domain | an `enforcement_mode_change` intent in state drafted; confirm it in the UI |
+
+The tools are metadata only. No tool, result row or argument carries captured content, a content
+reference or a principal pseudonym, and the copilot and MCP import graphs cannot reach the
+interaction content reader (`tests/security/interaction_access`). The two draft tools only draft:
+nothing in chat or MCP confirms, approves or executes, and `enforce` is refused where the point
+cannot block (`point_cannot_enforce`).
+
+`search_interactions` (`data.read`) and `get_governance_trail` (`audit.read`) are built but not
+bound in a running API yet: their ports need an adapter outside the copilot import graph. Until
+then they do not appear in the copilot or in MCP `tools/list`.
+
+Over MCP, every tool call (governance or not) appends one `mcp.tool_call` record on channel `mcp`
+with the same fields and rules as `copilot.tool_call` above. Tool-call records are not counted as
+changes by `get_timeline`.
+
 ## Hosted use
 
 `scripts/gates/hosted_demo.py` takes `--copilot-mode approved_endpoint` with `--copilot-endpoint`
