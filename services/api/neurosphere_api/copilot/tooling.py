@@ -108,6 +108,7 @@ _FORBIDDEN_REASONS: Final = frozenset(
     {
         "permission_denied",
         "target_out_of_scope",
+        "point_cannot_enforce",
         "domain_out_of_scope",
         "depth_denied",
         "scope_argument_refused",

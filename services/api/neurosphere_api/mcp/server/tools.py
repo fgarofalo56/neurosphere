@@ -18,22 +18,49 @@ Domains are server facts: the draft domain is the catalog domain of the target e
 with the caller's scope), and an intent is looked up only in domains where the caller holds the
 step's permission. Every port is read from ``app.state`` when a tool runs (fail closed with 503
 when unbound); nothing here opens a network client or sees request headers.
+
+PRP-116 adds the governance tools (core ``governance_specs``, channel ``mcp``):
+
+* reads ``list_policies``, ``list_violations``, ``explain_violation`` (``govpolicy.read``) over
+  PRP-105's plane (``app.state.governance_policy``, 503 ``capability_unavailable`` while off);
+* drafts ``request_policy_exception`` (a HITL request through PRP-105's service; never approves)
+  and ``draft_enforcement_mode_change`` (an intent through ``ActionApi.draft``; never confirms),
+  both ``action.propose`` rechecked on the record's own domain when they run.
+
+``search_interactions`` and ``get_governance_trail`` are not exposed here yet: their ports need a
+composition-root adapter outside the PRP-104 reachable-import guard (follow-up issue).
+
+Every MCP tool call, governance or not, is audited by ONE observer (:class:`McpToolAuditor`,
+operation ``mcp.tool_call``, channel ``mcp``): tool name, outcome, reason code, domain ids and a
+record count, never an argument value or a returned row.
 """
 
 from __future__ import annotations
 
+import contextvars
+import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Any, Final
 
 from fastapi import FastAPI
-from neurosphere_contracts.actions.v1.action_intent import EvidenceRef, ProposedDiff
+from neurosphere_contracts.actions.v1.action_intent import ActionIntent, EvidenceRef, ProposedDiff
 from neurosphere_contracts.actions.v1.target_ref import TargetRef
 from neurosphere_contracts.recommendations.v1.recommendation import Recommendation
 from neurosphere_core.actions import DraftRequest, IntentKey, compute_confirmation_hash
 from neurosphere_core.actions.errors import IntentNotFoundError
 from neurosphere_core.aggregates import AggregateReader, AggregateWindow, Grain, Metric, QueryResult
+from neurosphere_core.audit import (
+    AuditContext,
+    AuditRepository,
+    build_allowed,
+    build_denied,
+    domain_audit_chain_id,
+    make_subject,
+)
+from neurosphere_core.audit.builders import AuditDraft, DenialCode, build_after
 from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.auth.scope import Permission, domains_with_permission, permits
 from neurosphere_core.catalog import CatalogEntity, CatalogRepository, EntityFilter
@@ -53,8 +80,25 @@ from neurosphere_core.copilot.tools import (
     ToolSpec,
     build_default_registry,
 )
-from neurosphere_core.copilot.tools.registry import ToolDecisionHook
-from neurosphere_core.errors import DependencyTransientError, ForbiddenError
+from neurosphere_core.copilot.tools.governance_ports import (
+    GovernanceToolContext,
+    GovernanceToolPorts,
+)
+from neurosphere_core.copilot.tools.governance_tools import governance_specs
+from neurosphere_core.copilot.tools.registry import (
+    RefusalEvent,
+    ToolCallEvent,
+    ToolDecisionHook,
+)
+from neurosphere_core.errors import DependencyTransientError, ForbiddenError, InvalidSchemaError
+from neurosphere_core.governance.policy import (
+    ExceptionRequest,
+    ExceptionRequestResult,
+    StoredBinding,
+    StoredPolicy,
+    StoredViolation,
+    ViolationFilters,
+)
 from neurosphere_core.paging import Page, PageRequest
 from neurosphere_core.recommendations import RecommendationStore
 from neurosphere_core.scope import IdentityScope
@@ -64,19 +108,33 @@ from starlette.requests import Request
 from neurosphere_api.actions.dependencies import ActionPlane, get_action_plane
 from neurosphere_api.actions.models import ActionView, DraftIntentBody
 from neurosphere_api.actions.service import ActionApi
+from neurosphere_api.authz.read_audit import read_audit_chain_id, read_audit_stats
+from neurosphere_api.governance.policy.deps import (
+    CAPABILITY_UNAVAILABLE,
+    GovernancePolicyPlane,
+)
+from neurosphere_api.governance.policy.deps import (
+    STATE_ATTRIBUTE as GOVPOLICY_STATE,
+)
 
 __all__ = [
     "ACTION_TOOL_NAMES",
     "DERIVED_KEY_WINDOW_SECONDS",
+    "GOVERNANCE_DRAFT_TOOL_NAMES",
+    "GOVERNANCE_READ_TOOL_NAMES",
+    "MCP_TOOL_CALL_OPERATION",
     "MCP_TOOL_NAMES",
     "READ_TOOL_NAMES",
     "DraftActionArgs",
     "IntentNotVisibleError",
     "IntentRefArgs",
+    "McpToolAuditor",
     "StatePorts",
     "ToolAnnotationsSpec",
     "build_mcp_registry",
 ]
+
+_LOG = logging.getLogger("neurosphere_api.mcp.server")
 
 READ_TOOL_NAMES: Final = ("get_cost_summary", "list_recommendations", "search_catalog")
 ACTION_TOOL_NAMES: Final = (
@@ -85,7 +143,22 @@ ACTION_TOOL_NAMES: Final = (
     "present_action_confirmation",
     "validate_action",
 )
-MCP_TOOL_NAMES: Final = tuple(sorted((*READ_TOOL_NAMES, *ACTION_TOOL_NAMES)))
+#: PRP-116: the governance reads bound over MCP (``search_interactions`` and
+#: ``get_governance_trail`` are not yet: see the module docstring).
+GOVERNANCE_READ_TOOL_NAMES: Final = ("explain_violation", "list_policies", "list_violations")
+GOVERNANCE_DRAFT_TOOL_NAMES: Final = ("draft_enforcement_mode_change", "request_policy_exception")
+MCP_TOOL_NAMES: Final = tuple(
+    sorted(
+        (
+            *READ_TOOL_NAMES,
+            *ACTION_TOOL_NAMES,
+            *GOVERNANCE_READ_TOOL_NAMES,
+            *GOVERNANCE_DRAFT_TOOL_NAMES,
+        )
+    )
+)
+#: PRP-116 (GD-25): every MCP tool call writes one audit record with this operation.
+MCP_TOOL_CALL_OPERATION: Final = "mcp.tool_call"
 
 _SCOPE_NOTE: Final = (
     " Results are limited to the caller's server-derived scope; scope, domain and customer "
@@ -141,6 +214,11 @@ ANNOTATIONS: Final[Mapping[str, ToolAnnotationsSpec]] = {
     "draft_action": ToolAnnotationsSpec(read_only=False, idempotent=True),
     "validate_action": ToolAnnotationsSpec(read_only=False, idempotent=False),
     "present_action_confirmation": ToolAnnotationsSpec(read_only=False, idempotent=False),
+    "list_policies": ToolAnnotationsSpec(read_only=True, idempotent=True),
+    "list_violations": ToolAnnotationsSpec(read_only=True, idempotent=True),
+    "explain_violation": ToolAnnotationsSpec(read_only=True, idempotent=True),
+    "request_policy_exception": ToolAnnotationsSpec(read_only=False, idempotent=False),
+    "draft_enforcement_mode_change": ToolAnnotationsSpec(read_only=False, idempotent=True),
 }
 
 
@@ -238,6 +316,23 @@ class StatePorts:
     ) -> Page[Recommendation]:
         store: RecommendationStore = self._required("recommendation_store", RecommendationStore)
         return await store.list(scope, domain, kind, q, cursor, limit)
+
+    def governance_plane(self) -> GovernancePolicyPlane:
+        """PRP-105's plane; 503 ``capability_unavailable`` while governance is off."""
+        plane = getattr(self._app.state, GOVPOLICY_STATE, None)
+        if not isinstance(plane, GovernancePolicyPlane):
+            raise DependencyTransientError(
+                "the governance policy engine is not enabled in this deployment",
+                reason=CAPABILITY_UNAVAILABLE,
+            )
+        return plane
+
+    def audit_repository(self) -> AuditRepository | None:
+        repository = getattr(self._app.state, "audit_repository", None)
+        return repository if isinstance(repository, AuditRepository) else None
+
+    def audit_stats_owner(self) -> object:
+        return self._app.state
 
     def action_plane(self) -> ActionPlane:
         # ``get_action_plane`` reads only ``request.app.state``; this request carries nothing else
@@ -450,6 +545,247 @@ def _action_specs(ports: StatePorts, correlation_id: str, clock: Clock) -> list[
     ]
 
 
+# -- governance tools (PRP-116) ------------------------------------------------------------------
+
+
+class _Policies:
+    """``PolicyReader`` over the plane, resolved per call (503 while governance is off)."""
+
+    def __init__(self, ports: StatePorts) -> None:
+        self._ports = ports
+
+    async def get(
+        self, customer_id: str, policy_id: str, *, version: int | None = None
+    ) -> StoredPolicy | None:
+        return await self._ports.governance_plane().policies.get(
+            customer_id, policy_id, version=version
+        )
+
+    async def list(
+        self, customer_id: str, domain_ids: Any, page: PageRequest
+    ) -> Page[StoredPolicy]:
+        return await self._ports.governance_plane().policies.list(customer_id, domain_ids, page)
+
+
+class _Violations:
+    def __init__(self, ports: StatePorts) -> None:
+        self._ports = ports
+
+    async def get(
+        self, customer_id: str, domain_id: str, violation_id: str
+    ) -> StoredViolation | None:
+        return await self._ports.governance_plane().violations.get(
+            customer_id, domain_id, violation_id
+        )
+
+    async def list(
+        self, customer_id: str, filters: ViolationFilters, page: PageRequest
+    ) -> Page[StoredViolation]:
+        return await self._ports.governance_plane().violations.list(customer_id, filters, page)
+
+
+class _Bindings:
+    def __init__(self, ports: StatePorts) -> None:
+        self._ports = ports
+
+    async def get(self, customer_id: str, binding_id: str) -> StoredBinding | None:
+        return await self._ports.governance_plane().bindings.get(customer_id, binding_id)
+
+
+class _Exceptions:
+    """PRP-105's exception-request service (it rechecks ``action.propose`` and never approves)."""
+
+    def __init__(self, ports: StatePorts) -> None:
+        self._ports = ports
+
+    async def request(
+        self,
+        scope: IdentityScope,
+        request: ExceptionRequest,
+        *,
+        correlation_id: str,
+        channel: Any = "mcp",
+    ) -> ExceptionRequestResult:
+        requester = self._ports.governance_plane().exception_requester
+        return await requester.request(
+            scope, request, correlation_id=correlation_id, channel=channel
+        )
+
+
+class _McpDrafter:
+    """``ActionDrafter`` for the governance draft tool: ``ActionApi.draft``, channel ``mcp``."""
+
+    def __init__(self, ports: StatePorts, correlation_id: str) -> None:
+        self._ports = ports
+        self._correlation_id = correlation_id
+
+    async def draft(
+        self, scope: IdentityScope, request: DraftRequest, *, domain_id: str
+    ) -> ActionIntent:
+        body = DraftIntentBody(
+            action_kind=request.action_kind,
+            target=request.target,
+            target_version=request.target_version,
+            proposed_diff=request.proposed_diff,
+            evidence=list(request.evidence),
+            idempotency_key=request.idempotency_key,
+            channel="mcp",
+        )
+        view, _created = await ActionApi(self._ports.action_plane()).draft(
+            scope, domain_id, body, self._correlation_id
+        )
+        return view.intent
+
+
+def _governance_specs(ports: StatePorts, correlation_id: str, clock: Clock) -> list[ToolSpec]:
+    """The PRP-116 governance specs over MCP (always listed; 503 at call time while off)."""
+    context = GovernanceToolContext(
+        ports=GovernanceToolPorts(
+            policies=_Policies(ports),
+            violations=_Violations(ports),
+            bindings=_Bindings(ports),
+            exceptions=_Exceptions(ports),
+        ),
+        channel="mcp",
+        correlation_id=correlation_id,
+        drafter=_McpDrafter(ports, correlation_id),
+        clock=clock,
+    )
+    wanted = {*GOVERNANCE_READ_TOOL_NAMES, *GOVERNANCE_DRAFT_TOOL_NAMES}
+    return [
+        ToolSpec(s.name, s.description + _SCOPE_NOTE, s.args_model, s.permission, s.handler)
+        for s in governance_specs(context)
+        if s.name in wanted
+    ]
+
+
+# -- per-call audit (PRP-116, GD-25) -------------------------------------------------------------
+
+_CALL_SCOPE: contextvars.ContextVar[IdentityScope | None] = contextvars.ContextVar(
+    "neurosphere_mcp_call_scope", default=None
+)
+_CORRELATION: Final = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+_REASON: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+_FORBIDDEN_REASONS: Final = frozenset(
+    {
+        "permission_denied",
+        "target_out_of_scope",
+        "domain_out_of_scope",
+        "depth_denied",
+        "scope_argument_refused",
+        "argument_not_allowed",
+        "tool_not_registered",
+        "point_cannot_enforce",
+        "policy_denied",
+        "policy_unavailable",
+        "governed_route_required",
+    }
+)
+
+
+class McpToolAuditor:
+    """The ONE ``ToolCallObserver`` of the MCP registry: one ``mcp.tool_call`` record per call.
+
+    The subject state digest binds ``{tool, outcome, reason, domain_ids, result_count}``; the
+    arguments, rows and any text are never recorded. Chain: the domain chain when exactly one
+    domain was consulted, else the customer's read-audit chain (the copilot rule). A failed or
+    unconfigured write is logged without values and counted on ``read_audit_stats``; it never
+    changes the tool's answer. The caller's scope reaches the observer only through the registry
+    call that is running (a context variable set by :class:`_AuditedRegistry`); a mismatching
+    scope hash is not written.
+    """
+
+    def __init__(self, ports: StatePorts, correlation_id: str) -> None:
+        self._ports = ports
+        self._correlation_id = (
+            correlation_id if _CORRELATION.fullmatch(correlation_id) else "mcp-correlation"
+        )
+
+    async def tool_called(self, event: ToolCallEvent) -> None:
+        scope = _CALL_SCOPE.get()
+        stats = read_audit_stats(self._ports.audit_stats_owner())
+        if scope is None or scope.scope_hash != event.scope_hash:
+            _LOG.warning("mcp tool-call audit skipped: no call scope")
+            return
+        repository = self._ports.audit_repository()
+        if repository is None:
+            stats.add("audit_store_unconfigured")
+            _LOG.warning(
+                "mcp tool-call audit skipped: audit store not configured",
+                extra={"operation": MCP_TOOL_CALL_OPERATION},
+            )
+            return
+        try:
+            domains = tuple(sorted({d for d in event.domain_ids if d}))
+            target, entity_type = _audit_subject(scope, domains)
+            subject = make_subject(
+                target,
+                entity_type,
+                state={
+                    "tool": event.tool,
+                    "outcome": event.outcome,
+                    "reason": event.reason,
+                    "domain_ids": list(domains),
+                    "result_count": max(event.record_count, 0),
+                },
+            )
+            ctx = AuditContext.from_scope(
+                scope,
+                correlation_id=self._correlation_id,
+                operation=MCP_TOOL_CALL_OPERATION,
+                channel="mcp",
+            )
+            await repository.append(_audit_chain(scope, domains), _audit_draft(ctx, subject, event))
+        except Exception as exc:
+            stats.add("audit_write_failed")
+            _LOG.warning(
+                "mcp tool-call audit write failed",
+                extra={"operation": MCP_TOOL_CALL_OPERATION, "error_type": type(exc).__name__},
+            )
+
+    def refused(self, event: RefusalEvent) -> None:
+        """No-op: :meth:`tool_called` sees every refusal too."""
+        return None
+
+
+def _audit_chain(scope: IdentityScope, domains: tuple[str, ...]) -> str:
+    if len(domains) == 1:
+        try:
+            return domain_audit_chain_id(scope.customer_id, domains[0])
+        except InvalidSchemaError:
+            pass
+    return read_audit_chain_id(scope.customer_id)
+
+
+def _audit_subject(scope: IdentityScope, domains: tuple[str, ...]) -> tuple[str, str]:
+    if len(domains) == 1:
+        return domains[0], "domain"
+    return f"{scope.cloud}:{scope.customer_id}:neurosphere:service:read-audit", "service"
+
+
+def _audit_draft(ctx: AuditContext, subject: Any, event: ToolCallEvent) -> AuditDraft:
+    if event.outcome == "allowed":
+        return build_allowed(ctx, subject)
+    reason = event.reason if event.reason and _REASON.fullmatch(event.reason) else "unspecified"
+    if event.outcome == "refused":
+        code: DenialCode = "forbidden" if reason in _FORBIDDEN_REASONS else "invalid_schema"
+        return build_denied(ctx, code=code, reason=reason, subject=subject)
+    return build_after(ctx, subject, result="failed", verified=False, detail=reason)
+
+
+class _AuditedRegistry(ToolRegistry):
+    """``ToolRegistry`` that exposes the running call's scope to :class:`McpToolAuditor`."""
+
+    async def invoke(
+        self, name: str, raw_args: Mapping[str, object], scope: IdentityScope
+    ) -> ToolResult:
+        bound = _CALL_SCOPE.set(scope)
+        try:
+            return await super().invoke(name, raw_args, scope)
+        finally:
+            _CALL_SCOPE.reset(bound)
+
+
 def build_mcp_registry(
     ports: StatePorts,
     *,
@@ -458,7 +794,8 @@ def build_mcp_registry(
     sink: RefusalSink | None = None,
     decision_hook: ToolDecisionHook | None = None,
 ) -> ToolRegistry:
-    """The MCP allowlist: three PRP-19 read specs plus the four action-plane specs.
+    """The MCP allowlist: three PRP-19 read specs, the four action-plane specs and the PRP-116
+    governance specs, observed by :class:`McpToolAuditor` (every call audited).
 
     ``decision_hook`` (PRP-113) is the tool-call guard at point ``mcp_server``: asked before
     every handler, after argument validation. ``None`` leaves the registry unguarded.
@@ -490,9 +827,10 @@ def build_mcp_registry(
         ToolSpec(s.name, s.description + _SCOPE_NOTE, s.args_model, s.permission, s.handler)
         for s in _action_specs(ports, correlation_id, clock)
     ]
-    return ToolRegistry(
-        [*read_specs, *action_specs],
+    return _AuditedRegistry(
+        [*read_specs, *action_specs, *_governance_specs(ports, correlation_id, clock)],
         sink=sink,
+        observer=McpToolAuditor(ports, correlation_id),
         decision_hook=decision_hook,
         point="mcp_server",
     )
