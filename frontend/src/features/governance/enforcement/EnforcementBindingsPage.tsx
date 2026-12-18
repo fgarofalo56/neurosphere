@@ -32,6 +32,7 @@ import {
   useRecordResult,
 } from "./data";
 import { STRINGS as S } from "./strings";
+import { ToolBindingRows } from "./tools/ToolBindingRows";
 import type {
   ActionView,
   BindingCheckView,
@@ -414,7 +415,10 @@ export function EnforcementBindingsPage(): ReactElement {
           <EmptyStateWithNext title={S.domainRequired} nextText={S.domainNext} />
         </div>
       ) : (
-        <BindingList domainId={domainId} />
+        <>
+          <BindingList domainId={domainId} />
+          <ToolBindingRows domainId={domainId} />
+        </>
       )}
     </PageTemplate>
   );
