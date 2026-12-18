@@ -270,5 +270,6 @@ Guards for tool calls inside third-party agents, SaaS assistants or customer cod
 - Descoped items: none.
 - OPEN gates: `verify-gates.ps1 -Mode full` not run locally (CI runs the full suite). Criterion 6 not met as written (no record carries the exception id on an allow).
 - Env vars for the operator: `NS_TOOL_GUARD_ENABLED` (default true; false removes the hook, logged at startup).
+- CI fix 2026-12-18: the MCP viewer e2e matcher now targets the MCP admin tools API path (Vite module URLs under `enforcement/tools/` matched `/tools`); the guard logs a WARNING when governance is off for any reason but `setting_off` and reports `tool_guard` failed (`governance_policy_unavailable`) when governance settings or seed are invalid.
 - Follow-up issues: saved-report runs (`reports/service.py`, composed in `planes.py`) invoke registry tools without the guard; exception id on an allow is not audited; catalog `McpServer` id lookup for external servers; durable (audit-search) summary counts.
 - Product check: yes for reading (bindings page rows and counts) and for switching the guard off (one env var). Moving a binding to enforce goes through the existing approved `enforcement_mode_change` action on the policy page.

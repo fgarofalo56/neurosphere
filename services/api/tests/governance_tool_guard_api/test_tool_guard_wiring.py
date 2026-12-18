@@ -121,6 +121,19 @@ def test_tool_guard_disabled_when_governance_is_off(monkeypatch: pytest.MonkeyPa
     assert tool_guards(parts.composed.app.state) is None
 
 
+def test_governance_unavailable_for_another_reason_reports_failed_and_warns(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Invalid governance settings leave no plane and an off reason other than `setting_off`.
+    with caplog.at_level("INFO", logger="neurosphere_api.runtime"):
+        parts = _compose(monkeypatch, NS_GOVPOLICY_ENABLED="maybe")
+    status = parts.composed.registry.get("tool_guard")
+    assert (status.state, status.code) == ("failed", "governance_policy_unavailable")
+    assert tool_guards(parts.composed.app.state) is None
+    warned = [r for r in caplog.records if "tool_guard" in r.getMessage()]
+    assert any(r.levelname == "WARNING" and "NOT enforced" in r.getMessage() for r in warned)
+
+
 def test_invalid_settings_fail_the_component(monkeypatch: pytest.MonkeyPatch) -> None:
     parts = _compose(monkeypatch, NS_TOOL_GUARD_ENABLED="maybe")
     status = parts.composed.registry.get("tool_guard")

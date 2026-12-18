@@ -6,8 +6,11 @@ Component ``tool_guard`` is OPTIONAL and runs after ``planes``, ``copilot``, ``m
 1. ``NS_TOOL_GUARD_*`` invalid -> ``failed`` ``tool_guard_settings_invalid``.
 2. ``NS_TOOL_GUARD_ENABLED=false`` -> ``disabled``; no hook is attached anywhere and a WARNING
    says so at startup (the emergency switch of the runbook): calls behave as before PRP-113.
-3. No governance policy plane (``NS_GOVPOLICY_ENABLED=false`` or it could not be built) ->
-   ``disabled`` (reason ``governance_policy_unavailable``); calls behave as before PRP-113.
+3. No governance policy plane: ``disabled`` when governance is off by setting
+   (``NS_GOVPOLICY_ENABLED=false``); any other cause logs a WARNING (stored ``enforce``
+   bindings are then not enforced) and reports ``failed`` (reason
+   ``governance_policy_unavailable``) when governance broke (invalid settings or seed),
+   ``disabled`` when it merely has no backend. Calls behave as before PRP-113.
 4. Otherwise three :class:`~neurosphere_core.governance.enforcement.tools.PolicyToolGuard`
    instances share ONE :class:`PolicyDecider` over the plane's stores (no audit recorder of its
    own: the guard writes ``govpolicy.decide`` with the point and tool name), the catalog
@@ -46,11 +49,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from neurosphere_api.copilot.engine import GuardedExtraPorts
 from neurosphere_api.copilot.tooling import CopilotExtraPorts
 from neurosphere_api.governance.enforcement.tools.state import STATE_ATTRIBUTE, ToolGuards
+from neurosphere_api.governance.policy.deps import OFF_REASON_ATTRIBUTE as GOVPOLICY_OFF_REASON
 from neurosphere_api.governance.policy.deps import STATE_ATTRIBUTE as GOVPOLICY_STATE
 from neurosphere_api.governance.policy.deps import GovernancePolicyPlane
 from neurosphere_api.mcp.admin.router import STATE_ATTRIBUTE as MCP_ADMIN_STATE
 from neurosphere_api.mcp.admin.service import McpAdminPlane
 from neurosphere_api.runtime.builders import CATALOG_REPOSITORY, BuildContext, BuilderSpec
+from neurosphere_api.runtime.builders.governance import SEED_INVALID as GOVPOLICY_SEED_INVALID
+from neurosphere_api.runtime.builders.governance import (
+    SETTINGS_INVALID as GOVPOLICY_SETTINGS_INVALID,
+)
 
 __all__ = ["BUILDER", "COMPONENTS", "ToolGuardSettings", "build"]
 
@@ -58,6 +66,7 @@ COMPONENTS: Final = ("tool_guard",)
 _COMPONENT: Final = "tool_guard"
 SETTINGS_INVALID: Final = "tool_guard_settings_invalid"
 GOVERNANCE_UNAVAILABLE: Final = "governance_policy_unavailable"
+_GOVERNANCE_BROKEN: Final = frozenset({GOVPOLICY_SETTINGS_INVALID, GOVPOLICY_SEED_INVALID})
 
 _log = logging.getLogger("neurosphere_api.runtime")
 
@@ -112,8 +121,26 @@ def build(ctx: BuildContext) -> None:
         return
     plane = getattr(ctx.app.state, GOVPOLICY_STATE, None)
     if not isinstance(plane, GovernancePolicyPlane):
-        _log.info("component %s disabled: %s", _COMPONENT, GOVERNANCE_UNAVAILABLE)
-        ctx.disabled(_COMPONENT)
+        off_reason = getattr(ctx.app.state, GOVPOLICY_OFF_REASON, None)
+        if off_reason == "setting_off":  # an operator choice: governance is off, so is the guard
+            _log.info("component %s disabled: governance policy is off", _COMPONENT)
+            ctx.disabled(_COMPONENT)
+            return
+        # Any other cause leaves stored `enforce` bindings unenforced: say so loudly.
+        _log.warning(
+            "component %s unavailable: %s (governance policy off reason: %s); stored enforce "
+            "bindings are NOT enforced on copilot, MCP server and MCP client tool calls",
+            _COMPONENT,
+            GOVERNANCE_UNAVAILABLE,
+            off_reason,
+        )
+        if off_reason in _GOVERNANCE_BROKEN:
+            # Governance was switched on and broke: report failed (not disabled) so status and
+            # readiness show it. A mere missing backend (no store, so no bindings) stays disabled,
+            # as the governance component itself does.
+            ctx.failed(_COMPONENT, GOVERNANCE_UNAVAILABLE)
+        else:
+            ctx.disabled(_COMPONENT)
         return
     shared = ctx.maybe_shared(CATALOG_REPOSITORY)
     catalog = shared if isinstance(shared, CatalogRepository) else None
