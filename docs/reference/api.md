@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `be71d2694f416ab9cc39fe2d03249f0cee351d3d`. Generated: 2026-12-16.
+> Source commit: `b6c2df6b81f0f1087974ebc1ebb67fb4ba891ae3`. Generated: 2026-12-17.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 290 operations on 246 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 292 operations on 248 paths.
 
 ## Status and verification
 
@@ -230,6 +230,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/check` | Check Gateway Binding |
 | governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/record` | Record Gateway Apply |
 | governance-enforcement | POST | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings/{binding_id}/remove` | Draft Gateway Remove |
+| governance-enforcement | GET | `/api/v1/governance/enforcement/tools/domains/{domain}/bindings` | List Tool Guard Bindings |
+| governance-enforcement | GET | `/api/v1/governance/enforcement/tools/domains/{domain}/decisions/summary` | Get Tool Guard Decision Summary |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/bindings` | List Bindings |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/exceptions` | List Exceptions |
 | governance-policy | GET | `/api/v1/governance/policy/domains/{domain}/policies` | List Policies |
@@ -1896,6 +1898,20 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `domain` (path, required), `binding_id` (path, required)
 - Request body: application/json: `BindingRemoveBody` (required)
 - Responses: `201` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/enforcement/tools/domains/{domain}/bindings`
+
+- Operation id: `list_tool_guard_bindings_api_v1_governance_enforcement_tools_domains__domain__bindings_get`
+- Summary: List Tool Guard Bindings
+- Parameters: `domain` (path, required)
+- Responses: `200` `ToolBindingList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/governance/enforcement/tools/domains/{domain}/decisions/summary`
+
+- Operation id: `get_tool_guard_decision_summary_api_v1_governance_enforcement_tools_domains__domain__decisions_summary_get`
+- Summary: Get Tool Guard Decision Summary
+- Parameters: `domain` (path, required)
+- Responses: `200` `ToolDecisionSummary`; `422` `HTTPValidationError`
 
 ### Tag: governance-policy
 

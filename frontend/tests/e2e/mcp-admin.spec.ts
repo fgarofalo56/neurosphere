@@ -34,7 +34,11 @@ test("a user without the permission gets 403 from the API when opening the route
 });
 
 test("a viewer cannot reach a server's tools even with the exact URL", async ({ page }) => {
-  const response = page.waitForResponse((r) => r.url().includes("/tools"));
+  const response = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname.startsWith("/api/v1/mcp/admin/servers/") &&
+      new URL(r.url()).pathname.endsWith("/tools"),
+  );
   await page.goto(`/mcp-admin/server?server_id=mcp-${"a".repeat(32)}`);
   expect((await response).status()).toBe(403);
   await expect(page.getByTestId("forbidden-state")).toBeVisible();

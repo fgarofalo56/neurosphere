@@ -8183,6 +8183,27 @@
         "title": "Effect",
         "type": "string"
       },
+      "EffectCounts": {
+        "properties": {
+          "allow": {
+            "default": 0,
+            "title": "Allow",
+            "type": "integer"
+          },
+          "audit": {
+            "default": 0,
+            "title": "Audit",
+            "type": "integer"
+          },
+          "deny": {
+            "default": 0,
+            "title": "Deny",
+            "type": "integer"
+          }
+        },
+        "title": "EffectCounts",
+        "type": "object"
+      },
       "EmergencyDisableBody": {
         "additionalProperties": false,
         "description": "``PUT /emergency-disable``. ``reason`` is a snake_case code, required when disabling.",
@@ -24136,6 +24157,84 @@
         "title": "TokensPerMinute",
         "type": "integer"
       },
+      "ToolBindingList": {
+        "properties": {
+          "guard_state": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Guard State",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolBindingView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "statement": {
+            "default": "blocks NeuroSphere's own tool calls only",
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "guard_state",
+          "items"
+        ],
+        "title": "ToolBindingList",
+        "type": "object"
+      },
+      "ToolBindingView": {
+        "description": "One ``tool_call``, ``mcp_server`` or ``mcp_client`` binding in the domain, with the\nguard's decisions at its point in the domain over the last 24 hours.",
+        "properties": {
+          "binding": {
+            "additionalProperties": true,
+            "title": "Binding",
+            "type": "object"
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointCapabilityView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "last_24h": {
+            "$ref": "#/components/schemas/EffectCounts"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "statement": {
+            "default": "blocks NeuroSphere's own tool calls only",
+            "title": "Statement",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "binding",
+          "etag",
+          "version",
+          "retired"
+        ],
+        "title": "ToolBindingView",
+        "type": "object"
+      },
       "ToolChangeView": {
         "additionalProperties": false,
         "description": "Approved content (before) against the latest advertised content (after).",
@@ -24167,6 +24266,96 @@
           "output_schema_changed"
         ],
         "title": "ToolChangeView",
+        "type": "object"
+      },
+      "ToolDecisionCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "effect": {
+            "enum": [
+              "allow",
+              "audit",
+              "deny"
+            ],
+            "title": "Effect",
+            "type": "string"
+          },
+          "point": {
+            "enum": [
+              "tool_call",
+              "mcp_server",
+              "mcp_client"
+            ],
+            "title": "Point",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "point",
+          "tool",
+          "effect",
+          "count"
+        ],
+        "title": "ToolDecisionCount",
+        "type": "object"
+      },
+      "ToolDecisionSummary": {
+        "description": "Counts by effect, point and tool over the window, in one domain.\n\n``source`` is ``process``: the counts are this API instance's in-process guard counters\n(bounded, reset at restart); the durable record of each deny and would-deny is the\n``govpolicy.decide`` audit chain.",
+        "properties": {
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "guard_state": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Guard State",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolDecisionCount"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "since": {
+            "title": "Since",
+            "type": "string"
+          },
+          "source": {
+            "const": "process",
+            "default": "process",
+            "title": "Source",
+            "type": "string"
+          },
+          "until": {
+            "title": "Until",
+            "type": "string"
+          },
+          "window_hours": {
+            "default": 24,
+            "title": "Window Hours",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "domain_id",
+          "since",
+          "until",
+          "guard_state",
+          "items"
+        ],
+        "title": "ToolDecisionSummary",
         "type": "object"
       },
       "ToolEntryView": {
@@ -37807,6 +37996,94 @@
           }
         },
         "summary": "Draft Gateway Remove",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/tools/domains/{domain}/bindings": {
+      "get": {
+        "operationId": "list_tool_guard_bindings_api_v1_governance_enforcement_tools_domains__domain__bindings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolBindingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tool Guard Bindings",
+        "tags": [
+          "governance-enforcement"
+        ]
+      }
+    },
+    "/api/v1/governance/enforcement/tools/domains/{domain}/decisions/summary": {
+      "get": {
+        "operationId": "get_tool_guard_decision_summary_api_v1_governance_enforcement_tools_domains__domain__decisions_summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolDecisionSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Tool Guard Decision Summary",
         "tags": [
           "governance-enforcement"
         ]

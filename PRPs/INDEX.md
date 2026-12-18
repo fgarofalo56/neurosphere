@@ -10,10 +10,9 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-113-tool-call-guard-mcp-and-copilot](backlog/PRP-113-tool-call-guard-mcp-and-copilot.md) | P1 | 113 | PRP-105-policy-engine-core, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-108-agent-approval-gate-and-platform-control-actions | - | opus / opus | required |
 | [PRP-114-policy-decision-api-and-sdk-guard](backlog/PRP-114-policy-decision-api-and-sdk-guard.md) | P1 | 114 | PRP-105-policy-engine-core, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-107-notification-channels-and-subscriptions, PRP-110-governance-contracts-b | - | opus / opus | required |
 | [PRP-115-budget-evaluation-alerts-and-enforcement](backlog/PRP-115-budget-evaluation-alerts-and-enforcement.md) | P1 | 115 | PRP-105-policy-engine-core, PRP-107-notification-channels-and-subscriptions, PRP-110-governance-contracts-b | - | sonnet / sonnet | required |
-| [PRP-116-copilot-and-mcp-governance-tools](backlog/PRP-116-copilot-and-mcp-governance-tools.md) | P1 | 116 | PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-104-interaction-explorer-and-export, PRP-105-policy-engine-core, PRP-113-tool-call-guard-mcp-and-copilot, PRP-108-agent-approval-gate-and-platform-control-actions, PRP-109-north-star-scenario-acceptance | PRP-113-tool-call-guard-mcp-and-copilot (backlog) | opus / opus | required |
+| [PRP-116-copilot-and-mcp-governance-tools](backlog/PRP-116-copilot-and-mcp-governance-tools.md) | P1 | 116 | PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-104-interaction-explorer-and-export, PRP-105-policy-engine-core, PRP-113-tool-call-guard-mcp-and-copilot, PRP-108-agent-approval-gate-and-platform-control-actions, PRP-109-north-star-scenario-acceptance | - | opus / opus | required |
 | [PRP-118-agent-identity-and-entra-entitlements](backlog/PRP-118-agent-identity-and-entra-entitlements.md) | P1 | 118 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation, PRP-76-catalog-registration-completeness | - | opus / opus | required |
 | [PRP-119-over-privilege-findings-and-could-access](backlog/PRP-119-over-privilege-findings-and-could-access.md) | P1 | 119 | PRP-118-agent-identity-and-entra-entitlements, PRP-73-graph-access-and-sensitivity-questions, PRP-105-policy-engine-core, PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-120-purview-labels-classifications-and-lineage | PRP-118-agent-identity-and-entra-entitlements (backlog); PRP-120-purview-labels-classifications-and-lineage (backlog) | sonnet / sonnet | required |
 | [PRP-120-purview-labels-classifications-and-lineage](backlog/PRP-120-purview-labels-classifications-and-lineage.md) | P1 | 120 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation, PRP-73-graph-access-and-sensitivity-questions | - | sonnet / sonnet | required |
@@ -55,6 +54,7 @@ _none_
 | PRP | Shipped | PR |
 |---|---|---|
 | [PRP-112-gateway-policy-enforcement-apim](shipped/PRP-112-gateway-policy-enforcement-apim.md) | 2026-12-17 | #567 |
+| [PRP-113-tool-call-guard-mcp-and-copilot](shipped/PRP-113-tool-call-guard-mcp-and-copilot.md) | 2026-12-17 |  |
 | [PRP-81-compliance-mappings-soc2-iso27001-gdpr](shipped/PRP-81-compliance-mappings-soc2-iso27001-gdpr.md) | 2026-12-17 | #564 |
 | [PRP-142-switchable-layouts-console-briefing-map](shipped/PRP-142-switchable-layouts-console-briefing-map.md) | 2026-12-16 | #550 |
 | [PRP-111-interaction-capture-sources-sdk-and-gateway](shipped/PRP-111-interaction-capture-sources-sdk-and-gateway.md) | 2026-12-15 | #539 |

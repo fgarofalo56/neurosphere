@@ -64,6 +64,7 @@ _OPTIONAL_DISABLED = (
     "interaction_capture",
     "interaction_explorer",
     "governance_policy",
+    "tool_guard",
     "notifications",
     "quarantine_reader",
 )

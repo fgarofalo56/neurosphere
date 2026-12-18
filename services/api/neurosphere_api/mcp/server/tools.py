@@ -53,6 +53,7 @@ from neurosphere_core.copilot.tools import (
     ToolSpec,
     build_default_registry,
 )
+from neurosphere_core.copilot.tools.registry import ToolDecisionHook
 from neurosphere_core.errors import DependencyTransientError, ForbiddenError
 from neurosphere_core.paging import Page, PageRequest
 from neurosphere_core.recommendations import RecommendationStore
@@ -455,8 +456,13 @@ def build_mcp_registry(
     correlation_id: str,
     clock: Clock,
     sink: RefusalSink | None = None,
+    decision_hook: ToolDecisionHook | None = None,
 ) -> ToolRegistry:
-    """The MCP allowlist: three PRP-19 read specs plus the four action-plane specs."""
+    """The MCP allowlist: three PRP-19 read specs plus the four action-plane specs.
+
+    ``decision_hook`` (PRP-113) is the tool-call guard at point ``mcp_server``: asked before
+    every handler, after argument validation. ``None`` leaves the registry unguarded.
+    """
     if not set(READ_TOOL_NAMES) <= set(TOOL_NAMES):  # pragma: no cover - PRP-19 contract drift
         raise RuntimeError("PRP-19 registry no longer provides the MCP read tools")
     base = build_default_registry(
@@ -484,4 +490,9 @@ def build_mcp_registry(
         ToolSpec(s.name, s.description + _SCOPE_NOTE, s.args_model, s.permission, s.handler)
         for s in _action_specs(ports, correlation_id, clock)
     ]
-    return ToolRegistry([*read_specs, *action_specs], sink=sink)
+    return ToolRegistry(
+        [*read_specs, *action_specs],
+        sink=sink,
+        decision_hook=decision_hook,
+        point="mcp_server",
+    )

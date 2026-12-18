@@ -18,6 +18,7 @@ __all__ = [
     "ToolBudgetError",
     "ToolNotRegisteredError",
     "ToolPermissionError",
+    "ToolPolicyDeniedError",
     "ToolTimeoutError",
 ]
 
@@ -50,6 +51,38 @@ class ToolPermissionError(ForbiddenError):
 
     def __init__(self, permission: str) -> None:
         super().__init__(f"{permission} is not held on any domain", reason="permission_denied")
+
+
+#: Most policy or rule ids one denial names (the detail stays short and bounded).
+_MAX_DENIAL_IDS = 10
+
+
+class ToolPolicyDeniedError(ForbiddenError):
+    """A governance policy refused the call before the handler ran (PRP-113).
+
+    ``reason`` is ``policy_denied`` (an ``enforce`` binding matched) or ``policy_unavailable``
+    (an ``enforce`` binding applies but the decision could not be made: fail closed). The detail
+    names the policy and rule ids only; never a tool argument, a subject or a domain.
+    """
+
+    def __init__(
+        self,
+        *,
+        reason: str = "policy_denied",
+        policy_ids: tuple[str, ...] = (),
+        rule_ids: tuple[str, ...] = (),
+    ) -> None:
+        self.policy_ids = tuple(policy_ids[:_MAX_DENIAL_IDS])
+        self.rule_ids = tuple(rule_ids[:_MAX_DENIAL_IDS])
+        if reason == "policy_unavailable":
+            detail = "the governance policy decision is unavailable"
+        else:
+            detail = "denied by governance policy"
+            if self.policy_ids:
+                detail += "; policies: " + ",".join(self.policy_ids)
+            if self.rule_ids:
+                detail += "; rules: " + ",".join(self.rule_ids)
+        super().__init__(detail, reason=reason)
 
 
 class ToolBudgetError(InvalidSchemaError):

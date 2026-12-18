@@ -13,10 +13,13 @@
 4. Tool manifests are validated, bounded and hashed in core; a tool is callable only when it is
    approved and its LIVE hash in this session equals the approved hash. Drift is recorded
    (approval revoked) and the call refused.
-5. Results come back as :class:`~neurosphere_core.mcp.ExternalToolResult`: bounded, untrusted
+5. PRP-113: an attached ``mcp_client`` tool-call guard (:meth:`ExternalMcpClient.attach_guard`)
+   is asked before the registry read, ``check_callable`` and any connection; a ``deny`` is
+   ``forbidden`` (``policy_denied`` / ``policy_unavailable``) and nothing is opened.
+6. Results come back as :class:`~neurosphere_core.mcp.ExternalToolResult`: bounded, untrusted
    data with provenance. This module does not import the action plane, so no code path turns a
    result into an action draft or confirmation.
-6. Errors keep their retry semantics: an external 401/403 is ``forbidden``
+7. Errors keep their retry semantics: an external 401/403 is ``forbidden``
    (``mcp_auth_rejected``, the platform credential was refused, retrying cannot help); DNS,
    network, timeout and 5xx failures stay ``dependency_transient``.
 
@@ -87,6 +90,7 @@ from neurosphere_core.mcp.manifest import json_size, measure_json
 from neurosphere_core.scope import IdentityScope
 from pydantic import ValidationError
 
+from neurosphere_api.mcp.client.guard import McpCallGuard, enforce_call_guard
 from neurosphere_api.mcp.client.transport import GuardedTransport, pinned_transport
 
 __all__ = [
@@ -165,8 +169,21 @@ class ExternalMcpClient:
         self._limits = transport_limits or TransportLimits()
         self._factory: TransportFactory = transport_factory or pinned_transport
         self._client_info = Implementation(name=client_name, version=client_version)
+        self._guard: McpCallGuard | None = None
 
     # -- policy -------------------------------------------------------------------------------
+
+    def attach_guard(self, guard: McpCallGuard | None) -> None:
+        """Attach (or, with ``None``, remove) the PRP-113 ``mcp_client`` tool-call guard.
+
+        Called once by the ``tool_guard`` builder after composition; every later
+        :meth:`call_tool` asks it at call time.
+        """
+        self._guard = guard
+
+    @property
+    def guarded(self) -> bool:
+        return self._guard is not None
 
     def _check_server(self, server: RegisteredServer) -> None:
         policy = self._registry.policy
@@ -316,6 +333,10 @@ class ExternalMcpClient:
         now = self._registry.now()
         self._check_scope(scope, now)
         payload = self._arguments(arguments)
+        if self._guard is not None:
+            # PRP-113: the policy decision, before the registry read, ``check_callable`` and any
+            # connection. A deny ends the call here (the drift path is never touched).
+            await enforce_call_guard(self._guard, scope, server_id, tool_name)
         server = await self._registry.require(server_id)
         stored = server.tool(tool_name)
         check_callable(

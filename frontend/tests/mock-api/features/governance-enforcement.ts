@@ -161,6 +161,7 @@ const ROUTE =
 export const handle: FeatureMockHandler = (ctx) => {
   // The registry test passes an empty context; a handler must pass on anything it cannot read.
   const requestUrl = (ctx as { url?: URL }).url;
+  if (requestUrl !== undefined && handleToolGuard(ctx, requestUrl)) return true;
   if (requestUrl === undefined || !requestUrl.pathname.startsWith(ENF_API)) return false;
   const match = ROUTE.exec(requestUrl.pathname);
   if (match === null) {
@@ -232,3 +233,96 @@ export const handle: FeatureMockHandler = (ctx) => {
   });
   return true;
 };
+
+/**
+ * PRP-113 item 6 mock: `/api/v1/governance/enforcement/tools/domains/{d}/{bindings,
+ * decisions/summary}` shaped after `services/api/neurosphere_api/governance/enforcement/tools/
+ * models.py`. Read only and stateless; every id is SYNTHETIC. 401 without a token; 403 for any
+ * domain but `GOVPOLICY_DOMAIN` and for the investigator persona.
+ */
+export const TOOL_GUARD_API = "/api/v1/governance/enforcement/tools";
+const TOOL_STATEMENT = "blocks NeuroSphere's own tool calls only";
+const TOOL_ROUTE =
+  /^\/api\/v1\/governance\/enforcement\/tools\/domains\/([^/]+)\/(bindings|decisions\/summary)$/;
+const TOOL_POINTS = [
+  { point: "tool_call", id: "1", blocks: "NeuroSphere's own copilot tool calls." },
+  { point: "mcp_server", id: "2", blocks: "Calls to NeuroSphere's MCP server tools." },
+  {
+    point: "mcp_client",
+    id: "3",
+    blocks: "NeuroSphere's outbound calls to registered external MCP servers.",
+  },
+] as const;
+
+function toolRow(p: (typeof TOOL_POINTS)[number]): Record<string, unknown> {
+  return {
+    binding: {
+      schema_version: "1.0.0",
+      binding_id: `b-${p.id.repeat(32)}`,
+      cloud: "commercial",
+      customer_id: "e2e",
+      domain_id: ENF_DOMAIN,
+      policy_id: "fin-pii",
+      policy_version: 1,
+      point: p.point,
+      mode: p.point === "tool_call" ? "enforce" : "audit",
+      state: "pending",
+      target: null,
+      last_verified_at: null,
+    },
+    etag: `"etag-tool-${p.id}"`,
+    version: 1,
+    retired: false,
+    capability: {
+      point: p.point,
+      can_block: true,
+      what_it_blocks: p.blocks,
+      owning_prp: "PRP-113",
+    },
+    statement: TOOL_STATEMENT,
+    last_24h: {
+      allow: 3,
+      audit: p.point === "tool_call" ? 0 : 1,
+      deny: p.point === "tool_call" ? 2 : 0,
+    },
+  };
+}
+
+function handleToolGuard(ctx: FeatureMockContext, url: URL): boolean {
+  if (!url.pathname.startsWith(TOOL_GUARD_API)) return false;
+  const match = TOOL_ROUTE.exec(url.pathname);
+  if (match === null) {
+    problem(ctx, 404, "not_found", "route_not_found");
+    return true;
+  }
+  if (!ctx.authorized) {
+    json(ctx, 401, { error: "missing or unrecognised token" });
+    return true;
+  }
+  if (decodeURIComponent(match[1] ?? "") !== ENF_DOMAIN || ctx.role === "investigator") {
+    problem(ctx, 403, "forbidden", "forbidden");
+    return true;
+  }
+  if (ctx.req.method !== "GET") {
+    json(ctx, 405, { error: "method not allowed" });
+    return true;
+  }
+  if (match[2] === "bindings") {
+    json(ctx, 200, {
+      guard_state: "active",
+      statement: TOOL_STATEMENT,
+      items: TOOL_POINTS.map(toolRow),
+    });
+    return true;
+  }
+  json(ctx, 200, {
+    domain_id: ENF_DOMAIN,
+    since: "2026-11-09T09:00:00Z",
+    until: STAMP,
+    window_hours: 24,
+    guard_state: "active",
+    source: "process",
+    items: [{ point: "tool_call", tool: "search_catalog", effect: "deny", count: 2 }],
+  });
+  return true;
+}

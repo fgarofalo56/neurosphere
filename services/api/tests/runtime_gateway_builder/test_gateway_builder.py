@@ -110,7 +110,9 @@ def test_builder_is_registered_before_edge_and_after_mcp() -> None:
     # (their own pinned tests).
     assert names.index("interactions") == names.index("interaction_explorer") - 1
     assert names.index("interaction_explorer") == names.index("governance") - 1
-    assert names.index("governance") == names.index("admin") - 1
+    # PRP-113: the tool_guard builder reads the governance plane, so it sits between them.
+    assert names.index("governance") == names.index("tool_guard") - 1
+    assert names.index("tool_guard") == names.index("admin") - 1
 
 
 def test_plane_is_installed_and_ok_with_the_memory_store(monkeypatch: pytest.MonkeyPatch) -> None:
