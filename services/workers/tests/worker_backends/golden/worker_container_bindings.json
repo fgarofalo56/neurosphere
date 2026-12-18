@@ -137,6 +137,24 @@
       "admin_config"
     ]
   },
+  "budget_eval": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosAdminConfigRepository -> cosmos:admin_config",
+      "neurosphere_core:CosmosLedgerStore -> cosmos:cost-ledger",
+      "neurosphere_core:CosmosOutboxStore -> cosmos:notification_outbox",
+      "neurosphere_core:CosmosPolicyRepository -> cosmos:policy"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "admin_config",
+      "aggregates",
+      "cost-ledger",
+      "notification_outbox",
+      "policy",
+      "revocations"
+    ]
+  },
   "connector_runner": {
     "blob_requested": [],
     "bound": [

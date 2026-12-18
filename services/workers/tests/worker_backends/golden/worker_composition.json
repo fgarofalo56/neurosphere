@@ -309,6 +309,38 @@
       "neurosphere_workers:WorkerSettings"
     ]
   },
+  "budget_eval": {
+    "class": "neurosphere_workers:WorkerRole",
+    "factory_calls": {
+      "blob.ContainerClient": 0,
+      "cosmos.CosmosClient.sync": 0,
+      "create_checkpoint_store": 0,
+      "create_cosmos_client": 1,
+      "create_eventhub_consumer": 0
+    },
+    "reaches": [
+      "fake:CosmosContainer",
+      "fake:CosmosDatabase",
+      "neurosphere_core:CachedRevocationChecker",
+      "neurosphere_core:ChannelRegistry",
+      "neurosphere_core:CosmosAdminConfigRepository",
+      "neurosphere_core:CosmosLedgerStore",
+      "neurosphere_core:CosmosOutboxStore",
+      "neurosphere_core:CosmosPolicyRepository",
+      "neurosphere_core:CosmosRevocationStore",
+      "neurosphere_core:NotificationPublisher",
+      "neurosphere_core:Outbox",
+      "neurosphere_core:PolicyPermissionRechecker",
+      "neurosphere_core:StoreLedgerReader",
+      "neurosphere_core:SubscriptionResolver",
+      "neurosphere_workers:BackoffPolicy",
+      "neurosphere_workers:BudgetEvalWorker",
+      "neurosphere_workers:InMemoryCheckpointStore",
+      "neurosphere_workers:PeriodicTick",
+      "neurosphere_workers:TickWorker",
+      "neurosphere_workers:WorkerRunner"
+    ]
+  },
   "connector_runner": {
     "class": "neurosphere_workers:WorkerRole",
     "factory_calls": {
