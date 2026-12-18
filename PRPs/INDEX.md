@@ -10,7 +10,6 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-114-policy-decision-api-and-sdk-guard](backlog/PRP-114-policy-decision-api-and-sdk-guard.md) | P1 | 114 | PRP-105-policy-engine-core, PRP-79-agent-sdk-and-telemetry-onboarding, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-107-notification-channels-and-subscriptions, PRP-110-governance-contracts-b | - | opus / opus | required |
 | [PRP-116-copilot-and-mcp-governance-tools](backlog/PRP-116-copilot-and-mcp-governance-tools.md) | P1 | 116 | PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-104-interaction-explorer-and-export, PRP-105-policy-engine-core, PRP-113-tool-call-guard-mcp-and-copilot, PRP-108-agent-approval-gate-and-platform-control-actions, PRP-109-north-star-scenario-acceptance | - | opus / opus | required |
 | [PRP-118-agent-identity-and-entra-entitlements](backlog/PRP-118-agent-identity-and-entra-entitlements.md) | P1 | 118 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation, PRP-76-catalog-registration-completeness | - | opus / opus | required |
 | [PRP-119-over-privilege-findings-and-could-access](backlog/PRP-119-over-privilege-findings-and-could-access.md) | P1 | 119 | PRP-118-agent-identity-and-entra-entitlements, PRP-73-graph-access-and-sensitivity-questions, PRP-105-policy-engine-core, PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-120-purview-labels-classifications-and-lineage | PRP-118-agent-identity-and-entra-entitlements (backlog); PRP-120-purview-labels-classifications-and-lineage (backlog) | sonnet / sonnet | required |
@@ -52,6 +51,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-114-policy-decision-api-and-sdk-guard](shipped/PRP-114-policy-decision-api-and-sdk-guard.md) | 2026-12-18 |  |
 | [PRP-115-budget-evaluation-alerts-and-enforcement](shipped/PRP-115-budget-evaluation-alerts-and-enforcement.md) | 2026-12-18 |  |
 | [PRP-112-gateway-policy-enforcement-apim](shipped/PRP-112-gateway-policy-enforcement-apim.md) | 2026-12-17 | #567 |
 | [PRP-113-tool-call-guard-mcp-and-copilot](shipped/PRP-113-tool-call-guard-mcp-and-copilot.md) | 2026-12-17 |  |

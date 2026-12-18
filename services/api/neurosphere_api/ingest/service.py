@@ -217,11 +217,19 @@ class IngestService:
 
     # -- admission -------------------------------------------------------------------------
     def authorize(self, authorization: str | None) -> ProducerRegistration:
+        producer = self.authenticate_producer(authorization)
+        self._limiter.acquire(producer.producer_id)
+        return producer
+
+    def authenticate_producer(self, authorization: str | None) -> ProducerRegistration:
+        """The credential and cloud check of :meth:`authorize` without taking an ingest rate
+        token (PRP-114: the decision route has its own per-producer budget). 401 with the same
+        body as ingest for a missing, unknown, disabled or wrong credential; 403
+        ``cloud_mismatch`` for a producer registered for the other cloud."""
         producer = self._authenticator.authenticate(authorization)
         if producer.cloud != self._edge_cloud:
             # Never accept Government data on a Commercial edge (or the reverse).
             raise _forbidden(ReasonCode.CLOUD_MISMATCH)
-        self._limiter.acquire(producer.producer_id)
         return producer
 
     @property

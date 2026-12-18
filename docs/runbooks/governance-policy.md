@@ -300,9 +300,81 @@ environment the file refuses startup with `govpolicy_seed_not_local`.
 Then run the API and the worker with `policy_eval` in `NS_WORKER_ROLES`; one violation appears
 for each agent with a `reads` edge to a PII grounding source and no approved version.
 
+## Workload decisions and the SDK guard
+
+PRP-114 lets a customer's own agent ask the decision function before it acts. There are two
+parts: `POST /api/v1/governance/decide` and the `neurosphere_agent.guard` module of the Python
+agent SDK, which calls it. Agent developers start from section 8 of the
+[connector quickstart](../connectors/quickstart.md).
+
+The guard is cooperative, not a security boundary. An agent that does not call it is not held to
+anything by it, and a guard answer is advice that the agent's own code follows or ignores. The hard
+controls are the gateway (PRP-112) and NeuroSphere's own tool paths (PRP-113). Do not describe the
+guard to customers or auditors as a control.
+
+### Who may ask about what
+
+The route takes the producer credential the agent already uses for ingest
+(`Authorization: Bearer <producer_id>.<secret>`). A producer may ask only about catalog agents
+whose `source_id` is one of its own sources, in its own customer and cloud. Every other agent id
+(another customer, another cloud, a source it does not hold, or an id that does not exist) gets
+the same 403 `subject_not_permitted` body. An id shaped like one of the producer's own sources
+that has no active catalog agent (never registered, or retired) gets `effect: audit` with
+`agent_not_registered` and no matches.
+
+To find the agent, the service reads the catalog across the customer's registered domains (the
+domain registry on Admin, Platform). A customer with no registered domains has no agent the API
+can find, so every question is answered 403 or `agent_not_registered`.
+
+The decision covers the agent's own domain and customer-wide policies only. Tool, MCP server,
+agent version and data asset ids from another domain are left out of matching and counted in the
+reason codes `subject_out_of_scope` and `subject_out_of_scope_<n>`. Only the `sdk` decision point
+is answered; any other point is 422 `decision_point_unsupported`. Answers name policy id,
+version, rule id, rule kind and effect, never rule settings, display names or another subject.
+
+### What is recorded
+
+| Event | Record |
+|---|---|
+| `deny`, and `audit` where an `enforce` binding would have denied | one `govpolicy.decide` audit record on the governance chain: producer, agent, rule ids, request ref and correlation id, never the model or asset list |
+| `allow`, other `audit` answers | counters only |
+| a guard reports fail-open answers | `govpolicy.sdk_fail_open_reported` audit record, the producer's `fail_open_reported` counter, and a `sdk_guard_fail_open_reported` notification on the customer-control domain (at most one per producer per hour) when notifications are configured |
+
+`GET /api/v1/governance/decide/status` needs `govpolicy.read` on the customer-control domain and
+returns, per producer: calls, allow, deny, audit, rate limited, not permitted, fail-open reported,
+the last report and the last call. The counters are per API replica and reset on restart.
+
+### Rate limit and failure modes
+
+Each producer has its own bucket at `decide_rate_limit_per_minute` (600 by default); a call over
+it is 429 `rate_limited` with `Retry-After`. It does not share the ingest bucket, in either
+direction.
+
+When the guard cannot get an answer (timeout, network error, 5xx, 429, or the component is off)
+it answers from its failure mode. `fail_open` (the default) answers `allow` with
+`fail_open=True`; `fail_closed` answers `deny` with `guard_unavailable`. The agent sets it in code
+or with `NS_AGENT_GUARD_FAILURE_MODE`; the server's `sdk_failure_mode` (sent as
+`X-NS-Guard-Failure-Mode`) applies only when the agent set nothing.
+
+What the alert cannot see: the guard reports its fail-open count on its next successful call. A
+guard that never reaches the API again is invisible to the server. Agent owners should watch
+`guard_stats()["fail_open"]` in their own monitoring.
+
+### Settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NS_GOVERNANCE_DECIDE_ENABLED` | `true` | `false` disables the `governance_decide` component: the route answers 503 `capability_unavailable` after checking the credential, and every guard falls back to its failure mode |
+| `NS_AGENT_GUARD_FAILURE_MODE` (agent side) | not set | `fail_open` or `fail_closed` |
+
+The component also needs the `governance_policy` component, the catalog and the ingest edge with
+producers configured. The `enforcement` stored setting is read once at startup; until it is
+stored, the contract defaults apply (60 s cache, 600 calls a minute, fail open).
+
 ## Rollback
 
-No migration: every document is new. To turn the engine off, set `NS_GOVPOLICY_ENABLED=false`
+No migration: every document is new. To stop workload decisions alone, set
+`NS_GOVERNANCE_DECIDE_ENABLED=false`; agents keep running on their failure mode. To turn the engine off, set `NS_GOVPOLICY_ENABLED=false`
 and remove `policy_eval` from `NS_WORKER_ROLES`, or revert the change. Projected catalog `Policy`
 entities stay as `advisory` records and can be deprecated through the catalog. Nothing enforces
 in this release, so turning it off removes no control.

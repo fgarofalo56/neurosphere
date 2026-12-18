@@ -22,6 +22,7 @@
     "interaction_explorer",
     "governance",
     "tool_guard",
+    "governance_decide",
     "admin",
     "analytics"
   ],
@@ -141,6 +142,12 @@
       "step": false
     },
     "gateway_plane": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "governance_decide": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -612,6 +619,8 @@
     "GET /api/v1/finops/budgets list_budget_statuses",
     "GET /api/v1/finops/budgets/{budget_id}/status get_budget_status",
     "POST /api/v1/finops/budgets/{budget_id}/cutoff-proposal propose_cutoff",
+    "POST /api/v1/governance/decide decide",
+    "GET /api/v1/governance/decide/status decide_status",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1244,6 +1253,44 @@
         "neurosphere_core:EventHubsSiemSink",
         "neurosphere_core:SiemExporter",
         "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "governance_decide": {
+      "class": "neurosphere_api:DecideService",
+      "reaches": [
+        "neurosphere_api:CatalogAgentLocator",
+        "neurosphere_api:DecideCounters",
+        "neurosphere_api:DecideRateLimiter",
+        "neurosphere_api:EnforcementSettings",
+        "neurosphere_api:FailOpenAlerts",
+        "neurosphere_api:RegisteredDomains",
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosBindingStore",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosDocumentBackend",
+        "neurosphere_core:CosmosExceptionStore",
+        "neurosphere_core:CosmosOutboxStore",
+        "neurosphere_core:CosmosPolicyDefinitionStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:PolicyDecider",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:StoredSettingsSnapshot",
+        "neurosphere_core:SubscriptionResolver",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]

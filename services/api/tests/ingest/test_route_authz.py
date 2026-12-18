@@ -16,7 +16,10 @@ def test_router_post_paths_equal_producer_authenticated_paths() -> None:
     assert all(r.methods == {"POST"} for r in routes)
     # Both the /api/v1 form and the deprecated alias serve this router (PRP-29 item 4).
     served = {prefix + r.path for prefix in (ROUTE_PREFIX, ALIAS_PREFIX) for r in routes}
-    assert served == set(PRODUCER_AUTHENTICATED_PATHS)
+    ingest = {p for p in PRODUCER_AUTHENTICATED_PATHS if "/ingest/" in p}
+    assert served == ingest
+    # PRP-114: the one other producer route is the workload decision API (its own suite).
+    assert set(PRODUCER_AUTHENTICATED_PATHS) - ingest == {"/api/v1/governance/decide"}
 
 
 @pytest.mark.parametrize("path", sorted(PRODUCER_AUTHENTICATED_PATHS))

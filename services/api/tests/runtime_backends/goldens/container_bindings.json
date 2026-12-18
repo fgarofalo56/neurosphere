@@ -52,6 +52,7 @@
       "admin_config",
       "admin_config",
       "admin_config",
+      "admin_config",
       "aggregates",
       "audit",
       "audit",
@@ -131,6 +132,7 @@
     "requested": [
       "action_execution_control",
       "action_intents",
+      "admin_config",
       "admin_config",
       "admin_config",
       "admin_config",
