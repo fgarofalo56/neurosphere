@@ -445,6 +445,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         estate,
         gateway,
         governance,
+        governance_decide,
         interaction_explorer,
         interactions,
         lifecycle,
@@ -479,6 +480,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         interaction_explorer.BUILDER,  # PRP-104: reuses the interactions store factory
         governance.BUILDER,
         tool_guard.BUILDER,  # PRP-113: after planes, copilot, mcp and governance
+        governance_decide.BUILDER,  # PRP-114: after governance, admin_platform, notifications
         admin.BUILDER,
         analytics.BUILDER,
     )

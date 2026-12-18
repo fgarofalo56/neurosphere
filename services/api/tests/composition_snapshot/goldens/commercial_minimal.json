@@ -22,6 +22,7 @@
     "interaction_explorer",
     "governance",
     "tool_guard",
+    "governance_decide",
     "admin",
     "analytics"
   ],
@@ -141,6 +142,12 @@
       "step": false
     },
     "gateway_plane": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "governance_decide": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -617,7 +624,9 @@
     "POST /api/v1/domains/{domain_id}/interactions/{interaction_id}/content-reads read_interaction_content",
     "POST /api/v1/domains/{domain_id}/interaction-exports create_interaction_export",
     "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id} get_interaction_export",
-    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export"
+    "GET /api/v1/domains/{domain_id}/interaction-exports/{export_id}/bundle download_interaction_export",
+    "POST /api/v1/governance/decide decide",
+    "GET /api/v1/governance/decide/status decide_status"
   ],
   "shared": {
     "action_service": {
@@ -1034,6 +1043,37 @@
         "neurosphere_core:ChainLocks",
         "neurosphere_core:CosmosAuditStore",
         "neurosphere_core:CosmosGatewayStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "governance_decide": {
+      "class": "neurosphere_api:DecideService",
+      "reaches": [
+        "neurosphere_api:CatalogAgentLocator",
+        "neurosphere_api:DecideCounters",
+        "neurosphere_api:DecideRateLimiter",
+        "neurosphere_api:EnforcementSettings",
+        "neurosphere_api:FailOpenAlerts",
+        "neurosphere_api:RegisteredDomains",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosBindingStore",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosDocumentBackend",
+        "neurosphere_core:CosmosExceptionStore",
+        "neurosphere_core:CosmosOutboxStore",
+        "neurosphere_core:CosmosPolicyDefinitionStore",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:PolicyDecider",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:StoredSettingsSnapshot",
+        "neurosphere_core:SubscriptionResolver",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
