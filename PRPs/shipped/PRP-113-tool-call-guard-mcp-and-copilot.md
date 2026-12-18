@@ -257,16 +257,16 @@ Guards for tool calls inside third-party agents, SaaS assistants or customer cod
 |---|---|---|---|
 | 1 | review | prp-113-tool-call-guard (single session) | `test_registry_hook.py` 11 passed |
 | 2 | review | prp-113-tool-call-guard | core guard; `governance_enforcement_tools` 32 passed |
-| 3 | review | prp-113-tool-call-guard | builder + copilot/MCP server wiring; `test_wiring.py` |
+| 3 | review | prp-113-tool-call-guard | builder + copilot/MCP server wiring; `test_tool_guard_wiring.py` |
 | 4 | review | prp-113-tool-call-guard | MCP client guard; `test_mcp_client_guard.py`, `mcp_api` 205 passed |
-| 5 | review | prp-113-tool-call-guard | two read routes; `test_routes.py`; openapi, reference docs, goldens regenerated |
+| 5 | review | prp-113-tool-call-guard | two read routes; `test_tool_guard_routes.py`; openapi, reference docs, goldens regenerated |
 | 6 | review | prp-113-tool-call-guard | rows on `/governance/enforcement`; vitest 115 passed, enforcement e2e 5 passed |
 | 7 | review | prp-113-tool-call-guard | `tests/security/authz` 2193 passed, `tests/security/tool_guard` 10 passed |
 | 8 | review | prp-113-tool-call-guard | runbook, nav, changelog, Tier-3 regenerated |
 
 ## Completion note (filled at ship)
 - Date and PR: 2026-12-17, PR on branch `prp-113-tool-call-guard` (number in the PR itself).
-- Deviations: the copilot engine is built per request with no app reference, so the builder re-publishes `app.state.copilot_extra_ports` as `GuardedExtraPorts` (the guard rides in the extra ports) instead of the engine reading `app.state.tool_guard` (clarification 5). The builder sits between `governance` and `admin` in `default_builders`. Only `data_sensitivity_access` binds to these points in PRP-105's `POINTS_BY_RULE_KIND`, so it is the only rule kind exercised (clarification 3 listed more). The MCP client adapter raises a plain `ForbiddenError` with the same reason and detail as `ToolPolicyDeniedError`, because the client package may not import the copilot package (PRP-22 isolation test). The summary route counts from the guard's in-process counters (`source: process`), not an audit search. External server ids are always derived; no catalog `McpServer` lookup.
+- Deviations: test files are named `test_tool_guard_wiring.py` and `test_tool_guard_routes.py` (unique basenames for CI collection). The copilot engine is built per request with no app reference, so the builder re-publishes `app.state.copilot_extra_ports` as `GuardedExtraPorts` (the guard rides in the extra ports) instead of the engine reading `app.state.tool_guard` (clarification 5). The builder sits between `governance` and `admin` in `default_builders`. Only `data_sensitivity_access` binds to these points in PRP-105's `POINTS_BY_RULE_KIND`, so it is the only rule kind exercised (clarification 3 listed more). The MCP client adapter raises a plain `ForbiddenError` with the same reason and detail as `ToolPolicyDeniedError`, because the client package may not import the copilot package (PRP-22 isolation test). The summary route counts from the guard's in-process counters (`source: process`), not an audit search. External server ids are always derived; no catalog `McpServer` lookup.
 - Descoped items: none.
 - OPEN gates: `verify-gates.ps1 -Mode full` not run locally (CI runs the full suite). Criterion 6 not met as written (no record carries the exception id on an allow).
 - Env vars for the operator: `NS_TOOL_GUARD_ENABLED` (default true; false removes the hook, logged at startup).
