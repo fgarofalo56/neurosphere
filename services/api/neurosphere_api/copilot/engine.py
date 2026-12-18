@@ -472,6 +472,8 @@ class CopilotEngine:
                 changes=self._extra.changes,
                 matcher=self._extra.matcher,
                 preferred_domains=lambda _scope: narrowed,
+                governance=self._extra.governance,  # PRP-116: resolved for this turn
+                correlation_id=correlation_id,
             ),
             extra_specs=self._retrieval_specs(narrowed),
             sink=self._sink,
