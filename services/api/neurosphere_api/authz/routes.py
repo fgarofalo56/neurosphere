@@ -101,6 +101,9 @@ PRODUCER_AUTHENTICATED_PATHS: Final = frozenset(
         "/api/v1/ingest/capture-scope",
         "/v1/ingest/interactions",
         "/v1/ingest/capture-scope",
+        # PRP-114: workload policy decisions, authenticated by the same producer credential
+        # (``IngestService.authenticate_producer``); no ``/v1`` alias.
+        "/api/v1/governance/decide",
     }
 )
 

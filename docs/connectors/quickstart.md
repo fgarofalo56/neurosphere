@@ -146,3 +146,51 @@ The policy answer is cached for the time the server sets, so a policy change can
 | `capture.skipped_no_policy` | Calls skipped because no policy allows this source and domain, or because no allowed part was left to send. |
 | `capture.redacted_credentials` | Credentials replaced before sending. |
 | `capture.failed` | Calls that failed: for example no domain set, the edge unreachable, redaction failed, or the edge did not keep the content. |
+
+## 8. Policy guard (cooperative)
+
+The guard lets your agent ask NeuroSphere, before it acts, whether a model call, a tool use or a data access matches a published policy. It answers `allow`, `deny` or `audit` with the ids of the matching rules.
+
+The guard is cooperative, not a security boundary; enforcement happens only at the gateway (PRP-112) and on NeuroSphere's own tool paths (PRP-113). The answer is advice that your code chooses to follow. An agent that does not ask is not constrained by the guard.
+
+It uses the same deployment URL and producer credential as step 3, and asks about the agent that `NS_AGENT_ID` names. That agent must be in the catalog under one of your producer's sources. In this example, `call_model`, `pick_other_model` and `question` are yours:
+
+```python
+from neurosphere_agent import guard
+
+decision = guard.check_model("gpt-4o")
+if decision.effect == "deny":
+    answer = pick_other_model(question)
+else:
+    answer = call_model("gpt-4o", question)
+
+guard.require_allowed(guard.check_tool(TOOL_ID))  # raises GuardDenied on deny
+```
+
+`check_tool(tool_id)` asks about a tool use, `check_tool(mcp_server_id=...)` about an MCP server call, and `check_data_access(asset_ids, access="read")` about up to 20 catalog data assets. Each returns a `GuardDecision` with `effect`, `matches` (policy id, version, rule id, rule kind and effect, never rule settings), `reasons`, `degraded`, `fail_open` and `advisory`, which is always `True`.
+
+What the answers mean:
+
+| Effect | Meaning |
+|--------|---------|
+| `allow` | No published policy matches at the `sdk` point. |
+| `audit` | A policy matches, but it is in audit mode. NeuroSphere records it; your agent may go ahead. |
+| `deny` | A policy matches whose `sdk` binding an approved change has moved out of audit mode. |
+
+### When the guard cannot ask
+
+A timeout (300 ms by default), a network error, a 5xx, a 429 or a 503 means the guard answers from its failure mode:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `NS_AGENT_GUARD_FAILURE_MODE` | not set | `fail_open` answers `allow` with `fail_open=True`. `fail_closed` answers `deny` with reason `guard_unavailable`. When neither the code nor this variable sets it, the server's choice applies, and without one the guard fails open. |
+
+You can also set it in code, which wins over the environment:
+
+```python
+guard.configure_guard(guard.GuardOptions(failure_mode="fail_closed", timeout_ms=500))
+```
+
+The guard logs one warning per outage, not one per call. On its next successful call it tells the server how many answers failed open, and that count shows on the status page for your producer. If the guard never reaches the server again, the server cannot see the outage: watch `guard_stats()["fail_open"]` in your own monitoring.
+
+Answers are cached for the time the server sets (60 seconds by default), so a policy change can take that long to reach your agent. The guard keeps at most 1024 answers; set `cache_size` in `GuardOptions` to change that. Apart from `require_allowed`, the guard does not raise.

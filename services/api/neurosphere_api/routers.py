@@ -367,6 +367,12 @@ def _register_governance_tool_guard(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_governance_decide(registry: RouterRegistry) -> None:
+    from neurosphere_api.governance.decide.router import register
+
+    register(registry)
+
+
 def _register_notifications_admin(registry: RouterRegistry) -> None:
     from neurosphere_api.notifications import register
 
@@ -434,6 +440,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_notifications_admin,
     _register_interactions,
     _register_finops_budgets,
+    _register_governance_decide,
 )
 
 

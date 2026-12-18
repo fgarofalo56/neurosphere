@@ -58,6 +58,8 @@ def test_producer_authenticated_paths_are_exact() -> None:
         "/api/v1/ingest/capture-scope",
         "/v1/ingest/interactions",
         "/v1/ingest/capture-scope",
+        # PRP-114: the workload decision API (one form, no alias).
+        "/api/v1/governance/decide",
     }
     assert not PRODUCER_AUTHENTICATED_PATHS & public_paths_for(FastAPI())
 

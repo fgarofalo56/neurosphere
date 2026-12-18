@@ -21,8 +21,9 @@ Interaction content leaves the process only through ``neurosphere_agent.capture`
 per interaction, off by default, that sends nothing unless the application opts in and the server
 says an approved capture policy covers the source and domain.
 
-Reserved sub-package (created by a later PRP): ``neurosphere_agent.guard`` (in-process guard,
-PRP-114).
+Cooperative policy guard: ``from neurosphere_agent import guard`` (PRP-114). It asks the
+deployment's decision API before a model call, tool use or data access; it is advice, not a
+security boundary, and is imported only when the application imports it.
 """
 
 from __future__ import annotations
