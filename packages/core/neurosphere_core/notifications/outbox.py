@@ -106,12 +106,20 @@ class OutboxEntry:
 
     delivery: NotificationDelivery
     etag: str
+    #: Per-row expiry the durable store holds (seconds); ``None`` for a store without TTL.
+    ttl_seconds: int | None = None
 
 
 @runtime_checkable
 class OutboxStore(Protocol):
-    async def create_if_absent(self, delivery: NotificationDelivery) -> tuple[OutboxEntry, bool]:
-        """``(entry, True)`` when created, ``(existing, False)`` when the id already exists."""
+    async def create_if_absent(
+        self, delivery: NotificationDelivery, *, dedup_window_seconds: int = 0
+    ) -> tuple[OutboxEntry, bool]:
+        """``(entry, True)`` when created, ``(existing, False)`` when the id already exists.
+
+        ``dedup_window_seconds`` is the effective window the row must stay findable for; a store
+        that expires rows keeps each one at least that long.
+        """
         ...
 
     async def get(self, customer_id: str, notification_id: str) -> OutboxEntry | None: ...
@@ -172,7 +180,9 @@ class InMemoryOutboxStore:
         self._rows[(delivery.customer_id.root, delivery.notification_id.root)] = entry
         return entry
 
-    async def create_if_absent(self, delivery: NotificationDelivery) -> tuple[OutboxEntry, bool]:
+    async def create_if_absent(
+        self, delivery: NotificationDelivery, *, dedup_window_seconds: int = 0
+    ) -> tuple[OutboxEntry, bool]:
         self._guard()
         existing = self._rows.get((delivery.customer_id.root, delivery.notification_id.root))
         if existing is not None:
@@ -339,7 +349,7 @@ class Outbox:
                 "source_audit_id": event.source_audit_id,
             }
         )
-        return await self._store.create_if_absent(delivery)
+        return await self._store.create_if_absent(delivery, dedup_window_seconds=window_seconds)
 
     # -- transitions ------------------------------------------------------------------------
 

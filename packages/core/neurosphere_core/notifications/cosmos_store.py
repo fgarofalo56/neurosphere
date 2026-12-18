@@ -2,7 +2,9 @@
 
 Partition key ``/customer_id`` (as declared in ``stores/containers.py``). One document per row,
 ``id = notification_id``: the contract fields plus ``ttl`` (per-item expiry in seconds, refreshed
-by every write because Cosmos restarts the clock on update). Nothing else is stored: no body, no
+by every write because Cosmos restarts the clock on update). A row's ``ttl`` is at least the
+store's row TTL and at least the event's effective dedup window plus a margin, so ``find_by_dedup``
+still sees it for the whole window; a refresh never shortens it. Nothing else is stored: no body, no
 recipient. The Cosmos ``_etag`` is the store ETag: ``replace`` is ``IfNotModified`` and a 404 or
 412 is ``stale_version`` (``etag_mismatch``), which is how two workers cannot both claim a row.
 
@@ -41,8 +43,10 @@ from neurosphere_core.notifications.models import NotificationDelivery
 from neurosphere_core.notifications.outbox import OutboxEntry, format_timestamp
 
 __all__ = [
+    "DEDUP_TTL_MARGIN_SECONDS",
     "DEFAULT_CONTAINER",
     "DEFAULT_ROW_TTL_SECONDS",
+    "MAX_ROW_TTL_SECONDS",
     "PARTITION_KEY_PATH",
     "CosmosOutboxStore",
     "create_outbox_container",
@@ -52,6 +56,10 @@ DEFAULT_CONTAINER: Final = "notification_outbox"
 PARTITION_KEY_PATH: Final = "/customer_id"
 #: Rows expire 30 days after their last write.
 DEFAULT_ROW_TTL_SECONDS: Final = 30 * 24 * 3600
+#: Slack added to a dedup window so a row outlives the last lookup that must still find it.
+DEDUP_TTL_MARGIN_SECONDS: Final = 24 * 3600
+#: Cosmos accepts a per-item ``ttl`` up to this many seconds.
+MAX_ROW_TTL_SECONDS: Final = 2_147_483_647
 _MAX_LIST: Final = 500
 _DUE_STATUSES: Final = ("pending", "sending")
 _DUE_SQL: Final = (
@@ -110,7 +118,12 @@ def _invalid() -> DependencyTransientError:
 def _entry(row: Mapping[str, Any]) -> OutboxEntry:
     document = {k: v for k, v in row.items() if not k.startswith("_") and k not in _STORAGE_FIELDS}
     try:
-        return OutboxEntry(NotificationDelivery.model_validate(document), str(row.get("_etag", "")))
+        ttl = row.get("ttl")
+        return OutboxEntry(
+            NotificationDelivery.model_validate(document),
+            str(row.get("_etag", "")),
+            ttl if isinstance(ttl, int) and not isinstance(ttl, bool) and ttl > 0 else None,
+        )
     except ValidationError as exc:
         raise _invalid() from exc
 
@@ -123,6 +136,8 @@ class CosmosOutboxStore:
     ) -> None:
         if row_ttl_seconds <= 0:
             raise ValueError("row_ttl_seconds must be positive")
+        if row_ttl_seconds > MAX_ROW_TTL_SECONDS:
+            raise ValueError("row_ttl_seconds exceeds the Cosmos maximum")
         self._container = container
         self._ttl = row_ttl_seconds
 
@@ -140,15 +155,32 @@ class CosmosOutboxStore:
             row_ttl_seconds=row_ttl_seconds,
         )
 
-    def _body(self, delivery: NotificationDelivery) -> dict[str, Any]:
+    def _ttl_for(self, dedup_window_seconds: int = 0, *, current: int | None = None) -> int:
+        """Store TTL, widened to the dedup window plus margin, never below ``current``.
+
+        A zero or negative window means no dedup and adds nothing; an absurd one clamps to the
+        Cosmos maximum.
+        """
+        ttl = self._ttl
+        if dedup_window_seconds > 0:
+            ttl = max(ttl, dedup_window_seconds + DEDUP_TTL_MARGIN_SECONDS)
+        if current is not None:
+            ttl = max(ttl, current)
+        return min(ttl, MAX_ROW_TTL_SECONDS)
+
+    def _body(self, delivery: NotificationDelivery, ttl: int) -> dict[str, Any]:
         body = delivery.model_dump(mode="json", exclude_none=True)
         body["id"] = delivery.notification_id.root
-        body["ttl"] = self._ttl
+        body["ttl"] = ttl
         return body
 
-    async def create_if_absent(self, delivery: NotificationDelivery) -> tuple[OutboxEntry, bool]:
+    async def create_if_absent(
+        self, delivery: NotificationDelivery, *, dedup_window_seconds: int = 0
+    ) -> tuple[OutboxEntry, bool]:
         try:
-            row = await self._container.create_item(body=self._body(delivery))
+            row = await self._container.create_item(
+                body=self._body(delivery, self._ttl_for(dedup_window_seconds))
+            )
         except CosmosResourceExistsError:
             existing = await self.get(delivery.customer_id.root, delivery.notification_id.root)
             if existing is None:  # expired between the conflict and the read
@@ -268,7 +300,7 @@ class CosmosOutboxStore:
         try:
             row = await self._container.replace_item(
                 item=delivery.notification_id.root,
-                body=self._body(delivery),
+                body=self._body(delivery, self._ttl_for(current=entry.ttl_seconds)),
                 etag=entry.etag,
                 match_condition=MatchConditions.IfNotModified,
             )

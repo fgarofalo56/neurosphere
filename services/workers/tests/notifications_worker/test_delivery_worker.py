@@ -135,8 +135,8 @@ class SnapshotDueStore:
     async def due(self, **_: Any) -> list[OutboxEntry]:
         return list(self._snapshot)
 
-    async def create_if_absent(self, delivery: NotificationDelivery) -> Any:
-        return await self._shared.create_if_absent(delivery)
+    async def create_if_absent(self, delivery: NotificationDelivery, **kw: Any) -> Any:
+        return await self._shared.create_if_absent(delivery, **kw)
 
     async def get(self, customer_id: str, notification_id: str) -> OutboxEntry | None:
         return await self._shared.get(customer_id, notification_id)
