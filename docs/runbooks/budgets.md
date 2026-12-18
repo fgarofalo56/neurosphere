@@ -87,8 +87,9 @@ the page offers "Propose cap change". The route is
 - It drafts a `budget_cap_change` intent through the same action plane as every other action, with
   the caller's own identity. Validation, confirmation, a second person's approval and the executor
   follow as usual. The API never applies a change, and the author cannot approve their own draft.
-- `budget_cap_change` is a governed-route kind: the generic draft route answers 403
-  `governed_route_required` for it, so no other path can draft a cap without this route's check.
+- The generic draft route stays the approval-gated cap change from PRP-34, so a cap cut here can
+  later be raised or restored there. Only this route attaches the server-made
+  `budget_cutoff_crossed` evidence; a generic draft cannot carry it.
 - On Government the gateway is advisory only. A draft is recorded but cannot be confirmed.
 
 ## What is not done

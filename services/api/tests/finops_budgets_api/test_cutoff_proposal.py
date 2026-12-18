@@ -24,7 +24,6 @@ from action_plane_harness import (  # noqa: E402  # pyright: ignore[reportMissin
     FINANCE,
     OPERATIONS,
     Api,
-    draft_body,
     make_api,
     problem,
 )
@@ -342,13 +341,90 @@ def test_below_the_cutoff_nothing_is_drafted() -> None:
     assert world.reader.calls == []
 
 
-def test_the_generic_draft_route_refuses_budget_cap_change() -> None:
+def _raise_body(key: str = "idem-2026-10-20-cap-raise-0001") -> dict[str, Any]:
+    """A generic-route cap change that RAISES the limits (PRP-34's shipped capability)."""
+    return {
+        "action_kind": "budget_cap_change",
+        "target": {"canonical_id": GRANT, "entity_type": "grant"},
+        "target_version": VERSION,
+        "proposed_diff": {
+            "format": "json_patch",
+            "operations": [
+                {"op": "test", "path": "/counter_key", "value": "subscription"},
+                {"op": "replace", "path": "/limits/tokens_per_minute", "value": 2000},
+                {"op": "replace", "path": "/limits/token_quota", "value": 100000},
+                {"op": "replace", "path": "/limits/quota_period", "value": "month"},
+            ],
+        },
+        "evidence": [],
+        "idempotency_key": key,
+        "channel": "rest",
+    }
+
+
+def _approval_flow(world: World, intent_id: str) -> dict[str, Any]:
+    api = world.api
+    validated = api.step(ALICE, intent_id, "validate")
+    assert validated.status_code == 200, validated.text
+    assert validated.json()["intent"]["state"] == "validated"
+    presented = api.step(ALICE, intent_id, "confirmation").json()
+    bound = presented["intent"]["confirmation_hash"]
+    confirmed = api.step(ALICE, intent_id, "confirm", {"confirmation_hash": bound}).json()
+    assert confirmed["intent"]["state"] == "awaiting_approval"
+    decided = api.step(
+        BOB,
+        intent_id,
+        "decisions",
+        {"decision": "approved", "reason": "checked the diff", "confirmation_hash": bound},
+    )
+    assert decided.status_code == 200, decided.text
+    return decided.json()
+
+
+def test_the_generic_route_still_drafts_a_cap_raise_through_approval_to_executing() -> None:
     world = _world()
-    body = draft_body(kind="budget_cap_change")
-    response = world.api.draft(ALICE, body)
-    assert response.status_code == 403
-    assert problem(response)["reason"] == "governed_route_required"
+    response = world.api.draft(ALICE, _raise_body())
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["requires_approval"] is True and view["advisory"] is False
+    assert view["intent"]["action_kind"] == "budget_cap_change"
+    assert view["intent"]["prerequisite_results"] == []  # no cut-off evidence on this path
+    decided = _approval_flow(world, view["intent"]["intent_id"])
+    assert decided["intent"]["state"] == "executing"  # the executor worker takes it from here
+    assert world.connector is not None and world.connector.forbidden_calls == []
+
+
+def test_a_generic_draft_cannot_carry_the_cutoff_evidence() -> None:
+    world = _world(spend="900.00")  # below the cut-off: the route itself would refuse
+    forged = {
+        "check_id": "budget_cutoff_crossed",
+        "status": "passed",
+        "detail": None,
+        "evaluated_at": "2026-10-20T12:00:00Z",
+        "evidence_ids": [],
+    }
+    for field in ("prerequisite_results", "prerequisites"):
+        response = world.api.draft(ALICE, {**_raise_body(), field: [forged]})
+        assert response.status_code == 422, response.text
     assert _intents(world) == []
+    plain = world.api.draft(ALICE, _raise_body())
+    assert plain.status_code == 201
+    checks = {c["check_id"] for c in plain.json()["intent"]["prerequisite_results"]}
+    assert "budget_cutoff_crossed" not in checks
+
+
+def test_a_cap_cut_at_the_cutoff_can_afterwards_be_raised_through_the_generic_route() -> None:
+    world = _world()
+    cut = world.propose()
+    assert cut.status_code == 201, cut.text
+    cut_id = cut.json()["intent"]["intent_id"]
+    assert cut.json()["intent"]["prerequisite_results"][0]["check_id"] == "budget_cutoff_crossed"
+    assert _approval_flow(world, cut_id)["intent"]["state"] == "executing"
+    raised = world.api.draft(ALICE, _raise_body("idem-2026-10-20-cap-restore-1"))
+    assert raised.status_code == 201, raised.text
+    assert raised.json()["intent"]["intent_id"] != cut_id
+    restored = _approval_flow(world, raised.json()["intent"]["intent_id"])
+    assert restored["intent"]["state"] == "executing"
 
 
 def test_a_caller_without_action_propose_gets_403_and_a_denial_record() -> None:

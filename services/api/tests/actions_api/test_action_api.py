@@ -273,7 +273,7 @@ def test_advisory_intent_is_reviewable_but_never_confirms_or_approves() -> None:
 
 def test_unknown_action_kind_is_advisory() -> None:
     api = make_api()
-    view = api.validated(kind="never_heard_of_this_kind")
+    view = api.validated(kind="budget_cap_change")
     assert view["advisory"] is True and view["requires_approval"] is True
 
 

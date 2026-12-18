@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from neurosphere_connector import build_manifest
 from neurosphere_connector.write import WriteTargetRegistry
+from neurosphere_contracts.connectors.v1.connector_manifest import ConnectorManifest, Granularity
 from neurosphere_core.actions import InMemoryExecutionControl
 from neurosphere_workers.actions import (
     DEFAULT_ACTION_CONNECTORS,
@@ -152,3 +154,27 @@ async def test_kill_switch_of_the_service_is_independent_of_the_executor() -> No
     report = await executor.execute(key)
     assert (report.outcome, report.reason) == ("deferred", "emergency_disabled")
     assert h.connector.calls == []
+
+
+async def test_budget_cap_change_executes_through_the_default_route_table() -> None:
+    """PRP-34's cap change stays executable (the generic route can raise a cut cap)."""
+    assert DEFAULT_ACTION_CONNECTORS["budget_cap_change"] == "apim-gateway"
+
+    class CapConnector(CountingConnector):
+        @property
+        def manifest(self) -> ConnectorManifest:
+            return build_manifest(
+                name="fake-cap",
+                version="0.0.1",
+                capabilities=["health_reporting"],
+                supported_clouds=["commercial"],
+                granularity=Granularity(time_grain="unknown", subject_level="deployment"),
+                write_actions=["budget_cap_change"],
+            )
+
+    h = Harness(connector=CapConnector("fake-cap"))
+    key = await h.executing(draft_request(action_kind="budget_cap_change"))
+    executor = h.executor(table={"budget_cap_change": "fake-cap"})
+    report = await executor.execute(key)
+    assert (report.outcome, report.state) == ("succeeded", "succeeded")
+    assert h.connector.calls == ["dry_run", "apply", "verify", "verify"]

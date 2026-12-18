@@ -13,10 +13,12 @@ automatically: the worker only alerts.
   is attached as the server-made prerequisite ``budget_cutoff_crossed`` and as cost evidence.
   The target version is the live fragment ETag; the connector's dry run (validate) and its apply
   re-check it (``stale_version``), so a gateway that moved since is refused.
-* ``budget_cap_change`` is in ``GOVERNED_ROUTE_KINDS``: the generic, chat and MCP draft paths are
-  refused (403 ``governed_route_required``), so no other route can draft a cap without this
-  route's precondition. The budget's state is NOT re-evaluated at execution (the executor and the
-  connector are not part of this PRP); it is recorded as a follow-up.
+* ``budget_cap_change`` is NOT a governed-route kind: the generic draft route stays PRP-34's
+  approval-gated cap change, so a cap cut here can later be raised or restored there. What this
+  route adds is the server-made ``budget_cutoff_crossed`` prerequisite, which a generic draft
+  cannot carry (``DraftIntentBody`` has no such field and forbids extras). The budget's state is
+  NOT re-evaluated at execution (the executor and the connector are not part of this PRP); it is
+  recorded as a follow-up (#574).
 * The diff comes from the LIVE grant (a ``GrantCapReader``): the person chooses a grant of the
   budget's domain and a reduction percentage; every live limit is reduced by that percentage
   (integer arithmetic, never below 1) and the diff names the complete limit set the connector
