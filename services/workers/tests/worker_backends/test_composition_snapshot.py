@@ -31,6 +31,7 @@ EXPECTED_ROLES = (
     "aggregates",
     "azure_monitor_ai",
     "billing_export",
+    "budget_eval",
     "connector_runner",
     "detections",
     "evaluation",

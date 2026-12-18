@@ -3628,6 +3628,251 @@
         "title": "BudgetPage",
         "type": "object"
       },
+      "BudgetStatusPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetStatusView"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BudgetStatusPage",
+        "type": "object"
+      },
+      "BudgetStatusView": {
+        "additionalProperties": false,
+        "description": "The shared evaluation plus what the caller may do with it.",
+        "properties": {
+          "budget_id": {
+            "title": "Budget Id",
+            "type": "string"
+          },
+          "can_propose": {
+            "default": false,
+            "title": "Can Propose",
+            "type": "boolean"
+          },
+          "cloud": {
+            "title": "Cloud",
+            "type": "string"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "crossed": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Crossed",
+            "type": "array"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "cutoff_crossed": {
+            "default": false,
+            "title": "Cutoff Crossed",
+            "type": "boolean"
+          },
+          "cutoff_threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff Threshold"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "entry_count": {
+            "default": 0,
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "gateway_advisory_only": {
+            "default": false,
+            "title": "Gateway Advisory Only",
+            "type": "boolean"
+          },
+          "ignored_currencies": {
+            "default": 0,
+            "title": "Ignored Currencies",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "string"
+          },
+          "lower_bound": {
+            "default": false,
+            "title": "Lower Bound",
+            "type": "boolean"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date-time",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "projected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected"
+          },
+          "projected_exceeds_limit": {
+            "default": false,
+            "title": "Projected Exceeds Limit",
+            "type": "boolean"
+          },
+          "projection_days_of_data": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection Days Of Data"
+          },
+          "projection_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projection Label"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "spent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "no_data",
+              "not_evaluable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thresholds": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Thresholds",
+            "type": "array"
+          },
+          "unknown_count": {
+            "default": 0,
+            "title": "Unknown Count",
+            "type": "integer"
+          },
+          "unresolved_count": {
+            "default": 0,
+            "title": "Unresolved Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "budget_id",
+          "domain_id",
+          "period",
+          "period_start",
+          "period_end",
+          "currency",
+          "limit",
+          "state",
+          "cloud"
+        ],
+        "title": "BudgetStatusView",
+        "type": "object"
+      },
       "BudgetView": {
         "additionalProperties": false,
         "properties": {
@@ -6565,6 +6810,47 @@
         "pattern": "^[a-z0-9._-]+$",
         "title": "CustomerId",
         "type": "string"
+      },
+      "CutoffProposalBody": {
+        "additionalProperties": false,
+        "description": "What the person chooses. Identity, target version, limits and the diff are server-side.",
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "grant_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:grant:[A-Za-z0-9._/=-]{1,200}$",
+            "title": "Grant Id",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "reduction_percent": {
+            "maximum": 95.0,
+            "minimum": 1.0,
+            "title": "Reduction Percent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grant_id",
+          "reduction_percent",
+          "idempotency_key"
+        ],
+        "title": "CutoffProposalBody",
+        "type": "object"
       },
       "DashboardResponse": {
         "additionalProperties": false,
@@ -37400,6 +37686,165 @@
         "summary": "Merged Summary",
         "tags": [
           "federation"
+        ]
+      }
+    },
+    "/api/v1/finops/budgets": {
+      "get": {
+        "operationId": "list_budget_statuses_api_v1_finops_budgets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetStatusPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Budget Statuses",
+        "tags": [
+          "finops-budgets"
+        ]
+      }
+    },
+    "/api/v1/finops/budgets/{budget_id}/cutoff-proposal": {
+      "post": {
+        "operationId": "propose_cutoff_api_v1_finops_budgets__budget_id__cutoff_proposal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Budget Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CutoffProposalBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Cutoff",
+        "tags": [
+          "finops-budgets"
+        ]
+      }
+    },
+    "/api/v1/finops/budgets/{budget_id}/status": {
+      "get": {
+        "operationId": "get_budget_status_api_v1_finops_budgets__budget_id__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "budget_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Budget Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetStatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Budget Status",
+        "tags": [
+          "finops-budgets"
         ]
       }
     },

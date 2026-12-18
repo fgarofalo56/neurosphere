@@ -19,7 +19,8 @@ never carries prompts, responses, tool arguments, query text, evidence values or
 | HITL events (`hitl_item_assigned`, `hitl_item_escalated`, `hitl_item_expiring`) | API and worker `HitlService` | Built; queued when a subscription matches |
 | Policy violation events (`policy_violation_opened`, `policy_violation_resolved`, `policy_exception_decided`) | `policy_eval` worker through `violation_event_sink` | Built |
 | Admin routes and the page `/admin/notifications` | `neurosphere_api.notifications`, `frontend/src/features/admin/notifications` | Built |
-| Budget, attestation and incident events | PRP-115, PRP-130, PRP-132 call `NotificationPublisher.publish` | Planned |
+| Budget events (`budget_threshold_crossed`, `budget_projection_exceeds_limit`, `budget_not_evaluable`) | `budget_eval` worker, see `docs/runbooks/budgets.md` | Built |
+| Attestation and incident events | PRP-130, PRP-132 call `NotificationPublisher.publish` | Planned |
 | A real delivery to a Teams tenant, a customer webhook or a mail server | operator | OPEN (PRP-136) |
 
 The verdicts for Teams and email, with sources, are in

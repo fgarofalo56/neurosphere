@@ -142,7 +142,7 @@ async def _settle(runner: ConnectorRunner) -> None:
 
 
 def test_the_role_is_registered_and_part_of_all() -> None:
-    assert ROLE_NAMES[-1] == "connector_runner"
+    assert "connector_runner" in ROLE_NAMES
     assert parse_roles("connector_runner") == ("connector_runner",)
     assert "connector_runner" in parse_roles("all")
     assert "connector_runner" in BUILDERS
