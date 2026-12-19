@@ -17,6 +17,13 @@
   ``read_audit_stats`` (``audit_write_failed`` / ``audit_store_unconfigured``); it never changes
   the answer. ``allowed`` -> allow record; ``refused`` -> denied record (taxonomy code from the
   reason); ``failed`` -> ``after`` record with result ``failed`` and the reason as detail.
+* PRP-116: :func:`governance_port_source` binds the copilot governance tools to PRP-105's plane
+  (``app.state.governance_policy``), read each time a turn builds its registry (the governance
+  builder runs after the copilot builder). Off -> ``None`` -> no governance tools. The
+  interaction-metadata and trail ports are NOT bound here: the reachable-import guard of PRP-104
+  (``tests/security/interaction_access``) forbids this module from reaching the interaction
+  store or the trail assembler, so ``search_interactions`` and ``get_governance_trail`` wait for
+  a composition-root adapter (follow-up issue).
 """
 
 from __future__ import annotations
@@ -25,7 +32,7 @@ import os
 import re
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -43,6 +50,10 @@ from neurosphere_core.auth.scope import Permission, domains_with_permission
 from neurosphere_core.catalog.graph.access import AccessEngine
 from neurosphere_core.copilot.retrieval.docs import DocsCorpus, DocsCorpusError
 from neurosphere_core.copilot.retrieval.summaries import TelemetrySummaryBuilder
+from neurosphere_core.copilot.tools.governance_ports import (
+    GovernancePortSource,
+    GovernanceToolPorts,
+)
 from neurosphere_core.copilot.tools.ports import (
     AccessReader,
     AgentMatchReader,
@@ -64,6 +75,12 @@ from neurosphere_core.scope import IdentityScope
 from neurosphere_api.audit.search_store import AuditSearchFilter, AuditSearchStore, position_of
 from neurosphere_api.authz.read_audit import ReadAuditStats, read_audit_chain_id, read_audit_stats
 from neurosphere_api.copilot.retrieval_settings import CopilotRetrievalSettings
+from neurosphere_api.governance.policy.deps import (
+    STATE_ATTRIBUTE as GOVPOLICY_STATE,
+)
+from neurosphere_api.governance.policy.deps import (
+    GovernancePolicyPlane,
+)
 
 if TYPE_CHECKING:
     from neurosphere_api.runtime.builders import BuildContext
@@ -74,11 +91,16 @@ __all__ = [
     "CopilotExtraPorts",
     "CopilotToolAuditor",
     "build_tool_ports",
+    "governance_port_source",
 ]
 
 _LOG = get_logger("neurosphere_api.copilot.tooling")
 
 TOOL_CALL_OPERATION: Final = "copilot.tool_call"
+#: PRP-116: the MCP server's per-call audit operation (``mcp/server/tools.py`` writes it). Like
+#: the copilot's own records these are reads, never timeline CHANGES.
+MCP_TOOL_CALL_OPERATION: Final = "mcp.tool_call"
+_TOOL_CALL_OPERATIONS: Final = frozenset({TOOL_CALL_OPERATION, MCP_TOOL_CALL_OPERATION})
 _MAX_PAGES: Final = 5
 _CORRELATION: Final = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _REASON: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -86,6 +108,7 @@ _FORBIDDEN_REASONS: Final = frozenset(
     {
         "permission_denied",
         "target_out_of_scope",
+        "point_cannot_enforce",
         "domain_out_of_scope",
         "depth_denied",
         "scope_argument_refused",
@@ -108,13 +131,16 @@ class CopilotExtraPorts:
     summaries: SummarySource | None = None
     docs_base_url: str | None = None
     """The configured docs site root; the engine only emits document links under it."""
+    governance: GovernancePortSource | None = field(default=None, compare=False)
+    """PRP-116: the governance tool port source (resolved per turn; ``None`` = no tools). A
+    lazy callable: not part of equality (it is bound whenever the copilot is built)."""
 
 
 # -- change log -----------------------------------------------------------------------------------
 
 
 def _is_change(record: AuditRecord) -> bool:
-    if record.operation == TOOL_CALL_OPERATION:
+    if record.operation in _TOOL_CALL_OPERATIONS:
         return False
     detail = record.outcome.detail if record.outcome is not None else None
     return not is_allow_record(record.kind, detail)
@@ -348,7 +374,29 @@ def build_tool_ports(ctx: BuildContext) -> CopilotExtraPorts:
         catalog_search=catalog_search,
         summaries=summaries,
         docs_base_url=settings.docs_base_url if docs is not None else None,
+        governance=governance_port_source(state),
     )
+
+
+def governance_port_source(app_state: object) -> GovernancePortSource:
+    """PRP-105's stores and exception service as the governance tool ports, read per call.
+
+    Returns ``None`` while the governance policy plane is not installed (``NS_GOVPOLICY_ENABLED``
+    off, or not built), which leaves the governance tools out of the turn's registry.
+    """
+
+    def resolve() -> GovernanceToolPorts | None:
+        plane = getattr(app_state, GOVPOLICY_STATE, None)
+        if not isinstance(plane, GovernancePolicyPlane):
+            return None
+        return GovernanceToolPorts(
+            policies=plane.policies,
+            violations=plane.violations,
+            bindings=plane.bindings,
+            exceptions=plane.exception_requester,
+        )
+
+    return resolve
 
 
 def _utc_now() -> datetime:

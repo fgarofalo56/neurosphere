@@ -1,7 +1,8 @@
 ---
 name: PRP-116-copilot-and-mcp-governance-tools
-status: backlog
+status: shipped
 priority: P1
+shipped: 2026-12-18
 order: 116
 review: required
 created: 2026-11-16
@@ -14,7 +15,7 @@ depends_on: [PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-104-intera
 wave: W27
 branch: prp-116-governance-tools
 allow_parallel: true
-issues: []
+issues: [577]
 ---
 
 # PRP-116: Copilot and MCP governance tools (metadata only)
@@ -232,19 +233,20 @@ Any tool that returns or summarizes captured content (GD-3); a tool that confirm
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-116-governance-tools | ports, models, schema walk, import test |
+| 2 | done | prp-116-governance-tools | five read handlers on in-memory fakes |
+| 3 | done | prp-116-governance-tools | two draft handlers |
+| 4 | done | prp-116-governance-tools | copilot binding (two tools unbound, #577) |
+| 5 | done | prp-116-governance-tools | five MCP tools, `McpToolAuditor` |
+| 6 | done | prp-116-governance-tools | canary suite, eight offline cases |
+| 7 | done | prp-116-governance-tools | runbook, changelog, Tier-3 regen |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator use it without editing files or calling raw APIs):
+- Date and PR: 2026-12-18, PR on branch `prp-116-governance-tools` (number in the PR itself).
+- Deviations: `build_copilot_registry` lives in `copilot_registry.py`, not `builtin.py`; the governance specs are added there and `COPILOT_TOOL_NAMES` keeps the PRP-78 list (five non-owned suites pin it), with a separate `GOVERNANCE_TOOL_NAMES`. The engine passes the turn's governance port source and correlation id to the registry (two keyword arguments in `copilot/engine.py`, which no W27 PRP owns): the copilot builder runs before the governance builder, so the ports are a source read from `app.state.governance_policy` per turn. `ToolPermissionError` keeps its existing reason `permission_denied` (the PRP text says `tool_permission_denied`). Over MCP the governance tools are always listed (by permission) and return 503 `capability_unavailable` while governance is off, because the MCP manifest is built once at startup. MCP test files are `test_mcp_gov_tools.py` and `mcp_gov_harness.py` (unique basenames). The copilot needs `data.read` somewhere for any turn, so a pure `security_auditor` cannot reach `get_governance_trail` through chat.
+- Descoped items: `search_interactions` and `get_governance_trail` are built and tested in core but not bound in a running API (#577): their ports would pull the interaction store and the trail assembler into the copilot/MCP import graph that PRP-104's guard forbids, and the guard's name rule refuses a tool named `*interaction*`.
+- Acceptance: criteria 1, 2, 6, 7 and 9 met. Criteria 3 and 5 met on core fakes and the offline cases, not in production (#577). Criterion 4 met for tool results, the copilot SSE wire and the schema walk; the canary goes through a reader fake, not PRP-102's store, and MCP responses, audit and logs are covered by the no-content-field rule rather than a canary run. Criterion 8 met offline (eight recorded cases through the real engine, tools bound on fakes).
+- OPEN gates: `verify-gates.ps1 -Mode full` not run locally (CI runs the full suite). No live model turn (PRP-80's operator-gated run).
+- Env vars for the operator: none new; `NS_GOVPOLICY_ENABLED` (PRP-105) turns the tools on or off.
+- Follow-up issues: #577 (bind `search_interactions` and `get_governance_trail`; guard name rule).
+- Product check: partly. A steward can ask the copilot "what violates our PII policy and why" and get cited rows without leaving the dock, and can request an exception or draft a mode change that lands in the review queue or the action page. Interaction search and the trail still need their own pages until #577.

@@ -31,6 +31,18 @@ from neurosphere_core.copilot.tools.errors import (
     ToolPermissionError,
     ToolTimeoutError,
 )
+from neurosphere_core.copilot.tools.governance_ports import (
+    GovernancePortSource,
+    GovernanceToolContext,
+    GovernanceToolPorts,
+)
+from neurosphere_core.copilot.tools.governance_tools import (
+    GOVERNANCE_DRAFT_TOOL_NAMES,
+    GOVERNANCE_READ_TOOL_NAMES,
+    GOVERNANCE_TOOL_NAMES,
+    GOVERNANCE_TOOL_PERMISSIONS,
+    governance_specs,
+)
 from neurosphere_core.copilot.tools.graph import (
     MAX_GRAPH_DEPTH,
     MAX_GRAPH_EDGES,
@@ -87,6 +99,10 @@ from neurosphere_core.copilot.tools.timeline import (
 
 __all__ = [
     "COPILOT_TOOL_NAMES",
+    "GOVERNANCE_DRAFT_TOOL_NAMES",
+    "GOVERNANCE_READ_TOOL_NAMES",
+    "GOVERNANCE_TOOL_NAMES",
+    "GOVERNANCE_TOOL_PERMISSIONS",
     "MAX_GRAPH_DEPTH",
     "MAX_GRAPH_EDGES",
     "MAX_GRAPH_NODES",
@@ -115,6 +131,9 @@ __all__ = [
     "EvidenceRecord",
     "FreshnessPolicy",
     "FreshnessState",
+    "GovernancePortSource",
+    "GovernanceToolContext",
+    "GovernanceToolPorts",
     "GraphQueryArgs",
     "GraphReader",
     "ListRecommendationsArgs",
@@ -143,6 +162,7 @@ __all__ = [
     "ToolTimeoutError",
     "build_copilot_registry",
     "build_default_registry",
+    "governance_specs",
     "search_docs_spec",
     "unknown_citations",
 ]

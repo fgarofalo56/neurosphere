@@ -28,11 +28,19 @@ from neurosphere_core.auth.jwt import VerifiedClaims
 from neurosphere_core.auth.scope import ScopeDerivation
 from neurosphere_core.errors import ForbiddenError
 
-READ_ONLY_TOOLS = (
-    "get_action_status",
-    "get_cost_summary",
-    "list_recommendations",
-    "search_catalog",
+READ_ONLY_TOOLS = tuple(
+    sorted(
+        (
+            "get_action_status",
+            "get_cost_summary",
+            "list_recommendations",
+            "search_catalog",
+            # PRP-116: viewers hold govpolicy.read, so the governance reads are offered too.
+            "explain_violation",
+            "list_policies",
+            "list_violations",
+        )
+    )
 )
 ALL_RESOURCES = {
     "neurosphere://mcp/about",

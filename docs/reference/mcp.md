@@ -1,7 +1,7 @@
 # MCP reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `0448179ce1c9cb8a1e1236d051f6980be5e10faf`. Generated: 2026-12-18.
+> Source commit: `687d0ce1221b151013e6972f29bfcef36f62355d`. Generated: 2026-12-18.
 > Sources: `services/api/neurosphere_api/mcp/server/` and the live tool registry.
 
 The NeuroSphere MCP server exposes bounded structured tools and read-only resources over streamable HTTP with OAuth 2.1 resource-server auth. Every call re-derives the caller's `IdentityScope` server-side; scope-shaped arguments (domain, customer, tenant, scope) are refused, never consulted. There is **no confirm, execute or approve tool**: an agent can draft and present a confirmation, a human confirms in the UI or REST API through the same durable action executor. Annotations are client hints, never authorization.
@@ -13,10 +13,15 @@ Behaviour against live identity providers and provider backends is covered by li
 | Tool | Scope requirement | Read-only | Idempotent |
 |---|---|---|---|
 | `draft_action` | `action.propose` | no | yes |
+| `draft_enforcement_mode_change` | `action.propose` | no | yes |
+| `explain_violation` | `govpolicy.read` | yes | yes |
 | `get_action_status` | `data.read` | yes | yes |
 | `get_cost_summary` | `data.read` | yes | yes |
+| `list_policies` | `govpolicy.read` | yes | yes |
 | `list_recommendations` | `data.read` | yes | yes |
+| `list_violations` | `govpolicy.read` | yes | yes |
 | `present_action_confirmation` | `action.propose` | no | no |
+| `request_policy_exception` | `action.propose` | no | no |
 | `search_catalog` | `data.read` | yes | yes |
 | `validate_action` | `action.propose` | no | no |
 
@@ -28,6 +33,20 @@ Draft (never confirm or execute) an action intent for a catalog target. Returns 
 
 - Scope requirement: `action.propose`
 - Arguments: `action_kind` (`string`, required), `evidence` (array of `EvidenceRef`), `idempotency_key` (`string` or `null`), `proposed_diff` (`ProposedDiff`, required), `target` (`TargetRef`, required), `target_version` (`string`, required)
+
+### `draft_enforcement_mode_change`
+
+Draft (never confirm or execute) a change of one enforcement binding's mode. A human confirms it in the NeuroSphere UI. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
+
+- Scope requirement: `action.propose`
+- Arguments: `binding_id` (`string`, required), `mode` (`string`, required)
+
+### `explain_violation`
+
+Explain one policy violation by id: rule kind and parameters, subject, evidence references, first and last seen, occurrence count and exception status. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
+
+- Scope requirement: `govpolicy.read`
+- Arguments: `violation_id` (`string`, required)
 
 ### `get_action_status`
 
@@ -43,6 +62,13 @@ Cost, latency or error aggregates that NeuroSphere has ingested for the caller's
 - Scope requirement: `data.read`
 - Arguments: `metric` (`string`), `query` (`StructuredQuery`, required)
 
+### `list_policies`
+
+List governance policies (latest version: id, status, mode, severity, rule ids and kinds) in the caller's readable domains. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
+
+- Scope requirement: `govpolicy.read`
+- Arguments: `limit` (`integer`), `policy_id` (`string` or `null`), `status` (`string` or `null`)
+
 ### `list_recommendations`
 
 List NeuroSphere recommendations in the caller's readable domains. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
@@ -50,12 +76,26 @@ List NeuroSphere recommendations in the caller's readable domains. Results are l
 - Scope requirement: `data.read`
 - Arguments: `query` (`StructuredQuery`, required)
 
+### `list_violations`
+
+List governance policy violations (rule kind, subject, severity, status, counts) in the caller's readable domains. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
+
+- Scope requirement: `govpolicy.read`
+- Arguments: `limit` (`integer`), `policy_id` (`string` or `null`), `rule_kind` (`string` or `null`), `severity` (`string` or `null`), `status` (`string` or `null`)
+
 ### `present_action_confirmation`
 
 Bind the confirmation hash and expiry of a validated intent you drafted, for a human to confirm in the NeuroSphere UI or REST API. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
 
 - Scope requirement: `action.propose`
 - Arguments: `intent_id` (`string`, required)
+
+### `request_policy_exception`
+
+Request (never approve) a time-boxed exception for one open violation. A reviewer decides it in the NeuroSphere review queue. Results are limited to the caller's server-derived scope; scope, domain and customer arguments are refused.
+
+- Scope requirement: `action.propose`
+- Arguments: `expiry_days` (`integer`, required), `reason_code` (`string`, required), `violation_id` (`string`, required)
 
 ### `search_catalog`
 
