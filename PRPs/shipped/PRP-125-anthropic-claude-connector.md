@@ -1,6 +1,7 @@
 ---
 name: PRP-125-anthropic-claude-connector
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 125
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W29
 branch: prp-125-anthropic-claude-connector
 allow_parallel: true
-issues: []
+issues: [615, 616, 617]
 ---
 
 # PRP-125: Anthropic Claude connector
@@ -214,19 +215,19 @@ Blocking or enforcement inside Anthropic's products (no enforcement hook is veri
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-125-anthropic-claude-connector | platform.claude.com fetched 2026-12-19 |
+| 2 | done | prp-125-anthropic-claude-connector | |
+| 3 | done | prp-125-anthropic-claude-connector | |
+| 4 | done | prp-125-anthropic-claude-connector | compliance as daily counts by type, opt-in |
+| 5 | descoped | | no content endpoint is called |
+| 6 | done | prp-125-anthropic-claude-connector | |
+| 7 | done | prp-125-anthropic-claude-connector | |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items (each signal: verified-built, not found, or OPEN; whether the content item ran):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see Anthropic use and cost and what is not covered):
+- Date and PR: 2026-12-19, PR 618.
+- Deviations: (1) Compliance or audit metadata is emitted as daily usage-report counts by activity type plus a distinct-user count, not as per-event `EventSink` records: every Activity Feed actor is person-level, so `audit_events` is not claimed and `emits_events` is false. (2) Usage and cost are grouped by model only; the "per workspace" split is not emitted because a workspace id is mixed case and is not a usage-report feature token (#617). (3) Per-user Claude Code detail and a `user_detail=pseudonymous` opt-in are not built: the usage-report contract stores aggregates only; identities pass `pseudonymize` in memory only to count distinct actors. (4) Inventory maps a workspace to a `service` draft and an API key to a `workload_identity` draft (`identity_kind=other`), the closest creatable entity types; last-used time is not documented, so it is not sent. (5) Credential is a Key Vault secret (`key_vault_secret`, sent as `x-api-key`), not a managed identity. (6) Outside the Ownership block: `test_coverage_routes.py` lists `anthropic_claude` as built, `test_estate_validators.py` gives it a Key Vault credential, `mkdocs.yml` gains one nav line. (7) Fixtures are synthetic, shaped like the documentation's example responses.
+- Descoped items: usage verified-built (daily tokens and requests by model, Usage and Cost Analytics API beta); cost verified-built (daily USD by model); workspace and API key inventory verified-built (Console organizations only); Claude Code usage verified-built for Console-authenticated use (daily organization aggregates); Claude Code under subscription sign-ins OPEN (Claude Enterprise Analytics API not fetched, #616); compliance activity counts verified-built, opt-in (`compliance_enabled`); per-event audit records not built (person-level); conversation content never fetched, the content item (item 5) did not run; Claude Platform on AWS and Claude Models on Google Cloud not built.
+- OPEN gates: live run (PRP-136, #615): beta header and `data_refreshed_at` behaviour, organization-level analytics rate limit, Admin API and Claude Code rate limits, Enterprise key behaviour on inventory and Claude Code, Activity Feed filters with a real key. Analytics revisions after a day is emitted, the workspace split and inventory status changes (#617). No live or paid call ran here.
+- Env vars for the operator: none. Config: optional `usage_enabled`, `cost_enabled`, `inventory_enabled`, `claude_code_enabled` (on unless false) and `compliance_enabled` (off unless true); a Key Vault secret holding a Console Admin API key (or a `read:analytics` key for Claude Enterprise).
+- Follow-up issues: #615 live run and open verification, #616 Claude Enterprise Analytics API, #617 revisions, workspace split and inventory status.
+- Product check (can an operator see Anthropic use and cost and what is not covered): partly, not checked in a browser. The coverage row shows partial coverage (7 signals expected, at most 5 answered) with reason codes; usage, cost and Claude Code land as usage reports and keys and workspaces as draft catalog entries. Per-signal text lives in the verification file and package README, not yet a Coverage page field.
