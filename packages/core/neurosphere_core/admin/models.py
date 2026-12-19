@@ -36,6 +36,7 @@ from neurosphere_contracts.admin.v1.price_sheet_upload import PriceSheetUpload
 from neurosphere_contracts.admin.v1.producer_record import ProducerRecord
 from neurosphere_contracts.admin.v1.review_policy_document import ReviewPolicyDocument
 from neurosphere_contracts.admin.v1.system_setting import SystemSetting
+from neurosphere_contracts.catalog.v1.label_mapping import LabelMapping
 from neurosphere_contracts.notifications.v1.notification_channel import NotificationChannel
 from neurosphere_contracts.notifications.v1.notification_subscription import (
     NotificationSubscription,
@@ -74,6 +75,7 @@ AdminKindName = Literal[
     "enforcement_binding",
     "notification_channel",
     "notification_subscription",
+    "label_mapping",
 ]
 CloudName = Literal["commercial", "government"]
 AdminBody = (
@@ -87,6 +89,7 @@ AdminBody = (
     | EnforcementBinding
     | NotificationChannel
     | NotificationSubscription
+    | LabelMapping
 )
 
 #: kind -> the generated model its body must validate against (mirrors the schema's allOf).
@@ -102,6 +105,7 @@ ADMIN_KIND_MODELS: Final[Mapping[str, type[BaseModel]]] = MappingProxyType(
         "enforcement_binding": EnforcementBinding,
         "notification_channel": NotificationChannel,
         "notification_subscription": NotificationSubscription,
+        "label_mapping": LabelMapping,
     }
 )
 ADMIN_KINDS: Final[frozenset[str]] = frozenset(get_args(AdminKindName))
@@ -225,6 +229,14 @@ def _check_kind_rules(model: BaseModel, customer: str, cloud: str | None) -> Non
             raise _refuse("/body/kind_defaults", "maker_checker needs a policy (fail closed)")
         if len(kinds) != len(set(kinds)):
             raise _refuse("/body/kind_defaults", "review kinds must be unique")
+    elif isinstance(model, LabelMapping):
+        if model.customer_id.root != customer:
+            raise _refuse("/body/customer_id", "another customer", reason="cross_customer")
+        if cloud is not None and model.cloud.root != cloud:
+            raise _refuse("/body/cloud", "another cloud", reason="cross_cloud")
+        keys = [(e.label_kind, e.label_id) for e in model.entries]
+        if len(keys) != len(set(keys)):
+            raise _refuse("/body/entries", "a label may be mapped once")
     elif isinstance(model, ProducerRecord):
         if model.customer_id.root != customer:
             raise _refuse("/body/customer_id", "another customer", reason="cross_customer")
