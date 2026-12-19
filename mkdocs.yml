@@ -215,6 +215,7 @@ nav:
       - connectors/verification/entra-identity.md
       - connectors/verification/purview.md
       - connectors/verification/unity-catalog.md
+      - connectors/verification/m365-copilot.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md
