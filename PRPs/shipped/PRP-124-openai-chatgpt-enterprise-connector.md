@@ -1,6 +1,7 @@
 ---
 name: PRP-124-openai-chatgpt-enterprise-connector
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 124
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W29
 branch: prp-124-openai-enterprise-connector
 allow_parallel: true
-issues: []
+issues: [612, 613]
 ---
 
 # PRP-124: OpenAI ChatGPT Enterprise connector
@@ -208,19 +209,19 @@ Blocking or enforcement inside ChatGPT (no enforcement hook is verified; observa
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-124-openai-enterprise-connector | |
+| 2 | done | prp-124-openai-enterprise-connector | no verified signal to model or collect; recorded as GAP |
+| 3 | done | prp-124-openai-enterprise-connector | no verified signal to model or collect; recorded as GAP |
+| 4 | done | prp-124-openai-enterprise-connector | not run: no verified compliance API paths |
+| 5 | done | prp-124-openai-enterprise-connector | not run: no verified compliance API paths |
+| 6 | done | prp-124-openai-enterprise-connector | |
+| 7 | done | prp-124-openai-enterprise-connector | |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items (each signal: verified-built, not found, or OPEN; whether the content item ran):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see ChatGPT Enterprise adoption and what is not covered):
+- Date and PR: 2026-12-19, PR pending (number recorded in the PR itself).
+- Deviations: (1) Nothing was built beyond the verification record: the connector stays `not_built` (GAP), the PRP's own fallback. Items 2 and 3 had no verified signal to model or collect; items 4 and 5 did not run. Rows marked done mean "resolved as recorded GAP". (2) `mkdocs.yml` gained one nav line (outside the Ownership block, required by tests/docs). (3) `docs/connectors/estate-coverage.md` regenerated with the dated reason. (4) The scaffold keeps `openai_enterprise` as the not-built example in other suites, so no test outside the package changed.
+- Descoped items: workspace users not found; ChatGPT Enterprise usage not found (the OpenAI API platform Usage and Costs API is documented but is not ChatGPT Enterprise and is out of scope); custom GPT inventory not found; Compliance API audit, authentication and app logs documented but paths unverified (the Admin API reference answered 403), OPEN (#612); conversation messages are content and never requested; content item did not run.
+- OPEN gates: live run (PRP-136, #613); Admin API reference paths, event schemas, rate limits and cloud availability. No live or paid call ran.
+- Env vars for the operator: none.
+- Follow-up issues: #612 verify Compliance API paths and usage signals, #613 live run.
+- Product check (can an operator see ChatGPT Enterprise adoption and what is not covered): no adoption signal exists; the Coverage page lists ChatGPT Enterprise as not built with the dated reason. Not checked in a browser.
