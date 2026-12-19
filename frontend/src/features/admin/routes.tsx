@@ -4,6 +4,8 @@ import { AdminAuditPage } from "./audit/AdminAuditPage";
 import { CapturePage } from "./capture/CapturePage";
 import { ADMIN_CAPTURE_ROUTE } from "./capture/paths";
 import { DomainsPage } from "./domains/DomainsPage";
+import { LabelsPage } from "./labels/LabelsPage";
+import { ADMIN_LABELS_ROUTE } from "./labels/paths";
 import { NotificationsPage } from "./notifications/NotificationsPage";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "./notifications/paths";
 import { ADMIN_QUARANTINE_ROUTE } from "./quarantine/paths";
@@ -33,6 +35,8 @@ export const adminCoreRoutes: RouteObject[] = [
   { path: ADMIN_NOTIFICATIONS_ROUTE, element: <NotificationsPage /> },
   // PRP-79 item 4: read-only quarantine records.
   { path: ADMIN_QUARANTINE_ROUTE, element: <QuarantinePage /> },
+  // PRP-120 item 6: customer labels (mapping editor, source status, unmapped labels).
+  { path: ADMIN_LABELS_ROUTE, element: <LabelsPage /> },
 ];
 
 /**

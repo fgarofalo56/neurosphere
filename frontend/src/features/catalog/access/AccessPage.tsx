@@ -18,6 +18,7 @@ import {
 } from "../../../design-system";
 import { useEntityList } from "../explorerHooks";
 import { CATALOG_EXPLORER_ROUTE } from "../paths";
+import { LabelSourceBanner } from "../../admin/labels/LabelSourceBanner";
 import { PartialBanner, ProblemView, ResultTable, UnassessedTable } from "./AccessResults";
 import { useAccessQuery, useDependents, useRegionGroups } from "./hooks";
 import { ACCESS_STRINGS as S } from "./strings";
@@ -290,6 +291,7 @@ function QueryResults({ data }: { readonly data: AccessQueryResponse }): ReactEl
   const unassessed = data.unassessed_assets ?? [];
   return (
     <>
+      <LabelSourceBanner coverage={data.label_coverage ?? null} />
       {data.truncated ? (
         <PartialBanner reason={data.truncated_reason} scanned={data.assets_scanned} />
       ) : null}

@@ -3,6 +3,8 @@
  * PRP-73 item 3). Results are observed or curated edges, never entitlements.
  */
 
+import type { LabelCoverage } from "../../admin/labels/types";
+
 export type AccessMode = "read" | "write";
 export type EdgeStatus = "asserted" | "inferred" | "curated";
 export type TruncatedReason = "max_assets" | "max_accessors" | "max_depth" | "timeout_ms";
@@ -52,6 +54,9 @@ export interface AccessAssetView {
   readonly residency_region: string | null;
   readonly contains_personal_data: boolean | null;
   readonly sensitivity_categories: readonly string[] | null;
+  /** curated, customer_label, inferred, or null when unassessed (PRP-120). */
+  readonly sensitivity_source?: string | null;
+  readonly overridden_labels?: readonly string[];
 }
 
 export interface AccessRowView {
@@ -72,6 +77,7 @@ export interface AccessRowView {
   readonly depth: number;
   readonly relation_path: readonly string[];
   readonly path_node_ids: readonly string[];
+  readonly sensitivity_source?: string | null;
 }
 
 interface Bounded {
@@ -86,6 +92,8 @@ export interface AccessQueryResponse extends Bounded {
   readonly assets: readonly AccessAssetView[];
   readonly unassessed_assets: readonly AccessAssetView[] | null;
   readonly unassessed_count: number | null;
+  /** How far customer labels reach for this answer (PRP-120); absent reads as not connected. */
+  readonly label_coverage?: LabelCoverage | null;
 }
 
 export interface AccessDepthGroup {

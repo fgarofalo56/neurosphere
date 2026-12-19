@@ -65,7 +65,12 @@ function Loading(): ReactElement {
 
 function slug(domain: string): string {
   const last = domain.split(":").pop() ?? "domain";
-  return last.toLowerCase().replace(/[^a-z0-9._-]/g, "-").slice(0, 40) || "domain";
+  return (
+    last
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, "-")
+      .slice(0, 40) || "domain"
+  );
 }
 
 /** One mapping id per source and domain, within the API's id alphabet. */
@@ -77,7 +82,7 @@ function StatusTable({ rows }: { readonly rows: readonly SystemStatus[] }): Reac
   const H = S.headers;
   return (
     <DataTable
-      label={S.statusTitle}
+      label={S.statusTableLabel}
       rows={[...rows]}
       getRowId={(row) => row.system}
       getRowProps={() => ({ "data-testid": "label-status-row" })}
@@ -107,7 +112,9 @@ function StatusTable({ rows }: { readonly rows: readonly SystemStatus[] }): Reac
               {row.limitations.map((key) => (
                 <span key={key}> {LIMITATION_TEXT[key] ?? key}</span>
               ))}
-              {row.end_of_support === null ? null : <span> End of support: {row.end_of_support}.</span>}
+              {row.end_of_support === null ? null : (
+                <span> End of support: {row.end_of_support}.</span>
+              )}
             </>
           ),
         },
@@ -173,9 +180,10 @@ function EntryRow({
             onChange={(_e, d) =>
               onChange({
                 ...draft,
-                categories: d.checked === true
-                  ? [...draft.categories, c]
-                  : draft.categories.filter((x) => x !== c),
+                categories:
+                  d.checked === true
+                    ? [...draft.categories, c]
+                    : draft.categories.filter((x) => x !== c),
               })
             }
           />
@@ -184,7 +192,9 @@ function EntryRow({
       <Field label={S.classification}>
         <Select
           value={draft.classification}
-          onChange={(_e, d) => onChange({ ...draft, classification: d.value as Classification | "" })}
+          onChange={(_e, d) =>
+            onChange({ ...draft, classification: d.value as Classification | "" })
+          }
         >
           <option value="">{S.classificationNone}</option>
           {CLASSIFICATIONS.map((c) => (
@@ -194,7 +204,11 @@ function EntryRow({
           ))}
         </Select>
       </Field>
-      <Button size="small" onClick={onRemove} aria-label={`${S.removeEntry} ${draft.label_id || "row"}`}>
+      <Button
+        size="small"
+        onClick={onRemove}
+        aria-label={`${S.removeEntry} ${draft.label_id || "row"}`}
+      >
         {S.removeEntry}
       </Button>
     </fieldset>
@@ -226,7 +240,7 @@ function MappingEditor({
   useEffect(() => {
     setDrafts(toDrafts(mapping?.entries ?? []));
     setProblem(null);
-  }, [version, system]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [version, system]);
 
   useEffect(() => {
     if (seed === null || seed.system !== system) return;
@@ -242,7 +256,7 @@ function MappingEditor({
     ]);
     setCounter((n) => n + 1);
     onSeedUsed();
-  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seed]);
 
   const mappingId = mapping?.mapping_id ?? mappingIdFor(system, domain);
 
@@ -398,7 +412,7 @@ function UnmappedPanel({
         <p data-testid="label-unmapped-none">{S.unmappedNone}</p>
       ) : (
         <DataTable
-          label={S.unmappedTitle}
+          label={S.unmappedTableLabel}
           rows={[...items]}
           getRowId={(row) => `${row.system}|${row.label_kind}|${row.label_id}`}
           getRowProps={() => ({ "data-testid": "label-unmapped-row" })}
@@ -409,7 +423,7 @@ function UnmappedPanel({
             { key: "assets", header: "Assets", render: (row) => row.assets },
             {
               key: "add",
-              header: "",
+              header: "Action",
               render: (row) => (
                 <Button
                   size="small"

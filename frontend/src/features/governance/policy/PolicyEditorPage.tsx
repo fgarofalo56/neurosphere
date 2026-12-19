@@ -30,6 +30,7 @@ import {
 } from "./editorModel";
 import { EDITOR_STRINGS as S } from "./editorStrings";
 import { GOVPOLICY_DOMAIN_PARAM, GOVPOLICY_POLICIES_ROUTE, GOVPOLICY_POLICY_PARAM } from "./paths";
+import { LabelStatusBanner } from "../../admin/labels/LabelSourceBanner";
 import { AppliesToForm, formFor } from "./ruleForms";
 import { LIMITS, MODES, SEVERITIES, type PolicyFieldsDraft } from "./ruleForms/validation";
 import { MODE_LABELS, RULE_KIND_LABELS, SEVERITY_LABELS, SHARED_STRINGS, labelOf } from "./strings";
@@ -285,6 +286,7 @@ function RuleCard({
         </div>
       ) : (
         <>
+          {rule.kind === "data_sensitivity_access" ? <LabelStatusBanner /> : null}
           <div className={styles.grid}>
             <Field
               label={S.ruleId}

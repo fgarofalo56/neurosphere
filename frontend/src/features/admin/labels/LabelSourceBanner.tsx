@@ -21,10 +21,9 @@ function SystemRow({ row }: { readonly row: SystemStatus }): ReactElement {
   const reason = reasonText(row.reason);
   return (
     <li data-testid="label-banner-system" data-system={row.system}>
-      <strong>{systemName(row.system)}</strong> <StatusPill label={STATE_LABEL[row.state]} tone={TONE[row.state]} />
-      {row.state === "not_connected" && reason === null ? null : (
-        <> {reason}</>
-      )}
+      <strong>{systemName(row.system)}</strong>{" "}
+      <StatusPill label={STATE_LABEL[row.state]} tone={TONE[row.state]} />
+      {row.state === "not_connected" && reason === null ? null : <> {reason}</>}
       {row.state === "not_connected" ? null : (
         <> {S.matched(row.assets_matched, row.assets_in_scope)}.</>
       )}
@@ -61,13 +60,13 @@ export function LabelSourceBanner({
 }): ReactElement {
   if (coverage === null || coverage === undefined) {
     return (
-      <section aria-label={S.heading} data-testid="label-banner" data-state="not_connected">
+      <section aria-label={S.regionName} data-testid="label-banner" data-state="not_connected">
         <p data-testid="label-banner-summary">{S.summary("not_connected")}</p>
       </section>
     );
   }
   return (
-    <section aria-label={S.heading} data-testid="label-banner" data-state={coverage.state}>
+    <section aria-label={S.regionName} data-testid="label-banner" data-state={coverage.state}>
       <p data-testid="label-banner-summary">
         <StatusPill label={STATE_LABEL[coverage.state]} tone={TONE[coverage.state]} />{" "}
         {S.summary(coverage.state)}

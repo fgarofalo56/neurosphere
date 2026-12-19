@@ -6,6 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { QueryProvider, createApiClient } from "../../../api/index.js";
 import { EDITOR_STRINGS as S } from "./editorStrings";
 import { policiesPath, policyDraftPath, policyPath, statusPath } from "./paths";
+import { AdminTransportProvider } from "../../admin/shared/transport";
+import { labelPaths } from "../../admin/labels/paths";
 import { PolicyEditorPage } from "./PolicyEditorPage";
 
 // SYNTHETIC fixtures only: placeholder ids and names, no interaction content.
@@ -142,11 +144,15 @@ function setup(path: string, responder?: Responder) {
   });
   render(
     <QueryProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/governance/policy/edit" element={<PolicyEditorPage />} />
-        </Routes>
-      </MemoryRouter>
+      <AdminTransportProvider
+        transport={{ baseUrl: "http://api.test", getToken: () => Promise.resolve("t"), fetchImpl }}
+      >
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/governance/policy/edit" element={<PolicyEditorPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AdminTransportProvider>
     </QueryProvider>,
   );
   return { calls, user: userEvent.setup() };
@@ -161,6 +167,34 @@ async function openEditor(responder?: Responder) {
   await screen.findByRole("button", { name: S.save });
   return harness;
 }
+
+describe("customer label coverage (PRP-120)", () => {
+  it("says labels are not connected above a data_sensitivity_access rule", async () => {
+    const sensitivity = {
+      rule_id: "sens-1",
+      kind: "data_sensitivity_access",
+      severity: null,
+      applies_to: { entity_types: [], tags: [], environments: [], entity_ids: [] },
+      params: {
+        sensitivity_categories: ["pii"],
+        access: "read",
+        allowed_when: "agent_version_approved",
+      },
+    };
+    await openEditor((call) => {
+      if (call.path === policyPath(DOMAIN, POLICY) && call.method === "GET") {
+        const base = view();
+        return json({ ...base, policy: { ...base.policy, rules: [sensitivity] } });
+      }
+      if (call.path === labelPaths.status(DOMAIN)) {
+        return json({ state: "not_connected", systems: [], truncated: false });
+      }
+      return undefined;
+    });
+    const banner = await screen.findByTestId("label-banner");
+    expect(banner.getAttribute("data-state")).toBe("not_connected");
+  });
+});
 
 describe("new policy", () => {
   it("creates a policy through POST with typed rule parameters", async () => {

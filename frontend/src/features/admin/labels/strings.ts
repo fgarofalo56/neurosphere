@@ -52,6 +52,7 @@ export const LIMITATION_TEXT: Readonly<Record<string, string>> = {
 
 export const BANNER_STRINGS = {
   heading: "Customer labels",
+  regionName: "Customer label coverage",
   loading: "Checking customer labels",
   unavailable: "Customer label status is not available right now.",
   caveat:
@@ -73,12 +74,20 @@ export const LABELS_STRINGS = {
     "Map the labels your catalog uses to NeuroSphere sensitivity categories. A steward-set value always wins over a label.",
   noDomain: "Select a domain to see its customer labels.",
   statusTitle: "Label sources",
+  statusTableLabel: "Status of each label source",
+  unmappedTableLabel: "Unmapped label list",
   mappingTitle: "Label mapping",
   unmappedTitle: "Labels no mapping covers",
   unmappedNone: "Every label seen on this domain's assets is mapped.",
   unmappedHint:
     "Unmapped labels never change an effective value. Add one to the mapping to use it.",
-  headers: { system: "Source", state: "State", assets: "Assets", read: "Last read", notes: "Notes" },
+  headers: {
+    system: "Source",
+    state: "State",
+    assets: "Assets",
+    read: "Last read",
+    notes: "Notes",
+  },
   noMapping: "No mapping for this source yet.",
   system: "Source",
   labelKind: "Kind",
