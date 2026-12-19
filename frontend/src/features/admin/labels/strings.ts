@@ -71,7 +71,7 @@ export const BANNER_STRINGS = {
 export const LABELS_STRINGS = {
   title: "Customer labels",
   description:
-    "Map the labels your catalog uses to NeuroSphere sensitivity categories. A steward-set value always wins over a label.",
+    "Map the labels your catalog uses to NeuroSphere sensitivity categories (a steward-set value always wins over a label).",
   noDomain: "Select a domain to see its customer labels.",
   statusTitle: "Label sources",
   statusTableLabel: "Status of each label source",

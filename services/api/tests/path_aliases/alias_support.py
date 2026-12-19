@@ -64,7 +64,8 @@ MODULE_MOVES: Final = (
 #: adds the edge-assertion route (41 to 42).
 #: PRP-111 item 2 adds the 2 ingest capture routes (42 to 44).
 #: PRP-118 item 5 adds the 2 catalog identity routes (44 to 46).
-EXPECTED_OPERATION_COUNT: Final = 46
+#: PRP-120 item 5 adds the 4 catalog label routes (46 to 50).
+EXPECTED_OPERATION_COUNT: Final = 50
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {
@@ -73,6 +74,7 @@ _PARAMS: Final = {
     "chain_id": "contoso.finance",
     "item_id": "review:0123456789abcdef",
     "domain": "commercial:contoso:catalog:domain:finance",
+    "mapping_id": "mapping-finance-confidential",
 }
 _PARAM_RE: Final = re.compile(r"\{(\w+)(?::\w+)?\}")
 
