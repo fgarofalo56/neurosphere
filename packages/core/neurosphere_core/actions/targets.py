@@ -32,7 +32,9 @@ __all__ = [
     "FOUNDRY_SWAP_CONNECTOR",
     "PLATFORM_CONTROL_ACTION_KINDS",
     "PLATFORM_CONTROL_CONNECTOR",
+    "PURVIEW_LINEAGE_CONNECTOR",
     "TARGET_KIND_CONNECTORS",
+    "UNITY_LINEAGE_CONNECTOR",
     "KeyedWriteTargetSource",
     "WriteTargetSource",
     "connector_name_for",
@@ -45,6 +47,13 @@ FOUNDRY_SWAP_CONNECTOR: Final = "foundry-model-swap"
 APIM_GATEWAY_CONNECTOR: Final = "apim-gateway"
 
 DEPLOY_CONNECTOR: Final = "deploy-orchestrator"
+
+#: PRP-121: lineage push-back. The Unity connector is built but registered only after its REST
+#: paths are verified (docs/connectors/verification/unity-catalog.md); the Purview name is never
+#: registered (Purview data governance is retiring, owner decision 2026-12-18), so its intents
+#: stay advisory.
+UNITY_LINEAGE_CONNECTOR: Final = "unity-catalog-lineage-push"
+PURVIEW_LINEAGE_CONNECTOR: Final = "purview-lineage-push"
 
 #: PRP-108: the write target for NeuroSphere's own governed state ("NeuroSphere state change").
 PLATFORM_CONTROL_CONNECTOR: Final = "platform-control"
@@ -97,6 +106,8 @@ ACTION_CONNECTORS: Final[Mapping[str, str]] = MappingProxyType(
         "capture_policy_change": PLATFORM_CONTROL_CONNECTOR,
         "governance_policy_publish": PLATFORM_CONTROL_CONNECTOR,
         "enforcement_mode_change": PLATFORM_CONTROL_CONNECTOR,
+        # PRP-121: target entity type ``unity_lineage`` (default) or ``purview_lineage``.
+        "lineage_push": UNITY_LINEAGE_CONNECTOR,
     }
 )
 
@@ -105,6 +116,8 @@ TARGET_KIND_CONNECTORS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "apim_backend": APIM_GATEWAY_CONNECTOR,
         "grant": APIM_GATEWAY_CONNECTOR,
+        # PRP-121: used by no kind but lineage_push.
+        "purview_lineage": PURVIEW_LINEAGE_CONNECTOR,
     }
 )
 
@@ -150,8 +163,18 @@ def connector_names_for(action_kind: str) -> tuple[str, ...]:
     default = ACTION_CONNECTORS.get(action_kind)
     if default is None:
         return ()
-    extra = sorted(set(TARGET_KIND_CONNECTORS.values()) - {default})
+    extra = sorted(
+        name
+        for name in set(TARGET_KIND_CONNECTORS.values()) - {default}
+        if _OVERRIDE_ONLY_FOR.get(name, action_kind) == action_kind
+    )
     return (default, *extra)
+
+
+#: Override connectors that serve one kind only (PRP-121): never listed as a candidate for others.
+_OVERRIDE_ONLY_FOR: Final[Mapping[str, str]] = MappingProxyType(
+    {PURVIEW_LINEAGE_CONNECTOR: "lineage_push"}
+)
 
 
 def resolve_write_target[T](

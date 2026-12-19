@@ -150,3 +150,28 @@ none recorded: synthetic responses only (inline in `connectors/reference/purview
 written from the documented response shapes above. No live read ran. The live read in an approved
 Commercial account is OPEN for PRP-136 (needs `NS_LIVE_APPROVED=1`, operator approval and the Data
 Reader role granted by the operator).
+
+## Lineage write
+
+Added by PRP-121 (2026-12-19). Decision: **do not build.** Microsoft Purview data governance is
+retiring (announced 2026-11-12; no new accounts can be created; end of support 2027-11-12), so the
+owner decided on 2026-12-18 that NeuroSphere builds no Purview write connector, whatever the API
+offers. Source:
+https://learn.microsoft.com/partner-center/announcements/2026-november#update-on-the-microsoft-data-governance-strategy
+(retrieved 2026-12-18). The custom lineage page
+(https://learn.microsoft.com/purview/data-gov-api-create-lineage-relationships) is listed above as a
+lineage source; its create, read-back and delete calls were not evaluated further because of the
+retirement.
+
+| Signal | Endpoint | Least privilege (write) | Decision |
+|---|---|---|---|
+| Custom lineage create | not evaluated (retiring) | n/a | do not build |
+| Custom lineage read-back | not evaluated (retiring) | n/a | do not build |
+| Custom lineage delete | not evaluated (retiring) | n/a | do not build |
+| Government | not evaluated (retiring; the read connector is already Commercial only) | n/a | do not build |
+
+Consequences: `ACTION_CONNECTORS` routes target entity type `purview_lineage` to the manifest name
+`purview-lineage-push`, which no code registers, so a `lineage_push` intent for Purview is drafted
+as advisory ("no supported write connector") and nothing is written. The labels page says
+"push-back not available for purview: retiring (end of support 2027-11-12)". Fabric lineage push
+belongs to the Fabric catalog work (issue #585), not to this connector.

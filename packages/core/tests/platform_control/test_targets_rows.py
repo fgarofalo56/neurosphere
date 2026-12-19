@@ -94,10 +94,12 @@ def test_existing_rows_are_unchanged() -> None:
         "mcp_server_unpublish": APIM_GATEWAY_CONNECTOR,
         "gateway_mode_change": APIM_GATEWAY_CONNECTOR,
         "gateway_policy_apply": APIM_GATEWAY_CONNECTOR,  # PRP-112
+        "lineage_push": "unity-catalog-lineage-push",  # PRP-121
     }
     assert dict(TARGET_KIND_CONNECTORS) == {
         "apim_backend": APIM_GATEWAY_CONNECTOR,
         "grant": APIM_GATEWAY_CONNECTOR,
+        "purview_lineage": "purview-lineage-push",  # PRP-121
     }
     assert len(ACTION_CONNECTORS) == len(existing) + len(FIVE)
 
