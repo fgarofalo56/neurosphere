@@ -138,9 +138,10 @@ async def test_bad_config_or_credential_makes_no_request(
         cfg = config(**kwargs)  # type: ignore[arg-type]
     except ValueError:
         pytest.skip("contract refuses this credential shape before the connector sees it")
-    ctx, _ = context(recorder, cfg=cfg)
-    assert (await connector().collect(ctx)).reason == reason
-    assert recorder.requests == []
+    else:
+        ctx, _ = context(recorder, cfg=cfg)
+        assert (await connector().collect(ctx)).reason == reason
+        assert recorder.requests == []
 
 
 async def test_a_refused_token_makes_no_request() -> None:
