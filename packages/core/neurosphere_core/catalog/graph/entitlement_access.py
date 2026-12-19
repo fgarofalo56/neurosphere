@@ -84,6 +84,7 @@ __all__ = [
     "CouldRow",
     "CouldTruncatedReason",
     "IdentityState",
+    "identity_state",
 ]
 
 MAX_COULD_ASSETS: Final = 500

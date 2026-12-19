@@ -57,6 +57,8 @@ Kind = Literal[
     "model_right_sizing",
     "configuration_finding",
     "unregistered_ai_resource",
+    "unused_entitlement",
+    "excess_write_entitlement",
 ]
 
 ReadScope = Annotated[

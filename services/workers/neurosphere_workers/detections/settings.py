@@ -59,6 +59,11 @@ class DetectionSettings(BaseSettings):
     subscriptions: str | None = None
     #: Per-list cap on deployments, accounts and gateways per tick.
     max_items: int = Field(default=500, ge=1, le=5000)
+    #: Run the over-privilege rules (``unused_entitlement``, ``excess_write_entitlement``, PRP-119)
+    #: over the catalog's identities and entitlements. Off by default: they need PRP-118's data.
+    over_privilege: bool = False
+    #: Window of the over-privilege rules, in days (``NS_WORKER_DETECT_UNUSED_ENTITLEMENT_DAYS``).
+    unused_entitlement_days: int = Field(default=30, ge=1, le=365)
 
     @field_validator(
         "domain_id",

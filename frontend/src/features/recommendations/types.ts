@@ -18,6 +18,8 @@ export const RECOMMENDATION_KINDS: readonly RecommendationKind[] = [
   "model_right_sizing",
   "configuration_finding",
   "unregistered_ai_resource",
+  "unused_entitlement",
+  "excess_write_entitlement",
 ];
 
 /** GET /api/v1/recommendations/domains/{domain}. */
