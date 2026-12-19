@@ -69,7 +69,7 @@ def test_clouds_hosts_and_scopes_come_from_the_verification_file() -> None:
     for host in DESCRIPTOR.allowed_hosts:
         assert host in text
     assert "read:org" in text
-    assert "githubusercontent.com" in text
+    assert re.search(r"githubusercontent\.com", text) is not None
 
 
 def test_no_url_literal_is_missing_from_the_verification_file() -> None:
