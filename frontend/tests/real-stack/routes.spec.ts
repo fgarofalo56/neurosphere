@@ -144,6 +144,17 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-120 item 6: customer labels are read per domain (data.read); mappings need catalog.curate.
+  {
+    route: "/admin/labels",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/catalog/labels/",
+        why: "label status, mappings and unmapped labels need data.read on the domain, which the operator may not hold",
+      },
+    ],
+  },
   // PRP-117 item 6: estate coverage needs customer-level config.manage.
   {
     route: "/admin/sources/coverage",
