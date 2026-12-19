@@ -9,20 +9,21 @@ import {
   tokens,
 } from "@fluentui/react-components";
 import { useState, type ReactElement } from "react";
-import { DataTable, EmptyStateWithNext, LoadingState, Panel, StatusPill, Timestamp } from "../../../../design-system";
+import {
+  DataTable,
+  EmptyStateWithNext,
+  LoadingState,
+  Panel,
+  StatusPill,
+  Timestamp,
+} from "../../../../design-system";
 import { LabelSourceBanner } from "../../../admin/labels/LabelSourceBanner";
 import { EntityRef } from "../../explorerParts";
 import { CATALOG_EXPLORER_ROUTE } from "../../paths";
 import { ProblemView } from "../AccessResults";
 import { useCouldAccess } from "./hooks";
 import { COULD_STRINGS as S } from "./strings";
-import type {
-  CouldAccessLevel,
-  CouldBody,
-  CouldPlane,
-  CouldResponse,
-  CouldRowView,
-} from "./types";
+import type { CouldAccessLevel, CouldBody, CouldPlane, CouldResponse, CouldRowView } from "./types";
 
 const useStyles = makeStyles({
   row: {
@@ -36,7 +37,9 @@ const useStyles = makeStyles({
 
 type PresetKey = "writePii" | "readRestricted";
 
-const PRESETS: Readonly<Record<PresetKey, Pick<CouldBody, "sensitivity_categories" | "classifications" | "min_access">>> = {
+const PRESETS: Readonly<
+  Record<PresetKey, Pick<CouldBody, "sensitivity_categories" | "classifications" | "min_access">>
+> = {
   writePii: { sensitivity_categories: ["pii"], min_access: "write" },
   readRestricted: { classifications: ["restricted"], min_access: "read" },
 };
@@ -69,7 +72,9 @@ function CouldTable({ rows }: { readonly rows: readonly CouldRowView[] }): React
         {
           key: "subject",
           header: S.table.subject,
-          render: (r) => <EntityRef id={r.subject_id} name={r.subject_name} kind={r.subject_type} />,
+          render: (r) => (
+            <EntityRef id={r.subject_id} name={r.subject_name} kind={r.subject_type} />
+          ),
         },
         {
           key: "identity",
@@ -121,20 +126,19 @@ function CouldTable({ rows }: { readonly rows: readonly CouldRowView[] }): React
 function CoverageBanner({ data }: { readonly data: CouldResponse }): ReactElement {
   const c = data.coverage;
   return (
-    <MessageBar
-      intent="warning"
-      role="status"
-      data-testid="could-coverage"
-    >
+    <MessageBar intent="warning" role="status" data-testid="could-coverage">
       <MessageBarBody>
         <MessageBarTitle>{S.coverage.title}</MessageBarTitle>
         {c.state === "not_collected" ? S.coverage.notCollected : S.coverage.partial}{" "}
         {Object.entries(c.identities_by_state)
           .map(([state, n]) => S.coverage.identities(state, n))
           .join("; ")}
-        . {c.subjects_without_identity === null ? "" : S.coverage.withoutIdentity(c.subjects_without_identity)}{" "}
-        {S.coverage.planes(c.planes_collected)} {S.coverage.fresh(c.oldest_collected_at, c.newest_collected_at)}{" "}
-        {c.data_plane_statement}
+        .{" "}
+        {c.subjects_without_identity === null
+          ? ""
+          : S.coverage.withoutIdentity(c.subjects_without_identity)}{" "}
+        {S.coverage.planes(c.planes_collected)}{" "}
+        {S.coverage.fresh(c.oldest_collected_at, c.newest_collected_at)} {c.data_plane_statement}
       </MessageBarBody>
     </MessageBar>
   );

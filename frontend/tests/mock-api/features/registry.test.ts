@@ -9,6 +9,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogAccessCould } from "./catalog-access-could.ts";
 import { handle as catalogIdentity } from "./catalog-identity.ts";
 import { handle as catalogLabels } from "./catalog-labels.ts";
 import { handle as catalogLineageExport } from "./catalog-lineage-export.ts";
@@ -40,6 +41,7 @@ describe("feature mock registry", () => {
       agentMatch,
       curation,
       catalogAccess,
+      catalogAccessCould,
       catalogLabels,
       catalogLineageExport,
       catalogApproval,
