@@ -22083,6 +22083,7 @@
               "service_principal",
               "managed_identity_system",
               "managed_identity_user",
+              "entra_agent_id",
               "other"
             ],
             "title": "Identity Kind",

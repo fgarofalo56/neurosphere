@@ -1,7 +1,8 @@
 ---
 name: PRP-118-agent-identity-and-entra-entitlements
-status: backlog
+status: shipped
 priority: P1
+shipped: 2026-12-18
 order: 118
 review: required
 created: 2026-11-16
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W27
 branch: prp-118-agent-identity-entitlements
 allow_parallel: true
-issues: []
+issues: [579, 580, 581, 582]
 ---
 
 # PRP-118: Agent identity and Entra entitlements
@@ -264,20 +265,27 @@ Complete entitlements: data-plane permissions inside each data service (SQL gran
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-118-agent-identity-entitlements (c1c0019e) | verification record + role map; U-7, U-8, U-9 resolved from the orchestrator's Learn facts (temp/prp118-learn-facts.md); built-in roles page not fetched |
+| 2 | done | same (e3126459) | `neurosphere_core.catalog.identity`; unions gain WorkloadIdentity, RunsAs, EntitledTo |
+| 3 | done | same (0430b1fe) | connector built (managed identity only), descriptor `built`; synthetic fakes |
+| 4 | done | same (603bc224) | projection + binding through PRP-117's entry point; ledger in identity attributes |
+| 5 | done | same (4299c93a) | two routes + alias; generic-route guard in `catalog/service.py` (deviation) |
+| 6 | done | same (5479dc20) | RunAsField, IdentityPanel, mock handler; `RunAsIdentitySlot.tsx` filled (deviation) |
+| 7 | done | same | `tests/security/authz/test_catalog_identity.py`, `tests/security/identity_collection/` |
+| 8 | done | same | runbook, changelog, Tier-3 regenerated after merging origin/main |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-18, branch `prp-118-agent-identity-entitlements` (PR number in the PR list; one PR for all items).
+- Item 1 outcome per signal: service principal, app role assignments, delegated grants, directory role membership, Azure role assignments: built (Commercial and Government L4). Entra Agent ID: documented service principal subtype, modelled as `identity_kind: entra_agent_id`, entitlements through the same endpoints. Run-as discovery from Foundry: not found. Run-as discovery from the ARM resource identity block: not fetched, not built. DoD (L5): not built.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can a security lead see what an agent may access, and how complete that view is, without reading code):
+  - `services/api/neurosphere_api/catalog/service.py` (must_not_touch): the generic create, import and update paths refuse `workload_identity` (`identity_route_required`). Without it POST/PUT `/api/v1/catalog/entities` and `/import` could create or rewrite an identity (forged `discovery`, swapped client id, seeded entitlement attributes) and skip the run-as route's checks.
+  - `frontend/src/features/catalog/registration/RunAsIdentitySlot.tsx` (PRP-76's reserved slot, not in the ownership block): now renders the run-as field.
+  - Handoff markers outside ownership updated for the newly built kind: `services/workers/tests/connector_runner_role/test_binding_hook.py`, `test_estate_validators.py`, `services/api/tests/admin_coverage_api/test_coverage_routes.py`; inventory lines in `services/api/tests/catalog/test_catalog_api.py`, `services/api/tests/path_aliases/alias_support.py`, `frontend/tests/mock-api/features/registry.test.ts`; regenerated goldens (API composition, worker composition).
+  - A stale entitlement is ended on its edge (`validity.valid_to`, which the view reports as the entitlement's end) because the runner's binding gives the projection no edge reads; the projection keeps a ledger of the edges it wrote in the identity's scalar attributes.
+  - One `entitled_to` edge per (identity, target, entitlement).
+  - Run-as edges are not read by the connector: targets are the workload identities in the config's domains (an identity is only created with a `runs_as` edge).
+- Descoped items: AC6 discovered run-as (#579); `key_vault_secret` credential (#581).
+- OPEN gates: live Graph and ARM read in an approved Commercial tenant and in Government (PRP-136); response field nesting for app role assignments and ARM role assignments, `servicePrincipalType` for managed identities, paging sizes and throttling limits re-verified at that run; axe in three themes (#582).
+- Env vars for the operator: none. Setup is the connector config (`tenant_id`, `arm_scopes`, `include_directory_roles`, `include_delegated_grants`), the worker managed identity, Graph admin consent and Azure role assignments (`docs/runbooks/agent-identity.md`).
+- Follow-up issues: #579, #580 (Azure built-in role mapping; unmapped roles over-report as admin), #581, #582.
+- Product check: yes for declared identities. The entity page shows each run-as identity, its entitlements (target, role, plane, access, source, last observed, end date) and a collection state in words; "not collected" and "partial" say the list is incomplete, never "no access". Not yet checked against a real tenant.

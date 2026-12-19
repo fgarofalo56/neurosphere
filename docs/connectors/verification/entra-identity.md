@@ -134,7 +134,7 @@ Display names (`resourceDisplayName`, `principalDisplayName` and similar) are dr
 | ARM role missing at a scope (403 from ARM) | `identity_consent_missing` for that plane | `partial`: control plane not collected |
 | 429 from either API | `rate_limited` | identities not reached stay `not_collected` |
 | Managed identity declared by resource id only | `identity_lookup_unsupported` | `not_collected` |
-| Delegated grants or directory roles switched off | none (setting) | `partial` with the planes collected |
+| Delegated grants or directory roles switched off | `surface_not_enabled` | `partial` with the planes collected |
 
 An identity never reached is `not_collected`, never "no entitlements". A truncated or failed run
 changes no `valid_to`.

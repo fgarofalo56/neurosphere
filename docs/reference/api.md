@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `687d0ce1221b151013e6972f29bfcef36f62355d`. Generated: 2026-12-18.
+> Source commit: `4299c93a0d08ba7a13f1d4b49c8be3fa2f97ddcd`. Generated: 2026-12-18.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 297 operations on 253 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 301 operations on 257 paths.
 
 ## Status and verification
 
@@ -135,6 +135,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/grants/{entity_id}/publication` | Record Publication |
 | catalog | POST | `/api/v1/catalog/grants/{entity_id}/publish` | Publish Grant |
 | catalog | POST | `/api/v1/catalog/grants/{entity_id}/unpublish` | Unpublish Grant |
+| catalog | POST | `/api/v1/catalog/identity/domains/{domain}/run-as` | Declare a run-as identity |
+| catalog | GET | `/api/v1/catalog/identity/domains/{domain}/subjects/{entity_id}` | Run-as identities and entitlements of a subject |
 | catalog | POST | `/api/v1/catalog/import` | Import Entities |
 | catalog | POST | `/api/v1/catalog/lineage/impact` | Impact |
 | catalog | POST | `/api/v1/catalog/lineage/neighbors` | Neighbors |
@@ -164,6 +166,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/grants/{entity_id}/publication` | Record Publication |
 | catalog | POST | `/catalog/grants/{entity_id}/publish` | Publish Grant |
 | catalog | POST | `/catalog/grants/{entity_id}/unpublish` | Unpublish Grant |
+| catalog | POST | `/catalog/identity/domains/{domain}/run-as` | Declare a run-as identity |
+| catalog | GET | `/catalog/identity/domains/{domain}/subjects/{entity_id}` | Run-as identities and entitlements of a subject |
 | catalog | POST | `/catalog/import` | Import Entities |
 | catalog | POST | `/catalog/lineage/impact` | Impact |
 | catalog | POST | `/catalog/lineage/neighbors` | Neighbors |
@@ -1025,21 +1029,21 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `list_entities_api_v1_catalog_entities_get`
 - Summary: List Entities
 - Parameters: `entity_type` (query), `domain_id` (query), `lifecycle` (query), `page_size` (query), `cursor` (query)
-- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__`; `422` `HTTPValidationError`
+- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/entities`
 
 - Operation id: `create_entity_api_v1_catalog_entities_post`
 - Summary: Create Entity
 - Request body: application/json: `object` (required)
-- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### GET `/api/v1/catalog/entities/{entity_id}`
 
 - Operation id: `get_entity_api_v1_catalog_entities__entity_id__get`
 - Summary: Get Entity
 - Parameters: `entity_id` (path, required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### PUT `/api/v1/catalog/entities/{entity_id}`
 
@@ -1047,7 +1051,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Update Entity
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `object` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/entities/{entity_id}/deprecate`
 
@@ -1055,7 +1059,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Deprecate Entity
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `DeprecateRequest` or `null` (optional)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/entities/{entity_id}/recertify`
 
@@ -1063,7 +1067,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Recertify Owner
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `RecertifyRequest` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### GET `/api/v1/catalog/export`
 
@@ -1078,7 +1082,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Record Publication
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `PublicationRecordBody` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/grants/{entity_id}/publish`
 
@@ -1095,6 +1099,23 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `GrantUnpublishBody` (required)
 - Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/identity/domains/{domain}/run-as`
+
+- Operation id: `declare_run_as_api_v1_catalog_identity_domains__domain__run_as_post`
+- Summary: Declare a run-as identity
+- Description: Declare the workload identity an agent, agent version, tool, service or MCP server runs as. The identity is named by kind and a client id (GUID) and/or an Azure resource id; its canonical id is derived from cloud, customer and the client id (or, without one, the resource id), so declaring it again reuses the entity. A new identity is created with discovery `declared`; an existing one is never changed here. The `runs_as` edge is declared and asserted on the subject's domain. The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). A subject outside the caller's scope or the path domain is 404 `subject_not_found`; an id naming another cloud or customer is 403 `scope_mismatch`; a subject type that cannot run as an identity is 422 `subject_type_not_allowed`; a malformed client or resource id is 422 `invalid_identity_ref`; an identity id registered outside the caller's scope is 409 `identity_not_in_scope`. Cloud, customer or domain keys in the body are ignored. A new edge answers 201, a repeat 200. Every refusal appends a denial record and stores nothing.
+- Parameters: `domain` (path, required)
+- Request body: application/json: `RunAsRequest` (required)
+- Responses: `201` `RunAsResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/identity/domains/{domain}/subjects/{entity_id}`
+
+- Operation id: `subject_identities_api_v1_catalog_identity_domains__domain__subjects__entity_id__get`
+- Summary: Run-as identities and entitlements of a subject
+- Description: The run-as identities of one subject, each with its entitlements (who COULD access what: grant kind, role or permission, plane, access, source, first and last observed, end date) and its collection state (`collected`, `partial`, `not_collected`, `failed` with a reason). `not_collected` means unknown, never 'no access'. Entitlement targets outside the caller's scope are omitted entirely; `unmatched_targets` counts grants whose target is not a catalog entity. Needs `data.read` on the path domain; a subject that is missing, outside the caller's scope or in another domain is 404 `subject_not_found`. Each call appends one allowed-read audit record holding the domains read and the identity count only.
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Responses: `200` `SubjectIdentityResponse`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/import`
 
@@ -1132,7 +1153,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Record a succeeded, verified publication stage on the catalog McpServer.
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `McpPublicationRecordBody` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/mcp-servers/{entity_id}/publish`
 
@@ -1259,7 +1280,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `list_entities_catalog_entities_get`
 - Summary: List Entities
 - Parameters: `entity_type` (query), `domain_id` (query), `lifecycle` (query), `page_size` (query), `cursor` (query)
-- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__`; `422` `HTTPValidationError`
+- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__`; `422` `HTTPValidationError`
 
 #### POST `/catalog/entities`
 
@@ -1268,7 +1289,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `create_entity_catalog_entities_post`
 - Summary: Create Entity
 - Request body: application/json: `object` (required)
-- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### GET `/catalog/entities/{entity_id}`
 
@@ -1277,7 +1298,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `get_entity_catalog_entities__entity_id__get`
 - Summary: Get Entity
 - Parameters: `entity_id` (path, required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### PUT `/catalog/entities/{entity_id}`
 
@@ -1287,7 +1308,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Update Entity
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `object` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/catalog/entities/{entity_id}/deprecate`
 
@@ -1297,7 +1318,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Deprecate Entity
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `DeprecateRequest` or `null` (optional)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/catalog/entities/{entity_id}/recertify`
 
@@ -1307,7 +1328,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Recertify Owner
 - Parameters: `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `RecertifyRequest` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### GET `/catalog/export`
 
@@ -1326,7 +1347,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Record Publication
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `PublicationRecordBody` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/catalog/grants/{entity_id}/publish`
 
@@ -1347,6 +1368,27 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `GrantUnpublishBody` (required)
 - Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### POST `/catalog/identity/domains/{domain}/run-as`
+
+**Deprecated**
+
+- Operation id: `declare_run_as_catalog_identity_domains__domain__run_as_post`
+- Summary: Declare a run-as identity
+- Description: Declare the workload identity an agent, agent version, tool, service or MCP server runs as. The identity is named by kind and a client id (GUID) and/or an Azure resource id; its canonical id is derived from cloud, customer and the client id (or, without one, the resource id), so declaring it again reuses the entity. A new identity is created with discovery `declared`; an existing one is never changed here. The `runs_as` edge is declared and asserted on the subject's domain. The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). A subject outside the caller's scope or the path domain is 404 `subject_not_found`; an id naming another cloud or customer is 403 `scope_mismatch`; a subject type that cannot run as an identity is 422 `subject_type_not_allowed`; a malformed client or resource id is 422 `invalid_identity_ref`; an identity id registered outside the caller's scope is 409 `identity_not_in_scope`. Cloud, customer or domain keys in the body are ignored. A new edge answers 201, a repeat 200. Every refusal appends a denial record and stores nothing.
+- Parameters: `domain` (path, required)
+- Request body: application/json: `RunAsRequest` (required)
+- Responses: `201` `RunAsResponse`; `422` `HTTPValidationError`
+
+#### GET `/catalog/identity/domains/{domain}/subjects/{entity_id}`
+
+**Deprecated**
+
+- Operation id: `subject_identities_catalog_identity_domains__domain__subjects__entity_id__get`
+- Summary: Run-as identities and entitlements of a subject
+- Description: The run-as identities of one subject, each with its entitlements (who COULD access what: grant kind, role or permission, plane, access, source, first and last observed, end date) and its collection state (`collected`, `partial`, `not_collected`, `failed` with a reason). `not_collected` means unknown, never 'no access'. Entitlement targets outside the caller's scope are omitted entirely; `unmatched_targets` counts grants whose target is not a catalog entity. Needs `data.read` on the path domain; a subject that is missing, outside the caller's scope or in another domain is 404 `subject_not_found`. Each call appends one allowed-read audit record holding the domains read and the identity count only.
+- Parameters: `domain` (path, required), `entity_id` (path, required)
+- Responses: `200` `SubjectIdentityResponse`; `422` `HTTPValidationError`
 
 #### POST `/catalog/import`
 
@@ -1394,7 +1436,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Record a succeeded, verified publication stage on the catalog McpServer.
 - Parameters: `entity_id` (path, required)
 - Request body: application/json: `McpPublicationRecordBody` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### POST `/catalog/mcp-servers/{entity_id}/publish`
 
@@ -2629,7 +2671,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `list_domain_entities_api_v1_catalog_domains__domain__entities_get`
 - Summary: List Domain Entities
 - Parameters: `domain` (path, required), `entity_type` (query), `lifecycle` (query), `page_size` (query), `cursor` (query)
-- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__`; `422` `HTTPValidationError`
+- Responses: `200` `Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/domains/{domain}/entities`
 
@@ -2637,7 +2679,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Create Entity In Domain
 - Parameters: `domain` (path, required)
 - Request body: application/json: `CatalogEntityCreateRequest` (required)
-- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `201` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### PUT `/api/v1/catalog/domains/{domain}/entities/{entity_id}`
 
@@ -2645,7 +2687,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Update Entity In Domain
 - Parameters: `domain` (path, required), `entity_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `CatalogEntityUpdateRequest` (required)
-- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer`; `422` `HTTPValidationError`
+- Responses: `200` `Person` or `Agent` or `AgentVersion` or `ModelDeployment` or `GroundingSource` or `neurosphere_contracts__catalog__v1__tool__Tool` or `Service` or `Domain` or `neurosphere_contracts__catalog__v1__owner__Owner` or `Policy` or `RecommendationReference` or `RunReference` or `Grant` or `McpServer` or `WorkloadIdentity`; `422` `HTTPValidationError`
 
 #### GET `/api/v1/catalog/domains/{domain}/export`
 
