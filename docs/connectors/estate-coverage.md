@@ -12,10 +12,10 @@ verification file says. For the hand-written inventory see
 | Kind | Name | Status | Reason | Clouds | Hosts | Verification |
 |---|---|---|---|---|---|---|
 | anthropic_claude | Anthropic Claude | not_built | Not built yet: scheduled in PRP-125. | n/a | n/a | none (not built) |
-| cursor | Cursor | not_built | Not built yet: scheduled in PRP-123. | n/a | n/a | none (not built) |
+| cursor | Cursor | not_built | No verifiable official documentation found (docs URL redirects off-domain); recorded 2026-12-19. | n/a | n/a | none (not built) |
 | entra_identity | Entra identity | built | - | commercial, government | `graph.microsoft.com`, `management.azure.com`, `graph.microsoft.us`, `management.usgovcloudapi.net` | [entra-identity.md](verification/entra-identity.md) |
 | entra_shadow_ai | Entra shadow AI discovery | not_built | Not built yet: scheduled in PRP-126. | n/a | n/a | none (not built) |
-| github_copilot | GitHub Copilot | not_built | Not built yet: scheduled in PRP-123. | n/a | n/a | none (not built) |
+| github_copilot | GitHub Copilot | built | - | commercial | `api.github.com`, `githubusercontent.com` | [github-copilot.md](verification/github-copilot.md) |
 | github_issues | GitHub Issues (ticketing) | not_built | Not built yet: scheduled in PRP-133. | n/a | n/a | none (not built) |
 | m365_copilot | Microsoft 365 Copilot and Copilot Studio | built | - | commercial | `graph.microsoft.com`, `manage.office.com` | [m365-copilot.md](verification/m365-copilot.md) |
 | openai_enterprise | ChatGPT Enterprise | not_built | Not built yet: scheduled in PRP-124. | n/a | n/a | none (not built) |
