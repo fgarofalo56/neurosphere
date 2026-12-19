@@ -19,12 +19,7 @@ from typing import Any, Final, Literal
 from neurosphere_contracts.catalog.v1.entitled_to import EntitledToRelation
 from neurosphere_contracts.catalog.v1.runs_as import RunsAsRelation
 from neurosphere_contracts.catalog.v1.workload_identity import WorkloadIdentity
-from neurosphere_core.aggregates.models import HOUR_RETENTION_DAYS, AggregateWindow
-from neurosphere_core.aggregates.subject import (
-    SubjectKind,
-    SubjectMetricsReader,
-    subject_series_key,
-)
+from neurosphere_core.aggregates.subject import SubjectMetricsReader
 from neurosphere_core.catalog import rules
 from neurosphere_core.catalog.graph.entitlement_access import identity_state
 from neurosphere_core.catalog.graph.latest import present_with_latest
@@ -41,6 +36,7 @@ from neurosphere_core.detections.over_privilege import (
     EntitlementUseRead,
     UsageSignal,
 )
+from neurosphere_core.detections.over_privilege.activity import has_activity
 from neurosphere_core.paging import PageRequest
 from neurosphere_core.paging.models import MAX_PAGE_SIZE
 from neurosphere_core.scope import IdentityScope
@@ -54,12 +50,6 @@ _SIGNALS: Final[dict[str, tuple[UsageSignal, list[Any]]]] = {
     "model_deployment": ("uses_model", ["uses_model"]),
 }
 _MODE: Final = {"reads": "read", "writes": "write", "uses_model": "use"}
-_METRIC_KINDS: Final[dict[str, SubjectKind]] = {
-    "agent": "agent",
-    "agent_version": "agent",
-    "tool": "tool",
-    "service": "service",
-}
 
 
 def _text(value: Any) -> str | None:
@@ -146,8 +136,8 @@ class CatalogEntitlementReader:
                     used = usage_cache.get(target.id) if signal is not None else None
                     modes = frozenset(m for a in actors for m in (used or {}).get(a, ()))
                     if subject.id not in activity_cache:
-                        activity_cache[subject.id] = await self._has_activity(
-                            subject, now, min(window_days, HOUR_RETENTION_DAYS)
+                        activity_cache[subject.id] = await has_activity(
+                            self._metrics, self._customer, subject, now, window_days
                         )
                     entries.append(
                         EntitlementUse(
@@ -248,26 +238,6 @@ class CatalogEntitlementReader:
             if seen >= since:
                 used.setdefault(presented.source_id, set()).add(_MODE[presented.relation_type])
         return used
-
-    async def _has_activity(self, subject: CatalogEntity, now: datetime, days: int) -> bool:
-        kind = _METRIC_KINDS.get(subject.entity_type)
-        if kind is None or self._metrics is None:
-            return False
-        key_id = subject.id
-        agent_id = _text(getattr(subject, "agent_id", None))
-        if kind == "agent" and agent_id:
-            key_id = agent_id
-        domain = _text(getattr(subject, "domain_id", None))
-        if domain is None:
-            return False
-        window = AggregateWindow(start=now - timedelta(days=days), end=now)
-        try:
-            lookup = await self._metrics.latest_subject_points(
-                self._customer, domain, kind, [subject_series_key(kind, key_id)], window
-            )
-        except Exception:
-            return False  # unreadable evidence is no evidence
-        return any(p.event_count > 0 for p in lookup.points.values())
 
 
 def _ended(valid_to: str | None, now: datetime) -> bool:
