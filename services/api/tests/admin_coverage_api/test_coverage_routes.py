@@ -62,13 +62,19 @@ PATH = "/api/v1/admin/sources/coverage"
 NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 CUSTOMER = "contoso"
 #: Built kinds leave this set (entra_identity: PRP-118, purview: PRP-120,
-#: unity_catalog: PRP-121, m365_copilot: PRP-122, github_copilot: PRP-123); they list as
-#: not_configured.
-BUILT = {"entra_identity", "github_copilot", "m365_copilot", "purview", "unity_catalog"}
+#: unity_catalog: PRP-121, m365_copilot: PRP-122, github_copilot: PRP-123,
+#: anthropic_claude: PRP-125); they list as not_configured.
+BUILT = {
+    "anthropic_claude",
+    "entra_identity",
+    "github_copilot",
+    "m365_copilot",
+    "purview",
+    "unity_catalog",
+}
 SCAFFOLDS = {
     "cursor",
     "openai_enterprise",
-    "anthropic_claude",
     "entra_shadow_ai",
     "github_issues",
 }

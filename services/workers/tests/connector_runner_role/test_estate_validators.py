@@ -90,6 +90,7 @@ BUILT_KINDS = {
     "unity_catalog": MI,
     "m365_copilot": MI,
     "github_copilot": KV,  # PRP-123: a Key Vault secret holding a GitHub token
+    "anthropic_claude": KV,  # PRP-125: a Key Vault secret holding an Anthropic Admin API key
 }
 #: Required settings of built kinds (PRP-121: the Unity workspace, warehouse and catalogs).
 BUILT_SETTINGS = {

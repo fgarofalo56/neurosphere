@@ -220,6 +220,7 @@ nav:
       - connectors/verification/github-copilot.md
       - connectors/verification/cursor.md
       - connectors/verification/openai-enterprise.md
+      - connectors/verification/anthropic-claude.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md

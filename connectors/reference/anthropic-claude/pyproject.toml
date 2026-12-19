@@ -1,7 +1,7 @@
 [project]
 name = "neurosphere-connector-anthropic-claude"
 version = "0.0.0"
-description = "Estate connector scaffold for Anthropic Claude (not built; PRP-125 owns the implementation)."
+description = "Estate connector for Anthropic Claude: usage, cost, key inventory and Claude Code aggregates (PRP-125)."
 requires-python = ">=3.12"
 dependencies = [
   "neurosphere-connector",
