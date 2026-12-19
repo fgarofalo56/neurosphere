@@ -20,6 +20,7 @@ export const RECOMMENDATION_KINDS: readonly RecommendationKind[] = [
   "unregistered_ai_resource",
   "unused_entitlement",
   "excess_write_entitlement",
+  "shadow_ai_finding",
 ];
 
 /** GET /api/v1/recommendations/domains/{domain}. */

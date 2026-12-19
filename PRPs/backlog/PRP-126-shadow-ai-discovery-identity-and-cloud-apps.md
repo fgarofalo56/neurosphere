@@ -234,14 +234,14 @@ Blocking, conditional access, consent revocation or any write; per-person activi
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-126-shadow-ai-identity | Verification file from Learn facts fetched 2026-12-19 (orchestrator) plus the known-app source pages (implementer, Learn MCP); U-7 rest resolved, U-17 documented-but-beta |
+| 2 | done | prp-126-shadow-ai-identity | `known_ai_apps.yaml` with 3 cited entries; core `KnownAiApps` loader and `SanctionedResolver` (approved ids + catalog `entra` alias) |
+| 3 | done | prp-126-shadow-ai-identity | Allowlist rows (`SignInRow`, `GrantRow`), synthetic fixtures built in `esa_fakes.py`, manifest `usage_reports` + `health_reporting` only |
+| 4 | done | prp-126-shadow-ai-identity | Per-day sign-ins and per-run grant snapshot, small-cell rule, coverage 3 expected / never complete |
+| 5 | descoped | | Cloud-app discovery not built: Graph beta only (U-17 fallback "Identity source only") |
+| 6 | done | prp-126-shadow-ai-identity | `ShadowAiIdentityRule`, `UsageReportObservationReader`, role registration, router and frontend kind lines, wiring test through the recommendations route |
+| 7 | done | prp-126-shadow-ai-identity | Descriptor `built`, hosts/clouds per cloud, contract kit + broken variant, `live_check.py` |
+| 8 | done | prp-126-shadow-ai-identity | README, changelog fragment, Tier-3 regeneration after merging origin/main |
 
 ## Completion note (filled at ship)
 - Date and PR:
