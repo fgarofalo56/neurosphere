@@ -18,7 +18,7 @@ logs, stores or raises a token, header or body.
 
 from __future__ import annotations
 
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from neurosphere_connector import EstateConnector, RunContext, RunResult, TokenRefusedError
 from neurosphere_connector.health import CoverageReport
@@ -81,6 +81,10 @@ def _setting(ctx: RunContext, key: str) -> Any:
     return getattr(raw, "root", raw)
 
 
+_CLASSIFICATION: Final[Literal["classification"]] = "classification"
+_TAG: Final[Literal["tag"]] = "tag"
+
+
 class PurviewConnector(EstateConnector):
     def __init__(self, manifest: ConnectorManifest) -> None:
         super().__init__()
@@ -131,13 +135,12 @@ class PurviewConnector(EstateConnector):
                 if ref is None or ref not in targets:
                     unmatched += 1
                     continue
-                labels = tuple(
-                    LabelValue(label_kind=kind, label_id=name, label_name=name)
-                    for kind, names in (
-                        ("classification", raw.classifications),
-                        ("tag", raw.labels),
-                    )
-                    for name in names
+                labels = (
+                    *(
+                        LabelValue(label_kind=_CLASSIFICATION, label_id=n, label_name=n)
+                        for n in raw.classifications
+                    ),
+                    *(LabelValue(label_kind=_TAG, label_id=n, label_name=n) for n in raw.labels),
                 )
                 previous = observed.get(ref)
                 merged = labels if previous is None else previous.labels + labels

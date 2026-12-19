@@ -282,10 +282,9 @@ async def test_a_more_specific_reason_beats_the_binding_reason() -> None:
 # -- 7. quiet start-up ------------------------------------------------------------------------
 
 
-def test_missing_binding_modules_are_quiet(caplog: pytest.LogCaptureFixture) -> None:
+def test_binding_discovery_is_quiet(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.DEBUG, logger=LOGGER):
-        found = discover_bindings()
-    assert found.unavailable["purview"] == "binding_unavailable"
+        discover_bindings()
     assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
 
 
