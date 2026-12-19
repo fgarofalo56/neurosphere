@@ -3,6 +3,9 @@ failed or uncollected run changes nothing."""
 
 from __future__ import annotations
 
+import pytest
+from neurosphere_workers.projections.identity import projection
+
 from .identity_world import SCOPE, IdentityWorld, attrs
 
 OTHER_ROLE = "ba92f5b4-2d11-453d-a403-e96b0029c9fe"  # Storage Blob Data Contributor
@@ -73,3 +76,21 @@ async def test_a_reappearing_entitlement_is_open_again() -> None:
     world.clock.advance(7 * 3600)
     await world.run()
     assert set(_ended(await world.entitlement_edges(ids["identity"])).values()) == {None}
+
+
+async def test_a_truncated_catalog_read_ends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A target type that fills the candidate cap may hold more: a grant that misses is not proof
+    the entitlement went away, so its kind is incomplete and no edge of it is ended."""
+    world = IdentityWorld()
+    ids = await _two_roles_then(world)
+    world.tenant.arm_roles = [("2a2b9908-6ea1-4ae2-8e65-a410df84e7d1", SCOPE), (OTHER_ROLE, SCOPE)]
+    # A cap of 0 makes every target type "full": each grant misses, as one past the cut would.
+    monkeypatch.setattr(projection, "CANDIDATES_PER_TYPE", 0)
+    await world.run()
+    ended = _ended(await world.entitlement_edges(ids["identity"]))
+    assert set(ended.values()) == {None}
+    state = attrs(await world.identity(ids["identity"]))
+    assert state["entitlement_collection"] == "partial"
+    assert state["entitlement_reason"] is not None  # an earlier reason (surface_not_enabled) wins
+    assert state["unmatched_targets"] >= 2  # both ARM roles (plus any app role) miss
+    assert state["entitlement_edges"] == 2

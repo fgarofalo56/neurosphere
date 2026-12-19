@@ -32,6 +32,13 @@ def test_known_role_maps_directly_case_insensitive() -> None:
     assert found.name == "Storage Blob Data Reader"
 
 
+@pytest.mark.parametrize("permission", ["Application.ReadWrite.All", "Directory.ReadWrite.All"])
+def test_tenant_escalating_permissions_are_control_plane_admin(permission: str) -> None:
+    """Both can grant themselves further roles, so they are admin, not write."""
+    found = RoleAccessMap.load().lookup("delegated_permission_grant", permission)
+    assert (found.plane, found.access, found.reason) == ("control", "admin", None)
+
+
 @pytest.mark.parametrize(
     "kind,role",
     [

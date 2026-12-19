@@ -43,10 +43,10 @@ delegated_permission_grant:
   RoleManagement.Read.Directory: {plane: data, access: read, source: graph_api_pages}
   RoleManagement.Read.All: {plane: data, access: read, source: graph_api_pages}
   AgentIdentity.Read.All: {plane: data, access: read, source: graph_api_pages}
-  Application.ReadWrite.All: {plane: data, access: write, source: graph_api_pages}
+  Application.ReadWrite.All: {plane: control, access: admin, source: graph_api_pages}  # can escalate to tenant admin
   Application.ReadWrite.OwnedBy: {plane: data, access: write, source: graph_api_pages}
   DelegatedPermissionGrant.ReadWrite.All: {plane: data, access: write, source: graph_api_pages}
-  Directory.ReadWrite.All: {plane: data, access: write, source: graph_api_pages}
+  Directory.ReadWrite.All: {plane: control, access: admin, source: graph_api_pages}  # can escalate to tenant admin
 
 # App role assignments return an appRoleId (an id, not a name) and directory roles a
 # roleDefinitionId; no id -> name source was fetched, so both map to admin / unmapped_role.

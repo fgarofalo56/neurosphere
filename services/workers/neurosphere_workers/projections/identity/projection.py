@@ -3,7 +3,7 @@
 ``IdentityProjection`` implements both core ports for one run of one ``entra_identity`` config:
 
 * ``targets()``: the ``workload_identity`` entities in the config's domains (the runner's scoped
-  read view), least recently collected first, at most ``MAX_TARGETS_PER_RUN``. Workload
+  read view), least recently tried first, at most ``MAX_TARGETS_PER_RUN``. Workload
   identities are created only with a ``runs_as`` edge (the run-as route), so these are the run-as
   identities in scope; nothing tenant-wide is read.
 * ``record(observation)``: maps each observed entitlement to the in-scope catalog entities it
@@ -50,6 +50,8 @@ from neurosphere_workers.projections.identity.ledger import (
 )
 
 __all__ = [
+    "CANDIDATES_PER_TYPE",
+    "CANDIDATES_TRUNCATED",
     "MAX_TARGETS_PER_ENTITLEMENT",
     "TARGET_TYPES",
     "IdentityProjection",
@@ -59,8 +61,11 @@ __all__ = [
 TARGET_TYPES: Final = ("grounding_source", "service", "model_deployment", "mcp_server")
 #: Catalog entities one scope-level assignment may expand to before it is truncated.
 MAX_TARGETS_PER_ENTITLEMENT: Final = 50
-_CANDIDATES_PER_TYPE: Final = 500
+#: Catalog entities read per target type when matching grants; a type that returns this many
+#: may have more, so a grant that misses can be past the cut (``candidates_truncated``).
+CANDIDATES_PER_TYPE: Final = 500
 SCOPE_TRUNCATED: Final = "scope_expansion_truncated"
+CANDIDATES_TRUNCATED: Final = "candidates_truncated"
 LEDGER_FULL: Final = "entitlements_truncated"
 
 
@@ -93,20 +98,26 @@ class IdentityProjection:
         self._env = env
         self._roles = role_map or RoleAccessMap.load()
         self._candidates: list[tuple[str, str | None, str | None]] | None = None
+        self._candidates_cut = False
 
     # -- IdentityTargetSource ------------------------------------------------------------
 
     async def targets(self) -> Sequence[IdentityTarget]:
         found = await self._env.catalog.list_entities(entity_type="workload_identity", limit=500)
-        rows: list[tuple[str, IdentityTarget]] = []
+        # Least recently tried first (``entitlement_checked_at`` is stamped on every attempt), then
+        # least recently collected: an identity that can never be collected (for example
+        # ``identity_lookup_unsupported``) moves to the back and cannot starve the rest.
+        rows: list[tuple[str, str, IdentityTarget]] = []
         for entity in found:
             if not isinstance(entity, WorkloadIdentity):
                 continue
             if _root(entity.lifecycle_status) in ("deprecated", "retired"):
                 continue
             stamp = _attrs(entity).get("entitlement_collected_at")
+            checked = _attrs(entity).get("entitlement_checked_at")
             rows.append(
                 (
+                    checked if isinstance(checked, str) else "",
                     stamp if isinstance(stamp, str) else "",
                     IdentityTarget(
                         identity_id=entity.id,
@@ -116,8 +127,8 @@ class IdentityProjection:
                     ),
                 )
             )
-        rows.sort(key=lambda row: (row[0], row[1].identity_id))
-        return [target for _, target in rows[:MAX_TARGETS_PER_RUN]]
+        rows.sort(key=lambda row: (row[0], row[1], row[2].identity_id))
+        return [target for _, _, target in rows[:MAX_TARGETS_PER_RUN]]
 
     # -- IdentityObservationSink ---------------------------------------------------------
 
@@ -126,8 +137,10 @@ class IdentityProjection:
             out: list[tuple[str, str | None, str | None]] = []
             for entity_type in TARGET_TYPES:
                 found = await self._env.catalog.list_entities(
-                    entity_type=entity_type, limit=_CANDIDATES_PER_TYPE
+                    entity_type=entity_type, limit=CANDIDATES_PER_TYPE
                 )
+                if len(found) >= CANDIDATES_PER_TYPE:
+                    self._candidates_cut = True
                 out.extend((e.id, _resource_ref(e), _object_id(e)) for e in found)
             self._candidates = out
         return self._candidates
@@ -178,6 +191,11 @@ class IdentityProjection:
             if cut:
                 incomplete.add(obs.grant_kind)
                 reason = reason or SCOPE_TRUNCATED
+            if self._candidates_cut and obs.target_ref is not None and obs.target_kind != "tenant":
+                # The catalog read stopped at the cap: a miss (or a partial expansion) may be
+                # an entity past the cut, so nothing of this grant kind is ended this run.
+                incomplete.add(obs.grant_kind)
+                reason = reason or CANDIDATES_TRUNCATED
             if not targets:
                 unmatched += 1
                 continue

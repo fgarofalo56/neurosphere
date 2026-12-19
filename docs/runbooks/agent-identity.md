@@ -87,6 +87,7 @@ Common reasons:
 | `identity_lookup_unsupported` | The identity was declared by resource id only; the lookup needs a client id. |
 | `scope_expansion_truncated` | A scope covered more than 50 catalog entities; only the first 50 are shown. |
 | `entitlements_truncated` | Paging or the per-identity bound stopped the read. |
+| `candidates_truncated` | The catalog has more than 500 entities of a target type, so a grant may point past the ones compared. Nothing of that grant kind is ended. |
 
 A role assignment at a subscription or resource group applies to every catalog entity whose
 resource reference lies under that scope. Grants that point at something outside the catalog are
