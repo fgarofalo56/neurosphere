@@ -8,6 +8,7 @@ export const RUN_AS_KINDS = [
   "managed_identity_system",
   "service_principal",
   "app_registration",
+  "entra_agent_id",
   "other",
 ] as const;
 export type RunAsKind = (typeof RUN_AS_KINDS)[number];

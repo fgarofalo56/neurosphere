@@ -119,7 +119,7 @@ def test_body_scope_keys_are_ignored() -> None:
             422,
             "invalid_identity_ref",
         ),
-        (STEWARD_FINANCE, body(identity_kind="entra_agent_id"), FINANCE, 422, None),
+        (STEWARD_FINANCE, body(identity_kind="workload"), FINANCE, 422, None),
     ],
 )
 def test_refusals_store_nothing(

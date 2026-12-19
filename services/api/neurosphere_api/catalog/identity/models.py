@@ -21,13 +21,14 @@ __all__ = [
     "SubjectIdentityResponse",
 ]
 
-#: Identity kinds an operator may declare. ``entra_agent_id`` is not declarable: item 1 did not
-#: verify a documented API for it.
+#: Identity kinds an operator may declare: every contract kind. ``entra_agent_id`` is a documented
+#: service principal subtype (verification file, U-9); its entitlements use the same endpoints.
 DECLARABLE_KINDS = (
     "app_registration",
     "service_principal",
     "managed_identity_system",
     "managed_identity_user",
+    "entra_agent_id",
     "other",
 )
 
@@ -46,6 +47,7 @@ class RunAsRequest(BaseModel):
         "service_principal",
         "managed_identity_system",
         "managed_identity_user",
+        "entra_agent_id",
         "other",
     ]
     client_id: Annotated[str | None, Field(default=None, max_length=64)] = None

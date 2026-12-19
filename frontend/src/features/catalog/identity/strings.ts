@@ -18,6 +18,7 @@ export const IDENTITY_STRINGS = {
       managed_identity_system: "System-assigned managed identity",
       service_principal: "Service principal",
       app_registration: "App registration",
+      entra_agent_id: "Entra agent identity",
       other: "Other",
     } as Record<string, string>,
   },
