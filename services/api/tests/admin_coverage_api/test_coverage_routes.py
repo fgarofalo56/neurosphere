@@ -62,10 +62,9 @@ PATH = "/api/v1/admin/sources/coverage"
 NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 CUSTOMER = "contoso"
 #: Built kinds leave this set (entra_identity: PRP-118, purview: PRP-120,
-#: unity_catalog: PRP-121); they list as not_configured.
-BUILT = {"entra_identity", "purview", "unity_catalog"}
+#: unity_catalog: PRP-121, m365_copilot: PRP-122); they list as not_configured.
+BUILT = {"entra_identity", "m365_copilot", "purview", "unity_catalog"}
 SCAFFOLDS = {
-    "m365_copilot",
     "github_copilot",
     "cursor",
     "openai_enterprise",
@@ -116,8 +115,8 @@ class World:
 
     def add_config(
         self,
-        config_id: str = "m365-main",
-        kind: str = "m365_copilot",
+        config_id: str = "ghcp-main",
+        kind: str = "github_copilot",
         *,
         enabled: bool = True,
         customer: str = CUSTOMER,
@@ -188,7 +187,7 @@ def build(**backends: object) -> World:
 
 
 def stored(
-    config_id: str = "m365-main", kind: str = "m365_copilot", **over: Any
+    config_id: str = "ghcp-main", kind: str = "github_copilot", **over: Any
 ) -> ConnectorStatus:
     body: dict[str, Any] = {
         "customer_id": CUSTOMER,
@@ -197,7 +196,7 @@ def stored(
         "connector_kind": kind,
         "display_name": "M365 Copilot",
         "state": "healthy",
-        "verification_file": "docs/connectors/verification/m365-copilot.md",
+        "verification_file": "docs/connectors/verification/github-copilot.md",
         "updated_at": NOW,
         "last_run_at": NOW,
         "last_success_at": NOW,
@@ -263,11 +262,11 @@ def test_an_active_config_with_a_status_shows_the_status_and_unknown_stays_null(
             resume_watermark=NOW,
         )
     )
-    rows = [i for i in world.items() if i["connector_kind"] == "m365_copilot"]
+    rows = [i for i in world.items() if i["connector_kind"] == "github_copilot"]
     assert len(rows) == 1
     row = rows[0]
     assert (row["config_id"], row["state"], row["reason"]) == (
-        "m365-main",
+        "ghcp-main",
         "degraded",
         "partial_coverage",
     )
@@ -293,8 +292,8 @@ def test_an_active_config_with_a_status_shows_the_status_and_unknown_stays_null(
 def test_an_active_config_the_worker_never_ran_is_awaiting_first_run() -> None:
     world = build()
     world.add_config()
-    row = world.row("m365_copilot")
-    assert (row["config_id"], row["state"]) == ("m365-main", "awaiting_first_run")
+    row = world.row("github_copilot")
+    assert (row["config_id"], row["state"]) == ("ghcp-main", "awaiting_first_run")
     assert row["coverage_expected"] is None and row["last_run_at"] is None
 
 
@@ -302,24 +301,24 @@ def test_a_disabled_config_is_disabled_and_keeps_last_run_and_success() -> None:
     world = build()
     world.add_config(enabled=False)
     world.put(stored(coverage_expected=4, coverage_answered=4, freshness_lag_ms=5))
-    row = world.row("m365_copilot")
+    row = world.row("github_copilot")
     assert row["state"] == "disabled"
     assert row["last_run_at"] == "2026-12-14T10:00:00Z"
     assert row["last_success_at"] == "2026-12-14T10:00:00Z"
     assert row["coverage_expected"] is None and row["freshness_lag_ms"] is None
     world.clock_at(NOW + timedelta(days=3))
-    assert world.row("m365_copilot")["state"] == "disabled"  # never stale
+    assert world.row("github_copilot")["state"] == "disabled"  # never stale
 
 
 def test_a_retired_config_drops_its_status_row() -> None:
     world = build()
     world.add_config()
     world.put(stored())
-    assert world.row("m365_copilot")["state"] == "healthy"
-    world.retire("m365-main")
-    row = world.row("m365_copilot")
+    assert world.row("github_copilot")["state"] == "healthy"
+    world.retire("ghcp-main")
+    row = world.row("github_copilot")
     assert row["config_id"] is None and row["state"] == "not_built"
-    assert all(i["config_id"] != "m365-main" for i in world.items())
+    assert all(i["config_id"] != "ghcp-main" for i in world.items())
 
 
 def test_a_status_with_no_config_at_all_is_not_listed() -> None:
@@ -362,9 +361,9 @@ def test_a_dead_worker_turns_healthy_into_stale() -> None:
     world.add_config()
     world.put(stored(last_run_at=NOW, state="healthy"))
     world.clock_at(NOW + timedelta(minutes=30))
-    assert world.row("m365_copilot")["state"] == "healthy"
+    assert world.row("github_copilot")["state"] == "healthy"
     world.clock_at(NOW + timedelta(hours=4))  # default interval 3600 s: allowed 3 h
-    row = world.row("m365_copilot")
+    row = world.row("github_copilot")
     assert (row["state"], row["reason"]) == ("stale", NOT_REPORTING)
     assert row["last_success_at"] == "2026-12-14T10:00:00Z"
 
@@ -375,7 +374,7 @@ def test_every_run_state_goes_stale(state: str) -> None:
     world.add_config()
     world.put(stored(state=state, reason=None if state == "healthy" else "upstream_error"))
     world.clock_at(NOW + timedelta(days=2))
-    assert world.row("m365_copilot")["state"] == "stale"
+    assert world.row("github_copilot")["state"] == "stale"
 
 
 def test_static_states_never_go_stale() -> None:
@@ -383,21 +382,21 @@ def test_static_states_never_go_stale() -> None:
     world.add_config()
     world.put(stored(state="not_built", last_run_at=None, last_success_at=None, reason="x"))
     world.clock_at(NOW + timedelta(days=30))
-    assert world.row("m365_copilot")["state"] == "not_built"
+    assert world.row("github_copilot")["state"] == "not_built"
     world.put(stored(state="idle", last_run_at=None, last_success_at=None, reason="y"))
-    assert world.row("m365_copilot")["state"] == "idle"
+    assert world.row("github_copilot")["state"] == "idle"
 
 
 def test_the_allowed_age_is_three_intervals_but_never_under_two_hours() -> None:
-    descriptor = installed_descriptors()["m365_copilot"]
+    descriptor = installed_descriptors()["github_copilot"]
     assert (descriptor.default_interval_seconds, descriptor.min_interval_seconds) == (3600, 300)
-    config = CoverageConfig("c", "m365_copilot", True, None)
+    config = CoverageConfig("c", "github_copilot", True, None)
     assert allowed_age(config, descriptor) == timedelta(hours=3)
-    short = CoverageConfig("c", "m365_copilot", True, 300)
+    short = CoverageConfig("c", "github_copilot", True, 300)
     assert allowed_age(short, descriptor) == timedelta(hours=2)  # the floor
-    below_min = CoverageConfig("c", "m365_copilot", True, 10)
+    below_min = CoverageConfig("c", "github_copilot", True, 10)
     assert allowed_age(below_min, descriptor) == timedelta(hours=2)
-    long = CoverageConfig("c", "m365_copilot", True, 4 * 3600)
+    long = CoverageConfig("c", "github_copilot", True, 4 * 3600)
     assert allowed_age(long, descriptor) == timedelta(hours=12)
     assert allowed_age(config, None) == timedelta(hours=3)
 
@@ -407,9 +406,9 @@ def test_a_configured_interval_moves_the_staleness_boundary() -> None:
     world.add_config(interval_seconds=300)
     world.put(stored())
     world.clock_at(NOW + timedelta(hours=1, minutes=59))
-    assert world.row("m365_copilot")["state"] == "healthy"
+    assert world.row("github_copilot")["state"] == "healthy"
     world.clock_at(NOW + timedelta(hours=2, minutes=1))
-    assert world.row("m365_copilot")["state"] == "stale"
+    assert world.row("github_copilot")["state"] == "stale"
 
 
 def test_wrong_customer_configs_and_statuses_never_appear() -> None:
@@ -488,7 +487,7 @@ def test_a_broken_connector_package_is_skipped_not_fatal() -> None:
     entries = [
         EntryPoint("broken", "no_such_connector_module:DESCRIPTOR", DESCRIPTOR_GROUP),
         EntryPoint("wrong_type", "os:sep", DESCRIPTOR_GROUP),
-        EntryPoint("m365_copilot", "neurosphere_connector_cursor:DESCRIPTOR", DESCRIPTOR_GROUP),
+        EntryPoint("github_copilot", "neurosphere_connector_cursor:DESCRIPTOR", DESCRIPTOR_GROUP),
         EntryPoint("cursor", "neurosphere_connector_cursor:DESCRIPTOR", DESCRIPTOR_GROUP),
     ]
     found = discover_descriptors(entries)

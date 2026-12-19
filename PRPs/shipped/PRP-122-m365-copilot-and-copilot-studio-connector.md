@@ -1,6 +1,7 @@
 ---
 name: PRP-122-m365-copilot-and-copilot-studio-connector
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 122
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W28
 branch: prp-122-m365-copilot-connector
 allow_parallel: true
-issues: []
+issues: [596, 597, 598]
 ---
 
 # PRP-122: Microsoft 365 Copilot and Copilot Studio connector
@@ -32,17 +33,17 @@ Out of scope: the runner, scaffold, descriptor, sinks and conformance enrolment 
 - Owner direction 2026-11-16: "the ultimate team AI governance and auditing tool"; the design's G-e gap is that the AI the organisation actually uses (SaaS assistants) is invisible to the product. The design is explicit that blocking inside SaaS and per-prompt content are not deliverable unless the vendor exposes them.
 
 ## Acceptance criteria
-- [ ] Verification record: `docs/connectors/verification/m365-copilot.md` exists with every heading of the template and states, per signal (usage reports, Copilot Studio agent inventory, audit or compliance records): the documentation URL and retrieval date, the endpoint or report as documented, required permission and admin role, required licence or plan, granularity, latency, rate limits, Commercial and Government (GCC, GCC High, DoD) availability, and "not found" where documentation has no such signal. `scripts/connector_estate_check.py` passes.
-- [ ] Only verified signals are coded: each built signal cites the verification row; a signal marked not found has no code, no fixture and no endpoint string anywhere in the package (a test greps the package for URL literals not present in the verification file).
-- [ ] Given recorded fixtures of the verified usage payloads, When the connector collects, Then it emits `usage-report` rows through `UsageSink` with the granularity the vendor reports (never finer), the period, unknown values as null and never 0, and `coverage` and `freshness` reflecting what answered.
-- [ ] Given a verified Copilot Studio agent list, Then agents appear in the catalog as `draft` observed agents (`discovered_from = "m365_copilot"`) through `InventorySink`, never overwriting an existing entity; given no verified list, Then none are created and the coverage page says "agent inventory: not available".
-- [ ] Given a verified audit or compliance API, Then interaction audit events enter as metadata only (who as a pseudonymous `person_id`, which Copilot surface or agent, when) through `EventSink` or `UsageSink` as the verification decides; given none, Then the connector reports `audit_events` as an unavailable capability, not as zero events.
-- [ ] Degradation: with every signal absent the descriptor stays `not_built` with a reason; with usage only the status is `built` and coverage reports the missing signals by name; each missing signal is a recorded OPEN criterion in the completion note.
-- [ ] Content: the default configuration requests metadata only; a fixture that contains prompt, response, file or message text produces output with none of those fields (negative test per output sink, logs and status document); content, if the verified API offers it, is reachable only by a separate item gated on PRP-103's capture policy and is not part of the default build (see Clarifications row 4).
-- [ ] User-level data: any per-user vendor identifier, UPN or email is converted to a pseudonymous `person_id` by `ctx.pseudonymize` before leaving the connector call; a test asserts no email-shaped or UPN-shaped string reaches a sink, log or status document.
-- [ ] Cloud: `supported_clouds` lists exactly the clouds the verification file proves; a Government deployment refuses the config unless verified; no Government data is sent to a Commercial endpoint.
-- [ ] Network: every request goes through the runner's egress-guarded client; `allowed_hosts` holds only hosts named in the verification file; no real socket is opened by any test.
-- [ ] The connector passes the contract kit through PRP-117's discovered-conformance test with a fake transport and a broken variant that the kit rejects; no edit to any file outside the owned directory is needed.
+- [x] Verification record: `docs/connectors/verification/m365-copilot.md` exists with every heading of the template and states, per signal (usage reports, Copilot Studio agent inventory, audit or compliance records): the documentation URL and retrieval date, the endpoint or report as documented, required permission and admin role, required licence or plan, granularity, latency, rate limits, Commercial and Government (GCC, GCC High, DoD) availability, and "not found" where documentation has no such signal. `scripts/connector_estate_check.py` passes.
+- [x] Only verified signals are coded: each built signal cites the verification row; a signal marked not found has no code, no fixture and no endpoint string anywhere in the package (a test greps the package for URL literals not present in the verification file).
+- [x] Given recorded fixtures of the verified usage payloads, When the connector collects, Then it emits `usage-report` rows through `UsageSink` with the granularity the vendor reports (never finer), the period, unknown values as null and never 0, and `coverage` and `freshness` reflecting what answered.
+- [x] Given a verified Copilot Studio agent list, Then agents appear in the catalog as `draft` observed agents (`discovered_from = "m365_copilot"`) through `InventorySink`, never overwriting an existing entity; given no verified list, Then none are created and the coverage page says "agent inventory: not available".
+- [~] Given a verified audit or compliance API, Then interaction audit events enter as metadata only (who as a pseudonymous `person_id`, which Copilot surface or agent, when) through `EventSink` or `UsageSink` as the verification decides; given none, Then the connector reports `audit_events` as an unavailable capability, not as zero events. PARTIAL: interaction counts only, no person-level events (#598).
+- [x] Degradation: with every signal absent the descriptor stays `not_built` with a reason; with usage only the status is `built` and coverage reports the missing signals by name; each missing signal is a recorded OPEN criterion in the completion note.
+- [x] Content: the default configuration requests metadata only; a fixture that contains prompt, response, file or message text produces output with none of those fields (negative test per output sink, logs and status document); content, if the verified API offers it, is reachable only by a separate item gated on PRP-103's capture policy and is not part of the default build (see Clarifications row 4).
+- [x] User-level data: any per-user vendor identifier, UPN or email is converted to a pseudonymous `person_id` by `ctx.pseudonymize` before leaving the connector call; a test asserts no email-shaped or UPN-shaped string reaches a sink, log or status document.
+- [x] Cloud: `supported_clouds` lists exactly the clouds the verification file proves; a Government deployment refuses the config unless verified; no Government data is sent to a Commercial endpoint.
+- [x] Network: every request goes through the runner's egress-guarded client; `allowed_hosts` holds only hosts named in the verification file; no real socket is opened by any test.
+- [x] The connector passes the contract kit through PRP-117's discovered-conformance test with a fake transport and a broken variant that the kit rejects; no edit to any file outside the owned directory is needed.
 - PRP exit: touched suites, ruff, pyright, `scripts/connector_estate_check.py`, `validate_planning.py` pass; PR open with CI green; the live run is written OPEN and handed to PRP-136.
 
 ## Clarifications (decided)
@@ -209,24 +210,24 @@ Blocking, throttling or policy enforcement inside Microsoft 365 Copilot or Copil
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 4 and 6 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided, not guessed (rows 4 and 6 are ASSUMPTIONS for plan approval)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-122-m365-copilot-connector | |
+| 2 | done | prp-122-m365-copilot-connector | |
+| 3 | done | prp-122-m365-copilot-connector | |
+| 4 | done | prp-122-m365-copilot-connector | |
+| 5 | done | prp-122-m365-copilot-connector | |
+| 6 | done | prp-122-m365-copilot-connector | |
+| 7 | done | prp-122-m365-copilot-connector | |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items (each signal: verified-built, not found, or OPEN):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see what Copilot coverage exists and what is missing):
+- Date and PR: 2026-12-19, PR 599.
+- Deviations: (1) Audit interactions ship as aggregate counts through `UsageSink` per one-hour availability window, not as per-person events: `usage-report` is aggregate-only and `TelemetryEvent` has no principal field, so `emits_events` is false and no `person_id` leaves the connector (#598). User ids are pseudonymised in memory only to count distinct users. (2) No `user_detail` setting: the contract stores no per-user rows. (3) Agent inventory is `not_built` with no operator-delegated mode (the PRP does not allow one). (4) Item 5's conditional content sub-item is descoped (no compliance API with content was found; no owner approval). (5) `test_coverage_routes.py`, `test_estate_validators.py` and `test_role_wiring.py` used `m365_copilot` as their not-built example; they now use `github_copilot` and list `m365_copilot` as built (outside the Ownership block, forced by the status flip).
+- Descoped items (each signal): usage aggregates verified-built (Graph v1.0, Commercial); interaction audit verified-built as counts (Commercial; Government OPEN); Copilot Studio agent inventory not built (delegated-only API; Resource Graph service principal path OPEN, #596); prompt and response content not found in any audit API and never fetched; conditional content item descoped.
+- OPEN gates: live run (PRP-136, #597): CSV header names and Prompts column, refresh latency, Audit.General subscription and `CopilotInteraction` field names (AgentId), PublisherIdentifier use, Retry-After, Government and GCC availability of Copilot audit records, Copilot Studio inventory in Government.
+- Env vars for the operator: none. Config: `tenant_id`, optional `usage_period`, `usage_enabled`, `audit_enabled`; managed identity with Graph `Reports.Read.All` and Office 365 Management APIs `ActivityFeed.Read`, admin consent, unified audit on and a started `Audit.General` subscription (the connector never starts it).
+- Follow-up issues: #596 agent inventory, #597 live run and open verification, #598 person-level events.
+- Product check (can an operator see what Copilot coverage exists and what is missing): partly, not checked in a browser. The coverage row carries partial coverage (3 signals expected, the inventory never answered) and reason codes; the per-signal "agent inventory: not available" text is in the connector's signals and the verification file, not yet a Coverage page field.

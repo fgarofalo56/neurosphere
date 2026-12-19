@@ -1,0 +1,18 @@
+[
+  {"CreationTime": "2026-12-19T08:10:00", "Id": "synthetic-record-1", "Operation": "CopilotInteraction",
+   "RecordType": 261, "Workload": "Copilot", "UserId": "alice@example.test",
+   "CopilotEventData": {"AppHost": "Word",
+     "AccessedResources": [{"Name": "SYNTHETIC-DOC-NAME.docx", "SiteUrl": "https://synthetic.example.test/sites/secret-site", "Id": "SYNTHETIC-ITEM-ID"}],
+     "Contexts": [{"Id": "https://synthetic.example.test/sites/context-doc.docx", "Type": "docx"}],
+     "Messages": [{"Id": "m1", "isPrompt": true, "Text": "SYNTHETIC-PROMPT-TEXT"}],
+     "ThreadId": "SYNTHETIC-THREAD"}},
+  {"CreationTime": "2026-12-19T08:20:00", "Id": "synthetic-record-2", "Operation": "CopilotInteraction",
+   "RecordType": 261, "Workload": "Copilot", "UserId": "alice@example.test", "AgentId": "CopilotStudio.Declarative.syntheticagent",
+   "AgentName": "SYNTHETIC-AGENT-NAME",
+   "CopilotEventData": {"AppHost": "Teams", "PolicyDetails": "SYNTHETIC-POLICY-TEXT"}},
+  {"CreationTime": "2026-12-19T08:30:00", "Id": "synthetic-record-3", "Operation": "CopilotInteraction",
+   "RecordType": 261, "Workload": "Copilot", "UserId": "bob@example.test",
+   "CopilotEventData": {"AppHost": "SomethingNew"}},
+  {"CreationTime": "2026-12-19T08:40:00", "Id": "synthetic-record-4", "Operation": "FileAccessed",
+   "RecordType": 4, "Workload": "OneDrive", "UserId": "carol@example.test"}
+]

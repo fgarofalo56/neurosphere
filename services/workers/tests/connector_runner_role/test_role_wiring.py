@@ -193,7 +193,7 @@ async def test_with_no_stored_estate_config_the_role_idles_with_one_log_line(
 
 
 async def test_a_disabled_estate_config_also_idles(rig: Rig) -> None:
-    await rig.store("m365_copilot", "m365-main", enabled=False)
+    await rig.store("github_copilot", "ghcp-main", enabled=False)
     async with ClientLifetime() as lifetime:
         runner = await rig.build(lifetime)
         await _settle(runner)
@@ -224,13 +224,13 @@ async def test_not_built_configs_get_a_status_and_no_vendor_call(
         raise AssertionError("a not_built kind must never reach a vendor client")
 
     monkeypatch.setattr(context_module, "build_http_client", no_vendor_client)
-    await rig.store("m365_copilot", "m365-main")
+    await rig.store("github_copilot", "ghcp-main")
     await rig.store("cursor", "cursor-main")
     async with ClientLifetime() as lifetime:
         runner = await rig.build(lifetime)
         await _settle(runner)
     statuses = {s.config_id: s for s in await rig.world.statuses.list(CUSTOMER)}
-    assert set(statuses) == {"m365-main", "cursor-main"}
+    assert set(statuses) == {"ghcp-main", "cursor-main"}
     for status in statuses.values():
         assert (status.state, status.reason) == ("not_built", "not_built")
         assert status.last_success_at is None
