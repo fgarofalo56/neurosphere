@@ -14,7 +14,7 @@ verification file says. For the hand-written inventory see
 | anthropic_claude | Anthropic Claude | built | - | commercial | `api.anthropic.com` | [anthropic-claude.md](verification/anthropic-claude.md) |
 | cursor | Cursor | not_built | No verifiable official documentation found (docs URL redirects off-domain); recorded 2026-12-19. | n/a | n/a | none (not built) |
 | entra_identity | Entra identity | built | - | commercial, government | `graph.microsoft.com`, `management.azure.com`, `graph.microsoft.us`, `management.usgovcloudapi.net` | [entra-identity.md](verification/entra-identity.md) |
-| entra_shadow_ai | Entra shadow AI discovery | not_built | Not built yet: scheduled in PRP-126. | n/a | n/a | none (not built) |
+| entra_shadow_ai | Entra shadow AI discovery | built | - | commercial, government | `graph.microsoft.com`, `graph.microsoft.us` | [entra-shadow-ai.md](verification/entra-shadow-ai.md) |
 | github_copilot | GitHub Copilot | built | - | commercial | `api.github.com`, `githubusercontent.com` | [github-copilot.md](verification/github-copilot.md) |
 | github_issues | GitHub Issues (ticketing) | not_built | Not built yet: scheduled in PRP-133. | n/a | n/a | none (not built) |
 | m365_copilot | Microsoft 365 Copilot and Copilot Studio | built | - | commercial | `graph.microsoft.com`, `manage.office.com` | [m365-copilot.md](verification/m365-copilot.md) |

@@ -1,6 +1,7 @@
 ---
 name: PRP-126-shadow-ai-discovery-identity-and-cloud-apps
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 126
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-110-go
 wave: W29
 branch: prp-126-shadow-ai-identity
 allow_parallel: true
-issues: []
+issues: [620, 621, 622]
 ---
 
 # PRP-126: Shadow-AI discovery from identity and cloud-app data
@@ -32,17 +33,17 @@ Out of scope: Azure Resource Graph account detection (PRP-61, unchanged); run-as
 - Owner direction 2026-11-16: "the ultimate team AI governance and auditing tool"; all identified gaps planned. Design D-9 puts Entra shadow AI last in the estate order.
 
 ## Acceptance criteria
-- [ ] Verification record: `docs/connectors/verification/entra-shadow-ai.md` exists with every template heading and states, per signal (sign-in records for an application, consent and permission grants, application catalogue or well-known-application metadata, cloud-app discovery export), the URL and retrieval date, documented endpoint or export, required permission type and admin consent, licence or plan, retention window, granularity, latency, rate limits, Commercial and Government availability, fields present, which fields identify a person, and "not found" where absent. `scripts/connector_estate_check.py` passes.
-- [ ] Only verified signals are coded; a test greps the package for URL and path literals absent from the verification file and fails on any.
-- [ ] Given fixtures of the verified sign-in and consent payloads, When the connector collects, Then it emits one `UsageSink` aggregate per known application and period: distinct-user count, sign-in count, consent-grant counts by admin or user consent if the payload distinguishes them, first and last seen; unknown values are null, never 0; the user principal, name, email and IP never leave the collect call (negative test over sinks, logs, status document and exception text with a fixture full of synthetic identities).
-- [ ] Small-cell rule: an application with fewer than `min_users_reported` distinct users (default 5; GD-28) is suppressed: it is reported only as a count bucket "fewer than 5" and no finer; a test with 1, 4, 5 and 6 users proves the boundary.
-- [ ] Given a known-application list (shipped list plus customer additions and exclusions), When an application matches and is neither sanctioned nor excluded, Then the rule emits a `shadow_ai_finding` recommendation per application with evidence window, source and coverage (what answered, what did not), uncertainty and owner of the finding domain, `advisory=True`, no score; re-running with unchanged data yields no duplicate; the finding updates its counts and last-seen.
-- [ ] Sanctioned means: the application id appears in the customer's approved list, or matches an alias or external id of a catalog entity read through the catalog reader; a sanctioned application never produces a finding, and an application removed from the approved list produces one on the next run.
-- [ ] Scope: findings live in the single domain configured for the detections role; the finding payload contains application name, counts and window only, with no person identifier of any kind; a caller without read in that domain gets nothing (authorization test through the recommendations route, which PRP-61 already scopes).
+- [x] Verification record: `docs/connectors/verification/entra-shadow-ai.md` exists with every template heading and states, per signal (sign-in records for an application, consent and permission grants, application catalogue or well-known-application metadata, cloud-app discovery export), the URL and retrieval date, documented endpoint or export, required permission type and admin consent, licence or plan, retention window, granularity, latency, rate limits, Commercial and Government availability, fields present, which fields identify a person, and "not found" where absent. `scripts/connector_estate_check.py` passes.
+- [x] Only verified signals are coded; a test greps the package for URL and path literals absent from the verification file and fails on any.
+- [x] Given fixtures of the verified sign-in and consent payloads, When the connector collects, Then it emits one `UsageSink` aggregate per known application and period: distinct-user count, sign-in count, consent-grant counts by admin or user consent if the payload distinguishes them, first and last seen; unknown values are null, never 0; the user principal, name, email and IP never leave the collect call (negative test over sinks, logs, status document and exception text with a fixture full of synthetic identities).
+- [x] Small-cell rule: an application with fewer than `min_users_reported` distinct users (default 5; GD-28) is suppressed: it is reported only as a count bucket "fewer than 5" and no finer; a test with 1, 4, 5 and 6 users proves the boundary.
+- [x] Given a known-application list (shipped list plus customer additions and exclusions), When an application matches and is neither sanctioned nor excluded, Then the rule emits a `shadow_ai_finding` recommendation per application with evidence window, source and coverage (what answered, what did not), uncertainty and owner of the finding domain, `advisory=True`, no score; re-running with unchanged data yields no duplicate; the finding updates its counts and last-seen.
+- [x] Sanctioned means: the application id appears in the customer's approved list, or matches an alias or external id of a catalog entity read through the catalog reader; a sanctioned application never produces a finding, and an application removed from the approved list produces one on the next run.
+- [x] Scope: findings live in the single domain configured for the detections role; the finding payload contains application name, counts and window only, with no person identifier of any kind; a caller without read in that domain gets nothing (authorization test through the recommendations route, which PRP-61 already scopes).
 - [ ] Coverage honesty: each finding and the coverage page state which sources contributed (identity sign-ins, consent grants, cloud-app discovery) and which were not collected; with the identity source absent the rule emits nothing from it and the page says `not_collected`, with no estimate.
-- [ ] Cloud-app discovery source: built only if item 1 verified a documented, exportable interface; otherwise descoped with the recorded reason and the identity source ships alone.
-- [ ] Never blocks: no write capability in the manifest, `advisory=True`, no action kind added; a test asserts the manifest declares no write action.
-- [ ] Cloud and host: `supported_clouds` and `allowed_hosts` come only from the verification file; a Government deployment refuses a config unless verified, never rerouting.
+- [x] Cloud-app discovery source: built only if item 1 verified a documented, exportable interface; otherwise descoped with the recorded reason and the identity source ships alone.
+- [x] Never blocks: no write capability in the manifest, `advisory=True`, no action kind added; a test asserts the manifest declares no write action.
+- [x] Cloud and host: `supported_clouds` and `allowed_hosts` come only from the verification file; a Government deployment refuses a config unless verified, never rerouting.
 - [ ] The connector passes PRP-117's discovered-conformance test with a fake transport and a broken variant; edits outside the owned paths are limited to the one registration line named in Ownership.
 - PRP exit: touched suites, ruff, pyright, `scripts/connector_estate_check.py`, `validate_planning.py` pass; PR open with CI green; live run recorded OPEN and handed to PRP-136.
 
@@ -244,10 +245,10 @@ Blocking, conditional access, consent revocation or any write; per-person activi
 | 8 | done | prp-126-shadow-ai-identity | README, changelog fragment, Tier-3 regeneration after merging origin/main |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items (each source: verified-built, not found, or OPEN):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see unsanctioned AI applications in use, with what coverage, and without seeing any person):
+- Date and PR: 2026-12-19, branch `prp-126-shadow-ai-identity` (PR linked from issue #622).
+- Deviations: (1) The usage-report contract has no first or last seen: the connector emits one report per known application and UTC day, and the rule derives first and last seen, total sign-ins and peak daily distinct users from those days; they travel as evidence tokens. The recommendation's `evidence_window` is the runner interval (PRP-61 mapper); the data window is the `window:` token. (2) Distinct users are per day, so the finding shows peak daily users, not a window-wide distinct count. (3) People are not pseudonymized into storage at all: ids become per-run HMAC keys used only to count, and the SDK `pseudonymize` is never called. A suppressed day withholds its sign-in count too, so the bucket cannot be back-solved. (4) The approved list is worker env (`NS_WORKER_DETECT_SHADOW_AI_APPROVED_APPS`); additions and exclusions are connector settings, and an exclusion clears old findings only as its reports leave the 30-day window. (5) The connector reads at most 6 whole UTC days back (inside Entra Free's 7-day retention) and only interactive and federated sign-ins (the v1.0 list). (6) `role.py` gained three additive pieces, not one line: the enable check in `validate()`, the rule registration line, and two helpers at the end. (7) Outside the Ownership block: `test_coverage_routes.py` (built), `test_estate_validators.py` (managed identity), `mkdocs.yml` (one nav line).
+- Descoped items (each source: verified-built, not found, or OPEN): identity sign-ins verified-built (Graph v1.0 `auditLogs/signIns`); consent grants verified-built (`servicePrincipals(appId=...)` and `oauth2PermissionGrants`); known-application metadata verified-built for 3 Learn-cited apps; cloud-app discovery not built, documented on Graph beta only (item 5, #620).
+- OPEN gates: live run (PRP-136, #622): latency, throttling, US Gov L4 host against a real tenant, shipped app ids at sign-in. Usage list shares one 500-row page across connectors (#621). `verify-gates -Mode full` not run locally (CI runs the full suite). No live or paid call ran.
+- Env vars for the operator: `NS_WORKER_DETECT_SHADOW_AI_ENABLED`, `NS_WORKER_DETECT_SHADOW_AI_APPROVED_APPS`, `NS_WORKER_DETECT_SHADOW_AI_WINDOW_DAYS` (default 30), `NS_WORKER_DETECT_SHADOW_AI_ALIAS_SOURCES` (default `entra`). Connector config: `sign_ins_enabled`, `consent_enabled`, `min_users_reported`, `known_apps_add`, `known_apps_exclude`; managed identity with `AuditLog.Read.All` and `Directory.Read.All`.
+- Follow-up issues: #620 cloud-app discovery when Graph v1.0, #621 usage list prefix filter, #622 live run.
+- Product check (can an operator see unsanctioned AI applications in use, with what coverage, and without seeing any person): yes for the identity source, in the recommendations list filtered to `shadow_ai_finding`, proven in process through the route (not checked in a browser). Each finding lists which sources answered (`source:...=collected|not_collected`); cloud-app discovery is always `not_collected`. The coverage row shows partial coverage (3 sources expected, at most 2 answered); per-source text is in the verification file and README, not a Coverage page field.
