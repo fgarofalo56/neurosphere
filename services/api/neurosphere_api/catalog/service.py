@@ -138,6 +138,20 @@ def _refusal(exc: BaseException) -> str:
     return "error"
 
 
+#: Entity types written only by their own audited route or connector (PRP-118): a generic
+#: create, import or update could forge ``discovery``, swap a client id or seed entitlement
+#: attributes, skipping the run-as route's checks.
+ROUTE_OWNED_TYPES: Final = frozenset({"workload_identity"})
+
+
+def _refuse_route_owned(entity_type: object) -> None:
+    if entity_type in ROUTE_OWNED_TYPES:
+        raise ForbiddenError(
+            "this entity type is written only through its own route",
+            reason="identity_route_required",
+        )
+
+
 def _check_version_label(entity_type: object, doc: Doc) -> None:
     """``invalid_version_label`` (422) for an AgentVersion ``semver`` that is not SemVer 2.0.0.
 
@@ -348,6 +362,7 @@ class CatalogService:
         """
         # Authorization first: an out-of-scope caller gets 403 without any schema feedback.
         # The raw document's domain is only ever compared with the caller's curate domains.
+        _refuse_route_owned(doc.get("entity_type"))
         raw_domain = doc.get("domain_id")
         raw_domain = doc.get("id") if doc.get("entity_type") == "domain" else raw_domain
         if not isinstance(raw_domain, str) or raw_domain not in self._curate_domains(scope):
@@ -464,6 +479,7 @@ class CatalogService:
         channel: Channel = "rest",
     ) -> CatalogEntity:
         """Replace ``stored`` with ``doc`` (server-owned fields kept from the stored entity)."""
+        _refuse_route_owned(stored.entity_type)
         current = dump(stored)
         _check_version_label(stored.entity_type, doc)
         payload: Doc = dict(doc)
