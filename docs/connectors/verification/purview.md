@@ -140,12 +140,13 @@ metadata, kept out of logs, statuses and audit records (ids and counts only).
 | Sensitivity label field | always "not connected", reason `sensitivity_label_field_unverified` |
 | Government | config refused, labels "not supported in Government" |
 | Lineage unreadable | edges are neither added nor ended |
+| Empty listing | never treated as complete (a role that sees nothing looks the same), so nothing is removed |
 
 Coverage is reported as unknown, never zero.
 
 ## Fixtures recorded
 
-none: synthetic fixtures only (`connectors/reference/purview/tests/purview_tests/fixtures/`),
+none recorded: synthetic responses only (inline in `connectors/reference/purview/tests/purview_tests/purview_fakes.py`),
 written from the documented response shapes above. No live read ran. The live read in an approved
 Commercial account is OPEN for PRP-136 (needs `NS_LIVE_APPROVED=1`, operator approval and the Data
 Reader role granted by the operator).

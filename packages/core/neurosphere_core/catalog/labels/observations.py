@@ -79,4 +79,6 @@ class LabelRun(BaseModel):
     lineage: tuple[LineageObservation, ...] = ()
     labels_complete: StrictBool = False
     lineage_complete: StrictBool = False
+    unmatched_assets: Annotated[int, Field(ge=0)] = 0
+    """Source assets that matched no in-scope grounding source: counted, never created."""
     reason: Annotated[StrictStr | None, Field(max_length=64)] = None
