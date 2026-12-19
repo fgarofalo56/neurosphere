@@ -15,6 +15,7 @@ import {
   ADMIN_REVIEW_POLICY_ROUTE,
 } from "../sources/apiPaths";
 import { ADMIN_CAPTURE_ROUTE } from "../capture/paths";
+import { ADMIN_LABELS_ROUTE } from "../labels/paths";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "../notifications/paths";
 import { ADMIN_QUARANTINE_ROUTE } from "../quarantine/paths";
 
@@ -169,6 +170,16 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
     label: "Coverage",
     to: `/${ADMIN_COVERAGE_ROUTE}`,
     description: "What each connector covers, how fresh it is and why it is not reporting.",
+    group: "sources",
+    permission: "config.manage",
+  },
+  // PRP-120 item 6: customer label sources, the label mapping and the labels no mapping covers.
+  {
+    id: "labels",
+    label: "Customer labels",
+    to: `/${ADMIN_LABELS_ROUTE}`,
+    description:
+      "Map the labels your catalog uses to sensitivity categories; see how far label sources reach.",
     group: "sources",
     permission: "config.manage",
   },

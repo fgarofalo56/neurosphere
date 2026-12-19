@@ -46,6 +46,13 @@
             "title": "Id",
             "type": "string"
           },
+          "overridden_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overridden Labels",
+            "type": "array"
+          },
           "residency_region": {
             "anyOf": [
               {
@@ -70,6 +77,17 @@
               }
             ],
             "title": "Sensitivity Categories"
+          },
+          "sensitivity_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Source"
           }
         },
         "required": [
@@ -371,6 +389,33 @@
         "title": "AccessFiltersIn",
         "type": "object"
       },
+      "AccessLabelCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "connected",
+              "partial",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/AccessSystemCoverage"
+            },
+            "title": "Systems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "state",
+          "systems"
+        ],
+        "title": "AccessLabelCoverage",
+        "type": "object"
+      },
       "AccessQueryRequest": {
         "additionalProperties": false,
         "description": "Who read or wrote the selected in-scope data assets (observed edges).",
@@ -435,6 +480,16 @@
           },
           "bound": {
             "$ref": "#/components/schemas/AccessBoundView"
+          },
+          "label_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessLabelCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "rows": {
             "items": {
@@ -658,6 +713,17 @@
             "title": "Relation Path",
             "type": "array"
           },
+          "sensitivity_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Source"
+          },
           "status": {
             "enum": [
               "asserted",
@@ -795,6 +861,86 @@
           "principal_kind"
         ],
         "title": "AccessSummaryPrincipal",
+        "type": "object"
+      },
+      "AccessSystemCoverage": {
+        "additionalProperties": false,
+        "description": "How far one customer label system reaches (PRP-120); never a statement of completeness.",
+        "properties": {
+          "assets_in_scope": {
+            "default": 0,
+            "title": "Assets In Scope",
+            "type": "integer"
+          },
+          "assets_matched": {
+            "default": 0,
+            "title": "Assets Matched",
+            "type": "integer"
+          },
+          "end_of_support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Of Support"
+          },
+          "last_success": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "partial",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          },
+          "unmapped_labels": {
+            "default": 0,
+            "title": "Unmapped Labels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "system",
+          "state"
+        ],
+        "title": "AccessSystemCoverage",
         "type": "object"
       },
       "ActionIntent": {
@@ -14291,6 +14437,175 @@
         "title": "MappedControlView",
         "type": "object"
       },
+      "MappingEntryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "anyOf": [
+              {
+                "enum": [
+                  "public",
+                  "internal",
+                  "confidential",
+                  "restricted",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "label_id": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Label Id",
+            "type": "string"
+          },
+          "label_kind": {
+            "enum": [
+              "sensitivity_label",
+              "classification",
+              "tag"
+            ],
+            "title": "Label Kind",
+            "type": "string"
+          },
+          "sensitivity_categories": {
+            "items": {
+              "enum": [
+                "pii",
+                "phi",
+                "cui",
+                "pci",
+                "financial",
+                "biometric",
+                "credentials",
+                "export_controlled",
+                "legal_privileged",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Sensitivity Categories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label_kind",
+          "label_id",
+          "sensitivity_categories"
+        ],
+        "title": "MappingEntryBody",
+        "type": "object"
+      },
+      "MappingList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MappingView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MappingList",
+        "type": "object"
+      },
+      "MappingPut": {
+        "description": "The whole mapping document of one domain and system; ``If-Match`` guards a replace.",
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MappingEntryBody"
+            },
+            "maxItems": 512,
+            "title": "Entries",
+            "type": "array"
+          },
+          "system": {
+            "enum": [
+              "purview",
+              "unity_catalog",
+              "manual"
+            ],
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "entries"
+        ],
+        "title": "MappingPut",
+        "type": "object"
+      },
+      "MappingView": {
+        "additionalProperties": false,
+        "properties": {
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MappingEntryBody"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "mapping_id": {
+            "title": "Mapping Id",
+            "type": "string"
+          },
+          "system": {
+            "enum": [
+              "purview",
+              "unity_catalog",
+              "manual"
+            ],
+            "title": "System",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mapping_id",
+          "domain_id",
+          "system",
+          "version",
+          "etag",
+          "entries"
+        ],
+        "title": "MappingView",
+        "type": "object"
+      },
       "MatchMetricsView": {
         "additionalProperties": false,
         "properties": {
@@ -24361,6 +24676,38 @@
         "title": "StaleItemResult",
         "type": "object"
       },
+      "StatusResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "connected",
+              "partial",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_api__catalog__labels__models__SystemStatus"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "systems",
+          "truncated"
+        ],
+        "title": "StatusResponse",
+        "type": "object"
+      },
       "StatusView": {
         "additionalProperties": false,
         "properties": {
@@ -24998,49 +25345,6 @@
           "synced_at"
         ],
         "title": "SyncView",
-        "type": "object"
-      },
-      "SystemStatus": {
-        "additionalProperties": false,
-        "properties": {
-          "attention": {
-            "title": "Attention",
-            "type": "boolean"
-          },
-          "components": {
-            "items": {
-              "$ref": "#/components/schemas/ComponentView"
-            },
-            "title": "Components",
-            "type": "array"
-          },
-          "ingestion": {
-            "$ref": "#/components/schemas/IngestionHealth"
-          },
-          "probes": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Probes",
-            "type": "object"
-          },
-          "ready": {
-            "title": "Ready",
-            "type": "boolean"
-          },
-          "stored_settings": {
-            "$ref": "#/components/schemas/StoredSettingsState"
-          }
-        },
-        "required": [
-          "ready",
-          "attention",
-          "ingestion",
-          "components",
-          "probes",
-          "stored_settings"
-        ],
-        "title": "SystemStatus",
         "type": "object"
       },
       "Tag": {
@@ -26413,6 +26717,63 @@
         "title": "UnknownRemainder",
         "type": "object"
       },
+      "UnmappedLabel": {
+        "additionalProperties": false,
+        "description": "A customer label seen on assets of the domain that no mapping covers (never guessed).",
+        "properties": {
+          "assets": {
+            "title": "Assets",
+            "type": "integer"
+          },
+          "label_id": {
+            "title": "Label Id",
+            "type": "string"
+          },
+          "label_kind": {
+            "title": "Label Kind",
+            "type": "string"
+          },
+          "label_name": {
+            "title": "Label Name",
+            "type": "string"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "label_kind",
+          "label_id",
+          "label_name",
+          "assets"
+        ],
+        "title": "UnmappedLabel",
+        "type": "object"
+      },
+      "UnmappedList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UnmappedLabel"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "UnmappedList",
+        "type": "object"
+      },
       "UpdateServerBody": {
         "additionalProperties": false,
         "properties": {
@@ -27317,6 +27678,133 @@
           "updated_by"
         ],
         "title": "DomainView",
+        "type": "object"
+      },
+      "neurosphere_api__admin__system__models__SystemStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "attention": {
+            "title": "Attention",
+            "type": "boolean"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentView"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "ingestion": {
+            "$ref": "#/components/schemas/IngestionHealth"
+          },
+          "probes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Probes",
+            "type": "object"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "stored_settings": {
+            "$ref": "#/components/schemas/StoredSettingsState"
+          }
+        },
+        "required": [
+          "ready",
+          "attention",
+          "ingestion",
+          "components",
+          "probes",
+          "stored_settings"
+        ],
+        "title": "SystemStatus",
+        "type": "object"
+      },
+      "neurosphere_api__catalog__labels__models__SystemStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "assets_in_scope": {
+            "title": "Assets In Scope",
+            "type": "integer"
+          },
+          "assets_matched": {
+            "title": "Assets Matched",
+            "type": "integer"
+          },
+          "end_of_support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Of Support"
+          },
+          "last_success": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "partial",
+              "not_connected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "system": {
+            "title": "System",
+            "type": "string"
+          },
+          "unmapped_labels": {
+            "title": "Unmapped Labels",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "system",
+          "state",
+          "reason",
+          "assets_matched",
+          "assets_in_scope",
+          "unmapped_labels",
+          "last_success",
+          "limitations",
+          "end_of_support"
+        ],
+        "title": "SystemStatus",
         "type": "object"
       },
       "neurosphere_api__copilot__models__CitationView": {
@@ -32671,7 +33159,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SystemStatus"
+                  "$ref": "#/components/schemas/neurosphere_api__admin__system__models__SystemStatus"
                 }
               }
             },
@@ -36153,6 +36641,224 @@
           }
         },
         "summary": "Import Entities",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/labels/domains/{domain}/mappings": {
+      "get": {
+        "description": "The label mappings of one domain: each maps customer labels of one system to NeuroSphere sensitivity categories and, optionally, a classification. Needs `data.read` on the path domain; an unreadable domain is 404.",
+        "operationId": "list_mappings_api_v1_catalog_labels_domains__domain__mappings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Label mappings of a domain",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/labels/domains/{domain}/mappings/{mapping_id}": {
+      "put": {
+        "description": "Create or replace one label mapping. A create sends no `If-Match` (409 `admin_config_exists` if the id exists); a replace sends the stored ETag in `If-Match` (422 `precondition_required` without it, 409 `admin_config_modified` when it changed). The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). Cloud, customer and domain keys in the body are ignored. Every write and every refusal is audited.",
+        "operationId": "put_mapping_api_v1_catalog_labels_domains__domain__mappings__mapping_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Mapping Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create or replace a label mapping",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/labels/domains/{domain}/status": {
+      "get": {
+        "description": "How far customer labels reach in one domain: per system (Purview, Unity Catalog) connected, partial or not connected, with the reason, assets matched out of assets in scope, labels no mapping covers, the last successful read and known limits. Purview is retiring (end of support 2027-11-12) and Government has no label support, shown as not connected. Needs `data.read` on the path domain. `connected` never means the data is classified correctly.",
+        "operationId": "label_status_api_v1_catalog_labels_domains__domain__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer label coverage",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/labels/domains/{domain}/unmapped": {
+      "get": {
+        "description": "Customer labels seen on the domain's assets that no mapping covers, with the number of assets carrying each. Unmapped labels never change an effective value. Needs `data.read`.",
+        "operationId": "list_unmapped_api_v1_catalog_labels_domains__domain__unmapped_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnmappedList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer labels no mapping covers",
         "tags": [
           "catalog"
         ]
@@ -45650,6 +46356,228 @@
           }
         },
         "summary": "Import Entities",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/labels/domains/{domain}/mappings": {
+      "get": {
+        "deprecated": true,
+        "description": "The label mappings of one domain: each maps customer labels of one system to NeuroSphere sensitivity categories and, optionally, a classification. Needs `data.read` on the path domain; an unreadable domain is 404.",
+        "operationId": "list_mappings_catalog_labels_domains__domain__mappings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Label mappings of a domain",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/labels/domains/{domain}/mappings/{mapping_id}": {
+      "put": {
+        "deprecated": true,
+        "description": "Create or replace one label mapping. A create sends no `If-Match` (409 `admin_config_exists` if the id exists); a replace sends the stored ETag in `If-Match` (422 `precondition_required` without it, 409 `admin_config_modified` when it changed). The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). Cloud, customer and domain keys in the body are ignored. Every write and every refusal is audited.",
+        "operationId": "put_mapping_catalog_labels_domains__domain__mappings__mapping_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Mapping Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create or replace a label mapping",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/labels/domains/{domain}/status": {
+      "get": {
+        "deprecated": true,
+        "description": "How far customer labels reach in one domain: per system (Purview, Unity Catalog) connected, partial or not connected, with the reason, assets matched out of assets in scope, labels no mapping covers, the last successful read and known limits. Purview is retiring (end of support 2027-11-12) and Government has no label support, shown as not connected. Needs `data.read` on the path domain. `connected` never means the data is classified correctly.",
+        "operationId": "label_status_catalog_labels_domains__domain__status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer label coverage",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/labels/domains/{domain}/unmapped": {
+      "get": {
+        "deprecated": true,
+        "description": "Customer labels seen on the domain's assets that no mapping covers, with the number of assets carrying each. Unmapped labels never change an effective value. Needs `data.read`.",
+        "operationId": "list_unmapped_catalog_labels_domains__domain__unmapped_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnmappedList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Customer labels no mapping covers",
         "tags": [
           "catalog"
         ]

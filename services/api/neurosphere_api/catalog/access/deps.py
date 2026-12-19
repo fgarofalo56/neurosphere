@@ -5,7 +5,7 @@ No ``from __future__ import annotations``: FastAPI inspects these signatures.
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from neurosphere_contracts.query.v1.budget import Budget
 from neurosphere_core.catalog import CatalogRepository, GraphQuery
 from neurosphere_core.catalog.graph.access import AccessBudget, AccessEngine
@@ -13,6 +13,7 @@ from neurosphere_core.catalog.graph.region_groups import normalise_regions
 
 from neurosphere_api.catalog.access.models import AccessBudgetIn
 from neurosphere_api.catalog.dependencies import get_graph, get_repository
+from neurosphere_api.catalog.labels.service import label_resolver
 from neurosphere_api.catalog.router import MAX_LIMIT, MAX_TIMEOUT_MS, clamp_budget
 
 __all__ = ["get_access_engine", "to_access_budget", "validate_regions"]
@@ -21,9 +22,14 @@ __all__ = ["get_access_engine", "to_access_budget", "validate_regions"]
 def get_access_engine(
     repository: Annotated[CatalogRepository, Depends(get_repository)],
     graph: Annotated[GraphQuery, Depends(get_graph)],
+    request: Request,
 ) -> AccessEngine:
-    """The engine over the catalog's repository and graph (tests override either provider)."""
-    return AccessEngine(repository, graph)
+    """The engine over the catalog's repository and graph (tests override either provider).
+
+    Customer labels (PRP-120) are wired when the admin configuration store is available; without
+    it the engine answers from NeuroSphere's own values and says labels are not connected.
+    """
+    return AccessEngine(repository, graph, labels=label_resolver(request))
 
 
 def validate_regions(regions: list[str] | None, cloud: str) -> None:

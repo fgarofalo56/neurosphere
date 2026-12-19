@@ -379,6 +379,12 @@ def _register_catalog_identity(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_catalog_labels(registry: RouterRegistry) -> None:
+    from neurosphere_api.catalog.labels import register
+
+    register(registry)
+
+
 def _register_notifications_admin(registry: RouterRegistry) -> None:
     from neurosphere_api.notifications import register
 
@@ -448,6 +454,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_finops_budgets,
     _register_governance_decide,
     _register_catalog_identity,
+    _register_catalog_labels,
 )
 
 

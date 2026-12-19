@@ -19,8 +19,11 @@ Rules held here (and proved in ``packages/core/tests/catalog_access``):
   ``include_unassessed``, is reported under ``unassessed_assets`` with a count. An empty
   ``sensitivity_categories`` list is also treated as unassessed because the contract says it is
   empty both for "none declared" and "not yet assessed" (older documents load as empty).
-* The sensitivity value is read through ONE function, ``effective_sensitivity``, so a later label
-  layer (steward-curated value, then customer label, then inference; PRP-120) slots in there.
+* The sensitivity value is read through ONE function, ``effective_sensitivity`` (PRP-120): the
+  steward-curated value, then a mapped customer label, then NeuroSphere's inference. Each row and
+  asset says which source decided (``sensitivity_source``) and each answer carries
+  ``label_coverage`` (connected, partial or not connected per system). Without a label resolver
+  (or with labels not connected) the value is exactly NeuroSphere's own, never lower.
 * Every result carries ``truncated``, ``truncated_reason`` and ``assets_scanned``. Server ceilings
   are fixed; a request budget can only lower them.
 """
@@ -54,6 +57,14 @@ from neurosphere_core.catalog.graph.region_groups import (
     RegionGroups,
     load_region_groups,
     normalise_regions,
+)
+from neurosphere_core.catalog.labels import (
+    EffectiveSensitivity,
+    LabelCoverage,
+    LabelResolver,
+    PreparedLabels,
+    build_coverage,
+    effective_sensitivity,
 )
 from neurosphere_core.catalog.protocol import (
     CatalogEdge,
@@ -164,6 +175,10 @@ class AssetSummary(BaseModel):
     residency_region: str | None
     contains_personal_data: bool | None
     sensitivity_categories: list[str] | None
+    sensitivity_source: str | None = None
+    """``curated``, ``customer_label`` or ``inferred``; null when unassessed."""
+    overridden_labels: list[str] = Field(default_factory=list)
+    """Mapped customer labels a steward-curated value shadowed (ids only)."""
 
 
 class AccessRow(BaseModel):
@@ -194,6 +209,8 @@ class AccessRow(BaseModel):
     depth: int
     relation_path: list[str]
     path_node_ids: list[str]
+    sensitivity_source: str | None = None
+    """Which tier decided the asset's sensitivity (``who_accesses`` only)."""
 
 
 class ScanBound(BaseModel):
@@ -222,6 +239,8 @@ class AccessResult(BaseModel):
     truncated_reason: TruncatedReason | None = None
     assets_scanned: Annotated[StrictInt, Field(ge=0)] = 0
     bound: ScanBound
+    label_coverage: LabelCoverage | None = None
+    """Whether customer labels fed this answer (``who_accesses``); never implies completeness."""
 
     def grouped_by_depth(self) -> dict[int, list[AccessRow]]:
         """Rows grouped by depth, shallowest first (rows are already ordered by depth)."""
@@ -229,30 +248,6 @@ class AccessResult(BaseModel):
         for row in self.rows:
             groups[row.depth].append(row)
         return dict(sorted(groups.items()))
-
-
-# --------------------------------------------------------------------------- effective values
-
-
-@dataclass(frozen=True)
-class EffectiveSensitivity:
-    """The sensitivity of an asset as the engine reads it. ``None`` means unassessed."""
-
-    categories: frozenset[str] | None
-    contains_personal_data: bool | None
-
-
-def effective_sensitivity(asset: GroundingSource) -> EffectiveSensitivity:
-    """The ONE place the engine reads sensitivity (clarification 10).
-
-    Today: the stored, declared or curated fields of the asset. A customer-label layer
-    (PRP-120) changes this function only. An empty category list is unassessed, see module doc.
-    """
-    stored = asset.sensitivity_categories
-    categories = (
-        frozenset(c.root for c in stored.root) if stored is not None and stored.root else None
-    )
-    return EffectiveSensitivity(categories, asset.contains_personal_data)
 
 
 # --------------------------------------------------------------------------- predicates
@@ -281,14 +276,14 @@ class _Predicates:
     regions: frozenset[str] | None
     domains: frozenset[str] | None
 
-    def verdict(self, asset: GroundingSource) -> _Verdict:
+    def verdict(self, asset: GroundingSource, effective: EffectiveSensitivity) -> _Verdict:
         """``no_match`` wins over ``unknown``; ``match`` needs every predicate decided true."""
         results: list[_Verdict] = []
         if self.domains is not None:
             results.append("match" if _domain_of(asset) in self.domains else "no_match")
         if self.classifications is not None:
-            label = _text(asset.classification)
-            if label is None or label == "unknown":
+            label = effective.classification
+            if label is None:
                 results.append("unknown")
             else:
                 results.append("match" if label in self.classifications else "no_match")
@@ -298,7 +293,6 @@ class _Predicates:
                 results.append("unknown")
             else:
                 results.append("match" if region.lower() in self.regions else "no_match")
-        effective = effective_sensitivity(asset)
         if self.categories is not None:
             if effective.categories is None:
                 results.append("unknown")
@@ -319,18 +313,40 @@ class _Predicates:
         return "unknown" if "unknown" in results else "match"
 
 
-def _summary(asset: GroundingSource) -> AssetSummary:
-    effective = effective_sensitivity(asset)
+def _coverage(
+    scope: IdentityScope,
+    assets: list[GroundingSource],
+    values: dict[str, EffectiveSensitivity],
+    prepared: PreparedLabels | None,
+) -> LabelCoverage:
+    """Coverage of the assets this question scanned. A failed label read is ``partial`` at best,
+    and no resolver at all is ``not_connected``: nothing reads as complete."""
+    connections = prepared.connections if prepared is not None else ()
+    coverage = build_coverage(assets, values.values(), connections, str(scope.cloud))
+    if prepared is not None and prepared.degraded:
+        degraded = [
+            s.model_copy(update={"state": "partial", "reason": "labels_unavailable"})
+            if s.state == "connected"
+            else s
+            for s in coverage.systems
+        ]
+        coverage = LabelCoverage(systems=tuple(degraded))
+    return coverage
+
+
+def _summary(asset: GroundingSource, effective: EffectiveSensitivity) -> AssetSummary:
     return AssetSummary(
         id=asset.id,
         display_name=_text(asset.display_name) or asset.id,
         domain_id=_domain_of(asset),
-        classification=_text(asset.classification),
+        classification=effective.classification or _text(asset.classification),
         residency_region=_text(asset.residency_region),
         contains_personal_data=effective.contains_personal_data,
         sensitivity_categories=None
         if effective.categories is None
         else sorted(effective.categories),
+        sensitivity_source=effective.source,
+        overridden_labels=list(effective.overridden_labels),
     )
 
 
@@ -362,7 +378,9 @@ class AccessEngine:
         clock: Callable[[], float] = time.monotonic,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         region_groups: RegionGroups | None = None,
+        labels: LabelResolver | None = None,
     ) -> None:
+        self._labels = labels
         self._repo = repository
         self._graph = graph
         self._clock = clock
@@ -383,11 +401,21 @@ class AccessEngine:
             timeout_ms=self._timeout_ms(query.budget),
         )
 
+        prepared = await self._labels.prepare(scope) if self._labels is not None else None
         matched: list[GroundingSource] = []
         unassessed: list[GroundingSource] = []
+        values: dict[str, EffectiveSensitivity] = {}
+        seen: list[GroundingSource] = []
         async for asset in self._assets(scope, query, state):
             state.scanned += 1
-            verdict = predicates.verdict(asset)
+            effective = (
+                await prepared.effective(asset)
+                if prepared is not None
+                else effective_sensitivity(asset)
+            )
+            values[asset.id] = effective
+            seen.append(asset)
+            verdict = predicates.verdict(asset, effective)
             if verdict == "match":
                 matched.append(asset)
             elif verdict == "unknown":
@@ -398,13 +426,18 @@ class AccessEngine:
         for asset in sorted(matched, key=lambda a: a.id):
             if state.reason == "timeout_ms":
                 break
-            if not await self._collect(scope, asset.id, relations, state, rows):
+            start = len(rows)
+            ok = await self._collect(scope, asset.id, relations, state, rows)
+            source = values[asset.id].source
+            for index in range(start, len(rows)):
+                rows[index] = rows[index].model_copy(update={"sensitivity_source": source})
+            if not ok:
                 break
 
         return AccessResult(
             rows=rows,
-            assets=[_summary(a) for a in matched],
-            unassessed_assets=[_summary(a) for a in unassessed]
+            assets=[_summary(a, values[a.id]) for a in matched],
+            unassessed_assets=[_summary(a, values[a.id]) for a in unassessed]
             if query.include_unassessed
             else None,
             unassessed_count=len(unassessed) if query.include_unassessed else None,
@@ -412,6 +445,7 @@ class AccessEngine:
             truncated_reason=state.reason,
             assets_scanned=state.scanned,
             bound=bound,
+            label_coverage=_coverage(scope, seen, values, prepared),
         )
 
     def _predicates(self, scope: IdentityScope, query: AccessQuery) -> _Predicates:

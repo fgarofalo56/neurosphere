@@ -490,6 +490,14 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     ready: "[data-testid='coverage-row']",
     persona: "admin",
   },
+  // PRP-120 item 6: customer labels (the mock needs a selected domain; the banner is the marker).
+  {
+    pattern: "/admin/labels",
+    name: "admin customer labels",
+    url: "/admin/labels",
+    ready: "[data-testid='label-banner']",
+    persona: "admin",
+  },
 ];
 
 /** Representative routes for the theme pack matrix (home, a dashboard, map table, reports view, sandbox). */

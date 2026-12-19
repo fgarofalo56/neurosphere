@@ -167,6 +167,23 @@ function queryResponse(body: Record<string, unknown>) {
     truncated_reason: partial ? "max_assets" : null,
     assets_scanned: partial ? 200 : empty ? 1 : 3,
     bound: BOUND,
+    // PRP-120: no label source is connected in the mock, so the answer says so.
+    label_coverage: {
+      state: "not_connected",
+      systems: [
+        {
+          system: "purview",
+          state: "not_connected",
+          reason: "not_configured",
+          assets_matched: 0,
+          assets_in_scope: 3,
+          unmapped_labels: 0,
+          last_success: null,
+          limitations: ["retiring"],
+          end_of_support: "2027-11-12",
+        },
+      ],
+    },
   };
 }
 

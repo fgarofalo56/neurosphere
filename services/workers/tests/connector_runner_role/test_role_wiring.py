@@ -225,12 +225,12 @@ async def test_not_built_configs_get_a_status_and_no_vendor_call(
 
     monkeypatch.setattr(context_module, "build_http_client", no_vendor_client)
     await rig.store("m365_copilot", "m365-main")
-    await rig.store("purview", "purview-main")
+    await rig.store("cursor", "cursor-main")
     async with ClientLifetime() as lifetime:
         runner = await rig.build(lifetime)
         await _settle(runner)
     statuses = {s.config_id: s for s in await rig.world.statuses.list(CUSTOMER)}
-    assert set(statuses) == {"m365-main", "purview-main"}
+    assert set(statuses) == {"m365-main", "cursor-main"}
     for status in statuses.values():
         assert (status.state, status.reason) == ("not_built", "not_built")
         assert status.last_success_at is None

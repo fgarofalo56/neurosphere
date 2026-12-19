@@ -360,6 +360,47 @@ describe("states", () => {
     expect(banner.textContent).toContain("do not read this list as complete");
   });
 
+  it("says customer labels are not connected when the answer carries no label coverage", async () => {
+    mount({ ...BASE_ROUTES, [QUERY]: { status: 200, body: result() } });
+    const user = userEvent.setup();
+    await runWrites(user);
+    const banner = await screen.findByTestId("label-banner");
+    expect(banner.getAttribute("data-state")).toBe("not_connected");
+  });
+
+  it("shows partial label coverage with the numbers (PRP-120)", async () => {
+    mount({
+      ...BASE_ROUTES,
+      [QUERY]: {
+        status: 200,
+        body: result({
+          label_coverage: {
+            state: "partial",
+            systems: [
+              {
+                system: "purview",
+                state: "partial",
+                reason: "degraded",
+                assets_matched: 1,
+                assets_in_scope: 3,
+                unmapped_labels: 0,
+                last_success: "2026-12-18T09:00:00Z",
+                limitations: ["retiring"],
+                end_of_support: "2027-11-12",
+              },
+            ],
+          },
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await runWrites(user);
+    const banner = await screen.findByTestId("label-banner");
+    expect(banner.getAttribute("data-state")).toBe("partial");
+    expect(banner.textContent).toContain("1 of 3 assets labelled");
+    expect(banner.textContent).toContain("2027-11-12");
+  });
+
   it("shows the empty state", async () => {
     mount({ ...BASE_ROUTES, [QUERY]: { status: 200, body: result({ rows: [] }) } });
     const user = userEvent.setup();

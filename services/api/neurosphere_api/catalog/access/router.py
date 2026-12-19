@@ -43,6 +43,7 @@ from neurosphere_api.catalog.access.models import (
     AccessDependentsRequest,
     AccessDependentsResponse,
     AccessDepthGroup,
+    AccessLabelCoverage,
     AccessQueryRequest,
     AccessQueryResponse,
     AccessRowView,
@@ -100,6 +101,15 @@ def _row(row: AccessRow) -> AccessRowView:
     return AccessRowView.model_validate(row.model_dump(mode="json"))
 
 
+def _label_coverage(result: AccessResult) -> AccessLabelCoverage | None:
+    coverage = result.label_coverage
+    if coverage is None:
+        return None
+    return AccessLabelCoverage.model_validate(
+        {"state": coverage.state, "systems": [s.model_dump(mode="json") for s in coverage.systems]}
+    )
+
+
 def _bound(result: AccessResult) -> AccessBoundView:
     return AccessBoundView.model_validate(result.bound.model_dump(mode="json"))
 
@@ -151,6 +161,7 @@ def build_router() -> APIRouter:
             truncated_reason=result.truncated_reason,
             assets_scanned=result.assets_scanned,
             bound=_bound(result),
+            label_coverage=_label_coverage(result),
         )
         await audit.allowed(_read_domains(audit.scope, body.filters.domain_ids), len(result.rows))
         return response

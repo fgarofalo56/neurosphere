@@ -127,6 +127,10 @@ class AccessAssetView(_Response):
     residency_region: str | None
     contains_personal_data: bool | None
     sensitivity_categories: list[str] | None
+    #: Which source decided the sensitivity values: curated, customer_label, inferred or null.
+    sensitivity_source: str | None = None
+    #: Customer labels a steward-curated value outranked (never applied).
+    overridden_labels: list[str] = Field(default_factory=list)
 
 
 class AccessRowView(_Response):
@@ -153,6 +157,26 @@ class AccessRowView(_Response):
     depth: int
     relation_path: list[str]
     path_node_ids: list[str]
+    sensitivity_source: str | None = None
+
+
+class AccessSystemCoverage(_Response):
+    """How far one customer label system reaches (PRP-120); never a statement of completeness."""
+
+    system: str
+    state: Literal["connected", "partial", "not_connected"]
+    reason: str | None = None
+    assets_matched: int = 0
+    assets_in_scope: int = 0
+    unmapped_labels: int = 0
+    last_success: str | None = None
+    limitations: list[str] = Field(default_factory=list)
+    end_of_support: str | None = None
+
+
+class AccessLabelCoverage(_Response):
+    state: Literal["connected", "partial", "not_connected"]
+    systems: list[AccessSystemCoverage]
 
 
 class AccessQueryResponse(_Response):
@@ -166,6 +190,7 @@ class AccessQueryResponse(_Response):
     truncated_reason: AccessTruncatedReason | None
     assets_scanned: int
     bound: AccessBoundView
+    label_coverage: AccessLabelCoverage | None = None
 
 
 class AccessDepthGroup(_Response):

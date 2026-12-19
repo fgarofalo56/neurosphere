@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `4299c93a0d08ba7a13f1d4b49c8be3fa2f97ddcd`. Generated: 2026-12-18.
+> Source commit: `6c7fd06e6112189f0cc75e56491b34bda0b81aa1`. Generated: 2026-12-18.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 301 operations on 257 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 309 operations on 265 paths.
 
 ## Status and verification
 
@@ -138,6 +138,10 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/api/v1/catalog/identity/domains/{domain}/run-as` | Declare a run-as identity |
 | catalog | GET | `/api/v1/catalog/identity/domains/{domain}/subjects/{entity_id}` | Run-as identities and entitlements of a subject |
 | catalog | POST | `/api/v1/catalog/import` | Import Entities |
+| catalog | GET | `/api/v1/catalog/labels/domains/{domain}/mappings` | Label mappings of a domain |
+| catalog | PUT | `/api/v1/catalog/labels/domains/{domain}/mappings/{mapping_id}` | Create or replace a label mapping |
+| catalog | GET | `/api/v1/catalog/labels/domains/{domain}/status` | Customer label coverage |
+| catalog | GET | `/api/v1/catalog/labels/domains/{domain}/unmapped` | Customer labels no mapping covers |
 | catalog | POST | `/api/v1/catalog/lineage/impact` | Impact |
 | catalog | POST | `/api/v1/catalog/lineage/neighbors` | Neighbors |
 | catalog | GET | `/api/v1/catalog/mcp-servers/{entity_id}/publication` | Mcp Publication Status |
@@ -169,6 +173,10 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | POST | `/catalog/identity/domains/{domain}/run-as` | Declare a run-as identity |
 | catalog | GET | `/catalog/identity/domains/{domain}/subjects/{entity_id}` | Run-as identities and entitlements of a subject |
 | catalog | POST | `/catalog/import` | Import Entities |
+| catalog | GET | `/catalog/labels/domains/{domain}/mappings` | Label mappings of a domain |
+| catalog | PUT | `/catalog/labels/domains/{domain}/mappings/{mapping_id}` | Create or replace a label mapping |
+| catalog | GET | `/catalog/labels/domains/{domain}/status` | Customer label coverage |
+| catalog | GET | `/catalog/labels/domains/{domain}/unmapped` | Customer labels no mapping covers |
 | catalog | POST | `/catalog/lineage/impact` | Impact |
 | catalog | POST | `/catalog/lineage/neighbors` | Neighbors |
 | catalog | GET | `/catalog/mcp-servers/{entity_id}/publication` | Mcp Publication Status |
@@ -880,7 +888,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 
 - Operation id: `system_status_api_v1_admin_system_status_get`
 - Summary: System Status
-- Responses: `200` `SystemStatus`
+- Responses: `200` `neurosphere_api__admin__system__models__SystemStatus`
 
 ### Tag: admin-system-settings
 
@@ -1123,6 +1131,39 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Import Entities
 - Request body: application/json: `ImportRequest` (required)
 - Responses: `200` `ImportResult`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/labels/domains/{domain}/mappings`
+
+- Operation id: `list_mappings_api_v1_catalog_labels_domains__domain__mappings_get`
+- Summary: Label mappings of a domain
+- Description: The label mappings of one domain: each maps customer labels of one system to NeuroSphere sensitivity categories and, optionally, a classification. Needs `data.read` on the path domain; an unreadable domain is 404.
+- Parameters: `domain` (path, required)
+- Responses: `200` `MappingList`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/catalog/labels/domains/{domain}/mappings/{mapping_id}`
+
+- Operation id: `put_mapping_api_v1_catalog_labels_domains__domain__mappings__mapping_id__put`
+- Summary: Create or replace a label mapping
+- Description: Create or replace one label mapping. A create sends no `If-Match` (409 `admin_config_exists` if the id exists); a replace sends the stored ETag in `If-Match` (422 `precondition_required` without it, 409 `admin_config_modified` when it changed). The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). Cloud, customer and domain keys in the body are ignored. Every write and every refusal is audited.
+- Parameters: `domain` (path, required), `mapping_id` (path, required), `If-Match` (header)
+- Request body: application/json: `MappingPut` (required)
+- Responses: `200` `MappingView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/labels/domains/{domain}/status`
+
+- Operation id: `label_status_api_v1_catalog_labels_domains__domain__status_get`
+- Summary: Customer label coverage
+- Description: How far customer labels reach in one domain: per system (Purview, Unity Catalog) connected, partial or not connected, with the reason, assets matched out of assets in scope, labels no mapping covers, the last successful read and known limits. Purview is retiring (end of support 2027-11-12) and Government has no label support, shown as not connected. Needs `data.read` on the path domain. `connected` never means the data is classified correctly.
+- Parameters: `domain` (path, required)
+- Responses: `200` `StatusResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/labels/domains/{domain}/unmapped`
+
+- Operation id: `list_unmapped_api_v1_catalog_labels_domains__domain__unmapped_get`
+- Summary: Customer labels no mapping covers
+- Description: Customer labels seen on the domain's assets that no mapping covers, with the number of assets carrying each. Unmapped labels never change an effective value. Needs `data.read`.
+- Parameters: `domain` (path, required)
+- Responses: `200` `UnmappedList`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/catalog/lineage/impact`
 
@@ -1398,6 +1439,47 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Import Entities
 - Request body: application/json: `ImportRequest` (required)
 - Responses: `200` `ImportResult`; `422` `HTTPValidationError`
+
+#### GET `/catalog/labels/domains/{domain}/mappings`
+
+**Deprecated**
+
+- Operation id: `list_mappings_catalog_labels_domains__domain__mappings_get`
+- Summary: Label mappings of a domain
+- Description: The label mappings of one domain: each maps customer labels of one system to NeuroSphere sensitivity categories and, optionally, a classification. Needs `data.read` on the path domain; an unreadable domain is 404.
+- Parameters: `domain` (path, required)
+- Responses: `200` `MappingList`; `422` `HTTPValidationError`
+
+#### PUT `/catalog/labels/domains/{domain}/mappings/{mapping_id}`
+
+**Deprecated**
+
+- Operation id: `put_mapping_catalog_labels_domains__domain__mappings__mapping_id__put`
+- Summary: Create or replace a label mapping
+- Description: Create or replace one label mapping. A create sends no `If-Match` (409 `admin_config_exists` if the id exists); a replace sends the stored ETag in `If-Match` (422 `precondition_required` without it, 409 `admin_config_modified` when it changed). The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). Cloud, customer and domain keys in the body are ignored. Every write and every refusal is audited.
+- Parameters: `domain` (path, required), `mapping_id` (path, required), `If-Match` (header)
+- Request body: application/json: `MappingPut` (required)
+- Responses: `200` `MappingView`; `422` `HTTPValidationError`
+
+#### GET `/catalog/labels/domains/{domain}/status`
+
+**Deprecated**
+
+- Operation id: `label_status_catalog_labels_domains__domain__status_get`
+- Summary: Customer label coverage
+- Description: How far customer labels reach in one domain: per system (Purview, Unity Catalog) connected, partial or not connected, with the reason, assets matched out of assets in scope, labels no mapping covers, the last successful read and known limits. Purview is retiring (end of support 2027-11-12) and Government has no label support, shown as not connected. Needs `data.read` on the path domain. `connected` never means the data is classified correctly.
+- Parameters: `domain` (path, required)
+- Responses: `200` `StatusResponse`; `422` `HTTPValidationError`
+
+#### GET `/catalog/labels/domains/{domain}/unmapped`
+
+**Deprecated**
+
+- Operation id: `list_unmapped_catalog_labels_domains__domain__unmapped_get`
+- Summary: Customer labels no mapping covers
+- Description: Customer labels seen on the domain's assets that no mapping covers, with the number of assets carrying each. Unmapped labels never change an effective value. Needs `data.read`.
+- Parameters: `domain` (path, required)
+- Responses: `200` `UnmappedList`; `422` `HTTPValidationError`
 
 #### POST `/catalog/lineage/impact`
 

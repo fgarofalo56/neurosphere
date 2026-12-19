@@ -13,6 +13,7 @@
     "/admin/gateways",
     "/admin/identity",
     "/admin/identity/principal",
+    "/admin/labels",
     "/admin/notifications",
     "/admin/pricing",
     "/admin/quarantine",

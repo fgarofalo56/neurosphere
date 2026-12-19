@@ -83,7 +83,7 @@ def test_every_scaffolded_kind_has_a_validator_and_the_old_ones_are_kept() -> No
 
 
 #: Kinds a later PRP built: they take only the credential kinds their descriptor names.
-BUILT_KINDS = {"entra_identity": MI}  # PRP-118: managed identity only
+BUILT_KINDS = {"entra_identity": MI, "purview": MI}  # PRP-118, PRP-120: managed identity only
 
 
 @pytest.mark.parametrize("kind", ESTATE_KINDS)

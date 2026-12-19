@@ -61,10 +61,10 @@ from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImport
 PATH = "/api/v1/admin/sources/coverage"
 NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 CUSTOMER = "contoso"
-#: Built kinds leave this set (entra_identity: PRP-118); they list as not_configured.
-BUILT = {"entra_identity"}
+#: Built kinds leave this set (entra_identity: PRP-118, purview: PRP-120);
+#: they list as not_configured.
+BUILT = {"entra_identity", "purview"}
 SCAFFOLDS = {
-    "purview",
     "unity_catalog",
     "m365_copilot",
     "github_copilot",
