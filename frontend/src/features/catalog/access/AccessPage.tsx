@@ -19,6 +19,7 @@ import {
 import { useEntityList } from "../explorerHooks";
 import { CATALOG_EXPLORER_ROUTE } from "../paths";
 import { LabelSourceBanner } from "../../admin/labels/LabelSourceBanner";
+import { CouldPanel } from "./could/CouldPanel";
 import { PartialBanner, ProblemView, ResultTable, UnassessedTable } from "./AccessResults";
 import { useAccessQuery, useDependents, useRegionGroups } from "./hooks";
 import { ACCESS_STRINGS as S } from "./strings";
@@ -383,6 +384,7 @@ export function AccessPage(): ReactElement {
         <SensitivityPanel onRun={runQuery} busy={busy} includeUnassessed={includeUnassessed} />
         <RegionPanel onRun={runQuery} busy={busy} includeUnassessed={includeUnassessed} />
         <DependentsPanel onRun={runDependents} busy={busy} />
+        <CouldPanel />
         {shown === null ? null : (
           <Panel title={S.results.title} landmark="region" testId="access-results">
             {shown === "query" ? (

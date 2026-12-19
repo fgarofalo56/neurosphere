@@ -6436,6 +6436,640 @@
         "title": "CostTotal",
         "type": "object"
       },
+      "CouldAssetView": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "contains_personal_data": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contains Personal Data"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "domain_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "overridden_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Overridden Labels",
+            "type": "array"
+          },
+          "residency_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residency Region"
+          },
+          "sensitivity_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Categories"
+          },
+          "sensitivity_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Source"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "domain_id",
+          "classification",
+          "residency_region",
+          "contains_personal_data",
+          "sensitivity_categories"
+        ],
+        "title": "CouldAssetView",
+        "type": "object"
+      },
+      "CouldBoundView": {
+        "additionalProperties": false,
+        "properties": {
+          "max_assets": {
+            "title": "Max Assets",
+            "type": "integer"
+          },
+          "max_rows": {
+            "title": "Max Rows",
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "title": "Timeout Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_assets",
+          "max_rows",
+          "timeout_ms"
+        ],
+        "title": "CouldBoundView",
+        "type": "object"
+      },
+      "CouldBudgetIn": {
+        "additionalProperties": false,
+        "description": "Optional budget. Every value can only LOWER the fixed server ceiling, never raise it.",
+        "properties": {
+          "max_assets": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Assets"
+          },
+          "max_rows": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rows"
+          },
+          "timeout_ms": {
+            "anyOf": [
+              {
+                "maximum": 30000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Ms"
+          }
+        },
+        "title": "CouldBudgetIn",
+        "type": "object"
+      },
+      "CouldCoverageView": {
+        "additionalProperties": false,
+        "description": "Never read as complete: ``state`` is ``partial`` at best (see ``data_plane_statement``).",
+        "properties": {
+          "data_plane_statement": {
+            "title": "Data Plane Statement",
+            "type": "string"
+          },
+          "identities_by_state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Identities By State",
+            "type": "object"
+          },
+          "newest_collected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Collected At"
+          },
+          "oldest_collected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Collected At"
+          },
+          "planes_collected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Planes Collected",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "partial",
+              "not_collected"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subjects_check_truncated": {
+            "title": "Subjects Check Truncated",
+            "type": "boolean"
+          },
+          "subjects_checked": {
+            "title": "Subjects Checked",
+            "type": "integer"
+          },
+          "subjects_without_identity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subjects Without Identity"
+          }
+        },
+        "required": [
+          "state",
+          "identities_by_state",
+          "subjects_without_identity",
+          "subjects_checked",
+          "subjects_check_truncated",
+          "planes_collected",
+          "oldest_collected_at",
+          "newest_collected_at",
+          "data_plane_statement"
+        ],
+        "title": "CouldCoverageView",
+        "type": "object"
+      },
+      "CouldRequest": {
+        "additionalProperties": false,
+        "description": "Which data assets, and which entitlements count. Filters combine with AND.",
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "maxLength": 512,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Asset Ids",
+            "type": "array"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CouldBudgetIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "classifications": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classifications"
+          },
+          "did_window_days": {
+            "default": 30,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Did Window Days",
+            "type": "integer"
+          },
+          "domain_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Ids"
+          },
+          "include_unassessed": {
+            "default": false,
+            "title": "Include Unassessed",
+            "type": "boolean"
+          },
+          "min_access": {
+            "default": "read",
+            "enum": [
+              "read",
+              "write",
+              "admin"
+            ],
+            "title": "Min Access",
+            "type": "string"
+          },
+          "plane": {
+            "default": "any",
+            "enum": [
+              "control",
+              "data",
+              "any"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
+          "sensitivity_categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Categories"
+          }
+        },
+        "title": "CouldRequest",
+        "type": "object"
+      },
+      "CouldResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/CouldAssetView"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "assets_scanned": {
+            "title": "Assets Scanned",
+            "type": "integer"
+          },
+          "bound": {
+            "$ref": "#/components/schemas/CouldBoundView"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/CouldCoverageView"
+          },
+          "label_coverage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessLabelCoverage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CouldRowView"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "truncated_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "max_assets",
+                  "max_rows",
+                  "max_edges",
+                  "timeout_ms"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truncated Reason"
+          },
+          "unassessed_assets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CouldAssetView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassessed Assets"
+          },
+          "unassessed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unassessed Count"
+          }
+        },
+        "required": [
+          "rows",
+          "assets",
+          "unassessed_assets",
+          "unassessed_count",
+          "truncated",
+          "truncated_reason",
+          "assets_scanned",
+          "bound",
+          "coverage",
+          "label_coverage"
+        ],
+        "title": "CouldResponse",
+        "type": "object"
+      },
+      "CouldRowView": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "enum": [
+              "read",
+              "write",
+              "admin"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "did": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Did"
+          },
+          "did_modes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Did Modes",
+            "type": "array"
+          },
+          "entitled_to_edge_id": {
+            "title": "Entitled To Edge Id",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "first_observed": {
+            "title": "First Observed",
+            "type": "string"
+          },
+          "grant_kind": {
+            "title": "Grant Kind",
+            "type": "string"
+          },
+          "identity_collection": {
+            "title": "Identity Collection",
+            "type": "string"
+          },
+          "identity_id": {
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "identity_kind": {
+            "title": "Identity Kind",
+            "type": "string"
+          },
+          "identity_name": {
+            "title": "Identity Name",
+            "type": "string"
+          },
+          "last_observed": {
+            "title": "Last Observed",
+            "type": "string"
+          },
+          "plane": {
+            "enum": [
+              "control",
+              "data"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
+          "role_or_permission": {
+            "title": "Role Or Permission",
+            "type": "string"
+          },
+          "runs_as_edge_id": {
+            "title": "Runs As Edge Id",
+            "type": "string"
+          },
+          "scope_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Ref"
+          },
+          "sensitivity_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensitivity Source"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "subject_domain_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Domain Id"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_name": {
+            "title": "Subject Name",
+            "type": "string"
+          },
+          "subject_type": {
+            "title": "Subject Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "asset_name",
+          "sensitivity_source",
+          "subject_id",
+          "subject_type",
+          "subject_name",
+          "subject_domain_id",
+          "identity_id",
+          "identity_name",
+          "identity_kind",
+          "identity_collection",
+          "runs_as_edge_id",
+          "entitled_to_edge_id",
+          "grant_kind",
+          "role_or_permission",
+          "access",
+          "plane",
+          "scope_ref",
+          "source",
+          "first_observed",
+          "last_observed",
+          "did",
+          "did_modes",
+          "evidence_ids"
+        ],
+        "title": "CouldRowView",
+        "type": "object"
+      },
       "CoverageEntry": {
         "additionalProperties": false,
         "properties": {
@@ -34312,6 +34946,48 @@
         ]
       }
     },
+    "/api/v1/catalog/access/could": {
+      "post": {
+        "description": "Which in-scope agents, tools, services and MCP servers could use the selected data assets through the entitlements of their run-as identities (who could), beside the observed reads and writes of the access query (who did). Each row names the identity, the entitlement (grant kind, role or permission, access, plane, scope, source, last observed), the asset and the tier that decided its sensitivity, and a did flag that says whether observed reads or writes show use in the window (null when unknown). The answer is always partial: coverage lists identities by collection state, subjects with no run-as identity, the planes collected and the freshness, and states that permissions inside data services are mostly not collected. With no identity collected the response carries coverage and no rows, which is not the same as no one. A truncated result is partial: truncated_reason says which bound stopped the walk. Only in-scope assets, identities and subjects appear, and a hidden or rejected edge never counts. Scope comes only from the caller's identity; domain_ids narrows within it. Each call appends one allowed-read audit record holding the domains read and the result count only.",
+        "operationId": "who_could_api_v1_catalog_access_could_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who could access these data assets",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/access/dependents": {
       "post": {
         "description": "Entities that depend on a failing service or tool (blast radius), grouped by distance (max_depth 1 to 5; any other value answers 422 with a reason code), each with the relation path. Results are observed or curated edges, not entitlements. A truncated result is partial: truncated_reason says which bound stopped the walk. Only in-scope entities appear. Each call appends one allowed-read audit record holding the domains read and the result count only.",
@@ -43107,7 +43783,9 @@
                     "candidate_duplicate",
                     "model_right_sizing",
                     "configuration_finding",
-                    "unregistered_ai_resource"
+                    "unregistered_ai_resource",
+                    "unused_entitlement",
+                    "excess_write_entitlement"
                   ],
                   "type": "string"
                 },
@@ -45034,6 +45712,49 @@
         "summary": "Verify Audit Chain",
         "tags": [
           "audit"
+        ]
+      }
+    },
+    "/catalog/access/could": {
+      "post": {
+        "deprecated": true,
+        "description": "Which in-scope agents, tools, services and MCP servers could use the selected data assets through the entitlements of their run-as identities (who could), beside the observed reads and writes of the access query (who did). Each row names the identity, the entitlement (grant kind, role or permission, access, plane, scope, source, last observed), the asset and the tier that decided its sensitivity, and a did flag that says whether observed reads or writes show use in the window (null when unknown). The answer is always partial: coverage lists identities by collection state, subjects with no run-as identity, the planes collected and the freshness, and states that permissions inside data services are mostly not collected. With no identity collected the response carries coverage and no rows, which is not the same as no one. A truncated result is partial: truncated_reason says which bound stopped the walk. Only in-scope assets, identities and subjects appear, and a hidden or rejected edge never counts. Scope comes only from the caller's identity; domain_ids narrows within it. Each call appends one allowed-read audit record holding the domains read and the result count only.",
+        "operationId": "who_could_catalog_access_could_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who could access these data assets",
+        "tags": [
+          "catalog"
         ]
       }
     },

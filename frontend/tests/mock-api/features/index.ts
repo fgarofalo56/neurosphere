@@ -8,6 +8,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogAccessCould } from "./catalog-access-could.ts";
 import { handle as catalogLabels } from "./catalog-labels.ts";
 import { handle as catalogLineageExport } from "./catalog-lineage-export.ts";
 import { handle as catalogIdentity } from "./catalog-identity.ts";
@@ -42,6 +43,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   curation,
   // Before catalog: serves the grounding_source entity list the catalog mock does not seed.
   catalogAccess,
+  // PRP-119: `/catalog/access/could` only.
+  catalogAccessCould,
   // PRP-120: `/catalog/labels/**` only; before catalog.
   catalogLabels,
   // PRP-121: `/catalog/lineage-export/**` only; before catalog.
