@@ -1,0 +1,30 @@
+# Known AI applications (PRP-126). Product-maintained; customers add and exclude entries with the
+# connector settings known_apps_add and known_apps_exclude.
+#
+# Every entry is the application id exactly as the source page prints it, with that page and the
+# date it was retrieved. The loader refuses an entry without source_url and retrieved. Do not add
+# an id you cannot cite: leave the application out instead.
+#
+# A sign-in to an application on this list is not proof of AI use; findings say "sign-ins to an
+# application on the known list".
+version: 2026-12-19
+apps:
+  - key: security-copilot-portal
+    name: Security Copilot Portal
+    vendor: Microsoft
+    category: generative-ai-assistant
+    app_id: bb5ffd56-39eb-458c-a53a-775ba21277da
+    source_url: https://learn.microsoft.com/entra/identity/conditional-access/troubleshoot-security-copilot-policies
+    retrieved: 2026-12-19
+  - key: chatgridai
+    name: ChatGridAI
+    category: generative-ai-assistant
+    app_id: 6fb92fef-2b39-4b77-99ff-5fb561616cd5
+    source_url: https://learn.microsoft.com/microsoft-365-app-certification/azure/6fb92fef-2b39-4b77-99ff-5fb561616cd5
+    retrieved: 2026-12-19
+  - key: youkeeps-ai-assistant
+    name: Youkeeps AI Personal Assistant
+    category: generative-ai-assistant
+    app_id: fadf9244-dbd5-4bf7-be0d-e99dc624b379
+    source_url: https://learn.microsoft.com/microsoft-365-app-certification/azure/fadf9244-dbd5-4bf7-be0d-e99dc624b379
+    retrieved: 2026-12-19

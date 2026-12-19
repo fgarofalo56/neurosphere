@@ -221,6 +221,7 @@ nav:
       - connectors/verification/cursor.md
       - connectors/verification/openai-enterprise.md
       - connectors/verification/anthropic-claude.md
+      - connectors/verification/entra-shadow-ai.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md

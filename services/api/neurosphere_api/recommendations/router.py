@@ -59,6 +59,7 @@ Kind = Literal[
     "unregistered_ai_resource",
     "unused_entitlement",
     "excess_write_entitlement",
+    "shadow_ai_finding",
 ]
 
 ReadScope = Annotated[

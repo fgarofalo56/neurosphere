@@ -183,6 +183,8 @@ def validate(settings: DetectionSettings, cloud: CloudName) -> ValidatedConfig:
         fragments = settings.required_fragments()
     except ValueError:
         raise RoleConfigError("detections_fragments_invalid") from None
+    if _shadow_ai_enabled():  # PRP-126: the shadow-AI identity rule is a configured rule too
+        return ValidatedConfig(accounts, subscriptions, policies, fragments)
     if not accounts and not subscriptions and not fragments and not settings.over_privilege:
         raise RoleConfigError("detections_no_rules_configured")
     return ValidatedConfig(accounts, subscriptions, policies, fragments)
@@ -297,6 +299,7 @@ async def build_detections(cfg: Any, lifetime: ClientLifetime) -> RoleRunnable:
         )
     if settings.over_privilege:
         rules.extend(_over_privilege_rules(cfg, db, identity.scope_provider.get, settings))
+    rules.extend(_shadow_ai_rules(cfg, cosmos, db, identity.scope_provider.get, domain_id))
     runner = DetectionRunner(
         rules=rules,
         store=CosmosRecommendationStore.from_client(cosmos, database=cfg.store.database),
@@ -352,3 +355,49 @@ async def _discovery_targets(cfg: Any, lifetime: ClientLifetime) -> tuple[str, .
         return tuple(resource for resource, _project in disc.parse_projects())
     except Exception:  # an unreadable or malformed discovery config adds nothing to the set
         return ()
+
+
+def _shadow_ai_enabled() -> bool:
+    """``NS_WORKER_DETECT_SHADOW_AI_ENABLED`` (PRP-126)."""
+    from neurosphere_core.detections.shadow_ai import ShadowAiSettings
+
+    return ShadowAiSettings().enabled
+
+
+def _shadow_ai_rules(
+    cfg: Any, cosmos: Any, db: Any, scope_get: Any, domain_id: str
+) -> list[DetectionRule]:
+    """The PRP-126 shadow-AI identity rule over ``estate_usage`` and the catalog (read only)."""
+    from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
+    from neurosphere_core.detections.shadow_ai import ShadowAiSettings, build_shadow_ai_rule
+
+    from neurosphere_workers.runtime.backends import WorkerPortName, select_worker_backends
+    from neurosphere_workers.runtime.factories import (
+        _CATALOG_CONTAINER,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    settings = ShadowAiSettings()
+    if not settings.enabled:
+        return []
+    try:
+        settings.approved_app_ids()
+    except ValueError:
+        raise RoleConfigError("detections_shadow_ai_approved_invalid") from None
+    _leases, _statuses, usage = select_worker_backends(cfg.settings).port(
+        WorkerPortName.estate_stores,
+        cfg.settings,
+        documents=cosmos,
+        database=cfg.store.database,
+        db=db,
+    )
+    return [
+        build_shadow_ai_rule(
+            settings,
+            cloud=cfg.cloud,
+            customer_id=cfg.customer_id,
+            domain_id=domain_id,
+            usage=usage,
+            catalog=CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+            scope_provider=scope_get,
+        )
+    ]

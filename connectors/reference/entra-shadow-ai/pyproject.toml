@@ -1,7 +1,7 @@
 [project]
 name = "neurosphere-connector-entra-shadow-ai"
 version = "0.0.0"
-description = "Estate connector scaffold for Entra shadow AI discovery (not built; PRP-126 owns the implementation)."
+description = "Entra shadow-AI discovery estate connector: per-application sign-in and consent-grant counts for known AI apps (PRP-126)."
 requires-python = ">=3.12"
 dependencies = [
   "neurosphere-connector",
