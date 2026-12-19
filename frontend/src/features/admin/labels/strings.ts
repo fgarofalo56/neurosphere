@@ -109,3 +109,15 @@ export const LABELS_STRINGS = {
   needLabel: "Every row needs a label.",
   noEntries: "No labels in this mapping.",
 } as const;
+
+export const ENTITY_STRINGS = {
+  sensitivity: "Sensitivity",
+  stewardValue: "steward value",
+  followsLabels:
+    "Follows the customer labels through the label mapping (see Customer labels in the admin console)",
+  notAssessed: "Not assessed",
+  labels: "Customer labels",
+  noLabels: "No customer labels read for this asset",
+  overridden: "customer label, overridden by steward value",
+  coverage: "Label coverage",
+} as const;

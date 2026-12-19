@@ -81,9 +81,13 @@ export function LabelSourceBanner({
   );
 }
 
-/** The banner for the selected domain, read from the status route. */
-export function LabelStatusBanner(): ReactElement | null {
-  const { domainId } = useSelectedDomain();
+/**
+ * The banner for one domain, read from the status route: the selected domain, or `domain` when a
+ * screen already knows it (an entity page shows the entity's own domain).
+ */
+export function LabelStatusBanner({ domain }: { readonly domain?: string }): ReactElement | null {
+  const selected = useSelectedDomain();
+  const domainId = domain ?? selected.domainId;
   const query = useLabelStatus(domainId);
   if (domainId === "") return null;
   if (query.isError) {

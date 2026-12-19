@@ -80,3 +80,20 @@ export interface UnmappedList {
   readonly items: readonly UnmappedLabel[];
   readonly truncated: boolean;
 }
+
+/** One customer label recorded on a grounding source by a label connector (PRP-110 contract). */
+export interface ExternalLabelView {
+  readonly system: string;
+  readonly label_kind: LabelKind;
+  readonly label_id: string;
+  readonly label_name: string;
+  readonly source_asset_ref?: string;
+  readonly observed_at?: string;
+}
+
+/** The label-related fields a grounding source entity carries. */
+export interface GroundingSourceLabelFields {
+  readonly sensitivity_categories?: readonly string[] | null;
+  readonly classification?: string | null;
+  readonly external_labels?: readonly ExternalLabelView[] | null;
+}

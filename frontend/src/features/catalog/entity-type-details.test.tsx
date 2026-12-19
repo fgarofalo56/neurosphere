@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { QueryProvider, createApiClient } from "../../api/index.js";
+import { AdminTransportProvider } from "../admin/shared/transport";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
 import type { CatalogEntityView } from "./explorerTypes";
 
@@ -19,8 +20,16 @@ const base: CatalogEntityView = {
 
 // PRP-118: run-as subjects mount the identity panel, which reads through the API client. These
 // tests answer it with "no identity" so they keep checking only their own rows.
-const noIdentity: typeof fetch = () =>
-  Promise.resolve(
+const noIdentity: typeof fetch = (input) => {
+  // PRP-120: a grounding source also reads the label status of its domain.
+  if (String(input).includes("/catalog/labels/")) {
+    return Promise.resolve(
+      new Response(JSON.stringify({ state: "not_connected", systems: [], truncated: false }), {
+        status: 200,
+      }),
+    );
+  }
+  return Promise.resolve(
     new Response(
       JSON.stringify({ subject_id: "x", identities: [], truncated: false, domain_ids: [] }),
       {
@@ -28,6 +37,7 @@ const noIdentity: typeof fetch = () =>
       },
     ),
   );
+};
 
 function show(entity: CatalogEntityView): void {
   const client = createApiClient({
@@ -38,14 +48,64 @@ function show(entity: CatalogEntityView): void {
   });
   render(
     <QueryProvider client={client}>
-      <MemoryRouter>
-        <dl>
-          <EntityTypeRows entity={entity} />
-        </dl>
-      </MemoryRouter>
+      <AdminTransportProvider
+        transport={{
+          baseUrl: "http://api.test",
+          getToken: () => Promise.resolve("t"),
+          fetchImpl: noIdentity,
+        }}
+      >
+        <MemoryRouter>
+          <dl>
+            <EntityTypeRows entity={entity} />
+          </dl>
+        </MemoryRouter>
+      </AdminTransportProvider>
     </QueryProvider>,
   );
 }
+
+describe("grounding source sensitivity rows (PRP-120)", () => {
+  const labelled = {
+    ...base,
+    entity_type: "grounding_source",
+    external_labels: [
+      {
+        system: "purview",
+        label_kind: "sensitivity_label",
+        label_id: "synthetic-label-a",
+        label_name: "Synthetic confidential",
+      },
+    ],
+  } as unknown as CatalogEntityView;
+
+  it("shows a steward value and says the customer label is overridden", async () => {
+    show({ ...labelled, sensitivity_categories: ["financial"] } as CatalogEntityView);
+    expect(screen.getByTestId("sensitivity-value").textContent).toContain("financial");
+    expect(screen.getByTestId("sensitivity-source").textContent).toContain("steward value");
+    expect(screen.getByTestId("customer-label").textContent).toContain("Synthetic confidential");
+    expect(screen.getByTestId("label-overridden").textContent).toContain(
+      "overridden by steward value",
+    );
+    expect((await screen.findByTestId("label-banner")).getAttribute("data-state")).toBe(
+      "not_connected",
+    );
+  });
+
+  it("says the value follows the labels when nothing is declared", async () => {
+    show(labelled);
+    expect(screen.getByTestId("sensitivity-source").textContent).toContain("customer labels");
+    expect(screen.queryByTestId("label-overridden")).toBeNull();
+    await screen.findByTestId("label-banner");
+  });
+
+  it("reads as not assessed with no value and no label, never as none", async () => {
+    show({ ...base, entity_type: "grounding_source" });
+    expect(screen.getByTestId("sensitivity-source").textContent).toBe("Not assessed");
+    expect(screen.getByTestId("customer-labels").textContent).toContain("No customer labels");
+    await screen.findByTestId("label-banner");
+  });
+});
 
 describe("entity type renderers", () => {
   it("labels grants_access_to and keeps other relations raw", () => {

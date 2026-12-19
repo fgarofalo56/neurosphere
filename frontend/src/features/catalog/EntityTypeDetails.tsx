@@ -1,5 +1,7 @@
 import type { ReactElement } from "react";
 import { StatusPill, Timestamp } from "../../design-system";
+import { SensitivityRows } from "../admin/labels/SensitivityRows";
+import type { GroundingSourceLabelFields } from "../admin/labels/types";
 import { EntityRef, IdText } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { CatalogEntityView } from "./explorerTypes";
@@ -156,5 +158,14 @@ export function EntityTypeRows({
       </>
     );
   if (isRunAsSubject(entity.entity_type)) return <IdentityRows entity={entity} />;
+  // PRP-120: sensitivity, customer labels and label coverage of a data asset.
+  if (entity.entity_type === "grounding_source") {
+    return (
+      <SensitivityRows
+        domain={entity.domain_id}
+        entity={entity as CatalogEntityView & GroundingSourceLabelFields}
+      />
+    );
+  }
   return null;
 }
