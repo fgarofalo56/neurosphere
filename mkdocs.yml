@@ -216,6 +216,8 @@ nav:
       - connectors/verification/purview.md
       - connectors/verification/unity-catalog.md
       - connectors/verification/m365-copilot.md
+      - connectors/verification/github-copilot.md
+      - connectors/verification/cursor.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md

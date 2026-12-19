@@ -48,7 +48,7 @@ ESTATE_KINDS = (
 )
 
 
-def _body(kind: str = "github_copilot", **over: Any) -> dict[str, Any]:
+def _body(kind: str = "openai_enterprise", **over: Any) -> dict[str, Any]:
     body: dict[str, Any] = {
         "schema_version": "1.0.0",
         "connector_id": f"{kind.replace('_', '-')}-main",
@@ -84,9 +84,16 @@ def test_every_scaffolded_kind_has_a_validator_and_the_old_ones_are_kept() -> No
 
 #: Kinds a later PRP built: they take only the credential kinds their descriptor names.
 #: PRP-118, PRP-120, PRP-121, PRP-122: managed identity only.
-BUILT_KINDS = {"entra_identity": MI, "purview": MI, "unity_catalog": MI, "m365_copilot": MI}
+BUILT_KINDS = {
+    "entra_identity": MI,
+    "purview": MI,
+    "unity_catalog": MI,
+    "m365_copilot": MI,
+    "github_copilot": KV,  # PRP-123: a Key Vault secret holding a GitHub token
+}
 #: Required settings of built kinds (PRP-121: the Unity workspace, warehouse and catalogs).
 BUILT_SETTINGS = {
+    "github_copilot": {"organization": "synthetic-org"},
     "m365_copilot": {"tenant_id": "11111111-2222-3333-4444-555555555555"},
     "unity_catalog": {
         "workspace_host": "adb-1.1.azuredatabricks.net",
