@@ -152,6 +152,46 @@ def _refuse_route_owned(entity_type: object) -> None:
         )
 
 
+def _label_identity(label: object) -> tuple[object, ...] | None:
+    if not isinstance(label, dict):
+        return None
+    return (
+        label.get("system"),
+        label.get("label_kind"),
+        label.get("label_id"),
+        label.get("label_name"),
+        label.get("source_asset_ref"),
+    )
+
+
+def _refuse_connector_labels(doc: Doc, stored: Doc | None = None) -> None:
+    """Customer labels are written only by a label connector (PRP-120): the generic create,
+    update and import routes may carry ``manual`` labels only. On update the stored connector
+    labels are kept as they are and the document may not add, change or drop one."""
+    if doc.get("entity_type") != "grounding_source":
+        return
+    if stored is not None and "external_labels" not in doc:
+        doc["external_labels"] = list(stored.get("external_labels") or [])
+        return
+    incoming = doc.get("external_labels") or []
+    if not isinstance(incoming, list):
+        return
+    foreign = [lb for lb in incoming if not (isinstance(lb, dict) and lb.get("system") == "manual")]
+    kept = [
+        lb
+        for lb in ((stored or {}).get("external_labels") or [])
+        if isinstance(lb, dict) and lb.get("system") != "manual"
+    ]
+    if {_label_identity(lb) for lb in foreign} != {_label_identity(lb) for lb in kept}:
+        raise ForbiddenError(
+            "customer labels are written only by a label connector",
+            reason="connector_labels_not_writable",
+        )
+    if stored is not None:
+        manual = [lb for lb in incoming if isinstance(lb, dict) and lb.get("system") == "manual"]
+        doc["external_labels"] = [*kept, *manual]
+
+
 def _check_version_label(entity_type: object, doc: Doc) -> None:
     """``invalid_version_label`` (422) for an AgentVersion ``semver`` that is not SemVer 2.0.0.
 
@@ -363,6 +403,7 @@ class CatalogService:
         # Authorization first: an out-of-scope caller gets 403 without any schema feedback.
         # The raw document's domain is only ever compared with the caller's curate domains.
         _refuse_route_owned(doc.get("entity_type"))
+        _refuse_connector_labels(doc)
         raw_domain = doc.get("domain_id")
         raw_domain = doc.get("id") if doc.get("entity_type") == "domain" else raw_domain
         if not isinstance(raw_domain, str) or raw_domain not in self._curate_domains(scope):
@@ -483,6 +524,10 @@ class CatalogService:
         current = dump(stored)
         _check_version_label(stored.entity_type, doc)
         payload: Doc = dict(doc)
+        probe: Doc = {**payload, "entity_type": stored.entity_type}
+        _refuse_connector_labels(probe, current)
+        if "external_labels" in probe:
+            payload["external_labels"] = probe["external_labels"]
         for key in _IMMUTABLE:
             if key in current:
                 payload[key] = current[key]

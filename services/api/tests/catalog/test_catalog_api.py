@@ -464,6 +464,11 @@ def test_all_catalog_routes_declare_permissions() -> None:
         # PRP-118 item 5: run-as identities and entitlements.
         (f"{PREFIX}/identity/domains/{{domain}}/run-as", ("POST",)): curate,
         (f"{PREFIX}/identity/domains/{{domain}}/subjects/{{entity_id}}", ("GET",)): read,
+        # PRP-120 item 5: customer label mappings, unmapped labels and status.
+        (f"{PREFIX}/labels/domains/{{domain}}/status", ("GET",)): read,
+        (f"{PREFIX}/labels/domains/{{domain}}/mappings", ("GET",)): read,
+        (f"{PREFIX}/labels/domains/{{domain}}/unmapped", ("GET",)): read,
+        (f"{PREFIX}/labels/domains/{{domain}}/mappings/{{mapping_id}}", ("PUT",)): curate,
         (f"{PREFIX}/import", ("POST",)): curate,
         (f"{PREFIX}/export", ("GET",)): ("data.export",),
         (f"{PREFIX}/recertifications", ("GET",)): read,

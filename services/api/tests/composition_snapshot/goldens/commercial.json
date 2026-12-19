@@ -624,6 +624,14 @@
     "GET /api/v1/catalog/identity/domains/{domain}/subjects/{entity_id} subject_identities",
     "POST /catalog/identity/domains/{domain}/run-as declare_run_as",
     "GET /catalog/identity/domains/{domain}/subjects/{entity_id} subject_identities",
+    "GET /api/v1/catalog/labels/domains/{domain}/status label_status",
+    "GET /api/v1/catalog/labels/domains/{domain}/mappings list_mappings",
+    "GET /api/v1/catalog/labels/domains/{domain}/unmapped list_unmapped",
+    "PUT /api/v1/catalog/labels/domains/{domain}/mappings/{mapping_id} put_mapping",
+    "GET /catalog/labels/domains/{domain}/status label_status",
+    "GET /catalog/labels/domains/{domain}/mappings list_mappings",
+    "GET /catalog/labels/domains/{domain}/unmapped list_unmapped",
+    "PUT /catalog/labels/domains/{domain}/mappings/{mapping_id} put_mapping",
     "Route /mcp Starlette"
   ],
   "shared": {
