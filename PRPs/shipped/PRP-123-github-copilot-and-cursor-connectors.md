@@ -1,6 +1,7 @@
 ---
 name: PRP-123-github-copilot-and-cursor-connectors
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 123
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W28
 branch: prp-123-github-copilot-cursor-connectors
 allow_parallel: true
-issues: []
+issues: [603, 604, 605]
 ---
 
 # PRP-123: GitHub Copilot and Cursor connectors
@@ -213,19 +214,19 @@ Blocking or policy enforcement inside GitHub Copilot or Cursor (no enforcement h
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-123-github-copilot-cursor-connectors | |
+| 2 | done | prp-123-github-copilot-cursor-connectors | |
+| 3 | done | prp-123-github-copilot-cursor-connectors | |
+| 4 | done | prp-123-github-copilot-cursor-connectors | |
+| 5 | done | prp-123-github-copilot-cursor-connectors | |
+| 6 | done | prp-123-github-copilot-cursor-connectors | |
+| 7 | done | prp-123-github-copilot-cursor-connectors | |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items (each signal per vendor: verified-built, not found, or OPEN; Cursor final state):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator see assistant adoption and what is not covered):
+- Date and PR: 2026-12-19, PR TBD.
+- Deviations: (1) No audit signal for GitHub (below), so the "metadata events with a pseudonymous person_id" criterion is not met; `emits_events` is false. (2) Usage rows are aggregate-only: the usage-report contract stores no per-user rows, so there is no `user_detail` setting. Seat assignee ids pass `pseudonymize` in memory only to count distinct seats. (3) Credential is a Key Vault secret (`key_vault_secret`, a read:org token), not a managed identity; the descriptor allows only that kind. (4) `test_coverage_routes.py`, `test_estate_validators.py` and `test_role_wiring.py` (outside the Ownership block) now use `openai_enterprise` as the not-built example and list `github_copilot` as built; `mkdocs.yml` gained two nav lines. (5) Fixtures are synthetic: the docs carry no example response bodies.
+- Descoped items: GitHub seats verified-built (counts); GitHub usage metrics verified-built (organization 28-day report, daily aggregates); GitHub audit events not built (OPEN, #603: enterprise endpoint is classic-PAT only, timestamp unit, phrase filter and organization plan unverified); per-user reports and enterprise-level reports not built; the 1-day organization report is documented but unused; prompt, chat and code content not found in any endpoint and never fetched. Cursor final state: GAP, descriptor `not_built` with reason "no verifiable official documentation found (docs URL redirects off-domain)", dated 2026-12-19 (#604). Acceptance criterion "Cursor usage rows" is OPEN by design and does not fail the PRP.
+- OPEN gates: live run (PRP-136, #605): seats with a read:org token, report download link host (only githubusercontent.com and subdomains are accepted today) and file format, report latency and the 204 case, rate-limit headers, GitHub Enterprise Server and GHE.com availability. No live or paid call ran here.
+- Env vars for the operator: none. Config: `organization`, optional `seats_enabled` and `usage_enabled`; a Key Vault secret holding an organization owner's `read:org` token; the "Copilot usage metrics" policy set to "Enabled everywhere".
+- Follow-up issues: #603 audit events, #604 Cursor GAP, #605 live run and open verification.
+- Product check (can an operator see assistant adoption and what is not covered): partly, not checked in a browser. The coverage row carries partial coverage (3 signals expected, audit never answered) and reason codes; Cursor shows as not built with its dated reason. Per-signal text lives in the verification files and package READMEs, not yet a Coverage page field.
