@@ -27,7 +27,7 @@ from neurosphere_core.cloud import CloudName, Settings
 from neurosphere_core.governance.policy import EvaluationStatus
 from runtime_api.runtime_helpers import compose  # pyright: ignore[reportMissingImports]
 
-UNAVAILABLE = {"budget", "required_attestation", "identity_entitlement", "content_rule"}
+UNAVAILABLE = {"budget", "required_attestation", "content_rule"}
 
 
 def test_builder_is_optional_and_runs_after_interactions_before_admin() -> None:
@@ -112,6 +112,7 @@ def test_registry_holds_the_builtin_kinds_and_reports_the_rest(world: GovWorld) 
         "required_owner",
         "required_approval",
         "registration_required",
+        "identity_entitlement",  # PRP-119 plugin
     }
     assert registry.unavailable_reason("content_rule") == "finding_reader_unbound"
 

@@ -897,6 +897,7 @@
       "neurosphere_core:DecisionLog",
       "neurosphere_core:ExceptionReconciler",
       "neurosphere_core:HitlService",
+      "neurosphere_core:IdentityEntitlementEvaluator",
       "neurosphere_core:LoadableReviewPolicyRegistry",
       "neurosphere_core:ModelAllowListEvaluator",
       "neurosphere_core:NotificationPublisher",

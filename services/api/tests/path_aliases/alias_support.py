@@ -66,7 +66,7 @@ MODULE_MOVES: Final = (
 #: PRP-118 item 5 adds the 2 catalog identity routes (44 to 46).
 #: PRP-120 item 5 adds the 4 catalog label routes (46 to 50).
 #: PRP-121 item 5 adds the 2 lineage export routes (50 to 52).
-EXPECTED_OPERATION_COUNT: Final = 52
+EXPECTED_OPERATION_COUNT: Final = 53
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {

@@ -10,7 +10,6 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-119-over-privilege-findings-and-could-access](backlog/PRP-119-over-privilege-findings-and-could-access.md) | P1 | 119 | PRP-118-agent-identity-and-entra-entitlements, PRP-73-graph-access-and-sensitivity-questions, PRP-105-policy-engine-core, PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-120-purview-labels-classifications-and-lineage | - | sonnet / sonnet | required |
 | [PRP-124-openai-chatgpt-enterprise-connector](backlog/PRP-124-openai-chatgpt-enterprise-connector.md) | P1 | 124 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation | - | sonnet / sonnet | required |
 | [PRP-125-anthropic-claude-connector](backlog/PRP-125-anthropic-claude-connector.md) | P1 | 125 | PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation | - | sonnet / sonnet | required |
 | [PRP-126-shadow-ai-discovery-identity-and-cloud-apps](backlog/PRP-126-shadow-ai-discovery-identity-and-cloud-apps.md) | P1 | 126 | PRP-61-configuration-detections-and-shadow-ai-discovery, PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate-foundation, PRP-118-agent-identity-and-entra-entitlements | - | sonnet / sonnet | required |
@@ -45,6 +44,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-119-over-privilege-findings-and-could-access](shipped/PRP-119-over-privilege-findings-and-could-access.md) | 2026-12-19 |  |
 | [PRP-120-purview-labels-classifications-and-lineage](shipped/PRP-120-purview-labels-classifications-and-lineage.md) | 2026-12-19 |  |
 | [PRP-121-unity-catalog-connector-and-lineage-push-back](shipped/PRP-121-unity-catalog-connector-and-lineage-push-back.md) | 2026-12-19 |  |
 | [PRP-122-m365-copilot-and-copilot-studio-connector](shipped/PRP-122-m365-copilot-and-copilot-studio-connector.md) | 2026-12-19 |  |

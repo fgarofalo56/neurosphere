@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `6a6a6d8dca09a5ab0bc5288bb4e15d46a29a3a4c`. Generated: 2026-12-19.
+> Source commit: `61296fb11da72b104ef6a7473f9ad3419c0a43af`. Generated: 2026-12-19.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 313 operations on 269 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 315 operations on 271 paths.
 
 ## Status and verification
 
@@ -120,6 +120,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | audit | GET | `/api/v1/audit/siem/status` | Audit Siem Status |
 | audit | GET | `/audit/chains/{chain_id}/records` | List Audit Records |
 | audit | GET | `/audit/chains/{chain_id}/verify` | Verify Audit Chain |
+| catalog | POST | `/api/v1/catalog/access/could` | Who could access these data assets |
 | catalog | POST | `/api/v1/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/api/v1/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/api/v1/catalog/access/region-groups` | Region groups available to the access query |
@@ -157,6 +158,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | GET | `/api/v1/catalog/undeclared-agents` | Telemetry-discovered agents awaiting registration |
 | catalog | GET | `/api/v1/catalog/versions` | Revisions of a catalog entity |
 | catalog | GET | `/api/v1/catalog/versions/diff` | Diff between two revisions of a catalog entity |
+| catalog | POST | `/catalog/access/could` | Who could access these data assets |
 | catalog | POST | `/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/catalog/access/query` | Who reads or writes these data assets |
 | catalog | GET | `/catalog/access/region-groups` | Region groups available to the access query |
@@ -998,6 +1000,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 
 ### Tag: catalog
 
+#### POST `/api/v1/catalog/access/could`
+
+- Operation id: `who_could_api_v1_catalog_access_could_post`
+- Summary: Who could access these data assets
+- Description: Which in-scope agents, tools, services and MCP servers could use the selected data assets through the entitlements of their run-as identities (who could), beside the observed reads and writes of the access query (who did). Each row names the identity, the entitlement (grant kind, role or permission, access, plane, scope, source, last observed), the asset and the tier that decided its sensitivity, and a did flag that says whether observed reads or writes show use in the window (null when unknown). The answer is always partial: coverage lists identities by collection state, subjects with no run-as identity, the planes collected and the freshness, and states that permissions inside data services are mostly not collected. With no identity collected the response carries coverage and no rows, which is not the same as no one. A truncated result is partial: truncated_reason says which bound stopped the walk. Only in-scope assets, identities and subjects appear, and a hidden or rejected edge never counts. Scope comes only from the caller's identity; domain_ids narrows within it. Each call appends one allowed-read audit record holding the domains read and the result count only.
+- Request body: application/json: `CouldRequest` (required)
+- Responses: `200` `CouldResponse`; `422` `HTTPValidationError`
+
 #### POST `/api/v1/catalog/access/dependents`
 
 - Operation id: `dependents_api_v1_catalog_access_dependents_post`
@@ -1290,6 +1300,16 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Field-level changes between two stored revisions of one entity (from < to), with added and removed capabilities and tags called out. Data scopes are reads/writes edges, not entity fields, so they are not part of the diff. A missing revision is 404 `revision_not_found`; from >= to is 422 `revision_range_invalid`.
 - Parameters: `entity_id` (query, required), `from` (query, required), `to` (query, required)
 - Responses: `200` `EntityRevisionDiff`; `422` `HTTPValidationError`
+
+#### POST `/catalog/access/could`
+
+**Deprecated**
+
+- Operation id: `who_could_catalog_access_could_post`
+- Summary: Who could access these data assets
+- Description: Which in-scope agents, tools, services and MCP servers could use the selected data assets through the entitlements of their run-as identities (who could), beside the observed reads and writes of the access query (who did). Each row names the identity, the entitlement (grant kind, role or permission, access, plane, scope, source, last observed), the asset and the tier that decided its sensitivity, and a did flag that says whether observed reads or writes show use in the window (null when unknown). The answer is always partial: coverage lists identities by collection state, subjects with no run-as identity, the planes collected and the freshness, and states that permissions inside data services are mostly not collected. With no identity collected the response carries coverage and no rows, which is not the same as no one. A truncated result is partial: truncated_reason says which bound stopped the walk. Only in-scope assets, identities and subjects appear, and a hidden or rejected edge never counts. Scope comes only from the caller's identity; domain_ids narrows within it. Each call appends one allowed-read audit record holding the domains read and the result count only.
+- Request body: application/json: `CouldRequest` (required)
+- Responses: `200` `CouldResponse`; `422` `HTTPValidationError`
 
 #### POST `/catalog/access/dependents`
 

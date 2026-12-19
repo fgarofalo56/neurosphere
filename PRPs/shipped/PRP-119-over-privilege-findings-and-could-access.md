@@ -1,6 +1,7 @@
 ---
 name: PRP-119-over-privilege-findings-and-could-access
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 119
 review: required
@@ -237,19 +238,26 @@ Complete entitlements: data-plane permissions inside data services are mostly no
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-119-over-privilege-could-access | |
+| 2 | done | prp-119-over-privilege-could-access | |
+| 3 | done | prp-119-over-privilege-could-access | |
+| 4 | done | prp-119-over-privilege-could-access | |
+| 5 | done | prp-119-over-privilege-could-access | |
+| 6 | done | prp-119-over-privilege-could-access | |
+| 7 | done | prp-119-over-privilege-could-access | |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-19, branch `prp-119-over-privilege-could-access` (PR number in the PR list; one PR for all items).
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can a security lead ask "who could write PII" and see how complete the answer is, without reading code):
+  - Over-privilege rules are opt-in (`NS_WORKER_DETECT_OVER_PRIVILEGE`, default off): the detections role must still refuse to start with nothing configured.
+  - Entitlement freshness comes from the identity attributes (`entitlement_collected_at`), not from PRP-117 connector status (#608).
+  - The `identity_entitlement` evaluator marks the outcome truncated when any in-scope identity is not collected, so nothing resolves on incomplete data.
+  - Only usage edges (reads, writes) can be hidden or rejected by a steward; `entitled_to` and `runs_as` edges cannot, so hiding applies to the `did` flag.
+  - Telemetry activity evidence is capped by the 14-day hour-grain retention, whatever the window.
+  - Test files renamed `test_could_route.py` and `test_could_read_audit.py` (bare basenames clash with catalog_access_api in one pytest session).
+  - Outside the ownership block: `packages/core/tests/governance_policy/rules/test_discovery.py` and `services/api/tests/governance_policy_api/test_builder.py` (identity_entitlement is now an available rule kind); `services/api/tests/path_aliases/alias_support.py` (operation count); `frontend/tests/mock-api/features/registry.test.ts`; composition goldens.
+- Descoped items: "who could read EU data" preset and region filters (#609); a restricted-classification preset ships instead. Tool and service subject usage signals depend on PRP-100 telemetry; MCP servers and services have none.
+- OPEN gates: live Graph and ARM entitlement collection and any real-tenant answer (PRP-136); browser axe in three themes and the visual baseline for the new panel were not run in this session (no stack); everything is proven on the in-memory catalog and mocks.
+- Env vars for the operator: `NS_WORKER_DETECT_OVER_PRIVILEGE`, `NS_WORKER_DETECT_UNUSED_ENTITLEMENT_DAYS`.
+- Follow-up issues: #608, #609.
+- Product check (can a security lead ask "who could write PII" and see how complete the answer is, without reading code): yes in the mock-backed console: the preset "Who could write personal data (PII)" shows rows with a did column and a coverage banner (identities by state, subjects without identity, planes, freshness, data-plane statement). Not checked against a real tenant.

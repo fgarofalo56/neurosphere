@@ -170,20 +170,22 @@ def test_plugin_cannot_replace_a_builtin_kind(
 def test_shipped_plugin_package_is_empty() -> None:
     registry = RuleEvaluatorRegistry()
 
-    assert registry.discover(_ctx()) == ()
-    assert registry.available_kinds == ()
+    # PRP-115 ``budget`` declines without a Cosmos client; PRP-119 ``identity_entitlement`` builds.
+    assert registry.discover(_ctx()) == ("identity_entitlement",)
+    assert registry.available_kinds == ("identity_entitlement",)
     assert PLUGIN_PACKAGE == "neurosphere_core.governance.policy.rule_plugins"
 
 
 def test_builtin_registration_without_a_finding_reader() -> None:
     registry = build_rule_registry(_ctx())
 
-    assert set(registry.available_kinds) == set(BUILTIN_KINDS) - {"content_rule"}
+    plugins = {"identity_entitlement"}  # PRP-119 plugin builds from the catalog alone
+    assert set(registry.available_kinds) == (set(BUILTIN_KINDS) - {"content_rule"}) | plugins
     assert registry.unavailable_reason("content_rule") == "finding_reader_unbound"
     # PRP-115 ships the ``budget`` plugin; with no Cosmos client it declines for the deployment.
     assert registry.status("budget") == "evaluator_unavailable"
     assert registry.unavailable_reason("budget") == "unavailable_in_deployment"
-    for later in ("identity_entitlement", "required_attestation"):
+    for later in ("required_attestation",):
         assert registry.status(later) == "evaluator_unavailable"
         assert registry.unavailable_reason(later) == "no_evaluator"
 
@@ -191,7 +193,7 @@ def test_builtin_registration_without_a_finding_reader() -> None:
 def test_builtin_registration_with_a_finding_reader() -> None:
     registry = build_rule_registry(_ctx(), finding_reader=FakeFindingReader())
 
-    assert set(registry.available_kinds) == set(BUILTIN_KINDS)
+    assert set(registry.available_kinds) == set(BUILTIN_KINDS) | {"identity_entitlement"}
     assert [(u.kind, u.reason) for u in registry.unavailable_kinds] == [
         ("budget", "unavailable_in_deployment")
     ]

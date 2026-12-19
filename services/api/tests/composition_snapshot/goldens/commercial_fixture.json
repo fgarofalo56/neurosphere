@@ -642,7 +642,9 @@
     "GET /api/v1/catalog/lineage-export/domains/{domain}/preview preview_lineage_export",
     "POST /api/v1/catalog/lineage-export/domains/{domain}/drafts draft_lineage_push",
     "GET /catalog/lineage-export/domains/{domain}/preview preview_lineage_export",
-    "POST /catalog/lineage-export/domains/{domain}/drafts draft_lineage_push"
+    "POST /catalog/lineage-export/domains/{domain}/drafts draft_lineage_push",
+    "POST /api/v1/catalog/access/could who_could",
+    "POST /catalog/access/could who_could"
   ],
   "shared": {
     "action_service": {
@@ -1251,6 +1253,7 @@
         "neurosphere_core:ExceptionRequester",
         "neurosphere_core:FixtureSearchStore",
         "neurosphere_core:HitlService",
+        "neurosphere_core:IdentityEntitlementEvaluator",
         "neurosphere_core:IndexingCatalogRepository",
         "neurosphere_core:LoadableReviewPolicyRegistry",
         "neurosphere_core:ModelAllowListEvaluator",

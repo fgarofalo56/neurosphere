@@ -183,7 +183,7 @@ def validate(settings: DetectionSettings, cloud: CloudName) -> ValidatedConfig:
         fragments = settings.required_fragments()
     except ValueError:
         raise RoleConfigError("detections_fragments_invalid") from None
-    if not accounts and not subscriptions and not fragments:
+    if not accounts and not subscriptions and not fragments and not settings.over_privilege:
         raise RoleConfigError("detections_no_rules_configured")
     return ValidatedConfig(accounts, subscriptions, policies, fragments)
 
@@ -295,6 +295,8 @@ async def build_detections(cfg: Any, lifetime: ClientLifetime) -> RoleRunnable:
                 configured_accounts=(*(a.account for a in config.accounts), *known),
             )
         )
+    if settings.over_privilege:
+        rules.extend(_over_privilege_rules(cfg, db, identity.scope_provider.get, settings))
     runner = DetectionRunner(
         rules=rules,
         store=CosmosRecommendationStore.from_client(cosmos, database=cfg.store.database),
@@ -309,6 +311,31 @@ async def build_detections(cfg: Any, lifetime: ClientLifetime) -> RoleRunnable:
         await runner.tick()
 
     return _tick_role("detections", PeriodicTick(job, settings.interval_seconds), cfg)
+
+
+def _over_privilege_rules(
+    cfg: Any, db: Any, scope_get: Any, settings: DetectionSettings
+) -> list[DetectionRule]:
+    """The PRP-119 rules over the catalog and the aggregates store (read only)."""
+    from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
+    from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
+
+    from neurosphere_workers.detections.over_privilege import build_over_privilege_rules
+    from neurosphere_workers.runtime.factories import (
+        _CATALOG_CONTAINER,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    domain_id = settings.domain_id
+    assert domain_id is not None  # validate() refused a missing domain
+    return build_over_privilege_rules(
+        CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+        scope_get,
+        [domain_id],
+        metrics=CosmosAggregateStore(db.get_container_client("aggregates")),
+        customer_id=cfg.customer_id,
+        window_days=settings.unused_entitlement_days,
+        max_identities=settings.max_items,
+    )
 
 
 async def _discovery_targets(cfg: Any, lifetime: ClientLifetime) -> tuple[str, ...]:
