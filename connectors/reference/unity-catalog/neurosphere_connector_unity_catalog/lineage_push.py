@@ -41,6 +41,7 @@ from neurosphere_core.catalog.lineage_export import (
     compare_read_back,
     parse_export_diff,
 )
+from neurosphere_core.catalog.lineage_export.ids import lineage_target_id, lineage_target_version
 from neurosphere_core.errors import CapabilityUnavailableError, StaleVersionError
 
 __all__ = [
@@ -98,15 +99,6 @@ class UnityLineageApi(Protocol):
     async def delete_relationship(self, source: ObjectRef, target: ObjectRef) -> None:
         """``external-lineage delete-external-lineage-relationship`` (``source``, ``target``)."""
         ...
-
-
-def lineage_target_id(cloud: str, customer_id: str, export_id: str) -> str:
-    """``TargetRef.canonical_id`` of a Unity lineage push (``cloud:customer:unity_catalog:...``)."""
-    return f"{cloud}:{customer_id}:unity_catalog:lineage_export:{export_id}"
-
-
-def lineage_target_version(digest: str) -> str:
-    return f"lineage-export-{digest[:32]}"
 
 
 def _mismatch(detail: str) -> CapabilityUnavailableError:

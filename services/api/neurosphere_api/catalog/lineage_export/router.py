@@ -229,8 +229,8 @@ def build_router() -> APIRouter:
         clock: ClockDep,
         plane: Actions,
     ) -> ActionView:
-        # Lazy: the connector package's id helpers (no transport is imported).
-        from neurosphere_connector_unity_catalog.lineage_push import (
+        # The id helpers live in core: API modules never import the connector apply path.
+        from neurosphere_core.catalog.lineage_export.ids import (
             lineage_target_id,
             lineage_target_version,
         )
