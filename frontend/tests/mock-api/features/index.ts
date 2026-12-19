@@ -8,6 +8,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogIdentity } from "./catalog-identity.ts";
 import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
@@ -42,6 +43,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   catalogApproval,
   // PRP-76: `/catalog/versions*` and `/catalog/edge-assertions`; before catalog.
   catalogRegistration,
+  // PRP-118: `/catalog/identity/**` only; before catalog.
+  catalogIdentity,
   catalog,
   audit,
   finops,

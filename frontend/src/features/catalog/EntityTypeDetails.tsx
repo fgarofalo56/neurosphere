@@ -3,6 +3,9 @@ import { StatusPill, Timestamp } from "../../design-system";
 import { EntityRef, IdText } from "./explorerParts";
 import { EXPLORER_STRINGS } from "./explorerStrings";
 import type { CatalogEntityView } from "./explorerTypes";
+import { IdentityPanel } from "./identity/IdentityPanel";
+import { IDENTITY_STRINGS } from "./identity/strings";
+import { isRunAsSubject } from "./identity/types";
 
 const S = EXPLORER_STRINGS.entity;
 
@@ -124,6 +127,20 @@ function McpRows({ entity }: { readonly entity: CatalogEntityView }): ReactEleme
   );
 }
 
+/** Run-as identities (PRP-118). Agent versions and services can only declare one here; agents,
+ * tools and MCP servers also get the field on the registration form. The server checks
+ * `catalog.curate` on the domain, so a viewer who tries is refused with a reason. */
+function IdentityRows({ entity }: { readonly entity: CatalogEntityView }): ReactElement {
+  return (
+    <>
+      <dt>{IDENTITY_STRINGS.panel.title}</dt>
+      <dd data-testid="identity-rows">
+        <IdentityPanel domain={entity.domain_id} entityId={entity.id} canDeclare />
+      </dd>
+    </>
+  );
+}
+
 /** Extra definition rows for the entity types that carry their own fields; others render none. */
 export function EntityTypeRows({
   entity,
@@ -131,6 +148,13 @@ export function EntityTypeRows({
   readonly entity: CatalogEntityView;
 }): ReactElement | null {
   if (entity.entity_type === "grant") return <GrantRows entity={entity} />;
-  if (entity.entity_type === "mcp_server") return <McpRows entity={entity} />;
+  if (entity.entity_type === "mcp_server")
+    return (
+      <>
+        <McpRows entity={entity} />
+        <IdentityRows entity={entity} />
+      </>
+    );
+  if (isRunAsSubject(entity.entity_type)) return <IdentityRows entity={entity} />;
   return null;
 }

@@ -9,6 +9,7 @@ import { handle as capture } from "./capture.ts";
 import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
+import { handle as catalogIdentity } from "./catalog-identity.ts";
 import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
@@ -39,6 +40,7 @@ describe("feature mock registry", () => {
       catalogAccess,
       catalogApproval,
       catalogRegistration,
+      catalogIdentity,
       catalog,
       audit,
       finops,

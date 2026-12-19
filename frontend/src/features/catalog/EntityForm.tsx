@@ -34,7 +34,23 @@ import {
   type FormType,
   type FormValues,
 } from "./entityFormModel";
-import { assertEdges, edgeRequests, useSaveEntity, type EdgeResult } from "./registration/api";
+import { declareRunAs } from "./identity/api";
+import { IDENTITY_STRINGS } from "./identity/strings";
+import {
+  EMPTY_RUN_AS,
+  offersRunAsField,
+  runAsBody,
+  runAsIsEmpty,
+  runAsProblems,
+  type RunAsValue,
+} from "./identity/types";
+import {
+  assertEdges,
+  edgeRequests,
+  reasonOf,
+  useSaveEntity,
+  type EdgeResult,
+} from "./registration/api";
 import {
   NO_EXTRAS,
   supportsOwner,
@@ -180,13 +196,18 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
   const mutation = save;
   const supportsEdges = supportsOwner(type);
   const [extras, setExtras] = useState<RegistrationExtras>(NO_EXTRAS);
+  // PRP-118: optional run-as identity, offered on create for agent, tool and mcp_server.
+  const [runAs, setRunAs] = useState<RunAsValue>(EMPTY_RUN_AS);
+  const wantsRunAs = !editing && offersRunAsField(type) && !runAsIsEmpty(runAs);
   // Kept here (not in the dialog or the caller) so it survives until the person dismisses it.
   const [outcome, setOutcome] = useState<{
     readonly saved: CatalogEntityView;
     readonly warnings: readonly string[];
     readonly results: readonly EdgeResult[] | null;
+    readonly runAs?: string | null;
   } | null>(null);
   const problems = validate(type, values);
+  const runAsInvalid = wantsRunAs && Object.keys(runAsProblems(runAs)).length > 0;
   const blocked = publishBlocked(values);
 
   const body = useMemo(
@@ -194,17 +215,25 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
     [type, values, entity],
   );
   const fieldDiff = useMemo(() => diffRows(body, entity, S.none), [body, entity]);
-  const diff = useMemo(
-    () => [...fieldDiff, ...registrationDiffRows(supportsEdges ? extras : NO_EXTRAS)],
-    [fieldDiff, extras, supportsEdges],
-  );
+  const diff = useMemo(() => {
+    const rows = [...fieldDiff, ...registrationDiffRows(supportsEdges ? extras : NO_EXTRAS)];
+    if (wantsRunAs) {
+      const ref = [runAs.clientId.trim(), runAs.resourceId.trim()].filter((v) => v !== "");
+      rows.push({
+        field: IDENTITY_STRINGS.field.legend,
+        before: S.none,
+        after: `${runAs.kind}: ${ref.join(", ")}`,
+      });
+    }
+    return rows;
+  }, [fieldDiff, extras, supportsEdges, wantsRunAs, runAs]);
   const noChange = editing && diff.length === 0;
 
   const set = (key: string, value: string): void => setValues((v) => ({ ...v, [key]: value }));
 
   const review = (): void => {
     setAttempted(true);
-    if (Object.keys(problems).length === 0 && !noChange) setConfirming(true);
+    if (Object.keys(problems).length === 0 && !runAsInvalid && !noChange) setConfirming(true);
   };
   const closeConfirm = (): void => {
     setConfirming(false);
@@ -221,14 +250,23 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
         setConfirming(false);
         void reload();
         const requests = supportsEdges ? edgeRequests(extras) : [];
-        if (requests.length === 0 && warnings.length === 0) {
+        if (requests.length === 0 && warnings.length === 0 && !wantsRunAs) {
           onSaved(saved);
           return;
         }
         // Entity saved; report it on its own, then the relationship requests one by one.
         setOutcome({ saved, warnings, results: null });
         const results = await assertEdges(client, saved.id, requests);
-        setOutcome({ saved, warnings, results });
+        let runAsReason: string | null | undefined;
+        if (wantsRunAs) {
+          try {
+            await declareRunAs(client, { domain, body: runAsBody(saved.id, runAs) });
+            runAsReason = null;
+          } catch (error) {
+            runAsReason = reasonOf(error);
+          }
+        }
+        setOutcome({ saved, warnings, results, runAs: runAsReason });
       },
       () => {
         // 409 or any refusal: re-read so the dialog shows the version the server now holds.
@@ -239,12 +277,21 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
 
   if (outcome !== null) {
     return (
-      <RegistrationResultPanel
-        entityId={outcome.saved.id}
-        warnings={outcome.warnings}
-        results={outcome.results}
-        onDone={() => onSaved(outcome.saved)}
-      />
+      <>
+        <RegistrationResultPanel
+          entityId={outcome.saved.id}
+          warnings={outcome.warnings}
+          results={outcome.results}
+          onDone={() => onSaved(outcome.saved)}
+        />
+        {outcome.runAs === undefined ? null : (
+          <p role="status" data-testid="run-as-outcome">
+            {outcome.runAs === null
+              ? IDENTITY_STRINGS.panel.declared
+              : IDENTITY_STRINGS.panel.declareFailed(outcome.runAs)}
+          </p>
+        )}
+      </>
     );
   }
 
@@ -261,6 +308,7 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
                 setType(next);
                 setValues(initialValues(next));
                 setExtras(NO_EXTRAS);
+                setRunAs(EMPTY_RUN_AS);
                 setAttempted(false);
               }}
             >
@@ -288,7 +336,14 @@ export function EntityFormPanel(props: EntityFormPanelProps): ReactElement {
         {supportsScopes(type) ? (
           <ScopePicker domain={domain} extras={extras} onChange={setExtras} />
         ) : null}
-        {type === "agent" ? <RunAsIdentitySlot entityType={type} /> : null}
+        {editing ? null : (
+          <RunAsIdentitySlot
+            entityType={type}
+            value={runAs}
+            onChange={setRunAs}
+            showProblems={attempted}
+          />
+        )}
         {type === "mcp_server" && blocked ? (
           <p data-testid="publish-blocked">{S.publishableBlocked}</p>
         ) : null}
