@@ -254,6 +254,7 @@ Complete entitlements: data-plane permissions inside data services are mostly no
   - The `identity_entitlement` evaluator marks the outcome truncated when any in-scope identity is not collected, so nothing resolves on incomplete data.
   - Only usage edges (reads, writes) can be hidden or rejected by a steward; `entitled_to` and `runs_as` edges cannot, so hiding applies to the `did` flag.
   - Telemetry activity evidence is capped by the 14-day hour-grain retention, whatever the window.
+  - Test files renamed `test_could_route.py` and `test_could_read_audit.py` (bare basenames clash with catalog_access_api in one pytest session).
   - Outside the ownership block: `packages/core/tests/governance_policy/rules/test_discovery.py` and `services/api/tests/governance_policy_api/test_builder.py` (identity_entitlement is now an available rule kind); `services/api/tests/path_aliases/alias_support.py` (operation count); `frontend/tests/mock-api/features/registry.test.ts`; composition goldens.
 - Descoped items: "who could read EU data" preset and region filters (#609); a restricted-classification preset ships instead. Tool and service subject usage signals depend on PRP-100 telemetry; MCP servers and services have none.
 - OPEN gates: live Graph and ARM entitlement collection and any real-tenant answer (PRP-136); browser axe in three themes and the visual baseline for the new panel were not run in this session (no stack); everything is proven on the in-memory catalog and mocks.
