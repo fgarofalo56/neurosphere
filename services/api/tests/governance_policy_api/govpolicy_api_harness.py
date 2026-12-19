@@ -180,6 +180,12 @@ def rule(rule_id: str = "owner-needed", kind: str = "required_owner") -> dict[st
             "threshold_percent": 100,
             "on_breach": "alert",
         },
+        "identity_entitlement": {
+            "access": "write",
+            "plane": "any",
+            "sensitivity_categories": ["pii"],
+            "allowed_when": "agent_version_approved",
+        },
         "data_sensitivity_access": {
             "sensitivity_categories": ["pii"],
             "access": "read_or_write",
