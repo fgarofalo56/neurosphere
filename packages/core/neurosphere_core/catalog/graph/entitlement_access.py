@@ -51,6 +51,7 @@ from pydantic import (
 from neurosphere_core.catalog import rules
 from neurosphere_core.catalog.graph.access import AssetSummary
 from neurosphere_core.catalog.graph.latest import present_with_latest
+from neurosphere_core.catalog.graph.region_groups import AccessQueryError
 from neurosphere_core.catalog.labels import (
     EffectiveSensitivity,
     LabelCoverage,
@@ -120,12 +121,8 @@ _ROW_STATES: Final = frozenset({"collected", "partial"})
 _SUBJECT_TYPES: Final = ("agent", "tool", "service", "mcp_server")
 
 
-class CouldQueryError(ValueError):
-    """A request the engine refuses (reason code in ``reason``)."""
-
-    def __init__(self, reason: str, message: str) -> None:
-        super().__init__(message)
-        self.reason = reason
+class CouldQueryError(AccessQueryError):
+    """A request the engine refuses; ``reason`` is a stable code (the API maps it to 422)."""
 
 
 class CouldBudget(BaseModel):
