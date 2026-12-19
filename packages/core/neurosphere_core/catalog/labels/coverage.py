@@ -82,6 +82,10 @@ def system_state(
 ) -> tuple[LabelState, str | None]:
     if system == "purview" and cloud == "government":
         return "not_connected", "labels_not_supported_in_government"
+    if system == "unity_catalog" and cloud == "government":
+        # PRP-121: Azure Databricks Government regions do not support Unity Catalog (the new
+        # Government environment is Beta, no CUI): never "connected" there (issue 592).
+        return "not_connected", "unity_catalog_not_supported_in_government"
     if connection is None or not connection.configured:
         return "not_connected", connection.reason if connection else "not_configured"
     if connection.run_state in _NOT_RUNNING or connection.last_success is None:

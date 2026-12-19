@@ -86,7 +86,16 @@ def _is_bare_host(host: str) -> bool:
 _SCOPE_SUFFIX = "/.default"
 
 
+#: An Entra resource named by its lowercase application id (PRP-121: the Azure Databricks
+#: resource has no documented URI form, only ``<application id>/.default``).
+_APP_ID_SCOPE = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/\.default"
+)
+
+
 def _is_token_scope(scope: str) -> bool:
+    if _APP_ID_SCOPE.fullmatch(scope):
+        return True
     if not scope.startswith("https://") or not scope.endswith(_SCOPE_SUFFIX):
         return False
     host = scope[len("https://") : -len(_SCOPE_SUFFIX)]
@@ -196,7 +205,10 @@ class ConnectorDescriptor:
         if len(set(self.token_scopes)) != len(self.token_scopes):
             raise ValueError("token_scopes must be unique")
         if len(self.token_scopes) > 8 or not all(_is_token_scope(s) for s in self.token_scopes):
-            raise ValueError("token_scopes must be at most 8 of https://<bare host>/.default")
+            raise ValueError(
+                "token_scopes must be at most 8 of https://<bare host>/.default or "
+                "<application id>/.default"
+            )
         if len(self.settings) > 32:
             raise ValueError("at most 32 settings")
         for key, spec in self.settings.items():

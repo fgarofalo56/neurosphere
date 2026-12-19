@@ -136,6 +136,7 @@ nav:
       - runbooks/catalog-review-queue.md
       - runbooks/catalog-access.md
       - runbooks/customer-labels.md
+      - runbooks/lineage-push-back.md
       - runbooks/catalog-registration.md
       - runbooks/live-map.md
       - runbooks/runtime-composition.md
@@ -213,6 +214,7 @@ nav:
       - connectors/verification/notifications-email.md
       - connectors/verification/entra-identity.md
       - connectors/verification/purview.md
+      - connectors/verification/unity-catalog.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md

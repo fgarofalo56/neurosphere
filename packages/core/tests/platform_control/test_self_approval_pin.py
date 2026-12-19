@@ -112,8 +112,9 @@ def _pin_logs(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 
 
 def test_pinned_set_is_the_platform_control_kinds() -> None:
-    assert frozenset(FIVE) == PINNED_NO_SELF_APPROVAL
-    assert PINNED_NO_SELF_APPROVAL == PLATFORM_CONTROL_ACTION_KINDS
+    # PRP-121 pins lineage_push as well (its clarification 7).
+    assert frozenset(FIVE) | {"lineage_push"} == PINNED_NO_SELF_APPROVAL
+    assert PINNED_NO_SELF_APPROVAL - {"lineage_push"} == PLATFORM_CONTROL_ACTION_KINDS
     assert SELF_APPROVAL_PINNED == "self_approval_pinned"
 
 

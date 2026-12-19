@@ -123,7 +123,15 @@ def test_unconfigured_write_targets_are_empty_and_a_dry_run_reports_no_write_tar
     # The dry run did NOT silently pass: there was nothing to plan against.
     assert checks["target_dry_run"]["status"] == "not_applicable"
     assert (
-        frozenset({"foundry-model-swap", "apim-gateway", "deploy-orchestrator", "platform-control"})
+        frozenset(
+            {
+                "foundry-model-swap",
+                "apim-gateway",
+                "deploy-orchestrator",
+                "platform-control",
+                "unity-catalog-lineage-push",  # PRP-121
+            }
+        )
         == SUPPORTED_WRITE_CONNECTORS
     )
 

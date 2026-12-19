@@ -17,6 +17,7 @@ import { ADMIN_NEXT } from "../shared/nextSteps";
 import { LABEL_MAPPINGS_KEY, LABEL_STATUS_KEY, LABEL_UNMAPPED_KEY } from "./hooks";
 import { useLabelMappings, useLabelStatus, useUnmappedLabels } from "./hooks";
 import { LabelSourceBanner } from "./LabelSourceBanner";
+import { LineagePushPanel } from "./LineagePushPanel";
 import { labelPaths } from "./paths";
 import {
   LABELS_STRINGS as S,
@@ -477,6 +478,9 @@ export function LabelsPage(): ReactElement {
           </Panel>
           <Panel title={S.unmappedTitle} landmark="region">
             <UnmappedPanel domain={domainId} onAdd={setSeed} />
+          </Panel>
+          <Panel title="Propose lineage push" landmark="region">
+            <LineagePushPanel domain={domainId} />
           </Panel>
         </>
       )}

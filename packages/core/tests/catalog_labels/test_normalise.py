@@ -44,5 +44,35 @@ def test_none_and_unknown_system() -> None:
 
 def test_both_sides_meet() -> None:
     a = normalise_asset_ref("purview", "https://ACCT.blob.core.windows.net/c/p/")
-    b = normalise_asset_ref("unity_catalog", "https://acct.blob.core.windows.net/c/p")
+    b = normalise_asset_ref("manual", "https://acct.blob.core.windows.net/c/p")
     assert a == b
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Main.Sales.Orders", "main.sales.orders"),
+        ("`main`.`sales-eu`.`orders`", "main.sales-eu.orders"),
+        ("  main.sales.orders  ", "main.sales.orders"),
+    ],
+)
+def test_unity_rule_three_level_names(raw: str, expected: str) -> None:
+    # PRP-121: Unity Catalog stores object names in lowercase.
+    assert normalise_asset_ref("unity_catalog", raw) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "main.sales",
+        "main.sales.orders.extra",
+        "main..orders",
+        "https://acct.blob.core.windows.net/c/p",
+        "main.sa les.orders",
+        "main.sales/x.orders",
+        "main.sales.ord" + chr(1) + "ers",
+        "main.sales." + "t" * 256,
+    ],
+)
+def test_unity_rule_refuses_other_shapes(raw: str) -> None:
+    assert normalise_asset_ref("unity_catalog", raw) is None

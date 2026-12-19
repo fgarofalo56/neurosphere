@@ -9,6 +9,7 @@ import { handle as catalog } from "./catalog.ts";
 import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
 import { handle as catalogLabels } from "./catalog-labels.ts";
+import { handle as catalogLineageExport } from "./catalog-lineage-export.ts";
 import { handle as catalogIdentity } from "./catalog-identity.ts";
 import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
@@ -43,6 +44,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   catalogAccess,
   // PRP-120: `/catalog/labels/**` only; before catalog.
   catalogLabels,
+  // PRP-121: `/catalog/lineage-export/**` only; before catalog.
+  catalogLineageExport,
   catalogApproval,
   // PRP-76: `/catalog/versions*` and `/catalog/edge-assertions`; before catalog.
   catalogRegistration,

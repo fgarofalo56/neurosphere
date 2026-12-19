@@ -51,6 +51,22 @@ def test_government_purview_labels_are_not_supported() -> None:
     assert row.reason == "labels_not_supported_in_government"
 
 
+def test_government_unity_catalog_is_not_supported() -> None:
+    # PRP-121: Government Databricks regions have no Unity Catalog (issue 592).
+    conn = SystemConnection(
+        "unity_catalog",
+        configured=True,
+        run_state="healthy",
+        last_success=connection().last_success,
+    )
+    cov = _cov([labelled("a")], [conn], cloud="government")
+    row = next(s for s in cov.systems if s.system == "unity_catalog")
+    assert (row.state, row.reason) == (
+        "not_connected",
+        "unity_catalog_not_supported_in_government",
+    )
+
+
 def test_unmapped_labels_are_counted_per_system() -> None:
     asset = labelled("a", [("purview", "tag", "zzz")])
     assert _purview(_cov([asset], [connection()])).unmapped_labels == 1

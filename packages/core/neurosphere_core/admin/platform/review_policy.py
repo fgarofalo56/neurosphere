@@ -68,7 +68,7 @@ REVIEW_POLICY_KIND: Final = "review_policy"
 REVIEW_POLICY_ID: Final = "review-policy"
 MIN_SLA_SECONDS: Final = 60
 #: Action kinds whose maker can never approve their own change, whatever is stored (PRP-108).
-PINNED_NO_SELF_APPROVAL: Final[frozenset[str]] = PLATFORM_CONTROL_ACTION_KINDS
+PINNED_NO_SELF_APPROVAL: Final[frozenset[str]] = PLATFORM_CONTROL_ACTION_KINDS | {"lineage_push"}
 #: Log reason when a stored policy tried to allow self-approval for a pinned kind.
 SELF_APPROVAL_PINNED: Final = "self_approval_pinned"
 _log = logging.getLogger(__name__)

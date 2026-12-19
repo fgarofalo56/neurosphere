@@ -53,6 +53,8 @@ def test_valid_scopes_are_accepted() -> None:
     scopes = (
         "https://graph.microsoft.com/.default",
         "https://api.securitycenter.microsoft.com/.default",
+        # PRP-121: an Entra resource named by its application id (Azure Databricks).
+        "2ff814a6-3304-4ab8-85cb-cd0e6f879c1d/.default",
     )
     assert _make(token_scopes=scopes).token_scopes == scopes
 
@@ -71,6 +73,9 @@ def test_valid_scopes_are_accepted() -> None:
         ("https://user@graph.microsoft.com/.default",),
         ("https://graph.microsoft.com:443/.default",),
         ("https://graph.microsoft.com/other/.default",),
+        ("2FF814A6-3304-4AB8-85CB-CD0E6F879C1D/.default",),
+        ("2ff814a6-3304-4ab8-85cb-cd0e6f879c1d/x/.default",),
+        ("2ff814a6-3304-4ab8-85cb-cd0e6f879c1d",),
         ("",),
     ],
 )
