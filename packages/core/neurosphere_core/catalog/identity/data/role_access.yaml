@@ -23,24 +23,18 @@ sources:
     retrieved: "2026-12-18"
 
 azure_role_assignment:
-  # Storage Blob Data Reader
-  2a2b9908-6ea1-4ae2-8e65-a410df84e7d1: {plane: data, access: read, source: repo_bicep}
-  # Storage Blob Data Contributor
-  ba92f5b4-2d11-453d-a403-e96b0029c9fe: {plane: data, access: write, source: repo_bicep}
-  # Log Analytics Data Reader (bicep comment: verified against Microsoft Learn 2026-11-21)
-  3b03c2da-16b3-4a49-8834-0f8130efdd3b: {plane: data, access: read, source: repo_bicep}
-  # API Management Service Reader Role (bicep comment: verified against Microsoft Learn 2026-11-21)
-  71522526-b88f-4d52-b57f-d31fc3546d0d: {plane: control, access: read, source: repo_bicep}
-  # Key Vault Secrets User (reads secret values)
-  4633458b-17de-408a-b874-0445c86b69e6: {plane: data, access: read, source: repo_bicep}
-  # Key Vault Crypto User (performs key operations: write, conservatively)
-  12338af0-0e69-4776-bea7-57ae8d297424: {plane: data, access: write, source: repo_bicep}
-  # Azure Event Hubs Data Sender
-  2b629674-e913-4c01-ae53-ef4638d8f975: {plane: data, access: write, source: repo_bicep}
-  # Azure Event Hubs Data Receiver
-  a638d3c7-ab3a-418d-83e6-5f17a39d4fde: {plane: data, access: read, source: repo_bicep}
-  # Foundry User (formerly Azure AI User): builds and runs in the project, write conservatively
-  53ca6127-db72-4b80-b1b0-d745d6d5456d: {plane: data, access: write, source: repo_bicep}
+  # Log Analytics Data Reader and API Management Service Reader Role: bicep comment says verified
+  # against Microsoft Learn 2026-11-21. Key Vault Crypto User performs key operations and Foundry
+  # User builds and runs in a project: both are mapped to write, conservatively.
+  2a2b9908-6ea1-4ae2-8e65-a410df84e7d1: {name: Storage Blob Data Reader, plane: data, access: read, source: repo_bicep}
+  ba92f5b4-2d11-453d-a403-e96b0029c9fe: {name: Storage Blob Data Contributor, plane: data, access: write, source: repo_bicep}
+  3b03c2da-16b3-4a49-8834-0f8130efdd3b: {name: Log Analytics Data Reader, plane: data, access: read, source: repo_bicep}
+  71522526-b88f-4d52-b57f-d31fc3546d0d: {name: API Management Service Reader Role, plane: control, access: read, source: repo_bicep}
+  4633458b-17de-408a-b874-0445c86b69e6: {name: Key Vault Secrets User, plane: data, access: read, source: repo_bicep}
+  12338af0-0e69-4776-bea7-57ae8d297424: {name: Key Vault Crypto User, plane: data, access: write, source: repo_bicep}
+  2b629674-e913-4c01-ae53-ef4638d8f975: {name: Azure Event Hubs Data Sender, plane: data, access: write, source: repo_bicep}
+  a638d3c7-ab3a-418d-83e6-5f17a39d4fde: {name: Azure Event Hubs Data Receiver, plane: data, access: read, source: repo_bicep}
+  53ca6127-db72-4b80-b1b0-d745d6d5456d: {name: Foundry User, plane: data, access: write, source: repo_bicep}
 
 delegated_permission_grant:
   # Microsoft Graph permission names named as read permissions on the fetched pages.
