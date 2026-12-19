@@ -24,6 +24,7 @@ from neurosphere_core.aggregates import (
 from neurosphere_core.aggregates.subject import SubjectKind, SubjectLookup
 from neurosphere_core.catalog.repo import InMemoryCatalogRepository
 from neurosphere_core.catalog.repo.documents import parse_edge, parse_entity
+from neurosphere_core.paging.models import MAX_PAGE_SIZE
 from neurosphere_core.recommendations import InMemoryRecommendationStore
 from neurosphere_core.scope import IdentityScope
 from neurosphere_workers.detections.over_privilege import build_over_privilege_rules
@@ -222,6 +223,22 @@ async def test_reads_only_with_admin_entitlement_is_excess_write() -> None:
     repo = await _world(_reads())
     kinds = await _tick(repo, Metrics(f"agent:{AGENT}"))
     assert kinds == {"excess_write_entitlement": [VERSION]}
+
+
+async def test_cut_usage_read_never_reports_unused() -> None:
+    # More observed edges at the asset than one page holds: the usage read is cut, so absence
+    # of use is unknown and no unused (or excess-write) finding may come out of it.
+    repo = await _world(None)
+    for n in range(MAX_PAGE_SIZE + 1):
+        edge = _edge(
+            "reads.inferred.json",
+            f"commercial:{NS}:neurosphere:reads:old{n}",
+            AGENT,
+            ASSET,
+            last_observed="2025-01-01T00:00:00Z",
+        )
+        await repo.put_edge(_scope(), edge, None)
+    assert await _tick(repo, Metrics(f"agent:{AGENT}")) == {}
 
 
 def test_window_and_enable_settings(monkeypatch: Any) -> None:

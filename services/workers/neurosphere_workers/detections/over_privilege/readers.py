@@ -128,6 +128,12 @@ class CatalogEntitlementReader:
                 if not live:
                     continue
                 top = max(live, key=lambda e: ("read", "write", "admin").index(e.access))
+                # A cut usage read means absence of use is unknown: report no usage signal so the
+                # rules gate the entry (usage_signal_unavailable) instead of seeing "used nothing".
+                usage_cut = signal is not None and usage_cache.get(target.id) is None
+                if usage_cut:
+                    truncated = True
+                usage_signal = None if usage_cut or signal is None else signal[0]
                 for runs_edge_id, subject in subjects:
                     actors = {subject.id}
                     agent_id = _text(getattr(subject, "agent_id", None))
@@ -150,14 +156,12 @@ class CatalogEntitlementReader:
                             target_id=target.id,
                             target_type=target.entity_type,
                             access=top.access,
-                            usage_signal=signal[0] if signal else None,
+                            usage_signal=usage_signal,
                             used_modes=modes,
                             has_activity=activity_cache[subject.id],
                             domain_id=_text(getattr(subject, "domain_id", None)),
                         )
                     )
-                    if usage_cache.get(target.id, {}) is None:
-                        truncated = True  # the usage read was cut: absence of use is unknown
         return EntitlementUseRead(entries=tuple(entries), truncated=truncated)
 
     async def _identities(self, scope: IdentityScope) -> tuple[list[WorkloadIdentity], bool]:
