@@ -56,11 +56,13 @@ def test_shards_cover_testpaths_exactly_once() -> None:
     # Every path a shard names, and the directories its --ignore flags carve out of it.
     named = [path for paths, _ in _invocations() for path in paths]
     ignored = [path for _, ignores in _invocations() for path in ignores]
-    sub_paths = [p for p in named if p.startswith("services/api/tests/")]
+    # services/api and the top-level `tests` root are each split in two: one shard names
+    # sub-directories, the other runs the rest of the root by --ignore of exactly those.
+    sub_paths = [p for p in named if p.startswith(("services/api/tests/", "tests/"))]
     whole = [p for p in named if p not in sub_paths]
 
-    # The explicitly named api sub-directories must equal what the other api shard ignores,
-    # so each api test runs in exactly one shard.
+    # The explicitly named sub-directories must equal what the other shards ignore,
+    # so each test runs in exactly one shard.
     assert sorted(sub_paths) == sorted(ignored)
     assert len(sub_paths) == len(set(sub_paths))
     for path in sub_paths:

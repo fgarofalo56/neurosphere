@@ -130,9 +130,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    # 40, not 30: the "tests" shard needs about 22-23 min on a normal runner and went past 30
-    # on slow runners three times in PR #444 with no failing test. Owner decision 2026-12-01;
-    # rebalancing the shards is the durable fix (tracked separately).
+    # 40, not 30: the "tests" shard needed about 22-23 min on a normal runner and went past 30
+    # on slow runners three times in PR #444 with no failing test (owner decision 2026-12-01).
+    # By 2026-12-19 it ran 34-40 min and hit this limit on PR 594 and PR 599, so it is now
+    # split in two like services/api (issue #449, owner decision 2026-12-19).
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -144,11 +145,16 @@ jobs:
         # explicitly (about 920 of the 1821 test functions); "services api 2" runs
         # everything else under services/api by --ignore of exactly those directories, so
         # a new sub-directory lands in the second shard and nothing runs twice.
+        # The top-level `tests` root is split the same way: "tests 1" names four
+        # sub-directories, "tests 2" runs the rest of `tests` by --ignore of exactly those.
         # tests/test_ci_python_shards.py pins this against `testpaths`.
         shard:
-          - name: tests
+          - name: tests 1
             invocations: |
-              tests
+              tests/security tests/integration tests/conformance tests/load
+          - name: tests 2
+            invocations: |
+              tests --ignore=tests/security --ignore=tests/integration --ignore=tests/conformance --ignore=tests/load
           - name: services api 1
             invocations: |
               services/api/tests/mcp_api services/api/tests/copilot_api services/api/tests/deployment services/api/tests/ui_adapters_api services/api/tests/authz services/api/tests/runtime_api services/api/tests/catalog services/api/tests/authz_claim_mapping services/api/tests/runtime_planes services/api/tests/reports services/api/tests/actions_api services/api/tests/ingest services/api/tests/gateway_api services/api/tests/realtime
