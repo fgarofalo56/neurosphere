@@ -1,6 +1,6 @@
 """Select the python tests a docs-only pull request can break, for ci.yml `python-docs-guard`.
 
-A docs-only PR (see classify_changes.py) skips the four python test shards. Many tests still
+A docs-only PR (see classify_changes.py) skips the python test shards. Many tests still
 read documentation: runbooks, the API reference, ADRs, PRPs, the changelog, evidence files and
 marketing claims. This script finds them so a docs edit cannot break them unseen.
 
