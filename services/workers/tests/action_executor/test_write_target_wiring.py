@@ -170,7 +170,15 @@ def test_settings_default_off_and_read_their_own_prefixes(
 
 def test_registered_names_are_the_action_connector_names() -> None:
     assert (
-        frozenset({"foundry-model-swap", "apim-gateway", "deploy-orchestrator", "platform-control"})
+        frozenset(
+            {
+                "foundry-model-swap",
+                "apim-gateway",
+                "deploy-orchestrator",
+                "platform-control",
+                "unity-catalog-lineage-push",  # PRP-121
+            }
+        )
         == SUPPORTED_WRITE_CONNECTORS
     )
 

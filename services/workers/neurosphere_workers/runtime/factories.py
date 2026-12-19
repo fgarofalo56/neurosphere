@@ -2255,6 +2255,11 @@ async def register_write_targets(
             _skipped("platform_control", "platform_control_settings_invalid")
         else:
             register_platform_control_target(registry, platform_control, settings=platform_settings)
+    # PRP-121: lineage push-back (off by default; no Unity transport is verified yet, so an
+    # enabled deployment logs unity_lineage_rest_unverified and lineage_push stays advisory).
+    from neurosphere_workers.actions.lineage_push import build_lineage_push_targets
+
+    build_lineage_push_targets(registry, cloud=settings.cloud_profile.cloud.value)
     return registry.names()
 
 

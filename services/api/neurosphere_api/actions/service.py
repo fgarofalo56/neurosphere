@@ -71,7 +71,9 @@ GOVERNED_ROUTE_REQUIRED: Final = "governed_route_required"
 #: Kinds whose diff only a dedicated route may compile (never caller-supplied).
 #: ``budget_cap_change`` is deliberately absent: the generic route stays PRP-34's approval-gated
 #: cap change (it can raise or restore a cap); the cut-off route adds server-made evidence.
-GOVERNED_ROUTE_KINDS: Final = frozenset({GATEWAY_POLICY_APPLY_KIND})
+#: ``lineage_push`` (PRP-121): only the lineage-export draft route builds the export from
+#: presented, in-scope edges; a caller-built export could name edges the caller cannot see.
+GOVERNED_ROUTE_KINDS: Final = frozenset({GATEWAY_POLICY_APPLY_KIND, "lineage_push"})
 
 
 def _reason(exc: NeuroSphereError) -> str:

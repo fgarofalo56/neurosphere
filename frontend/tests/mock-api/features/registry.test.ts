@@ -11,6 +11,7 @@ import { handle as catalogApproval } from "./catalog-approval.ts";
 import { handle as catalogAccess } from "./catalog-access.ts";
 import { handle as catalogIdentity } from "./catalog-identity.ts";
 import { handle as catalogLabels } from "./catalog-labels.ts";
+import { handle as catalogLineageExport } from "./catalog-lineage-export.ts";
 import { handle as catalogRegistration } from "./catalog-registration.ts";
 import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 import { handle as curation } from "./curation.ts";
@@ -40,6 +41,7 @@ describe("feature mock registry", () => {
       curation,
       catalogAccess,
       catalogLabels,
+      catalogLineageExport,
       catalogApproval,
       catalogRegistration,
       catalogIdentity,

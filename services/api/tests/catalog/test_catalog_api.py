@@ -469,6 +469,9 @@ def test_all_catalog_routes_declare_permissions() -> None:
         (f"{PREFIX}/labels/domains/{{domain}}/mappings", ("GET",)): read,
         (f"{PREFIX}/labels/domains/{{domain}}/unmapped", ("GET",)): read,
         (f"{PREFIX}/labels/domains/{{domain}}/mappings/{{mapping_id}}", ("PUT",)): curate,
+        # PRP-121 item 5: lineage export preview and lineage_push drafts.
+        (f"{PREFIX}/lineage-export/domains/{{domain}}/preview", ("GET",)): read,
+        (f"{PREFIX}/lineage-export/domains/{{domain}}/drafts", ("POST",)): ("action.propose",),
         (f"{PREFIX}/import", ("POST",)): curate,
         (f"{PREFIX}/export", ("GET",)): ("data.export",),
         (f"{PREFIX}/recertifications", ("GET",)): read,
