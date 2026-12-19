@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `6c7fd06e6112189f0cc75e56491b34bda0b81aa1`. Generated: 2026-12-18.
+> Source commit: `6a6a6d8dca09a5ab0bc5288bb4e15d46a29a3a4c`. Generated: 2026-12-19.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 309 operations on 265 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 313 operations on 269 paths.
 
 ## Status and verification
 
@@ -142,6 +142,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | PUT | `/api/v1/catalog/labels/domains/{domain}/mappings/{mapping_id}` | Create or replace a label mapping |
 | catalog | GET | `/api/v1/catalog/labels/domains/{domain}/status` | Customer label coverage |
 | catalog | GET | `/api/v1/catalog/labels/domains/{domain}/unmapped` | Customer labels no mapping covers |
+| catalog | POST | `/api/v1/catalog/lineage-export/domains/{domain}/drafts` | Draft a lineage push |
+| catalog | GET | `/api/v1/catalog/lineage-export/domains/{domain}/preview` | Preview a lineage push |
 | catalog | POST | `/api/v1/catalog/lineage/impact` | Impact |
 | catalog | POST | `/api/v1/catalog/lineage/neighbors` | Neighbors |
 | catalog | GET | `/api/v1/catalog/mcp-servers/{entity_id}/publication` | Mcp Publication Status |
@@ -177,6 +179,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | catalog | PUT | `/catalog/labels/domains/{domain}/mappings/{mapping_id}` | Create or replace a label mapping |
 | catalog | GET | `/catalog/labels/domains/{domain}/status` | Customer label coverage |
 | catalog | GET | `/catalog/labels/domains/{domain}/unmapped` | Customer labels no mapping covers |
+| catalog | POST | `/catalog/lineage-export/domains/{domain}/drafts` | Draft a lineage push |
+| catalog | GET | `/catalog/lineage-export/domains/{domain}/preview` | Preview a lineage push |
 | catalog | POST | `/catalog/lineage/impact` | Impact |
 | catalog | POST | `/catalog/lineage/neighbors` | Neighbors |
 | catalog | GET | `/catalog/mcp-servers/{entity_id}/publication` | Mcp Publication Status |
@@ -1165,6 +1169,27 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `domain` (path, required)
 - Responses: `200` `UnmappedList`; `422` `HTTPValidationError`
 
+#### POST `/api/v1/catalog/lineage-export/domains/{domain}/drafts`
+
+**Preview/unverified**
+
+- Operation id: `draft_lineage_push_api_v1_catalog_lineage_export_domains__domain__drafts_post`
+- Summary: Draft a lineage push
+- Description: Draft a `lineage_push` action intent whose diff is the export the preview shows. The intent needs approval by someone other than the requester, and the confirmation binds the export digest. Where no write connector is registered the intent is advisory and nothing is written. Needs `action.propose` on the path domain; scope keys in the body are ignored.
+- Parameters: `domain` (path, required)
+- Request body: application/json: `LineageDraftBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/lineage-export/domains/{domain}/preview`
+
+**Preview/unverified**
+
+- Operation id: `preview_lineage_export_api_v1_catalog_lineage_export_domains__domain__preview_get`
+- Summary: Preview a lineage push
+- Description: What a lineage push for one domain would write: NeuroSphere's agent-to-data `reads` and `writes` edges whose grounding source has a reference in the target system, the objects the push would create (by name), skipped edge counts and whether push-back is available here. Only `asserted` and `curated` edges unless `include_inferred`; hidden edges never. Needs `data.read` on the path domain. Nothing is written.
+- Parameters: `domain` (path, required), `target_system` (query, required), `include_inferred` (query)
+- Responses: `200` `LineageExportPreview`; `422` `HTTPValidationError`
+
 #### POST `/api/v1/catalog/lineage/impact`
 
 - Operation id: `impact_api_v1_catalog_lineage_impact_post`
@@ -1480,6 +1505,27 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Description: Customer labels seen on the domain's assets that no mapping covers, with the number of assets carrying each. Unmapped labels never change an effective value. Needs `data.read`.
 - Parameters: `domain` (path, required)
 - Responses: `200` `UnmappedList`; `422` `HTTPValidationError`
+
+#### POST `/catalog/lineage-export/domains/{domain}/drafts`
+
+**Preview/unverified** **Deprecated**
+
+- Operation id: `draft_lineage_push_catalog_lineage_export_domains__domain__drafts_post`
+- Summary: Draft a lineage push
+- Description: Draft a `lineage_push` action intent whose diff is the export the preview shows. The intent needs approval by someone other than the requester, and the confirmation binds the export digest. Where no write connector is registered the intent is advisory and nothing is written. Needs `action.propose` on the path domain; scope keys in the body are ignored.
+- Parameters: `domain` (path, required)
+- Request body: application/json: `LineageDraftBody` (required)
+- Responses: `200` `ActionView`; `422` `HTTPValidationError`
+
+#### GET `/catalog/lineage-export/domains/{domain}/preview`
+
+**Preview/unverified** **Deprecated**
+
+- Operation id: `preview_lineage_export_catalog_lineage_export_domains__domain__preview_get`
+- Summary: Preview a lineage push
+- Description: What a lineage push for one domain would write: NeuroSphere's agent-to-data `reads` and `writes` edges whose grounding source has a reference in the target system, the objects the push would create (by name), skipped edge counts and whether push-back is available here. Only `asserted` and `curated` edges unless `include_inferred`; hidden edges never. Needs `data.read` on the path domain. Nothing is written.
+- Parameters: `domain` (path, required), `target_system` (query, required), `include_inferred` (query)
+- Responses: `200` `LineageExportPreview`; `422` `HTTPValidationError`
 
 #### POST `/catalog/lineage/impact`
 

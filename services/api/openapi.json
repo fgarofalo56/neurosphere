@@ -14128,6 +14128,131 @@
         "title": "Limits",
         "type": "object"
       },
+      "LineageDraftBody": {
+        "description": "``POST .../drafts``. The export is built server-side from the caller's scope; cloud,\ncustomer, domain or edge keys in the body are ignored.",
+        "properties": {
+          "channel": {
+            "default": "rest",
+            "enum": [
+              "button",
+              "chat",
+              "rest",
+              "mcp"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "include_inferred": {
+            "default": false,
+            "title": "Include Inferred",
+            "type": "boolean"
+          },
+          "target_system": {
+            "enum": [
+              "unity_catalog",
+              "purview"
+            ],
+            "title": "Target System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_system",
+          "idempotency_key"
+        ],
+        "title": "LineageDraftBody",
+        "type": "object"
+      },
+      "LineageExportPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/PushAvailability"
+          },
+          "digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Digest"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "export_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Id"
+          },
+          "include_inferred": {
+            "title": "Include Inferred",
+            "type": "boolean"
+          },
+          "planned": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedName"
+            },
+            "title": "Planned",
+            "type": "array"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "target_system": {
+            "enum": [
+              "unity_catalog",
+              "purview"
+            ],
+            "title": "Target System",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "domain_id",
+          "target_system",
+          "include_inferred",
+          "export_id",
+          "digest",
+          "edges",
+          "planned",
+          "skipped",
+          "truncated",
+          "availability"
+        ],
+        "title": "LineageExportPreview",
+        "type": "object"
+      },
       "LineageImpactRequest": {
         "additionalProperties": false,
         "description": "Bounded impact paths (downstream = edges out) in the presented lineage.",
@@ -17143,6 +17268,30 @@
         "title": "PlanStepView",
         "type": "object"
       },
+      "PlannedName": {
+        "additionalProperties": false,
+        "description": "An object the push would create in the target, by name.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "external_metadata",
+              "relationship"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "PlannedName",
+        "type": "object"
+      },
       "PlannedResource": {
         "additionalProperties": false,
         "description": "One resource the apply will create or reuse (what the approver and maker confirm).",
@@ -18143,6 +18292,49 @@
           "override_ids"
         ],
         "title": "PresentedEdge",
+        "type": "object"
+      },
+      "PreviewEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "external_target_ref": {
+            "title": "External Target Ref",
+            "type": "string"
+          },
+          "relation_type": {
+            "enum": [
+              "reads",
+              "writes"
+            ],
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "target_id",
+          "relation_type",
+          "external_target_ref",
+          "status",
+          "evidence_count"
+        ],
+        "title": "PreviewEdge",
         "type": "object"
       },
       "PriceEntry": {
@@ -19342,6 +19534,41 @@
           "pointer"
         ],
         "title": "PublishRefusalView",
+        "type": "object"
+      },
+      "PushAvailability": {
+        "additionalProperties": false,
+        "description": "Whether an approved push can be applied in this deployment; ``reason`` when not.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "system": {
+            "enum": [
+              "unity_catalog",
+              "purview"
+            ],
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "available"
+        ],
+        "title": "PushAvailability",
         "type": "object"
       },
       "QualityResponse": {
@@ -36864,6 +37091,129 @@
         ]
       }
     },
+    "/api/v1/catalog/lineage-export/domains/{domain}/drafts": {
+      "post": {
+        "description": "Draft a `lineage_push` action intent whose diff is the export the preview shows. The intent needs approval by someone other than the requester, and the confirmation binds the export digest. Where no write connector is registered the intent is advisory and nothing is written. Needs `action.propose` on the path domain; scope keys in the body are ignored.",
+        "operationId": "draft_lineage_push_api_v1_catalog_lineage_export_domains__domain__drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineageDraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft a lineage push",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/lineage-export/domains/{domain}/preview": {
+      "get": {
+        "description": "What a lineage push for one domain would write: NeuroSphere's agent-to-data `reads` and `writes` edges whose grounding source has a reference in the target system, the objects the push would create (by name), skipped edge counts and whether push-back is available here. Only `asserted` and `curated` edges unless `include_inferred`; hidden edges never. Needs `data.read` on the path domain. Nothing is written.",
+        "operationId": "preview_lineage_export_api_v1_catalog_lineage_export_domains__domain__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_system",
+            "required": true,
+            "schema": {
+              "enum": [
+                "unity_catalog",
+                "purview"
+              ],
+              "title": "Target System",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inferred",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inferred",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageExportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview a lineage push",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/lineage/impact": {
       "post": {
         "operationId": "impact_api_v1_catalog_lineage_impact_post",
@@ -46578,6 +46928,131 @@
           }
         },
         "summary": "Customer labels no mapping covers",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/lineage-export/domains/{domain}/drafts": {
+      "post": {
+        "deprecated": true,
+        "description": "Draft a `lineage_push` action intent whose diff is the export the preview shows. The intent needs approval by someone other than the requester, and the confirmation binds the export digest. Where no write connector is registered the intent is advisory and nothing is written. Needs `action.propose` on the path domain; scope keys in the body are ignored.",
+        "operationId": "draft_lineage_push_catalog_lineage_export_domains__domain__drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineageDraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft a lineage push",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/lineage-export/domains/{domain}/preview": {
+      "get": {
+        "deprecated": true,
+        "description": "What a lineage push for one domain would write: NeuroSphere's agent-to-data `reads` and `writes` edges whose grounding source has a reference in the target system, the objects the push would create (by name), skipped edge counts and whether push-back is available here. Only `asserted` and `curated` edges unless `include_inferred`; hidden edges never. Needs `data.read` on the path domain. Nothing is written.",
+        "operationId": "preview_lineage_export_catalog_lineage_export_domains__domain__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_system",
+            "required": true,
+            "schema": {
+              "enum": [
+                "unity_catalog",
+                "purview"
+              ],
+              "title": "Target System",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inferred",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inferred",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineageExportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview a lineage push",
         "tags": [
           "catalog"
         ]

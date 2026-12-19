@@ -1,6 +1,7 @@
 ---
 name: PRP-121-unity-catalog-connector-and-lineage-push-back
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 121
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W28
 branch: prp-121-unity-catalog-lineage
 allow_parallel: true
-issues: []
+issues: [585, 592, 593]
 ---
 
 # PRP-121: Unity Catalog connector and lineage push-back
@@ -32,13 +33,13 @@ Out of scope: the Purview read connector, label mapping, precedence and banners 
 - Owner direction 2026-11-16: Purview and Unity Catalog were in the owner's original one-line product description; every identified gap is to be planned; design entry PRP-121 and section 8 item 11 ("only where a verified API accepts custom lineage").
 
 ## Acceptance criteria
-- [ ] Verification record: `docs/connectors/verification/unity-catalog.md` (every template heading) records, per signal (table and column tags, classifications, table lineage read; external or custom lineage create, read-back and delete), the documented endpoint or system table, least-privilege privilege for read and, separately, for write, authentication method with the workload identity, rate limits, the table identifier format, Azure Commercial and Government availability, and "not found" where absent; a "Lineage write" section appended to `docs/connectors/verification/purview.md` records the same for Purview custom lineage. `scripts/connector_estate_check.py` passes.
-- [ ] Given Unity tables (fixtures) whose identifiers match `resource_ref` of in-scope grounding sources under the normalisation rule added to PRP-120's `normalise_asset_ref`, When the runner ticks, Then their tags and classifications appear as `external_labels` with `system: unity_catalog` through PRP-120's projection, the effective sensitivity follows PRP-120's precedence and mappings, and verified table lineage between matched tables becomes `inferred` `depends_on` edges; unmatched tables are counted; any table-lineage query is a fixed constant with a column allowlist (no generated SQL).
-- [ ] Given in-scope `reads`/`writes` edges from agents to grounding sources that have an external reference for the target system, When a user with `action.propose` calls `POST /api/v1/catalog/lineage-export/domains/{domain}/drafts` for `purview` or `unity_catalog`, Then a `lineage_push` intent is drafted whose diff is a `LineageEdgeExport` (at most 500 edges, deterministic `export_id`, evidence ids), only `asserted` and `curated` edges by default, hidden edges never; the preview route shows the same edges before drafting.
+- [x] Verification record: `docs/connectors/verification/unity-catalog.md` (every template heading) records, per signal (table and column tags, classifications, table lineage read; external or custom lineage create, read-back and delete), the documented endpoint or system table, least-privilege privilege for read and, separately, for write, authentication method with the workload identity, rate limits, the table identifier format, Azure Commercial and Government availability, and "not found" where absent; a "Lineage write" section appended to `docs/connectors/verification/purview.md` records the same for Purview custom lineage. `scripts/connector_estate_check.py` passes.
+- [x] Given Unity tables (fixtures) whose identifiers match `resource_ref` of in-scope grounding sources under the normalisation rule added to PRP-120's `normalise_asset_ref`, When the runner ticks, Then their tags and classifications appear as `external_labels` with `system: unity_catalog` through PRP-120's projection, the effective sensitivity follows PRP-120's precedence and mappings, and verified table lineage between matched tables becomes `inferred` `depends_on` edges; unmatched tables are counted; any table-lineage query is a fixed constant with a column allowlist (no generated SQL).
+- [x] Given in-scope `reads`/`writes` edges from agents to grounding sources that have an external reference for the target system, When a user with `action.propose` calls `POST /api/v1/catalog/lineage-export/domains/{domain}/drafts` for `purview` or `unity_catalog`, Then a `lineage_push` intent is drafted whose diff is a `LineageEdgeExport` (at most 500 edges, deterministic `export_id`, evidence ids), only `asserted` and `curated` edges by default, hidden edges never; the preview route shows the same edges before drafting.
 - [ ] Executor path: the intent requires approval, the requester cannot approve it, the confirmation hash binds the exact export digest, the executor rechecks permission before apply, writes audit before and after, applies, verifies by reading back from the target that exactly the exported edges exist, and rolls back (removes what it wrote) when verify fails; a dry run lists every object it would create, by name, with nothing written.
-- [ ] Disabled unless verified: for a target where item 1 did not verify create, read-back and delete, no write connector is registered, the intent stays advisory with "no supported write connector", and the labels page says "push-back not available for <system>: <reason>"; `NS_LINEAGE_PUSH_ENABLED` defaults to false.
-- [ ] Government: a Government deployment pushes only to targets in its own cloud on hosts verified for Government, otherwise the target is not registered; no lineage, label or id crosses clouds (recording-transport test). No token, secret or response body in logs, audit, status documents or intent views (leak test).
-- [ ] Authorization: preview needs `data.read` (audited read `catalog.lineage_export_preview`), drafting needs `action.propose` in the domain; deny cases pass for no role, wrong domain, wrong customer, wrong cloud and expired assignment; body-supplied scope ignored.
+- [x] Disabled unless verified: for a target where item 1 did not verify create, read-back and delete, no write connector is registered, the intent stays advisory with "no supported write connector", and the labels page says "push-back not available for <system>: <reason>"; `NS_LINEAGE_PUSH_ENABLED` defaults to false.
+- [x] Government: a Government deployment pushes only to targets in its own cloud on hosts verified for Government, otherwise the target is not registered; no lineage, label or id crosses clouds (recording-transport test). No token, secret or response body in logs, audit, status documents or intent views (leak test).
+- [x] Authorization: preview needs `data.read` (audited read `catalog.lineage_export_preview`), drafting needs `action.propose` in the domain; deny cases pass for no role, wrong domain, wrong customer, wrong cloud and expired assignment; body-supplied scope ignored.
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `openapi.json` regenerated; the live Unity read and any live push recorded OPEN for PRP-136.
 
 ## Clarifications (decided)
@@ -52,6 +53,8 @@ Out of scope: the Purview read connector, label mapping, precedence and banners 
 | 6 | Least privilege | One broad role; separate read and write | Separate: the read connector's identity never holds the write privilege; exact privileges written from documentation in item 1; granting them is an operator step |
 | 7 | Self-approval (GD-20: who approves each governance action kind) | Default review policy; pinned | Pinned: `lineage_push` is added to PRP-108's `PINNED_NO_SELF_APPROVAL` with one line |
 | 8 | Priority | P1; P2 | Decided by the owner 2026-11-16 (GD-42): PRP-120 (Purview) and PRP-121 (Unity Catalog) are P1, because the original product description named both. Here: `priority: P1` in this PRP's frontmatter |
+| 9 | Push targets | Purview and Unity; Unity only | Decided by the owner 2026-12-18: Unity Catalog only. Purview lineage push is not built (retiring, end of support 2027-11-12); `purview_lineage` routes to a connector that is never registered. Fabric lineage push belongs to issue #585. Government: Unity read and push not built; coverage shows `unity_catalog_not_supported_in_government` (#592) |
+| 10 | Unity push without verified REST | Register anyway; build and keep unregistered | Build the connector, executor wiring and dry run against fakes; register nothing until create, read-back and delete are verified (#593) |
 
 ## Context manifest
 
@@ -250,20 +253,31 @@ Lineage push-back everywhere: only where a verified API accepts custom lineage w
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-121-unity-catalog-lineage | verification record; Purview lineage write recorded do-not-build (retiring) |
+| 2 | done | same | Unity read connector (Commercial only), Unity three-level name rule, Government coverage gate |
+| 3 | done | same | core `lineage_export`: build, digest, diff, read-back |
+| 4 | done | same | `UnityLineagePushConnector` over a port, fakes only; no Purview connector (owner decision) |
+| 5 | done | same | targets rows, pinned self-approval, worker builder, preview and drafts routes, panel, mock |
+| 6 | done | same | one call in `register_write_targets` (the API reuses it); registers nothing until #593 |
+| 7 | done | same | ABAC negatives and `lineage_push` execution security suite |
+| 8 | done | same | runbook, changelog, nav, Tier-3 regenerated |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-19, branch `prp-121-unity-catalog-lineage` (one PR for all items).
+- Scope decision (owner, 2026-12-18): Unity Catalog only. The Purview push target stays not built, reason "retiring (end of support 2027-11-12)"; `purview.md` "Lineage write" records it as do-not-build. Fabric lineage push belongs to #585. Government: Unity read and push are not built, and label coverage shows `unity_catalog_not_supported_in_government` (#592).
+- Item 1 outcome: U-11 read half resolved. Tags (`system.information_schema.table_tags` and `column_tags`), governed tag keys (`system.tags.governed_tags`, Beta) and table lineage (`system.access.table_lineage`) are documented system tables, read through the Statement Execution API with fixed constant queries. Classifications are the `class.*` governed tags. External lineage create, list and delete are documented as CLI commands on Microsoft Learn; the REST paths are only on docs.databricks.com and were not verified, so the Unity push target is not registered (#593). Purview custom lineage write: not evaluated (retiring).
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can a governance lead propose, approve and verify a lineage push without reading code; is the "not available" state visible where it applies):
+  - `connectors/sdk-python/neurosphere_connector/descriptor.py` and its token-scope test (not in ownership): `token_scopes` now accepts `<application id>/.default`, which Azure Databricks needs (resource 2ff814a6-3304-4ab8-85cb-cd0e6f879c1d).
+  - `packages/core/neurosphere_core/catalog/labels/coverage.py` and its test (not in ownership): the Government gate for `unity_catalog`, as the orchestrator asked (#592).
+  - `services/api/neurosphere_api/actions/service.py` (not in ownership): `lineage_push` joins `GOVERNED_ROUTE_KINDS`, so the generic, chat and MCP paths cannot draft a caller-built export.
+  - Item 6: the API reuses `register_write_targets`, so the single worker call also covers the API startup hook; `runtime/builders/write_targets.py` is unchanged.
+  - `ACTION_CONNECTORS["lineage_push"]` and the `purview_lineage` override are confined to `lineage_push` (`connector_names_for` filters the override by kind).
+  - The connector's generic catalog guards needed no change: `_refuse_connector_labels` already refuses every non-`manual` label (so `unity_catalog` too), and Unity lineage edges are `depends_on` with a `labels` id segment that neither the generic routes nor the edge-assertion route can write.
+  - Handoff markers outside ownership updated: `test_normalise.py` (Unity now has a rule), `test_self_approval_pin.py`, `test_targets_rows.py`, `test_write_target_wiring.py`, `test_review_completion.py`, `test_planes_builder.py`, `test_estate_validators.py`, `test_coverage_routes.py`, the catalog API permission map, the alias count.
+  - The preview loads on request, so the labels page manifest calls are unchanged.
+- Acceptance: criteria 1, 2, 3, 5, 6, 7 met against fakes. Criterion 4 partial: the full executor path (approval, self-approval refused, digest binding, recheck, audit, apply, read-back verify, rollback, dry run by name) passes against a fake Unity store, but no deployment registers a target until #593.
+- Descoped items: Purview lineage push connector (owner decision); Unity REST transport (#593).
+- OPEN gates: live Unity read in an approved Commercial workspace with the operator's grants; any live push, read-back and rollback (PRP-136, after #593). Snyk is run by the orchestrator.
+- Env vars for the operator: `NS_LINEAGE_PUSH_ENABLED` (default false), `NS_LINEAGE_PUSH_UNITY_WORKSPACE_HOST`, `NS_LINEAGE_PUSH_PURVIEW_ACCOUNT` (recorded only; Purview is never built). Read setup is the `unity_catalog` connector config (`workspace_host`, `warehouse_id`, `catalogs`, `read_lineage`) and the managed identity grants in `docs/runbooks/lineage-push-back.md`.
+- Follow-up issues: #593 (new); #585 and #592 referenced.
+- Product check (can a governance lead propose, approve and verify a lineage push without reading code; is the "not available" state visible where it applies): partly. The Customer labels page previews the edges and every object a push would create and drafts an approval-gated intent; the "push-back not available" reason shows for Purview, for Government and while push is off. Approve and verify cannot happen in a deployment until #593 registers a target.

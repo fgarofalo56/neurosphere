@@ -641,7 +641,11 @@
     "GET /catalog/labels/domains/{domain}/status label_status",
     "GET /catalog/labels/domains/{domain}/mappings list_mappings",
     "GET /catalog/labels/domains/{domain}/unmapped list_unmapped",
-    "PUT /catalog/labels/domains/{domain}/mappings/{mapping_id} put_mapping"
+    "PUT /catalog/labels/domains/{domain}/mappings/{mapping_id} put_mapping",
+    "GET /api/v1/catalog/lineage-export/domains/{domain}/preview preview_lineage_export",
+    "POST /api/v1/catalog/lineage-export/domains/{domain}/drafts draft_lineage_push",
+    "GET /catalog/lineage-export/domains/{domain}/preview preview_lineage_export",
+    "POST /catalog/lineage-export/domains/{domain}/drafts draft_lineage_push"
   ],
   "shared": {
     "action_service": {

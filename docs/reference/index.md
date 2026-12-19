@@ -1,14 +1,14 @@
 # Reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `6c7fd06e6112189f0cc75e56491b34bda0b81aa1`. Generated: 2026-12-18.
+> Source commit: `6a6a6d8dca09a5ab0bc5288bb4e15d46a29a3a4c`. Generated: 2026-12-19.
 > Sources: see each page.
 
 Generated reference pages. They are rebuilt from committed inputs and checked for drift by `tests/docs/test_reference_coverage.py`.
 
 | Page | Contents | Count |
 |---|---|---|
-| [API reference](api.md) | Every REST operation plus the error taxonomy | 309 operations |
+| [API reference](api.md) | Every REST operation plus the error taxonomy | 313 operations |
 | [Connector SDK (Python)](sdk-python.md) | Public symbols of the Python SDK | 52 symbols |
 | [Connector SDK (TypeScript)](sdk-ts.md) | Exports of the TypeScript SDK | 41 symbols |
 | [MCP reference](mcp.md) | Tools with scope requirements, and resources | 12 tools |
