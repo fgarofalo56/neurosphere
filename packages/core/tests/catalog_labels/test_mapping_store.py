@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from catalog_access.access_helpers import NS  # pyright: ignore[reportMissingImports]
 from neurosphere_core.admin import InMemoryAdminConfigRepository, validate_admin_body
 from neurosphere_core.catalog.labels import LabelMappingStore, LabelResolver
 from neurosphere_core.errors import InvalidSchemaError
 
-from .labels_support import NS, domain_id, labelled, mapping
+from .labels_support import domain_id, labelled, mapping
 
 ACTOR = f"commercial:{NS}:entra:person:p-" + "0c" * 32
 BODY = mapping([("classification", "x", ["pii"], "internal")])

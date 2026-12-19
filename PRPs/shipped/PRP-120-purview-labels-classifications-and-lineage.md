@@ -1,6 +1,7 @@
 ---
 name: PRP-120-purview-labels-classifications-and-lineage
-status: backlog
+status: shipped
+shipped: 2026-12-19
 priority: P1
 order: 120
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-117-connector-runner-and-estate
 wave: W27
 branch: prp-120-purview-labels
 allow_parallel: true
-issues: []
+issues: [585, 586, 587, 588, 589, 590]
 ---
 
 # PRP-120: Purview labels, classifications and lineage
@@ -54,6 +55,7 @@ Out of scope: Unity Catalog and lineage push-back to Purview or Unity (PRP-121);
 | 7 | Matching | Name match; resource reference | Resource reference only, normalised by rules recorded in item 1 (Purview's documented asset identifier against `resource_ref`); never by display name |
 | 8 | How the connector writes | Connector updates the catalog; runner binding | ASSUMPTION: the label projection is bound to kind `purview` through PRP-117's per-kind binding hook (same mechanism as PRP-118 Clarification 7): PRP-117 declares the `neurosphere.connector_bindings` entries, this PRP writes `projections/labels/binding.py` exposing `BINDING` (kind `purview`) and `UNITY_BINDING` (kind `unity_catalog`, the same projection with the Unity normalisation rule PRP-121 supplies); the connector holds no store client and nothing under `connector_runner/` is edited |
 | 9 | Priority | P1; P2 | Decided by the owner 2026-11-16 (GD-42): PRP-120 (Purview) and PRP-121 (Unity Catalog) are P1, because the original product description named both. Here: `priority: P1` in this PRP's frontmatter |
+| 10 | Owner scope decision 2026-12-18 | Full Purview connector; thin read-only | Purview data governance is retired (end of support 2027-11-12, #585). Model, mapping, precedence, API and screens are cloud-neutral; the connector is thin, read-only, existing accounts only, shown as retiring; Government is classifications and lineage only, labels not supported there (Deviation, see Completion note) |
 
 ## Context manifest
 
@@ -250,20 +252,27 @@ Writing labels, classifications or lineage into Purview (push-back is PRP-121 an
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-120-purview-labels | verification record; Purview retiring, thin read-only scope |
+| 2 | done | same | label model, GD-11 precedence, coverage, access engine wiring |
+| 3 | done | same | thin read-only Purview connector, Commercial only |
+| 4 | done | same | label projection, runner binding, lineage edges |
+| 5 | done | same | label routes, mapping API, generic-route guard, access wiring |
+| 6 | done | same | admin page, banner, nav, mock, mounts on access page and policy editor |
+| 7 | done | same | grounding source rows on the entity page |
+| 8 | done | same | security suite, runbook, changelog, Tier-3 regenerated |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-19, branch `prp-120-purview-labels` (one PR for all items).
+- Scope decision (owner, 2026-12-18, issue #585): Purview data governance is retired (no new accounts, end of support 2027-11-12, successor Fabric OneLake catalog). The label model, steward mapping, GD-11 precedence, label API, admin page, banner and entity rows are cloud-neutral. The Purview connector is thin, read-only and for existing accounts only, shown as "retiring" with the 2027-11-12 date on the banner, the page, the runbook and the coverage page. Data Map labels are preview-only and unsupported in Azure Government, so Government runs are refused and the page says labels are not supported there.
+- Item 1 outcome: asset search with classification and label fields, classifications per entity and lineage per entity are documented (Data Map data plane, 2023-09-01). The field that carries a sensitivity label was not found (OPEN, #588); only classifications and lineage are read. U-10 read half: partly resolved.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can a compliance officer map Purview labels and see them change the answers, without reading code):
+  - `services/api/neurosphere_api/catalog/service.py` (not in ownership): the generic create, import and update paths refuse connector-written labels (`connector_labels_not_writable`); only `manual` labels pass.
+  - `connectors/reference/purview` supports Commercial only; Government is refused with `connector_cloud_unsupported`.
+  - Mapping routes carry the domain in the path (`/domains/{domain}/status|mappings|unmapped`), including status, not the bare `/status` the PRP text names.
+  - The banner mount on the policy editor sits in `PolicyEditorPage.tsx`; no mount on the map, which shows no sensitivity. The entity page rows use the entity's declared value and labels, not a computed effective value (#587).
+  - Handoff markers outside ownership updated for the newly built kind (connector runner role tests, `registry.test.ts`, catalog API inventory), `estate-coverage.md` regenerated.
+- Descoped items: per-row `sensitivity_source` column on the access table (#586); per-entity effective value API (#587); sensitivity-label read (#588).
+- OPEN gates: live Purview read in an approved Commercial account with Data Reader granted by the operator (PRP-136, #590); three-theme axe, Playwright spec and visual baseline for the new admin nav entry (#589).
+- Env vars for the operator: none. Setup is the `purview` connector config (`account_name`, `collections`, `read_lineage`), the managed identity and the Data Reader role (`docs/runbooks/customer-labels.md`).
+- Follow-up issues: #586, #587, #588, #589, #590.
+- Product check (can a compliance officer map Purview labels and see them change the answers, without reading code): yes in fakes and mock. The Customer labels page lists unmapped labels, a steward maps them with a reviewed, audited change, and the access answer then finds a PII asset labelled only in the customer catalog, with its source and the banner. Not checked against a real account.

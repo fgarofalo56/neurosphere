@@ -8,8 +8,10 @@ from catalog_access.access_helpers import (  # pyright: ignore[reportMissingImpo
     build_world,
     make_engine,
 )
+from neurosphere_contracts.catalog.v1.label_mapping import LabelMapping
 from neurosphere_core.catalog.graph.access import AccessQuery
-from neurosphere_core.catalog.labels import LabelResolver
+from neurosphere_core.catalog.labels import LabelResolver, SystemConnection
+from neurosphere_core.scope import IdentityScope
 
 from .labels_support import connection, labelled, mapping
 
@@ -17,18 +19,18 @@ MAP = mapping([("classification", "finance-pii", ["pii"], "confidential")])
 
 
 class _Maps:
-    def __init__(self, *maps: object) -> None:
+    def __init__(self, *maps: LabelMapping) -> None:
         self._maps = maps
 
-    async def mappings(self, scope: object) -> list[object]:
+    async def mappings(self, scope: IdentityScope) -> list[LabelMapping]:
         return list(self._maps)
 
 
 class _Conns:
-    def __init__(self, *conns: object) -> None:
+    def __init__(self, *conns: SystemConnection) -> None:
         self._conns = conns
 
-    async def connections(self, scope: object) -> list[object]:
+    async def connections(self, scope: IdentityScope) -> list[SystemConnection]:
         return list(self._conns)
 
 
@@ -65,7 +67,7 @@ async def test_without_labels_the_answer_is_neurosphere_only_and_not_connected()
 
 async def test_unreadable_mappings_never_lower_declared_values() -> None:
     class Broken:
-        async def mappings(self, scope: object) -> list[object]:
+        async def mappings(self, scope: IdentityScope) -> list[LabelMapping]:
             raise RuntimeError("down")
 
     world = await _world()

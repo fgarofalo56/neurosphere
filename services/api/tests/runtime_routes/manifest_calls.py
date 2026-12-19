@@ -283,6 +283,14 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
     ),
     # PRP-117 item 6: the estate coverage rows (customer-level config.manage).
     "/admin/sources/coverage": (*_SHELL, ApiCall("/api/v1/admin/sources/coverage")),
+    # PRP-120 item 6: the customer labels page reads the status, the mappings and the unmapped
+    # labels of the selected domain.
+    "/admin/labels": (
+        *_SHELL,
+        ApiCall("/api/v1/catalog/labels/domains/{domain}/status"),
+        ApiCall("/api/v1/catalog/labels/domains/{domain}/mappings"),
+        ApiCall("/api/v1/catalog/labels/domains/{domain}/unmapped"),
+    ),
     "/admin/gateways": _SHELL,
     "/admin/catalog-import": _SHELL,
     "/admin/pricing": (

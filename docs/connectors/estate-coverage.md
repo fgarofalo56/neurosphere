@@ -19,5 +19,5 @@ verification file says. For the hand-written inventory see
 | github_issues | GitHub Issues (ticketing) | not_built | Not built yet: scheduled in PRP-133. | n/a | n/a | none (not built) |
 | m365_copilot | Microsoft 365 Copilot and Copilot Studio | not_built | Not built yet: scheduled in PRP-122. | n/a | n/a | none (not built) |
 | openai_enterprise | ChatGPT Enterprise | not_built | Not built yet: scheduled in PRP-124. | n/a | n/a | none (not built) |
-| purview | Microsoft Purview | not_built | Not built yet: scheduled in PRP-120. | n/a | n/a | none (not built) |
+| purview | Microsoft Purview (retiring, end of support 2027-11-12) | built | - | commercial | `purview.azure.com` | [purview.md](verification/purview.md) |
 | unity_catalog | Databricks Unity Catalog | not_built | Not built yet: scheduled in PRP-121. | n/a | n/a | none (not built) |
