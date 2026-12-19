@@ -5308,6 +5308,11 @@
         "title": "Classification",
         "type": "string"
       },
+      "ClientId": {
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        "title": "ClientId",
+        "type": "string"
+      },
       "Cloud": {
         "enum": [
           "commercial",
@@ -8755,6 +8760,115 @@
         "title": "EnforcementMode",
         "type": "string"
       },
+      "EntitlementView": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "enum": [
+              "read",
+              "write",
+              "admin"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "access_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Reason"
+          },
+          "edge_id": {
+            "title": "Edge Id",
+            "type": "string"
+          },
+          "first_observed": {
+            "title": "First Observed",
+            "type": "string"
+          },
+          "grant_kind": {
+            "title": "Grant Kind",
+            "type": "string"
+          },
+          "last_observed": {
+            "title": "Last Observed",
+            "type": "string"
+          },
+          "plane": {
+            "enum": [
+              "control",
+              "data"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
+          "role_or_permission": {
+            "title": "Role Or Permission",
+            "type": "string"
+          },
+          "scope_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Ref"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "target_type": {
+            "title": "Target Type",
+            "type": "string"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          }
+        },
+        "required": [
+          "edge_id",
+          "target_id",
+          "target_type",
+          "target_name",
+          "grant_kind",
+          "role_or_permission",
+          "scope_ref",
+          "plane",
+          "access",
+          "access_reason",
+          "source",
+          "first_observed",
+          "last_observed",
+          "valid_to"
+        ],
+        "title": "EntitlementView",
+        "type": "object"
+      },
       "Entity": {
         "anyOf": [
           {
@@ -9918,6 +10032,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/McpServer"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkloadIdentity"
                 }
               ]
             },
@@ -11766,6 +11883,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/McpServer"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkloadIdentity"
                 }
               ]
             },
@@ -12317,6 +12437,137 @@
         "minLength": 1,
         "title": "Identifier",
         "type": "string"
+      },
+      "IdentityView": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "collected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected At"
+          },
+          "collection": {
+            "enum": [
+              "collected",
+              "partial",
+              "not_collected",
+              "failed"
+            ],
+            "title": "Collection",
+            "type": "string"
+          },
+          "collection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Reason"
+          },
+          "discovery": {
+            "title": "Discovery",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "entitlements": {
+            "items": {
+              "$ref": "#/components/schemas/EntitlementView"
+            },
+            "title": "Entitlements",
+            "type": "array"
+          },
+          "entitlements_truncated": {
+            "title": "Entitlements Truncated",
+            "type": "boolean"
+          },
+          "identity_id": {
+            "title": "Identity Id",
+            "type": "string"
+          },
+          "identity_kind": {
+            "title": "Identity Kind",
+            "type": "string"
+          },
+          "planes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Planes",
+            "type": "array"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "runs_as_edge_id": {
+            "title": "Runs As Edge Id",
+            "type": "string"
+          },
+          "runs_as_status": {
+            "title": "Runs As Status",
+            "type": "string"
+          },
+          "unmatched_targets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unmatched Targets"
+          }
+        },
+        "required": [
+          "identity_id",
+          "display_name",
+          "identity_kind",
+          "client_id",
+          "resource_id",
+          "discovery",
+          "runs_as_edge_id",
+          "runs_as_status",
+          "collection",
+          "collection_reason",
+          "collected_at",
+          "planes",
+          "unmatched_targets",
+          "entitlements",
+          "entitlements_truncated"
+        ],
+        "title": "IdentityView",
+        "type": "object"
       },
       "IgnoredItem": {
         "additionalProperties": false,
@@ -15843,7 +16094,7 @@
         "title": "Page[EdgeObservation]",
         "type": "object"
       },
-      "Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__": {
+      "Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__": {
         "additionalProperties": false,
         "properties": {
           "items": {
@@ -15890,6 +16141,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/McpServer"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkloadIdentity"
                 }
               ]
             },
@@ -15915,7 +16169,7 @@
         "required": [
           "items"
         ],
-        "title": "Page[Union[Person, Agent, AgentVersion, ModelDeployment, GroundingSource, Tool, Service, Domain, Owner, Policy, RecommendationReference, RunReference, Grant, McpServer]]",
+        "title": "Page[Union[Person, Agent, AgentVersion, ModelDeployment, GroundingSource, Tool, Service, Domain, Owner, Policy, RecommendationReference, RunReference, Grant, McpServer, WorkloadIdentity]]",
         "type": "object"
       },
       "ParentDomainId": {
@@ -20541,6 +20795,13 @@
         "title": "ResourceGrantChange",
         "type": "object"
       },
+      "ResourceId": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "pattern": "^/subscriptions/[A-Za-z0-9._-]{1,128}(/[A-Za-z0-9._()-]{1,256}){0,40}$",
+        "title": "ResourceId",
+        "type": "string"
+      },
       "ResourceRef": {
         "maxLength": 1024,
         "minLength": 1,
@@ -21788,6 +22049,100 @@
         "title": "RuleKindStatusView",
         "type": "object"
       },
+      "RunAsRequest": {
+        "description": "Declare that ``subject_id`` runs as one workload identity.\n\nUnknown keys (including any cloud, customer or domain) are ignored, never used.",
+        "properties": {
+          "client_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "identity_kind": {
+            "enum": [
+              "app_registration",
+              "service_principal",
+              "managed_identity_system",
+              "managed_identity_user",
+              "entra_agent_id",
+              "other"
+            ],
+            "title": "Identity Kind",
+            "type": "string"
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "subject_id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Subject Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_id",
+          "identity_kind"
+        ],
+        "title": "RunAsRequest",
+        "type": "object"
+      },
+      "RunAsResponse": {
+        "additionalProperties": false,
+        "description": "The identity (created or reused) and the ``runs_as`` edge.",
+        "properties": {
+          "edge": {
+            "$ref": "#/components/schemas/RunsAsRelation"
+          },
+          "edge_created": {
+            "title": "Edge Created",
+            "type": "boolean"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/WorkloadIdentity"
+          },
+          "identity_created": {
+            "title": "Identity Created",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "identity",
+          "edge",
+          "identity_created",
+          "edge_created"
+        ],
+        "title": "RunAsResponse",
+        "type": "object"
+      },
       "RunReference": {
         "additionalProperties": false,
         "description": "Pointer to a run held in the telemetry store. Runs and spans are referenced, never replicated into the graph; no prompt or response body appears here. Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at).",
@@ -22050,6 +22405,144 @@
           "etag"
         ],
         "title": "RunView",
+        "type": "object"
+      },
+      "RunsAsRelation": {
+        "additionalProperties": false,
+        "description": "RUNS_AS relation. Source (an agent, agent version, tool, service or MCP server) runs as the target WorkloadIdentity. It states which identity the workload uses, not what that identity may do (see ENTITLED_TO). Every edge carries provenance, evidence_ids, confidence, first/last observation, validity interval, status and lock. Only curated edges may be locked; a curated edge carries its curation decision. Python validators: validate_canonical_id_fullmatch, validate_customer_segment_matches, validate_observation_order (first_observed <= last_observed), validate_validity_interval, validate_security_evidence_subset (security_evidence_ids is a subset of evidence_ids), validate_override_preserves_security_evidence (a new edge version keeps every prior security_evidence_ids entry), validate_lock_expiry_after_decision.",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "curation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Curation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/Etag"
+          },
+          "evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "first_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:runs_as:[a-z0-9._/=-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_observed": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "lock": {
+            "$ref": "#/components/schemas/Lock"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "relation_type": {
+            "const": "runs_as",
+            "title": "Relation Type",
+            "type": "string"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "security_evidence_ids": {
+            "items": {
+              "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__EvidenceId"
+            },
+            "maxItems": 1000,
+            "title": "Security Evidence Ids",
+            "type": "array"
+          },
+          "source_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|tool|service|mcp_server):[a-z0-9._/=-]+$",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RelationStatus"
+          },
+          "target_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:workload_identity:[a-z0-9._/=-]+$",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/Validity"
+          },
+          "version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "relation_type",
+          "version",
+          "etag",
+          "source_id",
+          "target_id",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "provenance",
+          "evidence_ids",
+          "security_evidence_ids",
+          "confidence",
+          "first_observed",
+          "last_observed",
+          "validity",
+          "status",
+          "lock",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RunsAsRelation",
         "type": "object"
       },
       "SamplingRate": {
@@ -24185,6 +24678,40 @@
         "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._/=-]+$",
         "title": "SubjectId",
         "type": "string"
+      },
+      "SubjectIdentityResponse": {
+        "additionalProperties": false,
+        "description": "A subject's run-as identities, their in-scope entitlements and collection state.",
+        "properties": {
+          "domain_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Domain Ids",
+            "type": "array"
+          },
+          "identities": {
+            "items": {
+              "$ref": "#/components/schemas/IdentityView"
+            },
+            "title": "Identities",
+            "type": "array"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "subject_id"
+        ],
+        "title": "SubjectIdentityResponse",
+        "type": "object"
       },
       "SubmitBody": {
         "additionalProperties": false,
@@ -26374,6 +26901,163 @@
           "domains"
         ],
         "title": "WorkerAccessView",
+        "type": "object"
+      },
+      "WorkloadIdentity": {
+        "additionalProperties": false,
+        "description": "Workload identity an agent, tool, service or MCP server runs as (an Entra app registration, service principal or managed identity). It records who the workload is and where the record came from; the access it holds is carried on ENTITLED_TO edges. client_id is an identifier, never a credential: no secret, certificate or token is stored. attributes holds collection state written by the identity connector (PRP-118). Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at).",
+        "properties": {
+          "attributes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attributes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Classification"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "unknown"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "discovery": {
+            "enum": [
+              "declared",
+              "discovered"
+            ],
+            "title": "Discovery",
+            "type": "string"
+          },
+          "display_name": {
+            "$ref": "#/components/schemas/DisplayName-Output"
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "entity_type": {
+            "const": "workload_identity",
+            "title": "Entity Type",
+            "type": "string"
+          },
+          "etag": {
+            "$ref": "#/components/schemas/Etag"
+          },
+          "id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:workload_identity:[a-z0-9._/=-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "identity_kind": {
+            "enum": [
+              "app_registration",
+              "service_principal",
+              "managed_identity_system",
+              "managed_identity_user",
+              "entra_agent_id",
+              "other"
+            ],
+            "title": "Identity Kind",
+            "type": "string"
+          },
+          "lifecycle_status": {
+            "$ref": "#/components/schemas/LifecycleStatus"
+          },
+          "residency_region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResourceId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "source_connector_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tags"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": []
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "version": {
+            "$ref": "#/components/schemas/EntityVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "entity_type",
+          "version",
+          "etag",
+          "lifecycle_status",
+          "created_at",
+          "updated_at",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "display_name",
+          "identity_kind",
+          "discovery"
+        ],
+        "title": "WorkloadIdentity",
         "type": "object"
       },
       "WorkspaceBody": {
@@ -33827,7 +34511,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__"
+                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__"
                 }
               }
             },
@@ -33921,6 +34605,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Create Entity In Domain Api V1 Catalog Domains  Domain  Entities Post"
@@ -34041,6 +34728,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Update Entity In Domain Api V1 Catalog Domains  Domain  Entities  Entity Id  Put"
@@ -34422,7 +35112,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__"
+                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__"
                 }
               }
             },
@@ -34505,6 +35195,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Create Entity Api V1 Catalog Entities Post"
@@ -34592,6 +35285,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Get Entity Api V1 Catalog Entities  Entity Id  Get"
@@ -34700,6 +35396,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Update Entity Api V1 Catalog Entities  Entity Id  Put"
@@ -34815,6 +35514,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Deprecate Entity Api V1 Catalog Entities  Entity Id  Deprecate Post"
@@ -34923,6 +35625,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Recertify Owner Api V1 Catalog Entities  Entity Id  Recertify Post"
@@ -35167,6 +35872,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Record Publication Api V1 Catalog Grants  Entity Id  Publication Post"
@@ -35293,6 +36001,117 @@
           }
         },
         "summary": "Unpublish Grant",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/identity/domains/{domain}/run-as": {
+      "post": {
+        "description": "Declare the workload identity an agent, agent version, tool, service or MCP server runs as. The identity is named by kind and a client id (GUID) and/or an Azure resource id; its canonical id is derived from cloud, customer and the client id (or, without one, the resource id), so declaring it again reuses the entity. A new identity is created with discovery `declared`; an existing one is never changed here. The `runs_as` edge is declared and asserted on the subject's domain. The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). A subject outside the caller's scope or the path domain is 404 `subject_not_found`; an id naming another cloud or customer is 403 `scope_mismatch`; a subject type that cannot run as an identity is 422 `subject_type_not_allowed`; a malformed client or resource id is 422 `invalid_identity_ref`; an identity id registered outside the caller's scope is 409 `identity_not_in_scope`. Cloud, customer or domain keys in the body are ignored. A new edge answers 201, a repeat 200. Every refusal appends a denial record and stores nothing.",
+        "operationId": "declare_run_as_api_v1_catalog_identity_domains__domain__run_as_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunAsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunAsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Declare a run-as identity",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/identity/domains/{domain}/subjects/{entity_id}": {
+      "get": {
+        "description": "The run-as identities of one subject, each with its entitlements (who COULD access what: grant kind, role or permission, plane, access, source, first and last observed, end date) and its collection state (`collected`, `partial`, `not_collected`, `failed` with a reason). `not_collected` means unknown, never 'no access'. Entitlement targets outside the caller's scope are omitted entirely; `unmatched_targets` counts grants whose target is not a catalog entity. Needs `data.read` on the path domain; a subject that is missing, outside the caller's scope or in another domain is 404 `subject_not_found`. Each call appends one allowed-read audit record holding the domains read and the identity count only.",
+        "operationId": "subject_identities_api_v1_catalog_identity_domains__domain__subjects__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectIdentityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run-as identities and entitlements of a subject",
         "tags": [
           "catalog"
         ]
@@ -35538,6 +36357,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Record Mcp Publication Api V1 Catalog Mcp Servers  Entity Id  Publication Record Post"
@@ -43775,7 +44597,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__"
+                  "$ref": "#/components/schemas/Page_Union_Person__Agent__AgentVersion__ModelDeployment__GroundingSource__Tool__Service__Domain__Owner__Policy__RecommendationReference__RunReference__Grant__McpServer__WorkloadIdentity__"
                 }
               }
             },
@@ -43859,6 +44681,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Create Entity Catalog Entities Post"
@@ -43947,6 +44772,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Get Entity Catalog Entities  Entity Id  Get"
@@ -44056,6 +44884,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Update Entity Catalog Entities  Entity Id  Put"
@@ -44172,6 +45003,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Deprecate Entity Catalog Entities  Entity Id  Deprecate Post"
@@ -44281,6 +45115,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Recertify Owner Catalog Entities  Entity Id  Recertify Post"
@@ -44527,6 +45364,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Record Publication Catalog Grants  Entity Id  Publication Post"
@@ -44655,6 +45495,119 @@
           }
         },
         "summary": "Unpublish Grant",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/identity/domains/{domain}/run-as": {
+      "post": {
+        "deprecated": true,
+        "description": "Declare the workload identity an agent, agent version, tool, service or MCP server runs as. The identity is named by kind and a client id (GUID) and/or an Azure resource id; its canonical id is derived from cloud, customer and the client id (or, without one, the resource id), so declaring it again reuses the entity. A new identity is created with discovery `declared`; an existing one is never changed here. The `runs_as` edge is declared and asserted on the subject's domain. The caller needs `catalog.curate` on the path domain (403 `domain_not_curatable`, rechecked at execution). A subject outside the caller's scope or the path domain is 404 `subject_not_found`; an id naming another cloud or customer is 403 `scope_mismatch`; a subject type that cannot run as an identity is 422 `subject_type_not_allowed`; a malformed client or resource id is 422 `invalid_identity_ref`; an identity id registered outside the caller's scope is 409 `identity_not_in_scope`. Cloud, customer or domain keys in the body are ignored. A new edge answers 201, a repeat 200. Every refusal appends a denial record and stores nothing.",
+        "operationId": "declare_run_as_catalog_identity_domains__domain__run_as_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunAsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunAsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Declare a run-as identity",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/catalog/identity/domains/{domain}/subjects/{entity_id}": {
+      "get": {
+        "deprecated": true,
+        "description": "The run-as identities of one subject, each with its entitlements (who COULD access what: grant kind, role or permission, plane, access, source, first and last observed, end date) and its collection state (`collected`, `partial`, `not_collected`, `failed` with a reason). `not_collected` means unknown, never 'no access'. Entitlement targets outside the caller's scope are omitted entirely; `unmatched_targets` counts grants whose target is not a catalog entity. Needs `data.read` on the path domain; a subject that is missing, outside the caller's scope or in another domain is 404 `subject_not_found`. Each call appends one allowed-read audit record holding the domains read and the identity count only.",
+        "operationId": "subject_identities_catalog_identity_domains__domain__subjects__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Entity Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubjectIdentityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run-as identities and entitlements of a subject",
         "tags": [
           "catalog"
         ]
@@ -44905,6 +45858,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/McpServer"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WorkloadIdentity"
                     }
                   ],
                   "title": "Response Record Mcp Publication Catalog Mcp Servers  Entity Id  Publication Record Post"

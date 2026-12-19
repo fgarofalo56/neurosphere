@@ -65,8 +65,9 @@ def _install(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: str, entri
 
 def test_missing_binding_modules_are_recorded_and_do_not_crash() -> None:
     found = discover_bindings()
-    # PRP-118 / PRP-120 have not written these modules yet.
-    for kind in ("entra_identity", "purview", "unity_catalog"):
+    # PRP-120 has not written these modules yet (PRP-118 wrote entra_identity).
+    assert "entra_identity" in found.found
+    for kind in ("purview", "unity_catalog"):
         assert found.unavailable[kind] == "binding_unavailable"
         assert kind not in found.found
 

@@ -62,8 +62,7 @@ on a red `main`.
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-118: Agent identity and Entra entitlements](backlog/PRP-118-agent-identity-and-entra-entitlements.md) | opus | required | none | - | - | `prp-118-agent-identity-entitlements` |
-| 2 | [PRP-120: Purview labels, classifications and lineage](backlog/PRP-120-purview-labels-classifications-and-lineage.md) | sonnet | required | none | PRP-118 | - | `prp-120-purview-labels` |
+| 1 | [PRP-120: Purview labels, classifications and lineage](backlog/PRP-120-purview-labels-classifications-and-lineage.md) | sonnet | required | none | PRP-118 | - | `prp-120-purview-labels` |
 
 Gate before the next wave: Run-as identities and entitlements are in the graph (fixtures); Purview labels are mapped (fixtures); the decision API and SDK guard work; the copilot answers governance questions without returning content.
 
@@ -81,10 +80,10 @@ Gate before the next wave: Unity Catalog is mapped; the Microsoft 365, GitHub Co
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-119: Over-privilege findings and "who could access"](backlog/PRP-119-over-privilege-findings-and-could-access.md) | sonnet | required | PRP-118, PRP-120 | - | - | `prp-119-over-privilege-could-access` |
+| 1 | [PRP-119: Over-privilege findings and "who could access"](backlog/PRP-119-over-privilege-findings-and-could-access.md) | sonnet | required | PRP-120 | - | - | `prp-119-over-privilege-could-access` |
 | 2 | [PRP-124: OpenAI ChatGPT Enterprise connector](backlog/PRP-124-openai-chatgpt-enterprise-connector.md) | sonnet | required | none | - | - | `prp-124-openai-enterprise-connector` |
 | 3 | [PRP-125: Anthropic Claude connector](backlog/PRP-125-anthropic-claude-connector.md) | sonnet | required | none | - | - | `prp-125-anthropic-claude-connector` |
-| 4 | [PRP-126: Shadow-AI discovery from identity and cloud-app data](backlog/PRP-126-shadow-ai-discovery-identity-and-cloud-apps.md) | sonnet | required | PRP-118 | - | - | `prp-126-shadow-ai-identity` |
+| 4 | [PRP-126: Shadow-AI discovery from identity and cloud-app data](backlog/PRP-126-shadow-ai-discovery-identity-and-cloud-apps.md) | sonnet | required | none | - | - | `prp-126-shadow-ai-identity` |
 
 Gate before the next wave: Over-privilege findings and "who could" answers show their coverage; every estate connector is built or shown as not built with the reason on the coverage page.
 
@@ -124,7 +123,7 @@ Gate before the next wave: Cards export from recorded facts; the chargeback view
 |---|---|---|---|---|---|---|---|
 | 1 | [PRP-69: Private-network MCP servers (per-server SSRF override)](backlog/PRP-69-mcp-private-network-servers.md) | opus | required | none | PRP-67 | - | `prp-69-mcp-private-network` |
 | 2 | [PRP-135: Semantic matching and embedding port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | sonnet | required | none | - | - | `prp-135-semantic-matching` |
-| 3 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | PRP-118, PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
+| 3 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
 
 Gate before the next wave: Every Azure and governance live gate has evidence or is recorded OPEN with its reason.
 
@@ -178,7 +177,6 @@ Gate before the next wave: No Azure import remains outside adapter modules; the 
 ```mermaid
 flowchart LR
   subgraph W27
-    P118["PRP-118"]
     P120["PRP-120"]
   end
   subgraph W28
@@ -256,14 +254,11 @@ flowchart LR
   P95 --> P98
   P96 --> P98
   P97 --> P98
-  P118 --> P119
   P120 --> P119
   P120 --> P121
-  P118 --> P126
   P127 --> P129
   P127 --> P131
   P132 --> P133
-  P118 --> P136
   P120 --> P136
   P121 --> P136
   P122 --> P136
@@ -296,20 +291,12 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 Paste one into a fresh Claude Code session started at the repo root.
 
-### PRP-118 (W27)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-118-agent-identity-and-entra-entitlements.md
-
-Context for this run: wave W27 of PRPs/EXECUTION-PLAN.md, branch prp-118-agent-identity-entitlements cut from origin/main, implementer model opus, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
-
 ### PRP-120 (W27)
 
 ```text
 /prp:prp-execute PRPs/backlog/PRP-120-purview-labels-classifications-and-lineage.md
 
-Context for this run: wave W27 of PRPs/EXECUTION-PLAN.md, branch prp-120-purview-labels cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W27 of PRPs/EXECUTION-PLAN.md, branch prp-120-purview-labels cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-121 (W28)
@@ -341,7 +328,7 @@ Context for this run: wave W28 of PRPs/EXECUTION-PLAN.md, branch prp-123-github-
 ```text
 /prp:prp-execute PRPs/backlog/PRP-119-over-privilege-findings-and-could-access.md
 
-Context for this run: wave W29 of PRPs/EXECUTION-PLAN.md, branch prp-119-over-privilege-could-access cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-118, PRP-120 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W29 of PRPs/EXECUTION-PLAN.md, branch prp-119-over-privilege-could-access cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-120 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-124 (W29)
@@ -365,7 +352,7 @@ Context for this run: wave W29 of PRPs/EXECUTION-PLAN.md, branch prp-125-anthrop
 ```text
 /prp:prp-execute PRPs/backlog/PRP-126-shadow-ai-discovery-identity-and-cloud-apps.md
 
-Context for this run: wave W29 of PRPs/EXECUTION-PLAN.md, branch prp-126-shadow-ai-identity cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-118 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W29 of PRPs/EXECUTION-PLAN.md, branch prp-126-shadow-ai-identity cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-127 (W30)
@@ -461,7 +448,7 @@ Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-135-semanti
 ```text
 /prp:prp-execute PRPs/backlog/PRP-136-governance-live-gates-campaign.md
 
-Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governance-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-118, PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governance-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-120, PRP-121, PRP-122, PRP-123, PRP-124, PRP-125, PRP-126, PRP-129, PRP-133 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-86 (W35)

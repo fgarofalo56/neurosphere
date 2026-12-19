@@ -36,6 +36,7 @@ from neurosphere_contracts.catalog.v1.delegates_to import DelegatesToRelation
 from neurosphere_contracts.catalog.v1.depends_on import DependsOnRelation
 from neurosphere_contracts.catalog.v1.domain import Domain
 from neurosphere_contracts.catalog.v1.edge_override import EdgeOverride
+from neurosphere_contracts.catalog.v1.entitled_to import EntitledToRelation
 from neurosphere_contracts.catalog.v1.grant import Grant
 from neurosphere_contracts.catalog.v1.grants_access_to import GrantsAccessToRelation
 from neurosphere_contracts.catalog.v1.grounded_by import GroundedByRelation
@@ -50,10 +51,12 @@ from neurosphere_contracts.catalog.v1.policy import Policy
 from neurosphere_contracts.catalog.v1.reads import ReadsRelation
 from neurosphere_contracts.catalog.v1.recommendation_reference import RecommendationReference
 from neurosphere_contracts.catalog.v1.run_reference import RunReference
+from neurosphere_contracts.catalog.v1.runs_as import RunsAsRelation
 from neurosphere_contracts.catalog.v1.service import Service
 from neurosphere_contracts.catalog.v1.supersedes import SupersedesRelation
 from neurosphere_contracts.catalog.v1.tool import Tool
 from neurosphere_contracts.catalog.v1.uses_model import UsesModelRelation
+from neurosphere_contracts.catalog.v1.workload_identity import WorkloadIdentity
 from neurosphere_contracts.catalog.v1.writes import WritesRelation
 from neurosphere_contracts.query.v1.budget import Budget
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr
@@ -117,8 +120,9 @@ CatalogEntity = (
     | RunReference
     | Grant
     | McpServer
+    | WorkloadIdentity
 )
-"""Any of the 14 versioned entity documents (generated contract models)."""
+"""Any of the 15 versioned entity documents (generated contract models)."""
 
 CatalogEdge = (
     InvokesRelation
@@ -131,8 +135,10 @@ CatalogEdge = (
     | DependsOnRelation
     | SupersedesRelation
     | GrantsAccessToRelation
+    | RunsAsRelation
+    | EntitledToRelation
 )
-"""Any of the 10 relation edge documents (generated contract models)."""
+"""Any of the 12 relation edge documents (generated contract models)."""
 
 MAX_OVERRIDES_PER_EDGE = 200
 MAX_EDGES_PER_OVERRIDE_BATCH = 500

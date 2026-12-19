@@ -1,0 +1,54 @@
+# Role and permission -> (plane, access) map of the identity projection (PRP-118 item 1).
+#
+# Conservative by rule (GD-33, owner 2026-11-16): a role or permission that is NOT listed here maps
+# to access "admin" with access_reason "unmapped_role", never to "read". Only rows whose access
+# level can be stated from a cited source are listed. Azure built-in roles are keyed by role
+# definition id (the ARM roleAssignment returns the id, not the name); the names and ids below are
+# the ones this repository already deploys, with the source each bicep comment cites.
+#
+# Retrieval: the built-in roles page was NOT fetched in the PRP-118 session (OPEN): rows marked
+# source "repo_bicep" carry the id the repository deploys. Graph permission names come from the
+# Graph API pages fetched 2026-12-18 (each page names its least-privileged READ permission and its
+# higher-privileged ReadWrite alternatives).
+
+sources:
+  azure_builtin_roles:
+    url: https://learn.microsoft.com/azure/role-based-access-control/built-in-roles
+    retrieved: not_fetched
+  repo_bicep:
+    url: infra/demo/modules/connector-rbac.bicep, infra/demo/modules/governance-rbac.bicep, infra/demo/modules/messaging-data.bicep
+    retrieved: "2026-12-18"
+  graph_api_pages:
+    url: https://learn.microsoft.com/graph/api/serviceprincipal-get?view=graph-rest-1.0
+    retrieved: "2026-12-18"
+
+azure_role_assignment:
+  # Log Analytics Data Reader and API Management Service Reader Role: bicep comment says verified
+  # against Microsoft Learn 2026-11-21. Key Vault Crypto User performs key operations and Foundry
+  # User builds and runs in a project: both are mapped to write, conservatively.
+  2a2b9908-6ea1-4ae2-8e65-a410df84e7d1: {name: Storage Blob Data Reader, plane: data, access: read, source: repo_bicep}
+  ba92f5b4-2d11-453d-a403-e96b0029c9fe: {name: Storage Blob Data Contributor, plane: data, access: write, source: repo_bicep}
+  3b03c2da-16b3-4a49-8834-0f8130efdd3b: {name: Log Analytics Data Reader, plane: data, access: read, source: repo_bicep}
+  71522526-b88f-4d52-b57f-d31fc3546d0d: {name: API Management Service Reader Role, plane: control, access: read, source: repo_bicep}
+  4633458b-17de-408a-b874-0445c86b69e6: {name: Key Vault Secrets User, plane: data, access: read, source: repo_bicep}
+  12338af0-0e69-4776-bea7-57ae8d297424: {name: Key Vault Crypto User, plane: data, access: write, source: repo_bicep}
+  2b629674-e913-4c01-ae53-ef4638d8f975: {name: Azure Event Hubs Data Sender, plane: data, access: write, source: repo_bicep}
+  a638d3c7-ab3a-418d-83e6-5f17a39d4fde: {name: Azure Event Hubs Data Receiver, plane: data, access: read, source: repo_bicep}
+  53ca6127-db72-4b80-b1b0-d745d6d5456d: {name: Foundry User, plane: data, access: write, source: repo_bicep}
+
+delegated_permission_grant:
+  # Microsoft Graph permission names named as read permissions on the fetched pages.
+  Application.Read.All: {plane: data, access: read, source: graph_api_pages}
+  Directory.Read.All: {plane: data, access: read, source: graph_api_pages}
+  RoleManagement.Read.Directory: {plane: data, access: read, source: graph_api_pages}
+  RoleManagement.Read.All: {plane: data, access: read, source: graph_api_pages}
+  AgentIdentity.Read.All: {plane: data, access: read, source: graph_api_pages}
+  Application.ReadWrite.All: {plane: control, access: admin, source: graph_api_pages}  # can escalate to tenant admin
+  Application.ReadWrite.OwnedBy: {plane: data, access: write, source: graph_api_pages}
+  DelegatedPermissionGrant.ReadWrite.All: {plane: data, access: write, source: graph_api_pages}
+  Directory.ReadWrite.All: {plane: control, access: admin, source: graph_api_pages}  # can escalate to tenant admin
+
+# App role assignments return an appRoleId (an id, not a name) and directory roles a
+# roleDefinitionId; no id -> name source was fetched, so both map to admin / unmapped_role.
+app_role_assignment: {}
+directory_role: {}

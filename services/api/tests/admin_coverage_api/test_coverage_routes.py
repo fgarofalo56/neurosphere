@@ -61,8 +61,9 @@ from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImport
 PATH = "/api/v1/admin/sources/coverage"
 NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 CUSTOMER = "contoso"
+#: Built kinds leave this set (entra_identity: PRP-118); they list as not_configured.
+BUILT = {"entra_identity"}
 SCAFFOLDS = {
-    "entra_identity",
     "purview",
     "unity_catalog",
     "m365_copilot",
@@ -221,11 +222,14 @@ def test_a_bad_override_disables_the_component_and_the_route_answers_503() -> No
 def test_every_installed_descriptor_without_a_config_is_listed_as_not_built() -> None:
     body = build().get().json()
     kinds = [item["connector_kind"] for item in body["items"]]
-    assert SCAFFOLDS <= set(kinds)
+    assert SCAFFOLDS | BUILT <= set(kinds)
     assert kinds == sorted(kinds)
     assert body["truncated"] is False
     for item in body["items"]:
         assert item["config_id"] is None
+        if item["connector_kind"] in BUILT:
+            assert item["state"] == "not_configured"
+            continue
         assert item["state"] == "not_built"
         assert item["not_built_reason"]
         assert item["coverage_expected"] is None and item["coverage_answered"] is None

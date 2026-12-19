@@ -1,0 +1,59 @@
+{
+  "_note": "Synthetic, hand-written from the field lists in docs/connectors/verification/entra-identity.md. No real tenant, object or client id.",
+  "service_principal": {
+    "id": "00000000-0000-4000-8000-0000000000e1",
+    "appId": "00000000-0000-4000-8000-0000000000a1",
+    "displayName": "SYNTHETIC-DISPLAY-NAME-NEVER-STORED"
+  },
+  "app_role_assignments": {
+    "value": [
+      {
+        "id": "synthetic-assignment-1",
+        "appRoleId": "00000000-0000-4000-8000-0000000000c1",
+        "principalId": "00000000-0000-4000-8000-0000000000e1",
+        "resourceId": "00000000-0000-4000-8000-0000000000f1",
+        "resourceDisplayName": "SYNTHETIC-RESOURCE-NAME-NEVER-STORED"
+      },
+      {
+        "id": "synthetic-assignment-bad",
+        "appRoleId": "not-a-guid",
+        "resourceId": "00000000-0000-4000-8000-0000000000f1"
+      }
+    ]
+  },
+  "oauth2_permission_grants": {
+    "value": [
+      {
+        "id": "synthetic-grant-1",
+        "clientId": "00000000-0000-4000-8000-0000000000e1",
+        "consentType": "AllPrincipals",
+        "principalId": null,
+        "resourceId": "00000000-0000-4000-8000-0000000000f2",
+        "scope": "User.Read Mail.ReadWrite"
+      }
+    ]
+  },
+  "directory_role_assignments": {
+    "value": [
+      {
+        "id": "synthetic-role-assignment-1",
+        "principalId": "00000000-0000-4000-8000-0000000000e1",
+        "resourceScope": "/",
+        "directoryScopeId": "/",
+        "roleDefinitionId": "00000000-0000-4000-8000-0000000000d1"
+      }
+    ]
+  },
+  "arm_role_assignments": {
+    "value": [
+      {
+        "id": "/subscriptions/sub-synthetic-1/resourceGroups/rg-demo/providers/Microsoft.Authorization/roleAssignments/synthetic-ra-1",
+        "properties": {
+          "roleDefinitionId": "/subscriptions/sub-synthetic-1/providers/Microsoft.Authorization/roleDefinitions/2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+          "principalId": "00000000-0000-4000-8000-0000000000e1",
+          "scope": "/subscriptions/sub-synthetic-1/resourceGroups/rg-demo"
+        }
+      }
+    ]
+  }
+}

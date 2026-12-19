@@ -620,6 +620,10 @@
     "POST /api/v1/finops/budgets/{budget_id}/cutoff-proposal propose_cutoff",
     "POST /api/v1/governance/decide decide",
     "GET /api/v1/governance/decide/status decide_status",
+    "POST /api/v1/catalog/identity/domains/{domain}/run-as declare_run_as",
+    "GET /api/v1/catalog/identity/domains/{domain}/subjects/{entity_id} subject_identities",
+    "POST /catalog/identity/domains/{domain}/run-as declare_run_as",
+    "GET /catalog/identity/domains/{domain}/subjects/{entity_id} subject_identities",
     "Route /mcp Starlette"
   ],
   "shared": {

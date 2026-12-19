@@ -461,6 +461,9 @@ def test_all_catalog_routes_declare_permissions() -> None:
         (f"{PREFIX}/completeness", ("GET",)): read,
         # PRP-76 item 3: declared edge assertions.
         (f"{PREFIX}/edge-assertions", ("POST",)): curate,
+        # PRP-118 item 5: run-as identities and entitlements.
+        (f"{PREFIX}/identity/domains/{{domain}}/run-as", ("POST",)): curate,
+        (f"{PREFIX}/identity/domains/{{domain}}/subjects/{{entity_id}}", ("GET",)): read,
         (f"{PREFIX}/import", ("POST",)): curate,
         (f"{PREFIX}/export", ("GET",)): ("data.export",),
         (f"{PREFIX}/recertifications", ("GET",)): read,

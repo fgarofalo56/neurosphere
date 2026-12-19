@@ -82,10 +82,20 @@ def test_every_scaffolded_kind_has_a_validator_and_the_old_ones_are_kept() -> No
         assert old not in ESTATE_VALIDATORS
 
 
+#: Kinds a later PRP built: they take only the credential kinds their descriptor names.
+BUILT_KINDS = {"entra_identity": MI}  # PRP-118: managed identity only
+
+
 @pytest.mark.parametrize("kind", ESTATE_KINDS)
 async def test_a_not_built_kind_is_accepted_by_the_api(kind: str) -> None:
-    write = await _admin().create(CUSTOMER, _body(kind), updated_by=ACTOR)
+    over = {"credential": BUILT_KINDS[kind]} if kind in BUILT_KINDS else {}
+    write = await _admin().create(CUSTOMER, _body(kind, **over), updated_by=ACTOR)
     assert write.document.id.root == f"{kind.replace('_', '-')}-main"
+
+
+async def test_entra_identity_refuses_a_key_vault_secret_credential() -> None:
+    with pytest.raises(InvalidSchemaError):
+        await _admin().create(CUSTOMER, _body("entra_identity"), updated_by=ACTOR)
 
 
 async def test_a_managed_identity_credential_is_accepted_for_a_not_built_kind() -> None:

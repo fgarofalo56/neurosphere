@@ -63,7 +63,8 @@ MODULE_MOVES: Final = (
 #: PRP-76 item 4 adds the undeclared-agents and completeness routes (39 to 41); item 3
 #: adds the edge-assertion route (41 to 42).
 #: PRP-111 item 2 adds the 2 ingest capture routes (42 to 44).
-EXPECTED_OPERATION_COUNT: Final = 44
+#: PRP-118 item 5 adds the 2 catalog identity routes (44 to 46).
+EXPECTED_OPERATION_COUNT: Final = 46
 
 #: Sample values for path parameters, so both forms hit the same concrete resource.
 _PARAMS: Final = {
@@ -71,6 +72,7 @@ _PARAMS: Final = {
     "edge_id": "commercial:contoso:neurosphere:invokes:e-0001",
     "chain_id": "contoso.finance",
     "item_id": "review:0123456789abcdef",
+    "domain": "commercial:contoso:catalog:domain:finance",
 }
 _PARAM_RE: Final = re.compile(r"\{(\w+)(?::\w+)?\}")
 

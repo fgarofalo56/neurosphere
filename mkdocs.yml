@@ -167,6 +167,7 @@ nav:
       - runbooks/postgres.md
       - runbooks/new-user-test.md
       - runbooks/budgets.md
+      - runbooks/agent-identity.md
   - Walkthroughs:
       - walkthroughs/admin.md
       - walkthroughs/analyst.md
@@ -209,6 +210,7 @@ nav:
       - connectors/verification/otel-genai-tool-service.md
       - connectors/verification/notifications-teams.md
       - connectors/verification/notifications-email.md
+      - connectors/verification/entra-identity.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md

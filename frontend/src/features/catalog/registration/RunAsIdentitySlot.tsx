@@ -1,11 +1,20 @@
 import type { ReactElement } from "react";
+import { RunAsField } from "../identity/RunAsField";
+import { offersRunAsField, type RunAsValue } from "../identity/types";
 
 /**
- * Reserved slot for the agent's run-as identity field. PRP-118 fills it. PRP-76 adds no identity
- * logic here: the component renders nothing and has no state, props that matter or requests.
- * The mount point stays in EntityForm so PRP-118 only edits this file.
+ * The run-as identity field PRP-76 reserved for PRP-118. Rendered for the form types that can be
+ * a `runs_as` source (agent, tool, mcp_server); EntityForm owns the value and submits it to the
+ * run-as route after the entity save.
  */
-export function RunAsIdentitySlot(props: { readonly entityType: string }): ReactElement | null {
-  void props.entityType;
-  return null;
+export function RunAsIdentitySlot(props: {
+  readonly entityType: string;
+  readonly value: RunAsValue;
+  readonly onChange: (value: RunAsValue) => void;
+  readonly showProblems: boolean;
+}): ReactElement | null {
+  if (!offersRunAsField(props.entityType)) return null;
+  return (
+    <RunAsField value={props.value} onChange={props.onChange} showProblems={props.showProblems} />
+  );
 }

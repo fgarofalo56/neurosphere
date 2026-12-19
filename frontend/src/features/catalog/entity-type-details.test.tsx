@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { QueryProvider, createApiClient } from "../../api/index.js";
 import { EntityTypeRows, relationLabel } from "./EntityTypeDetails";
 import type { CatalogEntityView } from "./explorerTypes";
 
@@ -16,13 +17,33 @@ const base: CatalogEntityView = {
   updated_at: "2026-10-20T10:00:00Z",
 };
 
+// PRP-118: run-as subjects mount the identity panel, which reads through the API client. These
+// tests answer it with "no identity" so they keep checking only their own rows.
+const noIdentity: typeof fetch = () =>
+  Promise.resolve(
+    new Response(
+      JSON.stringify({ subject_id: "x", identities: [], truncated: false, domain_ids: [] }),
+      {
+        status: 200,
+      },
+    ),
+  );
+
 function show(entity: CatalogEntityView): void {
+  const client = createApiClient({
+    baseUrl: "http://api.test",
+    getToken: () => Promise.resolve("t"),
+    fetchImpl: noIdentity,
+    maxRetries: 0,
+  });
   render(
-    <MemoryRouter>
-      <dl>
-        <EntityTypeRows entity={entity} />
-      </dl>
-    </MemoryRouter>,
+    <QueryProvider client={client}>
+      <MemoryRouter>
+        <dl>
+          <EntityTypeRows entity={entity} />
+        </dl>
+      </MemoryRouter>
+    </QueryProvider>,
   );
 }
 
@@ -66,8 +87,15 @@ describe("entity type renderers", () => {
     expect(screen.getByTestId("mcp-tool")).toHaveTextContent("drop (destructive)");
   });
 
-  it("renders nothing for other types", () => {
+  it("renders only the run-as identity rows for an agent", () => {
     show({ ...base, entity_type: "agent" });
     expect(screen.queryByTestId("grant-principal")).toBeNull();
+    expect(screen.getByTestId("identity-rows")).toBeInTheDocument();
+  });
+
+  it("renders nothing for types that cannot run as an identity", () => {
+    show({ ...base, entity_type: "owner" });
+    expect(screen.queryByTestId("grant-principal")).toBeNull();
+    expect(screen.queryByTestId("identity-rows")).toBeNull();
   });
 });

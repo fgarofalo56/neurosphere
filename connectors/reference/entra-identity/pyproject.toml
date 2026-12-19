@@ -1,7 +1,7 @@
 [project]
 name = "neurosphere-connector-entra-identity"
 version = "0.0.0"
-description = "Estate connector scaffold for Entra identity (not built; PRP-118 owns the implementation)."
+description = "Entra identity estate connector: run-as identities, their app role, grant, directory role and Azure role assignments (PRP-118)."
 requires-python = ">=3.12"
 dependencies = [
   "neurosphere-connector",
