@@ -79,7 +79,9 @@ SourceQuery = Annotated[
     Literal["policy_violation", "budget_threshold", "recommendation", "control_failure"] | None,
     Query(),
 ]
-DomainQuery = Annotated[str | None, Query(min_length=1, max_length=512)]
+#: A FILTER the server checks against the derived scope (403 outside it), never a scope input.
+#: Named ``domain`` because the console client refuses to send ``domain_id`` as a query field.
+DomainQuery = Annotated[str | None, Query(alias="domain", min_length=1, max_length=512)]
 EntityQuery = Annotated[str | None, Query(min_length=1, max_length=512)]
 Limit = Annotated[int, Query(ge=1, le=200)]
 

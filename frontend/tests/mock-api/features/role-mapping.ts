@@ -100,6 +100,7 @@ const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "catalog.curate",
     "govpolicy.manage",
     "grant.write",
+    "incident.manage",
     "risk.manage",
   ],
   admin: [

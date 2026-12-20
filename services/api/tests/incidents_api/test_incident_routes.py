@@ -43,7 +43,7 @@ def test_a_reader_lists_only_their_domains_incidents(world: IncidentWorld) -> No
     # Filters narrow; a domain outside the scope is 403 and recorded.
     assert world.get(VIEWER, BASE, status="resolved").json()["items"] == []
     assert world.get(VIEWER, BASE, source="policy_violation").json()["items"]
-    denied = world.get(VIEWER, BASE, domain_id=OPERATIONS)
+    denied = world.get(VIEWER, BASE, domain=OPERATIONS)
     assert denied.status_code == 403
     assert any(a.reason == "target_out_of_scope" for a in world.denials.attempts)
 

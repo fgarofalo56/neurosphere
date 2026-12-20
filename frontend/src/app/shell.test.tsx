@@ -131,6 +131,7 @@ describe("app shell", () => {
       "Violations",
       "Policy exceptions",
       "Enforcement",
+      "Incidents",
     ]);
     expect(names("Reports")).toEqual(["Reports"]);
   });

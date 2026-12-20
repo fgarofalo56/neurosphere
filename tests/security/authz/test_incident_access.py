@@ -284,7 +284,7 @@ def test_the_list_only_shows_the_callers_domains(incidents: dict[str, IncDep]) -
     assert [i["incident_id"] for i in listed.json()["items"]] == [inc.ids[OPS]]
     forced = inc.call(
         "GET",
-        BASE + "?domain_id=" + domain_id("contoso", FIN),
+        BASE + "?domain=" + domain_id("contoso", FIN),
         inc.bearer(Who("contoso", OPS, Role.VIEWER)),
     )
     assert forced.status_code == 403
