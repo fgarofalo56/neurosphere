@@ -186,6 +186,9 @@ class TicketLinker:
         # stale page leaves no orphan record (link_ticket checks it again under its own read).
         _require_if_match(stored.etag, if_match)
         check_editable(incident.status.root)
+        # ``owner/name/issues/<n>``, not ``owner/name#<n>``: the key is also the timeline entry's
+        # ``ref``, whose grammar has no ``#`` (TicketRef's does).
+        ticket_key = f"{plan.repository}/issues/{number}"
         record = await self._audit.append(
             domain_audit_chain_id(scope.customer_id, domain),
             build_after(
@@ -196,7 +199,13 @@ class TicketLinker:
                     channel="rest",
                     intent_id=intent_id,
                 ),
-                make_subject(canonical, INCIDENT_ENTITY_TYPE, state={"ticket": number}),
+                # The ticket key (ids only) rides as the observed version; never the body.
+                make_subject(
+                    canonical,
+                    INCIDENT_ENTITY_TYPE,
+                    target_version=ticket_key,
+                    state={"ticket": ticket_key},
+                ),
                 result="succeeded",
                 verified=True,
                 detail="ticket_verified",
@@ -206,7 +215,7 @@ class TicketLinker:
         ref = TicketRef.model_validate(
             {
                 "system": GITHUB_ISSUES,
-                "ticket_key": f"{plan.repository}#{number}",
+                "ticket_key": ticket_key,
                 "url": web_url_for(plan.host, plan.repository, number),
                 "created_at": format_ts(self._clock()),
                 "intent_id": intent_id,
