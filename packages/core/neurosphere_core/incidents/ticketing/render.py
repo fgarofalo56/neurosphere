@@ -65,11 +65,15 @@ _Person = Annotated[
         pattern=r"^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:person:[a-z0-9._/=-]+$",
     ),
 ]
-#: An absolute https URL without query, fragment or userinfo, or a console path.
+#: A console link: an optional ``https://host[:port]`` origin (no userinfo), a path and an
+#: optional query of id characters only (``?incident_id=...``); no fragment.
 _DeepLink = Annotated[
     str,
     StringConstraints(
-        pattern=r"^(https://[a-z0-9.-]{1,253}(:[0-9]{1,5})?)?/[A-Za-z0-9._/:-]{0,400}$"
+        pattern=(
+            r"^(https://[a-z0-9.-]{1,253}(:[0-9]{1,5})?)?/[A-Za-z0-9._/:-]{0,200}"
+            r"(\?[A-Za-z0-9._:=&%-]{1,400})?$"
+        )
     ),
 ]
 #: Printable text without control characters or markdown/HTML structure characters.
