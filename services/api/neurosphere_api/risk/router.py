@@ -40,6 +40,7 @@ from neurosphere_core.risk import (
     AssessmentSectionInput,
     DeterminationInput,
     RiskRegisterService,
+    StoredSystem,
     SystemInput,
 )
 from neurosphere_core.risk.models import PRECONDITION_REQUIRED
@@ -149,6 +150,18 @@ def _sections(sections: list[SectionBody]) -> list[AssessmentSectionInput]:
     ]
 
 
+async def _detail(
+    service: RiskRegisterService, scope: IdentityScope, domain: str, stored: StoredSystem
+) -> SystemDetailView:
+    """The system plus its CURRENT determination (who recorded which tier, and when)."""
+    current = None
+    current_id = stored.system.current_determination_id
+    if current_id is not None:
+        found = await service.stores.determinations.get(scope.customer_id, domain, current_id)
+        current = None if found is None else determination_view(found)
+    return SystemDetailView(**system_view(stored).model_dump(), current_determination=current)
+
+
 def build_router() -> APIRouter:
     router = APIRouter(tags=["risk"])
 
@@ -195,9 +208,8 @@ def build_router() -> APIRouter:
             audit.scope, domain, limit=limit, correlation_id=_correlation(request)
         )
         await audit.allowed([domain], len(found))
-        return SystemList(
-            available=True, items=[system_view(s) for s in found], truncated=len(found) >= limit
-        )
+        items = [await _detail(plane.service, audit.scope, domain, s) for s in found]
+        return SystemList(available=True, items=items, truncated=len(found) >= limit)
 
     @router.post(
         "/domains/{domain}/systems", response_model=SystemView, status_code=status.HTTP_201_CREATED
@@ -233,16 +245,10 @@ def build_router() -> APIRouter:
         stored = await service.get_system(
             audit.scope, domain, system_id, correlation_id=correlation
         )
-        current = None
-        if stored.system.current_determination_id is not None:
-            found = await service.stores.determinations.get(
-                audit.scope.customer_id, domain, stored.system.current_determination_id
-            )
-            current = None if found is None else determination_view(found)
+        detail = await _detail(service, audit.scope, domain, stored)
         await audit.allowed([domain], 1)
-        view = system_view(stored)
-        _etag(response, view.etag)
-        return SystemDetailView(**view.model_dump(), current_determination=current)
+        _etag(response, detail.etag)
+        return detail
 
     @router.put("/domains/{domain}/systems/{system_id}", response_model=SystemView)
     async def update_system(

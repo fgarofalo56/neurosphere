@@ -152,7 +152,7 @@ class SystemList(BaseModel):
 
     available: bool
     unavailable_reason: str | None = None
-    items: list[SystemView]
+    items: list[SystemDetailView]
     truncated: bool
 
 
