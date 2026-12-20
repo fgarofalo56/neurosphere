@@ -17,6 +17,7 @@
     "quarantine",
     "catalog_revisions",
     "estate",
+    "risk",
     "agent_identity",
     "interactions",
     "interaction_explorer",
@@ -268,6 +269,12 @@
       "step": false
     },
     "revocation_service": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "risk_register": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -639,6 +646,20 @@
     "POST /catalog/lineage-export/domains/{domain}/drafts draft_lineage_push",
     "POST /api/v1/catalog/access/could who_could",
     "POST /catalog/access/could who_could",
+    "GET /api/v1/risk/questionnaires/{template_id} get_questionnaire",
+    "GET /api/v1/risk/domains/{domain}/systems list_systems",
+    "POST /api/v1/risk/domains/{domain}/systems create_system",
+    "GET /api/v1/risk/domains/{domain}/systems/{system_id} get_system",
+    "PUT /api/v1/risk/domains/{domain}/systems/{system_id} update_system",
+    "POST /api/v1/risk/domains/{domain}/systems/{system_id}/register register_system",
+    "POST /api/v1/risk/domains/{domain}/systems/{system_id}/retire retire_system",
+    "GET /api/v1/risk/domains/{domain}/systems/{system_id}/determinations list_determinations",
+    "POST /api/v1/risk/domains/{domain}/systems/{system_id}/determinations record_determination",
+    "GET /api/v1/risk/domains/{domain}/systems/{system_id}/assessments list_assessments",
+    "POST /api/v1/risk/domains/{domain}/systems/{system_id}/assessments create_assessment",
+    "GET /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version} get_assessment_version",
+    "PUT /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version} save_draft",
+    "POST /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit submit",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1736,6 +1757,38 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "risk_register": {
+      "class": "neurosphere_api:RiskPlane",
+      "reaches": [
+        "neurosphere_api:RecheckerReviewerAuthorizer",
+        "neurosphere_core:AiSystemStore",
+        "neurosphere_core:AssessmentTemplate",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosDecisionStore",
+        "neurosphere_core:CosmosHitlStore",
+        "neurosphere_core:CosmosRiskDocuments",
+        "neurosphere_core:DecisionLog",
+        "neurosphere_core:DeterminationStore",
+        "neurosphere_core:HitlService",
+        "neurosphere_core:ImpactAssessmentStore",
+        "neurosphere_core:LoadableReviewPolicyRegistry",
+        "neurosphere_core:OutboxNotifier",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:QuestionnaireTemplate",
+        "neurosphere_core:RiskRegisterReader",
+        "neurosphere_core:RiskRegisterService",
+        "neurosphere_core:RiskStores",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:TemplateSet",
+        "runtime_api:FakeContainer"
+      ]
+    },
+    "risk_register_off_reason": {
+      "class": "none"
     },
     "sandbox_repository": {
       "class": "neurosphere_api:SandboxRepository",
