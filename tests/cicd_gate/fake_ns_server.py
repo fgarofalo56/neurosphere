@@ -17,10 +17,13 @@ REQUEST_TOKEN = "fake-runner-request-token"
 ACCESS_TOKEN = "fake-entra-access-token-not-a-jwt"
 
 
+FAKE_CHECK_ID = "chk-" + "0" * 32  # the engine's shape: "chk-" + 32 hex digits
+
+
 def answer(result: str = "pass", exit_code: int = 0, **extra: Any) -> dict[str, Any]:
     return {
         "schema_version": "1.0.0",
-        "check_id": "chk-fake",
+        "check_id": FAKE_CHECK_ID,
         "result": result,
         "exit_code": exit_code,
         "checks": [

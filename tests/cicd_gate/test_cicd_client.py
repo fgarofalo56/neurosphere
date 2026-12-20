@@ -19,6 +19,7 @@ import pytest
 
 from .fake_ns_server import (
     ACCESS_TOKEN,
+    FAKE_CHECK_ID,
     OIDC_TOKEN,
     REQUEST_TOKEN,
     Behaviour,
@@ -99,7 +100,7 @@ def test_answer_exit_codes(
         code, text, outputs = _run(_env(base, tmp_path))
     assert code == expected
     assert outputs["result"] == result and outputs["exit-code"] == str(body["exit_code"])
-    assert outputs["check-id"] == "chk-fake"
+    assert outputs["check-id"] == FAKE_CHECK_ID
     assert "registered=" in outputs["reasons"]
     _no_secret(text)
     assert seen.api[0]["auth"] == "Bearer " + ACCESS_TOKEN
@@ -272,3 +273,31 @@ def test_missing_subject_exits_two(tmp_path: Path) -> None:
         code, _, outputs = _run(_env(base, tmp_path, agent_version_id=""))
     assert code == 2 and outputs["reasons"] == "missing_input"
     assert seen.oidc == []
+
+
+def test_an_unexpected_check_id_is_not_written_to_outputs(tmp_path: Path) -> None:
+    injected = answer("pass", 0)
+    injected["check_id"] = "chk-x" + chr(10) + "result=pass"
+    with fake_server(Behaviour(api_body=injected)) as (base, _):
+        code, _, outputs = _run(_env(base, tmp_path))
+    assert code == 0
+    assert outputs["check-id"] == ""
+    assert outputs["result"] == "pass"
+
+
+def test_an_unexpected_exception_exits_two_without_its_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    module = _load()
+
+    def boom() -> Any:
+        raise ValueError("message-that-must-not-print")
+
+    monkeypatch.setattr(module, "load_config", boom)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    assert module.run() == 2
+    printed = capsys.readouterr()
+    assert "message-that-must-not-print" not in printed.out + printed.err
+    assert "client_error ValueError" in printed.out
+    written = (tmp_path / "out.txt").read_text(encoding="utf-8")
+    assert "exit-code=2" in written and "reasons=client_error" in written

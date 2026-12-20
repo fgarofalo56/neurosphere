@@ -339,6 +339,9 @@ def _reasons(document: dict[str, Any]) -> str:
     return ",".join(parts)
 
 
+CHECK_ID = re.compile(r"chk-[0-9a-f]{32}")
+
+
 def write_outputs(values: dict[str, str]) -> None:
     path = os.environ.get("GITHUB_OUTPUT")
     if not path:
@@ -358,9 +361,20 @@ def run() -> int:
         print(f"::error title=NeuroSphere registration check::{exc.code} {exc.hint}".rstrip())
         write_outputs({"result": "error", "exit-code": "2", "check-id": "", "reasons": exc.code})
         return 2
+    except Exception as exc:
+        # Any other failure is "could not decide" (exit 2). Only the exception type is printed:
+        # a message could carry a URL or response text.
+        print(f"::error title=NeuroSphere registration check::client_error {type(exc).__name__}")
+        write_outputs(
+            {"result": "error", "exit-code": "2", "check-id": "", "reasons": "client_error"}
+        )
+        return 2
     code = int(document["exit_code"])
     reasons = _reasons(document)
     check_id = str(document["check_id"])
+    if not CHECK_ID.fullmatch(check_id):
+        # Never write an unexpected value into GITHUB_OUTPUT (one line per key).
+        check_id = ""
     print(f"NeuroSphere registration check {check_id}: {document['result']} (exit {code})")
     for part in reasons.split(","):
         if part:

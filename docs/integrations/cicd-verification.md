@@ -51,9 +51,9 @@ Confirmed (A):
 | Pull request (job names no environment) | `repo:ORG-NAME/REPO-NAME:pull_request` |
 | Branch (no environment, not a pull request) | `repo:ORG-NAME/REPO-NAME:ref:refs/heads/BRANCH-NAME` |
 
-Immutable subjects: `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/BRANCH` (and the same
-`OWNER@OWNER-ID/REPO@REPO-ID` form for the other contexts) is the default for repositories
-created after July 15, 2026. Repositories renamed or transferred after that date also move to
+Immutable subjects: `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/BRANCH` is the default for
+repositories created after July 15, 2026. Source A shows this form for branch refs only; the
+form for environment and pull-request subjects is not confirmed (see Not confirmed). Repositories renamed or transferred after that date also move to
 it; older repositories keep the old format unless they opt in. GitHub Enterprise Server does not
 offer it. The token also carries the claims `repository_id` and `repository_owner_id` (A).
 
@@ -147,4 +147,7 @@ These come from this repository, not from the pages above:
   `NS_LIVE_APPROVED=1`, and was not run (handed to PRP-136).
 - OPEN: the US Government flow end to end (audience `api://AzureADTokenExchangeUSGov`,
   authority `login.microsoftonline.us`).
-- Not confirmed: GitHub OIDC token lifetime; Azure DevOps federation for Entra apps.
+- Not confirmed: GitHub OIDC token lifetime; Azure DevOps federation for Entra apps; the
+  immutable subject form for environment and pull-request jobs (source A shows it for branch
+  refs only). Read the `sub` claim from a token the repository actually issues before creating
+  the federated credential.

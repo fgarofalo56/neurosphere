@@ -89,7 +89,11 @@ These are done once per repository by an operator; NeuroSphere does not do them.
    (client) id and object id.
 2. Read the OIDC subject the repository will present. A job with `environment: production` uses
    `repo:<org>/<repo>:environment:production`. Repositories created, renamed or transferred
-   after July 15, 2026 use the immutable form `repo:<owner>@<owner-id>/<repo>@<repo-id>:...`.
+   after July 15, 2026 use an immutable form; GitHub documents it for branch refs as
+   `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/<branch>`, and its form for
+   environment and pull-request jobs is not confirmed (see the verification record). Read the
+   `sub` claim from a token the repository actually issues and use it exactly: a wrong subject
+   is accepted when the credential is created and only fails at the token exchange.
 3. Add a federated identity credential with issuer `https://token.actions.githubusercontent.com`,
    that subject, and audience `api://AzureADTokenExchange` (US Government:
    `api://AzureADTokenExchangeUSGov`):
