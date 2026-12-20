@@ -66,7 +66,7 @@ Out of scope: the register, questionnaire and assessments (PRP-127); a determina
 - `packages/core/neurosphere_core/compliance/claims.py`, `render.py` - scanner rules and Markdown disclaimer.
 - `packages/contracts/schemas/compliance/v1/control.schema.json`, `control-mapping.schema.json` - `framework_id` and the closed evidence-source list.
 - `packages/core/tests/compliance_lib/` (`test_library.py`, `test_claims.py`, `test_bundle.py`, `golden/`) - tests this PRP edits.
-- `PRPs/backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md`, `PRP-110-governance-contracts-b.md` - tier tokens and `RiskTierDetermination`.
+- `PRPs/shipped/PRP-127-ai-system-register-tiering-and-impact-assessments.md`, `PRP-110-governance-contracts-b.md` - tier tokens and `RiskTierDetermination`.
 - `docs/runbooks/compliance-evidence.md`, `frontend/tests/mock-api/features/compliance.ts`.
 
 ### Interfaces consumed

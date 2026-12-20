@@ -62,7 +62,7 @@ Out of scope: the approval flow and the platform-control target (PRP-108); polic
 - `PRPs/backlog/PRP-110-governance-contracts-b.md` - `RegistrationCheckRequest`/`Response` shapes and the exit-code rule.
 - `PRPs/backlog/PRP-108-agent-approval-gate-and-platform-control-actions.md` - `AgentVersion.approval`, `RegistrationCheck`, why executor-only writes.
 - `PRPs/backlog/PRP-105-policy-engine-core.md` - `ViolationStore.list`, `PolicyDecider.decide`, `GovernancePolicyPlane`.
-- `PRPs/backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md` - `RiskRegisterReader`.
+- `PRPs/shipped/PRP-127-ai-system-register-tiering-and-impact-assessments.md` - `RiskRegisterReader`.
 - `packages/core/neurosphere_core/auth/jwt/validator.py:195-215`, `auth/scope/derivation.py:150-200` - how an app token becomes a service-principal scope.
 - `packages/core/neurosphere_core/auth/scope/permissions.py:73-150` - roles, permissions, privileged roles.
 - `services/api/neurosphere_api/ingest/limits.py:51-97` - token bucket and `RateLimitedError`.
