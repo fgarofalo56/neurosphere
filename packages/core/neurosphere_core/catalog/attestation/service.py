@@ -622,10 +622,21 @@ class AttestationService:
         await self._authorize(scope, domain_id, Permission.DATA_READ, ctx)
         person = await self._person(scope, domain_id, ctx)
         stored = await self._obligation(scope, domain_id, attestation_id, ctx)
-        _require_etag(stored.etag, if_match)
         current = stored.obligation
         canonical = attestation_canonical_id(scope.cloud, scope.customer_id, attestation_id)
         kind = current.attestation.attestation_kind
+        # Authorization first: a caller who may not attest learns nothing about the ETag, the
+        # statement rules or the record's state beyond what a reader already sees.
+        fact = await self._directory.fact(
+            scope, current.subject_id, self._clock(), with_maker=kind == "agent_attestation"
+        )
+        if fact is None or not fact.active:
+            raise StaleVersionError("the subject is not available", reason=SUBJECT_UNAVAILABLE)
+        await self._may_attest(scope, domain_id, person, fact, current, ctx, canonical)
+        sealed = current.status in ("attested", "waived")
+        if sealed and not correct:
+            raise StaleVersionError("this record is sealed", reason=ATTESTATION_SEALED)
+        _require_etag(stored.etag, if_match)
         if statement_code not in ALLOWED_STATEMENTS[kind]:
             raise invalid(STATEMENT_NOT_ALLOWED, "/statement_code", "not a statement for this kind")
         evidence = list(dict.fromkeys(evidence_ids))
@@ -633,17 +644,8 @@ class AttestationService:
             not _EVIDENCE_ID.fullmatch(e) for e in evidence
         ):
             raise invalid(INVALID_RECORD, "/evidence_ids", "up to 49 well-formed evidence ids")
-        sealed = current.status in ("attested", "waived")
-        if sealed and not correct:
-            raise StaleVersionError("this record is sealed", reason=ATTESTATION_SEALED)
         if correct and not sealed:
             raise StaleVersionError("nothing to correct yet", reason=NOTHING_TO_CORRECT)
-        fact = await self._directory.fact(
-            scope, current.subject_id, self._clock(), with_maker=kind == "agent_attestation"
-        )
-        if fact is None or not fact.active:
-            raise StaleVersionError("the subject is not available", reason=SUBJECT_UNAVAILABLE)
-        await self._may_attest(scope, domain_id, person, fact, current, ctx, canonical)
         now = format_ts(self._clock())
         record = current.attestation.model_dump(mode="json")
         record.update(

@@ -64,7 +64,7 @@ async def test_a_second_attestation_and_a_retry_cannot_overwrite_or_double_count
     stored = await world.stores.attestations.get("acme", D1, ids["bot-1"])
     assert stored is not None
     first = await _attest(world, OWNER1, ids, "bot-1")
-    for scope in (OWNER1, STEWARD):
+    for scope in (OWNER1,):
         with pytest.raises(StaleVersionError) as caught:
             await world.service.attest(
                 scope,
@@ -76,6 +76,10 @@ async def test_a_second_attestation_and_a_retry_cannot_overwrite_or_double_count
                 correlation_id=CORR,
             )
         assert caught.value.reason == "attestation_sealed"
+    with pytest.raises(ForbiddenError):  # a non-owner learns nothing about the ETag or state
+        await world.service.attest(
+            STEWARD, D1, ids["bot-1"], "still_needed", (), if_match="x", correlation_id=CORR
+        )
     # A retry with the ORIGINAL (stale) ETag, as after a lost write, is refused the same way.
     with pytest.raises(StaleVersionError):
         await world.service.attest(
