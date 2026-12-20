@@ -1,12 +1,20 @@
-# NIST AI Risk Management Framework 1.0, Core categories (PRP-56 item 2).
-# Category ids and titles were read from the official AI RMF Core page on source_retrieved;
-# titles are short paraphrases, not copied text. A mapping row says what NeuroSphere can observe
-# for a control. It is not an assessment and never says an estate meets a control.
+# NIST AI Risk Management Framework 1.0, Core categories (PRP-56 item 2) and selected
+# subcategories (PRP-128 item 3).
+# Category ids and titles were read from the official AI RMF Core page on 2026-11-16; subcategory
+# ids were read on source_retrieved from the same page and from NIST AI 100-1
+# (https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf, January 2023, still the published
+# edition on that date; the December 2026 SI RMF 2.0 is a draft and is not used here).
+# Licence: NIST publications are works of the US Government and are not subject to copyright in
+# the United States. Titles are short paraphrases, not copied text.
+# Subcategory rows exist only for areas the register, approval, HITL, audit, gate and attestation
+# features touch; rows naming PRP-129 (gate) or PRP-130 (attestation campaigns) are planned.
+# A mapping row says what NeuroSphere can observe for a control. It is not an assessment and never
+# says an estate meets a control.
 framework_id: nist_ai_rmf
 title: NIST AI Risk Management Framework (Core categories)
 framework_version: "1.0"
 source_url: https://airc.nist.gov/airmf-resources/airmf/5-sec-core/
-source_retrieved: "2026-11-16"
+source_retrieved: "2026-12-19"
 controls:
   - control_id: nist-ai-rmf.govern-1
     title: Policies and processes for AI risk are in place and used
@@ -126,3 +134,108 @@ controls:
       - packages/core/neurosphere_core/detections/evidence.py
       - packages/core/neurosphere_core/compliance/sources/hitl.py
       - packages/core/tests/compliance_lib/test_sources.py
+  # -- subcategories (PRP-128) ------------------------------------------------------------------
+  - control_id: nist-ai-rmf.govern-1.1
+    title: Know and track the laws and rules that bear on your AI
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: nist-ai-rmf.govern-1.4
+    title: Set clear risk processes and controls, with approvals before risky changes
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/actions/service.py
+      - packages/core/neurosphere_core/actions/platform_control/agent_version.py
+      - packages/core/tests/actions/test_service.py
+      - packages/core/tests/platform_control/test_self_approval_pin.py
+  - control_id: nist-ai-rmf.govern-1.5
+    title: Plan ongoing monitoring and periodic reviews with named owners
+    support_status: planned
+    evidence_sources: [catalog_ownership]
+    repo_paths: []
+  - control_id: nist-ai-rmf.govern-1.6
+    title: Keep an inventory of AI systems
+    support_status: implemented_tested
+    evidence_sources: [catalog_ownership]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_register.py
+      - packages/core/neurosphere_core/compliance/sources/catalog.py
+      - packages/core/tests/compliance_lib/test_sources.py
+  - control_id: nist-ai-rmf.govern-1.7
+    title: Retire AI systems safely and on the record
+    support_status: implemented_tested
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_register.py
+  - control_id: nist-ai-rmf.govern-2.1
+    title: Write down who owns which AI risk duties
+    support_status: implemented_tested
+    evidence_sources: [catalog_ownership]
+    repo_paths:
+      - packages/core/neurosphere_core/compliance/sources/catalog.py
+      - packages/core/tests/compliance_lib/test_sources.py
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_register.py
+  - control_id: nist-ai-rmf.govern-2.3
+    title: Senior leaders own AI risk decisions
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: nist-ai-rmf.govern-3.2
+    title: Define human-AI roles and oversight duties
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions]
+    repo_paths:
+      - packages/core/neurosphere_core/compliance/sources/hitl.py
+      - packages/core/tests/compliance_lib/test_sources.py
+  - control_id: nist-ai-rmf.govern-4.2
+    title: Record and share AI risks and impacts
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_assessment_states.py
+      - packages/core/tests/risk_register/test_review_sync.py
+  - control_id: nist-ai-rmf.map-1.1
+    title: Record intended use, setting, laws and limits
+    support_status: implemented_tested
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_register.py
+      - packages/core/tests/risk_register/test_determination.py
+  - control_id: nist-ai-rmf.map-1.5
+    title: Record the organisation's risk tolerance
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: nist-ai-rmf.map-3.5
+    title: Define and record human oversight steps
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions]
+    repo_paths:
+      - packages/core/neurosphere_core/compliance/sources/hitl.py
+      - packages/core/tests/compliance_lib/test_sources.py
+  - control_id: nist-ai-rmf.map-5.1
+    title: Estimate how likely and how large impacts are
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/templates/assessment-impact-v1.yaml
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_assessment_states.py
+  - control_id: nist-ai-rmf.manage-1.1
+    title: Decide whether the system fits its purpose and should go ahead
+    support_status: planned
+    evidence_sources: []
+    repo_paths: []
+  - control_id: nist-ai-rmf.manage-2.4
+    title: Be able to override or switch off a failing system
+    support_status: implemented_tested
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/actions/platform_control/agent_version.py
+      - packages/core/tests/platform_control/test_handler_agent_version.py

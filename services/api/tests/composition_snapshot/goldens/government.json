@@ -667,6 +667,7 @@
     "GET /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version} get_assessment_version",
     "PUT /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version} save_draft",
     "POST /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit submit",
+    "GET /api/v1/risk/domains/{domain}/systems/{system_id}/related-controls related_controls",
     "GET /api/v1/incidents list_incidents",
     "GET /api/v1/incidents/{incident_id} get_incident",
     "POST /api/v1/incidents/{incident_id}/acknowledge acknowledge_incident",

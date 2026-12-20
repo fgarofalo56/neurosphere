@@ -143,6 +143,35 @@ const FRAMEWORKS: Record<
       },
     ],
   },
+  // PRP-128: ISO/IEC 42001 is OPEN (no identifiers could be read), so the mock lists no file for it.
+  eu_ai_act: {
+    title: "EU AI Act, Regulation (EU) 2024/1689",
+    version: "2024/1689 as amended by 2026/1744, consolidated 2026-07-27",
+    url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02024R1689-20260727",
+    controls: [
+      {
+        id: "eu-ai-act.art-27",
+        title: "Impact assessment on fundamental rights before deployment",
+        support: "implemented_tested",
+        sources: ["hitl_decisions", "audit_chain"],
+        summary: "evidence_present",
+      },
+      {
+        id: "eu-ai-act.art-14",
+        title: "Design for effective human oversight",
+        support: "implemented_tested",
+        sources: ["hitl_decisions"],
+        summary: "no_evidence",
+      },
+      {
+        id: "eu-ai-act.art-5",
+        title: "List of banned AI uses",
+        support: "customer",
+        sources: [],
+        summary: "customer_responsibility",
+      },
+    ],
+  },
 };
 
 const OBSERVATIONS = [
@@ -233,7 +262,7 @@ function bundle(domain: string, frameworkId: string): unknown {
     schema_version: "1.0.0",
     framework_id: frameworkId,
     framework_version: fw.version,
-    library_version: "1.1.0",
+    library_version: "1.2.0",
     domain_id: domain,
     generated_at: WINDOW_END,
     window_start: WINDOW_START,
@@ -289,7 +318,7 @@ export const handle: FeatureMockHandler = (ctx) => {
   }
   if (path === COMPLIANCE_FRAMEWORKS_PATH) {
     json(ctx, 200, {
-      library_version: "1.1.0",
+      library_version: "1.2.0",
       frameworks: Object.entries(FRAMEWORKS).map(([id, fw]) => ({
         framework_id: id,
         title: fw.title,
@@ -309,7 +338,7 @@ export const handle: FeatureMockHandler = (ctx) => {
       return true;
     }
     json(ctx, 200, {
-      library_version: "1.1.0",
+      library_version: "1.2.0",
       framework_id: id,
       title: fw.title,
       framework_version: fw.version,

@@ -63,8 +63,7 @@ on a red `main`.
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
 | 1 | [PRP-127: AI system register, risk tiering and impact assessments](backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md) | sonnet | required | none | PRP-127 | - | `prp-127-ai-system-register` |
-| 2 | [PRP-128: AI risk framework mappings (EU AI Act, ISO/IEC 42001, extended NIST AI RMF)](backlog/PRP-128-ai-risk-framework-mappings.md) | sonnet | required | none | PRP-127 | - | `prp-128-ai-risk-mappings` |
-| 3 | [PRP-132: Alert rules and incidents](backlog/PRP-132-alert-rules-and-incidents.md) | sonnet | required | none | PRP-127, PRP-77 | - | `prp-132-alert-rules-incidents` |
+| 2 | [PRP-132: Alert rules and incidents](backlog/PRP-132-alert-rules-and-incidents.md) | sonnet | required | none | PRP-127, PRP-77 | - | `prp-132-alert-rules-incidents` |
 
 Gate before the next wave: The AI system register and tiering are usable; alert rules create incidents.
 
@@ -149,7 +148,6 @@ Gate before the next wave: No Azure import remains outside adapter modules; the 
 flowchart LR
   subgraph W30
     P127["PRP-127"]
-    P128["PRP-128"]
     P132["PRP-132"]
   end
   subgraph W31
@@ -245,14 +243,6 @@ Paste one into a fresh Claude Code session started at the repo root.
 /prp:prp-execute PRPs/backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md
 
 Context for this run: wave W30 of PRPs/EXECUTION-PLAN.md, branch prp-127-ai-system-register cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
-
-### PRP-128 (W30)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-128-ai-risk-framework-mappings.md
-
-Context for this run: wave W30 of PRPs/EXECUTION-PLAN.md, branch prp-128-ai-risk-mappings cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-132 (W30)

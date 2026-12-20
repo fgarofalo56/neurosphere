@@ -31,7 +31,7 @@ __all__ = [
 ]
 
 #: Version of the shipped library data. Bump when a control or mapping row changes.
-LIBRARY_VERSION: Final = "1.1.0"
+LIBRARY_VERSION: Final = "1.2.0"
 
 SupportStatus = Literal[
     "designed", "implemented_tested", "inherited", "customer", "planned", "not_applicable"

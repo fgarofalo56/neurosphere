@@ -16,6 +16,7 @@
 | GET    | ``.../assessments/{assessment_id}/versions/{version}``             | ``risk.read`` |
 | PUT    | ``.../assessments/{assessment_id}/versions/{version}`` (``If-Match``) | ``risk.manage`` |
 | POST   | ``.../versions/{version}/submit`` (``If-Match``)                     | ``risk.manage`` |
+| GET    | ``/domains/{domain}/systems/{system_id}/related-controls`` (PRP-128) | ``risk.read`` |
 
 Every route takes the customer from the server-derived scope; the path ``{domain}`` is the
 authorization target (403 outside the scope, recorded by ``require``). The service re-checks the
@@ -71,6 +72,7 @@ from neurosphere_api.risk.models import (
     system_view,
 )
 from neurosphere_api.risk.plane import OFF_REASON_ATTRIBUTE, STATE_ATTRIBUTE, RiskPlane
+from neurosphere_api.risk.related_controls import add_related_controls
 from neurosphere_api.routers import RouterRegistry
 
 __all__ = ["PREFIX", "build_router", "register"]
@@ -484,6 +486,7 @@ def build_router() -> APIRouter:
         _etag(response, view.etag)
         return SubmitView(assessment=view, review_item_id=item.item_id)
 
+    add_related_controls(router)  # PRP-128 item 6
     return router
 
 

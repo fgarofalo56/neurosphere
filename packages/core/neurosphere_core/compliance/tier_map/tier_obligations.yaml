@@ -1,0 +1,57 @@
+# Tier-to-controls table (PRP-128 item 4).
+# Controls a customer may review for a system it has recorded at this tier; not an obligation or a
+# determination. The tier is the customer's own recorded determination (PRP-127); NeuroSphere never
+# derives, suggests or checks a tier, and this table never says what a system must do.
+#
+# Rows exist only for tier tokens of the PRP-110 risk-tier contract (prohibited, high, limited,
+# minimal, not_determined) that the fetched source itself names. Source read on 2026-12-19:
+# EUR-Lex consolidated text of Regulation (EU) 2024/1689 of 27.07.2026.
+# - prohibited: the source names "Prohibited AI practices" (Chapter II and Article 5 headings).
+# - high: the source names "High-risk AI systems" (Chapter III heading, Article 6 heading).
+# - limited, minimal: no such term in the article headings read; they are commentary labels, not
+#   terms of the Regulation, so no row is written. Reported for PRP-110.
+# - not_determined: a record state, not a source term; no row.
+# - The source also names "general-purpose AI models", "general-purpose AI models with systemic
+#   risk" and transparency duties for "certain AI systems" (Article 50). The contract has no token
+#   for them, so no row is written. Reported for PRP-110.
+# NIST AI RMF 1.0 has no tier vocabulary, so it has no table here. ISO/IEC 42001 is OPEN (no
+# identifiers could be read) and has no table either.
+# Labels shown with a row are the library labels; nothing here copies text from a source.
+statement: >-
+  Controls a customer may review for a system it has recorded at this tier; not an obligation or a
+  determination.
+tables:
+  - framework_id: eu_ai_act
+    source_url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02024R1689-20260727
+    source_retrieved: "2026-12-19"
+    tiers:
+      - tier: prohibited
+        source_term: Prohibited AI practices
+        controls:
+          - eu-ai-act.art-5
+      - tier: high
+        source_term: High-risk AI systems
+        controls:
+          - eu-ai-act.art-6
+          - eu-ai-act.annex-iii
+          - eu-ai-act.art-9
+          - eu-ai-act.art-10
+          - eu-ai-act.art-11
+          - eu-ai-act.annex-iv
+          - eu-ai-act.art-12
+          - eu-ai-act.art-13
+          - eu-ai-act.art-14
+          - eu-ai-act.art-15
+          - eu-ai-act.art-16
+          - eu-ai-act.art-17
+          - eu-ai-act.art-18
+          - eu-ai-act.art-19
+          - eu-ai-act.art-20
+          - eu-ai-act.art-26
+          - eu-ai-act.art-27
+          - eu-ai-act.art-43
+          - eu-ai-act.art-47
+          - eu-ai-act.art-48
+          - eu-ai-act.art-49
+          - eu-ai-act.art-72
+          - eu-ai-act.art-73

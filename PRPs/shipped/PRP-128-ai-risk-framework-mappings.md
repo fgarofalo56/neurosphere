@@ -1,6 +1,7 @@
 ---
 name: PRP-128-ai-risk-framework-mappings
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 128
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-70-contracts-rev
 wave: W30
 branch: prp-128-ai-risk-mappings
 allow_parallel: true
-issues: []
+issues: [628, 629]
 ---
 
 # PRP-128: AI risk framework mappings (EU AI Act, ISO/IEC 42001, extended NIST AI RMF)
@@ -34,14 +35,14 @@ Out of scope: the register, questionnaire and assessments (PRP-127); a determina
 - The tier a customer records (PRP-110 `RiskTierDetermination.tier`, open-ended) has nowhere to point at library controls; without a table the register page could only show a tier, or invent obligations.
 
 ## Acceptance criteria
-- [ ] Given PRP-70 merged, When the library loads, Then `eu_ai_act` and `iso_42001` are frameworks (ids exactly as in `FrameworkId`), every row validates against the contract models, control ids are unique across the whole library, and a framework whose identifiers could not be read lawfully is absent and reported OPEN (never written from memory).
-- [ ] Every row carries an identifier read from the named official source on the `source_retrieved` date written in the file, a label of at most 100 characters in the product's own words, a `source_url` and a `framework_version`; ISO files hold identifiers and own labels only, no clause, note or attribute text, and the header says where a licensed copy is needed for anything more.
-- [ ] `nist_ai_rmf.yaml` gains rows for the subcategories NeuroSphere touches, read from the official NIST publication on the retrieval date; the existing 19 control ids and statuses are unchanged; added rows follow the same id style (`nist-ai-rmf.<id>`).
-- [ ] Support statuses use the six PRP-23 words; `designed` and `implemented_tested` rows cite repository paths that exist at execution and the test that proves them; rows that depend on PRP-127, PRP-129 or PRP-130 are `planned` unless those are already merged; organisation-level controls are `customer`.
-- [ ] Every row's `evidence_sources` is a subset of the five existing sources and names only a source whose observation bears on the control; nothing here adds a source.
-- [ ] The tier table `tier_obligations.yaml` maps a tier token to a list of library control ids; every id exists in the loaded library, labels are own words, the header says "controls a customer may review for a system it has recorded at this tier; not an obligation or a determination", and rows exist only for tier tokens that appear in the fetched source for that framework (a token the source does not name is reported, not written).
-- [ ] The no-claim scan passes over all new and edited files, the rendered Markdown bundle of each new framework, the tier table and the runbook section; the PRP-23 disclaimer appears in each bundle.
-- [ ] `GET /api/v1/compliance/frameworks` lists every framework; `/frameworks/{id}`, bundle and export work for each new id with `evidence.read`; a golden bundle exists per new framework, and the other goldens are regenerated deliberately because `LIBRARY_VERSION` is bumped.
+- [x] Given PRP-70 merged, When the library loads, Then `eu_ai_act` and `iso_42001` are frameworks (ids exactly as in `FrameworkId`), every row validates against the contract models, control ids are unique across the whole library, and a framework whose identifiers could not be read lawfully is absent and reported OPEN (never written from memory).
+- [x] Every row carries an identifier read from the named official source on the `source_retrieved` date written in the file, a label of at most 100 characters in the product's own words, a `source_url` and a `framework_version`; ISO files hold identifiers and own labels only, no clause, note or attribute text, and the header says where a licensed copy is needed for anything more.
+- [x] `nist_ai_rmf.yaml` gains rows for the subcategories NeuroSphere touches, read from the official NIST publication on the retrieval date; the existing 19 control ids and statuses are unchanged; added rows follow the same id style (`nist-ai-rmf.<id>`).
+- [x] Support statuses use the six PRP-23 words; `designed` and `implemented_tested` rows cite repository paths that exist at execution and the test that proves them; rows that depend on PRP-127, PRP-129 or PRP-130 are `planned` unless those are already merged; organisation-level controls are `customer`.
+- [x] Every row's `evidence_sources` is a subset of the five existing sources and names only a source whose observation bears on the control; nothing here adds a source.
+- [x] The tier table `tier_obligations.yaml` maps a tier token to a list of library control ids; every id exists in the loaded library, labels are own words, the header says "controls a customer may review for a system it has recorded at this tier; not an obligation or a determination", and rows exist only for tier tokens that appear in the fetched source for that framework (a token the source does not name is reported, not written).
+- [x] The no-claim scan passes over all new and edited files, the rendered Markdown bundle of each new framework, the tier table and the runbook section; the PRP-23 disclaimer appears in each bundle.
+- [x] `GET /api/v1/compliance/frameworks` lists every framework; `/frameworks/{id}`, bundle and export work for each new id with `evidence.read`; a golden bundle exists per new framework, and the other goldens are regenerated deliberately because `LIBRARY_VERSION` is bumped.
 - PRP exit: touched suites, ruff, pyright, `validate_planning.py` pass; PR open, CI green; completion note lists identifier counts per framework and every OPEN framework.
 
 ## Clarifications (decided)
@@ -221,20 +222,20 @@ Any claim, score, percentage or determination that a system, NeuroSphere or a cu
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | serial-after PRP-127 |
-| 7 | todo | | |
+| 1 | done | prp-128-ai-risk-mappings | `FrameworkId` already has `eu_ai_act` and `iso_42001` (PRP-70); loader tolerates an id with no file; no contract change. Sources fetched 2026-12-19: EU AI Act readable (EUR-Lex consolidated 27.07.2026, incl. Reg (EU) 2026/1744); NIST AI 100-1 readable; ISO/IEC 42001 OPEN (iso.org, OBP and IEC preview all 403) |
+| 2 | done | prp-128-ai-risk-mappings | `eu_ai_act.yaml` 30 rows (28 articles, Annexes III and IV); `iso_42001.yaml` not written (OPEN, #628); `test_ai_frameworks.py` |
+| 3 | done | prp-128-ai-risk-mappings | 15 subcategory rows appended; 19 category rows unchanged (pinned in `test_nist_extension.py`); `source_retrieved` 2026-12-19 |
+| 4 | done | prp-128-ai-risk-mappings | `tier_map/` loader and `tier_obligations.yaml`: EU AI Act `prohibited` (1) and `high` (23) only; limited/minimal not source terms (#629) |
+| 5 | done | prp-128-ai-risk-mappings | `LIBRARY_VERSION` 1.2.0; all four goldens regenerated; mock API, API tests, runbook |
+| 6 | done | prp-128-ai-risk-mappings | `risk/related_controls.py` + one call in `router.py`; composition goldens regenerated |
+| 7 | done | prp-128-ai-risk-mappings | Tier-3 regen, changelog fragment, follow-ups #628 #629 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Identifier counts per framework and OPEN frameworks (with reason):
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: none expected.
-- Follow-up issues:
-- Product check (can an operator use it without editing files): an auditor picks EU AI Act or ISO/IEC 42001 in `/compliance` and sees mapped controls and evidence.
+- Date and PR: 2026-12-20, PR #630 (branch `prp-128-ai-risk-mappings`).
+- Identifier counts per framework and OPEN frameworks (with reason): `eu_ai_act` 30 rows (28 articles: 4, 4a, 5, 6, 9 to 20, 26, 27, 43, 47 to 51, 53, 55, 72, 73; Annexes III and IV), 4 `implemented_tested` (Art 9, 14, 26, 27), 26 `customer`; read 2026-12-19 from the EUR-Lex consolidated text of 27.07.2026 (Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744). `nist_ai_rmf` 19 category rows unchanged plus 15 subcategory rows (GOVERN 1.1, 1.4, 1.5, 1.6, 1.7, 2.1, 2.3, 3.2, 4.2; MAP 1.1, 1.5, 3.5, 5.1; MANAGE 1.1, 2.4: 10 `implemented_tested`, 2 `planned` for PRP-130 and PRP-129, 3 `customer`) read 2026-12-19 from NIST AI 100-1. Tier table: EU AI Act `prohibited` 1 control, `high` 23 controls; no NIST rows (no tier vocabulary). OPEN: `iso_42001`, not written: iso.org, the OBP and the IEC preview all refused automated reads on 2026-12-19, so no clause or Annex A identifier could be read (#628).
+- Deviations: EU AI Act built against the consolidated 27.07.2026 version including the Digital Omnibus on AI (orchestrator decision 1). Contract tier tokens `limited` and `minimal` have no source term in the Regulation, so they have no row (reported, #629). Related controls for a determination made with the product questionnaire (`internal`) read every table with a row for the tier token. `iso_42001` ships absent rather than with clause ids only.
+- Descoped items: none; no register-page panel (frontend was outside ownership, #629).
+- OPEN gates: ISO/IEC 42001 identifiers (#628); human review of own-words labels by the customer's counsel or compliance lead; Docker-only visual baselines unchanged (no UI change).
+- Env vars for the operator: none.
+- Follow-up issues: #628 (ISO/IEC 42001 licensed copy), #629 (tier tokens vs EU AI Act terms, register panel, risk-register runbook, label review).
+- Product check (can an operator use it without editing files): an auditor picks EU AI Act in `/compliance` and sees mapped controls and evidence; ISO/IEC 42001 is not listed until #628 closes. The register API returns related controls for a recorded tier.
