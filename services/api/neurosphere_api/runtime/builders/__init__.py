@@ -445,6 +445,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         estate,
         gateway,
         governance,
+        governance_checks,
         governance_decide,
         incidents,
         interaction_explorer,
@@ -485,6 +486,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         governance.BUILDER,
         tool_guard.BUILDER,  # PRP-113: after planes, copilot, mcp and governance
         governance_decide.BUILDER,  # PRP-114: after governance, admin_platform, notifications
+        governance_checks.BUILDER,  # PRP-129: optional; reads the risk and governance planes
         admin.BUILDER,
         analytics.BUILDER,
     )

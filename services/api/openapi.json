@@ -22093,6 +22093,12 @@
         "title": "RecordId",
         "type": "string"
       },
+      "RecordPointer": {
+        "maxLength": 512,
+        "pattern": "^((commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._/=-]+|evaluation:[a-z0-9][a-z0-9._:/=-]{0,255}|[A-Za-z0-9][A-Za-z0-9._/=-]{0,255})$",
+        "title": "RecordPointer",
+        "type": "string"
+      },
       "RedactedContent": {
         "additionalProperties": false,
         "description": "Redacted plaintext of one captured interaction (opt-in content capture, PRP-99): the document PRP-102 encrypts. It exists only in memory between redaction and encryption and after an audited decrypt; it is never an event, audit, index or notification field and no schema references it. Redaction replaces each detection with the placeholder `[[ns-redacted:<detected_category>]]`. Every text is secret-free: JSON Schema rejects text containing a private-key block, JWT, bearer token, AWS access key id, GitHub token, sk- key, Azure storage or Service Bus key assignment, SAS signature or URL with userinfo. The same patterns are mirrored by the Python validator check_secret_free_text in tests/contracts/validators.py, which PRP-101 must keep a subset of its credential detectors. redaction_state is `redacted` or `not_required` only; content whose redaction failed is not representable here. Pydantic ignores `not` (ADR-0004): validate against the JSON Schema before encryption.",
@@ -22349,6 +22355,105 @@
           "display_name"
         ],
         "title": "RegisterServerBody",
+        "type": "object"
+      },
+      "RegistrationCheckItem": {
+        "additionalProperties": false,
+        "description": "Outcome of one check.",
+        "properties": {
+          "check": {
+            "enum": [
+              "registered",
+              "approved",
+              "policy_clean",
+              "risk_assessed",
+              "safety_evaluated"
+            ],
+            "title": "Check",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordPointer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason_code": {
+            "$ref": "#/components/schemas/neurosphere_contracts__admin__v1__common__ReasonCode"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "warn",
+              "not_applicable",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check",
+          "status",
+          "reason_code"
+        ],
+        "title": "RegistrationCheckItem",
+        "type": "object"
+      },
+      "RegistrationCheckResponse": {
+        "additionalProperties": false,
+        "description": "Answer to a registration check (PRP-110). result and exit_code are pinned together so a pipeline can gate on the exit code alone: pass is always 0, fail is always 1, and warn is 0 (decided, with a warning) or 2 (could not decide, or an error). Each check carries a reason code and an opaque evidence reference, never free text. The answer reports recorded state at decided_at; it is not a verdict about the system.",
+        "properties": {
+          "check_id": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationCheckItem"
+            },
+            "maxItems": 16,
+            "title": "Checks",
+            "type": "array"
+          },
+          "decided_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "exit_code": {
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "title": "Exit Code",
+            "type": "integer"
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "fail",
+              "warn"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          }
+        },
+        "required": [
+          "schema_version",
+          "check_id",
+          "result",
+          "exit_code",
+          "checks",
+          "decided_at"
+        ],
+        "title": "RegistrationCheckResponse",
         "type": "object"
       },
       "RejectedItem": {
@@ -42808,6 +42913,28 @@
         "summary": "Sync Gateway",
         "tags": [
           "gateways"
+        ]
+      }
+    },
+    "/api/v1/governance/checks/registration": {
+      "post": {
+        "description": "Ask whether an agent version is registered, approved, free of open policy\nviolations, risk-assessed and safety-evaluated. Body: a `RegistrationCheckRequest`\n(at most 4096 bytes). The answer reports recorded state at `decided_at`: a pass is\nnot an approval, and the check blocks nothing by itself (the pipeline decides).\nNeeds `registration.check`.",
+        "operationId": "registration_check_api_v1_governance_checks_registration_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Registration Check",
+        "tags": [
+          "governance-checks"
         ]
       }
     },

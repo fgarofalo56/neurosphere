@@ -37,7 +37,13 @@ from .scope_helpers import (
 P = Permission
 
 EXPECTED = {
-    Role.VIEWER: {P.DATA_READ, P.GRANT_READ, P.GOVPOLICY_READ, P.RISK_READ},
+    Role.VIEWER: {
+        P.DATA_READ,
+        P.GRANT_READ,
+        P.GOVPOLICY_READ,
+        P.RISK_READ,
+        P.REGISTRATION_CHECK,  # PRP-129 GD-45: read-class roles, no CI role
+    },
     Role.ANALYST: {
         P.DATA_READ,
         P.GRANT_READ,
@@ -46,6 +52,7 @@ EXPECTED = {
         P.REPORT_CREATE,
         P.ACTION_PROPOSE,
         P.RISK_READ,  # PRP-127 clarification 8
+        P.REGISTRATION_CHECK,  # PRP-129 GD-45
     },
     Role.DOMAIN_STEWARD: {
         P.DATA_READ,
@@ -62,6 +69,7 @@ EXPECTED = {
         P.RISK_READ,  # PRP-127 clarification 8
         P.RISK_MANAGE,
         P.INCIDENT_MANAGE,  # PRP-132 clarification 5 (GD-24: steward only)
+        P.REGISTRATION_CHECK,  # PRP-129 GD-45
     },
     Role.ADMIN: {
         P.DATA_READ,
@@ -75,6 +83,7 @@ EXPECTED = {
         P.GOVPOLICY_MANAGE,
         P.RISK_READ,  # PRP-127 clarification 8: admin drafts, a steward reviews
         P.RISK_MANAGE,
+        P.REGISTRATION_CHECK,  # PRP-129 GD-45
     },
     Role.SECURITY_AUDITOR: {
         P.AUDIT_READ,

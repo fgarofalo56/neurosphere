@@ -92,6 +92,7 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.quarantine_reader.disabled": "ok",
         "composition.risk_register.disabled": "ok",
         "composition.incidents.disabled": "ok",
+        "composition.governance_checks.disabled": "ok",
     }
     assert composed.registry.ready
 
@@ -216,6 +217,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
         "governance",
         "tool_guard",
         "governance_decide",
+        "governance_checks",
         "admin",
         "analytics",
     ]
@@ -266,6 +268,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
         "governance",
         "tool_guard",
         "governance_decide",
+        "governance_checks",
         "admin",
         "analytics",
     ]

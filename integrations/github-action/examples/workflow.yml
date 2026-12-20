@@ -1,0 +1,53 @@
+# Sample: ask NeuroSphere before deploying an agent version. Copy into .github/workflows/ of the
+# agent's repository and fill in the <...> values. No secret is named: the job authenticates with
+# its GitHub OIDC token through an Entra federated credential (docs/integrations/cicd.md).
+#
+# Pins: actions/checkout v7.0.1 is pinned to its release commit (looked up 2026-12-20). Pin the
+# NeuroSphere Action to a commit of the NeuroSphere repository you have reviewed.
+name: deploy-agent
+
+on:
+  push:
+    branches: [main]
+
+# Only what the verified flow needs: read the repository, request an OIDC token.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  registration-check:
+    runs-on: ubuntu-latest
+    # A job environment changes the OIDC subject to repo:<owner>/<repo>:environment:production;
+    # the federated credential subject must match it exactly.
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: neurosphere
+        uses: <owner>/neurosphere/integrations/github-action@<commit-sha>
+        with:
+          api-url: https://<neurosphere-api-host>
+          api-scope: api://<neurosphere-api-app-id-uri>/.default
+          tenant-id: <tenant-id>
+          client-id: <ci-app-client-id>
+          cloud: commercial
+          agent-id: commercial:<customer>:<source>:agent:<agent-name>
+          semver: 2.0.0
+          config-file: agent/config.yaml
+          environment: production
+          # fail-on-unknown defaults to true: "could not decide" (exit 2) fails the job.
+
+      - name: Show the answer
+        if: always()
+        env:
+          RESULT: ${{ steps.neurosphere.outputs.result }}
+          CHECK_ID: ${{ steps.neurosphere.outputs.check-id }}
+          REASONS: ${{ steps.neurosphere.outputs.reasons }}
+        run: echo "result=$RESULT check=$CHECK_ID reasons=$REASONS"
+
+  deploy:
+    needs: registration-check
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "deploy step goes here (the pipeline decides what a failed check blocks)"

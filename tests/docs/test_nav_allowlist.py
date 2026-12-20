@@ -29,6 +29,7 @@ ALLOWED_TOP_LEVEL = {
     "release",
     "connectors",
     "deploy",
+    "integrations",  # PRP-129: CI/CD registration check guide and its verification record
     "security",
     "compliance",
 }
@@ -44,6 +45,7 @@ PUBLISHED_PREFIXES = (
     "release/",
     "connectors/",
     "deploy/",
+    "integrations/",
     "security/runbooks/",
     "compliance/plans/",
 )
