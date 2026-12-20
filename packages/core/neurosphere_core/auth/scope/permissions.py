@@ -10,7 +10,7 @@ Role               Permissions (within the domains the assignment names)
 viewer             data.read, grant.read, govpolicy.read, risk.read
 analyst            viewer + data.export, report.create, action.propose
 domain_steward     analyst + catalog.curate, action.approve, action.execute, grant.write,
-                   govpolicy.manage, risk.manage
+                   govpolicy.manage, risk.manage, incident.manage
 admin              data.read, config.manage, policy.manage, revocation.manage, grant.read,
                    grant.write, lifecycle.manage, govpolicy.read, govpolicy.manage,
                    risk.read, risk.manage
@@ -39,6 +39,10 @@ policies, violations, exceptions and enforcement bindings: every role but the in
 investigator reads them; Domain Steward and Admin draft and record. Publishing is an action
 intent, approved under ``action.approve`` (GD-20), never this permission alone. They are
 unrelated to ``policy.manage``, the identity principal-policy permission.
+
+``incident.manage`` (PRP-132, owner decision GD-24) governs acknowledging, assigning,
+commenting on, resolving and reopening incidents. Only Domain Steward holds it; Admin does not.
+Reading an incident is ``data.read`` on its domain.
 
 ``interaction.read`` / ``interaction.export`` (PRP-104, owner decisions GD-2 and GD-16) govern
 reading and exporting captured interaction content. Only the privileged, time-bound
@@ -117,6 +121,7 @@ class Permission(StrEnum):
     INTERACTION_EXPORT = "interaction.export"
     RISK_READ = "risk.read"
     RISK_MANAGE = "risk.manage"
+    INCIDENT_MANAGE = "incident.manage"
 
 
 _VIEWER = frozenset(
@@ -135,6 +140,7 @@ _STEWARD = _ANALYST | {
     Permission.GRANT_WRITE,
     Permission.GOVPOLICY_MANAGE,
     Permission.RISK_MANAGE,  # PRP-127 clarification 8
+    Permission.INCIDENT_MANAGE,  # PRP-132; admin does not hold it (GD-24)
 }
 _ADMIN = frozenset(
     {

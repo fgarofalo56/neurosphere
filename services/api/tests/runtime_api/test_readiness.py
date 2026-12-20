@@ -91,6 +91,7 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.notifications.disabled": "ok",
         "composition.quarantine_reader.disabled": "ok",
         "composition.risk_register.disabled": "ok",
+        "composition.incidents.disabled": "ok",
     }
     assert composed.registry.ready
 
@@ -208,6 +209,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
         "catalog_revisions",
         "estate",
         "risk",
+        "incidents",
         "agent_identity",
         "interactions",
         "interaction_explorer",
@@ -257,6 +259,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
         "catalog_revisions",
         "estate",
         "risk",
+        "incidents",
         "agent_identity",
         "interactions",
         "interaction_explorer",

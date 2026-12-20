@@ -64,7 +64,7 @@ __all__ = [
 MAX_QUERY_LIMIT: Final = 500
 MAX_SEEN_KEYS: Final = 200
 _INCIDENT_STORE_ONLY: Final = frozenset(
-    {"id", "doc_type", "opened_notified", "signal_state", "seen_keys"}
+    {"id", "doc_type", "opened_notified", "signal_state", "seen_keys", "source"}
 )
 _STORE_ONLY: Final = frozenset({"id", "doc_type"})
 
@@ -216,6 +216,7 @@ def incident_from_row(row: Row) -> StoredIncident:
         opened_notified=bool(doc.get("opened_notified", True)),
         signal_state=str(doc.get("signal_state") or "reporting"),
         seen_keys=tuple(str(k) for k in seen) if isinstance(seen, list) else (),
+        source=doc.get("source") if isinstance(doc.get("source"), str) else None,
     )
 
 
@@ -347,6 +348,7 @@ def _incident_doc(
     opened_notified: bool,
     signal_state: str,
     seen_keys: Sequence[str],
+    source: str | None,
 ) -> dict[str, Any]:
     doc = incident.model_dump(mode="json")
     doc.update(
@@ -355,6 +357,7 @@ def _incident_doc(
         opened_notified=opened_notified,
         signal_state=signal_state,
         seen_keys=list(seen_keys)[-MAX_SEEN_KEYS:],
+        source=source,
     )
     return doc
 
@@ -385,9 +388,14 @@ class IncidentStore:
         *,
         opened_notified: bool = False,
         seen_keys: Sequence[str] = (),
+        source: str | None = None,
     ) -> StoredIncident:
         doc = _incident_doc(
-            incident, opened_notified=opened_notified, signal_state="reporting", seen_keys=seen_keys
+            incident,
+            opened_notified=opened_notified,
+            signal_state="reporting",
+            seen_keys=seen_keys,
+            source=source,
         )
         return incident_from_row(await self._docs.create(doc))
 
@@ -406,6 +414,7 @@ class IncidentStore:
             opened_notified=stored.opened_notified if opened_notified is None else opened_notified,
             signal_state=stored.signal_state if signal_state is None else signal_state,
             seen_keys=stored.seen_keys if seen_keys is None else seen_keys,
+            source=stored.source,
         )
         return incident_from_row(await self._docs.replace(doc, if_match=if_match))
 
@@ -418,12 +427,15 @@ class IncidentStore:
         severity: str | None = None,
         alert_rule_id: str | None = None,
         entity_id: str | None = None,
+        source: str | None = None,
         limit: int = 100,
     ) -> list[StoredIncident]:
         """Newest first (``opened_at``), inside one domain partition."""
         equals: dict[str, str | int | bool] = {}
         if severity is not None:
             equals["severity"] = severity
+        if source is not None:
+            equals["source"] = source
         if alert_rule_id is not None:
             equals["alert_rule_id"] = alert_rule_id
         rows = await self._docs.query(

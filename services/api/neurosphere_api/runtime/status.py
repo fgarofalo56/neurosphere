@@ -81,6 +81,7 @@ OPTIONAL_COMPONENTS: Final = (
     "tool_guard",
     "governance_decide",
     "risk_register",
+    "incidents",
 )
 #: Startup steps that are not components but still gate readiness when they fail.
 STARTUP_STEPS: Final = ("cosmos_containers",)

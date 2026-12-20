@@ -233,6 +233,8 @@ class StoredIncident:
     signal_state: str = "reporting"
     #: Dedup keys of the most recent signals already counted (bounded).
     seen_keys: tuple[str, ...] = field(default=())
+    #: The signal source of the rule that opened it (store-only, for the list filter).
+    source: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -186,7 +186,9 @@ async def _create_incident(
 ) -> GroupOutcome:
     incident = _new_incident(rule, group.incident_id, group.subject_id, signals, now, previous)
     try:
-        stored = await store.create(incident, seen_keys=[s.dedup_key for s in signals])
+        stored = await store.create(
+            incident, seen_keys=[s.dedup_key for s in signals], source=rule.source
+        )
     except StaleVersionError as exc:
         if exc.reason == DOCUMENT_EXISTS:
             return GroupOutcome("raced")
