@@ -163,12 +163,17 @@ jobs:
         # The top-level `tests` root is split the same way: "tests 1" and "tests 3" name four
         # sub-directories between them, "tests 2" runs the rest of `tests` by --ignore of
         # exactly those. "tests 1" held all four until it passed 40 min on 2026-12-20 (PR 625
-        # and PR 630, owner decision); tests/security is now on its own.
+        # and PR 630, owner decision); tests/security is now on its own. tests/security alone
+        # then passed 40 min twice (PR 635, PR 647; owner decision 2026-12-20), so its authz
+        # suite runs in "tests 4" and "tests 1" ignores exactly that directory.
         # tests/test_ci_python_shards.py pins this against `testpaths`.
         shard:
           - name: tests 1
             invocations: |
-              tests/security
+              tests/security --ignore=tests/security/authz
+          - name: tests 4
+            invocations: |
+              tests/security/authz
           - name: tests 3
             invocations: |
               tests/integration tests/conformance tests/load
