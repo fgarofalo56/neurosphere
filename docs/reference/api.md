@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `36e09bf7fc86a10f5318cba038a8ce963027c21b`. Generated: 2026-12-20.
+> Source commit: `add09539242971267b7b8cd80f5aebf0a0e030e7`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 342 operations on 291 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 343 operations on 292 paths.
 
 ## Status and verification
 
@@ -250,6 +250,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/inventory` | Get Inventory |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/mode` | Change Gateway Mode |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}/sync` | Sync Gateway |
+| governance-checks | POST | `/api/v1/governance/checks/registration` | Registration Check |
 | governance-decide | POST | `/api/v1/governance/decide` | Decide |
 | governance-decide | GET | `/api/v1/governance/decide/status` | Decide Status |
 | governance-enforcement | GET | `/api/v1/governance/enforcement/gateway/domains/{domain}/bindings` | List Enforcement Bindings |
@@ -2133,6 +2134,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Sync Gateway
 - Parameters: `domain` (path, required), `gateway_id` (path, required)
 - Responses: `200` `GatewayDetail`; `422` `HTTPValidationError`
+
+### Tag: governance-checks
+
+#### POST `/api/v1/governance/checks/registration`
+
+- Operation id: `registration_check_api_v1_governance_checks_registration_post`
+- Summary: Registration Check
+- Description: Ask whether an agent version is registered, approved, free of open policy violations, risk-assessed and safety-evaluated. Body: a `RegistrationCheckRequest` (at most 4096 bytes). The answer reports recorded state at `decided_at`: a pass is not an approval, and the check blocks nothing by itself (the pipeline decides). Needs `registration.check`.
+- Responses: `200` `RegistrationCheckResponse`
 
 ### Tag: governance-decide
 
