@@ -1,4 +1,5 @@
-"""``NS_TICKETS_*`` settings and the host rules (PRP-133 items 3 and 7).
+"""``NS_TICKETS_*`` settings and the host rules (PRP-133 items 3 and 7; in core so the API can
+read them without importing the connector package).
 
 No value here is secret: the credential is a Key Vault secret REFERENCE (``CREDENTIAL_URI``),
 resolved by the executor worker's managed identity at call time; the token itself never appears

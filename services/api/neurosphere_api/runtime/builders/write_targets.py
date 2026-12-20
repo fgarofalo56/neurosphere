@@ -306,7 +306,7 @@ def _platform_control_stores(ctx: BuildContext) -> PlatformControlStores | None:
 def _tickets_enabled() -> bool:
     """PRP-133: ``NS_TICKETS_GITHUB_ENABLED`` (a malformed value is logged and skipped by the
     registration itself, so here it only decides whether the startup hook runs)."""
-    from neurosphere_connector_github_issues import load_tickets_settings
+    from neurosphere_core.incidents.ticketing.settings import load_tickets_settings
 
     try:
         return load_tickets_settings().enabled

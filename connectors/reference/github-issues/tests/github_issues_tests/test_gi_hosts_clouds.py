@@ -11,7 +11,7 @@ from neurosphere_connector_github_issues import (
     build_ticket_targets,
     resolve_target,
 )
-from neurosphere_connector_github_issues.settings import console_base
+from neurosphere_core.incidents.ticketing.settings import console_base
 
 from .gi_fakes import REPOSITORY, VAULT_REF, FakeGitHub, StaticReader
 

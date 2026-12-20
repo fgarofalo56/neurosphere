@@ -54,9 +54,9 @@ from neurosphere_core.incidents.ticketing import (
     rollback_comment,
     ticket_target_version,
 )
+from neurosphere_core.incidents.ticketing.settings import GitHubTarget
 
 from neurosphere_connector_github_issues.client import GitHubIssuesClient
-from neurosphere_connector_github_issues.settings import GitHubTarget
 
 __all__ = [
     "DOCUMENTATION_URL",

@@ -230,7 +230,7 @@ def _connector(request: Request, domain: str) -> Any | None:
 
 def _unavailable_reason(cloud: str) -> str:
     """Why GitHub Issues is not registered here (a reason code, never a setting value)."""
-    from neurosphere_connector_github_issues.settings import (
+    from neurosphere_core.incidents.ticketing.settings import (
         TICKETS_SETTINGS_INVALID,
         load_tickets_settings,
         resolve_target,
@@ -266,7 +266,7 @@ def _systems(available: bool, reason: str | None) -> list[TicketSystemView]:
 def _deep_link(incident_id: str, domain: str) -> str:
     from urllib.parse import urlencode
 
-    from neurosphere_connector_github_issues.settings import console_base
+    from neurosphere_core.incidents.ticketing.settings import console_base
 
     try:
         origin = console_base()

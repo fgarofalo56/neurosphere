@@ -12,6 +12,14 @@ from typing import Final
 import httpx
 from neurosphere_connector import ConnectorDescriptor
 from neurosphere_contracts.connectors.v1.connector_manifest import CredentialRef
+from neurosphere_core.incidents.ticketing.settings import (
+    CREDENTIAL_NAME,
+    GITHUB_API_HOST,
+    GitHubTarget,
+    TicketsGithubSettings,
+    load_tickets_settings,
+    resolve_target,
+)
 
 from neurosphere_connector_github_issues.connector import (
     DOCUMENTATION_URL,
@@ -24,14 +32,6 @@ from neurosphere_connector_github_issues.connector import (
 from neurosphere_connector_github_issues.registration import (
     build_github_issues_connector,
     build_ticket_targets,
-)
-from neurosphere_connector_github_issues.settings import (
-    CREDENTIAL_NAME,
-    GITHUB_API_HOST,
-    GitHubTarget,
-    TicketsGithubSettings,
-    load_tickets_settings,
-    resolve_target,
 )
 
 __all__ = [

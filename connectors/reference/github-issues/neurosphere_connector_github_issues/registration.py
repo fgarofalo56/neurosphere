@@ -25,16 +25,16 @@ from neurosphere_connector.write import WriteTargetRegistry
 from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
 from neurosphere_contracts.connectors.v1.connector_manifest import CredentialRef
 from neurosphere_core.incidents.ticketing import GITHUB_ISSUES_CONNECTOR
-
-from neurosphere_connector_github_issues.client import GitHubIssuesClient
-from neurosphere_connector_github_issues.connector import GitHubIssuesConnector, TicketRecords
-from neurosphere_connector_github_issues.settings import (
+from neurosphere_core.incidents.ticketing.settings import (
     CREDENTIAL_NAME,
     GitHubTarget,
     TicketsGithubSettings,
     load_tickets_settings,
     resolve_target,
 )
+
+from neurosphere_connector_github_issues.client import GitHubIssuesClient
+from neurosphere_connector_github_issues.connector import GitHubIssuesConnector, TicketRecords
 
 __all__ = ["SecretReader", "build_github_issues_connector", "build_ticket_targets"]
 
