@@ -97,6 +97,7 @@ const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     ...ANALYST_PERMISSIONS,
     "action.approve",
     "action.execute",
+    "attestation.manage",
     "catalog.curate",
     "govpolicy.manage",
     "grant.write",
@@ -104,6 +105,7 @@ const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "risk.manage",
   ],
   admin: [
+    "attestation.manage",
     "config.manage",
     "data.read",
     "govpolicy.manage",

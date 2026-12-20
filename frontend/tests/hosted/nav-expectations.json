@@ -99,6 +99,12 @@
       "allowed": { "reason": "no incident row to open while the list is empty", "owner": "PRP-132" }
     },
     "/incidents/rules": { "rows": "alert-rule-row", "allowed": { "no_rows_reason": "alert-rule-row is absent while no rule is defined and this page renders an empty marker instead", "reason": "no alert rule is defined in a fresh tenant", "owner": "PRP-132" } },
+    "/attestations": { "rows": "attestation-row", "allowed": { "no_rows_reason": "attestation-row is absent while nothing waits for this person and the page renders an empty marker instead", "reason": "no campaign has asked the signed-in person for a statement in a fresh tenant", "owner": "PRP-130" } },
+    "/attestations/campaigns": { "rows": "campaign-row", "allowed": { "no_rows_reason": "campaign-row is absent while no campaign exists and the page renders an empty marker instead", "reason": "no attestation campaign is defined in a fresh tenant", "owner": "PRP-130" } },
+    "/attestations/campaigns/detail": {
+      "via": { "list": "/attestations/campaigns", "link": "a[href^='/attestations/campaigns/detail']" },
+      "allowed": { "reason": "no campaign row to open while the list is empty", "owner": "PRP-130" }
+    },
     "/governance/enforcement": { "allowed": { "reason": "no gateway binding until a model allow-list policy is published", "owner": "PRP-112" } },
     "/governance/exceptions": { "rows": "exception-row", "allowed": { "no_rows_reason": "exception-row is absent while the list is empty and this page renders no empty marker", "reason": "no policy exception granted yet", "owner": "PRP-106" } },
     "/governance/policies": { "rows": "policy-row", "allowed": { "no_rows_reason": "policy-row is absent while the list is empty and this page renders no empty marker", "reason": "no published policy yet", "owner": "PRP-106" } },

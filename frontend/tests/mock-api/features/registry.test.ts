@@ -30,6 +30,7 @@ import { handle as mapTopology } from "./map-topology.ts";
 import { handle as notifications } from "./notifications.ts";
 import { handle as risk } from "./risk.ts";
 import { handle as incidents } from "./incidents.ts";
+import { handle as attestation } from "./attestation.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 import { FEATURE_HANDLERS, dispatchFeatureMocks } from "./index.ts";
@@ -70,6 +71,7 @@ describe("feature mock registry", () => {
       governanceEnforcement,
       risk,
       incidents,
+      attestation,
       adminCore,
       mapTopology,
     ]);

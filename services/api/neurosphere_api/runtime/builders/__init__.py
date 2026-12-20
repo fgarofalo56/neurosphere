@@ -437,6 +437,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         admission,
         agent_identity,
         analytics,
+        attestation,
         authz,
         catalog_revisions,
         copilot,
@@ -480,6 +481,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         estate.BUILDER,  # PRP-117: optional coverage status store
         risk.BUILDER,  # PRP-127: optional AI system register (after data: audit, HITL, catalog)
         incidents.BUILDER,  # PRP-132: optional incidents (after data and notifications)
+        attestation.BUILDER,  # PRP-130: optional; after data and catalog_revisions
         agent_identity.BUILDER,
         interactions.BUILDER,
         interaction_explorer.BUILDER,  # PRP-104: reuses the interactions store factory

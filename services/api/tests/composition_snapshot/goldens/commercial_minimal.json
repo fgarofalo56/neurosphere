@@ -19,6 +19,7 @@
     "estate",
     "risk",
     "incidents",
+    "attestation",
     "agent_identity",
     "interactions",
     "interaction_explorer",
@@ -88,6 +89,12 @@
       "reason": null,
       "required": false,
       "state": "disabled",
+      "step": false
+    },
+    "attestation": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
       "step": false
     },
     "audit": {
@@ -696,6 +703,15 @@
     "GET /api/v1/admin/alert-rules/{alert_rule_id} get_rule",
     "PUT /api/v1/admin/alert-rules/{alert_rule_id} update_rule",
     "POST /api/v1/admin/alert-rules/{alert_rule_id}/disable disable_rule",
+    "GET /api/v1/catalog/attestations/domains/{domain}/campaigns list_campaigns",
+    "POST /api/v1/catalog/attestations/domains/{domain}/campaigns create_campaign",
+    "GET /api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id} get_campaign",
+    "POST /api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/activate activate_campaign",
+    "POST /api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/close close_campaign",
+    "GET /api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/evidence campaign_evidence",
+    "GET /api/v1/catalog/attestations/domains/{domain}/obligations list_obligations",
+    "GET /api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id} get_obligation",
+    "POST /api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}/attest attest",
     "POST /api/v1/governance/checks/registration registration_check"
   ],
   "shared": {
@@ -985,6 +1001,27 @@
         "runtime_api:FakeDatabase"
       ]
     },
+    "attestation": {
+      "class": "neurosphere_core:AttestationService",
+      "reaches": [
+        "neurosphere_core:AttestationStore",
+        "neurosphere_core:AttestationStores",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CampaignStore",
+        "neurosphere_core:CatalogSubjectDirectory",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAttestationDocuments",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosRevisionStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "attestation_off_reason": {
+      "class": "none"
+    },
     "audit_repository": {
       "class": "neurosphere_core:AuditRepository",
       "reaches": [
@@ -1168,6 +1205,7 @@
       "reaches": [
         "neurosphere_api:RecheckerReviewerAuthorizer",
         "neurosphere_core:AccessEngine",
+        "neurosphere_core:AttestationStores",
         "neurosphere_core:AuditDecisionRecorder",
         "neurosphere_core:AuditRepository",
         "neurosphere_core:BudgetRuleEvaluator",
@@ -1198,6 +1236,7 @@
         "neurosphere_core:PolicyPermissionRechecker",
         "neurosphere_core:RegistrationRequiredEvaluator",
         "neurosphere_core:RequiredApprovalEvaluator",
+        "neurosphere_core:RequiredAttestationEvaluator",
         "neurosphere_core:RequiredOwnerEvaluator",
         "neurosphere_core:ResidencyEvaluator",
         "neurosphere_core:RuleEvaluatorRegistry",

@@ -20,6 +20,7 @@ import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 import { RISK_SYSTEM_ID } from "../../mock-api/features/risk.ts";
 import { INCIDENT_ID } from "../../mock-api/features/incidents.ts";
+import { CAMPAIGN_ID } from "../../mock-api/features/attestation.ts";
 
 // PRP-24 item 3: one or more concrete URLs for EVERY pattern in src/app/route-manifest.json. The
 // spec fails when a manifest pattern has no sample here (or a sample names a pattern that is not
@@ -161,6 +162,28 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     url: `/incidents/rules?${q()}`,
     ready: "[data-testid='alert-rule-row']",
     persona: "admin",
+  },
+  // PRP-130 item 6: the owner's attestations, the campaigns and one campaign.
+  {
+    pattern: "/attestations",
+    name: "my attestations",
+    url: `/attestations?${q()}`,
+    ready: "[data-testid='attestation-row']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/attestations/campaigns",
+    name: "attestation campaigns",
+    url: `/attestations/campaigns?${q()}`,
+    ready: "[data-testid='campaign-row']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/attestations/campaigns/detail",
+    name: "attestation campaign",
+    url: `/attestations/campaigns/detail?${q(`&campaign=${CAMPAIGN_ID}`)}`,
+    ready: "[data-testid='campaign-detail']",
+    persona: "Steward",
   },
   // PRP-104 item 6: the interaction explorer with one record open (Viewer persona: metadata only).
   {
