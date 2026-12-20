@@ -35,6 +35,7 @@ ROLE_NAMES: Final[tuple[str, ...]] = (
     "connector_runner",
     "budget_eval",
     "alerting",
+    "attestation",
 )
 
 
