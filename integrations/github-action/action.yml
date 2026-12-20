@@ -1,0 +1,101 @@
+name: NeuroSphere registration check
+description: >-
+  Ask NeuroSphere whether an agent version is registered, approved, free of open policy
+  violations, risk-assessed and safety-evaluated before the pipeline ships it. Authenticates
+  with GitHub OIDC and an Entra federated credential (no stored secret). Exit 0 pass or a decided
+  warning, 1 fail, 2 could not decide or error. A pass is not an approval.
+author: NeuroSphere
+
+inputs:
+  api-url:
+    description: Base URL of the NeuroSphere API (https), for example https://ns.example.com
+    required: true
+  api-scope:
+    description: Scope of the NeuroSphere API, its application ID URI plus /.default
+    required: true
+  tenant-id:
+    description: Entra tenant id
+    required: true
+  client-id:
+    description: Application (client) id of the CI app registration that holds the federated credential
+    required: true
+  cloud:
+    description: commercial or government (sets the Entra authority and the token audience)
+    required: false
+    default: commercial
+  agent-id:
+    description: Canonical agent id (set this or agent-version-id)
+    required: false
+    default: ""
+  agent-version-id:
+    description: Canonical agent version id (set this or agent-id)
+    required: false
+    default: ""
+  semver:
+    description: Semantic version about to ship (with agent-id, selects the version)
+    required: false
+    default: ""
+  config-hash:
+    description: sha256:<64 hex> digest of the configuration about to ship
+    required: false
+    default: ""
+  config-file:
+    description: Path of a configuration file to hash into config-hash (used when config-hash is empty)
+    required: false
+    default: ""
+  environment:
+    description: production, staging, development, test, sandbox or unknown
+    required: false
+    default: production
+  run-ref:
+    description: Pipeline run reference (default <repository>/runs/<run id>/<attempt>)
+    required: false
+    default: ""
+  fail-on-unknown:
+    description: Treat exit 2 (could not decide) as failure. Set to false explicitly to let it pass
+    required: false
+    default: "true"
+  timeout-seconds:
+    description: Per-request timeout
+    required: false
+    default: "30"
+
+outputs:
+  result:
+    description: pass, fail, warn, or error when no well-formed answer arrived
+    value: ${{ steps.check.outputs.result }}
+  exit-code:
+    description: 0, 1 or 2 as answered (2 for any error)
+    value: ${{ steps.check.outputs.exit-code }}
+  check-id:
+    description: Id of the check in the NeuroSphere audit trail
+    value: ${{ steps.check.outputs.check-id }}
+  reasons:
+    description: Comma-separated check=status:reason_code pairs, or the error code
+    value: ${{ steps.check.outputs.reasons }}
+
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      # Inputs reach the client only as environment variables (never interpolated into the
+      # script), and no token is passed in: the client asks the runner for its own OIDC token.
+      env:
+        NS_INPUT_API_URL: ${{ inputs.api-url }}
+        NS_INPUT_API_SCOPE: ${{ inputs.api-scope }}
+        NS_INPUT_TENANT_ID: ${{ inputs.tenant-id }}
+        NS_INPUT_CLIENT_ID: ${{ inputs.client-id }}
+        NS_INPUT_CLOUD: ${{ inputs.cloud }}
+        NS_INPUT_AGENT_ID: ${{ inputs.agent-id }}
+        NS_INPUT_AGENT_VERSION_ID: ${{ inputs.agent-version-id }}
+        NS_INPUT_SEMVER: ${{ inputs.semver }}
+        NS_INPUT_CONFIG_HASH: ${{ inputs.config-hash }}
+        NS_INPUT_CONFIG_FILE: ${{ inputs.config-file }}
+        NS_INPUT_ENVIRONMENT: ${{ inputs.environment }}
+        NS_INPUT_RUN_REF: ${{ inputs.run-ref }}
+        NS_INPUT_FAIL_ON_UNKNOWN: ${{ inputs.fail-on-unknown }}
+        NS_INPUT_TIMEOUT_SECONDS: ${{ inputs.timeout-seconds }}
+      run: |
+        PY="$(command -v python3 || command -v python)"
+        "$PY" "$GITHUB_ACTION_PATH/check.py"
