@@ -70,6 +70,12 @@ tier vocabulary, so neither has rows. A recorded tier with no row shows an empty
 The loader fails on an unknown framework id, an unknown control id, a control of another framework,
 or a label or term that reads as a duty or a claim.
 
+The register reads the table for one system's current determination through the `related-controls`
+read under `/api/v1/risk/domains/{domain}/systems/{system_id}`. It needs `risk.read` on the domain,
+and a system id outside the caller's scope is 404 with a recorded denial. A determination made against the EU AI Act reads that table; one made with the product's own
+questionnaire reads every table with a row for the recorded tier. The reason code is
+`no_tier_recorded`, `no_row_for_tier` or `no_table_for_framework` when the list is empty.
+
 ## Evidence sources
 
 Five read-only sources return counts, timestamps and ids only. No entity body, prompt, response or
