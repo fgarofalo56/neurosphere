@@ -1,6 +1,7 @@
 ---
 name: PRP-132-alert-rules-and-incidents
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 132
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-107-notification-channels-and-subscriptions, PRP-105-policy-eng
 wave: W30
 branch: prp-132-alert-rules-incidents
 allow_parallel: true
-issues: []
+issues: [632, 633, 634]
 ---
 
 # PRP-132: Alert rules and incidents
@@ -231,18 +232,26 @@ None for this PRP: delivery to a real channel is PRP-107's operator gate (PRP-13
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |------|--------|-----------------|-------|
-| 1 Core model and stores | todo | | serial-after PRP-127 (same wave) |
-| 2 Signal sources | todo | | |
-| 3 Alerting worker role | todo | | |
-| 4 Incident and rule API | todo | | |
-| 5 Console pages | todo | | |
-| 6 Map link | todo | | serial-after PRP-77 |
-| 7 Integration and close-out | todo | | |
+| 1 Core model and stores | done | prp-132-alert-rules-incidents | `neurosphere_core.incidents` (store, cosmos_store, grouping, lifecycle, rules); tests `packages/core/tests/incidents` |
+| 2 Signal sources | done | prp-132-alert-rules-incidents | four adapters under `incidents/sources`; control source not wired in the worker (#632) |
+| 3 Alerting worker role | done | prp-132-alert-rules-incidents | role `alerting`, core `AlertEvaluator`; worker goldens regenerated |
+| 4 Incident and rule API | done | prp-132-alert-rules-incidents | routes, `incident.manage` (steward only), component `incidents`, ABAC suite `tests/security/authz/test_incident_access.py` |
+| 5 Console pages | done | prp-132-alert-rules-incidents | `/incidents`, `/incidents/detail`, `/incidents/rules` |
+| 6 Map link | done | prp-132-alert-rules-incidents | `frontend/src/features/map/IncidentLink.tsx`, one mount line in `MapPage.tsx` |
+| 7 Integration and close-out | done | prp-132-alert-rules-incidents | `tests/integration/incidents` (real loopback receiver), runbook, changelog, Tier-3 regen |
 
 ## Completion note (filled at ship)
-- Date, PR:
+- Date, PR: 2026-12-20, PR to be named in the close-out commit.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+  - Contract names win over the PRP text: sources are `policy_violation`, `budget_threshold`, `recommendation`, `control_failure`; the status set is `open`, `acknowledged`, `mitigated`, `resolved`, `closed` (reopen returns to `open`); the ticket timeline kind is `ticket_created` (not `incident.ticket_linked`); `cooldown_minutes` is in minutes (1 to 1440), so "under 60 seconds" is 0 or less.
+  - A rule carries one `domain_id` (contract), so incidents open in the rule's domain, which is always the subject's domain (signals of any other domain are dropped). Rule ids are unique per customer through a claim document in the customer control-domain partition of `alert_rules`.
+  - `on_match: notify` is refused (422 `alert_rule_on_match_not_supported`): the contract's incident event classes need an incident. `capture_failure` is refused (422 `alert_rule_source_not_supported`).
+  - The incident list's domain filter is the query field `domain`, not `domain_id`: the console's API client refuses to send `domain_id` as a query field. The server checks it against the derived scope (403, recorded, outside it).
+  - Single-incident routes take no domain: the service looks the id up in the caller's readable domains only, so a foreign id and a missing one are the same 404 with a recorded denial.
+  - The incident page links to the domain map and to each affected entity's catalog entry, because the map has no URL parameter that selects a node (#633).
+  - Core tests live in `packages/core/tests/incidents` as owned; the core service is `neurosphere_core/incidents/service.py` (item 4 logic in the owned core package).
+- Descoped items: worker wiring of the `control_failure` source (#632); notify-only rules, `capture_failure`, hand-opened incidents (#634).
+- OPEN gates: hosted walk of the incident pages and the `alerting` role (PRP-109 north-star / PRP-136), #634. Delivery to a real Teams or webhook channel stays PRP-107's operator gate; CI proves delivery to a local signed webhook receiver.
+- Env vars for the operator: `NS_ALERTING_INTERVAL_SECONDS` (worker, default 60, 30 to 3600; add `alerting` to `NS_WORKER_ROLES` to run it), `NS_INCIDENTS_ENABLED` (API, default true), `NS_INCIDENTS_BACKEND` (API, `cosmos` default, `memory` under `NS_ENV=local` only). Documented in `docs/runbooks/incidents.md`.
+- Product check: an operator defines rules and a steward works incidents from the console without editing files or calling raw APIs; the alerting role must be listed in `NS_WORKER_ROLES`.
+- Follow-up issues: #632, #633, #634.

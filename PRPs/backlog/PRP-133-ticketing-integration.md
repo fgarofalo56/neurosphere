@@ -69,7 +69,7 @@ Out of scope: the incident model, alert rules, incident routes and pages (PRP-13
 ## Context manifest
 
 ### Files to read first
-- `PRPs/backlog/PRP-132-alert-rules-and-incidents.md` - `Incident`, `ticket_refs` append API, timeline kinds, routes, frontend files; `PRPs/backlog/PRP-110-governance-contracts-b.md` (`TicketRef`, `ticket_create`).
+- `PRPs/shipped/PRP-132-alert-rules-and-incidents.md` - `Incident`, `ticket_refs` append API, timeline kinds, routes, frontend files; `PRPs/backlog/PRP-110-governance-contracts-b.md` (`TicketRef`, `ticket_create`).
 - `PRPs/backlog/PRP-117-connector-runner-and-estate-foundation.md` - scaffold of `github-issues`, shared-file rules ("write connectors are reached through the action executor, never scheduled").
 - `packages/core/neurosphere_core/actions/targets.py:1-80` - `ACTION_CONNECTORS`, `TARGET_KIND_CONNECTORS`, the advisory rule.
 - `connectors/sdk-python/neurosphere_connector/write/{write_protocol.py,write_models.py,write_registry.py,advisory.py}` - the contract to implement.
