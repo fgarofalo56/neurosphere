@@ -7,13 +7,13 @@ applies tenant-wide and there is no wildcard, superuser or bypass permission any
 =================  ====================================================================
 Role               Permissions (within the domains the assignment names)
 =================  ====================================================================
-viewer             data.read, grant.read, govpolicy.read, risk.read
+viewer             data.read, grant.read, govpolicy.read, risk.read, registration.check
 analyst            viewer + data.export, report.create, action.propose
 domain_steward     analyst + catalog.curate, action.approve, action.execute, grant.write,
                    govpolicy.manage, risk.manage, incident.manage
 admin              data.read, config.manage, policy.manage, revocation.manage, grant.read,
                    grant.write, lifecycle.manage, govpolicy.read, govpolicy.manage,
-                   risk.read, risk.manage
+                   risk.read, risk.manage, registration.check
 security_auditor   audit.read, audit.export, evidence.read, govpolicy.read, risk.read  (no
                    data.read: auditors read evidence, not data)
 interaction_       interaction.read, interaction.export  (only these two; privileged,
@@ -43,6 +43,12 @@ unrelated to ``policy.manage``, the identity principal-policy permission.
 ``incident.manage`` (PRP-132, owner decision GD-24) governs acknowledging, assigning,
 commenting on, resolving and reopening incidents. Only Domain Steward holds it; Admin does not.
 Reading an incident is ``data.read`` on its domain.
+
+``registration.check`` (PRP-129, owner decision GD-45) lets a CI pipeline ask whether an agent
+version is registered, approved and in good standing (``POST /api/v1/governance/checks/
+registration``). There is no CI role: the read-class roles (viewer, and through it analyst and
+domain steward, plus admin) hold it. The check only reads and reports; it never approves,
+activates or waives anything, so it confers no write.
 
 ``interaction.read`` / ``interaction.export`` (PRP-104, owner decisions GD-2 and GD-16) govern
 reading and exporting captured interaction content. Only the privileged, time-bound
@@ -122,6 +128,7 @@ class Permission(StrEnum):
     RISK_READ = "risk.read"
     RISK_MANAGE = "risk.manage"
     INCIDENT_MANAGE = "incident.manage"
+    REGISTRATION_CHECK = "registration.check"
 
 
 _VIEWER = frozenset(
@@ -130,6 +137,7 @@ _VIEWER = frozenset(
         Permission.GRANT_READ,
         Permission.GOVPOLICY_READ,
         Permission.RISK_READ,  # PRP-127 clarification 8
+        Permission.REGISTRATION_CHECK,  # PRP-129 (GD-45): read-class roles, no CI role
     }
 )
 _ANALYST = _VIEWER | {Permission.DATA_EXPORT, Permission.REPORT_CREATE, Permission.ACTION_PROPOSE}
@@ -155,6 +163,7 @@ _ADMIN = frozenset(
         Permission.GOVPOLICY_MANAGE,
         Permission.RISK_READ,  # PRP-127: admin drafts, a steward reviews
         Permission.RISK_MANAGE,
+        Permission.REGISTRATION_CHECK,  # PRP-129 (GD-45)
     }
 )
 _AUDITOR = frozenset(
