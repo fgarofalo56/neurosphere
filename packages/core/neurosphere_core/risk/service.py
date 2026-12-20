@@ -71,6 +71,7 @@ from neurosphere_core.risk.models import (
     ASSESSMENT_NOT_EDITABLE,
     ASSESSMENT_NOT_FOUND,
     ASSESSMENT_REVIEW_ACTION_KIND,
+    ASSESSMENT_REVIEW_EXISTS,
     DETERMINATION_ENTITY_TYPE,
     IMPACT_ASSESSMENT_ENTITY_TYPE,
     MEMBER_NOT_VISIBLE,
@@ -927,6 +928,17 @@ class RiskRegisterService:
             if current.authored_by.root != person:
                 await self._deny(scope, domain_id, ctx, "forbidden", AUTHOR_ONLY, canonical)
                 raise ForbiddenError("only the author edits a draft", reason=AUTHOR_ONLY)
+            # A submit whose document write was lost leaves the version ``draft`` with its review
+            # item already open (or decided): the text under a review item never changes.
+            if self._hitl is not None and (
+                await self._hitl.get(
+                    review_item_id_for(scope.customer_id, domain_id, assessment_id, version)
+                )
+                is not None
+            ):
+                raise StaleVersionError(
+                    "this version is already under review", reason=ASSESSMENT_REVIEW_EXISTS
+                )
             changed = _validated(
                 ImpactAssessment,
                 {**current.model_dump(mode="json"), "sections": body, "updated_at": now},
@@ -1038,10 +1050,16 @@ class RiskRegisterService:
             except StaleVersionError as exc:
                 if exc.reason != "review_item_exists":
                     raise
-                # A retry after a lost write: reuse the item only when it is this version's own.
+                # A retry after a lost write: reuse the item only when it is this version's own
+                # and still undecided. A decided item never seals a resubmitted version.
                 existing = await hitl.get(item_id)
                 if existing is None or not _own_item(existing, in_review):
                     raise
+                if existing.is_final or existing.decision_id is not None:
+                    raise StaleVersionError(
+                        "this version's review was already decided",
+                        reason=ASSESSMENT_REVIEW_EXISTS,
+                    ) from exc
                 item = existing
             made = await self._stores.assessments.replace(in_review, if_match=stored.etag)
             return made, item

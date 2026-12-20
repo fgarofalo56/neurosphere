@@ -33,6 +33,7 @@ __all__ = [
     "ASSESSMENT_NOT_EDITABLE",
     "ASSESSMENT_NOT_FOUND",
     "ASSESSMENT_REVIEW_ACTION_KIND",
+    "ASSESSMENT_REVIEW_EXISTS",
     "DETERMINATION_ENTITY_TYPE",
     "IMPACT_ASSESSMENT_ENTITY_TYPE",
     "MEMBER_NOT_VISIBLE",
@@ -85,6 +86,9 @@ UNKNOWN_CONTROL_ID: Final = "unknown_control_id"
 SYSTEM_NOT_FOUND: Final = "ai_system_not_found"
 ASSESSMENT_NOT_FOUND: Final = "impact_assessment_not_found"
 ASSESSMENT_NOT_EDITABLE: Final = "impact_assessment_not_editable"
+#: The version already has its review item (open or decided): its text is frozen, and a decided
+#: item is never reused by a resubmit.
+ASSESSMENT_REVIEW_EXISTS: Final = "impact_assessment_review_exists"
 PRECONDITION_REQUIRED: Final = "precondition_required"
 
 #: Fixed namespace of the deterministic review-item ids (never change).

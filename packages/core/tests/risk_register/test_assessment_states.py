@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from neurosphere_core.errors import ForbiddenError, InvalidSchemaError, StaleVersionError
 from neurosphere_core.risk import (
@@ -9,15 +11,20 @@ from neurosphere_core.risk import (
     UNKNOWN_CONTROL_ID,
     AssessmentSectionInput,
     assessment_version_ref,
+    review_item_id_for,
 )
+from neurosphere_core.risk.models import ASSESSMENT_REVIEW_EXISTS
 from neurosphere_core.risk.service import AUTHOR_ONLY
 from neurosphere_core.risk.store import SEALED
 
 from .risk_world import (
     ADMIN,
     DOMAIN_A,
+    NOW,
     STEWARD,
     STEWARD_2,
+    VIEWER,
+    actor,
     build_world,
     drafted,
     principal_id,
@@ -140,6 +147,82 @@ async def test_a_submit_retry_after_a_lost_write_reuses_the_versions_own_item() 
         ADMIN, DOMAIN_A, aid, 1, if_match=draft.etag, correlation_id="c"
     )
     assert stored.assessment.status == "in_review" and item.maker_principal_id == principal_id("a")
+
+
+async def test_a_lost_submit_write_never_seals_rewritten_text_with_an_earlier_approval() -> None:
+    world = build_world()
+    draft = await _draft(world)
+    aid = draft.assessment.assessment_id.root
+    original = world.stores.assessments.replace
+    calls = {"n": 0}
+
+    async def flaky(*args, **kwargs):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise StaleVersionError("lost", reason="risk_document_modified")
+        return await original(*args, **kwargs)
+
+    world.stores.assessments.replace = flaky  # type: ignore[method-assign]
+    # (1) The review item opens, then the document write is lost: still a draft.
+    with pytest.raises(StaleVersionError):
+        await world.service.submit(ADMIN, DOMAIN_A, aid, 1, if_match=draft.etag, correlation_id="c")
+    item_id = review_item_id_for("acme", DOMAIN_A, aid, 1)
+    # (2) A steward approves the open item.
+    principal = STEWARD.to_contract().principal.principal_id
+    await world.hitl.decide(
+        item_id,
+        str(getattr(principal, "root", principal)),
+        actor(STEWARD),
+        "approved",
+        "ok",
+        None,
+        NOW + timedelta(minutes=5),
+        "corr-decide",
+        scope_hash=STEWARD.scope_hash,
+    )
+    # (3) The author may not change the text under the review item.
+    with pytest.raises(StaleVersionError) as edited:
+        await world.service.save_draft(
+            ADMIN, DOMAIN_A, aid, 1, sections("rewritten"), if_match=draft.etag, correlation_id="c"
+        )
+    assert edited.value.reason == ASSESSMENT_REVIEW_EXISTS
+    # (4) A resubmit does not reuse the decided item.
+    with pytest.raises(StaleVersionError) as resubmitted:
+        await world.service.submit(ADMIN, DOMAIN_A, aid, 1, if_match=draft.etag, correlation_id="c")
+    assert resubmitted.value.reason == ASSESSMENT_REVIEW_EXISTS
+    # (5) A read never seals it as approved, and the text is the submitted one.
+    read = await world.service.get_assessment_version(VIEWER, DOMAIN_A, aid, 1, correlation_id="c")
+    assert read.assessment.status == "draft"
+    assert read.assessment.sections == draft.assessment.sections
+    assert "rewritten" not in str(read.assessment.model_dump(mode="json"))
+
+
+async def test_a_draft_with_an_open_review_item_is_frozen_but_resubmit_reuses_it() -> None:
+    world = build_world()
+    draft = await _draft(world)
+    aid = draft.assessment.assessment_id.root
+    original = world.stores.assessments.replace
+    calls = {"n": 0}
+
+    async def flaky(*args, **kwargs):  # type: ignore[no-untyped-def]
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise StaleVersionError("lost", reason="risk_document_modified")
+        return await original(*args, **kwargs)
+
+    world.stores.assessments.replace = flaky  # type: ignore[method-assign]
+    with pytest.raises(StaleVersionError):
+        await world.service.submit(ADMIN, DOMAIN_A, aid, 1, if_match=draft.etag, correlation_id="c")
+    with pytest.raises(StaleVersionError) as edited:
+        await world.service.save_draft(
+            ADMIN, DOMAIN_A, aid, 1, sections("rewritten"), if_match=draft.etag, correlation_id="c"
+        )
+    assert edited.value.reason == ASSESSMENT_REVIEW_EXISTS
+    stored, item = await world.service.submit(
+        ADMIN, DOMAIN_A, aid, 1, if_match=draft.etag, correlation_id="c"
+    )
+    assert stored.assessment.status == "in_review" and item.state_name == "pending"
+    assert stored.assessment.sections == draft.assessment.sections
 
 
 async def test_an_approved_version_is_sealed_in_the_store() -> None:

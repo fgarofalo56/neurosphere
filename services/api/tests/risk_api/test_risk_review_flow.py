@@ -7,9 +7,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from authz.authz_helpers import principal_id_for  # pyright: ignore[reportMissingImports]
+from authz.authz_helpers import FINANCE, principal_id_for  # pyright: ignore[reportMissingImports]
 from neurosphere_contracts.actions.v1.actor import Actor
-from neurosphere_core.errors import ForbiddenError
+from neurosphere_core.errors import ForbiddenError, StaleVersionError
+from neurosphere_core.risk import review_item_id_for
 
 from risk_api.risk_api_support import ADMIN, CONTROL, STEWARD, VIEWER, RiskWorld, build, systems  # pyright: ignore[reportMissingImports]
 
@@ -120,3 +121,32 @@ def test_an_assessment_of_another_system_is_not_found(rw: RiskWorld) -> None:
     denied = [r for r in rw.records() if r.kind == "denied"]
     assert denied and denied[-1].denial is not None
     assert denied[-1].denial.code == "not_found"
+
+
+def test_a_lost_submit_write_freezes_the_text_and_never_reuses_a_decided_review(
+    rw: RiskWorld,
+) -> None:
+    draft = _draft(rw)
+    original = rw.stores.assessments.replace
+    calls = {"n": 0}
+
+    async def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise StaleVersionError("lost", reason="risk_document_modified")
+        return await original(*args, **kwargs)
+
+    rw.stores.assessments.replace = flaky  # type: ignore[method-assign]
+    lost = rw.post(ADMIN, _version(draft) + "/submit", etag=draft["etag"])
+    assert lost.status_code == 409
+    item_id = review_item_id_for(rw.scope(ADMIN).customer_id, FINANCE, draft["assessment_id"], 1)
+    _decide(rw, item_id, STEWARD, "approved")
+    rewritten = [{"section_id": "intended-use", "narrative": "Rewritten.", "control_ids": []}]
+    edited = rw.put(ADMIN, _version(draft), {"sections": rewritten}, etag=draft["etag"])
+    assert edited.status_code == 409
+    assert edited.json()["reason"] == "impact_assessment_review_exists"
+    again = rw.post(ADMIN, _version(draft) + "/submit", etag=draft["etag"])
+    assert again.status_code == 409
+    assert again.json()["reason"] == "impact_assessment_review_exists"
+    read = rw.get(VIEWER, _version(draft))
+    assert read.status_code == 200 and read.json()["status"] == "draft"
