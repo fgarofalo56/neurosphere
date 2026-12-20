@@ -25,6 +25,7 @@
     "governance",
     "tool_guard",
     "governance_decide",
+    "governance_checks",
     "admin",
     "analytics"
   ],
@@ -144,6 +145,12 @@
       "step": false
     },
     "gateway_plane": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "governance_checks": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -680,6 +687,7 @@
     "GET /api/v1/admin/alert-rules/{alert_rule_id} get_rule",
     "PUT /api/v1/admin/alert-rules/{alert_rule_id} update_rule",
     "POST /api/v1/admin/alert-rules/{alert_rule_id}/disable disable_rule",
+    "POST /api/v1/governance/checks/registration registration_check",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1314,6 +1322,22 @@
         "neurosphere_core:SiemSinkHealth",
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
+      ]
+    },
+    "governance_checks": {
+      "class": "neurosphere_api:GovCheckPlane",
+      "reaches": [
+        "neurosphere_api:CatalogRepositoryReader",
+        "neurosphere_api:GovCheckRateLimiter",
+        "neurosphere_api:PolicyApprovalReader",
+        "neurosphere_api:PolicyViolationReader",
+        "neurosphere_api:RiskRegisterAdapter",
+        "neurosphere_api:TokenBucketLimiter",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CheckSettings",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:RegistrationChecker"
       ]
     },
     "governance_decide": {

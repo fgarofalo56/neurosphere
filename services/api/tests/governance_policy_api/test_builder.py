@@ -33,8 +33,8 @@ UNAVAILABLE = {"budget", "required_attestation", "content_rule"}
 def test_builder_is_optional_and_runs_after_interactions_before_admin() -> None:
     names = [spec.name for spec in default_builders()]
     # PRP-113's tool_guard and PRP-114's governance_decide builders sit between governance and
-    # admin (both read the plane).
-    assert names.index("interactions") < names.index("governance") == names.index("admin") - 3
+    # admin (both read the plane), and so does PRP-129's governance_checks.
+    assert names.index("interactions") < names.index("governance") == names.index("admin") - 4
     assert names.index("tool_guard") == names.index("governance") + 1
     assert names[-1] == "analytics"
     assert "governance_policy" in OPTIONAL_COMPONENTS
