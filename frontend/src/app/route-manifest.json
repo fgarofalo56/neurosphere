@@ -67,6 +67,8 @@
     "/reports/view",
     "/review",
     "/review/item",
+    "/risk",
+    "/risk/system",
     "/sandbox",
     "/workspaces/admin",
     "/workspaces/analyst",

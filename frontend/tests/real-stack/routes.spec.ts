@@ -435,6 +435,9 @@ const ENTRIES: readonly Entry[] = [
   // The stand-in stack never runs the sandbox seed: status answers 200 with available false
   // (sandbox_not_seeded) and the page says so. It used to be an allowed 503 (issue 560).
   { route: "/sandbox" },
+  // PRP-127: the register's list links to each system.
+  { route: "/risk", rows: "risk-system-row" },
+  { route: "/risk/system", via: { list: "/risk", link: "a[href^='/risk/system']" } },
   workspace("admin"),
   workspace("analyst"),
   workspace("auditor"),
@@ -457,6 +460,9 @@ const NO_DATA: Readonly<Record<string, string>> = {
   "/governance/trail": "no violation id in the URL until the north-star run seeds one",
   "/governance/violation": "no violation until PRP-109 seeds one",
   "/governance/violations": "no violation until PRP-109 seeds one",
+  // PRP-127: no seed registers an AI system; the register is the customer's own record.
+  "/risk": "no AI system is registered until an operator adds one",
+  "/risk/system": "no AI system is registered until an operator adds one",
 };
 
 const manifest = JSON.parse(
