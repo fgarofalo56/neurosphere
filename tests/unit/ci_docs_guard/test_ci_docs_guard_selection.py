@@ -70,3 +70,35 @@ def test_string_literals_match_but_comments_and_docstrings_do_not() -> None:
     assert not references_docs('SPEC = "https://opentelemetry.io/docs/specs/otlp/"\n')
     # A file that does not parse is selected, so a syntax error cannot hide a test.
     assert references_docs("def broken(:\n")
+
+
+matrix = NS["matrix"]
+chunk = NS["chunk"]
+MAX_TESTS_PER_JOB = NS["MAX_TESTS_PER_JOB"]
+
+
+def test_matrix_runs_exactly_the_selection_and_keeps_chunks_inside_a_group() -> None:
+    entries = matrix()
+    names = [e["name"] for e in entries]
+    assert len(names) == len(set(names)), names
+    chunked = sorted(p for e in entries for p in e["args"].split())
+    assert chunked == sorted(p for group in select() for p in group)
+    for entry in entries:
+        paths = entry["args"].split()
+        groups = {
+            i
+            for p in paths
+            for i, roots in enumerate(GROUPS)
+            if any(p == r or p.startswith(r + "/") for r in roots)
+        }
+        # Same-named test dirs shadow each other in one pytest session: never mix groups.
+        assert len(groups) == 1, entry
+
+
+def test_chunk_balances_and_isolates_a_heavy_path() -> None:
+    weights = {"a": 900, "b": 300, "c": 300, "d": 200, "e": 100}
+    parts = chunk(list(weights), weights, 700)
+    assert ["a"] in parts
+    assert sorted(p for part in parts for p in part) == sorted(weights)
+    assert len(parts) == 3
+    assert chunk(["x"], {"x": 5}, MAX_TESTS_PER_JOB) == [["x"]]

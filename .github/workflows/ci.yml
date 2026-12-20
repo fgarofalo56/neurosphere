@@ -85,13 +85,38 @@ jobs:
           fi
 
   # Docs-only PRs only: every python test whose source names a docs/PRPs/markdown path, chosen
-  # by scripts/ci/docs_guard_tests.py, one pytest invocation per shard group.
-  python-docs-guard:
-    name: python tests (docs-only guard)
+  # by scripts/ci/docs_guard_tests.py. One serial job of four groups went past 30 minutes on
+  # PR 627 (2026-12-20, no failing test), so the selection is now a matrix: the select job
+  # prints balanced chunks (each inside one shard group) and one guard job runs per chunk.
+  # A failed or empty selection skips every guard job, and the `python` gate then fails.
+  python-docs-guard-select:
+    name: select docs-reading tests
     needs: changes
     if: needs.changes.outputs.docs_only == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select docs-reading tests
+        id: select
+        run: |
+          set -o pipefail
+          python3 scripts/ci/docs_guard_tests.py --json | tee "$RUNNER_TEMP/matrix.json"
+          test -s "$RUNNER_TEMP/matrix.json"
+          echo "matrix=$(cat "$RUNNER_TEMP/matrix.json")" >> "$GITHUB_OUTPUT"
+
+  python-docs-guard:
+    name: python tests (docs-only guard, ${{ matrix.chunk.name }})
+    needs: [changes, python-docs-guard-select]
+    if: needs.changes.outputs.docs_only == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.python-docs-guard-select.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -107,23 +132,13 @@ jobs:
           helm version --short
           az bicep install
           az bicep version
-      - name: Select docs-reading tests
-        # The script exits non-zero on an empty selection; pipefail keeps that through tee.
-        run: |
-          set -o pipefail
-          uv run python scripts/ci/docs_guard_tests.py | tee "$RUNNER_TEMP/invocations.txt"
-          test -s "$RUNNER_TEMP/invocations.txt"
       - name: Pytest
+        env:
+          ARGS: ${{ matrix.chunk.args }}
         run: |
-          rc=0
-          while IFS= read -r args; do
-            [ -n "$args" ] || continue
-            echo "::group::pytest $args"
-            # shellcheck disable=SC2086 # word splitting of the path list is intended
-            uv run pytest -q $args || rc=1
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/invocations.txt"
-          exit $rc
+          test -n "$ARGS"
+          # shellcheck disable=SC2086 # word splitting of the path list is intended
+          uv run pytest -q $ARGS
 
   python-tests:
     name: python tests (${{ matrix.shard.name }})
