@@ -70,6 +70,7 @@ EXPECTED = {
         P.RISK_MANAGE,
         P.INCIDENT_MANAGE,  # PRP-132 clarification 5 (GD-24: steward only)
         P.REGISTRATION_CHECK,  # PRP-129 GD-45
+        P.ATTESTATION_MANAGE,  # PRP-130 clarification 6
     },
     Role.ADMIN: {
         P.DATA_READ,
@@ -84,6 +85,7 @@ EXPECTED = {
         P.RISK_READ,  # PRP-127 clarification 8: admin drafts, a steward reviews
         P.RISK_MANAGE,
         P.REGISTRATION_CHECK,  # PRP-129 GD-45
+        P.ATTESTATION_MANAGE,  # PRP-130 clarification 6
     },
     Role.SECURITY_AUDITOR: {
         P.AUDIT_READ,
@@ -97,7 +99,7 @@ EXPECTED = {
 }
 CONTENT = {P.INTERACTION_READ, P.INTERACTION_EXPORT}
 # Held by Admin and Domain Steward alike (PRP-33 item 5), so not an admin-only permission.
-SHARED_ADMIN_STEWARD = {P.GRANT_WRITE, P.GOVPOLICY_MANAGE, P.RISK_MANAGE}
+SHARED_ADMIN_STEWARD = {P.GRANT_WRITE, P.GOVPOLICY_MANAGE, P.RISK_MANAGE, P.ATTESTATION_MANAGE}
 
 
 @pytest.mark.parametrize("role_", list(Role))
@@ -342,3 +344,10 @@ def test_interaction_content_permissions_belong_to_the_investigator_only() -> No
     assert Role.INTERACTION_INVESTIGATOR in PRIVILEGED_ROLES
     # Never a grant permission: a resource-scoped grant can never open captured content.
     assert not CONTENT & set(GRANT_PERMISSIONS.values())
+
+
+def test_attestation_manage_is_steward_and_admin_only_prp130() -> None:
+    assert P.ATTESTATION_MANAGE.value == "attestation.manage"
+    holders = {r for r in Role if P.ATTESTATION_MANAGE in role_permissions(r)}
+    assert holders == {Role.DOMAIN_STEWARD, Role.ADMIN}
+    assert P.ATTESTATION_MANAGE not in set(GRANT_PERMISSIONS.values())

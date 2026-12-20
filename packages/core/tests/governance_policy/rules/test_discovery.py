@@ -185,9 +185,9 @@ def test_builtin_registration_without_a_finding_reader() -> None:
     # PRP-115 ships the ``budget`` plugin; with no Cosmos client it declines for the deployment.
     assert registry.status("budget") == "evaluator_unavailable"
     assert registry.unavailable_reason("budget") == "unavailable_in_deployment"
-    for later in ("required_attestation",):
-        assert registry.status(later) == "evaluator_unavailable"
-        assert registry.unavailable_reason(later) == "no_evaluator"
+    # PRP-130 ships ``required_attestation``; like ``budget`` it declines without a client.
+    assert registry.status("required_attestation") == "evaluator_unavailable"
+    assert registry.unavailable_reason("required_attestation") == "unavailable_in_deployment"
 
 
 def test_builtin_registration_with_a_finding_reader() -> None:
@@ -195,7 +195,8 @@ def test_builtin_registration_with_a_finding_reader() -> None:
 
     assert set(registry.available_kinds) == set(BUILTIN_KINDS) | {"identity_entitlement"}
     assert [(u.kind, u.reason) for u in registry.unavailable_kinds] == [
-        ("budget", "unavailable_in_deployment")
+        ("budget", "unavailable_in_deployment"),
+        ("required_attestation", "unavailable_in_deployment"),
     ]
 
 

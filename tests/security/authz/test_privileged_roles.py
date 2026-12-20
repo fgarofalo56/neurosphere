@@ -96,6 +96,9 @@ def test_admin_and_auditor_are_disjoint_in_the_sensitive_directions() -> None:
     assert admin & auditor == {Permission.GOVPOLICY_READ, Permission.RISK_READ}
     # PRP-132 GD-24: managing incidents is the steward's, never Admin's or the auditor's.
     assert Permission.INCIDENT_MANAGE not in admin and Permission.INCIDENT_MANAGE not in auditor
+    # PRP-130: campaigns are managed per domain by steward or admin; the auditor only reads
+    # their evidence.
+    assert Permission.ATTESTATION_MANAGE in admin and Permission.ATTESTATION_MANAGE not in auditor
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.SECURITY_AUDITOR, Role.INTERACTION_INVESTIGATOR])

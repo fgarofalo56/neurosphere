@@ -10,10 +10,10 @@ Role               Permissions (within the domains the assignment names)
 viewer             data.read, grant.read, govpolicy.read, risk.read, registration.check
 analyst            viewer + data.export, report.create, action.propose
 domain_steward     analyst + catalog.curate, action.approve, action.execute, grant.write,
-                   govpolicy.manage, risk.manage, incident.manage
+                   govpolicy.manage, risk.manage, incident.manage, attestation.manage
 admin              data.read, config.manage, policy.manage, revocation.manage, grant.read,
                    grant.write, lifecycle.manage, govpolicy.read, govpolicy.manage,
-                   risk.read, risk.manage, registration.check
+                   risk.read, risk.manage, registration.check, attestation.manage
 security_auditor   audit.read, audit.export, evidence.read, govpolicy.read, risk.read  (no
                    data.read: auditors read evidence, not data)
 interaction_       interaction.read, interaction.export  (only these two; privileged,
@@ -43,6 +43,10 @@ unrelated to ``policy.manage``, the identity principal-policy permission.
 ``incident.manage`` (PRP-132, owner decision GD-24) governs acknowledging, assigning,
 commenting on, resolving and reopening incidents. Only Domain Steward holds it; Admin does not.
 Reading an incident is ``data.read`` on its domain.
+
+``attestation.manage`` (PRP-130) creates, activates and closes owner re-attestation campaigns
+in a domain. Domain Steward and Admin hold it, per domain like every permission here. Attesting is
+not this permission: it is ownership of the subject (or ``catalog.curate`` for a group-owned one).
 
 ``registration.check`` (PRP-129, owner decision GD-45) lets a CI pipeline ask whether an agent
 version is registered, approved and in good standing (``POST /api/v1/governance/checks/
@@ -129,6 +133,7 @@ class Permission(StrEnum):
     RISK_MANAGE = "risk.manage"
     INCIDENT_MANAGE = "incident.manage"
     REGISTRATION_CHECK = "registration.check"
+    ATTESTATION_MANAGE = "attestation.manage"
 
 
 _VIEWER = frozenset(
@@ -149,6 +154,7 @@ _STEWARD = _ANALYST | {
     Permission.GOVPOLICY_MANAGE,
     Permission.RISK_MANAGE,  # PRP-127 clarification 8
     Permission.INCIDENT_MANAGE,  # PRP-132; admin does not hold it (GD-24)
+    Permission.ATTESTATION_MANAGE,  # PRP-130 clarification 6
 }
 _ADMIN = frozenset(
     {
@@ -164,6 +170,7 @@ _ADMIN = frozenset(
         Permission.RISK_READ,  # PRP-127: admin drafts, a steward reviews
         Permission.RISK_MANAGE,
         Permission.REGISTRATION_CHECK,  # PRP-129 (GD-45)
+        Permission.ATTESTATION_MANAGE,  # PRP-130 clarification 6
     }
 )
 _AUDITOR = frozenset(
