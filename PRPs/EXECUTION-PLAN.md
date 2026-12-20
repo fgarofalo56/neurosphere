@@ -62,7 +62,7 @@ on a red `main`.
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-130: Owner re-attestation campaigns](backlog/PRP-130-owner-reattestation-campaigns.md) | sonnet | required | none | - | - | `prp-130-attestation-campaigns` |
+| 1 | [PRP-130: Owner re-attestation campaigns](shipped/PRP-130-owner-reattestation-campaigns.md) | sonnet | required | none | - | - | `prp-130-attestation-campaigns` |
 | 2 | [PRP-133: Ticketing integration](backlog/PRP-133-ticketing-integration.md) | opus | required | none | - | - | `prp-133-ticketing` |
 
 Gate before the next wave: The CI check fails an unregistered agent in a sample workflow; an attestation campaign runs; a ticket is created through approval; copilot retrieval passes the groundedness set on the recorded transport.
@@ -218,7 +218,7 @@ Paste one into a fresh Claude Code session started at the repo root.
 ### PRP-130 (W31)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-130-owner-reattestation-campaigns.md
+/prp:prp-execute PRPs/shipped/PRP-130-owner-reattestation-campaigns.md
 
 Context for this run: wave W31 of PRPs/EXECUTION-PLAN.md, branch prp-130-attestation-campaigns cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

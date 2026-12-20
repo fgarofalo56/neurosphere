@@ -1,6 +1,7 @@
 ---
 name: PRP-130-owner-reattestation-campaigns
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 130
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-105-policy-engine-core, PRP-107-notification-channels-and-subsc
 wave: W31
 branch: prp-130-attestation-campaigns
 allow_parallel: true
-issues: []
+issues: [642, 643, 644, 645, 646]
 ---
 
 # PRP-130: Owner re-attestation campaigns
@@ -250,20 +251,28 @@ Retiring or deprecating an agent from an attestation; per-person email or chat m
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 Models, stores, sealing | done | prp-130-attestation-campaigns | `neurosphere_core.catalog.attestation` (models, state, store, cosmos_store); tests `packages/core/tests/attestation_core` |
+| 2 Planner, reminders, evidence | done | prp-130-attestation-campaigns | pure functions `planner`, `reminders`, `evidence` |
+| 3 `required_attestation` evaluator | done | prp-130-attestation-campaigns | `rule.py` and the plugin `rule_plugins/required_attestation.py`; `test_discovery.py` pins updated |
+| 4 Worker role | done | prp-130-attestation-campaigns | role `attestation`, `AttestationEngine`, owner stamp; worker goldens regenerated |
+| 5 API routes | done | prp-130-attestation-campaigns | `/api/v1/catalog/attestations`, `attestation.manage`, component `attestation`, composition goldens regenerated |
+| 6 Frontend | done | prp-130-attestation-campaigns | `/attestations`, `/attestations/campaigns`, `/attestations/campaigns/detail`; mock handler |
+| 7 Authorization and delivery suite | done | prp-130-attestation-campaigns | `tests/security/authz/test_attestation_access.py`, `tests/integration/attestation` |
+| 8 Integration and close-out | done | prp-130-attestation-campaigns | runbook, changelog, Tier-3 regeneration |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-20, PR number in the PR description.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: `NS_ATTESTATION_INTERVAL_SECONDS`, `NS_ATTESTATION_SUBJECT_BUDGET`, `NS_ATTESTATION_TIME_BUDGET_SECONDS`; add `attestation` to `NS_WORKER_ROLES`.
-- Follow-up issues:
-- Product check (can an operator use it without editing files): a steward creates a campaign in the console and an owner attests from "My attestations".
+  - The core service, directory and notification helpers live in the owned core package (`service.py`, `directory.py`, `notify.py`); the worker logic is `AttestationEngine` in the owned worker package. The API builder is `services/api/neurosphere_api/runtime/builders/attestation.py` (a new file next to the other builders, with Tier-2 lines in `builders/__init__.py` and `status.py`).
+  - The stores sit on a small container port of their own (`AttestationDocuments`: read, create-only, ETag replace, bounded query with keyset paging) with an in-memory twin and a Cosmos one. The port has no delete call.
+  - Authorization runs before the ETag, statement and evidence checks in `attest`, so a caller who may not attest learns nothing about the record's ETag or rules (found by the ABAC suite). A stale ETag on a sealed record answers `attestation_sealed`.
+  - A correction (`correct: true`) is a new record with `corrects` set and the earlier id first in `evidence_ids`; it is how an attested or waived record is revised.
+  - Retire requests are handled by the worker (one review and one de-duplicated notice per request) within a tick, not by the API at attest time. They use the generic `approval_requested` event class (#642).
+  - The owner stamp: the repository write checks cloud, customer and domain, not `catalog.curate`, so the guard is the sealed attested record (still_owned, owner_recertification, the same owner, active, newer than the owner's `recertified_at`). It writes no catalog revision (#643).
+  - `attestation.manage` is held by Domain Steward and Admin, per domain (clarification 6). Reading uses `data.read`; evidence uses `evidence.read` (auditor).
+  - The maker rule needs the catalog revision store; without it the maker is unknown and the rule cannot apply.
+- Descoped items: lifecycle-engine registration of the new data class (#644); a second review after a rejected or expired one (#645).
+- OPEN gates: hosted campaign run and real channel delivery (#646). Nothing ran against Cosmos, Teams or a webhook: the Cosmos documents were exercised on a fake container, delivery on a local sink.
+- Env vars for the operator: `NS_ATTESTATION_INTERVAL_SECONDS` (worker, default 900), `NS_ATTESTATION_SUBJECT_BUDGET` (2000), `NS_ATTESTATION_TIME_BUDGET_SECONDS` (120), `NS_ATTESTATION_ENABLED` (API, default true), `NS_ATTESTATION_BACKEND` (API, `cosmos` default, `memory` under `NS_ENV=local` only); add `attestation` to `NS_WORKER_ROLES`. Documented in `docs/runbooks/attestation-campaigns.md`.
+- Follow-up issues: #642, #643, #644, #645, #646.
+- Product check (can an operator use it without editing files): a steward creates and activates a campaign in the console and an owner attests from "My attestations"; the worker role must be listed in `NS_WORKER_ROLES`.
