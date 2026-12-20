@@ -453,6 +453,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         notifications,
         planes,
         quarantine,
+        risk,
         sources_status,
         tool_guard,
     )
@@ -483,4 +484,5 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         governance_decide.BUILDER,  # PRP-114: after governance, admin_platform, notifications
         admin.BUILDER,
         analytics.BUILDER,
+        risk.BUILDER,  # PRP-127: optional AI system register (after data: audit, HITL, catalog)
     )

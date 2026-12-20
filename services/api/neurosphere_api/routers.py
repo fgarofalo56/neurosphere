@@ -313,6 +313,12 @@ def _register_catalog_access_could(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_risk(registry: RouterRegistry) -> None:
+    from neurosphere_api.risk import register
+
+    register(registry)
+
+
 def _register_catalog_revisions(registry: RouterRegistry) -> None:
     from neurosphere_api.catalog.revisions import register
 
@@ -469,6 +475,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_catalog_labels,
     _register_catalog_lineage_export,
     _register_catalog_access_could,
+    _register_risk,
 )
 
 

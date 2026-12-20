@@ -56,7 +56,7 @@ from neurosphere_core.audit import (
 )
 from neurosphere_core.audit.builders import Channel, DenialCode, make_subject
 from neurosphere_core.audit.canonical import sha256_digest
-from neurosphere_core.auth.scope.permissions import Permission, permits
+from neurosphere_core.auth.scope.permissions import Permission, domains_with_permission, permits
 from neurosphere_core.errors import (
     ForbiddenError,
     InvalidSchemaError,
@@ -204,6 +204,25 @@ def _reason(exc: BaseException) -> str:
     return reason if isinstance(reason, str) and reason else "error"
 
 
+def _bare_etag(etag: str) -> str:
+    value = etag.strip()
+    if value.startswith("W/"):
+        value = value[2:]
+    if len(value) >= 2 and value[0] == value[-1] == '"':
+        return value[1:-1]
+    return value
+
+
+def _etag_matches(current: str, given: str) -> bool:
+    """``If-Match`` against the stored ETag, quoted or bare (the write then uses the STORED one)."""
+    return bool(given) and _bare_etag(current) == _bare_etag(given)
+
+
+def _require_etag(current: str, given: str) -> None:
+    if not _etag_matches(current, given):
+        raise StaleVersionError("the record changed", reason="risk_document_modified")
+
+
 def _validated[M: BaseModel](model: type[M], data: dict[str, Any]) -> M:
     """Contract validation; issues name locations only, never the submitted value."""
     try:
@@ -321,11 +340,14 @@ class RiskRegisterService:
         ctx: AuditContext,
     ) -> None:
         """Execution-time check of ``permission`` on the domain (recorded denial on refusal)."""
-        if domain_id not in scope.allowed_domains or not self._check(
-            scope, permission, domain_id, self._clock()
-        ):
-            if domain_id in scope.allowed_domains:
-                await self._deny(scope, domain_id, ctx, "forbidden", RISK_PERMISSION_MISSING)
+        # ``permits`` reads role assignments, not ``allowed_domains``: an auditor holds
+        # ``risk.read`` without data membership.
+        if not self._check(scope, permission, domain_id, self._clock()):
+            if domain_id.startswith(f"{scope.cloud}:{scope.customer_id}:"):
+                try:
+                    await self._deny(scope, domain_id, ctx, "forbidden", RISK_PERMISSION_MISSING)
+                except InvalidSchemaError:
+                    pass  # a domain id no chain can encode: the refusal still stands
             raise ForbiddenError(
                 "the caller lacks the risk permission in this domain",
                 reason=RISK_PERMISSION_MISSING,
@@ -480,6 +502,7 @@ class RiskRegisterService:
         ctx = self._ctx(scope, correlation_id, OPERATION_SYSTEM_UPDATE, channel)
         await self._authorize(scope, domain_id, Permission.RISK_MANAGE, ctx)
         stored = await self._system(scope, domain_id, ai_system_id, ctx)
+        _require_etag(stored.etag, if_match)
         current = stored.system
         if current.state == "retired":
             raise StaleVersionError("the AI system is retired", reason=SYSTEM_RETIRED)
@@ -504,7 +527,7 @@ class RiskRegisterService:
             AI_SYSTEM_ENTITY_TYPE,
             {"state": current.state, "version": changed.version, "members": len(data.member_ids)},
             "system_updated",
-            lambda: self._stores.systems.replace(changed, if_match=if_match),
+            lambda: self._stores.systems.replace(changed, if_match=stored.etag),
         )
 
     async def _transition(
@@ -522,6 +545,7 @@ class RiskRegisterService:
         ctx = self._ctx(scope, correlation_id, operation, channel)
         await self._authorize(scope, domain_id, Permission.RISK_MANAGE, ctx)
         stored = await self._system(scope, domain_id, ai_system_id, ctx)
+        _require_etag(stored.etag, if_match)
         current = stored.system
         if target == "registered" and current.state != "draft":
             raise StaleVersionError(
@@ -547,7 +571,7 @@ class RiskRegisterService:
             AI_SYSTEM_ENTITY_TYPE,
             {"state": target, "version": changed.version},
             f"system_{target}",
-            lambda: self._stores.systems.replace(changed, if_match=if_match),
+            lambda: self._stores.systems.replace(changed, if_match=stored.etag),
         )
 
     async def register_system(
@@ -671,10 +695,10 @@ class RiskRegisterService:
         )
 
         async def mutate() -> tuple[StoredDetermination, StoredSystem]:
-            if stored.etag != if_match:
+            if not _etag_matches(stored.etag, if_match):
                 raise StaleVersionError("the AI system changed", reason="risk_document_modified")
             made = await self._stores.determinations.create(determination)
-            updated = await self._stores.systems.replace(current, if_match=if_match)
+            updated = await self._stores.systems.replace(current, if_match=stored.etag)
             return made, updated
 
         return await self._mutate(
@@ -753,6 +777,22 @@ class RiskRegisterService:
             assessment_canonical_id(scope.cloud, scope.customer_id, assessment_id),
             IMPACT_ASSESSMENT_ENTITY_TYPE,
         )
+
+    async def require_assessment_of(
+        self,
+        scope: IdentityScope,
+        domain_id: str,
+        ai_system_id: str,
+        assessment_id: str,
+        *,
+        correlation_id: str,
+    ) -> None:
+        """404 with a recorded denial unless ``assessment_id`` belongs to the path's system."""
+        ctx = self._ctx(scope, correlation_id, "risk.assessment_read", "rest")
+        versions = await self._versions(scope, domain_id, assessment_id)
+        if not versions or versions[0].assessment.ai_system_id.root != ai_system_id:
+            await self._deny_assessment(scope, domain_id, ctx, assessment_id)
+            raise NotFoundError("not found", reason=ASSESSMENT_NOT_FOUND)
 
     async def list_assessments(
         self,
@@ -883,6 +923,7 @@ class RiskRegisterService:
         now = _ts(self._clock())
         canonical = assessment_canonical_id(scope.cloud, scope.customer_id, assessment_id)
         if version == current.version and current.status == "draft":
+            _require_etag(latest.etag, if_match)
             if current.authored_by.root != person:
                 await self._deny(scope, domain_id, ctx, "forbidden", AUTHOR_ONLY, canonical)
                 raise ForbiddenError("only the author edits a draft", reason=AUTHOR_ONLY)
@@ -898,10 +939,10 @@ class RiskRegisterService:
                 IMPACT_ASSESSMENT_ENTITY_TYPE,
                 {"version": version, "status": "draft", "sections_sha256": sha256_digest(body)},
                 "assessment_draft_saved",
-                lambda: self._stores.assessments.replace(changed, if_match=if_match),
+                lambda: self._stores.assessments.replace(changed, if_match=latest.etag),
             )
         if version == current.version + 1 and current.status in ("approved", "rejected"):
-            if latest.etag != if_match:
+            if not _etag_matches(latest.etag, if_match):
                 raise StaleVersionError("the assessment changed", reason="risk_document_modified")
             following = _validated(
                 ImpactAssessment,
@@ -962,7 +1003,7 @@ class RiskRegisterService:
             raise ForbiddenError("only the author submits a version", reason=AUTHOR_ONLY)
         if current.status != "draft":
             raise StaleVersionError("only a draft can be submitted", reason=ASSESSMENT_NOT_EDITABLE)
-        if stored.etag != if_match:
+        if not _etag_matches(stored.etag, if_match):
             raise StaleVersionError("the assessment changed", reason="risk_document_modified")
         item_id = review_item_id_for(scope.customer_id, domain_id, assessment_id, version)
         subject_ref = assessment_version_ref(scope.cloud, scope.customer_id, assessment_id, version)
@@ -1002,7 +1043,7 @@ class RiskRegisterService:
                 if existing is None or not _own_item(existing, in_review):
                     raise
                 item = existing
-            made = await self._stores.assessments.replace(in_review, if_match=if_match)
+            made = await self._stores.assessments.replace(in_review, if_match=stored.etag)
             return made, item
 
         return await self._mutate(
@@ -1255,9 +1296,13 @@ class RiskRegisterReader:
 
     def _readable(self, scope: IdentityScope) -> list[str]:
         now = self._clock()
-        return [
-            d for d in scope.allowed_domains if self._check(scope, Permission.RISK_READ, d, now)
-        ]
+        prefix = f"{scope.cloud}:{scope.customer_id}:"
+        candidates = domains_with_permission(scope, Permission.RISK_READ, now=now)
+        return sorted(
+            d
+            for d in candidates
+            if d.startswith(prefix) and self._check(scope, Permission.RISK_READ, d, now)
+        )
 
     async def systems_containing(self, entity_id: str, scope: IdentityScope) -> list[AiSystem]:
         found: list[AiSystem] = []
