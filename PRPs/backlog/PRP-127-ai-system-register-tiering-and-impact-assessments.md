@@ -245,14 +245,14 @@ Any statement or computation of a legal risk class, prohibited use or compliance
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done (nothing to do) | prp-127-ai-system-register | PRP-110 shipped `risk/v1` (AiSystem, RiskTierDetermination, ImpactAssessment, SystemCard, Attestation), `incidents/v1` and `ticket_create`; no contract edit |
+| 2 | done | prp-127-ai-system-register | seven ContainerSpec rows, export regenerated, PostgreSQL migration 0003, parity pins (stores_registry, pg schema, hosted-demo count 49) |
+| 3 | done | prp-127-ai-system-register | `neurosphere_core.risk`, `packages/core/tests/risk_register` (53 tests), permissions + role pins |
+| 4 | done | prp-127-ai-system-register | `services/api/neurosphere_api/risk`, `services/api/tests/risk_api` |
+| 5 | done | prp-127-ai-system-register | `runtime/builders/risk.py` after `estate`; readiness, non-Azure, composition and container-binding pins |
+| 6 | done | prp-127-ai-system-register | `frontend/src/features/risk`, mock, a11y samples, nav, manifest calls |
+| 7 | done | prp-127-ai-system-register | `tests/security/authz/test_risk_register.py` |
+| 8 | done | prp-127-ai-system-register | runbook, mkdocs nav, Tier-3 regeneration, changelog fragment |
 
 ## Completion note (filled at ship)
 - Date and PR:

@@ -162,6 +162,7 @@ nav:
       - runbooks/content-classification.md
       - runbooks/interaction-audit.md
       - runbooks/governance-policy.md
+      - runbooks/risk-register.md
       - runbooks/gateway-enforcement.md
       - runbooks/tool-call-guard.md
       - runbooks/notifications.md
