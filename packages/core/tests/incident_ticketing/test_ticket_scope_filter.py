@@ -11,6 +11,7 @@ from .ticket_world import (
     HOST,
     KEY,
     REPOSITORY,
+    REQUESTER,
     only_agent_a,
     open_incident,
 )
@@ -23,6 +24,7 @@ async def test_hidden_entities_are_counted_not_listed() -> None:
         rule_name=None,
         visible=only_agent_a,
         deep_link=DEEP_LINK,
+        requester_id=REQUESTER,
         idempotency_key=KEY,
         host=HOST,
         repository=REPOSITORY,

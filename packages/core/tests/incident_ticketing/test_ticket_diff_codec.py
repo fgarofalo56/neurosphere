@@ -15,7 +15,7 @@ from neurosphere_core.incidents.ticketing import (
     ticket_target_version,
 )
 
-from .ticket_world import DEEP_LINK, HOST, KEY, REPOSITORY, only_agent_a, open_incident
+from .ticket_world import DEEP_LINK, HOST, KEY, REPOSITORY, REQUESTER, only_agent_a, open_incident
 
 
 async def _plan() -> TicketPlan:
@@ -25,6 +25,7 @@ async def _plan() -> TicketPlan:
         rule_name="Critical violations",
         visible=only_agent_a,
         deep_link=DEEP_LINK,
+        requester_id=REQUESTER,
         idempotency_key=KEY,
         host=HOST,
         repository=REPOSITORY,

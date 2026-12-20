@@ -118,10 +118,17 @@ class TicketDraft(_Frozen):
     labels: tuple[str, ...] = ()
 
 
-def marker_for(customer_id: str, incident_id: str, idempotency_key: str) -> str:
-    """Deterministic marker for one requested ticket (same request, same marker)."""
+def marker_for(customer_id: str, incident_id: str, requester_id: str, idempotency_key: str) -> str:
+    """Deterministic marker for one requested ticket (same request, same marker).
+
+    The requester is part of it because the action service scopes idempotency per
+    (principal, key): without it, a second principal reusing another's key would get a new
+    intent with the same marker and adopt, link or roll back the first intent's issue.
+    """
     digest = hashlib.sha256(
-        "\n".join(("ns-ticket-v1", customer_id, incident_id, idempotency_key)).encode("utf-8")
+        "\n".join(("ns-ticket-v2", customer_id, incident_id, requester_id, idempotency_key)).encode(
+            "utf-8"
+        )
     ).hexdigest()
     return "nsticket" + digest[:32]
 

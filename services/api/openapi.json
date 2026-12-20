@@ -28007,9 +28007,7 @@
             "default": "button",
             "enum": [
               "button",
-              "chat",
-              "rest",
-              "mcp"
+              "rest"
             ],
             "title": "Channel",
             "type": "string"

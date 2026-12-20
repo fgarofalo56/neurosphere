@@ -149,7 +149,8 @@ class TicketDraftBody(BaseModel):
     system: Literal["github_issues", "servicenow", "jira"] = "github_issues"
     allow_additional: bool = False
     idempotency_key: Annotated[str, Field(pattern=r"^[A-Za-z0-9._:-]{16,128}$")]
-    channel: Literal["button", "chat", "rest", "mcp"] = "button"
+    # Chat and MCP never draft through this route (#654), so a REST caller cannot claim them.
+    channel: Literal["button", "rest"] = "button"
 
 
 class TicketDraftView(BaseModel):
@@ -309,11 +310,13 @@ async def _plan(
     idempotency_key: str,
 ) -> TicketPlan:
     target = connector.target
+    principal = scope.to_contract().principal.principal_id
     return await build_ticket_plan(
         stored,
         rule_name=await _rule_name(service, stored),
         visible=_visibility(request, scope),
         deep_link=_deep_link(stored.incident.incident_id.root, stored.incident.domain_id.root),
+        requester_id=str(getattr(principal, "root", principal)),
         idempotency_key=idempotency_key,
         host=target.host,
         repository=target.repository,

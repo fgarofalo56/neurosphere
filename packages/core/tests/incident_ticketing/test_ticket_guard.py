@@ -17,7 +17,16 @@ from neurosphere_core.incidents.ticketing import (
     build_ticket_plan,
 )
 
-from .ticket_world import DEEP_LINK, HOST, KEY, REPOSITORY, only_agent_a, open_incident, with_title
+from .ticket_world import (
+    DEEP_LINK,
+    HOST,
+    KEY,
+    REPOSITORY,
+    REQUESTER,
+    only_agent_a,
+    open_incident,
+    with_title,
+)
 
 
 def _card() -> str:
@@ -61,6 +70,7 @@ async def test_secret_in_rule_name_refuses_the_draft_without_echo(
             rule_name=f"Rule {secret}",
             visible=only_agent_a,
             deep_link=DEEP_LINK,
+            requester_id=REQUESTER,
             idempotency_key=KEY,
             host=HOST,
             repository=REPOSITORY,
@@ -85,6 +95,7 @@ async def test_secret_in_incident_title_refuses_the_draft() -> None:
             rule_name="Critical violations",
             visible=only_agent_a,
             deep_link=DEEP_LINK,
+            requester_id=REQUESTER,
             idempotency_key=KEY,
             host=HOST,
             repository=REPOSITORY,

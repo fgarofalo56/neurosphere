@@ -45,6 +45,7 @@ async def build_ticket_plan(
     rule_name: str | None,
     visible: EntityVisibility,
     deep_link: str,
+    requester_id: str,
     idempotency_key: str,
     host: str,
     repository: str,
@@ -71,7 +72,9 @@ async def build_ticket_plan(
         visible_entity_ids=entities,
         hidden_entities=hidden,
         deep_link=deep_link,
-        marker=marker_for(incident.customer_id.root, incident.incident_id.root, idempotency_key),
+        marker=marker_for(
+            incident.customer_id.root, incident.incident_id.root, requester_id, idempotency_key
+        ),
     )
     draft = render_ticket(facts)
     checker.check({"/title": draft.title, "/body": draft.body})

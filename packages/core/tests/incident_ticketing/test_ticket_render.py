@@ -20,6 +20,7 @@ from .ticket_world import (
     HOST,
     KEY,
     REPOSITORY,
+    REQUESTER,
     only_agent_a,
     open_incident,
     principal_id,
@@ -32,6 +33,7 @@ async def _plan(stored: StoredIncident, rule_name: str | None = "Critical violat
         rule_name=rule_name,
         visible=only_agent_a,
         deep_link=DEEP_LINK,
+        requester_id=REQUESTER,
         idempotency_key=KEY,
         host=HOST,
         repository=REPOSITORY,
@@ -68,8 +70,13 @@ async def test_rendering_is_deterministic_and_marker_depends_on_the_request() ->
     first, second = await _plan(stored), await _plan(stored)
     assert first.draft == second.draft
     assert render_ticket(first.facts) == first.draft
-    other = marker_for("acme", stored.incident.incident_id.root, "another-key")
-    assert other != first.marker
+    incident_id = stored.incident.incident_id.root
+    assert marker_for("acme", incident_id, REQUESTER, KEY) == first.marker
+    assert marker_for("acme", incident_id, REQUESTER, "another-key") != first.marker
+    # Idempotency is per (principal, key): another principal reusing the key gets its own
+    # marker, so its intent can never adopt, link or roll back this intent's issue.
+    other_person = "commercial:acme:entra:person:p-" + "b" * 64
+    assert marker_for("acme", incident_id, other_person, KEY) != first.marker
     assert first.marker.startswith("nsticket") and len(first.marker) == 40
 
 
@@ -122,6 +129,7 @@ async def test_long_entity_lists_are_cut_with_an_and_more_line() -> None:
         rule_name=None,
         visible=everything,
         deep_link=DEEP_LINK,
+        requester_id=REQUESTER,
         idempotency_key=KEY,
         host=HOST,
         repository=REPOSITORY,

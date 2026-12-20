@@ -34,6 +34,7 @@ REPOSITORY = "example-org/ns-tickets"
 HOST = "api.github.com"
 DEEP_LINK = "https://console.example.test/incidents/inc-1"
 KEY = "ticket-key-one"
+REQUESTER = "commercial:acme:entra:person:p-" + "a" * 64
 
 
 def principal_id(hex_char: str) -> str:
