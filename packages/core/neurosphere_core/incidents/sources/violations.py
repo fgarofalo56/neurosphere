@@ -29,7 +29,9 @@ _MAX_PAGES: Final = 3
 
 
 class ViolationSource:
-    source: Final = "policy_violation"
+    @property
+    def source(self) -> str:
+        return "policy_violation"
 
     def __init__(self, store: ViolationStore) -> None:
         self._store = store

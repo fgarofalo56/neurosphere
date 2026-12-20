@@ -43,7 +43,9 @@ def control_canonical_id(cloud: str, customer_id: str, control_id: str) -> str:
 
 
 class ControlSource:
-    source: Final = "control_failure"
+    @property
+    def source(self) -> str:
+        return "control_failure"
 
     def __init__(self, summaries: ControlSummaryReader) -> None:
         self._summaries = summaries

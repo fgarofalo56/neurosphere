@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any
 
 from neurosphere_core.finops.budget_eval.status import BudgetStatus
 from neurosphere_core.incidents.models import AlertRule
@@ -43,7 +43,9 @@ def _severity(threshold: int) -> str:
 
 
 class BudgetSource:
-    source: Final = "budget_threshold"
+    @property
+    def source(self) -> str:
+        return "budget_threshold"
 
     def __init__(self, statuses: BudgetStatusReader) -> None:
         self._statuses = statuses

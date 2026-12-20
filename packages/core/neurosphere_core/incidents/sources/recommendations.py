@@ -125,7 +125,9 @@ class InMemoryRecommendationRows:
 
 
 class RecommendationSource:
-    source: Final = "recommendation"
+    @property
+    def source(self) -> str:
+        return "recommendation"
 
     def __init__(self, rows: RecommendationRows) -> None:
         self._rows = rows

@@ -190,6 +190,46 @@
       "neurosphere_workers:WorkerSettings"
     ]
   },
+  "alerting": {
+    "class": "neurosphere_workers:WorkerRole",
+    "factory_calls": {
+      "blob.ContainerClient": 0,
+      "cosmos.CosmosClient.sync": 0,
+      "create_checkpoint_store": 0,
+      "create_cosmos_client": 1,
+      "create_eventhub_consumer": 0
+    },
+    "reaches": [
+      "fake:CosmosContainer",
+      "neurosphere_core:AlertEvaluator",
+      "neurosphere_core:AlertRuleStore",
+      "neurosphere_core:BudgetSource",
+      "neurosphere_core:CachedRevocationChecker",
+      "neurosphere_core:ChannelRegistry",
+      "neurosphere_core:CosmosAdminConfigRepository",
+      "neurosphere_core:CosmosDocumentBackend",
+      "neurosphere_core:CosmosIncidentDocuments",
+      "neurosphere_core:CosmosOutboxStore",
+      "neurosphere_core:CosmosPolicyRepository",
+      "neurosphere_core:CosmosRecommendationRows",
+      "neurosphere_core:CosmosViolationStore",
+      "neurosphere_core:IncidentStore",
+      "neurosphere_core:IncidentStores",
+      "neurosphere_core:NotificationPublisher",
+      "neurosphere_core:Outbox",
+      "neurosphere_core:PolicyPermissionRechecker",
+      "neurosphere_core:RecommendationSource",
+      "neurosphere_core:StoreLedgerReader",
+      "neurosphere_core:SubscriptionResolver",
+      "neurosphere_core:ViolationSource",
+      "neurosphere_workers:AlertingWorker",
+      "neurosphere_workers:BackoffPolicy",
+      "neurosphere_workers:InMemoryCheckpointStore",
+      "neurosphere_workers:PeriodicTick",
+      "neurosphere_workers:TickWorker",
+      "neurosphere_workers:WorkerRunner"
+    ]
+  },
   "azure_monitor_ai": {
     "class": "neurosphere_workers:WorkerRole",
     "factory_calls": {
