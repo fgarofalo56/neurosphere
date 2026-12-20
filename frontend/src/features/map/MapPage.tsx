@@ -36,6 +36,7 @@ import { FilterBar } from "./filters/FilterBar";
 import { useMapFilters } from "./filters/useMapFilters";
 import { createBurstDebouncer, fetchViewport, useLiveUpdates, useViewport } from "./hooks";
 import { ImpactPanel } from "./impact/ImpactPanel";
+import { IncidentLink } from "./IncidentLink";
 import { IMPACT_STRINGS } from "./impact/strings";
 import { useIncidentView } from "./impact/useIncidentView";
 import { Legend } from "./Legend";
@@ -647,6 +648,9 @@ export function MapView({ domainId, scheduler }: MapViewProps): ReactElement {
             onClear={incident.clear}
             onShowOnMap={(row) => jumper.jump(incident.matchFor(row))}
           />
+        ) : null}
+        {incident.target !== null ? (
+          <IncidentLink domainId={domainId} entityId={incident.target} />
         ) : null}
         <Legend
           sizeBy={sizeBy}

@@ -29,6 +29,7 @@ BINDINGS_GOLDEN = GOLDEN_DIR / "worker_container_bindings.json"
 EXPECTED_ROLES = (
     "actions",
     "aggregates",
+    "alerting",
     "azure_monitor_ai",
     "billing_export",
     "budget_eval",

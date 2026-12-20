@@ -28,6 +28,7 @@ import { handle as compliance } from "./compliance.ts";
 import { handle as mapTopology } from "./map-topology.ts";
 import { handle as notifications } from "./notifications.ts";
 import { handle as risk } from "./risk.ts";
+import { handle as incidents } from "./incidents.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 
@@ -85,6 +86,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   governanceEnforcement,
   // PRP-127 item 6: `/api/v1/risk/**` only.
   risk,
+  // PRP-132 item 5: `/api/v1/incidents/**` and `/api/v1/admin/alert-rules/**`; before adminCore.
+  incidents,
   adminCore,
   // PRP-77: answers only the map-incident fixture domain family; passes everything else.
   mapTopology,

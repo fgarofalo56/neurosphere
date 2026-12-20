@@ -59,6 +59,7 @@ _SHELL: Final = (DOMAINS_CALL,)
 
 _COST: Final = "/api/v1/dashboards/domains/{domain}/cost"
 _RISK_SYSTEMS: Final = "/api/v1/risk/domains/{domain}/systems"
+_INCIDENTS: Final = "/api/v1/incidents"
 _REVIEW: Final = "/api/v1/review/domains/{domain}/items"
 _INTENTS: Final = "/api/v1/actions/domains/{domain}/intents"
 _VIEWPORT: Final = "/api/v1/map/domains/{domain}/viewport"
@@ -242,6 +243,15 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall(_RISK_SYSTEMS + "/{system_id}/assessments", needs=("system_id",)),
         ApiCall("/api/v1/risk/questionnaires/ai-use-v1"),
     ),
+    # PRP-132: incidents (frontend/src/features/incidents/data.ts). The list answers 200
+    # ``available: false`` when incidents are off; the detail opens the newest incident.
+    "/incidents": (*_SHELL, ApiCall(_INCIDENTS, q(limit=200))),
+    "/incidents/detail": (
+        *_SHELL,
+        ApiCall(_INCIDENTS, q(limit=200), capture=(("incident_id", ("items", 0, "incident_id")),)),
+        ApiCall(_INCIDENTS + "/{incident_id}", needs=("incident_id",)),
+    ),
+    "/incidents/rules": (*_SHELL, ApiCall("/api/v1/admin/alert-rules")),
     # PRP-31: the missing UI surfaces. Mutations (decisions, deprecate, recertify, stale-agent
     # confirm, emergency disable) need a user action and are not listed. The edge page and the
     # stale-agents page issue no GET on render: the edge id arrives in the URL and the dry run is

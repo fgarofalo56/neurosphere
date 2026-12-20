@@ -438,6 +438,13 @@ const ENTRIES: readonly Entry[] = [
   // PRP-127: the register's list links to each system.
   { route: "/risk", rows: "risk-system-row" },
   { route: "/risk/system", via: { list: "/risk", link: "a[href^='/risk/system']" } },
+  // PRP-132: the incident list links to each incident; the rules page lists the rules.
+  { route: "/incidents", rows: "incident-row" },
+  {
+    route: "/incidents/detail",
+    via: { list: "/incidents", link: "a[href^='/incidents/detail']" },
+  },
+  { route: "/incidents/rules", rows: "alert-rule-row" },
   workspace("admin"),
   workspace("analyst"),
   workspace("auditor"),
@@ -463,6 +470,10 @@ const NO_DATA: Readonly<Record<string, string>> = {
   // PRP-127: no seed registers an AI system; the register is the customer's own record.
   "/risk": "no AI system is registered until an operator adds one",
   "/risk/system": "no AI system is registered until an operator adds one",
+  // PRP-132: no seed defines an alert rule, so no incident is opened.
+  "/incidents": "no incident until an operator defines an alert rule and a signal matches",
+  "/incidents/detail": "no incident until an operator defines an alert rule and a signal matches",
+  "/incidents/rules": "no alert rule until an operator defines one",
 };
 
 const manifest = JSON.parse(

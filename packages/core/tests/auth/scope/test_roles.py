@@ -61,6 +61,7 @@ EXPECTED = {
         P.GOVPOLICY_MANAGE,  # PRP-105 GD-21
         P.RISK_READ,  # PRP-127 clarification 8
         P.RISK_MANAGE,
+        P.INCIDENT_MANAGE,  # PRP-132 clarification 5 (GD-24: steward only)
     },
     Role.ADMIN: {
         P.DATA_READ,
@@ -308,6 +309,15 @@ def test_risk_permissions_follow_prp127_clarification_8() -> None:
     }
     assert managers == {Role.DOMAIN_STEWARD, Role.ADMIN}
     assert not {P.RISK_READ, P.RISK_MANAGE} & set(GRANT_PERMISSIONS.values())
+
+
+def test_incident_manage_is_steward_only_prp132_gd24() -> None:
+    """PRP-132 clarification 5 / GD-24: only Domain Steward manages incidents; Admin does not."""
+    assert P.INCIDENT_MANAGE.value == "incident.manage"
+    holders = {r for r in Role if P.INCIDENT_MANAGE in role_permissions(r)}
+    assert holders == {Role.DOMAIN_STEWARD}
+    assert P.INCIDENT_MANAGE not in role_permissions(Role.ADMIN)
+    assert P.INCIDENT_MANAGE not in set(GRANT_PERMISSIONS.values())
 
 
 def test_interaction_content_permissions_belong_to_the_investigator_only() -> None:

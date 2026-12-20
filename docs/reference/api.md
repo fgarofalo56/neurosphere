@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `2be2581f30e396b80d21a9091ac0330c49f0a78e`. Generated: 2026-12-20.
+> Source commit: `36e09bf7fc86a10f5318cba038a8ce963027c21b`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 330 operations on 281 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 342 operations on 291 paths.
 
 ## Status and verification
 
@@ -112,6 +112,11 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-system-settings | PUT | `/api/v1/admin/system/settings/{key}` | Put Setting |
 | agent-identity | GET | `/api/v1/agent-identity/domains/{domain}/aliases` | Read Alias |
 | agent-identity | PUT | `/api/v1/agent-identity/domains/{domain}/aliases` | Declare Alias |
+| alert-rules | GET | `/api/v1/admin/alert-rules` | List Rules |
+| alert-rules | POST | `/api/v1/admin/alert-rules` | Create Rule |
+| alert-rules | GET | `/api/v1/admin/alert-rules/{alert_rule_id}` | Get Rule |
+| alert-rules | PUT | `/api/v1/admin/alert-rules/{alert_rule_id}` | Update Rule |
+| alert-rules | POST | `/api/v1/admin/alert-rules/{alert_rule_id}/disable` | Disable Rule |
 | audit | GET | `/api/v1/audit/chains/{chain_id}/records` | List Audit Records |
 | audit | GET | `/api/v1/audit/chains/{chain_id}/verify` | Verify Audit Chain |
 | audit | GET | `/api/v1/audit/denials` | List Audit Denials |
@@ -271,6 +276,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | governance-trail | GET | `/api/v1/governance/trail` | Read Governance Trail |
 | health | GET | `/healthz` | Healthz |
 | health | GET | `/readyz` | Readyz |
+| incidents | GET | `/api/v1/incidents` | List Incidents |
+| incidents | GET | `/api/v1/incidents/{incident_id}` | Get Incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/acknowledge` | Acknowledge Incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/assign` | Assign Incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/comment` | Comment Incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/reopen` | Reopen Incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/resolve` | Resolve Incident |
 | ingest | POST | `/api/v1/ingest/capture-scope` | Capture Scope |
 | ingest | POST | `/api/v1/ingest/events` | Events |
 | ingest | POST | `/api/v1/ingest/interactions` | Interactions |
@@ -951,6 +963,43 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `domain` (path, required)
 - Request body: application/json: `AliasDeclareRequest` (required)
 - Responses: `200` `AliasDeclareView`; `422` `HTTPValidationError`
+
+### Tag: alert-rules
+
+#### GET `/api/v1/admin/alert-rules`
+
+- Operation id: `list_rules_api_v1_admin_alert_rules_get`
+- Summary: List Rules
+- Responses: `200` `RuleList`
+
+#### POST `/api/v1/admin/alert-rules`
+
+- Operation id: `create_rule_api_v1_admin_alert_rules_post`
+- Summary: Create Rule
+- Request body: application/json: `RuleCreateBody` (required)
+- Responses: `201` `RuleView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/admin/alert-rules/{alert_rule_id}`
+
+- Operation id: `get_rule_api_v1_admin_alert_rules__alert_rule_id__get`
+- Summary: Get Rule
+- Parameters: `alert_rule_id` (path, required)
+- Responses: `200` `RuleView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/admin/alert-rules/{alert_rule_id}`
+
+- Operation id: `update_rule_api_v1_admin_alert_rules__alert_rule_id__put`
+- Summary: Update Rule
+- Parameters: `alert_rule_id` (path, required), `If-Match` (header)
+- Request body: application/json: `RuleBody` (required)
+- Responses: `200` `RuleView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/admin/alert-rules/{alert_rule_id}/disable`
+
+- Operation id: `disable_rule_api_v1_admin_alert_rules__alert_rule_id__disable_post`
+- Summary: Disable Rule
+- Parameters: `alert_rule_id` (path, required), `If-Match` (header)
+- Responses: `200` `RuleView`; `422` `HTTPValidationError`
 
 ### Tag: audit
 
@@ -2282,6 +2331,59 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `readyz_readyz_get`
 - Summary: Readyz
 - Responses: `200` `ReadyzResponse`; `503` `ReadyzResponse`
+
+### Tag: incidents
+
+#### GET `/api/v1/incidents`
+
+- Operation id: `list_incidents_api_v1_incidents_get`
+- Summary: List Incidents
+- Parameters: `status` (query), `severity` (query), `source` (query), `domain` (query), `entity_id` (query), `limit` (query)
+- Responses: `200` `IncidentList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/incidents/{incident_id}`
+
+- Operation id: `get_incident_api_v1_incidents__incident_id__get`
+- Summary: Get Incident
+- Parameters: `incident_id` (path, required)
+- Responses: `200` `IncidentDetailView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/acknowledge`
+
+- Operation id: `acknowledge_incident_api_v1_incidents__incident_id__acknowledge_post`
+- Summary: Acknowledge Incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/assign`
+
+- Operation id: `assign_incident_api_v1_incidents__incident_id__assign_post`
+- Summary: Assign Incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Request body: application/json: `AssignBody` (required)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/comment`
+
+- Operation id: `comment_incident_api_v1_incidents__incident_id__comment_post`
+- Summary: Comment Incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Request body: application/json: `CommentBody` (required)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/reopen`
+
+- Operation id: `reopen_incident_api_v1_incidents__incident_id__reopen_post`
+- Summary: Reopen Incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/resolve`
+
+- Operation id: `resolve_incident_api_v1_incidents__incident_id__resolve_post`
+- Summary: Resolve Incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
 
 ### Tag: ingest
 

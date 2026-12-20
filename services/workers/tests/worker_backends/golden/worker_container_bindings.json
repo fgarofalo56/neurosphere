@@ -106,6 +106,29 @@
       "outbox-checkpoints"
     ]
   },
+  "alerting": {
+    "blob_requested": [],
+    "bound": [
+      "neurosphere_core:CosmosAdminConfigRepository -> cosmos:admin_config",
+      "neurosphere_core:CosmosIncidentDocuments -> cosmos:alert_rules",
+      "neurosphere_core:CosmosIncidentDocuments -> cosmos:incidents",
+      "neurosphere_core:CosmosOutboxStore -> cosmos:notification_outbox",
+      "neurosphere_core:CosmosRecommendationRows -> cosmos:recommendations"
+    ],
+    "cosmos_requested": [
+      "admin_config",
+      "admin_config",
+      "aggregates",
+      "alert_rules",
+      "cost-ledger",
+      "incidents",
+      "notification_outbox",
+      "policy",
+      "policy_violations",
+      "recommendations",
+      "revocations"
+    ]
+  },
   "azure_monitor_ai": {
     "blob_requested": [],
     "bound": [],

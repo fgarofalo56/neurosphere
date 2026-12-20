@@ -18,6 +18,7 @@
     "catalog_revisions",
     "estate",
     "risk",
+    "incidents",
     "agent_identity",
     "interactions",
     "interaction_explorer",
@@ -163,6 +164,12 @@
     "hitl": {
       "reason": null,
       "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "incidents": {
+      "reason": null,
+      "required": false,
       "state": "ok",
       "step": false
     },
@@ -661,6 +668,18 @@
     "PUT /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version} save_draft",
     "POST /api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit submit",
     "GET /api/v1/risk/domains/{domain}/systems/{system_id}/related-controls related_controls",
+    "GET /api/v1/incidents list_incidents",
+    "GET /api/v1/incidents/{incident_id} get_incident",
+    "POST /api/v1/incidents/{incident_id}/acknowledge acknowledge_incident",
+    "POST /api/v1/incidents/{incident_id}/resolve resolve_incident",
+    "POST /api/v1/incidents/{incident_id}/reopen reopen_incident",
+    "POST /api/v1/incidents/{incident_id}/assign assign_incident",
+    "POST /api/v1/incidents/{incident_id}/comment comment_incident",
+    "GET /api/v1/admin/alert-rules list_rules",
+    "POST /api/v1/admin/alert-rules create_rule",
+    "GET /api/v1/admin/alert-rules/{alert_rule_id} get_rule",
+    "PUT /api/v1/admin/alert-rules/{alert_rule_id} update_rule",
+    "POST /api/v1/admin/alert-rules/{alert_rule_id}/disable disable_rule",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1454,6 +1473,36 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "incidents": {
+      "class": "neurosphere_core:IncidentService",
+      "reaches": [
+        "neurosphere_core:AlertRuleStore",
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:CachedRevocationChecker",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:ChannelRegistry",
+        "neurosphere_core:CosmosAdminConfigRepository",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosIncidentDocuments",
+        "neurosphere_core:CosmosOutboxStore",
+        "neurosphere_core:CosmosPolicyRepository",
+        "neurosphere_core:CosmosRevocationStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:IncidentStore",
+        "neurosphere_core:IncidentStores",
+        "neurosphere_core:NotificationPublisher",
+        "neurosphere_core:Outbox",
+        "neurosphere_core:PolicyPermissionRechecker",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "neurosphere_core:SubscriptionResolver",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "incidents_off_reason": {
+      "class": "none"
     },
     "ingest_lifetime": {
       "class": "neurosphere_core:ClientLifetime"

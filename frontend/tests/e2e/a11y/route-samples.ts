@@ -19,6 +19,7 @@ import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
 import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 import { RISK_SYSTEM_ID } from "../../mock-api/features/risk.ts";
+import { INCIDENT_ID } from "../../mock-api/features/incidents.ts";
 
 // PRP-24 item 3: one or more concrete URLs for EVERY pattern in src/app/route-manifest.json. The
 // spec fails when a manifest pattern has no sample here (or a sample names a pattern that is not
@@ -138,6 +139,28 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "governance exceptions",
     url: `/governance/exceptions?${gq()}`,
     ready: "[data-testid='exception-row']",
+  },
+  // PRP-132 item 5: the incident list, one incident and the alert rules.
+  {
+    pattern: "/incidents",
+    name: "incidents",
+    url: `/incidents?${q()}`,
+    ready: "[data-testid='incident-row']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/incidents/detail",
+    name: "incident detail",
+    url: `/incidents/detail?${q(`&incident_id=${INCIDENT_ID}`)}`,
+    ready: "[data-testid='incident-detail']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/incidents/rules",
+    name: "alert rules",
+    url: `/incidents/rules?${q()}`,
+    ready: "[data-testid='alert-rule-row']",
+    persona: "admin",
   },
   // PRP-104 item 6: the interaction explorer with one record open (Viewer persona: metadata only).
   {
