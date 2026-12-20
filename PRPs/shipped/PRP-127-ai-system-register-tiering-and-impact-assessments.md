@@ -1,6 +1,7 @@
 ---
 name: PRP-127-ai-system-register-tiering-and-impact-assessments
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 127
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-110-governance-contracts-b, PRP-108-agent-approval-gate-and-pla
 wave: W30
 branch: prp-127-ai-system-register
 allow_parallel: true
-issues: []
+issues: [626]
 ---
 
 # PRP-127: AI system register, risk tiering and impact assessments

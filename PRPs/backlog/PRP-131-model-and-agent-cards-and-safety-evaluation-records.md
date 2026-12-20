@@ -67,7 +67,7 @@ Out of scope: contracts (`SystemCard`, `SafetyEvaluationRecord` are PRP-110's); 
 - `services/api/neurosphere_api/evaluation/router.py`, `models.py`, `quality.py` - how scores are shown with uncertainty; the audited read and scope rules to copy.
 - `packages/core/neurosphere_core/catalog/protocol.py` - `get_entity`, `list_edges`, `CatalogRepository` for the facts.
 - `PRPs/backlog/PRP-110-governance-contracts-b.md` ("Interfaces provided": `SafetyEvaluationRecord`, `SystemCard`) and `PRP-99-governance-contracts-a.md` (`AgentVersionApproval`).
-- `PRPs/backlog/PRP-127-ai-system-register-tiering-and-impact-assessments.md` - `RiskRegisterReader`.
+- `PRPs/shipped/PRP-127-ai-system-register-tiering-and-impact-assessments.md` - `RiskRegisterReader`.
 - `PRPs/backlog/PRP-105-policy-engine-core.md` - `ViolationStore.list` (open violation counts on the card).
 - `services/api/neurosphere_api/authz/read_audit.py:176-195` - `audited_read` for the export.
 - `packages/core/neurosphere_core/stores/containers.py:138-150` - how a container is declared.
