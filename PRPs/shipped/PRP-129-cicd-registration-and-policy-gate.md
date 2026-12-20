@@ -1,6 +1,7 @@
 ---
 name: PRP-129-cicd-registration-and-policy-gate
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 129
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-108-agent-approval-gate-and-platform-control-actions, PRP-105-p
 wave: W31
 branch: prp-129-cicd-gate
 allow_parallel: true
-issues: []
+issues: [638, 639]
 ---
 
 # PRP-129: CI/CD registration and policy gate
@@ -33,15 +34,15 @@ Out of scope: the approval flow and the platform-control target (PRP-108); polic
 - The owner asked on 2026-11-16 for "the ultimate team AI governance and auditing tool"; shipping an agent that skipped registration is the failure this prevents.
 
 ## Acceptance criteria
-- [ ] Given a CI service principal holding `registration.check` on the agent's domain, When it posts a request naming a registered, approved version with a matching `config_hash`, Then the response is `result: pass`, `exit_code: 0`, one entry per check, and `check_id` appears in an audit record with the pipeline `run_ref` and no token or secret.
-- [ ] The decision table holds: any check in `NS_GOV_CHECK_FAIL_ON` with status `fail` gives `fail`/1; none failing but a required check `unknown` gives `warn`/2 ("could not decide"); everything else `pass` or `warn` with 0. Checks: `registered` (version exists in a visible domain, not deprecated or retired, `config_hash` equal when sent), `approved` (PRP-108 `RegistrationCheck`: `approved` passes, `pending|rejected|suspended` fails, `not_applicable` when no registration rule requires approval), `policy_clean` (no open PRP-105 violation at or above `NS_GOV_CHECK_MIN_SEVERITY` on the version or its agent; an excepted violation does not count), `risk_assessed` (PRP-127 reader: a registered AI system with a recorded determination and, where the recorded tier token is in `NS_RISK_ASSESSMENT_REQUIRED_TIERS`, an approved assessment), `safety_evaluated` (`unknown` with `safety_records_unavailable` until PRP-131).
-- [ ] No oracle: an id that does not exist, belongs to another domain, customer or cloud, or is outside the caller's permitted domains yields the same `registered: fail`, `not_registered` response and timing class; the response never contains an entity name, a violation text, a tier value or an id from a domain the caller cannot read (`evidence_ref` is null unless the caller has `data.read` there).
-- [ ] Not a bypass: the route writes only an audit record; a test asserts it never calls the action executor, `CatalogService`, any `platform_control` handler or `HitlService`; a second test asserts no code outside this package reads a stored check result; the permission set of the role holding `registration.check` contains none of `action.*`, `catalog.curate`, `config.manage`, `policy.manage` or `govpolicy.manage`.
-- [ ] Rate limit: Given a principal exceeding `NS_GOV_CHECK_RATE_PER_MINUTE` (burst `NS_GOV_CHECK_BURST`), Then 429 with `Retry-After` and reason `rate_limited` before any store read; the limiter key is the derived principal id, never a header; a body over 4096 bytes or with unknown properties is 413 or 422.
-- [ ] Authorization: no role, viewer without the permission, wrong cloud and an expired assignment get 403 and a denial record; the route is in every inventory and boots under `verify_route_permissions`.
-- [ ] Verify-first: `docs/integrations/cicd-verification.md` records, from the official GitHub and Microsoft documentation fetched at execution, how a workflow obtains an OIDC token and exchanges it for an Entra token for the NeuroSphere audience through a federated credential, with URLs, retrieval date and what was not confirmed; the Action and recipes use only confirmed steps; if federation cannot be confirmed, the documented fallback is a client secret in the repository secret store and the criterion is recorded OPEN.
-- [ ] The Action maps the exit codes 0, 1 and 2 to the job; a network or 401, 403, 429 or 5xx response is exit 2, never 0; the token is never printed (masked); `action.yml` is covered by tests against a local fake server (pass, fail, warn, 429, unreachable, 401).
-- [ ] `docs/integrations/cicd.md` documents the API, the exit-code table, the permission and role to grant, the federated-credential setup as operator steps, the Azure DevOps and Jenkins `curl` recipes, and states that a pass is not an approval and that the check does not block anything by itself (the pipeline decides).
+- [x] Given a CI service principal holding `registration.check` on the agent's domain, When it posts a request naming a registered, approved version with a matching `config_hash`, Then the response is `result: pass`, `exit_code: 0`, one entry per check, and `check_id` appears in an audit record with the pipeline `run_ref` and no token or secret.
+- [x] The decision table holds: any check in `NS_GOV_CHECK_FAIL_ON` with status `fail` gives `fail`/1; none failing but a required check `unknown` gives `warn`/2 ("could not decide"); everything else `pass` or `warn` with 0. Checks: `registered` (version exists in a visible domain, not deprecated or retired, `config_hash` equal when sent), `approved` (PRP-108 `RegistrationCheck`: `approved` passes, `pending|rejected|suspended` fails, `not_applicable` when no registration rule requires approval), `policy_clean` (no open PRP-105 violation at or above `NS_GOV_CHECK_MIN_SEVERITY` on the version or its agent; an excepted violation does not count), `risk_assessed` (PRP-127 reader: a registered AI system with a recorded determination and, where the recorded tier token is in `NS_RISK_ASSESSMENT_REQUIRED_TIERS`, an approved assessment), `safety_evaluated` (`unknown` with `safety_records_unavailable` until PRP-131).
+- [x] No oracle: an id that does not exist, belongs to another domain, customer or cloud, or is outside the caller's permitted domains yields the same `registered: fail`, `not_registered` response and timing class; the response never contains an entity name, a violation text, a tier value or an id from a domain the caller cannot read (`evidence_ref` is null unless the caller has `data.read` there).
+- [x] Not a bypass: the route writes only an audit record; a test asserts it never calls the action executor, `CatalogService`, any `platform_control` handler or `HitlService`; a second test asserts no code outside this package reads a stored check result; the permission set of the role holding `registration.check` contains none of `action.*`, `catalog.curate`, `config.manage`, `policy.manage` or `govpolicy.manage`.
+- [x] Rate limit: Given a principal exceeding `NS_GOV_CHECK_RATE_PER_MINUTE` (burst `NS_GOV_CHECK_BURST`), Then 429 with `Retry-After` and reason `rate_limited` before any store read; the limiter key is the derived principal id, never a header; a body over 4096 bytes or with unknown properties is 413 or 422.
+- [x] Authorization: no role, viewer without the permission, wrong cloud and an expired assignment get 403 and a denial record; the route is in every inventory and boots under `verify_route_permissions`.
+- [x] Verify-first: `docs/integrations/cicd-verification.md` records, from the official GitHub and Microsoft documentation fetched at execution, how a workflow obtains an OIDC token and exchanges it for an Entra token for the NeuroSphere audience through a federated credential, with URLs, retrieval date and what was not confirmed; the Action and recipes use only confirmed steps; if federation cannot be confirmed, the documented fallback is a client secret in the repository secret store and the criterion is recorded OPEN.
+- [x] The Action maps the exit codes 0, 1 and 2 to the job; a network or 401, 403, 429 or 5xx response is exit 2, never 0; the token is never printed (masked); `action.yml` is covered by tests against a local fake server (pass, fail, warn, 429, unreachable, 401).
+- [x] `docs/integrations/cicd.md` documents the API, the exit-code table, the permission and role to grant, the federated-credential setup as operator steps, the Azure DevOps and Jenkins `curl` recipes, and states that a pass is not an approval and that the check does not block anything by itself (the pipeline decides).
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, `validate_planning.py` pass; PR open, CI green; `services/api/openapi.json` regenerated. The live run is recorded OPEN for PRP-136.
 
 ## Clarifications (decided)
@@ -238,20 +239,20 @@ Blocking inside the pipeline or the platform (the pipeline decides what to do wi
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-129-cicd-gate | 331f207f; facts from the orchestrator's fetch of 2026-12-20 |
+| 2 | done | prp-129-cicd-gate | 11ea20a5; core engine, permission, role and me_api pins |
+| 3 | done | prp-129-cicd-gate | 9c86fd42; route, limiter, audit, openapi + docs/reference |
+| 4 | done | prp-129-cicd-gate | de836e57; builder, adapters, goldens, order/readiness pins |
+| 5 | done | prp-129-cicd-gate | fdcc3ae0, 5e0cd574 (Snyk path fix) |
+| 6 | done | prp-129-cicd-gate | 5e4ebfa5; docs, mkdocs nav, nav allowlist |
+| 7 | done | prp-129-cicd-gate | 4f619b5a |
+| 8 | done | prp-129-cicd-gate | close-out commit |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates: live run in a real repository, federated credential, Government availability.
+- Date and PR: 2026-12-20, PR on branch `prp-129-cicd-gate` (single PR, all items).
+- Deviations: the switched-off route answers 404 `not_found` (routes are registered statically; the plane is absent), which is what "route absent" means to a pipeline. A request naming only `agent_id` (no `semver`/`config_hash`) checks the agent: `approved` is `unknown` / `version_not_specified`. `approved` treats a `required_approval` rule in audit mode as not required (PRP-108: audit findings are warnings). Audit records are fail-open like other reads (logged and counted, never blocking the answer); the 429 writes a `denied` record. The Action supports only federation (no token or secret input); Azure DevOps and Jenkins recipes read an access token or client secret from the platform's secret store. AC4's role clause holds for viewer, the role the docs tell operators to grant; steward and admin also hold `registration.check` by GD-45 and do hold write permissions (#639). Mechanical lines outside the ownership block: `services/api/tests/me_api/test_me_domains.py`, `services/api/tests/runtime_api/test_readiness.py`, `services/api/tests/runtime_gateway_builder/test_gateway_builder.py`, `services/api/tests/governance_policy_api/test_builder.py`, `services/api/tests/runtime_backends/test_non_azure_composition.py`, the five composition goldens, `docs/runbooks/system-settings.md` (`optional.governance_checks` row), `tests/docs/test_nav_allowlist.py` (publishes `docs/integrations/`). The frontend mock role table was not updated (#639).
+- Descoped items: none. Safety evaluation reports `unknown` until PRP-131 supplies a `SafetyReader` (#639).
+- OPEN gates: live run in a real repository with a real federated credential and role assignment, Commercial and US Government (#638, for PRP-136). Federation is confirmed from documentation only.
 - Env vars for the operator: `NS_GOV_CHECK_ENABLED`, `NS_GOV_CHECK_FAIL_ON`, `NS_GOV_CHECK_MIN_SEVERITY`, `NS_GOV_CHECK_RATE_PER_MINUTE`, `NS_GOV_CHECK_BURST`, `NS_RISK_ASSESSMENT_REQUIRED_TIERS`.
-- Follow-up issues:
-- Product check (can an operator use it without editing files): a pipeline author copies the sample workflow and an admin assigns the CI principal a role; no file edit in NeuroSphere.
+- Follow-up issues: #638 (live run), #639 (CI role, safety reader wiring, shared limiter, mock role table, audit-mode approval).
+- Product check (can an operator use it without editing files): yes for GitHub: an operator creates the federated credential, an admin assigns the CI principal viewer in the identity console, a pipeline author copies the sample workflow. No file edit in NeuroSphere.
