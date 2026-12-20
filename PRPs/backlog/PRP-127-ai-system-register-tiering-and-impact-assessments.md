@@ -255,7 +255,7 @@ Any statement or computation of a legal risk class, prohibited use or compliance
 | 8 | done | prp-127-ai-system-register | runbook, mkdocs nav, Tier-3 regeneration, changelog fragment |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-19, PR PR_NUMBER (branch `prp-127-ai-system-register`).
+- Date and PR: 2026-12-19, PR #625 (branch `prp-127-ai-system-register`).
 - Item 1: nothing to do. PRP-110 shipped `risk/v1` and `incidents/v1` and `ticket_create`; the shipped contract names are used as they are.
 - Provided names (for PRP-129, 130, 131, 132 authors):
   - Core `neurosphere_core.risk`: `AiSystemStore`, `DeterminationStore` (append-only: no replace, no delete), `ImpactAssessmentStore` (one document per version, id `<assessment_id>:<version>`; approved and superseded versions sealed), `RiskDocuments` port with `InMemoryRiskDocuments` and `risk.cosmos_store.CosmosRiskDocuments`, `in_memory_risk_stores()`, `risk.cosmos_store.risk_stores_on_database(database)`, `RiskStores`, `RiskRegisterService` (incl. `sync_assessment_review(stored, correlation_id=...)` and `require_assessment_of`), `RiskRegisterReader.systems_containing(entity_id, scope)`, `.latest_determination(scope, domain_id, ai_system_id)`, `.latest_assessment(scope, domain_id, ai_system_id)`, templates `ai-use-v1` (questionnaire) and `impact-v1` (assessment) under `risk/templates/` via `risk.template_loader`.
