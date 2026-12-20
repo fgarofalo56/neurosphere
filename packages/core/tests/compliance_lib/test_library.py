@@ -27,7 +27,7 @@ def test_seven_frameworks_ship() -> None:
     }
     # soc2_tsc and iso_27001_annex_a stay unwritten until an identifier list can be read lawfully
     # (PRP-81 completion note); iso_42001 likewise (PRP-128: no official preview was readable).
-    assert library.version == "1.1.0"
+    assert library.version == "1.2.0"
 
 
 def test_control_ids_are_unique_and_stable_shape() -> None:

@@ -1,7 +1,7 @@
 # Compliance evidence
 
 NeuroSphere maps the metadata it already observes about a customer's AI estate to the controls of
-six frameworks and exports that mapping as an evidence bundle per domain and framework. It maps
+seven frameworks and exports that mapping as an evidence bundle per domain and framework. It maps
 and collects. It does not determine compliance, give a score or reach a finding about the estate.
 
 Status: NeuroSphere is not FedRAMP authorized; the authorizing official decides. Nothing in a
@@ -11,12 +11,13 @@ bundle, the page or this runbook is an assessment, an attestation or a legal opi
 
 | Framework | Library id | What the library names |
 |---|---|---|
-| NIST AI Risk Management Framework 1.0 | `nist_ai_rmf` | Core categories (GOVERN, MAP, MEASURE, MANAGE) |
+| NIST AI Risk Management Framework 1.0 | `nist_ai_rmf` | Core categories (GOVERN, MAP, MEASURE, MANAGE) and 15 subcategories the register, approval, HITL and audit features touch |
 | SR 11-7 model risk management guidance | `sr_11_7` | Guidance sections IV to VI (development, validation, governance) |
 | HIPAA Security Rule technical safeguards | `hipaa_technical_safeguards` | 45 CFR 164.312 and the information system activity review specification of 164.308(a)(1)(ii)(D) |
 | OMB M-25-21 | `omb_m_25_21` | Governance roles and the minimum practices for high-impact AI |
 | GDPR, Regulation (EU) 2016/679 | `gdpr` | 20 articles NeuroSphere can speak to: principles, data-subject rights, by-design, security, breach notification and transfers |
 | NIST SP 800-53 Rev 5 | `nist_800_53_r5` | The 64 controls of the SSP mapping (`docs/compliance/ssp/control-mapping.yaml`) |
+| EU AI Act, Regulation (EU) 2024/1689 as amended by Regulation (EU) 2026/1744 | `eu_ai_act` | 28 articles and Annexes III and IV, read from the EUR-Lex consolidated text of 27.07.2026 |
 
 Control ids and titles were read from the official sources on the date recorded on every control
 (`source_retrieved`) and are short paraphrases with a link, never copied text. The library is YAML
@@ -32,6 +33,11 @@ Services Criteria (`soc2_tsc`) and ISO/IEC 27001 Annex A (`iso_27001_annex_a`) a
 library: the AICPA publication is behind a free account login and the ISO catalogue refuses
 automated reads, so no identifier list could be read without working around the access terms. A
 licensed copy path from the operator, or a decision to leave them out, closes that.
+
+ISO/IEC 42001 (`iso_42001`) is not in the library either. On 2026-12-19 the ISO catalogue, the ISO
+Online Browsing Platform and the IEC preview all refused automated reads, so no clause or Annex A
+identifier could be read from an official source, and none is written from memory. A licensed copy
+supplied by the owner closes that; the framework then loads from one new file with no code change.
 
 `nist_800_53_r5.yaml` is generated from the SSP mapping. Edit the SSP file, then run
 `python scripts/compliance_library_sync.py --write`; `--check` and a test fail on drift. Two NIST
@@ -49,6 +55,20 @@ scan; the ids stay official. GDPR rows that name PRP-83 are `planned` until that
    when the change is intended.
 
 A mapping is not an assessment: a row says what NeuroSphere can observe or provide, nothing more.
+
+### Tier-to-controls table
+
+`packages/core/neurosphere_core/compliance/tier_map/tier_obligations.yaml` lists the library
+controls a customer may review for a system it has recorded at a tier; it is not an obligation or a
+determination. The tier is the one a person recorded in the AI system register. NeuroSphere never
+derives or suggests it.
+
+Rows exist only for tier tokens the official source names. The EU AI Act headings name "Prohibited
+AI practices" (`prohibited`, Article 5) and "High-risk AI systems" (`high`, 23 controls). The
+contract tokens `limited` and `minimal` have no such term in the Regulation, and NIST AI RMF has no
+tier vocabulary, so neither has rows. A recorded tier with no row shows an empty list and a reason.
+The loader fails on an unknown framework id, an unknown control id, a control of another framework,
+or a label or term that reads as a duty or a claim.
 
 ## Evidence sources
 
