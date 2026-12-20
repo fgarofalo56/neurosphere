@@ -261,7 +261,7 @@ Retiring or deprecating an agent from an attestation; per-person email or chat m
 | 8 Integration and close-out | done | prp-130-attestation-campaigns | runbook, changelog, Tier-3 regeneration |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-20, PR number in the PR description.
+- Date and PR: 2026-12-20, PR #647.
 - Deviations:
   - The core service, directory and notification helpers live in the owned core package (`service.py`, `directory.py`, `notify.py`); the worker logic is `AttestationEngine` in the owned worker package. The API builder is `services/api/neurosphere_api/runtime/builders/attestation.py` (a new file next to the other builders, with Tier-2 lines in `builders/__init__.py` and `status.py`).
   - The stores sit on a small container port of their own (`AttestationDocuments`: read, create-only, ETag replace, bounded query with keyset paging) with an in-memory twin and a Cosmos one. The port has no delete call.
