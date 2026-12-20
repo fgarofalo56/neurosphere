@@ -193,7 +193,11 @@ function RuleList({ defaultDomain }: { readonly defaultDomain: string }): ReactE
   const columns: readonly DataTableColumn<RuleView>[] = [
     { key: "rule", header: R.columns.rule, minWidth: "200px", render: (r) => r.display_name },
     { key: "source", header: R.columns.source, render: (r) => labelOf(SOURCE_LABELS, r.source) },
-    { key: "domain", header: R.columns.domain, render: (r) => r.domain_id },
+    {
+      key: "domain",
+      header: R.columns.domain,
+      render: (r) => <span data-slot="entity-id">{r.domain_id}</span>,
+    },
     {
       key: "severity",
       header: R.columns.severity,

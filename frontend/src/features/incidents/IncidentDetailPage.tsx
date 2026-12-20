@@ -194,11 +194,17 @@ function Detail({ incidentId }: { readonly incidentId: string }): ReactElement {
             <Person id={i.owner_id} />
           </dd>
           <dt className={styles.term}>{STRINGS.fields.rule}</dt>
-          <dd className={styles.detail}>{i.alert_rule_id ?? ""}</dd>
+          <dd className={styles.detail}>
+            <span data-slot="entity-id">{i.alert_rule_id ?? ""}</span>
+          </dd>
           <dt className={styles.term}>{STRINGS.fields.subject}</dt>
-          <dd className={styles.detail}>{i.subject_id ?? ""}</dd>
+          <dd className={styles.detail}>
+            <span data-slot="entity-id">{i.subject_id ?? ""}</span>
+          </dd>
           <dt className={styles.term}>{STRINGS.fields.domain}</dt>
-          <dd className={styles.detail}>{i.domain_id}</dd>
+          <dd className={styles.detail}>
+            <span data-slot="entity-id">{i.domain_id}</span>
+          </dd>
           <dt className={styles.term}>{STRINGS.fields.opened}</dt>
           <dd className={styles.detail}>{i.opened_at}</dd>
           <dt className={styles.term}>{STRINGS.fields.lastSignal}</dt>
@@ -213,7 +219,7 @@ function Detail({ incidentId }: { readonly incidentId: string }): ReactElement {
                   className={styles.link}
                   to={incidentHref(i.previous_incident_id, i.domain_id)}
                 >
-                  {i.previous_incident_id}
+                  <span data-slot="entity-id">{i.previous_incident_id}</span>
                 </Link>
               </dd>
             </>
@@ -227,7 +233,8 @@ function Detail({ incidentId }: { readonly incidentId: string }): ReactElement {
           <ul className={styles.list} data-testid="incident-evidence">
             {i.links.map((link) => (
               <li key={`${link.link_kind}:${link.ref}`}>
-                {labelOf(LINK_LABELS, link.link_kind)}: <code>{link.ref}</code>
+                {labelOf(LINK_LABELS, link.link_kind)}:{" "}
+                <code data-slot="entity-id">{link.ref}</code>
               </li>
             ))}
           </ul>
@@ -237,7 +244,7 @@ function Detail({ incidentId }: { readonly incidentId: string }): ReactElement {
           {i.affected_entity_ids.map((entity) => (
             <li key={entity}>
               <Link className={styles.link} to={entityHref(entity)}>
-                {entity}
+                <span data-slot="entity-id">{entity}</span>
               </Link>
             </li>
           ))}
