@@ -58,6 +58,7 @@ DOMAINS_CALL: Final = ApiCall("/api/v1/me/domains", non_empty="items")
 _SHELL: Final = (DOMAINS_CALL,)
 
 _COST: Final = "/api/v1/dashboards/domains/{domain}/cost"
+_RISK_SYSTEMS: Final = "/api/v1/risk/domains/{domain}/systems"
 _REVIEW: Final = "/api/v1/review/domains/{domain}/items"
 _INTENTS: Final = "/api/v1/actions/domains/{domain}/intents"
 _VIEWPORT: Final = "/api/v1/map/domains/{domain}/viewport"
@@ -228,6 +229,19 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall(_REVIEW + "/{item_id}", needs=("item_id",), non_empty="item_id"),
     ),
     "/sandbox": (*_SHELL, ApiCall("/api/v1/sandbox/status")),
+    # PRP-127: the AI system register (frontend/src/features/risk/data.ts). The list answers 200
+    # ``available: false`` when the register is off; the detail page opens the first system.
+    "/risk": (*_SHELL, ApiCall(_RISK_SYSTEMS, q(limit=200))),
+    "/risk/system": (
+        *_SHELL,
+        ApiCall(
+            _RISK_SYSTEMS, q(limit=200), capture=(("system_id", ("items", 0, "ai_system_id")),)
+        ),
+        ApiCall(_RISK_SYSTEMS + "/{system_id}", needs=("system_id",)),
+        ApiCall(_RISK_SYSTEMS + "/{system_id}/determinations", needs=("system_id",)),
+        ApiCall(_RISK_SYSTEMS + "/{system_id}/assessments", needs=("system_id",)),
+        ApiCall("/api/v1/risk/questionnaires/ai-use-v1"),
+    ),
     # PRP-31: the missing UI surfaces. Mutations (decisions, deprecate, recertify, stale-agent
     # confirm, emergency disable) need a user action and are not listed. The edge page and the
     # stale-agents page issue no GET on render: the edge id arrives in the URL and the dry run is

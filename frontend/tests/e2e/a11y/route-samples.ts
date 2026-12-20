@@ -18,6 +18,7 @@ import { TRAIL_COMPLETE_ID } from "../../mock-api/features/governance-trail.ts";
 import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
 import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
+import { RISK_SYSTEM_ID } from "../../mock-api/features/risk.ts";
 
 // PRP-24 item 3: one or more concrete URLs for EVERY pattern in src/app/route-manifest.json. The
 // spec fails when a manifest pattern has no sample here (or a sample names a pattern that is not
@@ -210,6 +211,20 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "review item",
     url: `/review/item?${q(`&item_id=${ITEM_MAKER_CHECKER}`)}`,
     ready: "main h1",
+  },
+  {
+    pattern: "/risk",
+    name: "AI system register",
+    url: `/risk?${q()}`,
+    ready: "[data-testid='risk-system-row']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/risk/system",
+    name: "AI system detail",
+    url: `/risk/system?${q(`&system=${RISK_SYSTEM_ID}`)}`,
+    ready: "[data-testid='recorded-tier']",
+    persona: "Steward",
   },
   { pattern: "/sandbox", name: "sandbox page", url: `/sandbox?${q()}`, ready: "main h1" },
   {

@@ -44,6 +44,8 @@ const DETAIL_VIA: Readonly<Record<string, { list: string; link: string }>> = {
     list: "/governance/violations",
     link: 'a[href*="/governance/violation?"]',
   },
+  // PRP-127: the register lists its systems with a link to each.
+  "/risk/system": { list: "/risk", link: 'a[href*="/risk/system"]' },
 };
 
 /** A detail route whose id arrives in the URL and that no list page links to. */

@@ -88,6 +88,11 @@
         { "status": 404, "path_prefix": "/api/v1/gateways/domains/", "reason": "a gateway removed since the list was read answers 404 and the page says so", "owner": "PRP-139" }
       ]
     },
+    "/risk": { "rows": "risk-system-row", "allowed": { "no_rows_reason": "risk-system-row is absent while the register is empty and this page renders an empty marker instead", "reason": "no AI system is registered in a fresh tenant", "owner": "PRP-127" } },
+    "/risk/system": {
+      "via": { "list": "/risk", "link": "a[href^='/risk/system']" },
+      "allowed": { "reason": "no system row to open while the register is empty", "owner": "PRP-127" }
+    },
     "/governance/enforcement": { "allowed": { "reason": "no gateway binding until a model allow-list policy is published", "owner": "PRP-112" } },
     "/governance/exceptions": { "rows": "exception-row", "allowed": { "no_rows_reason": "exception-row is absent while the list is empty and this page renders no empty marker", "reason": "no policy exception granted yet", "owner": "PRP-106" } },
     "/governance/policies": { "rows": "policy-row", "allowed": { "no_rows_reason": "policy-row is absent while the list is empty and this page renders no empty marker", "reason": "no published policy yet", "owner": "PRP-106" } },

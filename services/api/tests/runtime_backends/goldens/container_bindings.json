@@ -36,6 +36,9 @@
       "neurosphere_core:CosmosReviewQueue -> catalog_review_queue",
       "neurosphere_core:CosmosRevisionStore -> catalog_revisions",
       "neurosphere_core:CosmosRevocationStore -> revocations",
+      "neurosphere_core:CosmosRiskDocuments -> ai_systems",
+      "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
+      "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
       "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
     ],
     "requested": [
@@ -54,6 +57,7 @@
       "admin_config",
       "admin_config",
       "aggregates",
+      "ai_systems",
       "audit",
       "audit",
       "audit_tail",
@@ -71,6 +75,7 @@
       "gateways",
       "hitl_decisions",
       "hitl_items",
+      "impact_assessments",
       "interaction_capture_policies",
       "lifecycle_holds",
       "lifecycle_requests",
@@ -87,6 +92,7 @@
       "recommendations",
       "reports",
       "revocations",
+      "risk_determinations",
       "sync:price_snapshots"
     ]
   },
@@ -127,6 +133,9 @@
       "neurosphere_core:CosmosReviewQueue -> catalog_review_queue",
       "neurosphere_core:CosmosRevisionStore -> catalog_revisions",
       "neurosphere_core:CosmosRevocationStore -> revocations",
+      "neurosphere_core:CosmosRiskDocuments -> ai_systems",
+      "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
+      "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
       "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
     ],
     "requested": [
@@ -145,6 +154,7 @@
       "admin_config",
       "admin_config",
       "aggregates",
+      "ai_systems",
       "audit",
       "audit",
       "audit_tail",
@@ -162,6 +172,7 @@
       "gateways",
       "hitl_decisions",
       "hitl_items",
+      "impact_assessments",
       "interaction_capture_policies",
       "lifecycle_holds",
       "lifecycle_requests",
@@ -178,6 +189,7 @@
       "recommendations",
       "reports",
       "revocations",
+      "risk_determinations",
       "sync:price_snapshots"
     ]
   }

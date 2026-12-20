@@ -245,21 +245,36 @@ Any statement or computation of a legal risk class, prohibited use or compliance
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done (nothing to do) | prp-127-ai-system-register | PRP-110 shipped `risk/v1` (AiSystem, RiskTierDetermination, ImpactAssessment, SystemCard, Attestation), `incidents/v1` and `ticket_create`; no contract edit |
+| 2 | done | prp-127-ai-system-register | seven ContainerSpec rows, export regenerated, PostgreSQL migration 0003, parity pins (stores_registry, pg schema, hosted-demo count 49) |
+| 3 | done | prp-127-ai-system-register | `neurosphere_core.risk`, `packages/core/tests/risk_register` (53 tests), permissions + role pins |
+| 4 | done | prp-127-ai-system-register | `services/api/neurosphere_api/risk`, `services/api/tests/risk_api` |
+| 5 | done | prp-127-ai-system-register | `runtime/builders/risk.py` after `estate`; readiness, non-Azure, composition and container-binding pins |
+| 6 | done | prp-127-ai-system-register | `frontend/src/features/risk`, mock, a11y samples, nav, manifest calls |
+| 7 | done | prp-127-ai-system-register | `tests/security/authz/test_risk_register.py` |
+| 8 | done | prp-127-ai-system-register | runbook, mkdocs nav, Tier-3 regeneration, changelog fragment |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-19, PR #625 (branch `prp-127-ai-system-register`).
+- Item 1: nothing to do. PRP-110 shipped `risk/v1` and `incidents/v1` and `ticket_create`; the shipped contract names are used as they are.
 - Provided names (for PRP-129, 130, 131, 132 authors):
+  - Core `neurosphere_core.risk`: `AiSystemStore`, `DeterminationStore` (append-only: no replace, no delete), `ImpactAssessmentStore` (one document per version, id `<assessment_id>:<version>`; approved and superseded versions sealed), `RiskDocuments` port with `InMemoryRiskDocuments` and `risk.cosmos_store.CosmosRiskDocuments`, `in_memory_risk_stores()`, `risk.cosmos_store.risk_stores_on_database(database)`, `RiskStores`, `RiskRegisterService` (incl. `sync_assessment_review(stored, correlation_id=...)` and `require_assessment_of`), `RiskRegisterReader.systems_containing(entity_id, scope)`, `.latest_determination(scope, domain_id, ai_system_id)`, `.latest_assessment(scope, domain_id, ai_system_id)`, templates `ai-use-v1` (questionnaire) and `impact-v1` (assessment) under `risk/templates/` via `risk.template_loader`.
+  - Containers (all `/customer_id` + `/domain_id`, no default TTL): `ai_systems`, `risk_determinations`, `impact_assessments`, and for later PRPs `alert_rules`, `incidents` (Incident and IncidentTimelineEntry documents, a `doc_type` field tells them apart; PRP-132), `attestations`, `attestation_campaigns` (PRP-130). PostgreSQL migration `0003_risk_register.sql` creates the seven tables.
+  - Permissions `risk.read` (viewer, analyst, domain_steward, admin, security_auditor), `risk.manage` (domain_steward, admin).
+  - Routes under `/api/v1/risk` as listed in "Interfaces provided", plus `GET .../assessments/{aid}/versions/{v}` (the review context record). The systems list carries each system's current determination.
+  - API builder `runtime/builders/risk.py` (`BUILDER`, after `estate`), optional component `risk_register`, `app.state.risk_register` (`RiskPlane(service, reader)`) and `app.state.risk_register_off_reason`.
+  - Audit operations `risk.system_register` (create: detail `system_drafted`; register: `system_registered`), `risk.system_update`, `risk.system_retire`, `risk.determination_record`, `risk.assessment_draft`, `risk.assessment_submit`, `risk.assessment_review_applied` (written as `svc.neurosphere-risk`). Read operations for allowed-read audit and denials: `risk.system_list`, `risk.system_read`, `risk.determination_list`, `risk.assessment_list`, `risk.assessment_read`.
+  - HITL: kind `recommendation`, action kind `impact_assessment_review`, `subject_ref` `<cloud>:<customer>:neurosphere:impact_assessment:<aid>/v<n>`, deterministic item id (`review_item_id_for`).
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator: `NS_RISK_REGISTER_ENABLED`, `NS_RISK_REGISTER_BACKEND`.
-- Follow-up issues:
-- Product check (can an operator use it without editing files): the register page, determination form and assessment editor work in the console.
+  - Stores are one `RiskDocuments` port per container with typed wrappers, not separate `InMemory*`/`Cosmos*` classes per store. The Cosmos stores come from the shared `ApiPortName.cosmos_database` port (no new port name), so `runtime/backends` is untouched.
+  - Clarification 7 verified: the shipped insight review policy already has `self_approval_forbidden=True` and the author is the item's maker, so HITL refuses the author; the read-back also refuses an approval whose reviewer is the author (`self_approval_refused`) and any item that is not the version's own. No registry override was needed.
+  - Only the author edits or submits a draft (`assessment_author_only`); a change after approval or rejection opens version N+1 (If-Match is version N's ETag). Version N is marked `superseded` when N+1 is approved, not when N+1 is opened, so a system never loses its approved assessment while a revision is drafted.
+  - An expired review closes the version `rejected` with reason `review_expired` (the contract has no `expired` status).
+  - `ImpactAssessment.version` is used as the assessment version number N; draft edits are guarded by the ETag.
+  - With the register off, `GET .../systems` answers 200 `available: false` (issue 560 rule); the other routes answer 503 `risk_register_unconfigured`.
+  - Pins updated outside the Ownership block because the change broke them: `tests/unit/hosted_demo/test_cosmos_container_drift.py` (42 to 49), `packages/adapters-postgres/tests/test_pg_schema.py` (migration 3), `services/api/tests/me_api/test_me_domains.py` (viewer permissions), `services/api/tests/runtime_api/test_readiness.py`, `services/api/tests/runtime_backends/test_non_azure_composition.py`, composition and container-binding goldens, `services/api/tests/runtime_routes/test_manifest_routes_serve.py` (75 routes), `frontend/src/app/navGroups.test.ts`, `frontend/tests/mock-api/features/{registry.test.ts,role-mapping.ts}`, `frontend/tests/e2e/demo-audit.spec.ts`, `frontend/tests/real-stack/routes.spec.ts`, `docs/runbooks/system-settings.md` (checklist row).
+- Descoped items: none.
+- OPEN gates: hosted register page walk (PRP-109/PRP-136, operator-run); emulator-backed Cosmos round trip of the three risk stores (no compose stack run locally; the Cosmos store is covered with a fake container); visual baselines (see PR).
+- Env vars for the operator: `NS_RISK_REGISTER_ENABLED` (default `true`), `NS_RISK_REGISTER_BACKEND` (`cosmos` default, `memory` only under `NS_ENV=local`). Hosted needs the IaC step applied so the seven containers exist before the API starts.
+- Follow-up issues: none filed; suggestions in the PR (a dedicated `risk_store` port when the multi-cloud store PRPs add PostgreSQL implementations; review queue page linking `impact_assessment_review` items to the register page).
+- Product check (can an operator use it without editing files): yes in the console: the register page lists systems with the recorded tier (who and when), adds drafts, registers and retires; the system page records determinations from the questionnaire and edits and submits assessments. Reviewers decide in the existing review queue.

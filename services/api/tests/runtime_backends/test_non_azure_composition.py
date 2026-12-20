@@ -68,6 +68,7 @@ _OPTIONAL_DISABLED = (
     "governance_decide",
     "notifications",
     "quarantine_reader",
+    "risk_register",
 )
 
 

@@ -80,6 +80,7 @@ OPTIONAL_COMPONENTS: Final = (
     "quarantine_reader",
     "tool_guard",
     "governance_decide",
+    "risk_register",
 )
 #: Startup steps that are not components but still gate readiness when they fail.
 STARTUP_STEPS: Final = ("cosmos_containers",)

@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `53fcbad22e0e51ea82a29879dbd74f2f8709710d`. Generated: 2026-12-19.
+> Source commit: `a479a8f1c37c22fbfb9d39ac7a360bc871b8e41f`. Generated: 2026-12-19.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 315 operations on 271 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 329 operations on 280 paths.
 
 ## Status and verification
 
@@ -332,6 +332,20 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | review | GET | `/api/v1/review/domains/{domain}/items/{item_id}` | Get Item |
 | review | POST | `/api/v1/review/domains/{domain}/items/{item_id}/assignment` | Assign Item |
 | review | POST | `/api/v1/review/domains/{domain}/items/{item_id}/decisions` | Decide Item |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems` | List Systems |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems` | Create System |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}` | Get System |
+| risk | PUT | `/api/v1/risk/domains/{domain}/systems/{system_id}` | Update System |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments` | List Assessments |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments` | Create Assessment |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}` | Get Assessment Version |
+| risk | PUT | `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}` | Save Draft |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit` | Submit |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations` | List Determinations |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations` | Record Determination |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/register` | Register System |
+| risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/retire` | Retire System |
+| risk | GET | `/api/v1/risk/questionnaires/{template_id}` | Get Questionnaire |
 | sandbox | GET | `/api/v1/sandbox/entities` | Entities |
 | sandbox | POST | `/api/v1/sandbox/reset` | Reset |
 | sandbox | GET | `/api/v1/sandbox/status` | Status |
@@ -2732,6 +2746,111 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `domain` (path, required), `item_id` (path, required)
 - Request body: application/json: `ReviewDecisionBody` (required)
 - Responses: `200` `ReviewItemView`; `422` `HTTPValidationError`
+
+### Tag: risk
+
+#### GET `/api/v1/risk/domains/{domain}/systems`
+
+- Operation id: `list_systems_api_v1_risk_domains__domain__systems_get`
+- Summary: List Systems
+- Parameters: `domain` (path, required), `limit` (query)
+- Responses: `200` `SystemList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems`
+
+- Operation id: `create_system_api_v1_risk_domains__domain__systems_post`
+- Summary: Create System
+- Parameters: `domain` (path, required)
+- Request body: application/json: `SystemBody` (required)
+- Responses: `201` `SystemView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/domains/{domain}/systems/{system_id}`
+
+- Operation id: `get_system_api_v1_risk_domains__domain__systems__system_id__get`
+- Summary: Get System
+- Parameters: `domain` (path, required), `system_id` (path, required)
+- Responses: `200` `SystemDetailView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/risk/domains/{domain}/systems/{system_id}`
+
+- Operation id: `update_system_api_v1_risk_domains__domain__systems__system_id__put`
+- Summary: Update System
+- Parameters: `domain` (path, required), `system_id` (path, required), `If-Match` (header)
+- Request body: application/json: `SystemUpdateBody` (required)
+- Responses: `200` `SystemView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments`
+
+- Operation id: `list_assessments_api_v1_risk_domains__domain__systems__system_id__assessments_get`
+- Summary: List Assessments
+- Parameters: `domain` (path, required), `system_id` (path, required), `limit` (query)
+- Responses: `200` `AssessmentList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments`
+
+- Operation id: `create_assessment_api_v1_risk_domains__domain__systems__system_id__assessments_post`
+- Summary: Create Assessment
+- Parameters: `domain` (path, required), `system_id` (path, required)
+- Request body: application/json: `AssessmentCreateBody` (required)
+- Responses: `201` `AssessmentView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}`
+
+- Operation id: `get_assessment_version_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__get`
+- Summary: Get Assessment Version
+- Parameters: `domain` (path, required), `system_id` (path, required), `assessment_id` (path, required), `version` (path, required)
+- Responses: `200` `AssessmentView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}`
+
+- Operation id: `save_draft_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__put`
+- Summary: Save Draft
+- Parameters: `domain` (path, required), `system_id` (path, required), `assessment_id` (path, required), `version` (path, required), `If-Match` (header)
+- Request body: application/json: `AssessmentDraftBody` (required)
+- Responses: `200` `AssessmentView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit`
+
+- Operation id: `submit_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__submit_post`
+- Summary: Submit
+- Parameters: `domain` (path, required), `system_id` (path, required), `assessment_id` (path, required), `version` (path, required), `If-Match` (header)
+- Responses: `200` `SubmitView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations`
+
+- Operation id: `list_determinations_api_v1_risk_domains__domain__systems__system_id__determinations_get`
+- Summary: List Determinations
+- Parameters: `domain` (path, required), `system_id` (path, required), `limit` (query)
+- Responses: `200` `DeterminationList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations`
+
+- Operation id: `record_determination_api_v1_risk_domains__domain__systems__system_id__determinations_post`
+- Summary: Record Determination
+- Parameters: `domain` (path, required), `system_id` (path, required), `If-Match` (header)
+- Request body: application/json: `DeterminationBody` (required)
+- Responses: `201` `DeterminationView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/register`
+
+- Operation id: `register_system_api_v1_risk_domains__domain__systems__system_id__register_post`
+- Summary: Register System
+- Parameters: `domain` (path, required), `system_id` (path, required), `If-Match` (header)
+- Responses: `200` `SystemView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/retire`
+
+- Operation id: `retire_system_api_v1_risk_domains__domain__systems__system_id__retire_post`
+- Summary: Retire System
+- Parameters: `domain` (path, required), `system_id` (path, required), `If-Match` (header)
+- Responses: `200` `SystemView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/questionnaires/{template_id}`
+
+- Operation id: `get_questionnaire_api_v1_risk_questionnaires__template_id__get`
+- Summary: Get Questionnaire
+- Parameters: `template_id` (path, required)
+- Responses: `200` `QuestionnaireView`; `422` `HTTPValidationError`
 
 ### Tag: sandbox
 

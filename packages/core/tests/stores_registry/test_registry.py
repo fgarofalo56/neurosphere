@@ -83,6 +83,14 @@ WIRE_CONTRACT: dict[str, tuple[str, ...]] = {
     "estate_usage": ("/customer_id",),
     # platform-control rollback snapshots (PRP-108)
     "platform_control_snapshots": ("/customer_id",),
+    # AI risk register (PRP-127, W30 stores owner); the last four are built by PRP-130/132
+    "ai_systems": ("/customer_id", "/domain_id"),
+    "risk_determinations": ("/customer_id", "/domain_id"),
+    "impact_assessments": ("/customer_id", "/domain_id"),
+    "alert_rules": ("/customer_id", "/domain_id"),
+    "incidents": ("/customer_id", "/domain_id"),
+    "attestations": ("/customer_id", "/domain_id"),
+    "attestation_campaigns": ("/customer_id", "/domain_id"),
 }
 
 

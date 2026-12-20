@@ -1,0 +1,43 @@
+# Product-shipped questionnaire (PRP-127 clarification 2). The answers are evidence for a tier a
+# PERSON records; nothing in NeuroSphere reads these answers to compute or suggest a tier.
+template_id: ai-use-v1
+version: "1"
+framework: internal
+title: AI use questionnaire
+questions:
+  - question_id: purpose-documented
+    topic: purpose
+    text: Is the purpose of the system written down and agreed by its owners?
+    required: true
+  - question_id: affects-people-decisions
+    topic: affected_people
+    text: Do the system's outputs feed decisions about individual people?
+    required: true
+  - question_id: affects-external-people
+    topic: affected_people
+    text: Do people outside the organization see or rely on the system's outputs?
+    required: true
+  - question_id: acts-without-approval
+    topic: autonomy
+    text: Can the system take actions in other systems without a person approving each one?
+    required: true
+  - question_id: human-review-of-outputs
+    topic: human_oversight
+    text: Does a person review outputs before they are used for a decision?
+    required: true
+  - question_id: human-can-stop
+    topic: human_oversight
+    text: Can a named person pause or switch off the system quickly?
+    required: true
+  - question_id: sensitive-data
+    topic: data_sensitivity
+    text: Does the system read or produce sensitive personal or regulated data?
+    required: true
+  - question_id: public-exposure
+    topic: external_exposure
+    text: Is the system reachable from the public internet?
+    required: true
+  - question_id: third-party-models
+    topic: external_exposure
+    text: Does the system call models hosted by a third party?
+    required: false

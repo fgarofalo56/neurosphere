@@ -81,7 +81,7 @@ function mapping(): Record<string, unknown> {
   };
 }
 
-const VIEWER_PERMISSIONS = ["data.read", "govpolicy.read", "grant.read"];
+const VIEWER_PERMISSIONS = ["data.read", "govpolicy.read", "grant.read", "risk.read"];
 const ANALYST_PERMISSIONS = [
   ...VIEWER_PERMISSIONS,
   "action.propose",
@@ -100,6 +100,7 @@ const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "catalog.curate",
     "govpolicy.manage",
     "grant.write",
+    "risk.manage",
   ],
   admin: [
     "config.manage",
@@ -111,8 +112,10 @@ const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     "lifecycle.manage",
     "policy.manage",
     "revocation.manage",
+    "risk.manage",
+    "risk.read",
   ],
-  security_auditor: ["audit.export", "audit.read", "evidence.read", "govpolicy.read"],
+  security_auditor: ["audit.export", "audit.read", "evidence.read", "govpolicy.read", "risk.read"],
 };
 
 function permissionsOf(role: string | undefined): string[] {

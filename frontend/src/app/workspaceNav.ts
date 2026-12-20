@@ -32,6 +32,7 @@ import { qualityNavItems } from "../features/quality/routes";
 import { reconciliationNavItems } from "../features/reconciliation/routes";
 import { recommendationNavItems } from "../features/recommendations/routes";
 import { replayNavItems } from "../features/replay/routes";
+import { riskNavItems } from "../features/risk/routes";
 import { REPORTS_LIST_ROUTE } from "../features/reports/paths";
 import { reviewNavItems } from "../features/review/routes";
 import { sandboxNavItems } from "../features/sandbox/routes";
@@ -105,6 +106,7 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...governanceTrailNavItems(),
       ...governanceEnforcementNavItems(),
       ...complianceNavItems(),
+      ...riskNavItems(),
     ]),
     ...inGroup("Reports", [
       { to: `/${REPORTS_LIST_ROUTE}`, label: "Reports", permission: "data.read" },
