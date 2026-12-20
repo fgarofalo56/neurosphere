@@ -117,4 +117,4 @@ def library_copy(tmp_path: Path) -> Path:
 
 
 def test_library_copy_still_loads(library_copy: Path) -> None:
-    assert load_library(library_copy).version == "1.1.0"
+    assert load_library(library_copy).version == "1.2.0"

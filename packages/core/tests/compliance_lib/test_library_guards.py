@@ -10,7 +10,7 @@ import pytest
 from neurosphere_core.compliance import LibraryLoadError, load_library
 from neurosphere_core.compliance.loader import LIBRARY_DIR, MAX_LABEL_LENGTH
 
-NEW_FILES = ("soc2_tsc", "iso_27001_annex_a", "gdpr", "nist_800_53_r5")
+NEW_FILES = ("soc2_tsc", "iso_27001_annex_a", "gdpr", "nist_800_53_r5", "eu_ai_act", "iso_42001")
 
 
 def _copy(tmp_path: Path) -> Path:
@@ -84,15 +84,16 @@ def test_an_overlong_label_is_rejected(tmp_path: Path) -> None:
 def test_framework_ids_with_no_file_are_tolerated_and_a_later_file_loads(tmp_path: Path) -> None:
     lib = _copy(tmp_path)
     before = {f.framework.framework_id.root for f in load_library(lib).frameworks}
-    assert "eu_ai_act" not in before and "iso_42001" not in before
-    (lib / "eu_ai_act.yaml").write_text(
-        "framework_id: eu_ai_act\n"
+    # iso_42001 has no library file (PRP-128: OPEN until a licensed copy is supplied).
+    assert "iso_42001" not in before
+    (lib / "iso_42001.yaml").write_text(
+        "framework_id: iso_42001\n"
         "title: Temporary test framework\n"
         "framework_version: test\n"
-        "source_url: https://example.com/eu-ai-act\n"
+        "source_url: https://example.com/iso-42001\n"
         'source_retrieved: "2026-12-17"\n'
         "controls:\n"
-        "  - control_id: eu-ai-act.test-1\n"
+        "  - control_id: iso42001.test-1\n"
         "    title: A test control\n"
         "    support_status: customer\n"
         "    evidence_sources: []\n"
@@ -100,4 +101,4 @@ def test_framework_ids_with_no_file_are_tolerated_and_a_later_file_loads(tmp_pat
         encoding="utf-8",
     )
     after = {f.framework.framework_id.root for f in load_library(lib).frameworks}
-    assert after == before | {"eu_ai_act"}
+    assert after == before | {"iso_42001"}

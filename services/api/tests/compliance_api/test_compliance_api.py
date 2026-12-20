@@ -31,6 +31,7 @@ FRAMEWORKS = (
     "omb_m_25_21",
     "gdpr",
     "nist_800_53_r5",
+    "eu_ai_act",
 )
 
 
@@ -71,6 +72,10 @@ def test_framework_list_and_detail(api: Api) -> None:
     detail = api.get(ALICE, "/frameworks/hipaa_technical_safeguards").json()
     assert any(c["control_id"] == "hipaa.164.312.b" for c in detail["controls"])
     assert api.get(ALICE, "/frameworks/finra").status_code == 404
+    eu = api.get(ALICE, "/frameworks/eu_ai_act").json()
+    assert any(c["control_id"] == "eu-ai-act.art-27" for c in eu["controls"])
+    # ISO/IEC 42001 is OPEN (PRP-128): no identifiers could be read, so it is not listed.
+    assert api.get(ALICE, "/frameworks/iso_42001").status_code == 404
 
 
 def test_viewer_is_forbidden_everywhere(api: Api) -> None:
@@ -150,9 +155,10 @@ def test_export_json_is_deterministic_with_digest_header(api: Api) -> None:
     assert first.headers["cache-control"] == "no-store"
 
 
-def test_export_markdown_has_the_disclaimer(api: Api) -> None:
+@pytest.mark.parametrize("framework_id", ["sr_11_7", "eu_ai_act"])
+def test_export_markdown_has_the_disclaimer(api: Api, framework_id: str) -> None:
     response = api.get(
-        ALICE, f"/domains/{FINANCE}/bundle/export", framework_id="sr_11_7", format="md"
+        ALICE, f"/domains/{FINANCE}/bundle/export", framework_id=framework_id, format="md"
     )
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/markdown")

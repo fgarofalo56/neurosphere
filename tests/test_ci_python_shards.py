@@ -133,9 +133,17 @@ def test_docs_only_skip_wiring() -> None:
     for name in DOCS_SKIPPABLE:
         assert jobs[name]["needs"] == "changes", name
         assert jobs[name]["if"] == "needs.changes.outputs.docs_only != 'true'", name
+    select = jobs["python-docs-guard-select"]
+    assert select["needs"] == "changes"
+    assert select["if"] == "needs.changes.outputs.docs_only == 'true'"
     guard = jobs["python-docs-guard"]
-    assert guard["needs"] == "changes"
+    assert guard["needs"] == ["changes", "python-docs-guard-select"]
     assert guard["if"] == "needs.changes.outputs.docs_only == 'true'"
+    # One job per chunk; a failing chunk must not cancel the others.
+    assert guard["strategy"]["fail-fast"] is False
+    assert "fromJSON(needs.python-docs-guard-select.outputs.matrix)" in str(
+        guard["strategy"]["matrix"]["chunk"]
+    )
     for name in ALWAYS_RUN:
         assert "needs" not in jobs[name], name
         assert "if" not in jobs[name], name
