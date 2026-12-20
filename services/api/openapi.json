@@ -2480,6 +2480,61 @@
         "title": "Annotations",
         "type": "object"
       },
+      "AnswerBody": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "enum": [
+              "yes",
+              "no",
+              "unknown",
+              "not_applicable"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "question_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "answer"
+        ],
+        "title": "AnswerBody",
+        "type": "object"
+      },
+      "AnswerView": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "answer",
+          "note"
+        ],
+        "title": "AnswerView",
+        "type": "object"
+      },
       "AnyField": {
         "anyOf": [
           {
@@ -2943,6 +2998,184 @@
         "pattern": "^[a-z][a-z0-9]{1,31}$",
         "title": "ArmRegionName",
         "type": "string"
+      },
+      "AssessmentCreateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SectionBody"
+            },
+            "maxItems": 50,
+            "title": "Sections",
+            "type": "array"
+          },
+          "template_id": {
+            "default": "impact-v1",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "title": "AssessmentCreateBody",
+        "type": "object"
+      },
+      "AssessmentDraftBody": {
+        "additionalProperties": false,
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionBody"
+            },
+            "maxItems": 50,
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "AssessmentDraftBody",
+        "type": "object"
+      },
+      "AssessmentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "AssessmentList",
+        "type": "object"
+      },
+      "AssessmentView": {
+        "description": "One assessment version. ``approved`` is a recorded review outcome, not a verdict.",
+        "properties": {
+          "ai_system_id": {
+            "title": "Ai System Id",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "assessment_id": {
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "authored_by": {
+            "title": "Authored By",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "review_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Item Id"
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionView"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "in_review",
+              "approved",
+              "rejected",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "ai_system_id",
+          "version",
+          "status",
+          "template_id",
+          "sections",
+          "review_item_id",
+          "approved_at",
+          "authored_by",
+          "decided_by",
+          "review_reason",
+          "created_at",
+          "updated_at",
+          "etag"
+        ],
+        "title": "AssessmentView",
+        "type": "object"
       },
       "AssignmentBody": {
         "additionalProperties": false,
@@ -8263,6 +8496,144 @@
           "confidence"
         ],
         "title": "DetectionFinding",
+        "type": "object"
+      },
+      "DeterminationBody": {
+        "additionalProperties": false,
+        "description": "``POST .../determinations``: what the person records. Who and when come from the server.",
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerBody"
+            },
+            "maxItems": 100,
+            "title": "Answers",
+            "type": "array"
+          },
+          "framework": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eu_ai_act",
+                  "nist_ai_rmf",
+                  "iso_42001",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framework"
+          },
+          "questionnaire_id": {
+            "default": "ai-use-v1",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Questionnaire Id",
+            "type": "string"
+          },
+          "questionnaire_version": {
+            "default": "1",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$",
+            "title": "Questionnaire Version",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "prohibited",
+              "high",
+              "limited",
+              "minimal",
+              "not_determined"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier",
+          "answers"
+        ],
+        "title": "DeterminationBody",
+        "type": "object"
+      },
+      "DeterminationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeterminationView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "title": "DeterminationList",
+        "type": "object"
+      },
+      "DeterminationView": {
+        "description": "One recorded determination: the tier a person recorded, by whom, when, on which answers.",
+        "properties": {
+          "ai_system_id": {
+            "title": "Ai System Id",
+            "type": "string"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerView"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "determination_id": {
+            "title": "Determination Id",
+            "type": "string"
+          },
+          "determined_at": {
+            "title": "Determined At",
+            "type": "string"
+          },
+          "determined_by": {
+            "title": "Determined By",
+            "type": "string"
+          },
+          "framework": {
+            "title": "Framework",
+            "type": "string"
+          },
+          "questionnaire_id": {
+            "title": "Questionnaire Id",
+            "type": "string"
+          },
+          "questionnaire_version": {
+            "title": "Questionnaire Version",
+            "type": "string"
+          },
+          "tier": {
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "determination_id",
+          "ai_system_id",
+          "framework",
+          "tier",
+          "questionnaire_id",
+          "questionnaire_version",
+          "answers",
+          "determined_by",
+          "determined_at"
+        ],
+        "title": "DeterminationView",
         "type": "object"
       },
       "DiagnosticsState": {
@@ -20493,6 +20864,78 @@
         "title": "QuarantineRecordView",
         "type": "object"
       },
+      "QuestionView": {
+        "properties": {
+          "question_id": {
+            "title": "Question Id",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_id",
+          "topic",
+          "text",
+          "required"
+        ],
+        "title": "QuestionView",
+        "type": "object"
+      },
+      "QuestionnaireView": {
+        "properties": {
+          "framework": {
+            "title": "Framework",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionView"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "template_id": {
+            "title": "Template Id",
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tiers",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "version",
+          "framework",
+          "title",
+          "questions",
+          "tiers"
+        ],
+        "title": "QuestionnaireView",
+        "type": "object"
+      },
       "Ranker": {
         "additionalProperties": false,
         "properties": {
@@ -24101,6 +24544,68 @@
         "title": "SecretFreeText",
         "type": "string"
       },
+      "SectionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "control_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,95}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Control Ids",
+            "type": "array"
+          },
+          "narrative": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Narrative",
+            "type": "string"
+          },
+          "section_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+            "title": "Section Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section_id"
+        ],
+        "title": "SectionBody",
+        "type": "object"
+      },
+      "SectionView": {
+        "properties": {
+          "control_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Control Ids",
+            "type": "array"
+          },
+          "narrative": {
+            "title": "Narrative",
+            "type": "string"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section_id",
+          "title",
+          "narrative",
+          "control_ids"
+        ],
+        "title": "SectionView",
+        "type": "object"
+      },
       "Semver": {
         "maxLength": 128,
         "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
@@ -25947,6 +26452,23 @@
         "title": "SubmitBody",
         "type": "object"
       },
+      "SubmitView": {
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/AssessmentView"
+          },
+          "review_item_id": {
+            "title": "Review Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessment",
+          "review_item_id"
+        ],
+        "title": "SubmitView",
+        "type": "object"
+      },
       "SubscriptionEntry": {
         "additionalProperties": false,
         "description": "APIM subscription metadata. Keys are never requested (no ``listSecrets``).",
@@ -26206,6 +26728,325 @@
           "synced_at"
         ],
         "title": "SyncView",
+        "type": "object"
+      },
+      "SystemBody": {
+        "additionalProperties": false,
+        "description": "``POST .../systems``: a new draft; ``ai_system_id`` is chosen by the operator.",
+        "properties": {
+          "ai_system_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Ai System Id",
+            "type": "string"
+          },
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "intended_use": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Intended Use",
+            "type": "string"
+          },
+          "member_ids": {
+            "items": {
+              "maxLength": 512,
+              "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9_]+:[a-z0-9._/=-]+$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "owner_ids": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "pattern": "^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Owner Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name",
+          "member_ids",
+          "ai_system_id"
+        ],
+        "title": "SystemBody",
+        "type": "object"
+      },
+      "SystemDetailView": {
+        "properties": {
+          "ai_system_id": {
+            "title": "Ai System Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_determination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeterminationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_determination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Determination Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "intended_use": {
+            "title": "Intended Use",
+            "type": "string"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "owner_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Owner Ids",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "registered",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ai_system_id",
+          "version",
+          "domain_id",
+          "display_name",
+          "member_ids",
+          "owner_ids",
+          "intended_use",
+          "state",
+          "current_determination_id",
+          "created_at",
+          "updated_at",
+          "etag",
+          "current_determination"
+        ],
+        "title": "SystemDetailView",
+        "type": "object"
+      },
+      "SystemList": {
+        "description": "``available`` is false (with a reason code) when the register is not configured.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SystemDetailView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "available",
+          "items",
+          "truncated"
+        ],
+        "title": "SystemList",
+        "type": "object"
+      },
+      "SystemUpdateBody": {
+        "additionalProperties": false,
+        "description": "``PUT .../systems/{id}``: the customer's grouping and statements (full replacement).",
+        "properties": {
+          "display_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "intended_use": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Intended Use",
+            "type": "string"
+          },
+          "member_ids": {
+            "items": {
+              "maxLength": 512,
+              "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9_]+:[a-z0-9._/=-]+$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "owner_ids": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "pattern": "^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Owner Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name",
+          "member_ids"
+        ],
+        "title": "SystemUpdateBody",
+        "type": "object"
+      },
+      "SystemView": {
+        "properties": {
+          "ai_system_id": {
+            "title": "Ai System Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_determination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Determination Id"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "intended_use": {
+            "title": "Intended Use",
+            "type": "string"
+          },
+          "member_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Member Ids",
+            "type": "array"
+          },
+          "owner_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Owner Ids",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "registered",
+              "retired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ai_system_id",
+          "version",
+          "domain_id",
+          "display_name",
+          "member_ids",
+          "owner_ids",
+          "intended_use",
+          "state",
+          "current_determination_id",
+          "created_at",
+          "updated_at",
+          "etag"
+        ],
+        "title": "SystemView",
         "type": "object"
       },
       "Tag": {
@@ -45423,6 +46264,978 @@
         "summary": "Decide Item",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems": {
+      "get": {
+        "operationId": "list_systems_api_v1_risk_domains__domain__systems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Systems",
+        "tags": [
+          "risk"
+        ]
+      },
+      "post": {
+        "operationId": "create_system_api_v1_risk_domains__domain__systems_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create System",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}": {
+      "get": {
+        "operationId": "get_system_api_v1_risk_domains__domain__systems__system_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemDetailView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get System",
+        "tags": [
+          "risk"
+        ]
+      },
+      "put": {
+        "operationId": "update_system_api_v1_risk_domains__domain__systems__system_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemUpdateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update System",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/assessments": {
+      "get": {
+        "operationId": "list_assessments_api_v1_risk_domains__domain__systems__system_id__assessments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assessments",
+        "tags": [
+          "risk"
+        ]
+      },
+      "post": {
+        "operationId": "create_assessment_api_v1_risk_domains__domain__systems__system_id__assessments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Assessment",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}": {
+      "get": {
+        "operationId": "get_assessment_version_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Assessment Version",
+        "tags": [
+          "risk"
+        ]
+      },
+      "put": {
+        "operationId": "save_draft_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentDraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Draft",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/assessments/{assessment_id}/versions/{version}/submit": {
+      "post": {
+        "operationId": "submit_api_v1_risk_domains__domain__systems__system_id__assessments__assessment_id__versions__version__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Version",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/determinations": {
+      "get": {
+        "operationId": "list_determinations_api_v1_risk_domains__domain__systems__system_id__determinations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeterminationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Determinations",
+        "tags": [
+          "risk"
+        ]
+      },
+      "post": {
+        "operationId": "record_determination_api_v1_risk_domains__domain__systems__system_id__determinations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeterminationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeterminationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Determination",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/register": {
+      "post": {
+        "operationId": "register_system_api_v1_risk_domains__domain__systems__system_id__register_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register System",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/domains/{domain}/systems/{system_id}/retire": {
+      "post": {
+        "operationId": "retire_system_api_v1_risk_domains__domain__systems__system_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire System",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/risk/questionnaires/{template_id}": {
+      "get": {
+        "operationId": "get_questionnaire_api_v1_risk_questionnaires__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionnaireView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Questionnaire",
+        "tags": [
+          "risk"
         ]
       }
     },

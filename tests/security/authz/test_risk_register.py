@@ -134,11 +134,11 @@ class Curators:
         self.principals = principals
 
     async def can_review(
-        self, principal_id: str, customer_id: str, domain_id_: str, permission: Permission
+        self, principal_id: str, customer_id: str, domain_id: str, permission: Permission
     ) -> bool:
         return (
             permission == Permission.CATALOG_CURATE
-            and domain_id_.endswith(":finance")
+            and domain_id.endswith(":finance")
             and principal_id in self.principals
         )
 

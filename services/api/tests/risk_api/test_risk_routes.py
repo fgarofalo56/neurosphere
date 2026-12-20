@@ -7,7 +7,7 @@ from authz.authz_helpers import FINANCE, principal_id_for  # pyright: ignore[rep
 from fastapi.routing import iter_route_contexts
 from neurosphere_api.risk import configure_risk_register
 
-from risk_api.risk_api_support import (
+from risk_api.risk_api_support import (  # pyright: ignore[reportMissingImports]
     ADMIN,
     BASE,
     FIN_AGENT,

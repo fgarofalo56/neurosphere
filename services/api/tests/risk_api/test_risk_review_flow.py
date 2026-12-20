@@ -11,7 +11,7 @@ from authz.authz_helpers import principal_id_for  # pyright: ignore[reportMissin
 from neurosphere_contracts.actions.v1.actor import Actor
 from neurosphere_core.errors import ForbiddenError
 
-from risk_api.risk_api_support import ADMIN, CONTROL, STEWARD, VIEWER, RiskWorld, build, systems
+from risk_api.risk_api_support import ADMIN, CONTROL, STEWARD, VIEWER, RiskWorld, build, systems  # pyright: ignore[reportMissingImports]
 
 SECTIONS = [
     {"section_id": "intended-use", "narrative": "Draft narrative.", "control_ids": [CONTROL]}

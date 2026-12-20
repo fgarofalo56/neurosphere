@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from authz.authz_helpers import OPERATIONS  # pyright: ignore[reportMissingImports]
 
-from risk_api.risk_api_support import (
+from risk_api.risk_api_support import (  # pyright: ignore[reportMissingImports]
     AUDITOR,
     OUTSIDER,
     STEWARD,
