@@ -62,6 +62,7 @@ from neurosphere_core.errors import (
 from neurosphere_core.incidents.grouping import build_entry, with_changes
 from neurosphere_core.incidents.lifecycle import Move, check_editable, check_transition
 from neurosphere_core.incidents.models import (
+    ACTIVE_STATUSES,
     ALERT_RULE_ENTITY_TYPE,
     ASSIGNEE_NOT_ALLOWED,
     COMMENT_INVALID,
@@ -69,6 +70,7 @@ from neurosphere_core.incidents.models import (
     INCIDENT_ENTITY_TYPE,
     INCIDENT_NOT_FOUND,
     INCIDENT_PERMISSION_MISSING,
+    INCIDENT_SUPERSEDED,
     MAX_COMMENT_LENGTH,
     MAX_RULES_PER_CUSTOMER,
     OP_ACKNOWLEDGE,
@@ -90,6 +92,7 @@ from neurosphere_core.incidents.models import (
     StoredRule,
     TicketRef,
     format_ts,
+    group_key,
     incident_canonical_id,
     invalid,
     rule_canonical_id,
@@ -109,6 +112,7 @@ __all__ = [
 RULE_PERMISSION_MISSING: Final = "customer_scope_required"
 ASSIGNEE_CHECK_UNAVAILABLE: Final = "incident_assignee_check_unavailable"
 MAX_LIST: Final = 200
+_ROLLBACK_ATTEMPTS: Final = 5
 _PERSON: Final = re.compile(
     r"^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$"
 )
@@ -163,6 +167,13 @@ def _require_if_match(current: str, given: str | None) -> None:
         raise invalid(PRECONDITION_REQUIRED, "/If-Match", "this change needs If-Match")
     if _bare(current) != _bare(given):
         raise StaleVersionError("the record changed", reason="incident_document_modified")
+
+
+def _superseded() -> StaleVersionError:
+    return StaleVersionError(
+        "a newer incident replaced this one; work on that incident instead",
+        reason=INCIDENT_SUPERSEDED,
+    )
 
 
 def _principal(scope: IdentityScope) -> str:
@@ -303,6 +314,7 @@ class IncidentService:
         *,
         correlation_id: str,
         detail: str,
+        guard: Callable[[StoredIncident], Awaitable[None]] | None = None,
     ) -> StoredIncident:
         incident = stored.incident
         domain = incident.domain_id.root
@@ -320,6 +332,8 @@ class IncidentService:
 
         async def mutate() -> StoredIncident:
             replaced = await self._stores.incidents.replace(stored, updated, if_match=stored.etag)
+            if guard is not None:
+                await guard(replaced)
             await self._stores.incidents.add_entry(entry(updated, now))
             return replaced
 
@@ -385,6 +399,7 @@ class IncidentService:
                 status_to=after,
             )
 
+        guard = await self._reopen_guard(stored) if move == "reopen" else None
         result = await self._change(
             scope,
             stored,
@@ -393,9 +408,80 @@ class IncidentService:
             entry,
             correlation_id=correlation_id,
             detail=f"{before}:{after}",
+            guard=guard,
         )
         await self._publish(result)
         return result
+
+    async def _reopen_guard(
+        self, stored: StoredIncident
+    ) -> Callable[[StoredIncident], Awaitable[None]] | None:
+        """Keep "one open incident per (rule, subject)" through a reopen (409 superseded).
+
+        Refused up front when the group already names a newer incident. Otherwise the reopen
+        writes the incident FIRST and then rewrites the group under the ETag read here:
+
+        * an evaluator ``advance_group`` that read the group before the touch now fails its
+          ETag, retries, re-reads this incident (open again) and appends to it;
+        * an ``advance_group`` that landed first makes the touch fail: the group is re-read and,
+          if it moved on, this incident is put back to its resolved state and the reopen is 409.
+
+        The opposite order (touch, then incident) is unsafe: an evaluator could re-read the
+        touched group, still see the resolved incident, advance and open a second one with
+        nothing left to notice. The only overlap left is the moment between the evaluator's
+        new incident and the rollback, which the rollback closes.
+        """
+        incident = stored.incident
+        if incident.alert_rule_id is None:
+            return None
+        customer, domain = incident.customer_id.root, incident.domain_id.root
+        subject = incident.subject_id.root if incident.subject_id is not None else None
+        key = group_key(incident.alert_rule_id.root, subject)
+        incident_id = incident.incident_id.root
+        group = await self._stores.incidents.get_group(customer, domain, key)
+        if group is None:
+            return None
+        if group.incident_id != incident_id:
+            raise _superseded()
+
+        async def guard(reopened: StoredIncident) -> None:
+            try:
+                await self._stores.incidents.touch_group(group)
+                return
+            except StaleVersionError:
+                current = await self._stores.incidents.get_group(customer, domain, key)
+                if current is not None and current.incident_id == incident_id:
+                    return
+            await self._roll_back_reopen(stored, reopened)
+            raise _superseded()
+
+        return guard
+
+    async def _roll_back_reopen(self, original: StoredIncident, reopened: StoredIncident) -> None:
+        """Put a superseded reopen back to its resolved state (the evaluator may have touched
+        the incident meanwhile, so re-read and retry a few times)."""
+        incident = original.incident
+        current: StoredIncident | None = reopened
+        for _ in range(_ROLLBACK_ATTEMPTS):
+            if current is None or current.incident.status.root not in ACTIVE_STATUSES:
+                return
+            restored = with_changes(
+                current.incident,
+                version=current.incident.version + 1,
+                status=incident.status.root,
+                resolved_at=None if incident.resolved_at is None else incident.resolved_at.root,
+            )
+            try:
+                await self._stores.incidents.replace(current, restored, if_match=current.etag)
+                return
+            except StaleVersionError:
+                current = await self._stores.incidents.get(
+                    incident.customer_id.root, incident.domain_id.root, incident.incident_id.root
+                )
+        _LOG.warning(
+            "superseded reopen not rolled back",
+            extra={"event": "incidents.reopen_rollback_failed"},
+        )
 
     async def assign(
         self,
@@ -587,22 +673,33 @@ class IncidentService:
             cloud=str(scope.cloud),
             customer_id=scope.customer_id,
         )
-        if await self._stores.rules.count_claims(scope.customer_id) >= MAX_RULES_PER_CUSTOMER:
+        if await self._stores.rules.count_rules(scope.customer_id) >= MAX_RULES_PER_CUSTOMER:
             raise invalid(RULE_LIMIT, "/alert_rule_id", "at most 200 rules per customer")
         control = customer_control_domain_id(str(scope.cloud), scope.customer_id)
+        rules = self._stores.rules
+        customer, domain = scope.customer_id, rule.domain_id.root
+
+        def exists() -> StaleVersionError:
+            return StaleVersionError("an alert rule with this id exists", reason=RULE_EXISTS)
 
         async def mutate() -> StoredRule:
             try:
-                await self._stores.rules.claim(
-                    scope.customer_id, control, alert_rule_id, rule.domain_id.root
-                )
+                await rules.claim(customer, control, alert_rule_id, domain)
+            except StaleVersionError as exc:
+                if exc.reason != DOCUMENT_EXISTS:
+                    raise
+                # A claim left by a create that failed after claiming (same domain, no rule
+                # document) is this create's own: finish it. Anything else is taken.
+                if await rules.claimed_domain(customer, control, alert_rule_id) != domain:
+                    raise exists() from None
+                if await rules.get(customer, domain, alert_rule_id) is not None:
+                    raise exists() from None
+            try:
+                return await rules.create(rule)
             except StaleVersionError as exc:
                 if exc.reason == DOCUMENT_EXISTS:
-                    raise StaleVersionError(
-                        "an alert rule with this id exists", reason=RULE_EXISTS
-                    ) from None
+                    raise exists() from None
                 raise
-            return await self._stores.rules.create(rule)
 
         return await self._rule_mutation(scope, rule, OP_RULE_CREATE, correlation_id, mutate)
 

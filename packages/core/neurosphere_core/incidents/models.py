@@ -120,6 +120,8 @@ INCIDENT_NOT_FOUND: Final = "incident_not_found"
 RULE_NOT_FOUND: Final = "alert_rule_not_found"
 ILLEGAL_TRANSITION: Final = "incident_illegal_transition"
 INCIDENT_RESOLVED: Final = "incident_resolved"
+#: A reopen of an incident whose (rule, subject) group already moved on to a newer incident.
+INCIDENT_SUPERSEDED: Final = "incident_superseded"
 INCIDENT_PERMISSION_MISSING: Final = "incident_permission_missing"
 ASSIGNEE_NOT_ALLOWED: Final = "incident_assignee_not_allowed"
 PERSON_REQUIRED: Final = "incident_person_required"

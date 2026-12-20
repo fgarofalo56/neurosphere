@@ -104,7 +104,13 @@ class IncidentWorld:
     def now(self) -> datetime:
         return datetime.fromtimestamp(self.h.clock.now, UTC)
 
-    def seed(self, domain: str = FINANCE, subject: str = FIN_AGENT, rule_id: str = "r1") -> str:
+    def seed(
+        self,
+        domain: str = FINANCE,
+        subject: str = FIN_AGENT,
+        rule_id: str = "r1",
+        occurrence: str = "1",
+    ) -> str:
         """Open one incident in ``domain`` through the evaluator's grouping (system path)."""
         rule = build_rule(
             rule_body(domain=domain),
@@ -121,7 +127,7 @@ class IncidentWorld:
             subject_id=subject,
             severity="high",
             observed_at=self.now(),
-            dedup_key=f"violation:{rule_id}:{subject}",
+            dedup_key=f"violation:{rule_id}:{subject}:{occurrence}",
             evidence=(("policy_violation", "violation-1"),),
             affected_entity_ids=(subject,),
         )

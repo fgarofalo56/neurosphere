@@ -63,7 +63,9 @@ attempt is recorded.
 
 Lifecycle: `open` to `acknowledged` to `resolved`, `open` straight to `resolved`, and `reopen`
 back to `open`. A resolved incident refuses every change but reopen (409 `incident_resolved`);
-any other move it does not allow is 409 `incident_illegal_transition`.
+any other move it does not allow is 409 `incident_illegal_transition`. Reopen works only on the
+newest incident of its rule and subject: once a newer one has opened after the cooldown, reopening
+the older one is 409 `incident_superseded` (work on the newer incident instead).
 
 ## Using the pages
 

@@ -267,11 +267,23 @@ class AlertRuleStore:
     async def list_rules(self, customer_id: str, *, limit: int = 250) -> list[StoredRule]:
         return [rule_from_row(r) for r in await self.list_raw(customer_id, limit=limit)]
 
-    async def count_claims(self, customer_id: str) -> int:
+    async def count_rules(self, customer_id: str) -> int:
+        """Rule documents of the customer (a claim left behind by a failed create is not a
+        rule: it does not count toward the cap, and a retry of that create reuses it)."""
         rows = await self._docs.query_customer(
-            customer_id, DocQuery(RULE_CLAIM_DOC_TYPE, limit=MAX_QUERY_LIMIT)
+            customer_id, DocQuery(RULE_DOC_TYPE, limit=MAX_QUERY_LIMIT)
         )
         return len(rows)
+
+    async def claimed_domain(
+        self, customer_id: str, claim_domain_id: str, alert_rule_id: str
+    ) -> str | None:
+        """The rule domain the claim of ``alert_rule_id`` names (point read), or ``None``."""
+        row = await self._docs.read(customer_id, claim_domain_id, f"claim:{alert_rule_id}")
+        if row is None or row[0].get("doc_type") != RULE_CLAIM_DOC_TYPE:
+            return None
+        domain = row[0].get("rule_domain_id")
+        return domain if isinstance(domain, str) else None
 
     async def find_claim(self, customer_id: str, alert_rule_id: str) -> str | None:
         """The domain of the rule ``alert_rule_id`` claims, or ``None``."""
@@ -507,6 +519,20 @@ class IncidentStore:
             group.subject_id,
             group.sequence + 1,
             incident_id,
+        )
+        return _group_from_row(await self._docs.replace(doc, if_match=group.etag))
+
+    async def touch_group(self, group: StoredGroup) -> StoredGroup:
+        """Rewrite the group unchanged under its ETag (a new ETag; ``DOCUMENT_MODIFIED`` when
+        it moved). A reopen uses it so a concurrent :meth:`advance_group` cannot also win."""
+        doc = self._group_doc(
+            group.customer_id,
+            group.domain_id,
+            group.key,
+            group.alert_rule_id,
+            group.subject_id,
+            group.sequence,
+            group.incident_id,
         )
         return _group_from_row(await self._docs.replace(doc, if_match=group.etag))
 

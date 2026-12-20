@@ -5,7 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from authz.authz_helpers import FINANCE, OPERATIONS  # pyright: ignore[reportMissingImports]
+from authz.authz_helpers import OPERATIONS  # pyright: ignore[reportMissingImports]
+from neurosphere_core.auth.scope import customer_control_domain_id
+from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.incidents import build_rule
 
 from .incidents_api_support import (
     ADMIN,
@@ -96,9 +99,51 @@ def test_more_than_200_rules_is_422(world: IncidentWorld) -> None:
 
     async def fill() -> None:
         for n in range(200):
-            await world.stores.rules.claim("contoso", "c", f"r{n}", FINANCE)
+            await world.stores.rules.create(
+                build_rule(
+                    rule_body(),
+                    alert_rule_id=f"r{n}",
+                    version=1,
+                    cloud="commercial",
+                    customer_id="contoso",
+                )
+            )
 
     asyncio.run(fill())
     response = _create(world, "one-too-many")
     assert response.status_code == 422
     assert response.json()["reason"] == "alert_rule_limit_reached"
+
+
+def test_a_claim_left_by_a_failed_create_does_not_burn_the_id(
+    world: IncidentWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docs = world.stores.rules.documents
+    original = docs.create
+    failed: list[str] = []
+
+    async def fail_rule_once(document: Any) -> Any:
+        if document.get("doc_type") == "alert_rule" and not failed:
+            failed.append(document["id"])
+            raise DependencyTransientError("cosmos unavailable", reason="dependency_unavailable")
+        return await original(document)
+
+    monkeypatch.setattr(docs, "create", fail_rule_once)
+    first = _create(world)
+    assert first.status_code >= 500 and failed == ["violations"]
+    # The orphan claim neither blocks the retry nor counts as a rule.
+    assert world.get(CUSTOMER_ADMIN, f"{RULES}/violations").status_code == 404
+    retried = _create(world)
+    assert retried.status_code == 201, retried.text
+    again = _create(world)
+    assert again.status_code == 409 and again.json()["reason"] == "alert_rule_exists"
+
+
+def test_a_claim_in_another_domain_still_conflicts(world: IncidentWorld) -> None:
+    import asyncio
+
+    control = customer_control_domain_id("commercial", "contoso")
+    asyncio.run(world.stores.rules.claim("contoso", control, "violations", OPERATIONS))
+    response = _create(world)
+    assert response.status_code == 409
+    assert response.json()["reason"] == "alert_rule_exists"

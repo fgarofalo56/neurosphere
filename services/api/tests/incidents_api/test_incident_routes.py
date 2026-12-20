@@ -113,6 +113,21 @@ def test_lifecycle_acknowledge_resolve_reopen_is_audited(world: IncidentWorld) -
     assert all(e.domain_id == FINANCE for e in world.published.events)
 
 
+def test_reopening_a_superseded_incident_is_409(world: IncidentWorld) -> None:
+    fin = world.seed(FINANCE)
+    resolved = world.post(STEWARD, f"{BASE}/{fin}/resolve", etag=world.etag(STEWARD, fin))
+    assert resolved.status_code == 200, resolved.text
+    world.h.clock.now += 20 * 60  # past the 15-minute cooldown
+    newer = world.seed(FINANCE, occurrence="2")
+    assert newer != fin
+    refused = world.post(STEWARD, f"{BASE}/{fin}/reopen", etag=resolved.headers["ETag"])
+    assert refused.status_code == 409
+    assert _problem(refused)["reason"] == "incident_superseded"
+    assert world.get(STEWARD, f"{BASE}/{fin}").json()["status"] == "resolved"
+    failed = [r for r in world.records() if r.operation == "incident.reopen"]
+    assert failed == []  # refused before the audited change began
+
+
 @pytest.mark.parametrize("who", [VIEWER, ADMIN_USER])
 def test_readers_and_admin_cannot_manage(world: IncidentWorld, who: str) -> None:
     fin = world.seed(FINANCE)
