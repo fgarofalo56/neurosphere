@@ -95,6 +95,7 @@ def test_existing_rows_are_unchanged() -> None:
         "gateway_mode_change": APIM_GATEWAY_CONNECTOR,
         "gateway_policy_apply": APIM_GATEWAY_CONNECTOR,  # PRP-112
         "lineage_push": "unity-catalog-lineage-push",  # PRP-121
+        "ticket_create": "github-issues",  # PRP-133
     }
     assert dict(TARGET_KIND_CONNECTORS) == {
         "apim_backend": APIM_GATEWAY_CONNECTOR,
