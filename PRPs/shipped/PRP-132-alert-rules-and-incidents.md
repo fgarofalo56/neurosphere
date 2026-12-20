@@ -241,7 +241,7 @@ None for this PRP: delivery to a real channel is PRP-107's operator gate (PRP-13
 | 7 Integration and close-out | done | prp-132-alert-rules-incidents | `tests/integration/incidents` (real loopback receiver), runbook, changelog, Tier-3 regen |
 
 ## Completion note (filled at ship)
-- Date, PR: 2026-12-20, PR to be named in the close-out commit.
+- Date, PR: 2026-12-20, PR #635.
 - Deviations:
   - Contract names win over the PRP text: sources are `policy_violation`, `budget_threshold`, `recommendation`, `control_failure`; the status set is `open`, `acknowledged`, `mitigated`, `resolved`, `closed` (reopen returns to `open`); the ticket timeline kind is `ticket_created` (not `incident.ticket_linked`); `cooldown_minutes` is in minutes (1 to 1440), so "under 60 seconds" is 0 or less.
   - A rule carries one `domain_id` (contract), so incidents open in the rule's domain, which is always the subject's domain (signals of any other domain are dropped). Rule ids are unique per customer through a claim document in the customer control-domain partition of `alert_rules`.
