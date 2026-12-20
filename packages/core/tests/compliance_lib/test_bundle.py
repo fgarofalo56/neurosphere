@@ -67,7 +67,7 @@ def _summary(bundle, control_id: str) -> str:  # type: ignore[no-untyped-def]
     return next(c.summary for c in bundle.controls if c.control.control_id == control_id)
 
 
-@pytest.mark.parametrize("framework_id", ["nist_ai_rmf", "gdpr", "nist_800_53_r5"])
+@pytest.mark.parametrize("framework_id", ["nist_ai_rmf", "gdpr", "nist_800_53_r5", "eu_ai_act"])
 async def test_bundle_is_deterministic_and_matches_golden(framework_id: str) -> None:
     first, second = await _bundle(framework_id), await _bundle(framework_id)
     assert canonical_bytes(first) == canonical_bytes(second)
@@ -142,6 +142,7 @@ async def test_no_pass_fail_score_in_the_bundle_json() -> None:
         "omb_m_25_21",
         "gdpr",
         "nist_800_53_r5",
+        "eu_ai_act",
     ],
 )
 async def test_rendered_markdown_passes_the_claim_scan_and_lists_the_same_facts(
@@ -166,9 +167,9 @@ def test_a_planted_compliance_claim_is_refused() -> None:
 
 async def test_new_framework_summaries_are_never_a_verdict() -> None:
     allowed = {"evidence_present", "evidence_partial", "no_evidence", "customer_responsibility"}
-    for framework_id in ("gdpr", "nist_800_53_r5"):
+    for framework_id in ("gdpr", "nist_800_53_r5", "eu_ai_act"):
         bundle = await _bundle(framework_id)
-        assert bundle.library_version == "1.1.0"
+        assert bundle.library_version == "1.2.0"
         assert {c.summary for c in bundle.controls} <= allowed
         for entry in bundle.controls:
             if not [s.root for s in entry.evidence_sources.root]:

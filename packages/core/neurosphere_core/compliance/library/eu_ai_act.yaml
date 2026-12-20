@@ -1,0 +1,187 @@
+# Regulation (EU) 2024/1689 (Artificial Intelligence Act), articles and annexes NeuroSphere can say
+# something about (PRP-128 item 2). Article and annex numbers were read on source_retrieved from
+# EUR-Lex: the consolidated version of 27.07.2026, which includes the amendments of Regulation (EU)
+# 2026/1744 (Digital Omnibus on AI, in force 27 July 2026), checked against the Official Journal
+# text at https://eur-lex.europa.eu/eli/reg/2024/1689/oj.
+# Licence: EU legal acts are reusable under Commission Decision 2011/833/EU. No article text is
+# stored; titles below are NeuroSphere-authored short paraphrases of at most 100 characters.
+# Applicability: under the amended Article 113, Chapter III Sections 1 to 3 apply to Annex III
+# systems from 2 December 2027 and to Annex I systems from 2 August 2028. That is the Regulation's
+# own schedule; NeuroSphere records no date as a duty of any customer.
+# This is a mapping, not an assessment, and it is not legal advice. Nothing here says NeuroSphere or
+# a customer meets the Regulation, and nothing here classifies an AI system: the risk tier is the
+# customer's own recorded determination (PRP-127). Provider, deployer and conformity duties stay
+# with the customer; rows cite NeuroSphere paths only where a feature records something the
+# customer may use as evidence.
+framework_id: eu_ai_act
+title: EU AI Act, Regulation (EU) 2024/1689
+framework_version: 2024/1689 as amended by 2026/1744, consolidated 2026-07-27
+source_url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02024R1689-20260727
+source_retrieved: "2026-12-19"
+controls:
+  - control_id: eu-ai-act.art-4
+    title: Providers and deployers take steps to build staff AI literacy
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-4a
+    title: Limited use of sensitive personal data to find and fix bias
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-5
+    title: List of banned AI uses
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-6
+    title: Rules for when an AI system counts as high-risk
+    support_status: customer
+    evidence_sources: [audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_determination.py
+  - control_id: eu-ai-act.art-9
+    title: Risk management process for high-risk systems
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_assessment_states.py
+      - packages/core/tests/risk_register/test_review_sync.py
+  - control_id: eu-ai-act.art-10
+    title: Data quality and data governance for training, validation and test data
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-11
+    title: Technical documentation for high-risk systems
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-12
+    title: Automatic event logging built into high-risk systems
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-13
+    title: Information and instructions the provider gives deployers
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-14
+    title: Design for effective human oversight
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions]
+    repo_paths:
+      - packages/core/neurosphere_core/compliance/sources/hitl.py
+      - packages/core/tests/compliance_lib/test_sources.py
+  - control_id: eu-ai-act.art-15
+    title: Accuracy, robustness and security of high-risk systems
+    support_status: customer
+    evidence_sources: [evaluation_results]
+    repo_paths: []
+  - control_id: eu-ai-act.art-16
+    title: Overall duties of high-risk system providers
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-17
+    title: Provider quality management system
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-18
+    title: How long providers keep documentation
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-19
+    title: Provider retention of system-generated logs
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-20
+    title: Fixing non-conforming systems and telling others
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-26
+    title: Duties of organisations that deploy high-risk systems
+    support_status: implemented_tested
+    evidence_sources: [catalog_ownership, hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/tests/risk_register/test_register.py
+      - packages/core/neurosphere_core/compliance/sources/catalog.py
+      - packages/core/neurosphere_core/compliance/sources/hitl.py
+      - packages/core/tests/compliance_lib/test_sources.py
+  - control_id: eu-ai-act.art-27
+    title: Impact assessment on fundamental rights before deployment
+    support_status: implemented_tested
+    evidence_sources: [hitl_decisions, audit_chain]
+    repo_paths:
+      - packages/core/neurosphere_core/risk/service.py
+      - packages/core/neurosphere_core/risk/templates/assessment-impact-v1.yaml
+      - packages/core/tests/risk_register/test_assessment_states.py
+      - packages/core/tests/risk_register/test_review_sync.py
+  - control_id: eu-ai-act.art-43
+    title: Choosing the conformity assessment route
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-47
+    title: Provider's EU declaration that the system conforms
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-48
+    title: Affixing the CE mark
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-49
+    title: Registering systems in the EU database
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-50
+    title: Disclosure duties for certain AI systems and generated content
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-51
+    title: When a general-purpose model is classed as systemic-risk
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-53
+    title: Duties of general-purpose model providers
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-55
+    title: Extra duties for systemic-risk general-purpose model providers
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.art-72
+    title: Provider monitoring after market placement, with a plan
+    support_status: customer
+    evidence_sources: [evaluation_results]
+    repo_paths: []
+  - control_id: eu-ai-act.art-73
+    title: Reporting serious incidents to authorities
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.annex-iii
+    title: List of high-risk use areas under Article 6(2)
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []
+  - control_id: eu-ai-act.annex-iv
+    title: Content of the Article 11(1) technical documentation
+    support_status: customer
+    evidence_sources: []
+    repo_paths: []

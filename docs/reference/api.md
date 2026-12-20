@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `a479a8f1c37c22fbfb9d39ac7a360bc871b8e41f`. Generated: 2026-12-19.
+> Source commit: `2be2581f30e396b80d21a9091ac0330c49f0a78e`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 329 operations on 280 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 330 operations on 281 paths.
 
 ## Status and verification
 
@@ -344,6 +344,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations` | List Determinations |
 | risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/determinations` | Record Determination |
 | risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/register` | Register System |
+| risk | GET | `/api/v1/risk/domains/{domain}/systems/{system_id}/related-controls` | Related Controls |
 | risk | POST | `/api/v1/risk/domains/{domain}/systems/{system_id}/retire` | Retire System |
 | risk | GET | `/api/v1/risk/questionnaires/{template_id}` | Get Questionnaire |
 | sandbox | GET | `/api/v1/sandbox/entities` | Entities |
@@ -2837,6 +2838,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Register System
 - Parameters: `domain` (path, required), `system_id` (path, required), `If-Match` (header)
 - Responses: `200` `SystemView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/risk/domains/{domain}/systems/{system_id}/related-controls`
+
+- Operation id: `related_controls_api_v1_risk_domains__domain__systems__system_id__related_controls_get`
+- Summary: Related Controls
+- Parameters: `domain` (path, required), `system_id` (path, required)
+- Responses: `200` `RelatedControlsView`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/risk/domains/{domain}/systems/{system_id}/retire`
 
