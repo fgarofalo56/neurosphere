@@ -101,6 +101,7 @@ exclude_docs: |
   /release/dod-checklist.md
   !/connectors/
   !/deploy/
+  !/integrations/
   !/security/
   /security/*
   !/security/runbooks/
@@ -224,6 +225,9 @@ nav:
       - connectors/verification/openai-enterprise.md
       - connectors/verification/anthropic-claude.md
       - connectors/verification/entra-shadow-ai.md
+  - Integrations:
+      - integrations/cicd.md
+      - integrations/cicd-verification.md
   - Architecture and gates:
       - ARCHITECTURE.md
       - RESEARCH-AND-GATES.md
