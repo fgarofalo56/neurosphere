@@ -101,7 +101,9 @@ function Details({
         <dd className={styles.dd}>
           <ul className={styles.list} data-testid="members">
             {system.member_ids.map((m) => (
-              <li key={m}>{m}</li>
+              <li key={m}>
+                <span data-slot="entity-id">{m}</span>
+              </li>
             ))}
           </ul>
         </dd>
