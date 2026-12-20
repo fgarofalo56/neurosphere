@@ -88,9 +88,10 @@ def test_only_data_read_domains_are_listed_with_derived_names() -> None:
     assert {i["display_name_source"] for i in items} == {"derived"}
     assert {i["cloud"] for i in items} == {"commercial"}
     by_id = {i["domain_id"]: i["permissions"] for i in items}
-    # Viewer carries data.read, grant.read (PRP-33 item 5) and govpolicy.read (PRP-105, GD-21);
+    # Viewer carries data.read, grant.read (PRP-33 item 5), govpolicy.read (PRP-105, GD-21) and
+    # risk.read (PRP-127);
     # still no write permission.
-    assert by_id[FINANCE] == ["data.read", "govpolicy.read", "grant.read"]
+    assert by_id[FINANCE] == ["data.read", "govpolicy.read", "grant.read", "risk.read"]
     assert "report.create" in by_id[OPERATIONS]
     assert HR not in by_id
 

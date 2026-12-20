@@ -7,14 +7,15 @@ applies tenant-wide and there is no wildcard, superuser or bypass permission any
 =================  ====================================================================
 Role               Permissions (within the domains the assignment names)
 =================  ====================================================================
-viewer             data.read, grant.read, govpolicy.read
+viewer             data.read, grant.read, govpolicy.read, risk.read
 analyst            viewer + data.export, report.create, action.propose
 domain_steward     analyst + catalog.curate, action.approve, action.execute, grant.write,
-                   govpolicy.manage
+                   govpolicy.manage, risk.manage
 admin              data.read, config.manage, policy.manage, revocation.manage, grant.read,
-                   grant.write, lifecycle.manage, govpolicy.read, govpolicy.manage
-security_auditor   audit.read, audit.export, evidence.read, govpolicy.read  (no data.read:
-                   auditors read evidence, not data)
+                   grant.write, lifecycle.manage, govpolicy.read, govpolicy.manage,
+                   risk.read, risk.manage
+security_auditor   audit.read, audit.export, evidence.read, govpolicy.read, risk.read  (no
+                   data.read: auditors read evidence, not data)
 interaction_       interaction.read, interaction.export  (only these two; privileged,
 investigator       time-bound, at most 7 days per assignment; no other role holds either)
 =================  ====================================================================
@@ -114,9 +115,18 @@ class Permission(StrEnum):
     GOVPOLICY_MANAGE = "govpolicy.manage"
     INTERACTION_READ = "interaction.read"
     INTERACTION_EXPORT = "interaction.export"
+    RISK_READ = "risk.read"
+    RISK_MANAGE = "risk.manage"
 
 
-_VIEWER = frozenset({Permission.DATA_READ, Permission.GRANT_READ, Permission.GOVPOLICY_READ})
+_VIEWER = frozenset(
+    {
+        Permission.DATA_READ,
+        Permission.GRANT_READ,
+        Permission.GOVPOLICY_READ,
+        Permission.RISK_READ,  # PRP-127 clarification 8
+    }
+)
 _ANALYST = _VIEWER | {Permission.DATA_EXPORT, Permission.REPORT_CREATE, Permission.ACTION_PROPOSE}
 _STEWARD = _ANALYST | {
     Permission.CATALOG_CURATE,
@@ -124,6 +134,7 @@ _STEWARD = _ANALYST | {
     Permission.ACTION_EXECUTE,
     Permission.GRANT_WRITE,
     Permission.GOVPOLICY_MANAGE,
+    Permission.RISK_MANAGE,  # PRP-127 clarification 8
 }
 _ADMIN = frozenset(
     {
@@ -136,6 +147,8 @@ _ADMIN = frozenset(
         Permission.LIFECYCLE_MANAGE,
         Permission.GOVPOLICY_READ,
         Permission.GOVPOLICY_MANAGE,
+        Permission.RISK_READ,  # PRP-127: admin drafts, a steward reviews
+        Permission.RISK_MANAGE,
     }
 )
 _AUDITOR = frozenset(
@@ -144,6 +157,7 @@ _AUDITOR = frozenset(
         Permission.AUDIT_EXPORT,
         Permission.EVIDENCE_READ,
         Permission.GOVPOLICY_READ,
+        Permission.RISK_READ,  # PRP-127 clarification 8
     }
 )
 _INVESTIGATOR = frozenset({Permission.INTERACTION_READ, Permission.INTERACTION_EXPORT})

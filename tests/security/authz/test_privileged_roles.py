@@ -91,8 +91,9 @@ def test_admin_and_auditor_are_disjoint_in_the_sensitive_directions() -> None:
     assert Permission.DATA_EXPORT not in admin
     assert Permission.AUDIT_READ not in admin and Permission.EVIDENCE_READ not in admin
     assert Permission.DATA_READ not in auditor and Permission.DATA_EXPORT not in auditor
-    # PRP-105 GD-21: governance policy state is the one thing both read (no data, no audit).
-    assert admin & auditor == {Permission.GOVPOLICY_READ}
+    # PRP-105 GD-21: governance policy state is the one thing both read (no data, no audit);
+    # PRP-127 adds the risk register, the customer's own records (no data, no audit).
+    assert admin & auditor == {Permission.GOVPOLICY_READ, Permission.RISK_READ}
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.SECURITY_AUDITOR, Role.INTERACTION_INVESTIGATOR])

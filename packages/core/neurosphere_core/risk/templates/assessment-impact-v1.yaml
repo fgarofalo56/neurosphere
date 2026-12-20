@@ -1,0 +1,20 @@
+# Product-shipped impact assessment template (PRP-127). Section narratives are written by the
+# customer; a reviewer approves or rejects a version. Approval records a review outcome only.
+template_id: impact-v1
+version: "1"
+title: AI impact assessment
+sections:
+  - section_id: intended-use
+    title: Intended use and context
+  - section_id: affected-people
+    title: People affected and how
+  - section_id: data
+    title: Data used and produced
+  - section_id: risks
+    title: Risks the owners identified
+  - section_id: mitigations
+    title: Mitigations and controls in place
+  - section_id: oversight
+    title: Human oversight and escalation
+  - section_id: monitoring
+    title: Monitoring and review cadence

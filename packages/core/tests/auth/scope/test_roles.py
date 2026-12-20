@@ -37,7 +37,7 @@ from .scope_helpers import (
 P = Permission
 
 EXPECTED = {
-    Role.VIEWER: {P.DATA_READ, P.GRANT_READ, P.GOVPOLICY_READ},
+    Role.VIEWER: {P.DATA_READ, P.GRANT_READ, P.GOVPOLICY_READ, P.RISK_READ},
     Role.ANALYST: {
         P.DATA_READ,
         P.GRANT_READ,
@@ -45,6 +45,7 @@ EXPECTED = {
         P.DATA_EXPORT,
         P.REPORT_CREATE,
         P.ACTION_PROPOSE,
+        P.RISK_READ,  # PRP-127 clarification 8
     },
     Role.DOMAIN_STEWARD: {
         P.DATA_READ,
@@ -58,6 +59,8 @@ EXPECTED = {
         P.ACTION_EXECUTE,
         P.GRANT_WRITE,
         P.GOVPOLICY_MANAGE,  # PRP-105 GD-21
+        P.RISK_READ,  # PRP-127 clarification 8
+        P.RISK_MANAGE,
     },
     Role.ADMIN: {
         P.DATA_READ,
@@ -69,19 +72,22 @@ EXPECTED = {
         P.LIFECYCLE_MANAGE,  # PRP-65 clarification 9
         P.GOVPOLICY_READ,  # PRP-105 GD-21
         P.GOVPOLICY_MANAGE,
+        P.RISK_READ,  # PRP-127 clarification 8: admin drafts, a steward reviews
+        P.RISK_MANAGE,
     },
     Role.SECURITY_AUDITOR: {
         P.AUDIT_READ,
         P.AUDIT_EXPORT,  # PRP-65 clarification 8: auditor only, Admin never reads audit
         P.EVIDENCE_READ,
         P.GOVPOLICY_READ,  # PRP-105 GD-21: auditors read governance policy state
+        P.RISK_READ,  # PRP-127 clarification 8
     },
     # PRP-104 GD-2: exactly the two content permissions, held by no other role.
     Role.INTERACTION_INVESTIGATOR: {P.INTERACTION_READ, P.INTERACTION_EXPORT},
 }
 CONTENT = {P.INTERACTION_READ, P.INTERACTION_EXPORT}
 # Held by Admin and Domain Steward alike (PRP-33 item 5), so not an admin-only permission.
-SHARED_ADMIN_STEWARD = {P.GRANT_WRITE, P.GOVPOLICY_MANAGE}
+SHARED_ADMIN_STEWARD = {P.GRANT_WRITE, P.GOVPOLICY_MANAGE, P.RISK_MANAGE}
 
 
 @pytest.mark.parametrize("role_", list(Role))
@@ -286,6 +292,22 @@ def test_govpolicy_permissions_follow_gd21() -> None:
     # Unrelated to the identity principal-policy permission, and never a grant permission.
     assert P.POLICY_MANAGE.value == "policy.manage"
     assert not {P.GOVPOLICY_READ, P.GOVPOLICY_MANAGE} & set(GRANT_PERMISSIONS.values())
+
+
+def test_risk_permissions_follow_prp127_clarification_8() -> None:
+    """PRP-127: risk.read for every role but the investigator; Steward and Admin manage."""
+    assert (P.RISK_READ.value, P.RISK_MANAGE.value) == ("risk.read", "risk.manage")
+    readers = {r for r in Role if P.RISK_READ in role_permissions(r)}
+    managers = {r for r in Role if P.RISK_MANAGE in role_permissions(r)}
+    assert readers == {
+        Role.VIEWER,
+        Role.ANALYST,
+        Role.DOMAIN_STEWARD,
+        Role.ADMIN,
+        Role.SECURITY_AUDITOR,
+    }
+    assert managers == {Role.DOMAIN_STEWARD, Role.ADMIN}
+    assert not {P.RISK_READ, P.RISK_MANAGE} & set(GRANT_PERMISSIONS.values())
 
 
 def test_interaction_content_permissions_belong_to_the_investigator_only() -> None:
