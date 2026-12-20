@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `add09539242971267b7b8cd80f5aebf0a0e030e7`. Generated: 2026-12-20.
+> Source commit: `11700b4c37d79cc3b6d1fe923ddb7cf4bd1f55ea`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 343 operations on 292 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 346 operations on 295 paths.
 
 ## Status and verification
 
@@ -284,6 +284,9 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | incidents | POST | `/api/v1/incidents/{incident_id}/comment` | Comment Incident |
 | incidents | POST | `/api/v1/incidents/{incident_id}/reopen` | Reopen Incident |
 | incidents | POST | `/api/v1/incidents/{incident_id}/resolve` | Resolve Incident |
+| incidents | GET | `/api/v1/incidents/{incident_id}/tickets` | Ticket systems, the exact ticket a draft would create, and ticket intents |
+| incidents | POST | `/api/v1/incidents/{incident_id}/tickets/draft` | Draft a ticket_create intent for an incident |
+| incidents | POST | `/api/v1/incidents/{incident_id}/tickets/link` | Record a verified ticket on the incident |
 | ingest | POST | `/api/v1/ingest/capture-scope` | Capture Scope |
 | ingest | POST | `/api/v1/ingest/events` | Events |
 | ingest | POST | `/api/v1/ingest/interactions` | Interactions |
@@ -2393,6 +2396,30 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Operation id: `resolve_incident_api_v1_incidents__incident_id__resolve_post`
 - Summary: Resolve Incident
 - Parameters: `incident_id` (path, required), `If-Match` (header)
+- Responses: `200` `IncidentView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/incidents/{incident_id}/tickets`
+
+- Operation id: `get_incident_tickets_api_v1_incidents__incident_id__tickets_get`
+- Summary: Ticket systems, the exact ticket a draft would create, and ticket intents
+- Parameters: `incident_id` (path, required), `idempotency_key` (query)
+- Responses: `200` `TicketPanelView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/tickets/draft`
+
+- Operation id: `draft_incident_ticket_api_v1_incidents__incident_id__tickets_draft_post`
+- Summary: Draft a ticket_create intent for an incident
+- Description: Renders the ticket from the stored incident (ids and links only) and drafts a `ticket_create` intent whose diff is that exact ticket. Needs `incident.manage` and `action.propose` on the incident's domain. The intent needs approval by someone other than the requester; undo closes the issue, it never deletes it.
+- Parameters: `incident_id` (path, required)
+- Request body: application/json: `TicketDraftBody` (required)
+- Responses: `200` `TicketDraftView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/incidents/{incident_id}/tickets/link`
+
+- Operation id: `link_incident_ticket_api_v1_incidents__incident_id__tickets_link_post`
+- Summary: Record a verified ticket on the incident
+- Parameters: `incident_id` (path, required), `If-Match` (header)
+- Request body: application/json: `TicketLinkBody` (required)
 - Responses: `200` `IncidentView`; `422` `HTTPValidationError`
 
 ### Tag: ingest

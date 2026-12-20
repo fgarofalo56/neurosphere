@@ -16,7 +16,7 @@ verification file says. For the hand-written inventory see
 | entra_identity | Entra identity | built | - | commercial, government | `graph.microsoft.com`, `management.azure.com`, `graph.microsoft.us`, `management.usgovcloudapi.net` | [entra-identity.md](verification/entra-identity.md) |
 | entra_shadow_ai | Entra shadow AI discovery | built | - | commercial, government | `graph.microsoft.com`, `graph.microsoft.us` | [entra-shadow-ai.md](verification/entra-shadow-ai.md) |
 | github_copilot | GitHub Copilot | built | - | commercial | `api.github.com`, `githubusercontent.com` | [github-copilot.md](verification/github-copilot.md) |
-| github_issues | GitHub Issues (ticketing) | not_built | Not built yet: scheduled in PRP-133. | n/a | n/a | none (not built) |
+| github_issues | GitHub Issues (ticketing) | built | - | commercial | `api.github.com` | [github-issues.md](verification/github-issues.md) |
 | m365_copilot | Microsoft 365 Copilot and Copilot Studio | built | - | commercial | `graph.microsoft.com`, `manage.office.com` | [m365-copilot.md](verification/m365-copilot.md) |
 | openai_enterprise | ChatGPT Enterprise | not_built | Compliance API documented but its endpoint paths are unverified; no ChatGPT Enterprise usage API found; recorded 2026-12-19. | n/a | n/a | none (not built) |
 | purview | Microsoft Purview (retiring, end of support 2027-11-12) | built | - | commercial | `purview.azure.com` | [purview.md](verification/purview.md) |
