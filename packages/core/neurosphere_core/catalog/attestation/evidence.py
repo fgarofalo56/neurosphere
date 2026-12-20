@@ -33,7 +33,7 @@ def campaign_evidence(
     truncated: bool = False,
 ) -> dict[str, Any]:
     """The evidence document; ``sha256`` covers every other field."""
-    counts = dict.fromkeys(_STATUSES, 0)
+    counts: dict[str, int] = dict.fromkeys(_STATUSES, 0)
     rows: list[dict[str, Any]] = []
     for item in sorted(obligations, key=lambda o: o.attestation_id):
         counts[item.status] = counts.get(item.status, 0) + 1

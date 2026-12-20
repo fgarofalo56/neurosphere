@@ -3213,6 +3213,42 @@
         "title": "AssignmentBody",
         "type": "object"
       },
+      "AttestBody": {
+        "additionalProperties": false,
+        "description": "``POST .../attest``: the statement. The attestor is the caller, never a body field.",
+        "properties": {
+          "correct": {
+            "default": false,
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "evidence_ids": {
+            "default": [],
+            "items": {
+              "pattern": "^[A-Za-z0-9._:/=#-]{1,256}$",
+              "type": "string"
+            },
+            "maxItems": 49,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "statement_code": {
+            "enum": [
+              "still_owned",
+              "still_needed",
+              "config_reviewed",
+              "retire_requested"
+            ],
+            "title": "Statement Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement_code"
+        ],
+        "title": "AttestBody",
+        "type": "object"
+      },
       "Attributes": {
         "patternProperties": {
           "^[a-z][a-z0-9_]{0,63}$": {
@@ -4509,6 +4545,255 @@
           "withheld_reason"
         ],
         "title": "CalibrationSampleOut",
+        "type": "object"
+      },
+      "CampaignBody": {
+        "additionalProperties": false,
+        "description": "``POST .../campaigns``: a new draft. Who created it comes from the server.",
+        "properties": {
+          "attestation_kind": {
+            "enum": [
+              "owner_recertification",
+              "agent_attestation"
+            ],
+            "title": "Attestation Kind",
+            "type": "string"
+          },
+          "cadence_days": {
+            "anyOf": [
+              {
+                "maximum": 730.0,
+                "minimum": 7.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cadence Days"
+          },
+          "campaign_id": {
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "escalation_days": {
+            "default": 7,
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Escalation Days",
+            "type": "integer"
+          },
+          "first_due_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+            "title": "First Due At",
+            "type": "string"
+          },
+          "reminder_offsets_days": {
+            "default": [],
+            "items": {
+              "maximum": 90.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "title": "Reminder Offsets Days",
+            "type": "array"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._:-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "valid_for_days": {
+            "default": 365,
+            "maximum": 730.0,
+            "minimum": 30.0,
+            "title": "Valid For Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "title",
+          "attestation_kind",
+          "first_due_at"
+        ],
+        "title": "CampaignBody",
+        "type": "object"
+      },
+      "CampaignList": {
+        "description": "``available`` is false (with a reason code) when campaigns are not configured.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CampaignView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "available",
+          "items",
+          "truncated"
+        ],
+        "title": "CampaignList",
+        "type": "object"
+      },
+      "CampaignView": {
+        "properties": {
+          "activated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activated At"
+          },
+          "attestation_kind": {
+            "title": "Attestation Kind",
+            "type": "string"
+          },
+          "cadence_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cadence Days"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "escalation_days": {
+            "title": "Escalation Days",
+            "type": "integer"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "first_due_at": {
+            "title": "First Due At",
+            "type": "string"
+          },
+          "reminder_offsets_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Reminder Offsets Days",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_for_days": {
+            "title": "Valid For Days",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "domain_id",
+          "title",
+          "attestation_kind",
+          "tags",
+          "first_due_at",
+          "cadence_days",
+          "reminder_offsets_days",
+          "escalation_days",
+          "valid_for_days",
+          "status",
+          "version",
+          "created_at",
+          "updated_at",
+          "activated_at",
+          "closed_at",
+          "etag"
+        ],
+        "title": "CampaignView",
         "type": "object"
       },
       "CandidateAssessment": {
@@ -10959,6 +11244,87 @@
         "title": "EvidenceRef",
         "type": "object"
       },
+      "EvidenceRow": {
+        "properties": {
+          "attestation_id": {
+            "title": "Attestation Id",
+            "type": "string"
+          },
+          "attestation_kind": {
+            "title": "Attestation Kind",
+            "type": "string"
+          },
+          "attested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested At"
+          },
+          "attested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested By"
+          },
+          "corrects": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrects"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "integer"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "string"
+          },
+          "statement_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Code"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attestation_id",
+          "attestation_kind",
+          "status",
+          "cycle",
+          "due_at",
+          "attested_at",
+          "attested_by",
+          "statement_code",
+          "corrects"
+        ],
+        "title": "EvidenceRow",
+        "type": "object"
+      },
       "EvidenceSourceId": {
         "enum": [
           "catalog_ownership",
@@ -10978,6 +11344,71 @@
         "maxItems": 6,
         "title": "EvidenceSources",
         "type": "array"
+      },
+      "EvidenceView": {
+        "description": "Counts and ids with a digest; no names, notes or titles, no verdict, no percentage.",
+        "properties": {
+          "attestation_kind": {
+            "title": "Attestation Kind",
+            "type": "string"
+          },
+          "attestations": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRow"
+            },
+            "title": "Attestations",
+            "type": "array"
+          },
+          "campaign_id": {
+            "title": "Campaign Id",
+            "type": "string"
+          },
+          "campaign_status": {
+            "title": "Campaign Status",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "campaign_id",
+          "domain_id",
+          "attestation_kind",
+          "campaign_status",
+          "generated_at",
+          "counts",
+          "total",
+          "truncated",
+          "attestations",
+          "sha256"
+        ],
+        "title": "EvidenceView",
+        "type": "object"
       },
       "ExceptionList": {
         "properties": {
@@ -17538,6 +17969,233 @@
           "op"
         ],
         "title": "NumberFilter",
+        "type": "object"
+      },
+      "ObligationList": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ObligationView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "available",
+          "items",
+          "truncated"
+        ],
+        "title": "ObligationList",
+        "type": "object"
+      },
+      "ObligationView": {
+        "properties": {
+          "attestation_id": {
+            "title": "Attestation Id",
+            "type": "string"
+          },
+          "attestation_kind": {
+            "title": "Attestation Kind",
+            "type": "string"
+          },
+          "attested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested At"
+          },
+          "attested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested By"
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Id"
+          },
+          "canonical_id": {
+            "title": "Canonical Id",
+            "type": "string"
+          },
+          "corrects": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrects"
+          },
+          "curator_attests": {
+            "title": "Curator Attests",
+            "type": "boolean"
+          },
+          "cycle": {
+            "title": "Cycle",
+            "type": "integer"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "due_at": {
+            "title": "Due At",
+            "type": "string"
+          },
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "is_mine": {
+            "title": "Is Mine",
+            "type": "boolean"
+          },
+          "overdue_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overdue At"
+          },
+          "owner_count": {
+            "title": "Owner Count",
+            "type": "integer"
+          },
+          "review_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Item Id"
+          },
+          "review_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review State"
+          },
+          "statement_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statement Code"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "attested",
+              "overdue",
+              "waived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          }
+        },
+        "required": [
+          "attestation_id",
+          "canonical_id",
+          "campaign_id",
+          "domain_id",
+          "subject_id",
+          "attestation_kind",
+          "cycle",
+          "status",
+          "statement_code",
+          "due_at",
+          "attested_by",
+          "attested_at",
+          "evidence_ids",
+          "corrects",
+          "overdue_at",
+          "waived_at",
+          "review_item_id",
+          "review_state",
+          "is_mine",
+          "curator_attests",
+          "owner_count",
+          "etag"
+        ],
+        "title": "ObligationView",
         "type": "object"
       },
       "ObservedFraction": {
@@ -37399,6 +38057,645 @@
         "summary": "Pending",
         "tags": [
           "catalog-approvals"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/campaigns": {
+      "get": {
+        "operationId": "list_campaigns_api_v1_catalog_attestations_domains__domain__campaigns_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "active",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Campaigns",
+        "tags": [
+          "attestation"
+        ]
+      },
+      "post": {
+        "operationId": "create_campaign_api_v1_catalog_attestations_domains__domain__campaigns_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Campaign",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}": {
+      "get": {
+        "operationId": "get_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Campaign",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/activate": {
+      "post": {
+        "operationId": "activate_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Campaign",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/close": {
+      "post": {
+        "operationId": "close_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Campaign",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/evidence": {
+      "get": {
+        "operationId": "campaign_evidence_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "campaign_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "title": "Campaign Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Campaign Evidence",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/obligations": {
+      "get": {
+        "operationId": "list_obligations_api_v1_catalog_attestations_domains__domain__obligations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "attested",
+                    "overdue",
+                    "waived"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^att-[0-9a-f]{32}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObligationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Obligations",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}": {
+      "get": {
+        "operationId": "get_obligation_api_v1_catalog_attestations_domains__domain__obligations__attestation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attestation_id",
+            "required": true,
+            "schema": {
+              "pattern": "^att-[0-9a-f]{32}$",
+              "title": "Attestation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObligationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Obligation",
+        "tags": [
+          "attestation"
+        ]
+      }
+    },
+    "/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}/attest": {
+      "post": {
+        "operationId": "attest_api_v1_catalog_attestations_domains__domain__obligations__attestation_id__attest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attestation_id",
+            "required": true,
+            "schema": {
+              "pattern": "^att-[0-9a-f]{32}$",
+              "title": "Attestation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObligationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attest",
+        "tags": [
+          "attestation"
         ]
       }
     },

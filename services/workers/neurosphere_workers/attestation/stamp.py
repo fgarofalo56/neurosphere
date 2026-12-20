@@ -28,7 +28,7 @@ _OWNER: Final = "owner"
 
 def _text(value: object) -> str | None:
     while hasattr(value, "root"):
-        value = value.root
+        value = getattr(value, "root")  # noqa: B009
     return value if isinstance(value, str) else None
 
 

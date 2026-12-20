@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from neurosphere_contracts.risk.v1.attestation import Attestation
 from neurosphere_core.catalog.attestation import Obligation, OwnerFact, SubjectFact
@@ -61,7 +62,7 @@ async def test_still_owned_stamps_the_owner_record_once() -> None:
     world.clock.now = NOW
     report = await world.engine.tick()
     assert report.stamped == 1
-    owner = await world.catalog.get_entity(CURATOR, owner_id)
+    owner: Any = await world.catalog.get_entity(CURATOR, owner_id)
     assert owner is not None
     assert owner.recertified_at is not None and owner.recertified_at.root == "2026-12-05T08:00:00Z"
     assert owner.recertify_by is not None and owner.recertify_by.root == "2027-03-15T08:00:00Z"
@@ -98,7 +99,7 @@ async def test_an_inactive_owner_is_skipped_and_retire_requested_stamps_nothing(
     retire.clock.now = NOW
     report = await retire.engine.tick()
     assert report.stamped == 0 and report.retire_reviews == 1
-    owner = await retire.catalog.get_entity(CURATOR, owner_id)
+    owner: Any = await retire.catalog.get_entity(CURATOR, owner_id)
     assert owner is not None and owner.recertified_at is None
     assert owner.lifecycle_status.root == "active"
 

@@ -218,6 +218,7 @@ async def build_world() -> World:
     # bot-1 was first recorded by person 1; bot-2 by person 1 (who shares ownership with 2).
     for name, char in (("bot-1", "1"), ("bot-2", "1"), ("bot-3", "3")):
         entity = await repo.get_entity(seed, agent_id(name))
+        assert entity is not None
         revision = build_revision(
             entity,
             operation="create",
