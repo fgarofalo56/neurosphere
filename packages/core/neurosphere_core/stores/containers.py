@@ -286,6 +286,55 @@ CONTAINERS: Final[tuple[ContainerSpec, ...]] = (
             "create-only, per-item ttl (90 days), configuration only, never content"
         ),
     ),
+    # --- AI risk register, attestations, alerts and incidents (PRP-127, W30 stores owner) -----
+    ContainerSpec(
+        "ai_systems",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes="PRP-127: AiSystem records, id is the ai_system_id; the customer's own statements",
+    ),
+    ContainerSpec(
+        "risk_determinations",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes="PRP-127: append-only RiskTierDetermination records (create-only, never replaced)",
+    ),
+    ContainerSpec(
+        "impact_assessments",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes=(
+            "PRP-127: one document per assessment version, id is '<assessment_id>:<version>'; "
+            "an approved version is sealed"
+        ),
+    ),
+    ContainerSpec(
+        "alert_rules",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes="declared by PRP-127 for PRP-132 (AlertRule); PRP-132 builds the store",
+    ),
+    ContainerSpec(
+        "incidents",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes=(
+            "declared by PRP-127 for PRP-132: Incident documents and their "
+            "IncidentTimelineEntry documents (a doc_type field tells them apart)"
+        ),
+    ),
+    ContainerSpec(
+        "attestations",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes="declared by PRP-127 for PRP-130 (Attestation); PRP-130 builds the store",
+    ),
+    ContainerSpec(
+        "attestation_campaigns",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.risk.cosmos_store",
+        notes="declared by PRP-127 for PRP-130 (attestation campaigns); PRP-130 builds the store",
+    ),
 )
 
 

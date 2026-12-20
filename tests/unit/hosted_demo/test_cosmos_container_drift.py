@@ -46,8 +46,8 @@ def test_compiled_containers_equal_the_export() -> None:
     # The registry-shape facts the PRP pins: hierarchical keys and the two TTL containers.
     by_name = {c["name"]: c for c in inlined["containers"]}
     assert (
-        len(by_name) == len(inlined["containers"]) == 42
-    )  # PRP-72 +1, PRP-102 +6, PRP-108 +1, PRP-76 +1, PRP-117 +2
+        len(by_name) == len(inlined["containers"]) == 49
+    )  # PRP-72 +1, PRP-102 +6, PRP-108 +1, PRP-76 +1, PRP-117 +2, PRP-127 +7
     assert by_name["copilot_conversations"]["default_ttl"] == -1
     assert by_name["revocations"]["default_ttl"] == -1
     # The catalog resolves to a flat /domain key while hierarchical keys are unverified.

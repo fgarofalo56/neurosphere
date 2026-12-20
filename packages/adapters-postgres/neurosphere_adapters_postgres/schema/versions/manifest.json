@@ -330,6 +330,69 @@
           "append_only": false
         }
       }
+    },
+    {
+      "version": 3,
+      "name": "risk_register",
+      "sha256": "f03fe9485a5781ef736d9b5e7ab55480cdd94196d8747cac87f90cb9386e0d43",
+      "tables": {
+        "ai_systems": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "risk_determinations": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "impact_assessments": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "alert_rules": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "incidents": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "attestations": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "attestation_campaigns": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        }
+      }
     }
   ]
 }

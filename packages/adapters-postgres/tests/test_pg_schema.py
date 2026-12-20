@@ -29,6 +29,7 @@ from neurosphere_core.stores.containers import CONTAINERS, ContainerSpec, contai
 PUBLISHED = {
     1: "eaaa206bc2022f37501f20db4e7711600ea8163c6be141a633431c7f2846b73f",
     2: "06d22b2b6333c5bc20d730246a16cd2567131c17361195f6ac0b497517facf33",
+    3: "f03fe9485a5781ef736d9b5e7ab55480cdd94196d8747cac87f90cb9386e0d43",
 }
 NEW = ContainerSpec("new-things", ("/customer_id", "/domain_id"), "tests", default_ttl=-1)
 
@@ -131,11 +132,11 @@ def test_new_container_is_drift_until_generated(versions: Path) -> None:
     before = (versions / "0001_initial.sql").read_bytes()
     path = generate_next("new_things", specs, versions)
     assert path is not None
-    assert path.name == "0003_new_things.sql"
+    assert path.name == "0004_new_things.sql"
     assert offline_drift(specs, versions) == []
     assert generate_next("again", specs, versions) is None
     assert (versions / "0001_initial.sql").read_bytes() == before
-    second = load_migrations(versions)[2]
+    second = load_migrations(versions)[3]
     assert re.findall(r'CREATE TABLE "(\w+)"', second.sql) == ["new_things"]
     # The shipped containers no longer match: the container was removed again.
     assert offline_drift(CONTAINERS, versions) == ["table new_things: no container declares it"]

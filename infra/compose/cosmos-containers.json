@@ -47,6 +47,54 @@
     },
     {
       "default_ttl": null,
+      "name": "ai_systems",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "alert_rules",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "attestation_campaigns",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "attestations",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
       "name": "audit",
       "owner": "neurosphere_core.audit.cosmos_store",
       "partition_key": {
@@ -231,6 +279,30 @@
       "default_ttl": null,
       "name": "hitl_items",
       "owner": "neurosphere_core.hitl_cosmos.store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "impact_assessments",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "incidents",
+      "owner": "neurosphere_core.risk.cosmos_store",
       "partition_key": {
         "kind": "MultiHash",
         "paths": [
@@ -474,6 +546,18 @@
         "kind": "Hash",
         "paths": [
           "/principal_id"
+        ]
+      }
+    },
+    {
+      "default_ttl": null,
+      "name": "risk_determinations",
+      "owner": "neurosphere_core.risk.cosmos_store",
+      "partition_key": {
+        "kind": "MultiHash",
+        "paths": [
+          "/customer_id",
+          "/domain_id"
         ]
       }
     }
