@@ -50,6 +50,7 @@ def _env(base: str, tmp_path: Path, **inputs: str) -> dict[str, str]:
             "GITHUB_REPOSITORY": "contoso/triage-bot",
             "GITHUB_RUN_ID": "42",
             "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_WORKSPACE": str(tmp_path),
             "NS_INPUT_API_URL": base,
             "NS_INPUT_API_SCOPE": "api://neurosphere-test/.default",
             "NS_INPUT_TENANT_ID": "contoso.example",
@@ -252,6 +253,18 @@ def test_config_file_is_hashed(tmp_path: Path) -> None:
         code, _, _ = _run(_env(base, tmp_path, config_file=str(config)))
     assert code == 0
     assert seen.api[0]["body"]["config_hash"] == expected
+
+
+def test_config_file_outside_the_workspace_is_refused(tmp_path: Path) -> None:
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (tmp_path / "secret.txt").write_bytes(b"x")
+    with fake_server(Behaviour()) as (base, seen):
+        env = _env(base, tmp_path, config_file="../secret.txt")
+        env["GITHUB_WORKSPACE"] = str(workspace)
+        code, _, outputs = _run(env)
+    assert code == 2 and outputs["reasons"] == "config_file_outside_workspace"
+    assert seen.oidc == []
 
 
 def test_missing_subject_exits_two(tmp_path: Path) -> None:

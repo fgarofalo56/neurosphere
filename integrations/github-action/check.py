@@ -107,8 +107,13 @@ def _https_or_loopback(url: str, field: str) -> str:
 
 def _hash_file(path: str) -> str:
     digest = hashlib.sha256()
+    # The file must lie inside the workspace (the checked-out repository).
+    workspace = os.path.realpath(os.environ.get("GITHUB_WORKSPACE") or os.getcwd())
+    resolved = os.path.realpath(os.path.join(workspace, path))
+    if os.path.commonpath([workspace, resolved]) != workspace:
+        raise CheckError("config_file_outside_workspace", "config-file must be in the workspace")
     try:
-        with open(path, "rb") as handle:
+        with open(resolved, "rb") as handle:
             for block in iter(lambda: handle.read(65536), b""):
                 digest.update(block)
     except OSError:
