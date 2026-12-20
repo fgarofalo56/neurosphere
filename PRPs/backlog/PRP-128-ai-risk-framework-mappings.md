@@ -221,7 +221,7 @@ Any claim, score, percentage or determination that a system, NeuroSphere or a cu
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | done | prp-128-ai-risk-mappings | `FrameworkId` already has `eu_ai_act` and `iso_42001` (PRP-70); loader tolerates an id with no file; no contract change. Sources fetched 2026-12-19: EU AI Act readable (EUR-Lex consolidated 27.07.2026, incl. Reg (EU) 2026/1744); NIST AI 100-1 readable; ISO/IEC 42001 OPEN (iso.org, OBP and IEC preview all 403) |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
