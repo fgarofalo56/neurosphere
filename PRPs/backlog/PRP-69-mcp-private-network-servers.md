@@ -247,7 +247,7 @@ No live run here. A real private-network MCP server reached through a VNet needs
 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | done | prp-69-mcp-private-network | ADR-0009 written; owner accepted 2026-12-21 (AskUserQuestion via orchestrator): rows 1 (a), 2 (a) without CGNAT, 6 (a), 8 (a), 9 (a) chosen; rows 3, 4, 7 kept the PRP default |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
