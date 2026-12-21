@@ -37,7 +37,8 @@ READ_AUDIT_EXEMPT: Final[dict[tuple[str, str], str]] = {}
 def _exempt(group: str, why: str, *routes: tuple[str, str]) -> None:
     for route in routes:
         assert route not in READ_AUDIT_EXEMPT, route
-        READ_AUDIT_EXEMPT[route] = f"{group}: {why}"
+        suffix = " (tracked in issue 659)" if group == FOLLOW_UP else ""
+        READ_AUDIT_EXEMPT[route] = f"{group}: {why}{suffix}"
 
 
 # --- routes that are not reads of tenant data, or are audited on another path -----------------

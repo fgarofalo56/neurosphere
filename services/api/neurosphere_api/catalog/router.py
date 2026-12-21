@@ -147,6 +147,14 @@ def clamp_budget(budget: Budget) -> Budget:
     )
 
 
+def _domain_of(entity: object) -> str:
+    """The domain an entity belongs to: its ``domain_id``, or its own id for a Domain entity."""
+    value = getattr(entity, "domain_id", None)
+    if value is None:
+        value = getattr(entity, "id", "")
+    return str(getattr(value, "root", value))
+
+
 def _quoted(etag: str) -> str:
     return etag if etag.startswith('"') else f'"{etag}"'
 
@@ -190,7 +198,7 @@ def build_router() -> APIRouter:
         page = await repository.list_entities(
             audit.scope, flt, PageRequest(page_size=page_size, cursor=cursor)
         )
-        await audit.allowed({e.domain_id.root for e in page.items}, len(page.items))
+        await audit.allowed({_domain_of(e) for e in page.items}, len(page.items))
         return page
 
     @router.post("/entities", response_model=CatalogEntity, status_code=status.HTTP_201_CREATED)
@@ -268,7 +276,7 @@ def build_router() -> APIRouter:
         response: Response, access: ReadAccess, audit: EntityAudit
     ) -> CatalogEntity:
         response.headers["ETag"] = _quoted(access.entity.etag.root)
-        await audit.allowed([access.entity.domain_id.root], 1)
+        await audit.allowed([_domain_of(access.entity)], 1)
         return access.entity
 
     # ------------------------------------------------------------------ search / lineage
@@ -297,7 +305,7 @@ def build_router() -> APIRouter:
             view="presented",
         )
         result = await graph.neighbors(audit.scope, request)
-        await audit.allowed({n.domain_id.root for n in result.nodes}, len(result.nodes))
+        await audit.allowed({_domain_of(n) for n in result.nodes}, len(result.nodes))
         return result
 
     @router.post("/lineage/impact", response_model=GraphResult)
@@ -310,7 +318,7 @@ def build_router() -> APIRouter:
             view="presented",
         )
         result = await graph.impact_paths(audit.scope, request)
-        await audit.allowed({n.domain_id.root for n in result.nodes}, len(result.nodes))
+        await audit.allowed({_domain_of(n) for n in result.nodes}, len(result.nodes))
         return result
 
     # ------------------------------------------------------------------ import / export

@@ -16,9 +16,12 @@ source_retrieved: "2026-12-17"
 controls:
   - control_id: gdpr.art-5
     title: Principles for processing personal data, including minimisation and storage limits
-    support_status: planned
+    support_status: designed
     evidence_sources: []
-    repo_paths: []
+    repo_paths:
+      - packages/core/neurosphere_core/lifecycle/policy.py
+      - packages/core/neurosphere_core/lifecycle/rules.py
+      - packages/core/tests/lifecycle/test_conflict_rules.py
   - control_id: gdpr.art-12
     title: Transparent information and handling of data-subject requests
     support_status: customer
@@ -31,9 +34,14 @@ controls:
     repo_paths: []
   - control_id: gdpr.art-17
     title: Right to erasure
-    support_status: planned
+    support_status: designed
     evidence_sources: []
-    repo_paths: []
+    repo_paths:
+      - packages/core/neurosphere_core/lifecycle/engine.py
+      - services/api/neurosphere_api/lifecycle/router.py
+      - packages/core/tests/lifecycle/test_erase_subject_held_data.py
+      - packages/core/tests/lifecycle_dedupe/test_job_dedupe_dry_run.py
+      - tests/security/authz/test_lifecycle_admin.py
   - control_id: gdpr.art-20
     title: Right to data portability
     support_status: customer
@@ -75,6 +83,8 @@ controls:
     repo_paths:
       - packages/core/neurosphere_core/audit/builders.py
       - packages/core/neurosphere_core/crypto/envelope.py
+      - tests/security/encryption/test_bicep_cmk.py
+      - tests/security/authz/test_read_audit_coverage.py
       - tests/security/authz/test_api_paths.py
       - tests/security/authz/test_export_paths.py
   - control_id: gdpr.art-33
@@ -95,9 +105,12 @@ controls:
     repo_paths: []
   - control_id: gdpr.art-44
     title: General principle for transfers to third countries
-    support_status: planned
+    support_status: designed
     evidence_sources: []
-    repo_paths: []
+    repo_paths:
+      - packages/core/neurosphere_core/residency/policy.py
+      - packages/core/tests/residency/test_residency_policy.py
+      - services/api/tests/residency_api/test_residency_domain_create.py
   - control_id: gdpr.art-45
     title: Transfers on the basis of an adequacy decision
     support_status: planned

@@ -566,6 +566,7 @@
     "GET /api/v1/admin/platform/domains list_domains",
     "GET /api/v1/admin/platform/domains/{domain_id} get_domain",
     "POST /api/v1/admin/platform/domains/{domain_id}/retire retire_domain",
+    "GET /api/v1/admin/platform/residency residency_report",
     "POST /api/v1/admin/platform/budgets create_budget",
     "GET /api/v1/admin/platform/budgets list_budgets",
     "GET /api/v1/admin/platform/budgets/{budget_id} get_budget",
