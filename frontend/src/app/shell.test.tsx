@@ -112,6 +112,7 @@ describe("app shell", () => {
       "Coverage dashboard",
       "Reconciliation",
       "Forecast",
+      "Chargeback",
       "Federation",
     ]);
     expect(names("Agents")).toEqual([
@@ -122,7 +123,12 @@ describe("app shell", () => {
       "Data access",
       "Find an agent",
     ]);
-    expect(names("Quality")).toEqual(["Quality", "Recommendations", "Evaluation results"]);
+    expect(names("Quality")).toEqual([
+      "Quality",
+      "Recommendations",
+      "Evaluation results",
+      "Product metrics",
+    ]);
     expect(names("Review & curation")).toEqual(["Review", "Actions"]);
     expect(names("Governance")).toEqual([
       "Gateways",

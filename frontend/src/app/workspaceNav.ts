@@ -36,6 +36,7 @@ import { riskNavItems } from "../features/risk/routes";
 import { incidentNavItems } from "../features/incidents/routes";
 import { attestationNavItems } from "../features/attestation/routes";
 import { cardsNavItems } from "../features/cards/routes";
+import { metricsNavItems } from "../features/metrics/routes";
 import { REPORTS_LIST_ROUTE } from "../features/reports/paths";
 import { reviewNavItems } from "../features/review/routes";
 import { sandboxNavItems } from "../features/sandbox/routes";
@@ -93,6 +94,7 @@ export function buildAppNavItems(): readonly NavItem[] {
       ...qualityNavItems(),
       ...otherRecommendations,
       ...evaluationsNavItems(),
+      ...metricsNavItems(),
     ]),
     ...inGroup("Review & curation", [
       ...reviewNavItems(),

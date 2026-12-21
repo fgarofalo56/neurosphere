@@ -28,6 +28,7 @@ const PREVIOUS_ENTRIES: readonly (readonly [string, string])[] = [
   ["/dashboards/coverage", "Coverage dashboard"],
   ["/reconciliation", "Reconciliation"],
   ["/finops/forecast", "Forecast"],
+  ["/finops/chargeback", "Chargeback"],
   ["/federation", "Federation"],
   ["/map", "Map"],
   ["/map/table", "Map table"],
@@ -38,6 +39,7 @@ const PREVIOUS_ENTRIES: readonly (readonly [string, string])[] = [
   ["/recommendations", "Recommendations"],
   ["/recommendations/find", "Find an agent"],
   ["/evaluations", "Evaluation results"],
+  ["/metrics/product", "Product metrics"],
   ["/review", "Review"],
   ["/actions", "Actions"],
   ["/gateways", "Gateways"],
@@ -93,9 +95,9 @@ describe("nav groups", () => {
     const counts = groupNavItems(items).map((s) => [s.group, s.items.length]);
     expect(counts).toEqual([
       ["Overview", 6],
-      ["Cost & usage", 6],
+      ["Cost & usage", 7],
       ["Agents", 6],
-      ["Quality", 3],
+      ["Quality", 4],
       ["Review & curation", 6],
       ["Governance", 15],
       ["Reports", 1],
@@ -114,6 +116,7 @@ describe("nav groups", () => {
       "Quality",
       "Recommendations",
       "Evaluation results",
+      "Product metrics",
     ]);
     expect(labelsIn(items, "Review & curation")).toEqual([
       "Review",

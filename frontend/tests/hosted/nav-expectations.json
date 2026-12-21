@@ -81,6 +81,11 @@
       "sources": ["billing"],
       "allowed": { "reason": "forecast needs billing history; without it the API answers 200 with available false and the page says why", "owner": "PRP-139" }
     },
+    "/finops/chargeback": {
+      "rows": "cost-center-row",
+      "sources": ["billing"],
+      "allowed": { "no_rows_reason": "cost-center-row is absent while no ledger entry exists in the window and the table is empty", "reason": "no cost is recorded before the first billing and gateway reads; cost centers are values seen on ledger entries", "owner": "PRP-134" }
+    },
     "/gateways": { "sources": ["apim_gateway"], "allowed": { "reason": "no gateway before the API Management source is connected", "owner": "PRP-139" } },
     "/gateways/detail": {
       "via": { "list": "/gateways", "link": "a[href^='/gateways/detail']" },
@@ -134,6 +139,7 @@
       "via": { "list": "/mcp-admin", "link": "a[href^='/mcp-admin/server']" },
       "allowed": { "reason": "no MCP server row to open while the list is empty", "owner": "PRP-22" }
     },
+    "/metrics/product": { "allowed": { "reason": "each block is a measurement with its own status; with no recommendation feedback or registered agents the blocks say so and carry no value", "owner": "PRP-134" } },
     "/quality": { "sources": ["foundry", "apim_gateway"], "allowed": { "reason": "no quality trend before the first read", "owner": "PRP-139" } },
     "/recommendations": {
       "rows": "recommendation-row",

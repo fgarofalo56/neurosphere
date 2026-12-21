@@ -166,6 +166,7 @@ nav:
       - runbooks/governance-policy.md
       - runbooks/risk-register.md
       - runbooks/cards-and-safety-records.md
+      - runbooks/chargeback-and-product-metrics.md
       - runbooks/incidents.md
       - runbooks/attestation-campaigns.md
       - runbooks/gateway-enforcement.md

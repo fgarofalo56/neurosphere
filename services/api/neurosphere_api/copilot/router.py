@@ -23,12 +23,16 @@ failure is an ``error`` event.
 No ``from __future__ import annotations``: FastAPI inspects these signatures.
 """
 
+import logging
+import time
+import uuid
 from collections.abc import AsyncIterator
 from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from neurosphere_core.auth.scope import Permission
+from neurosphere_core.product_metrics import UsageSink
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.actions.common import audit_correlation_id
@@ -41,6 +45,7 @@ from neurosphere_api.copilot.dependencies import (
     read_copilot_status,
 )
 from neurosphere_api.copilot.models import (
+    TERMINAL_EVENTS,
     ConversationCreated,
     ConversationList,
     ConversationView,
@@ -48,7 +53,7 @@ from neurosphere_api.copilot.models import (
     MessageBody,
     SseEvent,
 )
-from neurosphere_api.copilot.service import ConversationService
+from neurosphere_api.copilot.service import ConversationService, owner_of
 from neurosphere_api.middleware import correlation_id_of
 from neurosphere_api.routers import RouterRegistry
 
@@ -74,9 +79,59 @@ setattr(_authenticated_marker, PERMISSION_MARKER, Permission.DATA_READ)
 _STREAM_HEADERS: Final = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 
 
-async def _encode(events: AsyncIterator[SseEvent]) -> AsyncIterator[bytes]:
+_USAGE_LOG: Final = logging.getLogger("neurosphere_api.copilot.usage")
+
+
+class _TurnUsage:
+    """PRP-134 usage hook: tells the ``UsageSink`` that a turn started and how it ended.
+
+    The sink receives the customer id, the pseudonymous principal id (to compute a week digest it
+    stores instead of the id), a random per-turn id, the terminal event NAME and the elapsed
+    milliseconds. Never a question, an answer, a conversation id or any event payload. Every call
+    is guarded: a sink that raises changes nothing about the turn, and the sink itself never
+    waits on its store. One finish record per stream, however many terminal events pass.
+    """
+
+    def __init__(self, sink: UsageSink, customer_id: str) -> None:
+        self._sink = sink
+        self._customer_id = customer_id
+        self._turn_id = uuid.uuid4().hex
+        self._began = time.monotonic()
+        self._finished = False
+
+    def started(self, principal_id: str) -> None:
+        try:
+            self._sink.record_turn_started(self._customer_id, principal_id)
+        except Exception:
+            _USAGE_LOG.warning("usage hook failed", extra={"usage_reason": "hook_failed"})
+
+    def saw(self, event_name: str) -> None:
+        if self._finished or event_name not in TERMINAL_EVENTS:
+            return
+        self._finished = True
+        try:
+            elapsed = int((time.monotonic() - self._began) * 1000)
+            self._sink.record_turn_finished(self._customer_id, self._turn_id, event_name, elapsed)
+        except Exception:
+            _USAGE_LOG.warning("usage hook failed", extra={"usage_reason": "hook_failed"})
+
+
+def _usage_for(request: Request, scope: IdentityScope) -> _TurnUsage | None:
+    sink = getattr(request.app.state, "copilot_usage_sink", None)
+    if not isinstance(sink, UsageSink):
+        return None
+    usage = _TurnUsage(sink, scope.customer_id)
+    usage.started(owner_of(scope))
+    return usage
+
+
+async def _encode(
+    events: AsyncIterator[SseEvent], usage: _TurnUsage | None = None
+) -> AsyncIterator[bytes]:
     try:
         async for event in events:
+            if usage is not None:
+                usage.saw(event.name)
             yield event.encode()
     finally:
         aclose = getattr(events, "aclose", None)
@@ -138,7 +193,9 @@ def build_router() -> APIRouter:
             scope, conversation_id, body, plane=plane, correlation_id=correlation
         )
         return StreamingResponse(
-            _encode(events), media_type="text/event-stream", headers=_STREAM_HEADERS
+            _encode(events, _usage_for(request, scope)),
+            media_type="text/event-stream",
+            headers=_STREAM_HEADERS,
         )
 
     return router

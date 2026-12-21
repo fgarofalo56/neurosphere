@@ -14,6 +14,7 @@
     "admin_platform",
     "admin_system",
     "sources_status",
+    "product_metrics",
     "quarantine",
     "catalog_revisions",
     "estate",
@@ -251,6 +252,12 @@
     "policy_store": {
       "reason": null,
       "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "product_metrics": {
+      "reason": null,
+      "required": false,
       "state": "ok",
       "step": false
     },
@@ -727,6 +734,10 @@
     "GET /api/v1/cards/domains/{domain}/model-deployments/{subject_id:path} model_card",
     "GET /api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id:path} export_agent_card",
     "GET /api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id:path} export_model_card",
+    "GET /api/v1/finops/chargeback/domains/{domain}/cost-centers cost_centers",
+    "GET /api/v1/finops/chargeback/domains/{domain}/cost-centers/export export_cost_centers",
+    "GET /api/v1/metrics/product/domains/{domain} domain_metrics",
+    "GET /api/v1/metrics/product/customer customer_metrics",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1358,6 +1369,14 @@
         "neurosphere_api:ReadAuditStats"
       ]
     },
+    "copilot_usage_sink": {
+      "class": "neurosphere_core:StoreUsageSink",
+      "reaches": [
+        "neurosphere_core:CosmosUsageStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
     "deploy_apply_lifetime": {
       "class": "neurosphere_core:ClientLifetime"
     },
@@ -1799,6 +1818,14 @@
         "neurosphere_core:PseudonymKey",
         "neurosphere_core:SiemExporter",
         "neurosphere_core:SiemSinkHealth"
+      ]
+    },
+    "product_metrics": {
+      "class": "neurosphere_api:ProductMetricsPlane",
+      "reaches": [
+        "neurosphere_core:CosmosUsageStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
       ]
     },
     "quarantine_reader": {

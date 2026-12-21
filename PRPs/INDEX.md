@@ -10,7 +10,6 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-134-chargeback-showback-and-success-metrics](backlog/PRP-134-chargeback-showback-and-success-metrics.md) | P2 | 134 | PRP-75-find-an-agent-ui-and-recommendation-metrics, PRP-76-catalog-registration-completeness, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-115-budget-evaluation-alerts-and-enforcement, PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-137-telemetry-agent-identity-resolution | - | sonnet / sonnet | required |
 | [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | P2 | 135 | PRP-72-agent-and-tool-recommender-backend, PRP-80-copilot-docs-retrieval-and-groundedness, PRP-60-search-indexing-hardening | - | sonnet / sonnet | required |
 | [PRP-136-governance-live-gates-campaign](backlog/PRP-136-governance-live-gates-campaign.md) | P2 | 136 | PRP-102-encrypted-interaction-store-and-retention, PRP-107-notification-channels-and-subscriptions, PRP-109-north-star-scenario-acceptance, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-112-gateway-policy-enforcement-apim, PRP-118-agent-identity-and-entra-entitlements, PRP-120-purview-labels-classifications-and-lineage, PRP-121-unity-catalog-connector-and-lineage-push-back, PRP-122-m365-copilot-and-copilot-studio-connector, PRP-123-github-copilot-and-cursor-connectors, PRP-124-openai-chatgpt-enterprise-connector, PRP-125-anthropic-claude-connector, PRP-126-shadow-ai-discovery-identity-and-cloud-apps, PRP-129-cicd-registration-and-policy-gate, PRP-133-ticketing-integration | - | sonnet / sonnet | required |
 | [PRP-69-mcp-private-network-servers](backlog/PRP-69-mcp-private-network-servers.md) | P3 | 57 | - | - | opus / sonnet | required |
@@ -162,6 +161,7 @@ _none_
 | [PRP-03-local-dev-environment-and-sandbox-generator](shipped/PRP-03-local-dev-environment-and-sandbox-generator.md) | 2026-10-11 |  |
 | [PRP-01-contracts-and-schemas](shipped/PRP-01-contracts-and-schemas.md) | 2026-10-10 |  |
 | [PRP-00-toolchain-workspaces-and-gates](shipped/PRP-00-toolchain-workspaces-and-gates.md) | 2026-10-09 |  |
+| [PRP-134-chargeback-showback-and-success-metrics](shipped/PRP-134-chargeback-showback-and-success-metrics.md) | ? |  |
 
 ## Abandoned
 

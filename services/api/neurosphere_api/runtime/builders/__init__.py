@@ -456,6 +456,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         mcp,
         notifications,
         planes,
+        product_metrics,
         quarantine,
         risk,
         sources_status,
@@ -477,6 +478,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         admin_platform.BUILDER,
         admin_system.BUILDER,
         sources_status.BUILDER,
+        product_metrics.BUILDER,  # PRP-134: optional; installs the copilot usage sink
         quarantine.BUILDER,  # PRP-79: optional blob quarantine reader
         catalog_revisions.BUILDER,  # PRP-76: optional revision store
         estate.BUILDER,  # PRP-117: optional coverage status store

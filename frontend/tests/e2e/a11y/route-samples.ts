@@ -397,6 +397,18 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     ready: "main h1",
   },
   {
+    pattern: "/finops/chargeback",
+    name: "finops chargeback",
+    url: `/finops/chargeback?${q()}`,
+    ready: "[data-testid='cost-center-row']",
+  },
+  {
+    pattern: "/metrics/product",
+    name: "product metrics",
+    url: `/metrics/product?${q()}`,
+    ready: "[data-testid='block-recommendation_acceptance']",
+  },
+  {
     pattern: "/federation",
     name: "federation",
     url: `/federation?${q()}`,

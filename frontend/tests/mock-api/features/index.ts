@@ -33,6 +33,8 @@ import { handle as incidentTickets } from "./incident-tickets.ts";
 import { handle as incidents } from "./incidents.ts";
 import { handle as attestation } from "./attestation.ts";
 import { handle as cards } from "./cards.ts";
+import { handle as chargeback } from "./chargeback.ts";
+import { handle as productMetrics } from "./product-metrics.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 
@@ -98,6 +100,9 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   attestation,
   // PRP-131 item 6: `/api/v1/cards/**` and `/api/v1/evaluation/safety/**` only.
   cards,
+  // PRP-134 item 6: `/api/v1/finops/chargeback/**` and `/api/v1/metrics/product/**` only.
+  chargeback,
+  productMetrics,
   // PRP-83 item 5: `/api/v1/lifecycle/**` and `/api/v1/admin/platform/residency`; before adminCore.
   adminLifecycle,
   adminCore,

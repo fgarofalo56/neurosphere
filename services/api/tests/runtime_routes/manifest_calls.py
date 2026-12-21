@@ -470,6 +470,21 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
             q(history_days=30, horizon_days=30, currency="USD"),
         ),
     ),
+    # PRP-134: the chargeback page (frontend/src/features/finops/chargeback/data.ts) reads the
+    # cost-center report of the selected domain; the export is a user action, not a render call.
+    "/finops/chargeback": (
+        *_SHELL,
+        ApiCall(
+            "/api/v1/finops/chargeback/domains/{domain}/cost-centers",
+            q(**{"from": "2026-11-22", "to": "2026-12-21"}, currency="USD", mode="showback"),
+        ),
+    ),
+    # PRP-134: the product metrics page reads the domain blocks; the customer-level usage call is
+    # made only when the caller holds config.manage, so it is not a render call of every persona.
+    "/metrics/product": (
+        *_SHELL,
+        ApiCall("/api/v1/metrics/product/domains/{domain}"),
+    ),
     "/workspaces/admin": _workspace("admin"),
     "/workspaces/analyst": _workspace("analyst"),
     "/workspaces/auditor": _workspace("auditor"),
