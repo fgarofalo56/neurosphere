@@ -21,6 +21,14 @@ param publicNetworkAccess string = 'Disabled'
 @allowed(['basic', 'standard', 'standard2'])
 param skuName string = 'standard'
 
+@description('Customer-managed-key enforcement: the service refuses to create objects (indexes, data sources, ...) that carry no customer key. Empty (the default) leaves the property out. This API version has no service-level key property, so keys are set per object in the data plane; that is a follow-up. Unverified in Azure Government, where a non-empty value is refused.')
+@allowed(['', 'Disabled', 'Enabled', 'Unspecified'])
+param cmkEnforcement string = ''
+
+// Deliberate deploy-time failure (same pattern as main.bicep).
+var cmkGate = { ok: '' }
+var cmkGuard = cmkGate[(!empty(cmkEnforcement) && environment().name == 'AzureUSGovernment') ? 'cmk_unverified_in_government' : 'ok']
+
 resource service 'Microsoft.Search/searchServices@2023-11-01' = if (empty(reuse)) {
   name: name
   location: location
@@ -34,6 +42,15 @@ resource service 'Microsoft.Search/searchServices@2023-11-01' = if (empty(reuse)
     hostingMode: 'default'
     disableLocalAuth: true
     publicNetworkAccess: publicNetworkAccess == 'Enabled' ? 'enabled' : 'disabled'
+    // Absent unless cmkEnforcement is set. Reading cmkGuard here makes a refused combination fail
+    // the deployment (the lookup of a missing key), so it can never deploy.
+    encryptionWithCmk: (empty(cmkEnforcement) || !empty(cmkGuard))
+      ? null
+      : {
+          enforcement: cmkEnforcement == 'Enabled'
+            ? 'Enabled'
+            : (cmkEnforcement == 'Disabled' ? 'Disabled' : 'Unspecified')
+        }
   }
 }
 

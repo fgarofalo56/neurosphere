@@ -155,6 +155,22 @@ const ENTRIES: readonly Entry[] = [
       },
     ],
   },
+  // PRP-83 item 5: lifecycle reads need customer-level lifecycle.manage, the residency card config.manage.
+  {
+    route: "/admin/lifecycle",
+    expected: [
+      {
+        status: 403,
+        pathPrefix: "/api/v1/lifecycle/",
+        why: "holds, requests and the worker status need customer-level lifecycle.manage, which the operator may not hold",
+      },
+      {
+        status: 403,
+        pathPrefix: "/api/v1/admin/platform/residency",
+        why: "the residency report needs customer-level config.manage, which the operator may not hold",
+      },
+    ],
+  },
   // PRP-117 item 6: estate coverage needs customer-level config.manage.
   {
     route: "/admin/sources/coverage",

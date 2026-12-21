@@ -69,7 +69,7 @@ class CosmosJobStore:
             "job_state": job.state.value,
             # Present so the queue's ordered query stays valid; the queue skips job documents.
             "queued_key": job_checkpoint(job),
-            "dedupe_key": job.request.dedupe_key,
+            "dedupe_key": job.dedupe_key,
         }
 
     async def submit(self, job: LifecycleJob) -> tuple[LifecycleJob, bool]:
@@ -80,7 +80,7 @@ class CosmosJobStore:
                 "AND c.job_state = @state",
                 [
                     {"name": "@customer", "value": self._customer},
-                    {"name": "@key", "value": job.request.dedupe_key},
+                    {"name": "@key", "value": job.dedupe_key},
                     {"name": "@state", "value": state.value},
                 ],
                 self._customer,

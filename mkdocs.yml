@@ -135,6 +135,7 @@ nav:
       - runbooks/agent-identity-resolution.md
       - runbooks/over-privilege.md
       - runbooks/lifecycle.md
+      - runbooks/data-protection.md
       - runbooks/catalog-review-queue.md
       - runbooks/catalog-access.md
       - runbooks/customer-labels.md

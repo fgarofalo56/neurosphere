@@ -85,6 +85,25 @@ execute mode; no job can switch dry-run mode off.
 4. `GET /status` now reports `mode: execute`. The worker logs `worker.lifecycle_mode` at startup
    with the mode, the policy state and the registered targets.
 
+### Dry-run request, then the real one
+
+A real request and a dry-run request for the same target are separate jobs (the job key includes
+the run kind), so submitting the real request while the dry-run is still pending creates its own
+job and the response says `deduplicated: false`. Two identical real requests still collapse into
+one and the second response says `deduplicated: true`. Jobs queued before this behaviour keep
+their old key: an identical new request makes a second job next to them, which is harmless
+because a repeated erase finds nothing left.
+
+Procedure before the first real erasure of a kind:
+
+1. Submit with `"dry_run": true` and read the outcome (`reason`, `governing_rule`, `blocked_by`,
+   `effect`). A hold shows as `blocked_by: legal_hold`.
+2. Submit the same request without `dry_run`. While the worker is in `dry_run` mode it is still
+   decided and audited only; nothing is deleted until an operator switches the worker to execute.
+3. Read the request back with `GET /requests/{id}` and the audit chain. Views show the action,
+   the target kind and container, and `subject_ref` (the first 12 hex characters of the SHA-256
+   of the subject id). They never show the subject id, a record id or a record body.
+
 ## Kill switch and rollback
 
 Set `NS_LIFECYCLE_MODE=dry_run` (or remove `lifecycle` from `NS_WORKER_ROLES`) and restart the

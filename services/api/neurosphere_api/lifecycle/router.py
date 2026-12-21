@@ -49,6 +49,7 @@ from neurosphere_api.lifecycle.models import (
     RequestCreate,
     RequestView,
     StatusView,
+    subject_ref,
 )
 from neurosphere_api.lifecycle.state import STATE_ATTRIBUTE, LifecycleApiState
 from neurosphere_api.middleware import correlation_id_of
@@ -91,7 +92,10 @@ def _subject(scope: IdentityScope, entity: str, ident: str, state: dict[str, obj
 
 
 def _view(job: LifecycleJob) -> RequestView:
+    target = job.request.target
     return RequestView(
+        subject_ref=subject_ref(job.request.subject_id),
+        target_summary=None if target is None else f"{target.target_kind} in {target.container}",
         request_id=job.job_id,
         action=job.request.action,
         state=job.state.value,

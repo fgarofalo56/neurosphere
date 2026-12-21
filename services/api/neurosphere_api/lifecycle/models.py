@@ -6,6 +6,7 @@ Bodies carry no customer or domain field. The scope comes from the bearer token 
 No ``from __future__ import annotations``: FastAPI and pydantic inspect these.
 """
 
+import hashlib
 from datetime import datetime
 from typing import Literal
 
@@ -21,13 +22,25 @@ from neurosphere_core.lifecycle.policy import PolicyState
 from pydantic import AwareDatetime, BaseModel, ConfigDict, model_validator
 
 __all__ = [
+    "SUBJECT_REF_LENGTH",
     "HoldCreate",
     "HoldView",
     "RequestAccepted",
     "RequestCreate",
     "RequestView",
     "StatusView",
+    "subject_ref",
 ]
+
+#: Hex characters of the SHA-256 of a subject id shown in views (never the id itself).
+SUBJECT_REF_LENGTH = 12
+
+
+def subject_ref(subject_id: str | None) -> str | None:
+    """Short digest of a subject id: lets an admin tell requests apart without exposing the id."""
+    if subject_id is None:
+        return None
+    return hashlib.sha256(subject_id.encode("utf-8")).hexdigest()[:SUBJECT_REF_LENGTH]
 
 
 class HoldCreate(BaseModel):
@@ -56,7 +69,8 @@ class HoldView(BaseModel):
     reason_code: str
     target_kind: str | None
     record_id: str | None
-    subject_id: str | None
+    #: Digest prefix of the held subject id, never the id (PRP-83).
+    subject_ref: str | None
     data_class: str | None
     custodians: tuple[str, ...]
     placed_at: AwareDatetime
@@ -68,7 +82,7 @@ class HoldView(BaseModel):
             reason_code=hold.reason_code,
             target_kind=hold.target_kind,
             record_id=hold.record_id,
-            subject_id=hold.subject_id,
+            subject_ref=subject_ref(hold.subject_id),
             data_class=hold.data_class,
             custodians=hold.custodians,
             placed_at=hold.placed_at,
@@ -114,6 +128,10 @@ class RequestView(BaseModel):
     requested_by: str
     submitted_at: datetime
     updated_at: datetime | None = None
+    #: Digest prefix of the subject id (12 hex characters); the id is never returned.
+    subject_ref: str | None = None
+    #: ``<target_kind> in <container>`` for a target request; no record id, no subject.
+    target_summary: str | None = None
     outcome: LifecycleOutcome | None = None
 
 

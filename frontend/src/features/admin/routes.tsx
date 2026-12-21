@@ -6,6 +6,8 @@ import { ADMIN_CAPTURE_ROUTE } from "./capture/paths";
 import { DomainsPage } from "./domains/DomainsPage";
 import { LabelsPage } from "./labels/LabelsPage";
 import { ADMIN_LABELS_ROUTE } from "./labels/paths";
+import { LifecyclePage } from "./lifecycle/LifecyclePage";
+import { ADMIN_LIFECYCLE_ROUTE } from "./lifecycle/paths";
 import { NotificationsPage } from "./notifications/NotificationsPage";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "./notifications/paths";
 import { ADMIN_QUARANTINE_ROUTE } from "./quarantine/paths";
@@ -37,6 +39,8 @@ export const adminCoreRoutes: RouteObject[] = [
   { path: ADMIN_QUARANTINE_ROUTE, element: <QuarantinePage /> },
   // PRP-120 item 6: customer labels (mapping editor, source status, unmapped labels).
   { path: ADMIN_LABELS_ROUTE, element: <LabelsPage /> },
+  // PRP-83 item 5: legal holds, data-subject requests and the residency report.
+  { path: ADMIN_LIFECYCLE_ROUTE, element: <LifecyclePage /> },
 ];
 
 /**

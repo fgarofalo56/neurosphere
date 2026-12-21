@@ -261,7 +261,11 @@ class CosmosRequestQueue:
     async def enqueue(self, item: QueuedRequest) -> bool:
         body = {
             **item.model_dump(mode="json"),
-            "id": _digest(item.request.dedupe_key),
+            # PRP-83: the run kind is part of the id, so a pending dry run never absorbs a real
+            # request for the same target (and the reverse). Items queued before this change keep
+            # their old id; at worst a legacy item and a new one for the same target both run and
+            # the second resolves as already handled.
+            "id": _digest(f"{item.request.dedupe_key}|dry_run={'1' if item.dry_run else '0'}"),
             "customer_id": self._customer,
             "request_id": item.request.request_id,
             "queued_key": (

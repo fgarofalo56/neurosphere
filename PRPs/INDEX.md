@@ -10,7 +10,6 @@ _none_
 
 | PRP | Priority | Order | Depends on | Blockers | Models | Review |
 |---|---|---|---|---|---|---|
-| [PRP-83-data-subject-requests-and-residency](backlog/PRP-83-data-subject-requests-and-residency.md) | P2 | 74 | PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-102-encrypted-interaction-store-and-retention | - | sonnet / sonnet | required |
 | [PRP-131-model-and-agent-cards-and-safety-evaluation-records](backlog/PRP-131-model-and-agent-cards-and-safety-evaluation-records.md) | P2 | 131 | PRP-110-governance-contracts-b, PRP-127-ai-system-register-tiering-and-impact-assessments, PRP-105-policy-engine-core, PRP-108-agent-approval-gate-and-platform-control-actions | - | sonnet / sonnet | required |
 | [PRP-134-chargeback-showback-and-success-metrics](backlog/PRP-134-chargeback-showback-and-success-metrics.md) | P2 | 134 | PRP-75-find-an-agent-ui-and-recommendation-metrics, PRP-76-catalog-registration-completeness, PRP-78-copilot-graph-timeline-and-recommender-tools, PRP-115-budget-evaluation-alerts-and-enforcement, PRP-100-telemetry-tool-service-identity-and-aggregates, PRP-137-telemetry-agent-identity-resolution | - | sonnet / sonnet | required |
 | [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | P2 | 135 | PRP-72-agent-and-tool-recommender-backend, PRP-80-copilot-docs-retrieval-and-groundedness, PRP-60-search-indexing-hardening | - | sonnet / sonnet | required |
@@ -35,6 +34,7 @@ _none_
 
 | PRP | Shipped | PR |
 |---|---|---|
+| [PRP-83-data-subject-requests-and-residency](shipped/PRP-83-data-subject-requests-and-residency.md) | 2026-12-21 |  |
 | [PRP-127-ai-system-register-tiering-and-impact-assessments](shipped/PRP-127-ai-system-register-tiering-and-impact-assessments.md) | 2026-12-20 |  |
 | [PRP-128-ai-risk-framework-mappings](shipped/PRP-128-ai-risk-framework-mappings.md) | 2026-12-20 |  |
 | [PRP-129-cicd-registration-and-policy-gate](shipped/PRP-129-cicd-registration-and-policy-gate.md) | 2026-12-20 |  |

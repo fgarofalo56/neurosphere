@@ -77,6 +77,8 @@ const EXPECTED_FORBIDDEN: ReadonlySet<string> = new Set([
   "/admin/domains",
   "/admin/identity",
   "/admin/identity/principal",
+  // PRP-83: legal holds and data-subject requests need customer-level lifecycle.manage.
+  "/admin/lifecycle",
   "/admin/system",
   // PRP-57: sources, pricing, features and review policy need config.manage / deployment admin.
   "/admin/features",

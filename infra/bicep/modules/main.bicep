@@ -73,6 +73,29 @@ param uiApiRateLimitCalls int = 0
 @description('Address space of the virtual network created by the network module.')
 param vnetAddressPrefix string = '10.40.0.0/16'
 
+@description('Customer-managed keys (PRP-83), all optional; empty keeps platform-managed keys. Key Vault URI that holds the keys. Key Vault must have soft delete and purge protection; the identity needs get, wrapKey and unwrapKey on each key.')
+param cmkKeyVaultUri string = ''
+
+@description('Resource id of the user-assigned managed identity that reads the keys. Required with any key name below.')
+param cmkIdentityId string = ''
+
+@description('Key name for the Cosmos DB account (versionless). Empty keeps the platform-managed key.')
+param cosmosCmkKeyName string = ''
+
+@description('Key name for the storage account. Empty keeps the platform-managed key.')
+param storageCmkKeyName string = ''
+
+@description('Key name for the Event Hubs namespace. Empty keeps the platform-managed key. Premium SKU only (see eventHubsSkuName) and a new namespace only.')
+param eventHubsCmkKeyName string = ''
+
+@description('Event Hubs namespace SKU. Customer-managed keys need Premium.')
+@allowed(['Standard', 'Premium'])
+param eventHubsSkuName string = 'Standard'
+
+@description('Azure AI Search customer-managed-key enforcement (Disabled, Enabled, Unspecified). Empty leaves it out. Object-level keys are set in the data plane, not here.')
+@allowed(['', 'Disabled', 'Enabled', 'Unspecified'])
+param searchCmkEnforcement string = ''
+
 var isGovernment = environment().name == 'AzureUSGovernment'
 var isV2Sku = endsWith(apimSkuName, 'V2')
 // Deliberate deploy-time failure: looking up a missing key fails the deployment, because the
@@ -95,6 +118,9 @@ module cosmos 'cosmos.bicep' = {
     reuse: reuseCosmos
     tags: tags
     publicNetworkAccess: publicNetworkAccess
+    cmkKeyVaultUri: cmkKeyVaultUri
+    cmkKeyName: cosmosCmkKeyName
+    cmkIdentityId: cmkIdentityId
   }
 }
 
@@ -106,6 +132,10 @@ module eventHubs 'eventhubs.bicep' = {
     reuse: reuseEventHubs
     tags: tags
     publicNetworkAccess: publicNetworkAccess
+    skuName: eventHubsSkuName
+    cmkKeyVaultUri: cmkKeyVaultUri
+    cmkKeyName: eventHubsCmkKeyName
+    cmkIdentityId: cmkIdentityId
   }
 }
 
@@ -117,6 +147,9 @@ module storage 'storage.bicep' = {
     reuse: reuseStorage
     tags: tags
     publicNetworkAccess: publicNetworkAccess
+    cmkKeyVaultUri: cmkKeyVaultUri
+    cmkKeyName: storageCmkKeyName
+    cmkIdentityId: cmkIdentityId
   }
 }
 
@@ -139,6 +172,7 @@ module search 'search.bicep' = {
     reuse: reuseSearch
     tags: tags
     publicNetworkAccess: publicNetworkAccess
+    cmkEnforcement: searchCmkEnforcement
   }
 }
 

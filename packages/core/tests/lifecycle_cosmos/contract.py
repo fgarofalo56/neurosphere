@@ -160,6 +160,26 @@ class RequestQueueContract:
         assert await queue.enqueue(same_target) is False
         assert await queue.pending() == [first]
 
+    async def test_a_dry_run_and_a_real_request_are_queued_separately(
+        self, queue: RequestQueue
+    ) -> None:
+        # PRP-83: the run kind is part of the queue key in both directions.
+        dry = make_queued("c-1").model_copy(update={"dry_run": True})
+        real = QueuedRequest(
+            request=dry.request.model_copy(update={"request_id": "req-real"}),
+            ctx=dry.ctx,
+            blocked_by=dry.blocked_by,
+            reason=dry.reason,
+            queued_at=dry.queued_at + timedelta(minutes=5),
+        )
+        assert await queue.enqueue(dry) is True
+        assert await queue.enqueue(real) is True
+        assert await queue.pending() == [dry, real]
+        second_real = real.model_copy(
+            update={"request": real.request.model_copy(update={"request_id": "req-real-2"})}
+        )
+        assert await queue.enqueue(second_real) is False
+
     async def test_a_removed_request_can_be_queued_again(self, queue: RequestQueue) -> None:
         item = make_queued("c-1")
         await queue.enqueue(item)

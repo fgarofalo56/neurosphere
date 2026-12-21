@@ -55,6 +55,7 @@ from test_content_read import (  # pyright: ignore[reportMissingImports]
 
 FIN_CHAIN = domain_audit_chain_id(CUSTOMER, FINANCE)
 TRACE = "c" * 32
+TRACE_READ_EVENT = "audit:replay.trace"
 T0 = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
 PURPOSE_PARAMS = {"purpose_code": PURPOSE["purpose_code"], "case_ref": PURPOSE["case_ref"]}
 
@@ -109,9 +110,12 @@ class CountingReader(InMemoryTraceReader):
 
 class ReplayApi:
     def __init__(self, tmp_path: Path, *, explorer: bool = True, audit_fails: bool = False) -> None:
-        self.events: list[str] = []
-        self.store = SpyStore(tmp_path, self.events)
-        self.audit = SpyAudit(self.events, fail=audit_fails)
+        # Every append and decrypt, in order. The trace route also writes its own allowed-read
+        # record (``replay.trace``, PRP-83) after the handler; ``events``, ``records()`` and
+        # ``content_audit_attempts`` leave it out so these tests keep pinning interaction reads.
+        self.all_events: list[str] = []
+        self.store = SpyStore(tmp_path, self.all_events)
+        self.audit = SpyAudit(self.all_events, fail=audit_fails)
         self.denials = helpers.RecordingDenials()
         viewer_fin = helpers.role(Role.VIEWER, FINANCE)
         self.h = helpers.harness(
@@ -155,8 +159,19 @@ class ReplayApi:
             headers=self.h.auth(who),
         )
 
-    def records(self) -> list[AuditRecord]:
+    @property
+    def events(self) -> list[str]:
+        return [e for e in self.all_events if e != TRACE_READ_EVENT]
+
+    @property
+    def content_audit_attempts(self) -> int:
+        return self.audit.attempts - self.all_events.count(TRACE_READ_EVENT)
+
+    def all_records(self) -> list[AuditRecord]:
         return list(asyncio.run(self.audit.read_range(FIN_CHAIN, start=0, limit=100)))
+
+    def records(self) -> list[AuditRecord]:
+        return [r for r in self.all_records() if r.operation != "replay.trace"]
 
 
 def payloads(response: Any) -> dict[str, Any]:
@@ -230,6 +245,25 @@ def test_without_include_payload_the_investigator_gets_no_body(api: ReplayApi) -
     assert api.records() == []
 
 
+@pytest.mark.parametrize("with_payload", [False, True])
+def test_every_trace_read_appends_one_payload_free_allowed_read_record(
+    api: ReplayApi, with_payload: bool
+) -> None:
+    # PRP-83: the trace route is an audited read. Its record comes after any content read, holds
+    # no body, purpose text or interaction id, and is the only extra record.
+    ids, marks = two_interaction_trace(api)
+    params = {"include_payload": "true", **PURPOSE_PARAMS} if with_payload else {}
+    response = api.trace(INVESTIGATOR, **params)
+    assert response.status_code == 200, response.text
+    assert api.all_events[-1] == TRACE_READ_EVENT
+    assert api.all_events.count(TRACE_READ_EVENT) == 1
+    (trace_record,) = [r for r in api.all_records() if r.operation == "replay.trace"]
+    dumped = trace_record.model_dump_json()
+    assert not any(mark in dumped for mark in marks)
+    assert not any(iid in dumped for iid in ids)
+    assert str(PURPOSE["case_ref"]) not in dumped
+
+
 @pytest.mark.parametrize("who", [VIEWER, ADMIN])
 def test_viewer_and_admin_get_payload_free_detail_without_error(api: ReplayApi, who: str) -> None:
     _, marks = two_interaction_trace(api)
@@ -277,7 +311,7 @@ def test_investigator_without_a_valid_purpose_is_422_before_any_read(
     assert response.json()["reason"] == "interaction_purpose_invalid"
     assert api.reader.trace_reads == 0
     assert api.store.content_reads == 0
-    assert api.audit.attempts == 0
+    assert api.content_audit_attempts == 0
 
 
 # --- the audited batch read -----------------------------------------------------------------------
@@ -348,7 +382,7 @@ def test_trace_without_interaction_pointers_writes_no_record(api: ReplayApi) -> 
     response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
     assert response.status_code == 200, response.text
     assert all(p is None for p in payloads(response).values())
-    assert api.audit.attempts == 0
+    assert api.content_audit_attempts == 0
     assert api.reader.payload_reads == 0
 
 
@@ -358,7 +392,7 @@ def test_audit_failure_is_503_and_nothing_is_decrypted(tmp_path: Path) -> None:
     response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
     assert response.status_code == 503, response.text
     assert response.json()["reason"] == "audit_write_failed"
-    assert api.audit.attempts == 1
+    assert api.content_audit_attempts == 1
     assert api.store.content_reads == 0
     assert api.events == []
     assert not any(mark in response.text for mark in marks)
@@ -369,7 +403,7 @@ def test_more_than_100_interactions_in_one_trace_is_422_before_any_audit(api: Re
     response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
     assert response.status_code == 422, response.text
     assert response.json()["reason"] == "interaction_batch_too_large"
-    assert api.audit.attempts == 0
+    assert api.content_audit_attempts == 0
     assert api.store.content_reads == 0
 
 
@@ -379,7 +413,7 @@ def test_exactly_100_interactions_is_one_read(api: ReplayApi) -> None:
     api.reader.add(*(span(n, pointer=interaction_pointer(i)) for n, i in enumerate(ids, start=1)))
     response = api.trace(INVESTIGATOR, include_payload="true", **PURPOSE_PARAMS)
     assert response.status_code == 200, response.text
-    assert api.audit.attempts == 1
+    assert api.content_audit_attempts == 1
     assert api.store.content_reads == 100
     (record,) = api.records()
     assert record.subject is not None and record.subject.state_digest is not None

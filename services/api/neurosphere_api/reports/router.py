@@ -30,6 +30,7 @@ from neurosphere_core.auth.scope import Permission
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.authz import domain_from_path, require
+from neurosphere_api.authz.read_audit import ReadAudit, audited_read
 from neurosphere_api.middleware import correlation_id_of
 from neurosphere_api.reports.audit import audit_correlation_id
 from neurosphere_api.reports.dependencies import get_report_service
@@ -51,7 +52,18 @@ __all__ = ["PREFIX", "build_router", "register"]
 
 PREFIX: Final = "/api/v1/reports"
 
-ReadScope = Annotated[
+
+def _read(operation: str) -> object:
+    """``data.read`` on the path domain plus an allowed-read record (PRP-83): the domain and a
+    count only, never a report id, query or result row."""
+    return Depends(audited_read(Permission.DATA_READ, operation, domain_from_path("domain_id")))
+
+
+ListAudit = Annotated[ReadAudit, _read("report.list")]
+GetAudit = Annotated[ReadAudit, _read("report.read")]
+# ``run`` is audited by the service itself (``report.run``, allowed or denied; PRP-19), so it
+# keeps the plain permission dependency: a second record here would double-count.
+RunScope = Annotated[
     IdentityScope, Depends(require(Permission.DATA_READ, domain_from_path("domain_id")))
 ]
 CreateScope = Annotated[
@@ -99,15 +111,17 @@ def build_router() -> APIRouter:
     @router.get(base, response_model=ReportList)
     async def list_reports(
         domain_id: DomainPath,
-        scope: ReadScope,
+        audit: ListAudit,
         service: Service,
         publication_state: Annotated[PublicationState | None, Query()] = None,
         cursor: Cursor = None,
         limit: PageLimit = DEFAULT_LIMIT,
     ) -> ReportList:
+        scope = audit.scope
         page = await service.list(
             scope, domain_id, publication_state=publication_state, cursor=cursor, limit=limit
         )
+        await audit.allowed([domain_id], len(page.items))
         return ReportList(
             items=[service.view(scope, r) for r in page.items], next_cursor=page.next_cursor
         )
@@ -117,10 +131,13 @@ def build_router() -> APIRouter:
         response: Response,
         domain_id: DomainPath,
         report_id: ReportPath,
-        scope: ReadScope,
+        audit: GetAudit,
         service: Service,
     ) -> ReportView:
-        return _respond(service, response, scope, await service.get(scope, domain_id, report_id))
+        scope = audit.scope
+        view = _respond(service, response, scope, await service.get(scope, domain_id, report_id))
+        await audit.allowed([domain_id], 1)
+        return view
 
     @router.put(item, response_model=ReportView)
     async def update_report(
@@ -151,7 +168,7 @@ def build_router() -> APIRouter:
         request: Request,
         domain_id: DomainPath,
         report_id: ReportPath,
-        scope: ReadScope,
+        scope: RunScope,
         service: Service,
     ) -> RunView:
         return await service.run(scope, domain_id, report_id, correlation_id=_correlation(request))

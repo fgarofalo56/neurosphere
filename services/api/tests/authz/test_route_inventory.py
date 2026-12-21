@@ -458,6 +458,8 @@ def test_platform_admin_routes_declare_config_manage() -> None:
         (f"{sheet}/coverage", "GET"): perm,
         (f"{base}/review-policy", "GET"): perm,
         (f"{base}/review-policy", "PUT"): perm,
+        # PRP-83: the read-only residency report.
+        (f"{base}/residency", "GET"): perm,
     }
 
 

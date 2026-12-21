@@ -43,7 +43,8 @@ from neurosphere_core.paging import PageRequest
 from neurosphere_core.paging.models import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from neurosphere_core.scope import IdentityScope
 
-from neurosphere_api.authz import domain_from_path, require
+from neurosphere_api.authz import domain_from_path
+from neurosphere_api.authz.read_audit import ReadAudit, audited_read
 from neurosphere_api.authz.state import AuthzState, get_authz_state
 from neurosphere_api.interactions.content import (
     MAX_READ_BATCH,
@@ -68,8 +69,15 @@ PREFIX: Final = "/api/v1/replay"
 #: 422 reason when one trace names more interactions than one audited batch read may decrypt.
 BATCH_TOO_LARGE: Final = "interaction_batch_too_large"
 
-ReadScope = Annotated[
-    IdentityScope, Depends(require(Permission.DATA_READ, domain_from_path("domain_id")))
+#: ``data.read`` on the path domain plus an allowed-read record (PRP-83): the domain and the
+#: span or trace count only, never a trace id, cursor or payload.
+ListAudit = Annotated[
+    ReadAudit,
+    Depends(audited_read(Permission.DATA_READ, "replay.trace_list", domain_from_path("domain_id"))),
+]
+TraceAudit = Annotated[
+    ReadAudit,
+    Depends(audited_read(Permission.DATA_READ, "replay.trace", domain_from_path("domain_id"))),
 ]
 Reader = Annotated[TraceReader, Depends(get_trace_reader)]
 Policy = Annotated[PayloadPolicy, Depends(get_payload_policy)]
@@ -168,20 +176,97 @@ async def _legacy_bodies(
     return detail.model_copy(update={"spans": tuple(spans)})
 
 
+async def _trace_detail(
+    domain_id: str,
+    trace_id: str,
+    scope: IdentityScope,
+    reader: TraceReader,
+    policy: PayloadPolicy,
+    authz: AuthzState,
+    request: Request,
+    response: Response,
+    include_payload: bool,
+    purpose_code: str | None,
+    case_ref: str | None,
+) -> TraceDetail:
+    customer_id = scope.customer_id  # derived scope only
+    wants_bodies = include_payload and policy.allow_bodies
+    content_reader = (
+        InteractionContentReader.from_app_state(request.app.state) if wants_bodies else None
+    )
+    now = datetime.fromtimestamp(authz.clock(), UTC)
+    # Only a holder of an unexpired interaction.read in this domain reaches content; anyone
+    # else gets the payload-free detail exactly as before (no error, no read, no record).
+    investigator = content_reader is not None and domain_id in domains_with_permission(
+        scope, Permission.INTERACTION_READ, now=now
+    )
+    # Purpose first: 422 before the trace or any content is read.
+    purpose = (
+        validate_purpose({"purpose_code": purpose_code, "case_ref": case_ref})
+        if investigator
+        else None
+    )
+    try:
+        records = await reader.get_trace(customer_id, domain_id, trace_id)
+    except NeuroSphereError:
+        raise
+    except Exception as exc:
+        raise DependencyTransientError(
+            "trace archive is unavailable", reason="traces_unavailable"
+        ) from exc
+    detail = assemble_trace(records, domain_id, trace_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="not found")
+    if not wants_bodies:
+        return detail  # default: payload_state only, never a body
+    if content_reader is None:
+        return await _legacy_bodies(reader, records, detail, customer_id, domain_id)
+    if purpose is None:
+        return detail  # no interaction.read in this domain: payload-free, as before
+    by_span = _redacted_interactions(records, detail, domain_id)
+    ids = list(dict.fromkeys(by_span.values()))
+    if len(ids) > MAX_READ_BATCH:
+        raise InvalidSchemaError(
+            "too many captured interactions in one trace; read them individually",
+            reason=BATCH_TOO_LARGE,
+        )
+    response.headers["Cache-Control"] = "no-store"
+    if not ids:
+        return detail
+    access = ContentAccess(
+        scope=scope,
+        now=now,
+        request_id=correlation_id_of(request.scope),
+        method=request.method,
+        path=request.url.path,
+        denials=authz.denial_recorder,
+    )
+    # ONE audited batch read for the whole trace: the record lists every id, then decrypts.
+    contents = await content_reader.read_many(access, domain_id, ids, purpose)
+    spans: list[Span] = []
+    for span in detail.spans:
+        iid = by_span.get(span.span_id)
+        content = contents.get(iid) if iid is not None else None
+        if content is not None:
+            span = span.model_copy(update={"payload": content.model_dump(mode="json")})
+        spans.append(span)
+    return detail.model_copy(update={"spans": tuple(spans)})
+
+
 def build_router() -> APIRouter:
     router = APIRouter(tags=["replay"])
 
     @router.get("/domains/{domain_id}/traces", response_model=TracePage)
     async def list_traces(
         domain_id: DomainPath,
-        scope: ReadScope,
+        audit: ListAudit,
         reader: Reader,
         cursor: CursorQuery = None,
         page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     ) -> TracePage:
         try:
             page = await reader.list_traces(
-                scope.customer_id, domain_id, PageRequest(page_size=page_size, cursor=cursor)
+                audit.scope.customer_id, domain_id, PageRequest(page_size=page_size, cursor=cursor)
             )
         except NeuroSphereError:
             raise
@@ -189,13 +274,14 @@ def build_router() -> APIRouter:
             raise DependencyTransientError(
                 "trace archive is unavailable", reason="traces_unavailable"
             ) from exc
+        await audit.allowed([domain_id], len(page.items))
         return TracePage(items=page.items, next_cursor=page.next_cursor)
 
     @router.get("/domains/{domain_id}/traces/{trace_id}", response_model=TraceDetail)
     async def get_trace(
         domain_id: DomainPath,
         trace_id: TraceIdPath,
-        scope: ReadScope,
+        audit: TraceAudit,
         reader: Reader,
         policy: Policy,
         authz: Authz,
@@ -205,68 +291,21 @@ def build_router() -> APIRouter:
         purpose_code: PurposeCodeQuery = None,
         case_ref: CaseRefQuery = None,
     ) -> TraceDetail:
-        customer_id = scope.customer_id  # derived scope only
-        wants_bodies = include_payload and policy.allow_bodies
-        content_reader = (
-            InteractionContentReader.from_app_state(request.app.state) if wants_bodies else None
+        detail = await _trace_detail(
+            domain_id,
+            trace_id,
+            audit.scope,
+            reader,
+            policy,
+            authz,
+            request,
+            response,
+            include_payload,
+            purpose_code,
+            case_ref,
         )
-        now = datetime.fromtimestamp(authz.clock(), UTC)
-        # Only a holder of an unexpired interaction.read in this domain reaches content; anyone
-        # else gets the payload-free detail exactly as before (no error, no read, no record).
-        investigator = content_reader is not None and domain_id in domains_with_permission(
-            scope, Permission.INTERACTION_READ, now=now
-        )
-        # Purpose first: 422 before the trace or any content is read.
-        purpose = (
-            validate_purpose({"purpose_code": purpose_code, "case_ref": case_ref})
-            if investigator
-            else None
-        )
-        try:
-            records = await reader.get_trace(customer_id, domain_id, trace_id)
-        except NeuroSphereError:
-            raise
-        except Exception as exc:
-            raise DependencyTransientError(
-                "trace archive is unavailable", reason="traces_unavailable"
-            ) from exc
-        detail = assemble_trace(records, domain_id, trace_id)
-        if detail is None:
-            raise HTTPException(status_code=404, detail="not found")
-        if not wants_bodies:
-            return detail  # default: payload_state only, never a body
-        if content_reader is None:
-            return await _legacy_bodies(reader, records, detail, customer_id, domain_id)
-        if purpose is None:
-            return detail  # no interaction.read in this domain: payload-free, as before
-        by_span = _redacted_interactions(records, detail, domain_id)
-        ids = list(dict.fromkeys(by_span.values()))
-        if len(ids) > MAX_READ_BATCH:
-            raise InvalidSchemaError(
-                "too many captured interactions in one trace; read them individually",
-                reason=BATCH_TOO_LARGE,
-            )
-        response.headers["Cache-Control"] = "no-store"
-        if not ids:
-            return detail
-        access = ContentAccess(
-            scope=scope,
-            now=now,
-            request_id=correlation_id_of(request.scope),
-            method=request.method,
-            path=request.url.path,
-            denials=authz.denial_recorder,
-        )
-        # ONE audited batch read for the whole trace: the record lists every id, then decrypts.
-        contents = await content_reader.read_many(access, domain_id, ids, purpose)
-        spans: list[Span] = []
-        for span in detail.spans:
-            iid = by_span.get(span.span_id)
-            content = contents.get(iid) if iid is not None else None
-            if content is not None:
-                span = span.model_copy(update={"payload": content.model_dump(mode="json")})
-            spans.append(span)
-        return detail.model_copy(update={"spans": tuple(spans)})
+        await audit.allowed([domain_id], len(detail.spans))
+        return detail
 
     return router
 
