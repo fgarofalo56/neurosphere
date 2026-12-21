@@ -127,3 +127,117 @@ fetched do not state a maturity.
 | Azure AI Search vector leg | Built and tested offline against a fake service; disabled in practice (no verified row). Live run is open |
 | Embedding endpoint provider | Built and tested against recorded HTTP; disabled unless the matrix row for the model, cloud and region is supported |
 | `pgvector` | Not built. The `VectorRetriever` protocol is the seam for PRP-91; nothing here is verified about PostgreSQL vector support |
+
+## Turning it on
+
+Nothing below is needed for lexical search, which stays the default and the fallback on every
+platform. Hybrid needs two things: an approved embedding deployment and the search mode switch.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NS_SEARCH_MODE` | `lexical` | `hybrid` composes lexical plus vector ranking, only when the embedding provider is healthy |
+| `NS_SEARCH_VECTOR_INDEX` | unset | Separate Azure index name for the vector leg, so the lexical index is left alone |
+| `NS_EMBEDDING_PROVIDER` | `none` | `none`, `fixture` (deterministic hash vectors, test and local use only) or `endpoint` |
+| `NS_EMBEDDING_ENDPOINT` | unset | `https://{resource}.openai.azure.com` (Commercial) or `https://{resource}.openai.azure.us` (Government); no path, port or credentials |
+| `NS_EMBEDDING_DEPLOYMENT` | unset | Deployment name of the embedding model |
+| `NS_EMBEDDING_MODEL` | `text-embedding-3-small` | Or `text-embedding-3-large` |
+| `NS_EMBEDDING_REGION` | unset | Region of the deployment, used for the capability lookup |
+| `NS_EMBEDDING_SKU` | `Regional Standard` | Or `Data Zone Standard` |
+| `NS_EMBEDDING_DIMENSIONS` | model default | Optional smaller output size |
+| `NS_EMBEDDING_MAX_ITEMS_PER_REFRESH` | 2000 | Hard cap per index refresh (owner decision GD-30) |
+| `NS_EMBEDDING_MAX_ITEMS_PER_DAY` | 20000 | Hard cap per UTC day, queries included (owner decision GD-30) |
+| `NS_EMBEDDING_TIMEOUT_MS` | 1500 | Budget for one query embedding |
+
+What an operator must approve before turning it on: the embedding deployment (it is paid), the
+endpoint host inside the deployment's own cloud, and the two caps. The identity running the API
+needs `Cognitive Services OpenAI User` on the resource. There is no key setting: access is by
+managed identity only.
+
+### What the readiness page shows
+
+The optional component `embedding` is `ok` when a provider is composed, `disabled` when it is off or
+not allowed, and `failed` only for malformed settings (`embedding_settings_invalid`). A provider
+that is not allowed is never a readiness failure; its reason is on `app.state.embedding_runtime`
+and in the log: `embedding_capability_unavailable` (no supported matrix row for the model, cloud,
+region and SKU), `embedding_endpoint_cloud_mismatch`, `embedding_endpoint_not_approved`,
+`embedding_endpoint_invalid`, `embedding_deployment_missing`, `embedding_region_missing`,
+`embedding_credential_missing`. `SearchRuntime.hybrid_reason` says why hybrid was not composed.
+
+### What a search says about itself
+
+A hybrid search result carries `ranking` (`hybrid` or `lexical`), `signals_used` (`lexical`,
+`embedding`) and, after a fallback, `fallback_reason`. Each hit has `lexical_score` and
+`vector_score` (null when that leg did not return it). The reasons are `embedding_timeout` (the
+result is also marked partial), `embedding_budget_exhausted`, `embedding_model_mismatch`,
+`embedding_provider_error` and `embedding_disabled`. A search never errors because of embeddings.
+The catalog search API does not return these fields today (see "Not done").
+
+## Cost control
+
+Spend is capped before a call, not after. Each refresh may embed at most
+`NS_EMBEDDING_MAX_ITEMS_PER_REFRESH` documents and each UTC day at most
+`NS_EMBEDDING_MAX_ITEMS_PER_DAY` texts. Documents past a cap stay searchable lexically; they are
+remembered and retried at the end of the next refresh. Unchanged text is never embedded twice
+(a content-hash cache, keyed by model and text, holds digests only). Requests respect the vendor
+limits: at most 2,048 inputs, 300,000 tokens per request and 8,192 tokens per input (longer
+inputs are truncated). The token count is an estimate that errs high (one token per three bytes).
+The first refresh of a large catalog can exhaust the cap; the counter is visible in the log as
+counts, and no text, id or vector is logged.
+
+## Authorization and content
+
+Both legs trim by scope before ranking, so a document the caller cannot read cannot appear, move
+a fused rank, change `matched` or `partial`. The in-process index filters before scoring; the Azure
+leg carries the same OData filter in `preFilter` mode. Only three kinds of text reach the model
+endpoint: catalog entity text already indexed for search, docs passages, and task or query text.
+Interaction records, captured content, audit payloads and telemetry bodies are refused by type.
+Catalog descriptions can be sensitive to a customer, which is why the endpoint must be inside the
+deployment's cloud and approved by the operator.
+
+## Index change on Azure
+
+The vector field (`text_vector`, with `embedding_model` and `embedding_version`) is added to the
+index definition only when the Azure vector leg is composed, which needs a supported
+`ai_search.vector_search` matrix row. None is supported today, so no index changes. When one is:
+adding fields needs no rebuild per the verified facts, but an index created before about
+2023-10-15 does not support `preFilter` and must be recreated; set `NS_SEARCH_VECTOR_INDEX` to a new
+name and let the existing indexer fill it. Roll back by unsetting `NS_SEARCH_MODE` and
+`NS_EMBEDDING_PROVIDER`; the vector fields are then ignored. Deleting a vector index is an operator
+step.
+
+## In-process index size
+
+Measured on a developer machine with 10,000 in-scope documents (one run, 15 queries, pure Python
+over normalised vectors): 64 dimensions p95 about 70 ms; 1,536 dimensions p95 about 590 ms. Treat
+the in-process index as small-deployment only; at 1,536 dimensions and a few thousand documents it
+is already a large share of a one second search budget. The candidate cap is 20,000 documents.
+
+## Offline evaluation
+
+`tests/evals/semantic_retrieval` runs the PRP-80 `docs_howto` questions through BM25 and through
+hybrid and writes recall at 1, 3 and 5 and the rank of the expected source to
+`docs/evidence/semantic-retrieval/2026-12-21/results.json`. With the Fixture provider this is a
+plumbing check, not a quality claim: the hash vectors are not a semantic model, and the numbers
+there show only that both legs, the fusion and the metrics run and repeat exactly. A quality
+statement needs the live run with a real deployment, which is open.
+
+## Open gates
+
+| Gate | Status | Owner |
+|---|---|---|
+| Live embedding call against an approved deployment, and a quality evaluation with real embeddings | OPEN (needs `NS_LIVE_APPROVED=1`, a paid deployment, the item cap and expected cost stated first) | PRP-136 |
+| Live Azure AI Search vector query, `preFilter` behaviour on a real index, 10,000 document latency | OPEN | PRP-64 |
+| Azure AI Search vector search in Azure Government | Not found in the documentation; stays disabled | none |
+
+## Not done
+
+- The agent matcher's `embedding` signal is only a pure function (`matching/embedding_signal.py`).
+  Wiring it needs `embedding` added to the contract enum `signal_name` (and room in
+  `signals_unavailable`, now at its maximum of 8), and edits to `matching/service.py` and
+  `matching/settings.py`.
+- `search_docs` ranks hybrid when it is given a `HybridDocsSearcher`; the API composition that
+  builds the docs corpus (`neurosphere_api/copilot/tooling.py`) does not construct one yet.
+- The catalog search response (`GraphResult`) does not carry `ranking`, `signals_used` or
+  `fallback_reason`; they are on `SearchResult` inside the process.
+- `AgentVectorSimilarity` is not wired into the duplicates worker role.
+- `pgvector` for PRP-91: the `VectorRetriever` protocol is the seam; nothing is built or verified.
