@@ -130,6 +130,7 @@ def test_unconfigured_write_targets_are_empty_and_a_dry_run_reports_no_write_tar
                 "deploy-orchestrator",
                 "platform-control",
                 "unity-catalog-lineage-push",  # PRP-121
+                "github-issues",  # PRP-133
             }
         )
         == SUPPORTED_WRITE_CONNECTORS
