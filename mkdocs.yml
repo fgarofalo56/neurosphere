@@ -165,6 +165,7 @@ nav:
       - runbooks/interaction-audit.md
       - runbooks/governance-policy.md
       - runbooks/risk-register.md
+      - runbooks/cards-and-safety-records.md
       - runbooks/incidents.md
       - runbooks/attestation-campaigns.md
       - runbooks/gateway-enforcement.md

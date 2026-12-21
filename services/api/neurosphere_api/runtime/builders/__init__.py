@@ -439,6 +439,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         analytics,
         attestation,
         authz,
+        cards,
         catalog_revisions,
         copilot,
         data,
@@ -489,6 +490,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         tool_guard.BUILDER,  # PRP-113: after planes, copilot, mcp and governance
         governance_decide.BUILDER,  # PRP-114: after governance, admin_platform, notifications
         governance_checks.BUILDER,  # PRP-129: optional; reads the risk and governance planes
+        cards.BUILDER,  # PRP-131: optional; after data, risk and governance (reads their planes)
         admin.BUILDER,
         analytics.BUILDER,
     )

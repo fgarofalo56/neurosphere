@@ -66,6 +66,8 @@ carries a reason code. The item ids are stable:
 | `optional.incidents` | `incidents` | as above | as above (`setting_off`, `audit_unavailable`, `incidents_memory_not_local`, `incidents_settings_invalid`) |
 | `optional.attestation` | `attestation` | as above | as above (`setting_off`, `audit_unavailable`, `catalog_unavailable`, `attestation_memory_not_local`, `attestation_settings_invalid`) |
 | `optional.governance_checks` | `governance_checks` | as above | as above (`governance_checks_settings_invalid`); settings in `docs/integrations/cicd.md` |
+| `optional.safety_evaluations` | `safety_evaluations` | as above | as above (`setting_off`, `catalog_unavailable`, `audit_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`); see `runbooks/cards-and-safety-records.md` |
+| `optional.cards` | `cards` | as above | as above (`setting_off`, `catalog_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`) |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |

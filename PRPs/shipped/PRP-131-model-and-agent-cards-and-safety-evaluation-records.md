@@ -1,6 +1,7 @@
 ---
 name: PRP-131-model-and-agent-cards-and-safety-evaluation-records
-status: backlog
+status: shipped
+shipped: 2026-12-21
 priority: P2
 order: 131
 review: required
@@ -243,23 +244,49 @@ Running red-team or safety tests; grading, scoring or certifying safety; a "safe
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 3 and 4 are ASSUMPTIONS for plan approval)
+- [x] All clarification questions are decided (row 3 verified against the merged contract: `dataset` exists)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | prp-131-cards-safety-records | `neurosphere_core.evaluation.safety` (store, Cosmos twin, reader, recorder, from-evaluation), `packages/core/tests/safety_records` (58 tests); containers `safety_evaluation_records` and `product_usage` in the registry, compose export, PostgreSQL migration 0004, parity pins |
+| 2 | done | prp-131-cards-safety-records | `services/api/neurosphere_api/evaluation/safety`, `services/api/tests/cards_api/{test_safety_routes,test_evidence_pointers}.py` |
+| 3 | done | prp-131-cards-safety-records | `neurosphere_core.cards`, `packages/core/tests/system_cards` (24 tests) |
+| 4 | done | prp-131-cards-safety-records | `services/api/neurosphere_api/cards`, `runtime/builders/cards.py` after `governance_checks`; components `safety_evaluations` and `cards`; readiness, non-Azure, composition, container-binding and builder-order pins |
+| 5 | done | prp-131-cards-safety-records | `tests/security/authz/test_cards_and_safety.py` (88 tests) |
+| 6 | done | prp-131-cards-safety-records | `frontend/src/features/cards`, mock handler, e2e spec, a11y sample, nav, manifest, hosted and real-stack expectations |
+| 7 | done | prp-131-cards-safety-records | runbook, mkdocs nav, system-settings rows, Tier-3 regeneration, changelog fragment |
 
 ## Completion note (filled at ship)
-- Date, PR:
+- Date and PR: 2026-12-21, PR #668 (branch `prp-131-cards-safety-records`).
+- Contract names used as generated (no contract edit): `SafetyEvaluationRecord` (with the optional `dataset` {dataset_id, dataset_version}, so the clarification 3 fallback was not needed; the `dataset:<id>@<version>` pointer is also written for from-evaluation records) and `SystemCard` / `SystemCardField`.
+- Provided names (for PRP-129, 108 and 134 authors):
+  - Core `neurosphere_core.evaluation.safety`: `SafetyEvaluationStore` (create-only, idempotent by record id, a different request digest is `safety_record_conflict`), `InMemorySafetyEvaluationStore`, `cosmos_store.CosmosSafetyEvaluationStore` / `safety_store_on_database(database)`, `SafetyEvaluationReader.latest_for(scope, subject_id, domain_id=None)` returning `LatestSafetyRecord(record, reason)` (reason `no_safety_record`) and `.list_for(scope, subject_id, limit=, domain_id=)` returning `SafetyRecordList(items, truncated)`, `SafetyRecordService` (`record`, `record_from_evaluation`, `list_records`, `.reader`), `record_from_evaluation_result(result, recorded_by, now)`.
+  - Core `neurosphere_core.cards`: `CardBuilder.build(scope, domain, subject_id)` returning a `SystemCard` or `None`, `build_with_context` returning `BuiltCard(card, safety_records, safety_truncated, template_version)`, `CARD_TEMPLATE_VERSION` ("1"), `AGENT_FIELDS`, `MODEL_FIELDS`, `DISCLAIMER`, `render_markdown(card, template_version=, safety_records=)`.
+  - App state `app.state.safety_evaluations` (a `SafetyRecordService`, `.reader` for PRP-129) with `safety_evaluations_off_reason`, and `app.state.card_builder` with `card_builder_off_reason`; optional components `safety_evaluations` and `cards`.
+  - Routes: `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records` (GET list, POST record) and `.../records/from-evaluation/{evaluation_id}` (POST); `/api/v1/cards/domains/{domain}/agent-versions/{id}` and `/model-deployments/{id}` (GET); exports at `/api/v1/cards/domains/{domain}/exports/agent-versions/{id}` and `/exports/model-deployments/{id}` with `?format=json|markdown`.
+  - Audit operations `safety.record`, `safety.record_from_evaluation`, `card.export` (reads: `safety.list`, `card.read`).
+  - Containers `safety_evaluation_records` (`/customer_id` + `/domain_id`) and, declared for PRP-134, `product_usage` (`/customer_id`, per-item TTL, module `neurosphere_core.product_metrics.cosmos_store`). PostgreSQL migration `0004_safety_records.sql` creates both tables.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+  - Export is a separate route (`.../exports/...`) instead of `?format=` on the read route: the permission of a route is declared statically (`data.read` to read, `data.export` to export), and the permission must be checked before the subject is looked up. The read route returns the JSON card without a format parameter.
+  - The idempotency key is a body field (`idempotency_key`, 16 to 128 characters), like the other write routes in the repo. The record id covers customer, domain, subject, recording principal and the key; a replay returns 200 with the stored record and writes no audit record.
+  - A card is a `SystemCard` plus page fields (`CardView` subclass: labels, customer-authored field ids, template version, disclaimer, safety records). `export_sha256` covers the card document only (kind, subject, template version, fields, scope note); `generated_at` and the card id are excluded so identical facts give identical hashes.
+  - `scope_note` (`source_scope_limited`) is set from the reader's permissions (no risk read or no policy read in the domain), never from whether data exists, so it cannot reveal a hidden record.
+  - An agent id resolves to its current version: the card subject stays the agent id, a `current_version` row names the version, and evaluation, safety and policy rows read the version.
+  - Truncation shows as a `truncated_catalog`, `truncated_evaluation` or `truncated_policy` row (the contract has no truncated flag).
+  - The record routes accept agent versions and model deployments only; an agent id is 422 `safety_subject_kind_unsupported` after the permission check.
+  - Export fails closed when the audit store cannot take the `card.export` record (503 `audit_unavailable`); card and record reads follow the repo rule that a failed allowed-read audit never blocks a read.
+  - The export routes depend on `audited_read` for permission and scope (so the read-audit coverage test of PRP-83 holds) but write their own `card.export` record with the hash instead of the generic allowed-read record.
+  - Frontend: one page `/cards` (kind and subject id in the query string) instead of several routes; exports use the admin download transport (bearer header, no token in a URL).
+- Out-of-ownership files and why:
+  - `packages/adapters-postgres/neurosphere_adapters_postgres/schema/versions/{0004_safety_records.sql,manifest.json}` and `packages/adapters-postgres/tests/test_pg_schema.py`: `test_every_container_has_a_migrated_table` fails without the migration (same as PRP-127).
+  - `packages/core/tests/stores_registry/test_registry.py` and `tests/unit/hosted_demo/test_cosmos_container_drift.py` (49 to 51 containers): parity pins for the two new containers.
+  - `services/api/tests/runtime_api/test_readiness.py`, `runtime_backends/test_non_azure_composition.py`, `runtime_gateway_builder/test_gateway_builder.py`, `governance_policy_api/test_builder.py` (builder order: cards sits before admin), the five composition goldens and `runtime_backends/goldens/container_bindings.json`.
+  - `services/api/tests/runtime_routes/{manifest_calls.py,test_manifest_routes_serve.py}` and `tests/integration/real_stack/test_manifest_routes.py` (82 routes), `frontend/src/app/{navGroups.test.ts,shell.test.tsx}` (Governance group), `frontend/tests/hosted/nav-expectations.json`, `frontend/tests/real-stack/routes.spec.ts`.
+  - `docs/runbooks/system-settings.md` (two readiness rows).
+  - Tier-3 files regenerated in the close-out commit: `services/api/openapi.json`, `docs/reference/**`, `PRPs/PRP-MASTER-neurosphere.md`, `PRPs/INDEX.md`, `PRPs/EXECUTION-PLAN.md`.
+- Descoped items: none.
+- OPEN gates: hosted card page walk (operator-run), Cosmos emulator round trip (no compose stack was run; the Cosmos store is covered with a stateful fake container), visual baselines (Docker only, not run), `infra/bicep/modules/cosmos.bicep` was not touched (the demo Bicep inlines the registry export). Issue 666.
+- Env vars for the operator: `NS_CARDS_ENABLED` (default `true`; `false` turns both components off) and `NS_CARDS_BACKEND` (`cosmos` default, `memory` only under `NS_ENV=local`). Hosted needs the IaC step applied so `safety_evaluation_records` exists before the API starts.
+- Follow-up issues: 664 (feed `SafetyEvaluationReader` into PRP-129's `safety_evaluated` check and the approval view), 665 (PostgreSQL store for `safety_evaluation_records`, PRP-90/91), 666 (OPEN gates), 667 (links to a card from catalog, map and approval pages).
+- Product check (can an operator use it without editing files): yes in the console. A steward opens `/cards`, enters a subject id, reads the card with a source per row, records a result with the dialog or derives one from a stored evaluation, and exports JSON or Markdown. The page needs a typed subject id until issue 667 adds links to it.

@@ -94,6 +94,8 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.incidents.disabled": "ok",
         "composition.attestation.disabled": "ok",
         "composition.governance_checks.disabled": "ok",
+        "composition.safety_evaluations.disabled": "ok",
+        "composition.cards.disabled": "ok",
     }
     assert composed.registry.ready
 
@@ -220,6 +222,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
         "tool_guard",
         "governance_decide",
         "governance_checks",
+        "cards",
         "admin",
         "analytics",
     ]
@@ -272,6 +275,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
         "tool_guard",
         "governance_decide",
         "governance_checks",
+        "cards",
         "admin",
         "analytics",
     ]

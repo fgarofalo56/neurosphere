@@ -335,6 +335,23 @@ CONTAINERS: Final[tuple[ContainerSpec, ...]] = (
         "neurosphere_core.risk.cosmos_store",
         notes="declared by PRP-127 for PRP-130 (attestation campaigns); PRP-130 builds the store",
     ),
+    # --- W32 stores owner: PRP-131 (safety records) and PRP-134 (product usage) -----------------
+    ContainerSpec(
+        "safety_evaluation_records",
+        _CUSTOMER_DOMAIN,
+        "neurosphere_core.evaluation.safety.cosmos_store",
+        notes=(
+            "PRP-131: immutable SafetyEvaluationRecord documents, id is the record id; counts, "
+            "tokens and evidence pointers only, never attack or output text"
+        ),
+    ),
+    ContainerSpec(
+        "product_usage",
+        _CUSTOMER,
+        "neurosphere_core.product_metrics.cosmos_store",
+        default_ttl=TTL_PER_ITEM,
+        notes="declared by PRP-131 for PRP-134 (usage digests); per-item ttl, no user identifiers",
+    ),
 )
 
 

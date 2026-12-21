@@ -29,6 +29,12 @@ def test_create_app_mounts_the_two_read_routes() -> None:
         f"{PREFIX}/domains/{{domain}}/calibration-samples": ["get"],
         f"{PREFIX}/domains/{{domain}}/quality": ["get"],
         f"{PREFIX}/domains/{{domain}}/results": ["get"],
+        # PRP-131: safety-evaluation records share the evaluation prefix.
+        f"{PREFIX}/safety/domains/{{domain}}/subjects/{{subject_id}}/records": ["get", "post"],
+        (
+            f"{PREFIX}/safety/domains/{{domain}}/subjects/{{subject_id}}"
+            "/records/from-evaluation/{evaluation_id}"
+        ): ["post"],
     }
 
 

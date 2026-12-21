@@ -451,6 +451,8 @@ const ENTRIES: readonly Entry[] = [
   // The stand-in stack never runs the sandbox seed: status answers 200 with available false
   // (sandbox_not_seeded) and the page says so. It used to be an allowed 503 (issue 560).
   { route: "/sandbox" },
+  // PRP-131: the card page opens on a form; a card needs a subject id the operator enters.
+  { route: "/cards" },
   // PRP-127: the register's list links to each system.
   { route: "/risk", rows: "risk-system-row" },
   { route: "/risk/system", via: { list: "/risk", link: "a[href^='/risk/system']" } },

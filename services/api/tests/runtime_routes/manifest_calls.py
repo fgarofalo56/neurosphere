@@ -253,6 +253,9 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall(_INCIDENTS + "/{incident_id}", needs=("incident_id",)),
     ),
     "/incidents/rules": (*_SHELL, ApiCall("/api/v1/admin/alert-rules")),
+    # PRP-131: the card page opens on a form; a card needs a subject id the operator enters, so the
+    # page issues no card read on render.
+    "/cards": (*_SHELL,),
     # PRP-130: attestations (frontend/src/features/attestation/data.ts). The lists answer 200
     # ``available: false`` when attestations are off; the detail opens the newest campaign.
     "/attestations": (*_SHELL, ApiCall(_ATTEST + "/obligations", q(mine="true", limit=200))),

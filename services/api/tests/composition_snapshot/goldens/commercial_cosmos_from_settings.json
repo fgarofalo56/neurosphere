@@ -27,6 +27,7 @@
     "tool_guard",
     "governance_decide",
     "governance_checks",
+    "cards",
     "admin",
     "analytics"
   ],
@@ -112,6 +113,12 @@
     "authz": {
       "reason": null,
       "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "cards": {
+      "reason": null,
+      "required": false,
       "state": "ok",
       "step": false
     },
@@ -296,6 +303,12 @@
       "step": false
     },
     "risk_register": {
+      "reason": null,
+      "required": false,
+      "state": "ok",
+      "step": false
+    },
+    "safety_evaluations": {
       "reason": null,
       "required": false,
       "state": "ok",
@@ -707,6 +720,13 @@
     "GET /api/v1/incidents/{incident_id}/tickets get_incident_tickets",
     "POST /api/v1/incidents/{incident_id}/tickets/draft draft_incident_ticket",
     "POST /api/v1/incidents/{incident_id}/tickets/link link_incident_ticket",
+    "GET /api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id:path}/records list_records",
+    "POST /api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id:path}/records record",
+    "POST /api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id:path}/records/from-evaluation/{evaluation_id:path} record_from_evaluation",
+    "GET /api/v1/cards/domains/{domain}/agent-versions/{subject_id:path} agent_card",
+    "GET /api/v1/cards/domains/{domain}/model-deployments/{subject_id:path} model_card",
+    "GET /api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id:path} export_agent_card",
+    "GET /api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id:path} export_model_card",
     "Route /mcp Starlette"
   ],
   "shared": {
@@ -1158,6 +1178,33 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "card_builder": {
+      "class": "neurosphere_core:CardBuilder",
+      "reaches": [
+        "neurosphere_api:SearchRuntime",
+        "neurosphere_core:AiSystemStore",
+        "neurosphere_core:CardSources",
+        "neurosphere_core:CatalogIndexer",
+        "neurosphere_core:CompositeIndexSink",
+        "neurosphere_core:CosmosBackend",
+        "neurosphere_core:CosmosCatalogRepository",
+        "neurosphere_core:CosmosDocumentBackend",
+        "neurosphere_core:CosmosEvaluationStore",
+        "neurosphere_core:CosmosSafetyEvaluationStore",
+        "neurosphere_core:CosmosViolationStore",
+        "neurosphere_core:DeterminationStore",
+        "neurosphere_core:ImpactAssessmentStore",
+        "neurosphere_core:IndexingCatalogRepository",
+        "neurosphere_core:RiskRegisterReader",
+        "neurosphere_core:RiskStores",
+        "neurosphere_core:SafetyEvaluationReader",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "card_builder_off_reason": {
+      "class": "none"
     },
     "catalog_clock": {
       "class": "function"
@@ -1926,6 +1973,25 @@
       ]
     },
     "risk_register_off_reason": {
+      "class": "none"
+    },
+    "safety_evaluations": {
+      "class": "neurosphere_core:SafetyRecordService",
+      "reaches": [
+        "neurosphere_core:AuditRepository",
+        "neurosphere_core:ChainLocks",
+        "neurosphere_core:CosmosAuditStore",
+        "neurosphere_core:CosmosEvaluationStore",
+        "neurosphere_core:CosmosSafetyEvaluationStore",
+        "neurosphere_core:EventHubsSiemSink",
+        "neurosphere_core:SafetyEvaluationReader",
+        "neurosphere_core:SiemExporter",
+        "neurosphere_core:SiemSinkHealth",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
+    "safety_evaluations_off_reason": {
       "class": "none"
     },
     "sandbox_repository": {

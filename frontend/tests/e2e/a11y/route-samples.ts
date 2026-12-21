@@ -19,6 +19,7 @@ import { INTERACTION_ID } from "../../mock-api/features/interactions.ts";
 import { APPROVAL_ENTITY } from "../../mock-api/features/catalog-approval.ts";
 import { DOMAIN_MAP_INCIDENT } from "../../mock-api/features/map-topology.ts";
 import { RISK_SYSTEM_ID } from "../../mock-api/features/risk.ts";
+import { CARD_SUBJECT } from "../../mock-api/features/cards.ts";
 import { INCIDENT_ID } from "../../mock-api/features/incidents.ts";
 import { CAMPAIGN_ID } from "../../mock-api/features/attestation.ts";
 
@@ -270,6 +271,13 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     name: "AI system detail",
     url: `/risk/system?${q(`&system=${RISK_SYSTEM_ID}`)}`,
     ready: "[data-testid='recorded-tier']",
+    persona: "Steward",
+  },
+  {
+    pattern: "/cards",
+    name: "agent and model card",
+    url: `/cards?${q(`&kind=agent-versions&subject=${encodeURIComponent(CARD_SUBJECT)}`)}`,
+    ready: "[data-testid='card-row']",
     persona: "Steward",
   },
   { pattern: "/sandbox", name: "sandbox page", url: `/sandbox?${q()}`, ready: "main h1" },

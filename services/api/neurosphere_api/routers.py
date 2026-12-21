@@ -337,6 +337,18 @@ def _register_risk(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_safety_records(registry: RouterRegistry) -> None:
+    from neurosphere_api.evaluation.safety import register
+
+    register(registry)
+
+
+def _register_cards(registry: RouterRegistry) -> None:
+    from neurosphere_api.cards import register
+
+    register(registry)
+
+
 def _register_catalog_revisions(registry: RouterRegistry) -> None:
     from neurosphere_api.catalog.revisions import register
 
@@ -504,6 +516,8 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_attestation,
     _register_governance_checks,
     _register_incident_tickets,
+    _register_safety_records,
+    _register_cards,
 )
 
 

@@ -27,6 +27,7 @@
     "/attestations/campaigns",
     "/attestations/campaigns/detail",
     "/audit",
+    "/cards",
     "/catalog",
     "/catalog/access",
     "/catalog/edge",
