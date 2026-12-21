@@ -120,8 +120,9 @@ class InMemoryUsageStore:
             import asyncio
 
             await asyncio.sleep(self.delay_seconds)
-        if self.fail is not None:
-            raise self.fail
+        failure = self.fail
+        if isinstance(failure, Exception):
+            raise failure
 
     async def record_active_user(
         self, customer_id: str, week: str, digest: str, *, ttl_seconds: int
