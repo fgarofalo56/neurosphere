@@ -34,9 +34,16 @@ PREFIX: Final = "/api/v1/admin/platform"
 
 def register(registry: RouterRegistry) -> None:
     """Router-registry hook (``neurosphere_api/routers.py``)."""
-    from neurosphere_api.admin.platform import budgets, domains, price_sheets, review_policy
+    from neurosphere_api.admin.platform import (
+        budgets,
+        domains,
+        price_sheets,
+        residency,
+        review_policy,
+    )
 
     registry.register(f"{PREFIX}/domains", domains.build_router())
+    registry.register(f"{PREFIX}/residency", residency.build_router())
     registry.register(f"{PREFIX}/budgets", budgets.build_router())
     registry.register(f"{PREFIX}/price-sheets", price_sheets.build_router())
     registry.register(f"{PREFIX}/review-policy", review_policy.build_router())
