@@ -21,11 +21,36 @@ param publicNetworkAccess string = 'Disabled'
 @allowed(['Provisioned', 'Serverless'])
 param capacityMode string = 'Provisioned'
 
+@description('Key Vault URI (https, ends in the vault DNS suffix) that holds the customer-managed key. Used only with cmkKeyName.')
+param cmkKeyVaultUri string = ''
+
+@description('Name of the Key Vault key (no version) for customer-managed-key encryption of the created account. Empty keeps platform-managed keys (the default). Needs cmkKeyVaultUri and cmkIdentityId.')
+param cmkKeyName string = ''
+
+@description('Resource id of the user-assigned managed identity that reads the key (Key Vault get, wrapKey, unwrapKey). Required with cmkKeyName; a system-assigned identity is not offered.')
+param cmkIdentityId string = ''
+
+var cmkEnabled = !empty(cmkKeyName)
+// Deliberate deploy-time failure (same pattern as main.bicep): a key without its vault or identity.
+var cmkGate = { ok: '' }
+var cmkGuard = cmkGate[(cmkEnabled && empty(cmkKeyVaultUri)) ? 'cmk_key_requires_cmkKeyVaultUri' : ((cmkEnabled && empty(cmkIdentityId)) ? 'cmk_key_requires_cmkIdentityId' : 'ok')]
+// Cosmos wants the key URI without a version and without a trailing slash.
+var cmkVaultBase = endsWith(cmkKeyVaultUri, '/') ? take(cmkKeyVaultUri, length(cmkKeyVaultUri) - 1) : cmkKeyVaultUri
+var cmkKeyUri = '${cmkVaultBase}/keys/${cmkKeyName}${cmkGuard}'
+
 resource account 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = if (empty(reuse)) {
   name: name
   location: location
   kind: 'GlobalDocumentDB'
   tags: tags
+  identity: cmkEnabled
+    ? {
+        type: 'UserAssigned'
+        userAssignedIdentities: {
+          '${cmkIdentityId}': {}
+        }
+      }
+    : null
   properties: union(
     {
       databaseAccountOfferType: 'Standard'
@@ -44,7 +69,15 @@ resource account 'Microsoft.DocumentDB/databaseAccounts@2024-11-15' = if (empty(
       }
     },
     // 2024-11-15 has no properties.capacityMode; serverless is the EnableServerless capability.
-    capacityMode == 'Serverless' ? { capabilities: [{ name: 'EnableServerless' }] } : {}
+    capacityMode == 'Serverless' ? { capabilities: [{ name: 'EnableServerless' }] } : {},
+    // Customer-managed key (API 2021-11-15 or later): absent unless cmkKeyName is set, so the
+    // platform-managed default is unchanged.
+    cmkEnabled
+      ? {
+          keyVaultKeyUri: cmkKeyUri
+          defaultIdentity: 'UserAssignedIdentity=${cmkIdentityId}'
+        }
+      : {}
   )
 }
 
