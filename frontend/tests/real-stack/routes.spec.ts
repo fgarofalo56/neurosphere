@@ -445,6 +445,13 @@ const ENTRIES: readonly Entry[] = [
     via: { list: "/incidents", link: "a[href^='/incidents/detail']" },
   },
   { route: "/incidents/rules", rows: "alert-rule-row" },
+  // PRP-130: the campaigns list links to each campaign; the owner's list holds their obligations.
+  { route: "/attestations", rows: "attestation-row" },
+  { route: "/attestations/campaigns", rows: "campaign-row" },
+  {
+    route: "/attestations/campaigns/detail",
+    via: { list: "/attestations/campaigns", link: "a[href^='/attestations/campaigns/detail']" },
+  },
   workspace("admin"),
   workspace("analyst"),
   workspace("auditor"),
@@ -474,6 +481,10 @@ const NO_DATA: Readonly<Record<string, string>> = {
   "/incidents": "no incident until an operator defines an alert rule and a signal matches",
   "/incidents/detail": "no incident until an operator defines an alert rule and a signal matches",
   "/incidents/rules": "no alert rule until an operator defines one",
+  // PRP-130: no seed defines a campaign, so nothing is asked of anyone.
+  "/attestations": "no attestation until a steward activates a campaign and the worker runs",
+  "/attestations/campaigns": "no campaign until a steward creates one",
+  "/attestations/campaigns/detail": "no campaign until a steward creates one",
 };
 
 const manifest = JSON.parse(

@@ -48,6 +48,11 @@ const DETAIL_VIA: Readonly<Record<string, { list: string; link: string }>> = {
   "/risk/system": { list: "/risk", link: 'a[href*="/risk/system"]' },
   // PRP-132: the incident list links to each incident.
   "/incidents/detail": { list: "/incidents", link: 'a[href*="/incidents/detail"]' },
+  // PRP-130: the campaigns list links to each campaign.
+  "/attestations/campaigns/detail": {
+    list: "/attestations/campaigns",
+    link: 'a[href*="/attestations/campaigns/detail"]',
+  },
 };
 
 /** A detail route whose id arrives in the URL and that no list page links to. */

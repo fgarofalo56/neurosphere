@@ -56,6 +56,8 @@ const PREVIOUS_ENTRIES: readonly (readonly [string, string])[] = [
   ["/compliance", "Compliance evidence"],
   ["/risk", "AI system register"],
   ["/incidents", "Incidents"],
+  ["/attestations", "Attestations"],
+  ["/attestations/campaigns", "Attestation campaigns"],
   ["/deploy", "Deployment"],
   ["/deploy/capabilities", "Capabilities"],
   ["/admin/execution-control", "Execution control"],
@@ -94,7 +96,7 @@ describe("nav groups", () => {
       ["Agents", 6],
       ["Quality", 3],
       ["Review & curation", 6],
-      ["Governance", 12],
+      ["Governance", 14],
       ["Reports", 1],
       ["Platform", 4],
       ["Admin", ADMIN_AREAS.length],
@@ -133,6 +135,8 @@ describe("nav groups", () => {
       "Compliance evidence",
       "AI system register",
       "Incidents",
+      "Attestations",
+      "Attestation campaigns",
     ]);
     expect(labelsIn(items, "Platform")).toEqual([
       "Deployment",

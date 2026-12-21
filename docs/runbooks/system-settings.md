@@ -64,6 +64,7 @@ carries a reason code. The item ids are stable:
 | `optional.governance_decide` | `governance_decide` | as above | as above |
 | `optional.risk_register` | `risk_register` | as above | as above (`setting_off`, `audit_unavailable`, `catalog_unavailable`, `risk_memory_not_local`) |
 | `optional.incidents` | `incidents` | as above | as above (`setting_off`, `audit_unavailable`, `incidents_memory_not_local`, `incidents_settings_invalid`) |
+| `optional.attestation` | `attestation` | as above | as above (`setting_off`, `audit_unavailable`, `catalog_unavailable`, `attestation_memory_not_local`, `attestation_settings_invalid`) |
 | `optional.governance_checks` | `governance_checks` | as above | as above (`governance_checks_settings_invalid`); settings in `docs/integrations/cicd.md` |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |

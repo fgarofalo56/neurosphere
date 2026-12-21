@@ -30,6 +30,7 @@ EXPECTED_ROLES = (
     "actions",
     "aggregates",
     "alerting",
+    "attestation",
     "azure_monitor_ai",
     "billing_export",
     "budget_eval",

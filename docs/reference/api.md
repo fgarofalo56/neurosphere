@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `9fdbe53ea753477d9d21bc85c4f37418b1dc5077`. Generated: 2026-12-20.
+> Source commit: `c2c0020cd07a948fbd03f200dd6629f8227827c0`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 346 operations on 295 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 355 operations on 303 paths.
 
 ## Status and verification
 
@@ -117,6 +117,15 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | alert-rules | GET | `/api/v1/admin/alert-rules/{alert_rule_id}` | Get Rule |
 | alert-rules | PUT | `/api/v1/admin/alert-rules/{alert_rule_id}` | Update Rule |
 | alert-rules | POST | `/api/v1/admin/alert-rules/{alert_rule_id}/disable` | Disable Rule |
+| attestation | GET | `/api/v1/catalog/attestations/domains/{domain}/campaigns` | List Campaigns |
+| attestation | POST | `/api/v1/catalog/attestations/domains/{domain}/campaigns` | Create Campaign |
+| attestation | GET | `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}` | Get Campaign |
+| attestation | POST | `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/activate` | Activate Campaign |
+| attestation | POST | `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/close` | Close Campaign |
+| attestation | GET | `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/evidence` | Campaign Evidence |
+| attestation | GET | `/api/v1/catalog/attestations/domains/{domain}/obligations` | List Obligations |
+| attestation | GET | `/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}` | Get Obligation |
+| attestation | POST | `/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}/attest` | Attest |
 | audit | GET | `/api/v1/audit/chains/{chain_id}/records` | List Audit Records |
 | audit | GET | `/api/v1/audit/chains/{chain_id}/verify` | Verify Audit Chain |
 | audit | GET | `/api/v1/audit/denials` | List Audit Denials |
@@ -1004,6 +1013,73 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Disable Rule
 - Parameters: `alert_rule_id` (path, required), `If-Match` (header)
 - Responses: `200` `RuleView`; `422` `HTTPValidationError`
+
+### Tag: attestation
+
+#### GET `/api/v1/catalog/attestations/domains/{domain}/campaigns`
+
+- Operation id: `list_campaigns_api_v1_catalog_attestations_domains__domain__campaigns_get`
+- Summary: List Campaigns
+- Parameters: `domain` (path, required), `status` (query), `limit` (query)
+- Responses: `200` `CampaignList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/attestations/domains/{domain}/campaigns`
+
+- Operation id: `create_campaign_api_v1_catalog_attestations_domains__domain__campaigns_post`
+- Summary: Create Campaign
+- Parameters: `domain` (path, required)
+- Request body: application/json: `CampaignBody` (required)
+- Responses: `201` `CampaignView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}`
+
+- Operation id: `get_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__get`
+- Summary: Get Campaign
+- Parameters: `domain` (path, required), `campaign_id` (path, required)
+- Responses: `200` `CampaignView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/activate`
+
+- Operation id: `activate_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__activate_post`
+- Summary: Activate Campaign
+- Parameters: `domain` (path, required), `campaign_id` (path, required), `If-Match` (header)
+- Responses: `200` `CampaignView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/close`
+
+- Operation id: `close_campaign_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__close_post`
+- Summary: Close Campaign
+- Parameters: `domain` (path, required), `campaign_id` (path, required), `If-Match` (header)
+- Responses: `200` `CampaignView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/attestations/domains/{domain}/campaigns/{campaign_id}/evidence`
+
+- Operation id: `campaign_evidence_api_v1_catalog_attestations_domains__domain__campaigns__campaign_id__evidence_get`
+- Summary: Campaign Evidence
+- Parameters: `domain` (path, required), `campaign_id` (path, required)
+- Responses: `200` `EvidenceView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/attestations/domains/{domain}/obligations`
+
+- Operation id: `list_obligations_api_v1_catalog_attestations_domains__domain__obligations_get`
+- Summary: List Obligations
+- Parameters: `domain` (path, required), `mine` (query), `campaign_id` (query), `status` (query), `after` (query), `limit` (query)
+- Responses: `200` `ObligationList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}`
+
+- Operation id: `get_obligation_api_v1_catalog_attestations_domains__domain__obligations__attestation_id__get`
+- Summary: Get Obligation
+- Parameters: `domain` (path, required), `attestation_id` (path, required)
+- Responses: `200` `ObligationView`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/catalog/attestations/domains/{domain}/obligations/{attestation_id}/attest`
+
+- Operation id: `attest_api_v1_catalog_attestations_domains__domain__obligations__attestation_id__attest_post`
+- Summary: Attest
+- Parameters: `domain` (path, required), `attestation_id` (path, required), `If-Match` (header)
+- Request body: application/json: `AttestBody` (required)
+- Responses: `200` `ObligationView`; `422` `HTTPValidationError`
 
 ### Tag: audit
 

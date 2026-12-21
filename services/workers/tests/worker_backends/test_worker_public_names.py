@@ -61,6 +61,6 @@ def test_build_pipeline_deps_keeps_its_signature() -> None:
 
 
 def test_the_builders_mapping_and_runtime_config_keep_their_shape() -> None:
-    assert len(factories.BUILDERS) == 18  # PRP-132 added alerting
+    assert len(factories.BUILDERS) == 19  # PRP-130 added attestation
     fields = [field for field in factories.RuntimeConfig.__dataclass_fields__]
     assert fields == ["settings", "worker", "store", "auth"]

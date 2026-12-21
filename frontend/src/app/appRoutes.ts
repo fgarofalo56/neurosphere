@@ -33,6 +33,7 @@ import { adminCoreRoutes } from "../features/admin/routes";
 import { adminSourcesRoutes } from "../features/admin/sources/routes";
 import { riskRoutes } from "../features/risk/routes";
 import { incidentRoutes } from "../features/incidents/routes";
+import { attestationRoutes } from "../features/attestation/routes";
 
 /**
  * Every feature route the app registers as a child of the shell layout. The route manifest test
@@ -73,4 +74,5 @@ export const appRoutes: readonly RouteObject[] = [
   ...adminSourcesRoutes,
   ...riskRoutes,
   ...incidentRoutes,
+  ...attestationRoutes,
 ];

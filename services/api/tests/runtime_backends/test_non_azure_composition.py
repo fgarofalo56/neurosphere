@@ -70,6 +70,7 @@ _OPTIONAL_DISABLED = (
     "quarantine_reader",
     "risk_register",
     "incidents",
+    "attestation",
     "governance_checks",  # PRP-129: disabled without a catalog repository
 )
 
