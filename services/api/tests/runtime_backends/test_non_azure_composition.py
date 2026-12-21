@@ -72,6 +72,8 @@ _OPTIONAL_DISABLED = (
     "incidents",
     "attestation",
     "governance_checks",  # PRP-129: disabled without a catalog repository
+    "safety_evaluations",  # PRP-131: disabled without a catalog repository
+    "cards",
 )
 
 

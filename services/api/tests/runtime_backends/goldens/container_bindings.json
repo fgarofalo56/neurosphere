@@ -43,6 +43,7 @@
       "neurosphere_core:CosmosRiskDocuments -> ai_systems",
       "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
       "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
+      "neurosphere_core:CosmosSafetyEvaluationStore -> safety_evaluation_records",
       "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
     ],
     "requested": [
@@ -103,6 +104,7 @@
       "reports",
       "revocations",
       "risk_determinations",
+      "safety_evaluation_records",
       "sync:price_snapshots"
     ]
   },
@@ -150,6 +152,7 @@
       "neurosphere_core:CosmosRiskDocuments -> ai_systems",
       "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
       "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
+      "neurosphere_core:CosmosSafetyEvaluationStore -> safety_evaluation_records",
       "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
     ],
     "requested": [
@@ -210,6 +213,7 @@
       "reports",
       "revocations",
       "risk_determinations",
+      "safety_evaluation_records",
       "sync:price_snapshots"
     ]
   }

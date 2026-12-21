@@ -53,6 +53,7 @@ from neurosphere_core.cards.sources import (
 )
 from neurosphere_core.catalog import rules
 from neurosphere_core.catalog.protocol import EdgeFilter
+from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.evaluation.store import judge_config_key
 from neurosphere_core.governance.policy.store import ViolationFilters
 from neurosphere_core.paging import PageRequest
@@ -127,7 +128,10 @@ class CardBuilder:
         catalog = self._s.catalog
         if catalog is None:
             return None
-        subject = await catalog.get_entity(scope, subject_id)
+        try:
+            subject = await catalog.get_entity(scope, subject_id)
+        except InvalidSchemaError:
+            return None  # a malformed id is answered like an unknown one
         if not isinstance(subject, (Agent, AgentVersion, ModelDeployment)):
             return None
         if root(subject.domain_id) != domain:

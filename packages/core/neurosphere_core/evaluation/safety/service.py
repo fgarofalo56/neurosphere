@@ -83,6 +83,9 @@ RECORDABLE_TYPES: Final = frozenset({"agent_version", "model_deployment"})
 _PRINCIPAL: Final = re.compile(
     r"^(commercial|government):[a-z0-9._-]{1,128}:entra:(person|principal):p-[0-9a-f]{64}$"
 )
+_CANONICAL: Final = re.compile(
+    r"^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._-]+:[a-z0-9._/=-]+$"
+)
 _log = logging.getLogger(__name__)
 PermissionCheck = Callable[[IdentityScope, Permission, str, datetime], bool]
 Clock = Callable[[], datetime]
@@ -178,7 +181,9 @@ class SafetyRecordService:
     ) -> None:
         if not domain_id.startswith(f"{scope.cloud}:{scope.customer_id}:"):
             return
-        subject = None if canonical is None else make_subject(canonical, entity_type)
+        subject = None
+        if canonical is not None and _CANONICAL.fullmatch(canonical):
+            subject = make_subject(canonical, entity_type)
         try:
             chain = domain_audit_chain_id(scope.customer_id, domain_id)
         except InvalidSchemaError:
