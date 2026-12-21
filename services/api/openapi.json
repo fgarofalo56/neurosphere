@@ -28653,6 +28653,272 @@
         "title": "ThresholdsPercentItem",
         "type": "integer"
       },
+      "TicketDraftBody": {
+        "description": "``POST .../draft``. Repository, host, title and body are never taken from here.",
+        "properties": {
+          "allow_additional": {
+            "default": false,
+            "title": "Allow Additional",
+            "type": "boolean"
+          },
+          "channel": {
+            "default": "button",
+            "enum": [
+              "button",
+              "rest"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "system": {
+            "default": "github_issues",
+            "enum": [
+              "github_issues",
+              "servicenow",
+              "jira"
+            ],
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key"
+        ],
+        "title": "TicketDraftBody",
+        "type": "object"
+      },
+      "TicketDraftView": {
+        "properties": {
+          "intent": {
+            "$ref": "#/components/schemas/ActionView"
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/TicketPreview"
+          }
+        },
+        "required": [
+          "intent",
+          "ticket"
+        ],
+        "title": "TicketDraftView",
+        "type": "object"
+      },
+      "TicketIntentView": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "intent_id": {
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id",
+          "state",
+          "created_at",
+          "linked"
+        ],
+        "title": "TicketIntentView",
+        "type": "object"
+      },
+      "TicketLinkBody": {
+        "properties": {
+          "intent_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Intent Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id"
+        ],
+        "title": "TicketLinkBody",
+        "type": "object"
+      },
+      "TicketPanelView": {
+        "properties": {
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "incident_id": {
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "intents": {
+            "items": {
+              "$ref": "#/components/schemas/TicketIntentView"
+            },
+            "title": "Intents",
+            "type": "array"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketPreview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preview_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Reason"
+          },
+          "systems": {
+            "items": {
+              "$ref": "#/components/schemas/TicketSystemView"
+            },
+            "title": "Systems",
+            "type": "array"
+          },
+          "ticket_count": {
+            "title": "Ticket Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incident_id",
+          "etag",
+          "systems",
+          "preview",
+          "preview_reason",
+          "intents",
+          "ticket_count"
+        ],
+        "title": "TicketPanelView",
+        "type": "object"
+      },
+      "TicketPreview": {
+        "description": "The exact ticket a draft would create now (what the approver will see).",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "entities_hidden": {
+            "title": "Entities Hidden",
+            "type": "integer"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "system": {
+            "const": "github_issues",
+            "title": "System",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "undo": {
+            "title": "Undo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "host",
+          "repository",
+          "title",
+          "body",
+          "labels",
+          "undo",
+          "entities_hidden"
+        ],
+        "title": "TicketPreview",
+        "type": "object"
+      },
+      "TicketSystemView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "built",
+              "not_built"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "system": {
+            "enum": [
+              "github_issues",
+              "servicenow",
+              "jira"
+            ],
+            "title": "System",
+            "type": "string"
+          },
+          "verification_file": {
+            "title": "Verification File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "display_name",
+          "status",
+          "available",
+          "reason",
+          "verification_file"
+        ],
+        "title": "TicketSystemView",
+        "type": "object"
+      },
       "TicketView": {
         "properties": {
           "created_at": {
@@ -46284,6 +46550,191 @@
           }
         },
         "summary": "Resolve Incident",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/tickets": {
+      "get": {
+        "operationId": "get_incident_tickets_api_v1_incidents__incident_id__tickets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "idempotency_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketPanelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ticket systems, the exact ticket a draft would create, and ticket intents",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/tickets/draft": {
+      "post": {
+        "description": "Renders the ticket from the stored incident (ids and links only) and drafts a `ticket_create` intent whose diff is that exact ticket. Needs `incident.manage` and `action.propose` on the incident's domain. The intent needs approval by someone other than the requester; undo closes the issue, it never deletes it.",
+        "operationId": "draft_incident_ticket_api_v1_incidents__incident_id__tickets_draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketDraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketDraftView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft a ticket_create intent for an incident",
+        "tags": [
+          "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/tickets/link": {
+      "post": {
+        "operationId": "link_incident_ticket_api_v1_incidents__incident_id__tickets_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 300,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record a verified ticket on the incident",
         "tags": [
           "incidents"
         ]

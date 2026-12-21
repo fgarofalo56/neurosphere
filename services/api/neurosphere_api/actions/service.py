@@ -73,7 +73,11 @@ GOVERNED_ROUTE_REQUIRED: Final = "governed_route_required"
 #: cap change (it can raise or restore a cap); the cut-off route adds server-made evidence.
 #: ``lineage_push`` (PRP-121): only the lineage-export draft route builds the export from
 #: presented, in-scope edges; a caller-built export could name edges the caller cannot see.
-GOVERNED_ROUTE_KINDS: Final = frozenset({GATEWAY_POLICY_APPLY_KIND, "lineage_push"})
+#: ``ticket_create`` (PRP-133): only the incident ticket route renders the ticket from the stored
+#: incident after the ``incident.manage`` check; a caller-built ticket could carry free text.
+GOVERNED_ROUTE_KINDS: Final = frozenset(
+    {GATEWAY_POLICY_APPLY_KIND, "lineage_push", "ticket_create"}
+)
 
 
 def _reason(exc: NeuroSphereError) -> str:

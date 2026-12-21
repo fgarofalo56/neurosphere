@@ -236,6 +236,7 @@ def test_worker_uses_the_one_core_action_kind_table() -> None:
         "governance_policy_publish": "platform-control",
         "enforcement_mode_change": "platform-control",
         "lineage_push": "unity-catalog-lineage-push",  # PRP-121
+        "ticket_create": "github-issues",  # PRP-133
     }
     assert ACTION_KIND in DEFAULT_ACTION_CONNECTORS
     assert FAKE_CONNECTOR not in DEFAULT_ACTION_CONNECTORS.values()

@@ -28,6 +28,7 @@ import { handle as compliance } from "./compliance.ts";
 import { handle as mapTopology } from "./map-topology.ts";
 import { handle as notifications } from "./notifications.ts";
 import { handle as risk } from "./risk.ts";
+import { handle as incidentTickets } from "./incident-tickets.ts";
 import { handle as incidents } from "./incidents.ts";
 import { handle as attestation } from "./attestation.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
@@ -87,6 +88,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   governanceEnforcement,
   // PRP-127 item 6: `/api/v1/risk/**` only.
   risk,
+  // PRP-133 item 6: `/api/v1/incidents/{id}/tickets[/draft|/link]` only; before incidents.
+  incidentTickets,
   // PRP-132 item 5: `/api/v1/incidents/**` and `/api/v1/admin/alert-rules/**`; before adminCore.
   incidents,
   // PRP-130: `/api/v1/catalog/attestations/**`; before the catalog handler.

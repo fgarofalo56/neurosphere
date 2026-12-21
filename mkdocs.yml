@@ -226,6 +226,9 @@ nav:
       - connectors/verification/openai-enterprise.md
       - connectors/verification/anthropic-claude.md
       - connectors/verification/entra-shadow-ai.md
+      - connectors/verification/github-issues.md
+      - connectors/verification/servicenow.md
+      - connectors/verification/jira.md
   - Integrations:
       - integrations/cicd.md
       - integrations/cicd-verification.md

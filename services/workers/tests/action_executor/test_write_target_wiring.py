@@ -177,6 +177,7 @@ def test_registered_names_are_the_action_connector_names() -> None:
                 "deploy-orchestrator",
                 "platform-control",
                 "unity-catalog-lineage-push",  # PRP-121
+                "github-issues",  # PRP-133
             }
         )
         == SUPPORTED_WRITE_CONNECTORS

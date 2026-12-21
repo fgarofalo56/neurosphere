@@ -65,6 +65,10 @@ startup from what the other builders installed, never duplicated:
 
 Overrides: ``platform_control_stores`` (a whole ``PlatformControlStores``) and
 ``platform_control_scopes`` (the executor ``ScopeProvider``).
+
+Ticketing (PRP-133): ``NS_TICKETS_GITHUB_ENABLED=true`` (with ``_REPOSITORY``, ``_HOST``,
+``_ENTERPRISE_SERVER`` and ``_CREDENTIAL_URI``) registers the ``github-issues`` connector through
+the same ``register_write_targets``; the API only dry-runs it.
 """
 
 from __future__ import annotations
@@ -299,6 +303,17 @@ def _platform_control_stores(ctx: BuildContext) -> PlatformControlStores | None:
     )
 
 
+def _tickets_enabled() -> bool:
+    """PRP-133: ``NS_TICKETS_GITHUB_ENABLED`` (a malformed value is logged and skipped by the
+    registration itself, so here it only decides whether the startup hook runs)."""
+    from neurosphere_core.incidents.ticketing.settings import load_tickets_settings
+
+    try:
+        return load_tickets_settings().enabled
+    except ValueError:
+        return True
+
+
 def configure_write_targets(ctx: BuildContext, registry: WriteTargetRegistry) -> None:
     """Fill ``registry`` at startup from ``NS_FOUNDRY_*``/``NS_APIM_*`` and, unless
     ``NS_PLATFORM_CONTROL_ENABLED=false``, the platform-control target (module docstring).
@@ -327,7 +342,9 @@ def configure_write_targets(ctx: BuildContext, registry: WriteTargetRegistry) ->
         entries = write_target_entries(snapshot) if snapshot is not None else ()
         if not entries:
             _log.warning("write targets: no stored entries, using env (write_targets_store_empty)")
-    if not entries and not (foundry.enabled or apim.enabled or platform_control):
+    if not entries and not (
+        foundry.enabled or apim.enabled or platform_control or _tickets_enabled()
+    ):
         return
     seams = _seams(ctx)
     settings = ctx.settings

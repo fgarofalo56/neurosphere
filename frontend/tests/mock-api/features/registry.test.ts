@@ -29,6 +29,7 @@ import { handle as compliance } from "./compliance.ts";
 import { handle as mapTopology } from "./map-topology.ts";
 import { handle as notifications } from "./notifications.ts";
 import { handle as risk } from "./risk.ts";
+import { handle as incidentTickets } from "./incident-tickets.ts";
 import { handle as incidents } from "./incidents.ts";
 import { handle as attestation } from "./attestation.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
@@ -70,6 +71,7 @@ describe("feature mock registry", () => {
       governanceTrail,
       governanceEnforcement,
       risk,
+      incidentTickets,
       incidents,
       attestation,
       adminCore,
