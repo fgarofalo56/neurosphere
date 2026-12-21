@@ -37,6 +37,16 @@ class LifecycleJob(BaseModel):
     def job_id(self) -> str:
         return self.request.request_id
 
+    @property
+    def dedupe_key(self) -> str:
+        """Job-level key: the engine's request key plus the requested run kind (PRP-83).
+
+        A real request and a dry-run of the same target are different jobs, so a real delete can
+        never be swallowed by a pending dry run. Jobs stored before this change carry the old key
+        (no run-kind suffix) and never match a new one.
+        """
+        return f"{self.request.dedupe_key}|dry_run={'1' if self.dry_run else '0'}"
+
 
 def job_checkpoint(job: LifecycleJob) -> str:
     """Sortable claim key: submission time then id."""

@@ -70,9 +70,9 @@ class InMemoryJobStore:
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def submit(self, job: LifecycleJob) -> tuple[LifecycleJob, bool]:
-        key = job.request.dedupe_key
+        key = job.dedupe_key
         for existing in self._jobs.values():
-            if existing.state is not JobState.DONE and existing.request.dedupe_key == key:
+            if existing.state is not JobState.DONE and existing.dedupe_key == key:
                 return existing, False
         self._jobs[job.job_id] = job
         return job, True
