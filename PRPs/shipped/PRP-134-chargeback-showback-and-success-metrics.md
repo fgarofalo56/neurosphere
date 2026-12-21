@@ -1,6 +1,6 @@
 ---
 name: PRP-134-chargeback-showback-and-success-metrics
-status: backlog
+status: shipped
 priority: P2
 order: 134
 review: required
@@ -273,19 +273,28 @@ A budget or invoice system; allocation rules that move cost between cost centers
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | serial-after PRP-131 (container) |
-| 4 | todo | | serial-after PRP-78 |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-134-chargeback-success-metrics | core finops/chargeback |
+| 2 | done | prp-134-chargeback-success-metrics | chargeback API routes and export audit |
+| 3 | done | prp-134-chargeback-success-metrics | product_metrics store and sink (in-memory + Cosmos) |
+| 4 | done | prp-134-chargeback-success-metrics | copilot router UsageSink hook |
+| 5 | done | prp-134-chargeback-success-metrics | product metrics routes and builder |
+| 6 | done | prp-134-chargeback-success-metrics | Chargeback tab and Product metrics page |
+| 7 | done | prp-134-chargeback-success-metrics | ABAC and privacy negative suites |
+| 8 | done | prp-134-chargeback-success-metrics | runbook, changelog, regenerated openapi/docs, close-out |
 
 ## Completion note (filled at ship)
-- Date, PR:
+- Date, PR: 2026-12-21, PR 675.
+- Result: works for every acceptance criterion except AC6 (by-agent cost), which is partial.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+  - AC6: aggregates have no per-agent cost series, so the agents table shows usage per agent with cost null and a basis text. Follow-up #670.
+  - AC5: an unreadable domain returns 403 (same as unknown, same denial record), not 404, per the platform require convention. A window over 366 days returns 422 invalid_window; the entry cap gives `truncated: true`.
+  - The completeness block covers only the caller's readable domains (the PRP-76 service is not domain-scoped); its basis says so.
+  - The customer-level metrics route writes an allowed-read audit (`metrics.product_read`) through a manual ReadAudit. Unavailable upstreams give 200 plus a reason code, never 503.
+  - Acceptance numbers are not group-suppressed (they count decisions, not people); only people counts and small turn groups are.
+  - Extra settings: `NS_METRICS_DIGEST_SALT` (optional), `NS_METRICS_DATA_ORIGIN`.
+  - The metrics builder sits after `sources_status`, not after cards, because the builder-order pins fix the admin offset.
+  - Files outside Ownership (Tier-2 additive or pins): services/api/neurosphere_api/routers.py, runtime/builders/__init__.py, runtime/status.py, frontend/src/app/appRoutes.ts, route-manifest.json, workspaceNav.ts, navGroups.test.ts, shell.test.tsx, frontend/tests/hosted/nav-expectations.json, real-stack/routes.spec.ts, e2e/a11y/route-samples.ts, mock-api/features/index.ts, registry.test.ts, services/api/tests/runtime_api/test_readiness.py, runtime_backends/test_non_azure_composition.py, composition_snapshot goldens, runtime_backends goldens/container_bindings.json, runtime_routes/manifest_calls.py, runtime_routes/test_manifest_routes_serve.py, tests/integration/real_stack/test_manifest_routes.py, tests/security/privacy/__init__.py and conftest.py, docs/runbooks/system-settings.md, mkdocs.yml.
+- Descoped items: none (cut line not used).
+- OPEN gates: hosted page walk, Cosmos emulator round trip for `product_usage`, Docker visual baselines for the two new pages (#674). No live or paid call was made.
+- Env vars for the operator: NS_CHARGEBACK_MAX_ENTRIES, NS_METRICS_USAGE_ENABLED, NS_METRICS_USAGE_TTL_DAYS, NS_METRICS_MIN_GROUP, NS_METRICS_BACKEND, NS_METRICS_DATA_ORIGIN, NS_METRICS_DIGEST_SALT.
+- Follow-up issues: #670 per-agent cost series and agent by cost-center cross-tab; #671 manual-search baseline; #672 automatic copilot segments; #673 PostgreSQL store for product_usage (PRP-90/91); #674 OPEN gates. Issue 260 stays open for the orchestrator.

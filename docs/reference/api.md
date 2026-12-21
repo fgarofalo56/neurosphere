@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `4d0c26aa4c4bfd4102d213e3ed834a4fde900b12`. Generated: 2026-12-21.
+> Source commit: `c157fbc031fede0563a4a9d8797eddf7b5133529`. Generated: 2026-12-21.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 363 operations on 310 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 367 operations on 314 paths.
 
 ## Status and verification
 
@@ -261,6 +261,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | finops-budgets | GET | `/api/v1/finops/budgets` | List Budget Statuses |
 | finops-budgets | POST | `/api/v1/finops/budgets/{budget_id}/cutoff-proposal` | Propose Cutoff |
 | finops-budgets | GET | `/api/v1/finops/budgets/{budget_id}/status` | Get Budget Status |
+| finops-chargeback | GET | `/api/v1/finops/chargeback/domains/{domain}/cost-centers` | Cost Centers |
+| finops-chargeback | GET | `/api/v1/finops/chargeback/domains/{domain}/cost-centers/export` | Export Cost Centers |
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways` | List Gateways |
 | gateways | POST | `/api/v1/gateways/domains/{domain}/gateways` | Register Gateway |
 | gateways | GET | `/api/v1/gateways/domains/{domain}/gateways/{gateway_id}` | Get Gateway |
@@ -341,6 +343,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | mcp-admin | DELETE | `/api/v1/mcp/admin/servers/{server_id}/tools/{tool_name}/approval` | Revoke Tool |
 | me | GET | `/api/v1/me/access` | My Access |
 | me | GET | `/api/v1/me/domains` | My Domains |
+| product-metrics | GET | `/api/v1/metrics/product/customer` | Customer Metrics |
+| product-metrics | GET | `/api/v1/metrics/product/domains/{domain}` | Domain Metrics |
 | recommendations | GET | `/api/v1/recommendations/domains/{domain}` | List Recommendations |
 | recommendations | POST | `/api/v1/recommendations/domains/{domain}/executions` | Refuse Execution |
 | recommendations | GET | `/api/v1/recommendations/domains/{domain}/items/{recommendation_id}` | Get Recommendation |
@@ -2235,6 +2239,22 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Parameters: `budget_id` (path, required)
 - Responses: `200` `BudgetStatusView`; `422` `HTTPValidationError`
 
+### Tag: finops-chargeback
+
+#### GET `/api/v1/finops/chargeback/domains/{domain}/cost-centers`
+
+- Operation id: `cost_centers_api_v1_finops_chargeback_domains__domain__cost_centers_get`
+- Summary: Cost Centers
+- Parameters: `domain` (path, required), `from` (query), `to` (query), `currency` (query), `mode` (query)
+- Responses: `200` `ChargebackResponse`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/finops/chargeback/domains/{domain}/cost-centers/export`
+
+- Operation id: `export_cost_centers_api_v1_finops_chargeback_domains__domain__cost_centers_export_get`
+- Summary: Export Cost Centers
+- Parameters: `domain` (path, required), `from` (query), `to` (query), `currency` (query), `mode` (query), `format` (query)
+- Responses: `200` no body; `422` `HTTPValidationError`
+
 ### Tag: gateways
 
 #### GET `/api/v1/gateways/domains/{domain}/gateways`
@@ -2843,6 +2863,21 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: My Domains
 - Description: The domains the caller may read (an unexpired role conferring `data.read`, in the caller's own cloud and customer), with display names from the catalog. A caller whose only `data.read` comes from a resource-scoped grant gets **200 with an empty `items` list**: the grant covers one resource, never a domain. A caller holding `data.read` nowhere gets 403.
 - Responses: `200` `MeDomains`
+
+### Tag: product-metrics
+
+#### GET `/api/v1/metrics/product/customer`
+
+- Operation id: `customer_metrics_api_v1_metrics_product_customer_get`
+- Summary: Customer Metrics
+- Responses: `200` `CustomerProductMetrics`
+
+#### GET `/api/v1/metrics/product/domains/{domain}`
+
+- Operation id: `domain_metrics_api_v1_metrics_product_domains__domain__get`
+- Summary: Domain Metrics
+- Parameters: `domain` (path, required), `days` (query)
+- Responses: `200` `DomainProductMetrics`; `422` `HTTPValidationError`
 
 ### Tag: recommendations
 

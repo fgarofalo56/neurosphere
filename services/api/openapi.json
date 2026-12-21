@@ -1858,6 +1858,54 @@
         "title": "AgentMatchView",
         "type": "object"
       },
+      "AgentUsageRow": {
+        "additionalProperties": false,
+        "description": "One agent's recorded usage in the window. ``cost`` is always ``null``: the aggregates keep\ncost per currency and kind for the domain, not per agent, so the cost of one agent is not\nmeasurable from them (see the table's ``basis``).",
+        "properties": {
+          "agent_id": {
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "null"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Tokens"
+          }
+        },
+        "required": [
+          "agent_id",
+          "event_count",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "title": "AgentUsageRow",
+        "type": "object"
+      },
       "AgentVersion": {
         "additionalProperties": false,
         "description": "Immutable release of an Agent (instructions, tools and model bindings at a point in time). Python validators: validate_canonical_id_fullmatch (Python re.search lets '$' match before a trailing newline; the suite re-checks every canonical ID with re.fullmatch), validate_customer_segment_matches (customer segment of every canonical ID equals customer_id), validate_timestamp_order (created_at <= updated_at).",
@@ -2134,6 +2182,66 @@
         "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:agent_version:[a-z0-9._/=-]+$",
         "title": "AgentVersionId",
         "type": "string"
+      },
+      "AgentsTable": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aggregates_unconfigured",
+                  "aggregates_unavailable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AgentUsageRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "window_end": {
+            "format": "date-time",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date-time",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "basis",
+          "window_start",
+          "window_end",
+          "rows",
+          "truncated"
+        ],
+        "title": "AgentsTable",
+        "type": "object"
       },
       "Aggregation": {
         "additionalProperties": false,
@@ -5998,6 +6106,127 @@
         "title": "ChannelView",
         "type": "object"
       },
+      "ChargebackResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "$ref": "#/components/schemas/AgentsTable"
+          },
+          "allocation_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation Coverage"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "cap": {
+            "title": "Cap",
+            "type": "integer"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "showback",
+              "chargeback"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "other_currencies": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Other Currencies",
+            "type": "object"
+          },
+          "pending_invoice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingInvoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/CostCenterRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "scanned": {
+            "title": "Scanned",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CostCenterRow"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unallocated_note": {
+            "default": "No cost center, or the observations of the entry name different cost centers. The ledger stores one value for both cases, so they cannot be told apart here.",
+            "title": "Unallocated Note",
+            "type": "string"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "currency",
+          "basis",
+          "window_start",
+          "window_end",
+          "rows",
+          "totals",
+          "allocation_coverage",
+          "pending_invoice",
+          "other_currencies",
+          "scanned",
+          "cap",
+          "truncated",
+          "complete",
+          "domain_id",
+          "generated_at",
+          "agents"
+        ],
+        "title": "ChargebackResponse",
+        "type": "object"
+      },
       "ChecklistPage": {
         "additionalProperties": false,
         "properties": {
@@ -6117,6 +6346,36 @@
           "text"
         ],
         "title": "CommentBody",
+        "type": "object"
+      },
+      "Comparison": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "insufficient_data",
+              "unavailable",
+              "not_measurable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "text"
+        ],
+        "title": "Comparison",
         "type": "object"
       },
       "Completeness": {
@@ -6995,6 +7254,115 @@
         "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$",
         "title": "CostCenter",
         "type": "string"
+      },
+      "CostCenterRow": {
+        "additionalProperties": false,
+        "description": "One cost center (or the unallocated bucket) for one currency.",
+        "properties": {
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "conflicting_or_missing_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflicting Or Missing Count"
+          },
+          "cost_center": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Center"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "entry_count": {
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "estimated_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Amount"
+          },
+          "estimated_entry_count": {
+            "title": "Estimated Entry Count",
+            "type": "integer"
+          },
+          "invoiced_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoiced Amount"
+          },
+          "invoiced_entry_count": {
+            "title": "Invoiced Entry Count",
+            "type": "integer"
+          },
+          "known_count": {
+            "title": "Known Count",
+            "type": "integer"
+          },
+          "unallocated": {
+            "title": "Unallocated",
+            "type": "boolean"
+          },
+          "unknown_count": {
+            "title": "Unknown Count",
+            "type": "integer"
+          },
+          "unresolved_count": {
+            "title": "Unresolved Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cost_center",
+          "unallocated",
+          "estimated_amount",
+          "estimated_entry_count",
+          "invoiced_amount",
+          "invoiced_entry_count",
+          "entry_count",
+          "known_count",
+          "unresolved_count",
+          "unknown_count",
+          "coverage",
+          "complete"
+        ],
+        "title": "CostCenterRow",
+        "type": "object"
       },
       "CostImplication": {
         "additionalProperties": false,
@@ -8284,6 +8652,34 @@
         "title": "CustomerId",
         "type": "string"
       },
+      "CustomerProductMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementBlock"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "min_group": {
+            "title": "Min Group",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "min_group",
+          "blocks"
+        ],
+        "title": "CustomerProductMetrics",
+        "type": "object"
+      },
       "CutoffProposalBody": {
         "additionalProperties": false,
         "description": "What the person chooses. Identity, target version, limits and the diff are server-side.",
@@ -9473,6 +9869,34 @@
           "items"
         ],
         "title": "DomainPage",
+        "type": "object"
+      },
+      "DomainProductMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementBlock"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_id",
+          "generated_at",
+          "blocks"
+        ],
+        "title": "DomainProductMetrics",
         "type": "object"
       },
       "DomainResidencyView": {
@@ -17507,6 +17931,159 @@
         "title": "Measure",
         "type": "object"
       },
+      "MeasurementBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Comparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "data_origin": {
+            "enum": [
+              "synthetic",
+              "real"
+            ],
+            "title": "Data Origin",
+            "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "parts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PartPoint"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "insufficient_data",
+              "unavailable",
+              "not_measurable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "weeks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WeekPoint"
+            },
+            "title": "Weeks",
+            "type": "array"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "status",
+          "source",
+          "basis",
+          "target",
+          "data_origin"
+        ],
+        "title": "MeasurementBlock",
+        "type": "object"
+      },
       "MergedSummary": {
         "additionalProperties": false,
         "properties": {
@@ -19014,6 +19591,76 @@
         "title": "ParentDomainId",
         "type": "string"
       },
+      "PartPoint": {
+        "additionalProperties": false,
+        "description": "One field of a composite measure (the completeness block lists owner, version, tags).",
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "insufficient_data",
+              "unavailable",
+              "not_measurable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "status"
+        ],
+        "title": "PartPoint",
+        "type": "object"
+      },
       "PatchOperation": {
         "additionalProperties": false,
         "description": "One RFC 6902 operation. add/replace/test require `value`; move/copy require `from`; remove takes neither.",
@@ -19092,6 +19739,53 @@
           "next_cursor"
         ],
         "title": "PendingApprovals",
+        "type": "object"
+      },
+      "PendingInvoice": {
+        "additionalProperties": false,
+        "description": "Chargeback only: entries that are not (yet) chargeable, outside every figure.",
+        "properties": {
+          "entry_count": {
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "estimated_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Amount"
+          },
+          "estimated_entry_count": {
+            "title": "Estimated Entry Count",
+            "type": "integer"
+          },
+          "no_amount_count": {
+            "title": "No Amount Count",
+            "type": "integer"
+          },
+          "period_open_count": {
+            "title": "Period Open Count",
+            "type": "integer"
+          },
+          "period_unknown_count": {
+            "title": "Period Unknown Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_count",
+          "estimated_entry_count",
+          "estimated_amount",
+          "period_open_count",
+          "period_unknown_count",
+          "no_amount_count"
+        ],
+        "title": "PendingInvoice",
         "type": "object"
       },
       "Person": {
@@ -31665,6 +32359,96 @@
           "etag"
         ],
         "title": "ViolationView",
+        "type": "object"
+      },
+      "WeekPoint": {
+        "additionalProperties": false,
+        "description": "One complete ISO week. Counts of people or small turn groups are ``None`` when suppressed.",
+        "properties": {
+          "active_users": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Users"
+          },
+          "median_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Ms"
+          },
+          "outcomes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcomes"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95 Ms"
+          },
+          "sample_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Count"
+          },
+          "suppressed": {
+            "default": false,
+            "title": "Suppressed",
+            "type": "boolean"
+          },
+          "week": {
+            "title": "Week",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "date-time",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "date-time",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week",
+          "window_start",
+          "window_end"
+        ],
+        "title": "WeekPoint",
         "type": "object"
       },
       "WorkerAccessDomain": {
@@ -45353,6 +46137,224 @@
         ]
       }
     },
+    "/api/v1/finops/chargeback/domains/{domain}/cost-centers": {
+      "get": {
+        "operationId": "cost_centers_api_v1_finops_chargeback_domains__domain__cost_centers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "default": "USD",
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "showback",
+              "enum": [
+                "showback",
+                "chargeback"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargebackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cost Centers",
+        "tags": [
+          "finops-chargeback"
+        ]
+      }
+    },
+    "/api/v1/finops/chargeback/domains/{domain}/cost-centers/export": {
+      "get": {
+        "operationId": "export_cost_centers_api_v1_finops_chargeback_domains__domain__cost_centers_export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "currency",
+            "required": false,
+            "schema": {
+              "default": "USD",
+              "pattern": "^[A-Z]{3}$",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "showback",
+              "enum": [
+                "showback",
+                "chargeback"
+              ],
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Cost Centers",
+        "tags": [
+          "finops-chargeback"
+        ]
+      }
+    },
     "/api/v1/finops/domains/{domain}/forecast": {
       "get": {
         "operationId": "get_forecast_api_v1_finops_domains__domain__forecast_get",
@@ -49424,6 +50426,83 @@
         "summary": "My Domains",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/api/v1/metrics/product/customer": {
+      "get": {
+        "operationId": "customer_metrics_api_v1_metrics_product_customer_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerProductMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Customer Metrics",
+        "tags": [
+          "product-metrics"
+        ]
+      }
+    },
+    "/api/v1/metrics/product/domains/{domain}": {
+      "get": {
+        "operationId": "domain_metrics_api_v1_metrics_product_domains__domain__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainProductMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Domain Metrics",
+        "tags": [
+          "product-metrics"
         ]
       }
     },

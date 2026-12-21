@@ -150,7 +150,8 @@ def test_usage_off_and_store_failure_and_copilot_off_are_reasons_not_errors(
     )
     blocks = _blocks(mw.get(CUSTOMER_ADMIN, CUSTOMER_URL))
     assert {b["reason"] for b in blocks.values()} == {"usage_disabled"}
-    assert blocks["copilot_answer_time"]["comparison"]["reason"] == "no_baseline"
+    comparison: dict[str, object] = blocks["copilot_answer_time"]["comparison"]  # type: ignore[assignment]
+    assert comparison["reason"] == "no_baseline"
     monkeypatch.setattr(
         service_module, "read_copilot_status", lambda request: CopilotStatus(state="disabled")
     )
