@@ -258,7 +258,7 @@ Running red-team or safety tests; grading, scoring or certifying safety; a "safe
 | 7 | done | prp-131-cards-safety-records | runbook, mkdocs nav, system-settings rows, Tier-3 regeneration, changelog fragment |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-21, PR number in the PR description (branch `prp-131-cards-safety-records`).
+- Date and PR: 2026-12-21, PR #668 (branch `prp-131-cards-safety-records`).
 - Contract names used as generated (no contract edit): `SafetyEvaluationRecord` (with the optional `dataset` {dataset_id, dataset_version}, so the clarification 3 fallback was not needed; the `dataset:<id>@<version>` pointer is also written for from-evaluation records) and `SystemCard` / `SystemCardField`.
 - Provided names (for PRP-129, 108 and 134 authors):
   - Core `neurosphere_core.evaluation.safety`: `SafetyEvaluationStore` (create-only, idempotent by record id, a different request digest is `safety_record_conflict`), `InMemorySafetyEvaluationStore`, `cosmos_store.CosmosSafetyEvaluationStore` / `safety_store_on_database(database)`, `SafetyEvaluationReader.latest_for(scope, subject_id, domain_id=None)` returning `LatestSafetyRecord(record, reason)` (reason `no_safety_record`) and `.list_for(scope, subject_id, limit=, domain_id=)` returning `SafetyRecordList(items, truncated)`, `SafetyRecordService` (`record`, `record_from_evaluation`, `list_records`, `.reader`), `record_from_evaluation_result(result, recorded_by, now)`.
