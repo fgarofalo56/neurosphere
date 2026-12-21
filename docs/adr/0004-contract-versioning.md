@@ -383,7 +383,9 @@ additive-only test cannot prove a regex looser, and listed in `ALLOWED_TIGHTENIN
 - `deployment/v1/deployment-manifest.schema.json`, `/$defs/region`, `pattern`: was
   `^[a-z][a-z0-9]{2,39}$`, now `^([a-z][a-z0-9]{2,39}|[a-z]{2,15}(-[a-z0-9]{1,15}){1,3})$`.
 
-Both keep the old pattern as one alternative verbatim, so they loosen only.
+Both keep the old pattern as one alternative verbatim, so they loosen only. An appended
+conditional keeps the old pattern for Azure documents (platform absent or `azure`), so an Azure
+row or manifest accepts exactly the region values it accepted before.
 `tests/contracts/test_platform_dimension.py` checks every region value in the shipped capability
 data and examples against old and new patterns, and every AWS Region code and Google Cloud
 region listed by the providers on 2026-12-21

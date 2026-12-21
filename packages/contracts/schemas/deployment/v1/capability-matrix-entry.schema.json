@@ -227,6 +227,36 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "not": {
+              "required": [
+                "platform"
+              ]
+            }
+          },
+          {
+            "properties": {
+              "platform": {
+                "const": "azure"
+              }
+            },
+            "required": [
+              "platform"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "region": {
+            "pattern": "^(\\*|[a-z][a-z0-9]{2,39})$"
+          }
+        }
+      }
     }
   ]
 }

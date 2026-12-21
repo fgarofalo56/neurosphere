@@ -190,6 +190,16 @@ def test_aws_row_refuses_china_partition_region() -> None:
     assert schema_errors(ROW_SCHEMA, _row(platform="gcp", region="cn-north-1")) == []
 
 
+@pytest.mark.parametrize("platform", [_ABSENT, "azure"])
+def test_azure_row_keeps_the_arm_region_form(platform: object) -> None:
+    row = _row(platform=platform, service="fabric", region="us-east-1")
+    assert schema_errors(ROW_SCHEMA, row)
+    assert any("ARM" in p for p in check_capability_matrix([row]))
+    manifest = _manifest(platform=platform, hosting_profile="aks", analytics_backend="fabric")
+    assert schema_errors(MANIFEST_SCHEMA, manifest)
+    assert any("ARM" in p for p in check_deployment_manifest(manifest))
+
+
 def test_uniqueness_key_includes_platform() -> None:
     aws = _row(service="object_store", region="us-east-1")
     gcp = _row(platform="gcp", service="object_store", region="us-east-1")

@@ -1001,12 +1001,16 @@ AZURE_ONLY_HOSTING = frozenset({"aks", "appservice"})
 AZURE_ONLY_ANALYTICS = frozenset({"fabric", "synapse"})
 HOSTING_PLATFORM = {"eks": "aws", "gke": "gcp"}
 _GOV_LOOKING_REGION = re.compile(r"us-?(gov|dod)")
+_AZURE_REGION = re.compile(r"\*|[a-z][a-z0-9]{2,39}")
 
 
 def check_platform_region(platform: str, cloud: object, region: object) -> Problems:
     """PRP-86: a non-Azure platform is commercial only and never names a Government-looking
-    region (usgov, usdod, us-gov-, us-dod-); AWS never names a cn- (aws-cn) region."""
+    region (usgov, usdod, us-gov-, us-dod-); AWS never names a cn- (aws-cn) region; an Azure
+    region keeps the unhyphenated ARM form it had before PRP-86."""
     if platform not in NON_AZURE_PLATFORMS:
+        if isinstance(region, str) and not _AZURE_REGION.fullmatch(region):
+            return [f"azure region {region!r} is not an ARM region name"]
         return []
     problems: Problems = []
     if cloud == "government":
@@ -1039,8 +1043,8 @@ def check_deployment_manifest(manifest: Doc) -> Problems:
                 f"analytics_backend {manifest.get('analytics_backend')!r} is platform azure only"
             )
         problems += check_platform_region(str(platform), manifest.get("cloud"), None)
-        for region in _list(manifest.get("regions")):
-            problems += check_platform_region(str(platform), None, region)
+    for region in _list(manifest.get("regions")):
+        problems += check_platform_region(str(platform), None, region)
     problems += [
         f"service {name!r} appears {count} times"
         for name, count in Counter(s.get("service") for s in services).items()
