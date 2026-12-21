@@ -114,8 +114,8 @@ def test_builder_is_registered_before_edge_and_after_mcp() -> None:
     assert names.index("governance") == names.index("tool_guard") - 1
     # PRP-114: the governance_decide builder reads the plane too, right after tool_guard.
     assert names.index("tool_guard") == names.index("governance_decide") - 1
-    # PRP-129: governance_checks follows it, then admin.
-    assert names.index("governance_decide") == names.index("admin") - 2
+    # PRP-129: governance_checks follows it; PRP-131: cards, then admin.
+    assert names.index("governance_decide") == names.index("admin") - 3
 
 
 def test_plane_is_installed_and_ok_with_the_memory_store(monkeypatch: pytest.MonkeyPatch) -> None:
