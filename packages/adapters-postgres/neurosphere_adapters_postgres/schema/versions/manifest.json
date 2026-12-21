@@ -393,6 +393,28 @@
           "append_only": false
         }
       }
+    },
+    {
+      "version": 4,
+      "name": "safety_records",
+      "sha256": "2de30542d8217461358c2bbc62f13ccec978ddd6dbe47e9e0880031ac51f9d4f",
+      "tables": {
+        "safety_evaluation_records": {
+          "partition_columns": [
+            "customer_id",
+            "domain_id"
+          ],
+          "ttl": false,
+          "append_only": false
+        },
+        "product_usage": {
+          "partition_columns": [
+            "customer_id"
+          ],
+          "ttl": true,
+          "append_only": false
+        }
+      }
     }
   ]
 }

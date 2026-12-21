@@ -91,6 +91,9 @@ WIRE_CONTRACT: dict[str, tuple[str, ...]] = {
     "incidents": ("/customer_id", "/domain_id"),
     "attestations": ("/customer_id", "/domain_id"),
     "attestation_campaigns": ("/customer_id", "/domain_id"),
+    # safety records (PRP-131) and product usage (PRP-134, declared by PRP-131, W32 stores owner)
+    "safety_evaluation_records": ("/customer_id", "/domain_id"),
+    "product_usage": ("/customer_id",),
 }
 
 
@@ -113,6 +116,7 @@ def test_kinds_and_ttls() -> None:
         "recommendation_feedback",
         "notification_outbox",
         "platform_control_snapshots",
+        "product_usage",
     }
     assert container_spec("revocations").default_ttl == TTL_PER_ITEM
     assert container_spec("notification_outbox").default_ttl == TTL_PER_ITEM
