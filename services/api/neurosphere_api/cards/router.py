@@ -38,7 +38,7 @@ from neurosphere_core.cards import BuiltCard, CardBuilder, render_markdown
 from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError, NotFoundError
 from neurosphere_core.scope import IdentityScope
 
-from neurosphere_api.authz import domain_from_path, require
+from neurosphere_api.authz import domain_from_path
 from neurosphere_api.authz.read_audit import ReadAudit, audited_read
 from neurosphere_api.cards.dependencies import require_builder
 from neurosphere_api.cards.models import CardView, card_view
@@ -57,8 +57,11 @@ ReadAuditDep = Annotated[
     ReadAudit,
     Depends(audited_read(Permission.DATA_READ, "card.read", domain_from_path("domain"))),
 ]
-ExportScope = Annotated[
-    IdentityScope, Depends(require(Permission.DATA_EXPORT, domain_from_path("domain")))
+# The export route depends on audited_read for its permission and scope; its allowed record is the
+# card.export record written by _audit_export (with the card hash), not ReadAudit.allowed.
+ExportAuditDep = Annotated[
+    ReadAudit,
+    Depends(audited_read(Permission.DATA_EXPORT, "card.export", domain_from_path("domain"))),
 ]
 Builder = Annotated[CardBuilder, Depends(require_builder)]
 ExportFormat = Annotated[Literal["json", "markdown"], Query()]
@@ -217,22 +220,26 @@ def build_router() -> APIRouter:
         request: Request,
         domain: DomainPath,
         subject_id: SubjectPath,
-        scope: ExportScope,
+        export: ExportAuditDep,
         builder: Builder,
         format: ExportFormat = "json",
     ) -> Response:
-        return await _export(request, scope, builder, domain, subject_id, "agent_card", format)
+        return await _export(
+            request, export.scope, builder, domain, subject_id, "agent_card", format
+        )
 
     @router.get("/domains/{domain}/exports/model-deployments/{subject_id:path}")
     async def export_model_card(
         request: Request,
         domain: DomainPath,
         subject_id: SubjectPath,
-        scope: ExportScope,
+        export: ExportAuditDep,
         builder: Builder,
         format: ExportFormat = "json",
     ) -> Response:
-        return await _export(request, scope, builder, domain, subject_id, "model_card", format)
+        return await _export(
+            request, export.scope, builder, domain, subject_id, "model_card", format
+        )
 
     return router
 
