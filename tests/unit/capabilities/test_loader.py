@@ -11,7 +11,7 @@ import yaml
 from neurosphere_core.capabilities import MatrixLoadError, load_matrix
 from rows import raw_row
 
-TODAY = date(2026, 11, 11)
+TODAY = date(2026, 12, 21)
 
 
 def write(tmp_path: Path, name: str, rows: list[dict[str, Any]]) -> None:
@@ -20,7 +20,7 @@ def write(tmp_path: Path, name: str, rows: list[dict[str, Any]]) -> None:
 
 def test_shipped_matrix_loads() -> None:
     matrix = load_matrix(today=TODAY)
-    assert len(matrix) == 662
+    assert len(matrix) == 676
     assert len(matrix.services()) == 11
 
 
@@ -63,7 +63,7 @@ def test_id_must_equal_derived_id(tmp_path: Path) -> None:
 
 
 def test_future_observed_on_fails(tmp_path: Path) -> None:
-    write(tmp_path, "a.yaml", [raw_row(observed_on="2026-12-01")])
+    write(tmp_path, "a.yaml", [raw_row(observed_on="2027-01-15")])
     with pytest.raises(MatrixLoadError, match="future"):
         load_matrix(tmp_path, today=TODAY)
 

@@ -75,6 +75,7 @@ _OPTIONAL_DISABLED = (
     "safety_evaluations",  # PRP-131: disabled without a catalog repository
     "cards",
     "product_metrics",  # PRP-134: disabled without a Cosmos database outside local
+    "embedding",  # PRP-135: disabled unless NS_EMBEDDING_PROVIDER is set
 )
 
 

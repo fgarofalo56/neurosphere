@@ -69,6 +69,7 @@ carries a reason code. The item ids are stable:
 | `optional.safety_evaluations` | `safety_evaluations` | as above | as above (`setting_off`, `catalog_unavailable`, `audit_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`); see `runbooks/cards-and-safety-records.md` |
 | `optional.cards` | `cards` | as above | as above (`setting_off`, `catalog_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`) |
 | `optional.product_metrics` | `product_metrics` | as above | as above (`usage_disabled`, `product_metrics_memory_not_local`, `product_metrics_settings_invalid`); see `runbooks/chargeback-and-product-metrics.md` |
+| `optional.embedding` | `embedding` | as above | as above (`embedding_settings_invalid`); a disabled provider keeps its reason (for example `embedding_capability_unavailable`) off `/readyz`; see `runbooks/semantic-search.md` |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |
