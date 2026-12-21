@@ -246,7 +246,7 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | done | prp-136-governance-live-gates | 2026-12-21, no live call. Gate scripts present; --help refuses (exit 2) before argparse without NS_LIVE_APPROVED, flags read from source. az: Limitlessdata - DLZ, AzureCloud. G18 to G21 free (PRP-98 also assumes G18 to G20). OPEN up front: 8 Purview (needs existing account), 9 push (#593), 12 not built, 17 no live script plus PRP-135/#687, email and Cursor not built, 5 blocked until PRP-64 manage. Sheet in temp/campaign/approvals.md |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
