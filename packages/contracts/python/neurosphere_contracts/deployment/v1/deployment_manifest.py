@@ -21,9 +21,12 @@ class UtcTimestamp(RootModel[StrictStr]):
 
 
 class Region(RootModel[StrictStr]):
-    root: Annotated[StrictStr, Field(pattern="^[a-z][a-z0-9]{2,39}$")]
+    root: Annotated[
+        StrictStr,
+        Field(pattern="^([a-z][a-z0-9]{2,39}|[a-z]{2,15}(-[a-z0-9]{1,15}){1,3})$"),
+    ]
     """
-    Concrete lowercase ARM region name; global is not a deployment region.
+    Concrete lowercase region name of the deployment's platform: an Azure ARM region name, or (PRP-86, ADR-0004) a hyphenated AWS Region code or Google Cloud region. The hyphenated form is derived from the codes listed at https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html and https://docs.cloud.google.com/compute/docs/regions-zones (observed 2026-12-21); neither page gives a regex. global is not a deployment region.
     """
 
 
@@ -133,7 +136,7 @@ class ServicePlan(BaseModel):
 
 class DeploymentManifest(BaseModel):
     """
-    One customer-hosted NeuroSphere deployment plan (NS-07): a single cloud, approved regions, hosting profile, analytics backend and a reuse/create/skip decision per service with owner consent and cost implication. cloud is one scalar per manifest and no service, region or endpoint field can name another cloud, so routing Government data to Commercial is not expressible; Government manifests may list only usgov*/usdod* regions and Commercial manifests may not list them. Whether a backend, SKU or service is actually offered in the chosen cloud/region is decided by the capability matrix (CapabilityMatrixEntry, data in PRP-02), not by this schema. Rules JSON Schema cannot express are checked by the Python validator check_deployment_manifest in tests/contracts/test_deployment_manifest.py (PRP-01 item 7): each service appears at most once in services; existing_resource_id is not repeated across services.
+    One customer-hosted NeuroSphere deployment plan (NS-07): a single platform (PRP-86; absent means azure), a single cloud, approved regions, hosting profile, analytics backend and a reuse/create/skip decision per service with owner consent and cost implication. A platform other than azure is commercial only, never uses the Azure-only hosting profiles (aks, appservice) or analytics backends (fabric, synapse), and never lists a Government-looking region; eks requires platform aws and gke platform gcp. cloud is one scalar per manifest and no service, region or endpoint field can name another cloud, so routing Government data to Commercial is not expressible; Government manifests may list only usgov*/usdod* regions and Commercial manifests may not list them. Whether a backend, SKU or service is actually offered in the chosen cloud/region is decided by the capability matrix (CapabilityMatrixEntry, data in PRP-02), not by this schema. Rules JSON Schema cannot express are checked by the Python validator check_deployment_manifest in tests/contracts/test_deployment_manifest.py (PRP-01 item 7): each service appears at most once in services; existing_resource_id is not repeated across services.
     """
 
     model_config = ConfigDict(
@@ -149,19 +152,23 @@ class DeploymentManifest(BaseModel):
     """
     cloud: Literal["commercial", "government"]
     """
-    The single Azure cloud for every service and every byte of data in this deployment. A scalar by design: there is no secondary or fallback cloud.
+    The single data-boundary class (commercial or government) for every service and every byte of data in this deployment. A scalar by design: there is no secondary or fallback cloud. It is not the hosting platform (platform names that); government is valid only with platform azure (ADR-0010 D-1).
+    """
+    platform: Literal["azure", "aws", "gcp", "kubernetes"] | None = "azure"
+    """
+    Hosting platform of this deployment (PRP-86, ADR-0010 D-1; NS_PLATFORM): azure, aws, gcp or kubernetes (on-premises or any conformant cluster). Absent means azure, so every manifest written before PRP-86 is unchanged. A scalar: there is no secondary or fallback platform.
     """
     regions: Annotated[list[Region], Field(max_length=8, min_length=1)]
     """
-    Approved Azure region names (lowercase ARM names, for example eastus2 or usgovvirginia). The first entry is the primary region. Must belong to cloud.
+    Approved region names of the deployment's platform (Azure ARM names such as eastus2 or usgovvirginia, AWS Region codes such as us-east-1, Google Cloud regions such as us-central1). The first entry is the primary region. Must belong to cloud.
     """
-    hosting_profile: Literal["aks", "appservice"]
+    hosting_profile: Literal["aks", "appservice", "eks", "gke", "kubernetes"]
     """
-    aks = enterprise profile on AKS; appservice = smaller App Service profile.
+    aks = enterprise profile on AKS; appservice = smaller App Service profile (both platform azure only); eks = Amazon EKS (platform aws only); gke = Google Kubernetes Engine (platform gcp only); kubernetes = a customer-run conformant cluster on any platform (PRP-86).
     """
-    analytics_backend: Literal["fabric", "synapse", "databricks"]
+    analytics_backend: Literal["fabric", "synapse", "databricks", "postgres"]
     """
-    Analytics adapter chosen at deployment, behind the shared capability/query contract. Availability per cloud/region comes from the capability matrix.
+    Analytics adapter chosen at deployment, behind the shared capability/query contract. Availability per platform/cloud/region comes from the capability matrix. fabric and synapse are platform azure only; postgres (PRP-86, adapter in PRP-95) resolves capability-unverified until its rows exist.
     """
     status: Literal["draft", "planned", "approved", "applied"]
     """

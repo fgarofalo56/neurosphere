@@ -42,7 +42,25 @@ UPPER_BOUNDS = ("maxLength", "maxItems", "maxProperties", "maximum", "exclusiveM
 LOWER_BOUNDS = ("minLength", "minItems", "minProperties", "minimum", "exclusiveMinimum")
 
 # (schema, JSON Pointer, change kind) -> reason. Every entry is recorded in ADR-0004.
-ALLOWED_TIGHTENINGS: dict[tuple[str, str, str], str] = {}
+ALLOWED_TIGHTENINGS: dict[tuple[str, str, str], str] = {
+    (
+        "deployment/v1/capability-matrix-entry.schema.json",
+        "/properties/region",
+        "pattern",
+    ): (
+        "PRP-86 Clarification 2 (owner decision D-4): the region pattern loosens to accept "
+        "hyphenated AWS and Google Cloud region codes; the old alternative is kept verbatim, so "
+        "every value valid before stays valid (tests/contracts/test_platform_dimension.py)"
+    ),
+    (
+        "deployment/v1/deployment-manifest.schema.json",
+        "/$defs/region",
+        "pattern",
+    ): (
+        "PRP-86 Clarification 2 (owner decision D-4): the manifest region loosens the same way; "
+        "the old alternative is kept verbatim (tests/contracts/test_platform_dimension.py)"
+    ),
+}
 
 
 def _v1_files(root: Path) -> list[str]:

@@ -357,3 +357,38 @@ against the JSON Schema or repeat the rule in core. PRP-110's completion note li
 
 **Snapshot.** `tests/contracts/fixtures/v1-baseline/` was refreshed in this change, after the
 independent review, and `ALLOWED_TIGHTENINGS` is empty.
+
+## Amendment note (2026-12-21, PRP-86)
+
+Contracts for platforms (ADR-0010 D-1, D-3, D-4), additive inside `v1` apart from the two
+pattern entries below.
+
+**Platform dimension.** `CapabilityMatrixEntry.platform` and `DeploymentManifest.platform`
+(`azure`, `aws`, `gcp`, `kubernetes`; absent means `azure`, row `schema_version` 1.2.0 when
+set). `cloud` stays the data-boundary class and is described that way. Appended `allOf`
+members constrain only documents that carry a new value: `cloud: government` requires
+`platform: azure`; a non-Azure row or manifest names no `usgov`, `usdod`, `us-gov-` or
+`us-dod-` region; an AWS row or manifest names no `cn-` region (the `aws-cn` partition is not
+modelled); a non-Azure manifest uses neither `aks`/`appservice` nor `fabric`/`synapse`;
+`eks` requires `aws` and `gke` requires `gcp`. New enum values: `hosting_profile` `eks`, `gke`,
+`kubernetes`; `analytics_backend` `postgres`. An Azure row's id is unchanged
+(`<service>.<feature>.<cloud>.<region>.<sku-or-any>`); a non-Azure row's id is prefixed with
+`<platform>.`; the uniqueness key gains the platform.
+
+**Allowed pattern changes (Clarification 2, owner decision D-4).** Recorded here because the
+additive-only test cannot prove a regex looser, and listed in `ALLOWED_TIGHTENINGS`:
+
+- `deployment/v1/capability-matrix-entry.schema.json`, `/properties/region`, `pattern`: was
+  `^(\*|[a-z][a-z0-9]{2,39})$`, now `^(\*|[a-z][a-z0-9]{2,39}|[a-z]{2,15}(-[a-z0-9]{1,15}){1,3})$`.
+- `deployment/v1/deployment-manifest.schema.json`, `/$defs/region`, `pattern`: was
+  `^[a-z][a-z0-9]{2,39}$`, now `^([a-z][a-z0-9]{2,39}|[a-z]{2,15}(-[a-z0-9]{1,15}){1,3})$`.
+
+Both keep the old pattern as one alternative verbatim, so they loosen only.
+`tests/contracts/test_platform_dimension.py` checks every region value in the shipped capability
+data and examples against old and new patterns, and every AWS Region code and Google Cloud
+region listed by the providers on 2026-12-21
+(https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html, 34 codes,
+plus `sa-west-1` from the EKS, RDS, S3 and Secrets Manager endpoint pages;
+https://docs.cloud.google.com/compute/docs/regions-zones, 43 regions). Neither provider page
+gives a regex, so the hyphenated alternative is derived from the listed codes. This departs
+from the empty allowlist of PRP-70 on purpose.

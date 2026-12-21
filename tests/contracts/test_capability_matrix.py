@@ -19,14 +19,15 @@ ROWS = [c.load() for c in valid_cases() if c.schema == SCHEMA]
 
 def test_example_matrix_passes() -> None:
     assert len(ROWS) >= 2
-    assert check_capability_matrix(ROWS, today=date(2026, 10, 10)) == []
+    # 2026-12-21: the PRP-86 platform examples were observed on that date.
+    assert check_capability_matrix(ROWS, today=date(2026, 12, 21)) == []
 
 
 def test_duplicate_row_is_rejected() -> None:
-    assert check_capability_matrix([ROWS[0], copy.deepcopy(ROWS[0])], today=date(2026, 10, 10))
+    assert check_capability_matrix([ROWS[0], copy.deepcopy(ROWS[0])], today=date(2026, 12, 21))
     other_sku = {**ROWS[0], "sku": "OtherSku"}
     other_sku["id"] = capability_row_id(other_sku)
-    assert check_capability_matrix([ROWS[0], other_sku], today=date(2026, 10, 10)) == []
+    assert check_capability_matrix([ROWS[0], other_sku], today=date(2026, 12, 21)) == []
 
 
 def test_future_observation_is_rejected() -> None:

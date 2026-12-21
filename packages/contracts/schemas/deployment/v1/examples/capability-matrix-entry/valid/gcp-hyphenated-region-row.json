@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.2.0",
+  "id": "gcp.cloud_sql_postgresql.base.commercial.europe-west10.any",
+  "service": "cloud_sql_postgresql",
+  "feature": "base",
+  "cloud": "commercial",
+  "platform": "gcp",
+  "region": "europe-west10",
+  "sku": null,
+  "availability": "available",
+  "ga_status": "unverified",
+  "authorization_scope": "none_claimed",
+  "source_url": "https://docs.cloud.google.com/sql/docs/postgres/locations",
+  "observed_on": "2026-12-21",
+  "notes": null
+}
