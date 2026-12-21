@@ -133,7 +133,7 @@ The single list for the program (PRP-85 to PRP-98); other PRPs cite these ids in
 - AST import scan: `packages/core/tests/test_import_boundaries.py:11-30`.
 - Settings validator: `packages/core/neurosphere_core/cloud/settings.py:20-26`.
 - Small neutral port with an in-memory twin: `packages/core/neurosphere_core/catalog/repo/backend.py:90-110` and `repo/memory.py:53`.
-- ADR shape and stop point: `docs/adr/0008-docs-site-tool.md`; `PRPs/backlog/PRP-69-mcp-private-network-servers.md` item 1.
+- ADR shape and stop point: `docs/adr/0008-docs-site-tool.md`; `PRPs/shipped/PRP-69-mcp-private-network-servers.md` item 1.
 
 ### Gotchas
 - Do not name a test directory `platform`: with `__init__.py` it shadows the stdlib `platform` module in the pytest session. Use `packages/core/tests/platform_ports/`.

@@ -1,6 +1,6 @@
 ---
 name: PRP-69-mcp-private-network-servers
-status: backlog
+status: shipped
 priority: P3
 order: 57
 review: required
@@ -33,16 +33,16 @@ Out of scope: the MCP resource server (`services/api/neurosphere_api/mcp/server/
 - `packages/core/neurosphere_core/mcp/urls.py:61-84` refuses `.internal`, `.local`, `.home.arpa` and single-label names before DNS; private DNS zones often use such names, so the ADR must say whether the override touches hostname rules.
 
 ## Acceptance criteria
-- [ ] `docs/adr/0009-mcp-private-network-servers.md` exists, decides every row marked ADR in the Clarifications table, cites the code and threat-model rows above, and carries `Status: accepted` with the owner's name and date. STOP POINT: items 2 to 7 start only after the owner accepts the ADR in the session; if the owner does not, the PRP ships the ADR as `proposed` and records items 2 to 7 as descoped.
-- [ ] Given no override on a server (the default), when it connects, then behaviour is unchanged: the existing suites `packages/core/tests/mcp_core/test_mcp_ssrf.py`, `services/api/tests/mcp_api/test_client.py` and `tests/security/mcp/` pass without edits.
-- [ ] Given a server with an override for its exact host and CIDR list and the deployment switch on, when the host resolves only to public addresses or addresses inside the listed CIDRs, then the connection is pinned to those vetted addresses (resolve once, never re-resolve); when any address is outside both, the whole target is refused with `ssrf_blocked_address`.
-- [ ] Never-overridable addresses (metadata 169.254.169.254, platform 168.63.129.16, loopback, link-local, unspecified, multicast, documentation and reserved ranges, and every range the ADR keeps closed) are refused even when inside a listed CIDR, and a CIDR that overlaps them, or is not inside the overridable ranges, is refused when the override is set.
-- [ ] An override is bound to one server id and its exact host: another server, a changed URL or a redirect target cannot use it; changing a server's URL clears its override.
-- [ ] With the deployment switch off (default), an override cannot be set (refused with a stable code) and any stored override is ignored at connect time; the server view says so.
-- [ ] Setting and clearing an override are separate audited mutations through the existing MCP admin audit chain; a refused attempt is audited; the permission is the one the ADR fixes; `If-Match` is honoured like `PATCH /servers/{server_id}`.
-- [ ] Government: the override never lets a Government deployment reach a host outside the approved boundary (`check_boundary` still runs) and never routes to a Commercial host; a test pins this.
-- [ ] Admin page: the MCP server detail page shows the override and lets an administrator set or clear it after a confirmation that shows the exact host and CIDRs.
-- [ ] `docs/security/threat-model.md` AC-3 and A4 and `docs/security/dfd/ssrf.md` describe the override, its limits and its tests; an operator runbook states the network step (egress allowlist entry) the product cannot do itself.
+- [x] `docs/adr/0009-mcp-private-network-servers.md` exists, decides every row marked ADR in the Clarifications table, cites the code and threat-model rows above, and carries `Status: accepted` with the owner's name and date. STOP POINT: items 2 to 7 start only after the owner accepts the ADR in the session; if the owner does not, the PRP ships the ADR as `proposed` and records items 2 to 7 as descoped.
+- [x] Given no override on a server (the default), when it connects, then behaviour is unchanged: the existing suites `packages/core/tests/mcp_core/test_mcp_ssrf.py`, `services/api/tests/mcp_api/test_client.py` and `tests/security/mcp/` pass without edits.
+- [x] Given a server with an override for its exact host and CIDR list and the deployment switch on, when the host resolves only to public addresses or addresses inside the listed CIDRs, then the connection is pinned to those vetted addresses (resolve once, never re-resolve); when any address is outside both, the whole target is refused with `ssrf_blocked_address`.
+- [x] Never-overridable addresses (metadata 169.254.169.254, platform 168.63.129.16, loopback, link-local, unspecified, multicast, documentation and reserved ranges, and every range the ADR keeps closed) are refused even when inside a listed CIDR, and a CIDR that overlaps them, or is not inside the overridable ranges, is refused when the override is set.
+- [x] An override is bound to one server id and its exact host: another server, a changed URL or a redirect target cannot use it; changing a server's URL clears its override.
+- [x] With the deployment switch off (default), an override cannot be set (refused with a stable code) and any stored override is ignored at connect time; the server view says so.
+- [x] Setting and clearing an override are separate audited mutations through the existing MCP admin audit chain; a refused attempt is audited; the permission is the one the ADR fixes; `If-Match` is honoured like `PATCH /servers/{server_id}`.
+- [x] Government: the override never lets a Government deployment reach a host outside the approved boundary (`check_boundary` still runs) and never routes to a Commercial host; a test pins this.
+- [x] Admin page: the MCP server detail page shows the override and lets an administrator set or clear it after a confirmation that shows the exact host and CIDRs.
+- [x] `docs/security/threat-model.md` AC-3 and A4 and `docs/security/dfd/ssrf.md` describe the override, its limits and its tests; an operator runbook states the network step (egress allowlist entry) the product cannot do itself.
 
 PRP exit: every box ticked or, if the ADR is not accepted, the ADR merged as `proposed` with items 2 to 7 descoped in the completion note; review APPROVED; Validation gates green; PR open, CI green; #115 closed only if items 2 to 7 shipped.
 
@@ -241,26 +241,27 @@ No live run here. A real private-network MCP server reached through a VNet needs
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (rows 1-4 and 6-9 are ASSUMPTIONs the ADR must confirm; item 1 is a stop point)
+- [x] All clarification questions are decided, not guessed (rows 1-4 and 6-9 are ASSUMPTIONs the ADR must confirm; item 1 is a stop point)
 
 ## Execution state
 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | done | prp-69-mcp-private-network | ADR-0009 written; owner accepted 2026-12-21 (AskUserQuestion via orchestrator): rows 1 (a), 2 (a) without CGNAT, 6 (a), 8 (a), 9 (a) chosen; rows 3, 4, 7 kept the PRP default |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 2 | done | prp-69-mcp-private-network | `PrivateNetworkOverride` on `RegisteredServer` (omitted from the stored document when unset), CIDR rules and `PrivateNetworkGrant` in `ssrf.py`, `vet_target(..., override=)`, registry/store/service set and clear, 3 reason codes |
+| 3 | done | prp-69-mcp-private-network | connector passes the grant only with the switch on; transport unchanged |
+| 4 | done | prp-69-mcp-private-network | PUT/DELETE `/servers/{server_id}/private-network`, audited (refusals included), If-Match, `ServerView` fields; openapi + API reference + composition goldens regenerated |
+| 5 | done | prp-69-mcp-private-network | `McpClientSettings` / `mcp_private_network_enabled()` (invalid value = off); planes.py `McpClientPolicy(...)` construction plus its one import line |
+| 6 | done | prp-69-mcp-private-network | Private network panel, two-step confirm with exact host and CIDRs, client-side shape check; mock API handlers |
+| 7 | done | prp-69-mcp-private-network | `tests/security/mcp/test_private_network_override.py`, threat model AC-3/A4, DFD S4, `docs/runbooks/mcp-private-network.md` |
+| 8 | done | prp-69-mcp-private-network | gates below; Snyk Code 0 new issues; changelog fragment; follow-ups #677, #678, #679 |
 
 ## Completion note (filled at ship)
-- Date and PR:
-- Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check:
+- Date and PR: 2026-12-21, PR opened from `prp-69-mcp-private-network` (number in the PR list; review by the orchestrator).
+- Deviations: the audit outcome detail cannot hold CIDR text (the PRP-06 content guard admits only `[a-z][a-z0-9_.:=-]{0,127}`), so set records carry `<code>:host=<host>:cidrs=<n>` in the detail and a SHA-256 digest of `{host, cidrs}` as `target_version`; the readable ranges are on the server record. ADR-0009 records this. "Changing the URL clears the override" is met by construction: the URL is immutable and the id derives from it, so a new URL is a new registration with no override. `planes.py` needed one import line besides the construction line.
+- Descoped items: none.
+- Out-of-ownership files: `services/api/tests/mcp_api/test_admin.py` (two new routes added to its `ROUTES` pin, which also gives them the existing 401/403/identical-403 tests; `test_route_inventory_with_the_mcp_server_mounted` counts routes); `services/api/tests/composition_snapshot/goldens/*.json` (route lists, regenerated with `NS_SNAPSHOT_REGEN=1`); `services/api/openapi.json` and `docs/reference/*` (Tier 3 regeneration); `changelog.d/PRP-69-mcp-private-network-servers.md` (close-out rule).
+- OPEN gates: real-DNS SSRF refusal (open since PRP-22); a live private-network MCP server through a VNet (`NS_LIVE_APPROVED=1`, operator environment); live Government run (no subscription); visual baselines for the MCP server page not regenerated (Docker-only); the a11y route sample for `/mcp-admin/server` uses an unregistered id, so the panel was checked with axe in light, dark and high contrast by a local throwaway spec only. All tracked in #679.
+- Env vars for the operator: `NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED` (boolean, default `false`; invalid value counts as off).
+- Follow-up issues: #677 (row 9b reserved-CIDR list), #678 (stored switch on the PRP-45 store), #679 (live and real-DNS gates).
+- Product check: Works (tests): set/clear through the admin API and the page, connect-time vetting through the client with stubbed DNS. Mock-only: none. Not run: any real network.

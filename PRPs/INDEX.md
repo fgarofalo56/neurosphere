@@ -12,7 +12,6 @@ _none_
 |---|---|---|---|---|---|---|
 | [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | P2 | 135 | PRP-72-agent-and-tool-recommender-backend, PRP-80-copilot-docs-retrieval-and-groundedness, PRP-60-search-indexing-hardening | - | sonnet / sonnet | required |
 | [PRP-136-governance-live-gates-campaign](backlog/PRP-136-governance-live-gates-campaign.md) | P2 | 136 | PRP-102-encrypted-interaction-store-and-retention, PRP-107-notification-channels-and-subscriptions, PRP-109-north-star-scenario-acceptance, PRP-111-interaction-capture-sources-sdk-and-gateway, PRP-112-gateway-policy-enforcement-apim, PRP-118-agent-identity-and-entra-entitlements, PRP-120-purview-labels-classifications-and-lineage, PRP-121-unity-catalog-connector-and-lineage-push-back, PRP-122-m365-copilot-and-copilot-studio-connector, PRP-123-github-copilot-and-cursor-connectors, PRP-124-openai-chatgpt-enterprise-connector, PRP-125-anthropic-claude-connector, PRP-126-shadow-ai-discovery-identity-and-cloud-apps, PRP-129-cicd-registration-and-policy-gate, PRP-133-ticketing-integration | - | sonnet / sonnet | required |
-| [PRP-69-mcp-private-network-servers](backlog/PRP-69-mcp-private-network-servers.md) | P3 | 57 | - | - | opus / sonnet | required |
 | [PRP-86-contracts-platform-dimension-and-credential-kinds](backlog/PRP-86-contracts-platform-dimension-and-credential-kinds.md) | P3 | 77 | PRP-85-deployment-target-ports-and-adapter-boundary, PRP-70-contracts-revision-restored-scope, PRP-107-notification-channels-and-subscriptions, PRP-117-connector-runner-and-estate-foundation | - | opus / sonnet | required |
 | [PRP-90-postgres-data-plane-stores](backlog/PRP-90-postgres-data-plane-stores.md) | P3 | 81 | PRP-88-worker-composition-seam-event-and-object-ports, PRP-89-postgres-foundation-catalog-and-security-stores, PRP-102-encrypted-interaction-store-and-retention, PRP-107-notification-channels-and-subscriptions, PRP-117-connector-runner-and-estate-foundation | - | sonnet / sonnet | required |
 | [PRP-91-postgres-control-plane-stores-and-search](backlog/PRP-91-postgres-control-plane-stores-and-search.md) | P3 | 82 | PRP-87-api-composition-seam-and-adapter-packages, PRP-88-worker-composition-seam-event-and-object-ports, PRP-89-postgres-foundation-catalog-and-security-stores, PRP-60-search-indexing-hardening, PRP-105-policy-engine-core, PRP-127-ai-system-register-tiering-and-impact-assessments, PRP-131-model-and-agent-cards-and-safety-evaluation-records | - | sonnet / sonnet | required |
@@ -162,6 +161,7 @@ _none_
 | [PRP-01-contracts-and-schemas](shipped/PRP-01-contracts-and-schemas.md) | 2026-10-10 |  |
 | [PRP-00-toolchain-workspaces-and-gates](shipped/PRP-00-toolchain-workspaces-and-gates.md) | 2026-10-09 |  |
 | [PRP-134-chargeback-showback-and-success-metrics](shipped/PRP-134-chargeback-showback-and-success-metrics.md) | ? |  |
+| [PRP-69-mcp-private-network-servers](shipped/PRP-69-mcp-private-network-servers.md) | ? |  |
 
 ## Abandoned
 
