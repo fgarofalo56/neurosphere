@@ -320,7 +320,7 @@ describe("AdminConsoleHome section list (replaces the old row of text links)", (
   it("groups the areas in product words with one line each and renders no tab row", async () => {
     const { impl } = fakeFetch((req) =>
       req.url.pathname === ME_ACCESS_PATH
-        ? { body: BODY(["config.manage", "policy.manage", "audit.read"]) }
+        ? { body: BODY(["config.manage", "policy.manage", "audit.read", "lifecycle.manage"]) }
         : undefined,
     );
     renderAdmin(<AdminConsoleHome title="Admin workspace" />, impl);

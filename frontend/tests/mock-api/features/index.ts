@@ -1,5 +1,6 @@
 import { handle as adminCore } from "./admin-core.ts";
 import { handle as adminCoverage } from "./admin-coverage.ts";
+import { handle as adminLifecycle } from "./admin-lifecycle.ts";
 import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
@@ -94,6 +95,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   incidents,
   // PRP-130: `/api/v1/catalog/attestations/**`; before the catalog handler.
   attestation,
+  // PRP-83 item 5: `/api/v1/lifecycle/**` and `/api/v1/admin/platform/residency`; before adminCore.
+  adminLifecycle,
   adminCore,
   // PRP-77: answers only the map-incident fixture domain family; passes everything else.
   mapTopology,

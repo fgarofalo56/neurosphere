@@ -490,6 +490,14 @@ export const ROUTE_SAMPLES: readonly RouteSample[] = [
     ready: "[data-testid='budget-row']",
     persona: "admin",
   },
+  // PRP-83 item 5: holds, data-subject requests and the residency card.
+  {
+    pattern: "/admin/lifecycle",
+    name: "admin holds and requests",
+    url: "/admin/lifecycle",
+    ready: "[data-testid='mode-banner']",
+    persona: "admin",
+  },
   {
     pattern: "/admin/features",
     name: "admin features",
