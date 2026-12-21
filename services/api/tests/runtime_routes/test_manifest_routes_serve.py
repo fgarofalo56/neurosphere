@@ -173,7 +173,7 @@ def _unconfigured(response: Any) -> str | None:
 
 def test_the_call_map_covers_exactly_the_manifest() -> None:
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["routes"]
-    assert len(manifest) == 82  # PRP-120, PRP-127, PRP-132 incidents, PRP-130 /attestations pages, PRP-131 /cards
+    assert len(manifest) == 82  # PRP-120, 127, 132, 130 (/attestations pages) and 131 (/cards)
     assert sorted(MANIFEST_CALLS) == sorted(manifest)
     assert all(DOMAINS_CALL in calls for calls in MANIFEST_CALLS.values())
 
