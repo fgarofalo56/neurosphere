@@ -55,14 +55,25 @@ interface Server {
   version: number;
   syncs: number;
   tools: Tool[];
+  privateNetwork: PrivateNetwork | null;
+}
+
+/** ADR-0009 per-server override (PRP-69). */
+interface PrivateNetwork {
+  host: string;
+  cidrs: string[];
+  set_by: string;
+  set_at: string;
 }
 
 export interface McpAdminMockState {
   servers: Map<string, Server>;
+  /** Mirrors NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED; off by default, as in the product. */
+  privateNetworkEnabled: boolean;
 }
 
 export function freshMcpAdminState(demo = false): McpAdminMockState {
-  const state: McpAdminMockState = { servers: new Map() };
+  const state: McpAdminMockState = { servers: new Map(), privateNetworkEnabled: false };
   if (demo) for (const server of demoServers()) state.servers.set(server.id, server);
   return state;
 }
@@ -100,6 +111,7 @@ function demoServers(): Server[] {
     version: 1,
     syncs: 1,
     tools,
+    privateNetwork: null,
   });
   const [lookup, stats] = manifest(0);
   if (lookup === undefined || stats === undefined) return [];
@@ -184,7 +196,7 @@ function etagOf(server: Server): string {
   return `"${server.version}"`;
 }
 
-function serverView(server: Server): Record<string, unknown> {
+function serverView(server: Server, privateNetworkEnabled: boolean): Record<string, unknown> {
   const count = (state: ToolState): number => server.tools.filter((t) => t.state === state).length;
   return {
     id: server.id,
@@ -202,8 +214,18 @@ function serverView(server: Server): Record<string, unknown> {
     pending_count: count("pending"),
     approved_count: count("approved"),
     revoked_count: count("revoked"),
+    private_network: server.privateNetwork,
+    private_network_enabled: privateNetworkEnabled,
+    private_network_active: server.privateNetwork !== null && privateNetworkEnabled,
   };
 }
+
+/**
+ * Outcome-only imitation of the core CIDR rules (ADR-0009): 1..8 unique ranges inside 10/8,
+ * 172.16/12, 192.168/16 or fc00::/7. The real API applies the full rules.
+ */
+const OVERRIDABLE =
+  /^(10\.\d+\.\d+\.\d+\/(8|9|[12]\d|3[0-2])|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+\/(1[2-9]|2\d|3[0-2])|192\.168\.\d+\.\d+\/(1[6-9]|2\d|3[0-2])|f[cd][0-9a-f]{0,2}:[0-9a-f:]*\/(4[89]|[5-9]\d|1[01]\d|12[0-8]))$/i;
 
 function toolList(server: Server): Record<string, unknown> {
   const items = [...server.tools].sort((a, b) => a.name.localeCompare(b.name)).map(toolView);
@@ -255,10 +277,12 @@ export async function mcpAdminHandler(
   }
   const method = ctx.req.method ?? "GET";
   const now = new Date().toISOString();
+  const view = (server: Server): Record<string, unknown> =>
+    serverView(server, state.privateNetworkEnabled);
   const ifMatch = ctx.req.headers["if-match"];
 
   if (rest === "servers" && method === "GET") {
-    const items = [...state.servers.values()].map(serverView);
+    const items = [...state.servers.values()].map(view);
     sendJson(ctx, 200, { items, next_cursor: null }, undefined);
     return;
   }
@@ -290,9 +314,10 @@ export async function mcpAdminHandler(
       version: 1,
       syncs: 0,
       tools: [],
+      privateNetwork: null,
     };
     state.servers.set(id, server);
-    sendJson(ctx, 201, serverView(server), etagOf(server));
+    sendJson(ctx, 201, view(server), etagOf(server));
     return;
   }
 
@@ -307,7 +332,7 @@ export async function mcpAdminHandler(
   const tail = serverMatch[2] ?? "";
 
   if (tail === "" && method === "GET") {
-    sendJson(ctx, 200, serverView(server), etagOf(server));
+    sendJson(ctx, 200, view(server), etagOf(server));
     return;
   }
   const stale = (): boolean => {
@@ -324,7 +349,36 @@ export async function mcpAdminHandler(
       server.status = body["status"];
     if (typeof body["display_name"] === "string") server.display_name = body["display_name"];
     server.version += 1;
-    sendJson(ctx, 200, serverView(server), etagOf(server));
+    sendJson(ctx, 200, view(server), etagOf(server));
+    return;
+  }
+  if (tail === "/private-network" && (method === "PUT" || method === "DELETE")) {
+    if (stale()) return;
+    if (method === "DELETE") {
+      server.privateNetwork = null;
+      server.version += 1;
+      sendJson(ctx, 200, view(server), etagOf(server));
+      return;
+    }
+    if (!state.privateNetworkEnabled) {
+      ctx.problem(403, "forbidden", "private_network_disabled", "Private networks are off.");
+      return;
+    }
+    const body = parse(await ctx.readBody());
+    const host = typeof body["host"] === "string" ? body["host"].toLowerCase() : "";
+    const raw = body["cidrs"];
+    const cidrs = Array.isArray(raw) ? raw.filter((c): c is string => typeof c === "string") : [];
+    if (host !== server.host || cidrs.length === 0 || cidrs.length > 8) {
+      ctx.problem(422, "invalid_schema", "invalid_private_network_override", "Not valid.");
+      return;
+    }
+    if (!cidrs.every((c) => OVERRIDABLE.test(c))) {
+      ctx.problem(403, "forbidden", "private_network_cidr_refused", "Range not allowed.");
+      return;
+    }
+    server.privateNetwork = { host, cidrs, set_by: ACTOR, set_at: now };
+    server.version += 1;
+    sendJson(ctx, 200, view(server), etagOf(server));
     return;
   }
   if (tail === "/tools" && method === "GET") {
@@ -377,7 +431,7 @@ export async function mcpAdminHandler(
       ctx,
       200,
       {
-        server: serverView(server),
+        server: view(server),
         added,
         changed,
         revoked,

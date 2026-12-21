@@ -6,11 +6,13 @@ import { QueryProvider, createApiClient } from "../../api/index.js";
 import { mcpAdminNavItems, mcpAdminRoutes, mcpServerHref } from "./index";
 import {
   mcpServerPath,
+  mcpServerPrivateNetworkPath,
   mcpServerSyncPath,
   mcpServerToolsPath,
   mcpServersPath,
   mcpToolApprovalPath,
 } from "./paths";
+import { checkCidrs } from "./PrivateNetworkPanel";
 import { STRINGS } from "./strings";
 import type { ServerView, ToolEntryView, ToolList, ToolView } from "./types";
 
@@ -106,6 +108,9 @@ function server(over: Partial<ServerView> = {}): ServerView {
     pending_count: 1,
     approved_count: 1,
     revoked_count: 1,
+    private_network: null,
+    private_network_enabled: false,
+    private_network_active: false,
     ...over,
   };
 }
@@ -488,5 +493,178 @@ describe("server detail", () => {
   it("asks for a server when none is selected", () => {
     setup("/mcp-admin/server", {});
     expect(screen.getByTestId("server-required")).toBeTruthy();
+  });
+});
+
+describe("private-network override (ADR-0009)", () => {
+  const PN_API = `${mcpServerPrivateNetworkPath(SERVER_ID)}`;
+  const OVERRIDE = {
+    host: "mcp.example.com",
+    cidrs: ["10.1.0.0/16", "fd12:3456:789a::/48"],
+    set_by: "commercial:contoso:entra:person:p-0123456789abcdef",
+    set_at: NOW,
+  };
+
+  function withServer(over: Partial<ServerView>, extra: Routes = {}): Routes {
+    return {
+      [SERVER_API]: { status: 200, body: server(over) },
+      [TOOLS_API]: { status: 200, body: tools([PENDING]) },
+      ...extra,
+    };
+  }
+
+  it("explains the switch is off and disables setting an override", async () => {
+    setup(DETAIL, withServer({}));
+    expect(await screen.findByTestId("private-network-disabled")).toBeTruthy();
+    expect(screen.getByTestId("private-network-none").textContent).toBe(
+      STRINGS.privateNetwork.none,
+    );
+    const open = screen.getByTestId("private-network-open") as HTMLButtonElement;
+    expect(open.disabled).toBe(true);
+    expect(screen.queryByTestId("private-network-clear-open")).toBeNull();
+  });
+
+  it("shows a stored override as not in effect when the switch is off, and still clears it", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup(
+      DETAIL,
+      withServer(
+        { private_network: OVERRIDE },
+        { [`DELETE ${PN_API}`]: { status: 200, body: server() } },
+      ),
+    );
+    const cidrs = await screen.findByTestId("private-network-cidrs");
+    expect(
+      within(cidrs)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(OVERRIDE.cidrs);
+    expect(screen.getByTestId("private-network-state").textContent).toBe(
+      STRINGS.privateNetwork.inactive,
+    );
+    await user.click(screen.getByTestId("private-network-clear-open"));
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    expect(within(dialog).getByTestId("clear-host").textContent).toBe("mcp.example.com");
+    expect(
+      within(within(dialog).getByTestId("clear-cidrs"))
+        .getAllByRole("listitem", { hidden: true })
+        .map((li) => li.textContent),
+    ).toEqual(OVERRIDE.cidrs);
+    await user.click(within(dialog).getByTestId("private-network-confirm-clear"));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
+    const del = calls.find((c) => c.method === "DELETE");
+    expect(del?.path).toBe(PN_API);
+    expect(del?.ifMatch).toBe(ETAG);
+  });
+
+  it("sets an override only after a confirmation that shows the exact host and ranges", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup(
+      DETAIL,
+      withServer(
+        { private_network_enabled: true },
+        {
+          [`PUT ${PN_API}`]: {
+            status: 200,
+            body: server({
+              private_network_enabled: true,
+              private_network: OVERRIDE,
+              private_network_active: true,
+            }),
+          },
+        },
+      ),
+    );
+    await user.click(await screen.findByTestId("private-network-open"));
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    await user.type(
+      within(dialog).getByTestId("private-network-cidrs-input"),
+      "10.1.0.0/16, fd12:3456:789a::/48",
+    );
+    await user.click(within(dialog).getByTestId("private-network-review"));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    expect(within(dialog).getByTestId("confirm-host").textContent).toBe("mcp.example.com");
+    expect(
+      within(within(dialog).getByTestId("confirm-cidrs"))
+        .getAllByRole("listitem", { hidden: true })
+        .map((li) => li.textContent),
+    ).toEqual(OVERRIDE.cidrs);
+    await user.click(within(dialog).getByTestId("private-network-confirm-set"));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.path).toBe(PN_API);
+    expect(put?.ifMatch).toBe(ETAG);
+    expect(put?.body).toEqual({ host: "mcp.example.com", cidrs: OVERRIDE.cidrs });
+  });
+
+  it.each([
+    ["8.8.8.8", STRINGS.privateNetwork.invalid.format("8.8.8.8")],
+    ["10.0.0.0/33", STRINGS.privateNetwork.invalid.format("10.0.0.0/33")],
+    ["10.0.0.0/8 10.0.0.0/8", STRINGS.privateNetwork.invalid.duplicate("10.0.0.0/8")],
+    [
+      Array.from({ length: 9 }, (_v, i) => `10.${String(i)}.0.0/16`).join(","),
+      STRINGS.privateNetwork.invalid.tooMany,
+    ],
+  ])("checks %s on the client and sends nothing", async (input, message) => {
+    const user = userEvent.setup();
+    const { calls } = setup(DETAIL, withServer({ private_network_enabled: true }));
+    await user.click(await screen.findByTestId("private-network-open"));
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    await user.type(within(dialog).getByTestId("private-network-cidrs-input"), input);
+    await user.click(within(dialog).getByTestId("private-network-review"));
+    expect(await within(dialog).findByText(message)).toBeTruthy();
+    expect(within(dialog).queryByTestId("private-network-confirm")).toBeNull();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("shows why the server refused the ranges and does not claim success", async () => {
+    const user = userEvent.setup();
+    setup(
+      DETAIL,
+      withServer(
+        { private_network_enabled: true },
+        { [`PUT ${PN_API}`]: problem(403, "forbidden", "private_network_cidr_refused") },
+      ),
+    );
+    await user.click(await screen.findByTestId("private-network-open"));
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    await user.type(within(dialog).getByTestId("private-network-cidrs-input"), "10.0.0.0/8");
+    await user.click(within(dialog).getByTestId("private-network-review"));
+    await user.click(within(dialog).getByTestId("private-network-confirm-set"));
+    expect((await within(dialog).findByTestId("mutation-error")).textContent).toContain(
+      STRINGS.errors.forbidden,
+    );
+  });
+
+  it("disables setting an override on a server registered by IP address", async () => {
+    setup(
+      DETAIL,
+      withServer({
+        host: "93.184.215.14",
+        url: "https://93.184.215.14/mcp",
+        private_network_enabled: true,
+      }),
+    );
+    expect(await screen.findByTestId("private-network-ip-literal")).toBeTruthy();
+    expect((screen.getByTestId("private-network-open") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("checkCidrs", () => {
+  it("accepts IPv4 and IPv6 ranges split by commas, spaces or new lines", () => {
+    expect(checkCidrs("10.1.0.0/16,\n192.168.4.0/24  fd12:3456:789a::/48")).toEqual({
+      cidrs: ["10.1.0.0/16", "192.168.4.0/24", "fd12:3456:789a::/48"],
+      error: null,
+    });
+  });
+
+  it("refuses an empty list, zone ids and malformed ranges", () => {
+    expect(checkCidrs("  ").error).toBe(STRINGS.privateNetwork.invalid.empty);
+    expect(checkCidrs("fd12::%1/64").error).toBe(
+      STRINGS.privateNetwork.invalid.format("fd12::%1/64"),
+    );
+    expect(checkCidrs("300.1.1.1/8").error).toBe(
+      STRINGS.privateNetwork.invalid.format("300.1.1.1/8"),
+    );
   });
 });

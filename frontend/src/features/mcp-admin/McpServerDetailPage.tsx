@@ -25,6 +25,7 @@ import {
   useUpdateServer,
 } from "./hooks";
 import { MCP_ADMIN_LIST_ROUTE } from "./paths";
+import { PrivateNetworkPanel } from "./PrivateNetworkPanel";
 import { STRINGS } from "./strings";
 import type { ServerView, ToolList } from "./types";
 
@@ -197,6 +198,7 @@ function DetailBody({ serverId }: { readonly serverId: string }): ReactElement {
         </dl>
         <ServerActions server={serverData} etag={toolData.etag} />
       </Panel>
+      <PrivateNetworkPanel server={serverData} />
       <Panel title={STRINGS.toolsTitle}>
         <ToolsTable serverId={serverId} tools={toolData} />
       </Panel>
