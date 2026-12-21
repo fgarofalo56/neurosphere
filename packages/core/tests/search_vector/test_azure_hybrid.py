@@ -63,6 +63,9 @@ class FakeVectorService:
             self.docs.setdefault(row["id"], {"id": row["id"]}).update(row)
         return [type("R", (), {"succeeded": True})() for _ in documents]
 
+    async def delete_documents(self, documents: list[dict[str, Any]], **_: Any) -> Any:
+        return [type("R", (), {"succeeded": True})() for _ in documents]
+
     async def search(self, search_text: str | None = None, **kwargs: Any) -> _Pager:
         self.calls.append({"search_text": search_text, **kwargs})
         query = kwargs["vector_queries"][0].vector

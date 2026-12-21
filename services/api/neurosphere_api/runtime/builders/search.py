@@ -19,6 +19,14 @@ no component and no entry to the fixed builder order.
                         (``catalog_index_definition()``) is created or updated once at startup;
                         needs index-write RBAC (Search Service Contributor). False creates
                         nothing; an operator script may use the same definition.
+``NS_SEARCH_MODE``      ``lexical`` (default): nothing below runs. ``hybrid`` (PRP-135): lexical and
+                        vector legs fused by RRF, composed only when the ``embedding`` runtime
+                        (``NS_EMBEDDING_*``, see ``builders/embedding.py``) is healthy; otherwise
+                        search stays lexical and ``SearchRuntime.hybrid_reason`` says why. The
+                        Azure vector leg needs a supported ``ai_search.vector_search`` matrix row
+                        (none is verified); Government with Azure search stays lexical.
+``NS_SEARCH_VECTOR_INDEX``  optional separate Azure index name used instead of ``NS_SEARCH_INDEX``
+                        when the vector leg is on Azure, so the lexical index is left untouched.
 ======================  ===========================================================================
 
 Stored setting (PRP-45): a ``search`` setting in the startup snapshot beats ``NS_SEARCH_*``
@@ -63,12 +71,19 @@ from neurosphere_core.platform.registry import PortName
 from neurosphere_core.scope import IdentityScope
 from neurosphere_core.search.azure import FallbackAuthorizedSearch, azure_search_capability
 from neurosphere_core.search.azure.schema import catalog_index_definition, ensure_index
+from neurosphere_core.search.azure.vector import (
+    AzureVectorIndexSink,
+    AzureVectorRetriever,
+    azure_vector_capability,
+)
+from neurosphere_core.search.hybrid import HybridAuthorizedSearch
 from neurosphere_core.search.indexer import (
     CatalogIndexer,
     CompositeIndexSink,
     FixtureSearchStore,
     IndexSink,
 )
+from neurosphere_core.search.vector import InProcessCosineIndex, VectorIndexSink
 from neurosphere_core.search.write_hook import IndexingCatalogRepository
 from pydantic import ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -76,6 +91,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from neurosphere_api.admin.system.stored import STORED_SETTINGS
 from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import BuildContext, ComponentUnavailableError
+from neurosphere_api.runtime.builders.embedding import EMBEDDING_RUNTIME
 
 __all__ = [
     "IndexedGraphQuery",
@@ -100,8 +116,10 @@ class SearchSettings(BaseSettings):
     region: str | None = None
     refresh_seconds: float = 30.0
     ensure_index: bool = False
+    mode: Literal["lexical", "hybrid"] = "lexical"
+    vector_index: str | None = None
 
-    @field_validator("provider", "service", "region", mode="before")
+    @field_validator("provider", "service", "region", "vector_index", mode="before")
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         if isinstance(value, str) and not value.strip():
@@ -119,6 +137,10 @@ class SearchRuntime:
     disabled_reason: str | None
     indexer: CatalogIndexer
     _invalidate: Callable[[], None]
+    #: True when hybrid (lexical + vector) ranking is composed (PRP-135).
+    hybrid: bool = False
+    #: Why hybrid is not composed although ``NS_SEARCH_MODE=hybrid`` (``None`` when it is, or off).
+    hybrid_reason: str | None = None
 
     def invalidate(self) -> None:
         """Re-index on the next search of every scope (call after a catalog write)."""
@@ -255,13 +277,16 @@ def _search_settings(ctx: BuildContext) -> SearchSettings:
 
 
 def _register_ensure_index(
-    ctx: BuildContext, settings: SearchSettings, credential: Any | None
+    ctx: BuildContext,
+    settings: SearchSettings,
+    credential: Any | None,
+    vector_dimensions: int | None = None,
 ) -> None:
     """Create or update the catalog index once at startup (opt-in, needs index-write RBAC)."""
     admin = _index_admin_client(ctx, settings, credential)
     if admin is None:
         return
-    definition = catalog_index_definition(settings.index)
+    definition = catalog_index_definition(settings.index, vector_dimensions=vector_dimensions)
 
     async def _ensure() -> None:
         await ensure_index(admin, definition)
@@ -287,13 +312,73 @@ def wrap_catalog_for_search(
     return cast(CatalogRepository, wrapped), graph
 
 
+def _azure_vector_supported(ctx: BuildContext, settings: SearchSettings) -> bool:
+    """True only when the matrix row for Azure AI Search vector search is supported here."""
+    if not settings.region:
+        return False
+    try:
+        result = azure_vector_capability(ctx.settings.cloud_profile.cloud.value, settings.region)
+    except (ValidationError, ValueError):
+        return False
+    return result.status == "supported"
+
+
+def _azure_vector_dims(ctx: BuildContext, settings: SearchSettings) -> int | None:
+    """Vector dimensions for the Azure index, or ``None`` (the usual case: no vector field)."""
+    if settings.mode != "hybrid" or settings.provider != "azure":
+        return None
+    runtime = ctx.maybe_shared(EMBEDDING_RUNTIME)
+    if runtime is None or runtime.service is None:
+        return None
+    if ctx.settings.cloud_profile.cloud.value == "government":
+        return None
+    return runtime.service.space.dimensions if _azure_vector_supported(ctx, settings) else None
+
+
+def _compose_hybrid(
+    ctx: BuildContext,
+    settings: SearchSettings,
+    lexical: Any,
+    sink: IndexSink,
+    azure_enabled: bool,
+) -> tuple[Any, IndexSink] | str:
+    """Wrap ``lexical`` in hybrid search, or return the closed reason it cannot be (PRP-135).
+
+    Needs a healthy embedding provider. Azure AI Search serves the vector leg only when its matrix
+    row is supported (none is verified today, so the in-process cosine index serves it); in
+    Government with Azure search the vector leg stays disabled and search stays lexical.
+    """
+    runtime = ctx.maybe_shared(EMBEDDING_RUNTIME)
+    if runtime is None or runtime.service is None:
+        return runtime.reason if runtime and runtime.reason else "embedding_disabled"
+    service = runtime.service
+    cloud = ctx.settings.cloud_profile.cloud.value
+    if settings.provider == "azure" and cloud == "government":
+        return "embedding_capability_unavailable"
+    vector_backend: Any
+    vector_sink: IndexSink
+    if azure_enabled and _azure_vector_supported(ctx, settings):
+        backend = _azure_backend(ctx, settings)
+        if backend is None:
+            return "search_service_missing"
+        vector_backend = AzureVectorRetriever(backend, space=service.space)
+        vector_sink = AzureVectorIndexSink(service, backend, space=service.space)
+    else:
+        index = InProcessCosineIndex(service.space)
+        vector_backend = index
+        vector_sink = VectorIndexSink(service, index)
+    hybrid = HybridAuthorizedSearch(lexical, vector_backend, service)
+    return hybrid, CompositeIndexSink(sink, vector_sink)
+
+
 def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> GraphQuery | None:
     """The catalog graph with search composed from ``NS_SEARCH_*``; ``None`` when unset."""
     try:
         settings = _search_settings(ctx)
     except ValidationError:
         raise ComponentUnavailableError("search_settings_invalid") from None
-    if settings.provider is None:
+    provider_name = settings.provider
+    if provider_name is None:
         return None
 
     store = FixtureSearchStore()
@@ -302,6 +387,9 @@ def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> Gra
     azure_enabled = False
     reason: str | None = None
 
+    vector_dims = _azure_vector_dims(ctx, settings)
+    if vector_dims is not None and settings.vector_index:
+        settings = settings.model_copy(update={"index": settings.vector_index})
     if settings.provider == "azure":
         capability = _azure_capability(ctx, settings)
         backend = None
@@ -325,7 +413,7 @@ def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> Gra
             if azure_enabled:
                 sink = CompositeIndexSink(store, ctx.port(PortName.index_sink, backend=backend))
                 if settings.ensure_index:
-                    _register_ensure_index(ctx, settings, credential)
+                    _register_ensure_index(ctx, settings, credential, vector_dims)
         if reason is not None and ctx.settings.cloud_profile.cloud.value == "government":
             # Never answer a Government caller from an empty in-process fixture in place of
             # Azure: the catalog component reports the reason on /readyz instead.
@@ -334,13 +422,26 @@ def build_catalog_graph(ctx: BuildContext, repository: CatalogRepository) -> Gra
         if reason is not None:
             _log.warning("azure search disabled (%s); the in-process index answers", reason)
 
+    hybrid_reason: str | None = None
+    hybrid = False
+    if settings.mode == "hybrid":
+        composed = _compose_hybrid(ctx, settings, search, sink, azure_enabled)
+        if isinstance(composed, str):
+            hybrid_reason = composed
+            _log.warning("hybrid search not composed (%s); search stays lexical", composed)
+        else:
+            search, sink = composed
+            hybrid = True
+
     indexer = CatalogIndexer(repository, sink)
     graph = IndexedGraphQuery(repository, search, indexer, refresh_seconds=settings.refresh_seconds)
     ctx.app.state.search_runtime = SearchRuntime(
-        provider=settings.provider,
+        provider=provider_name,
         azure_enabled=azure_enabled,
         disabled_reason=reason,
         indexer=indexer,
         _invalidate=graph.invalidate,
+        hybrid=hybrid,
+        hybrid_reason=hybrid_reason,
     )
     return graph
