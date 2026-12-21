@@ -37,6 +37,7 @@ from neurosphere_core.capabilities import (
     FeatureRequest,
     matrix_from_rows,
 )
+from neurosphere_core.errors import InvalidSchemaError
 from pydantic import ValidationError
 
 from .conftest import ADMIN, VIEWER
@@ -453,3 +454,73 @@ def test_route_admin_gets_plan_and_valid_manifest(
     assert [e.message for e in schema_errors(SCHEMA, data["manifest"])] == []
     kv = next(i for i in data["plan"]["items"] if i["service"] == "key_vault")
     assert kv["status"] == "create"  # no scan_id, nothing discovered (body scans are refused)
+
+
+# ----------------------------------------------------- PRP-86: non-azure profiles are refused
+
+_NON_AZURE_PROFILES: dict[str, tuple[DeploymentProfile, str]] = {
+    "aws-eks": (
+        DeploymentProfile(
+            platform="aws",
+            cloud="commercial",
+            regions=("us-east-1",),
+            hosting="eks",
+            analytics="postgres",
+        ),
+        "platform_not_supported",
+    ),
+    "aws-aks": (
+        DeploymentProfile(
+            platform="aws",
+            cloud="commercial",
+            regions=("us-east-1",),
+            hosting="aks",
+            analytics="postgres",
+        ),
+        "platform_not_supported",
+    ),
+    "kubernetes": (
+        DeploymentProfile(
+            platform="kubernetes",
+            cloud="commercial",
+            regions=("eastus2",),
+            hosting="kubernetes",
+            analytics="postgres",
+        ),
+        "platform_not_supported",
+    ),
+    "azure-eks": (
+        DeploymentProfile(
+            cloud="commercial", regions=("eastus2",), hosting="eks", analytics="synapse"
+        ),
+        "hosting_not_supported",
+    ),
+    "azure-kubernetes": (
+        DeploymentProfile(
+            cloud="commercial", regions=("eastus2",), hosting="kubernetes", analytics="synapse"
+        ),
+        "hosting_not_supported",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(_NON_AZURE_PROFILES))
+def test_planner_refuses_profiles_it_cannot_plan(case: str) -> None:
+    # Review blocker: eks/kubernetes hosting crashed with KeyError, and platform=aws produced an
+    # Azure manifest carrying an AWS region. The planner now refuses both with a typed reason.
+    profile, reason = _NON_AZURE_PROFILES[case]
+    with pytest.raises(InvalidSchemaError) as caught:
+        build_plan(PlanRequest(profile=profile))
+    assert caught.value.reason == reason
+
+
+def test_route_refuses_a_non_azure_profile_after_authorization(
+    mount: Callable[[dict[str, Any]], Harness],
+) -> None:
+    h = mount({"/v1/deploy/plan": build_router(_matrix())})
+    profile, _ = _NON_AZURE_PROFILES["aws-eks"]
+    body = PlanRequest(profile=profile, deployment_id="dep-test-02").model_dump(mode="json")
+    assert h.client.post("/v1/deploy/plan", json=body, headers=h.auth(VIEWER)).status_code == 403
+    refused = h.client.post("/v1/deploy/plan", json=body, headers=h.auth(ADMIN))
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["reason"] == "platform_not_supported"
