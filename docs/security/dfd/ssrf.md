@@ -74,14 +74,27 @@ flowchart LR
 |---|---|---|---|---|
 | S1 | B2, B6 | Vega-Lite subset: no `expr`, signals or external `url` data; `vega-interpreter` in a sandboxed iframe | PRP-19 | Planned |
 | S2 | B5, B6, A5 | Hosts are frozen per-cloud facts in `packages/core/neurosphere_core/cloud/profile.py`; the resource scan builds its management host from the `CloudProfile` and sends a fixed query (`services/api/neurosphere_api/deploy/scan/graph.py`) | PRP-05, PRP-08 | In repo |
-| S3, S4 | A4 | MCP client: explicit administrator registration of exact HTTPS URLs; block after DNS resolution (loopback, link-local including metadata, RFC 1918, unique local, CGNAT, 168.63.129.16, metadata hostnames); every redirect hop re-passes the check | PRP-22 | Planned |
+| S3, S4 | A4 | MCP client: explicit administrator registration of exact HTTPS URLs; block after DNS resolution (loopback, link-local including metadata, RFC 1918, unique local, CGNAT, 168.63.129.16, metadata hostnames); redirects are never followed (the guarded transport refuses any request off the exact URL); one per-server private-network override (below) | PRP-22, PRP-69 | In repo |
 | S5 | B8 | `connectors/sdk-python/neurosphere_connector/manifest.py` cross-field rule: vault host matches a supported cloud | PRP-09 | In repo |
 | S6 | All egress | Helm NetworkPolicy default-deny egress with allowlist values; Bicep NSG and private endpoints (PRP-12 item 3) | PRP-12 | In progress |
 | S7 | All egress (Government) | Government egress allowlist and no-Commercial-egress test | PRP-20 | Planned |
 
+### S4 private-network override (ADR-0009)
+
+S4 has one exception, decided in [ADR-0009](../../adr/0009-mcp-private-network-servers.md). With the deployment switch `NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED` on (default off), a deployment administrator holding `config.manage` at deployment scope may give one registered server an override: its exact host plus 1 to 8 CIDRs inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 or fc00::/7. Its limits:
+
+- Address checks only. Hostname rules (`.internal`, `.local`, single-label names) and the refusal of IP-literal URLs are unchanged.
+- Bound to one server id and its exact host. The URL is immutable, so a different URL is a new registration without an override.
+- Judged at every connection on the addresses actually resolved and then pinned: each must be public, or inside the server's CIDRs and not never-overridable. A mix with any other address refuses the whole target (`ssrf_blocked_address`).
+- Never opens metadata (169.254.169.254, fd00:ec2::254), 168.63.129.16, loopback, link-local, CGNAT, multicast, documentation, reserved or NAT64 addresses. A CIDR that reaches them is refused when it is set.
+- Government: `check_boundary` still runs first; the override never reaches outside the approved suffixes or a Commercial host.
+- Set and clear are separate audited operations (`mcp.server.private_network.set` / `.clear`), refusals included, with `If-Match`.
+- Residual risk: the application does not know its own private-endpoint subnets, so a listed CIDR could cover them. S6 (egress allowlist, operator step in `docs/runbooks/mcp-private-network.md`) is the control; a reserved-CIDR list is a follow-up.
+
 ## Tests
 
 - SSRF URL cases in the shared corpus: `tests/security/injection/` (PRP-12 item 4).
-- MCP SSRF unit suite: `packages/core/tests/mcp/test_ssrf.py` (planned, owner PRP-22).
+- MCP SSRF unit suite: `packages/core/tests/mcp_core/test_mcp_ssrf.py` (PRP-22, in repo).
+- Private-network override: `packages/core/tests/mcp_core/test_mcp_private_network.py`, `services/api/tests/mcp_api/test_client_private_network.py`, `services/api/tests/mcp_api/test_admin_private_network.py` and `tests/security/mcp/test_private_network_override.py` (PRP-69, in repo; stubbed DNS only).
 - Government no-Commercial-egress suite: `tests/security/egress/` (planned, owner PRP-20).
 - Default-deny egress render test: `tests/security/network/test_networkpolicy_render.py` (PRP-12 item 3).

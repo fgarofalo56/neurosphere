@@ -171,6 +171,7 @@ nav:
       - runbooks/attestation-campaigns.md
       - runbooks/gateway-enforcement.md
       - runbooks/tool-call-guard.md
+      - runbooks/mcp-private-network.md
       - runbooks/notifications.md
       - runbooks/connector-runner.md
       - runbooks/platform-control.md
