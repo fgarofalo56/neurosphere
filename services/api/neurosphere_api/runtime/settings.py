@@ -8,6 +8,7 @@
 * ``NS_CORS_*`` (:class:`CorsSettings`): the optional exact-origin allow-list.
 * ``NS_AUDIT_SIEM_*`` (:class:`AuditSiemSettings`): the optional SIEM export sink for audit
   records (``none`` by default; ``stdout`` or a local JSON-lines ``file``).
+* ``NS_MCP_CLIENT_*`` (:class:`McpClientSettings`): the ADR-0009 private-network MCP switch.
 
 Comma lists (``NS_AUTH_AUDIENCES``, ``NS_CORS_ALLOWED_ORIGINS``) are plain ``a,b`` strings, not
 JSON. The shared core ``Settings`` (``NS_ENV``/``NS_CLOUD``) is not extended here.
@@ -22,7 +23,7 @@ from urllib.parse import urlsplit
 
 from neurosphere_core.auth.scope import DEFAULT_POLICY_CONTAINER
 from neurosphere_core.stores import DEFAULT_DATABASE
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 __all__ = [
@@ -32,7 +33,9 @@ __all__ = [
     "AuditSiemSettings",
     "AuthSettings",
     "CorsSettings",
+    "McpClientSettings",
     "StoreSettings",
+    "mcp_private_network_enabled",
 ]
 
 #: ``NS_ENV=local`` customer binding when ``NS_AUTH_CUSTOMER_ID`` is unset; equals the synthetic
@@ -214,3 +217,25 @@ class AuditSiemSettings(BaseSettings):
         if self.sink == "file" and self.file_path is None:
             raise ValueError("NS_AUDIT_SIEM_SINK=file requires NS_AUDIT_SIEM_FILE_PATH")
         return self
+
+
+class McpClientSettings(BaseSettings):
+    """``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED`` (ADR-0009, PRP-69): default off.
+
+    On, an administrator may give a registered external MCP server a private-network override
+    (exact host plus RFC 1918 / fc00::/7 CIDRs). Off, overrides cannot be set and stored ones are
+    ignored at connect time. Read through :func:`mcp_private_network_enabled`, which treats an
+    unreadable value as off.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="NS_MCP_CLIENT_", frozen=True, extra="forbid")
+
+    private_network_enabled: bool = False
+
+
+def mcp_private_network_enabled() -> bool:
+    """The ADR-0009 deployment switch; an invalid value fails closed (off)."""
+    try:
+        return McpClientSettings().private_network_enabled
+    except ValidationError:
+        return False

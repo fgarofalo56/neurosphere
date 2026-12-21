@@ -518,6 +518,8 @@
     "GET /api/v1/mcp/admin/servers list_servers",
     "GET /api/v1/mcp/admin/servers/{server_id} get_server",
     "PATCH /api/v1/mcp/admin/servers/{server_id} update_server",
+    "PUT /api/v1/mcp/admin/servers/{server_id}/private-network set_private_network",
+    "DELETE /api/v1/mcp/admin/servers/{server_id}/private-network clear_private_network",
     "POST /api/v1/mcp/admin/servers/{server_id}/sync sync_server",
     "GET /api/v1/mcp/admin/servers/{server_id}/tools list_tools",
     "POST /api/v1/mcp/admin/servers/{server_id}/tools/{tool_name}/approval approve_tool",

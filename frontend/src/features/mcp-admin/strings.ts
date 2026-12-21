@@ -88,6 +88,46 @@ export const STRINGS = {
     submit: "Revoke approval",
     cancel: "Cancel",
   },
+  privateNetwork: {
+    title: "Private network",
+    intro:
+      "A private-network override lets this server's exact host resolve to the private address ranges listed here; every other private, loopback, link-local and metadata address stays blocked.",
+    disabled:
+      "Private-network servers are turned off for this deployment, so an override cannot be set and a stored one is ignored. An operator turns them on with NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED.",
+    none: "No override. This server may only resolve to public addresses.",
+    hostLabel: "Host",
+    cidrsLabel: "Private ranges (CIDR)",
+    setByLabel: "Set by",
+    setAtLabel: "Set",
+    stateLabel: "State",
+    active: "In effect",
+    inactive: "Not in effect (switch off)",
+    ipLiteral: "An override needs a DNS name; this server is registered by IP address.",
+    open: "Set private ranges",
+    change: "Change private ranges",
+    editTitle: "Private ranges for this server",
+    editHelp:
+      "Enter 1 to 8 ranges inside 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 or fc00::/7, separated by commas or new lines. IPv6 ranges must be /48 or narrower. The server checks every range again.",
+    cidrsInput: "CIDR ranges",
+    review: "Review",
+    confirmTitle: "Confirm the private-network override",
+    confirmHelp:
+      "This server's host will be allowed to resolve to exactly these ranges. The change is audited.",
+    confirm: "Set override",
+    back: "Back",
+    cancel: "Cancel",
+    clearOpen: "Remove override",
+    clearTitle: "Remove the private-network override",
+    clearHelp:
+      "After removal this server may only resolve to public addresses. The change is audited.",
+    clearConfirm: "Remove override",
+    invalid: {
+      empty: "Enter at least one range.",
+      tooMany: "Enter at most 8 ranges.",
+      format: (value: string): string => `${value} is not a CIDR range such as 10.20.0.0/16.`,
+      duplicate: (value: string): string => `${value} is listed twice.`,
+    },
+  },
   errors: {
     title: "That change was not made",
     forbidden: "You do not have permission to do that.",

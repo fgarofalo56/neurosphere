@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `c157fbc031fede0563a4a9d8797eddf7b5133529`. Generated: 2026-12-21.
+> Source commit: `b1ffe39f38174a8453e96dbdcb17f58a9399cd2a`. Generated: 2026-12-21.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 367 operations on 314 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 369 operations on 315 paths.
 
 ## Status and verification
 
@@ -337,6 +337,8 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | mcp-admin | POST | `/api/v1/mcp/admin/servers` | Register Server |
 | mcp-admin | GET | `/api/v1/mcp/admin/servers/{server_id}` | Get Server |
 | mcp-admin | PATCH | `/api/v1/mcp/admin/servers/{server_id}` | Update Server |
+| mcp-admin | PUT | `/api/v1/mcp/admin/servers/{server_id}/private-network` | Set Private Network |
+| mcp-admin | DELETE | `/api/v1/mcp/admin/servers/{server_id}/private-network` | Clear Private Network |
 | mcp-admin | POST | `/api/v1/mcp/admin/servers/{server_id}/sync` | Sync Server |
 | mcp-admin | GET | `/api/v1/mcp/admin/servers/{server_id}/tools` | List Tools |
 | mcp-admin | POST | `/api/v1/mcp/admin/servers/{server_id}/tools/{tool_name}/approval` | Approve Tool |
@@ -2817,6 +2819,21 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Update Server
 - Parameters: `server_id` (path, required), `If-Match` (header, required)
 - Request body: application/json: `UpdateServerBody` (required)
+- Responses: `200` `ServerView`; `422` `HTTPValidationError`
+
+#### PUT `/api/v1/mcp/admin/servers/{server_id}/private-network`
+
+- Operation id: `set_private_network_api_v1_mcp_admin_servers__server_id__private_network_put`
+- Summary: Set Private Network
+- Parameters: `server_id` (path, required), `If-Match` (header, required)
+- Request body: application/json: `PrivateNetworkBody` (required)
+- Responses: `200` `ServerView`; `422` `HTTPValidationError`
+
+#### DELETE `/api/v1/mcp/admin/servers/{server_id}/private-network`
+
+- Operation id: `clear_private_network_api_v1_mcp_admin_servers__server_id__private_network_delete`
+- Summary: Clear Private Network
+- Parameters: `server_id` (path, required), `If-Match` (header, required)
 - Responses: `200` `ServerView`; `422` `HTTPValidationError`
 
 #### POST `/api/v1/mcp/admin/servers/{server_id}/sync`

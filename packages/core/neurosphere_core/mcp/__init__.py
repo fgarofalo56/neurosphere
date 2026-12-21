@@ -16,6 +16,7 @@ from neurosphere_core.mcp.models import (
     DEFAULT_GOVERNMENT_HOST_SUFFIXES,
     ApprovalState,
     McpClientPolicy,
+    PrivateNetworkOverride,
     RegisteredServer,
     ServerStatus,
     SyncResult,
@@ -47,10 +48,14 @@ from neurosphere_core.mcp.results import (
 )
 from neurosphere_core.mcp.service import McpRegistry, utc_now
 from neurosphere_core.mcp.ssrf import (
+    MAX_PRIVATE_NETWORK_CIDRS,
+    OVERRIDABLE_NETWORKS,
+    PrivateNetworkGrant,
     Resolver,
     SystemResolver,
     VettedTarget,
     blocked_address_reason,
+    parse_override_cidrs,
     vet_target,
 )
 from neurosphere_core.mcp.store import InMemoryMcpServerStore, McpServerStore
@@ -65,6 +70,8 @@ __all__ = [
     "DEFAULT_GOVERNMENT_HOST_SUFFIXES",
     "DEFAULT_MCP_SERVER_CONTAINER",
     "HASH_CHANGED",
+    "MAX_PRIVATE_NETWORK_CIDRS",
+    "OVERRIDABLE_NETWORKS",
     "UNTRUSTED_EXTERNAL",
     "ApprovalState",
     "CosmosMcpServerStore",
@@ -78,6 +85,8 @@ __all__ = [
     "McpServerStore",
     "NoOutboundCredentials",
     "OutboundCredentialProvider",
+    "PrivateNetworkGrant",
+    "PrivateNetworkOverride",
     "RegisteredServer",
     "Resolver",
     "ResultLimits",
@@ -104,6 +113,7 @@ __all__ = [
     "create_mcp_server_container",
     "new_registration",
     "normalize_server_url",
+    "parse_override_cidrs",
     "server_id_for",
     "utc_now",
     "validate_manifest",

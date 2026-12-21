@@ -19,6 +19,12 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from neurosphere_core.audit.canonical import digests_equal, sha256_digest
 from neurosphere_core.cloud import CloudName
+from neurosphere_core.errors import NeuroSphereError
+from neurosphere_core.mcp.ssrf import (
+    MAX_PRIVATE_NETWORK_CIDRS,
+    PrivateNetworkGrant,
+    parse_override_cidrs,
+)
 from neurosphere_core.mcp.urls import (
     host_matches_suffix,
     normalize_host_suffix,
@@ -31,6 +37,7 @@ __all__ = [
     "HASH_PATTERN",
     "ApprovalState",
     "McpClientPolicy",
+    "PrivateNetworkOverride",
     "RegisteredServer",
     "ServerStatus",
     "SyncResult",
@@ -168,6 +175,38 @@ class ToolRecord(BaseModel):
         return approval.approved_hash
 
 
+class PrivateNetworkOverride(BaseModel):
+    """ADR-0009: the exact host of one server plus the private CIDRs it may resolve into.
+
+    Stored on :class:`RegisteredServer` (``private_network``). The CIDRs must already be in
+    the normalised form :func:`~neurosphere_core.mcp.ssrf.parse_override_cidrs` returns, so a
+    stored document edited out of band (a wider network, a metadata range) fails validation.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    host: str = Field(min_length=1, max_length=253)
+    cidrs: tuple[str, ...] = Field(min_length=1, max_length=MAX_PRIVATE_NETWORK_CIDRS)
+    set_by: str = Field(min_length=1, max_length=512)
+    set_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _cidrs_are_overridable(self) -> Self:
+        try:
+            networks = parse_override_cidrs(self.cidrs)
+        except NeuroSphereError as exc:
+            raise ValueError(f"private_network cidrs are not valid ({exc.reason})") from None
+        if tuple(str(n) for n in networks) != self.cidrs:
+            raise ValueError("private_network cidrs must be in normalised form")
+        if self.host != self.host.lower() or self.host.endswith("."):
+            raise ValueError("private_network host must be the normalised server host")
+        return self
+
+    def grant(self) -> PrivateNetworkGrant:
+        """The connect-time form passed to ``vet_target`` (switch on only)."""
+        return PrivateNetworkGrant(host=self.host, networks=parse_override_cidrs(self.cidrs))
+
+
 class RegisteredServer(BaseModel):
     """An administrator-registered external MCP server (exact HTTPS URL, no discovery)."""
 
@@ -186,6 +225,9 @@ class RegisteredServer(BaseModel):
     last_synced_at: AwareDatetime | None = None
     manifest_hash: str | None = Field(default=None, pattern=HASH_PATTERN)
     tools: tuple[ToolRecord, ...] = ()
+    #: ADR-0009 per-server private-network override; ``None`` (the default) for documents
+    #: written before PRP-69 and for every server without one.
+    private_network: PrivateNetworkOverride | None = None
 
     @model_validator(mode="after")
     def _url_is_normalised(self) -> Self:
@@ -194,6 +236,10 @@ class RegisteredServer(BaseModel):
             raise ValueError("url must be the normalised exact server URL")
         if normalised.port != self.port or server_id_for(normalised) != self.id:
             raise ValueError("id and port must be derived from the url")
+        if self.private_network is not None and (
+            normalised.ip_literal or self.private_network.host != normalised.host
+        ):
+            raise ValueError("private_network must name this server's exact DNS host")
         names = [t.name for t in self.tools]
         if len(names) != len(set(names)):
             raise ValueError("tool names must be unique per server")
@@ -203,7 +249,10 @@ class RegisteredServer(BaseModel):
         return next((t for t in self.tools if t.name == name), None)
 
     def to_document(self) -> dict[str, Any]:
-        return self.model_dump(mode="json", exclude={"etag"})
+        # A server without an override stores no ``private_network`` key at all, so documents
+        # stay byte-identical to the pre-PRP-69 shape (and readable by code without the field).
+        exclude = {"etag"} if self.private_network is not None else {"etag", "private_network"}
+        return self.model_dump(mode="json", exclude=exclude)
 
     @classmethod
     def from_document(cls, document: dict[str, Any], *, etag: str | None) -> RegisteredServer:
@@ -237,6 +286,9 @@ class McpClientPolicy(BaseModel):
 
     cloud: CloudName
     government_host_suffixes: tuple[str, ...] = DEFAULT_GOVERNMENT_HOST_SUFFIXES
+    #: ADR-0009 deployment switch (``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED``). Off: overrides
+    #: cannot be set and stored ones are ignored at connect time.
+    private_network_enabled: bool = False
 
     @model_validator(mode="after")
     def _suffixes_normalised(self) -> Self:

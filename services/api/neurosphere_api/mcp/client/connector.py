@@ -7,6 +7,9 @@
    ``forbidden``.
 2. Every connection re-runs the SSRF policy (:func:`neurosphere_core.mcp.vet_target`) and pins
    the socket to the vetted addresses (:class:`PinnedTransport`); the URL is never re-resolved.
+   A server's private-network override (ADR-0009) is passed to ``vet_target`` only when the
+   deployment switch (``McpClientPolicy.private_network_enabled``) is on; off, a stored override
+   is ignored and the policy is exactly the PRP-22 one.
 3. The SDK's ``httpx2`` client is built here with ``trust_env=False`` (no proxy or netrc
    credentials from the environment), no redirects, bounded timeouts and the
    :class:`GuardedTransport` (exact URL only, response-size cap, no inbound credentials).
@@ -53,6 +56,7 @@ from neurosphere_core.mcp import (
     McpRegistry,
     NoOutboundCredentials,
     OutboundCredentialProvider,
+    PrivateNetworkGrant,
     RegisteredServer,
     Resolver,
     ResultLimits,
@@ -193,6 +197,13 @@ class ExternalMcpClient:
             raise forbidden(CLOUD_BOUNDARY_MISMATCH, "the server is registered for another cloud")
         check_boundary(normalize_server_url(server.url), policy)
 
+    def _private_network_grant(self, server: RegisteredServer) -> PrivateNetworkGrant | None:
+        """The server's own override, only with the deployment switch on (ADR-0009)."""
+        override = server.private_network
+        if override is None or not self._registry.policy.private_network_enabled:
+            return None
+        return override.grant()
+
     def _check_scope(self, scope: IdentityScope, now: datetime) -> None:
         if not isinstance(scope, IdentityScope):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError("calling an external tool requires a server-derived IdentityScope")
@@ -212,7 +223,10 @@ class ExternalMcpClient:
         self._check_server(server)
         url = normalize_server_url(server.url)
         target = await vet_target(
-            url, self._resolver, dns_timeout_seconds=self._limits.dns_timeout_seconds
+            url,
+            self._resolver,
+            dns_timeout_seconds=self._limits.dns_timeout_seconds,
+            override=self._private_network_grant(server),
         )
         headers = _validated_headers(await self._credentials.headers_for(server))
         guard = GuardedTransport(

@@ -78,6 +78,13 @@ ROUTES: list[tuple[str, str, dict[str, Any]]] = [
         {"json": {"expected_hash": HASH}, "if_match": True},
     ),
     ("DELETE", f"/servers/{SERVER_ID}/tools/lookup/approval", {"if_match": True}),
+    # PRP-69 (ADR-0009): the private-network override routes.
+    (
+        "PUT",
+        f"/servers/{SERVER_ID}/private-network",
+        {"json": {"host": "mcp.example.com", "cidrs": ["10.1.0.0/16"]}, "if_match": True},
+    ),
+    ("DELETE", f"/servers/{SERVER_ID}/private-network", {"if_match": True}),
 ]
 
 

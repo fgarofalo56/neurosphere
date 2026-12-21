@@ -7,9 +7,11 @@ Contract for every implementation (``CosmosMcpServerStore`` in
   raises ``invalid_schema`` reason ``server_already_registered``.
 * ``get`` returns ``None`` only for "not registered"; every mutating call on an unknown id
   raises ``forbidden`` ``mcp_server_not_registered``.
-* ``update``, ``record_sync``, ``approve`` and ``revoke`` are read-transform-replace under the
-  document ETag. An ``if_match`` that is not the current ETag, or a concurrent writer, raises
-  ``stale_version`` reason ``server_modified``; nothing is retried silently.
+* ``update``, ``record_sync``, ``approve``, ``revoke``, ``set_private_network`` and
+  ``clear_private_network`` are read-transform-replace under the document ETag. ``update``
+  never touches the URL or the private-network override (ADR-0009); only the two override
+  methods write that field. An ``if_match`` that is not the current ETag, or a concurrent
+  writer, raises ``stale_version`` reason ``server_modified``; nothing is retried silently.
 * Outages raise ``dependency_transient`` (``mcp_registry_unavailable``); a stored document that
   fails validation raises ``dependency_transient`` with ``upstream_invalid``. A failure is never
   reported as "not registered".
@@ -41,8 +43,14 @@ from neurosphere_core.mcp.errors import (
     unavailable,
 )
 from neurosphere_core.mcp.manifest import ValidatedManifest
-from neurosphere_core.mcp.models import RegisteredServer, ServerStatus, SyncResult
-from neurosphere_core.mcp.registry import apply_approval, apply_revocation, apply_sync
+from neurosphere_core.mcp.models import McpClientPolicy, RegisteredServer, ServerStatus, SyncResult
+from neurosphere_core.mcp.registry import (
+    apply_approval,
+    apply_private_network,
+    apply_private_network_clear,
+    apply_revocation,
+    apply_sync,
+)
 
 __all__ = [
     "DEFAULT_LIST_LIMIT",
@@ -115,6 +123,24 @@ class McpServerStore(Protocol):
         now: datetime,
         if_match: str | None = None,
     ) -> RegisteredServer: ...
+
+    async def set_private_network(
+        self,
+        server_id: str,
+        *,
+        host: str,
+        cidrs: tuple[str, ...],
+        actor: str,
+        policy: McpClientPolicy,
+        now: datetime,
+        if_match: str,
+    ) -> RegisteredServer:
+        """ADR-0009: set the override under ``if_match`` (rules in ``apply_private_network``)."""
+        ...
+
+    async def clear_private_network(self, server_id: str, *, if_match: str) -> RegisteredServer:
+        """ADR-0009: remove the override under ``if_match``."""
+        ...
 
 
 def registry_unavailable() -> DependencyTransientError:
@@ -251,6 +277,27 @@ class RegistryStoreBase(ABC):
         current = await self._current(server_id, if_match)
         updated = apply_revocation(current, tool_name, actor=actor, reason=reason, now=now)
         return await self._commit(current, updated)
+
+    async def set_private_network(
+        self,
+        server_id: str,
+        *,
+        host: str,
+        cidrs: tuple[str, ...],
+        actor: str,
+        policy: McpClientPolicy,
+        now: datetime,
+        if_match: str,
+    ) -> RegisteredServer:
+        current = await self._current(server_id, if_match)
+        updated = apply_private_network(
+            current, host=host, cidrs=cidrs, actor=actor, policy=policy, now=now
+        )
+        return await self._commit(current, updated)
+
+    async def clear_private_network(self, server_id: str, *, if_match: str) -> RegisteredServer:
+        current = await self._current(server_id, if_match)
+        return await self._commit(current, apply_private_network_clear(current))
 
 
 class InMemoryMcpServerStore(RegistryStoreBase):

@@ -22,7 +22,16 @@ Blocked (clarification 10 plus the ranges no public MCP server can legitimately 
   address is blocked. The explicit list does not rely on :mod:`ipaddress` registry tables,
   which differ between Python releases.
 
-There is no per-server override (private MCP servers are a recorded follow-up).
+Per-server private-network override (ADR-0009, PRP-69). A server may carry a
+:class:`PrivateNetworkGrant`: its exact host plus up to :data:`MAX_PRIVATE_NETWORK_CIDRS` CIDRs,
+each inside RFC 1918 or fc00::/7 (:data:`OVERRIDABLE_NETWORKS`). It is passed to
+:func:`vet_target` only when the deployment switch is on, and applies only when the URL host
+equals the grant host and the URL is not an IP literal. Every resolved address is still judged at
+every connection: an address passes when it is public, or when its block reason is exactly
+``private``/``unique_local``, it is inside an overridable range and one of the grant's CIDRs, and
+it is not :data:`NEVER_OVERRIDABLE_INSIDE` (fd00:ec2::254). Anything else refuses the whole
+target, as without an override. CGNAT, metadata, platform, loopback, link-local, NAT64 and every
+other category stay closed; :func:`parse_override_cidrs` refuses a CIDR that reaches them.
 """
 
 from __future__ import annotations
@@ -35,26 +44,41 @@ from dataclasses import dataclass
 from typing import Final, Protocol, runtime_checkable
 
 from neurosphere_core.mcp.errors import (
+    INVALID_PRIVATE_NETWORK_OVERRIDE,
     MCP_DNS_UNAVAILABLE,
+    PRIVATE_NETWORK_CIDR_REFUSED,
     SSRF_BLOCKED_ADDRESS,
     forbidden,
+    invalid,
     unavailable,
 )
 from neurosphere_core.mcp.urls import ServerUrl, check_hostname_allowed
 
 __all__ = [
+    "MAX_PRIVATE_NETWORK_CIDRS",
     "MAX_RESOLVED_ADDRESSES",
+    "MIN_IPV6_OVERRIDE_PREFIX",
+    "NEVER_OVERRIDABLE_INSIDE",
+    "OVERRIDABLE_NETWORKS",
+    "PrivateNetworkGrant",
     "Resolver",
     "SystemResolver",
     "VettedTarget",
     "blocked_address_reason",
     "canonical_address",
+    "never_overridable_networks",
+    "parse_override_cidrs",
     "vet_target",
 ]
 
 IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
+IPNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
 
 MAX_RESOLVED_ADDRESSES: Final = 32
+#: ADR-0009 bounds: CIDRs per server, and the widest IPv6 prefix an override may name.
+MAX_PRIVATE_NETWORK_CIDRS: Final = 8
+MIN_IPV6_OVERRIDE_PREFIX: Final = 48
+_MAX_CIDR_CHARS: Final = 43
 
 _V4: Final[tuple[tuple[ipaddress.IPv4Network, str], ...]] = tuple(
     (ipaddress.IPv4Network(net), reason)
@@ -101,6 +125,20 @@ _V6: Final[tuple[tuple[ipaddress.IPv6Network, str], ...]] = tuple(
 )
 _NAT64: Final = ipaddress.IPv6Network("64:ff9b::/96")
 
+#: ADR-0009 row 2: the only ranges an override may open (RFC 1918 and unique local IPv6).
+OVERRIDABLE_NETWORKS: Final[tuple[IPNetwork, ...]] = (
+    ipaddress.IPv4Network("10.0.0.0/8"),
+    ipaddress.IPv4Network("172.16.0.0/12"),
+    ipaddress.IPv4Network("192.168.0.0/16"),
+    ipaddress.IPv6Network("fc00::/7"),
+)
+#: Inside an overridable range but never opened: the AWS instance metadata IPv6 address.
+NEVER_OVERRIDABLE_INSIDE: Final[tuple[IPNetwork, ...]] = (
+    ipaddress.IPv6Network("fd00:ec2::254/128"),
+)
+#: Block reasons an override can lift. Every other reason stays closed.
+_OVERRIDABLE_REASONS: Final = frozenset({"private", "unique_local"})
+
 
 def canonical_address(address: IPAddress) -> IPAddress:
     """IPv4-mapped IPv6 collapses to its IPv4 address; everything else is unchanged."""
@@ -133,6 +171,105 @@ def blocked_address_reason(address: IPAddress) -> str | None:
     if isinstance(address, ipaddress.IPv4Address):
         return _v4_reason(address)
     return _v6_reason(address)
+
+
+def never_overridable_networks() -> tuple[IPNetwork, ...]:
+    """Every blocked network an override must never reach (all but the private/ULA rows)."""
+    closed: list[IPNetwork] = [net for net, reason in _V4 if reason not in _OVERRIDABLE_REASONS]
+    closed.extend(net for net, reason in _V6 if reason not in _OVERRIDABLE_REASONS)
+    closed.append(_NAT64)
+    closed.extend(NEVER_OVERRIDABLE_INSIDE)
+    return tuple(closed)
+
+
+def _cidr_refused(detail: str) -> Exception:
+    return forbidden(PRIVATE_NETWORK_CIDR_REFUSED, detail)
+
+
+def _cidr_invalid(detail: str) -> Exception:
+    return invalid(INVALID_PRIVATE_NETWORK_OVERRIDE, detail)
+
+
+def _check_override_network(network: IPNetwork) -> None:
+    """Refuse a network outside the overridable ranges or touching a never-overridable one."""
+    if isinstance(network, ipaddress.IPv6Network) and network.prefixlen < MIN_IPV6_OVERRIDE_PREFIX:
+        raise _cidr_invalid(f"IPv6 CIDRs must be /{MIN_IPV6_OVERRIDE_PREFIX} or narrower")
+    inside = False
+    for allowed in OVERRIDABLE_NETWORKS:
+        if isinstance(network, ipaddress.IPv4Network) and isinstance(
+            allowed, ipaddress.IPv4Network
+        ):
+            inside = inside or network.subnet_of(allowed)
+        elif isinstance(network, ipaddress.IPv6Network) and isinstance(
+            allowed, ipaddress.IPv6Network
+        ):
+            inside = inside or network.subnet_of(allowed)
+    if not inside:
+        raise _cidr_refused("CIDR is outside 10/8, 172.16/12, 192.168/16 and fc00::/7")
+    if any(network.overlaps(closed) for closed in never_overridable_networks()):
+        raise _cidr_refused("CIDR overlaps a range that can never be overridden")
+
+
+def _parse_cidr(raw: object) -> IPNetwork:
+    if not isinstance(raw, str) or not raw or len(raw) > _MAX_CIDR_CHARS:
+        raise _cidr_invalid(f"each CIDR must be a string of 1..{_MAX_CIDR_CHARS} characters")
+    if not raw.isascii() or "%" in raw or raw.strip() != raw:
+        raise _cidr_invalid("CIDR must be plain ASCII with no zone id or whitespace")
+    try:
+        return ipaddress.ip_network(raw, strict=True)
+    except ValueError:
+        raise _cidr_invalid("CIDR is not a valid network with no host bits set") from None
+
+
+def parse_override_cidrs(cidrs: Sequence[object]) -> tuple[IPNetwork, ...]:
+    """Validate an override's CIDR list (ADR-0009): 1..8 unique networks, each overridable.
+
+    ``invalid_schema`` ``invalid_private_network_override`` for syntax, count, prefix and
+    duplicates; ``forbidden`` ``private_network_cidr_refused`` for a network outside the
+    overridable ranges or overlapping a never-overridable range (0.0.0.0/0, ::/0, CGNAT,
+    metadata, link-local, fd00::/8 and so on).
+    """
+    if isinstance(cidrs, str) or not 1 <= len(cidrs) <= MAX_PRIVATE_NETWORK_CIDRS:
+        raise _cidr_invalid(f"an override needs 1..{MAX_PRIVATE_NETWORK_CIDRS} CIDRs")
+    networks: list[IPNetwork] = []
+    for raw in cidrs:
+        network = _parse_cidr(raw)
+        _check_override_network(network)
+        if network in networks:
+            raise _cidr_invalid("CIDRs must be unique")
+        networks.append(network)
+    return tuple(networks)
+
+
+@dataclass(frozen=True, slots=True)
+class PrivateNetworkGrant:
+    """The connect-time form of a stored override: exact host plus vetted networks.
+
+    Built by ``PrivateNetworkOverride.grant()``; construction re-checks every network, so a
+    hand-built grant cannot name 0.0.0.0/0 or a metadata range.
+    """
+
+    host: str
+    networks: tuple[IPNetwork, ...]
+
+    def __post_init__(self) -> None:
+        if not self.host or not 1 <= len(self.networks) <= MAX_PRIVATE_NETWORK_CIDRS:
+            raise ValueError("a private-network grant needs a host and 1..8 networks")
+        for network in self.networks:
+            _check_override_network(network)
+
+    def allows(self, address: IPAddress, reason: str) -> bool:
+        """True only for a private/ULA address inside an overridable range and a grant CIDR."""
+        address = canonical_address(address)
+        if reason not in _OVERRIDABLE_REASONS:
+            return False
+        if isinstance(address, ipaddress.IPv6Address) and address.scope_id is not None:
+            return False  # a zone id could steer the socket to another interface
+        if not any(address in network for network in OVERRIDABLE_NETWORKS):
+            return False
+        if any(address in network for network in NEVER_OVERRIDABLE_INSIDE):
+            return False
+        return any(address in network for network in self.networks)
 
 
 @runtime_checkable
@@ -179,15 +316,31 @@ async def _lookup(url: ServerUrl, resolver: Resolver, seconds: float) -> Sequenc
         raise unavailable(MCP_DNS_UNAVAILABLE, "server host could not be resolved") from exc
 
 
+def _grant_applies(grant: PrivateNetworkGrant, url: ServerUrl) -> bool:
+    """Exact-host bind: a DNS-name URL whose normalised host equals the grant host."""
+    if url.ip_literal:
+        return False
+    return url.host.lower().rstrip(".") == grant.host.lower().rstrip(".")
+
+
 async def vet_target(
-    url: ServerUrl, resolver: Resolver, *, dns_timeout_seconds: float = 5.0
+    url: ServerUrl,
+    resolver: Resolver,
+    *,
+    dns_timeout_seconds: float = 5.0,
+    override: PrivateNetworkGrant | None = None,
 ) -> VettedTarget:
     """Resolve ``url.host`` once and refuse when any address is blocked (see module docstring).
+
+    ``override`` (ADR-0009) is honoured only for a DNS-name URL whose host equals the grant's
+    host; the caller passes it only when the deployment switch is on. It never relaxes the
+    hostname rules, IP literals or any block reason other than ``private``/``unique_local``.
 
     Raises ``forbidden`` (``ssrf_blocked_host`` / ``ssrf_blocked_address``) for policy refusals
     and ``dependency_transient`` (``mcp_dns_unavailable``) when resolution fails or is empty.
     """
     check_hostname_allowed(url)
+    grant = override if override is not None and _grant_applies(override, url) else None
     raw = [url.host] if url.ip_literal else list(await _lookup(url, resolver, dns_timeout_seconds))
     if not raw:
         raise unavailable(MCP_DNS_UNAVAILABLE, "server host resolved to no address")
@@ -197,7 +350,7 @@ async def vet_target(
     for item in raw:
         address = _parse(item)
         reason = blocked_address_reason(address)
-        if reason is not None:
+        if reason is not None and not (grant is not None and grant.allows(address, reason)):
             raise forbidden(
                 SSRF_BLOCKED_ADDRESS, f"server host resolves to a blocked address range ({reason})"
             )

@@ -56,6 +56,31 @@ export interface ServerView {
   readonly pending_count: number;
   readonly approved_count: number;
   readonly revoked_count: number;
+  /** ADR-0009 per-server private-network override, or null. */
+  readonly private_network: PrivateNetworkView | null;
+  /** The deployment switch (NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED). */
+  readonly private_network_enabled: boolean;
+  /** An override is stored and the switch is on. */
+  readonly private_network_active: boolean;
+}
+
+export interface PrivateNetworkView {
+  readonly host: string;
+  readonly cidrs: readonly string[];
+  readonly set_by: string;
+  readonly set_at: string;
+}
+
+export interface SetPrivateNetworkVars {
+  readonly serverId: string;
+  readonly etag: string;
+  readonly host: string;
+  readonly cidrs: readonly string[];
+}
+
+export interface ClearPrivateNetworkVars {
+  readonly serverId: string;
+  readonly etag: string;
 }
 
 export interface ServerPage {

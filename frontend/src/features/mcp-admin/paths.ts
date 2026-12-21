@@ -25,6 +25,11 @@ export function mcpServerToolsPath(serverId: string): string {
   return `${mcpServerPath(serverId)}/tools`;
 }
 
+/** ADR-0009 override: PUT sets it, DELETE clears it (both need If-Match). */
+export function mcpServerPrivateNetworkPath(serverId: string): string {
+  return `${mcpServerPath(serverId)}/private-network`;
+}
+
 export function mcpToolApprovalPath(serverId: string, toolName: string): string {
   return `${mcpServerToolsPath(serverId)}/${encodeURIComponent(toolName)}/approval`;
 }

@@ -30,6 +30,7 @@ from neurosphere_core.audit import (
     make_subject,
     run_audited_mutation,
 )
+from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.mcp import (
     RegisteredServer,
@@ -90,6 +91,34 @@ class _Target(BaseModel):
     server_id: str
     tool: str | None = None
     tool_hash: str | None = None
+    #: ADR-0009 set requests only: the requested host and CIDRs (never a URL or an address
+    #: the host resolved to).
+    host: str | None = None
+    cidrs: tuple[str, ...] | None = None
+
+    def override_digest(self) -> str | None:
+        """``sha256:`` over the requested ``{host, cidrs}`` (RFC 8785), the record's
+        ``target_version``: it binds the exact host and CIDR list without storing free text."""
+        if self.host is None:
+            return None
+        return sha256_digest({"host": self.host, "cidrs": list(self.cidrs or ())})
+
+
+def _override_detail(host: str, cidrs: tuple[str, ...]) -> str:
+    """``host=<host>:cidrs=<count>``, when it fits the audit detail grammar.
+
+    The audit content guard admits only short machine codes in ``outcome.detail``
+    (``[a-z][a-z0-9_.:=-]{0,127}``), so the CIDR text cannot go there; the digest in
+    ``target_version`` binds it exactly and the server document holds the readable form.
+    """
+    return f"host={host.lower()}:cidrs={len(cidrs)}"
+
+
+def _with_suffix(detail: str, suffix: str | None) -> str:
+    if suffix is None:
+        return detail
+    combined = f"{detail}:{suffix}"
+    return combined if _DETAIL_OK.fullmatch(combined) else detail
 
 
 def _raw_host(url: str) -> str | None:
@@ -128,7 +157,11 @@ class McpAdminService:
             "tool_hash": target.tool_hash,
             "extra": extra,
         }
-        return make_subject(canonical, entity, target_version=target.tool_hash, state=state)
+        if target.host is not None:
+            # Only override records carry this key, so every other record's digest is unchanged.
+            state["private_network"] = {"host": target.host, "cidrs": list(target.cidrs or ())}
+        version = target.tool_hash if target.host is None else target.override_digest()
+        return make_subject(canonical, entity, target_version=version, state=state)
 
     async def _audited(
         self,
@@ -139,6 +172,7 @@ class McpAdminService:
         *,
         success_detail: str,
         result_hash: Callable[[_T], str | None],
+        detail_suffix: str | None = None,
     ) -> _T:
         ctx = AuditContext.from_scope(
             scope, correlation_id=correlation_id, operation=target.operation, channel="rest"
@@ -151,7 +185,7 @@ class McpAdminService:
                 self._subject(scope, done, extra="after"),
                 result="succeeded",
                 verified=True,
-                detail=success_detail,
+                detail=_with_suffix(success_detail, detail_suffix),
             )
 
         def failed(exc: BaseException) -> AuditDraft:
@@ -160,7 +194,7 @@ class McpAdminService:
                 self._subject(scope, target, extra="failed"),
                 result="failed",
                 verified=False,
-                detail=_error_code(exc),
+                detail=_with_suffix(_error_code(exc), detail_suffix),
             )
 
         return await run_audited_mutation(
@@ -356,6 +390,65 @@ class McpAdminService:
             ),
             success_detail="approved",
             result_hash=lambda _result: expected_hash,
+        )
+
+    # -- ADR-0009 private-network override ------------------------------------------------
+
+    @property
+    def private_network_enabled(self) -> bool:
+        """The deployment switch (``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED``)."""
+        return self._plane.registry.policy.private_network_enabled
+
+    async def set_private_network(
+        self,
+        scope: IdentityScope,
+        correlation_id: str,
+        server_id: str,
+        *,
+        host: str,
+        cidrs: tuple[str, ...],
+        if_match: str,
+    ) -> RegisteredServer:
+        """Set the override. Every refusal (switch off, unknown server, stale ETag, host or CIDR
+        rule, Government boundary) happens inside the audited mutation, so it is recorded."""
+
+        async def run() -> RegisteredServer:
+            etag = await self._match_etag(server_id, if_match)
+            return await self._plane.registry.set_private_network(
+                server_id, host=host, cidrs=cidrs, actor=self._actor(scope), if_match=etag
+            )
+
+        return await self._audited(
+            scope,
+            correlation_id,
+            _Target(
+                operation="mcp.server.private_network.set",
+                server_id=server_id,
+                host=host,
+                cidrs=cidrs,
+            ),
+            run,
+            success_detail="private_network_set",
+            result_hash=lambda _result: None,
+            detail_suffix=_override_detail(host, cidrs),
+        )
+
+    async def clear_private_network(
+        self, scope: IdentityScope, correlation_id: str, server_id: str, *, if_match: str
+    ) -> RegisteredServer:
+        """Remove the override (works with the switch off)."""
+
+        async def run() -> RegisteredServer:
+            etag = await self._match_etag(server_id, if_match)
+            return await self._plane.registry.clear_private_network(server_id, if_match=etag)
+
+        return await self._audited(
+            scope,
+            correlation_id,
+            _Target(operation="mcp.server.private_network.clear", server_id=server_id),
+            run,
+            success_detail="private_network_cleared",
+            result_hash=lambda _result: None,
         )
 
     async def revoke(

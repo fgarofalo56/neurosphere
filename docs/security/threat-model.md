@@ -227,6 +227,7 @@ The nine required boundaries map 1:1 to the edges of the ARCHITECTURE section 1 
 | I | Tool results exceed the caller's scope | Tools run in-process with the caller's `IdentityScope`; bounded results | Planned | PRP-22 |
 | D | Slow or huge external responses | Timeouts and result bounds in the client | Planned | PRP-22 |
 | E | Token passthrough; stdio exposed in a hosted deployment; SSRF via registered URL | No token forwarding; hosted server is streamable HTTP only (stdio is never authenticated, local dev only); SSRF policy in [AC-3](#ac-3-server-side-request-forgery) | Planned | PRP-22 |
+| E | Private-network override (ADR-0009) widened into the deployment's own network: reused by another server, rebinding to metadata, a CIDR covering closed ranges, set without authority | Off by default (`NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED`); exact host plus 1 to 8 RFC 1918 / fc00::/7 CIDRs on one server id; every resolved address judged at every connection and pinned; never-overridable ranges refused at set time and connect time; deployment-scoped `config.manage`, `If-Match`, audited set/clear including refusals; `check_boundary` still runs in Government (`packages/core/neurosphere_core/mcp/ssrf.py`, `services/api/neurosphere_api/mcp/admin/`) | In repo | PRP-69 |
 
 #### A4 residual risk: tool list/call TOCTOU (MCP client)
 
@@ -352,14 +353,26 @@ its redirect, connector endpoint) makes a server request the instance metadata s
 (169.254.169.254), the platform address 168.63.129.16, a private endpoint, or a Commercial host
 from a Government deployment. Defences: no URL parameters on tools, hosts from `CloudProfile`,
 chart validator rejects `url` data, MCP client resolves DNS and blocks private, loopback,
-link-local, CGNAT and metadata addresses on every redirect hop, default-deny egress, Government
-egress allowlist.
+link-local, CGNAT and metadata addresses and never follows a redirect, default-deny egress,
+Government egress allowlist.
+
+Private-network override (ADR-0009, PRP-69): with `NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED` on
+(default off), a deployment administrator may let one registered server's exact host resolve
+into up to 8 CIDRs inside RFC 1918 or fc00::/7. Address checks only (hostname rules and the
+IP-literal refusal are unchanged); every resolved address is judged at every connection and
+pinned; metadata, 168.63.129.16, loopback, link-local, CGNAT, NAT64 and the other closed ranges
+stay closed even inside a listed CIDR; Government still runs `check_boundary`. Residual risk:
+the application does not know its own private-endpoint subnets, so the egress allowlist (S6,
+`docs/runbooks/mcp-private-network.md`) is the control against a CIDR that covers them; a
+reserved-CIDR list is a follow-up. Real-DNS refusal and a live private-network run are OPEN.
 
 | Test path | Owner | State |
 |---|---|---|
 | `tests/security/injection/` (SSRF URL cases) | PRP-12 item 4 | In progress |
 | `tests/security/network/test_networkpolicy_render.py` (default-deny egress render) | PRP-12 item 3 | In progress |
 | `packages/core/tests/mcp_core/test_mcp_ssrf.py` | PRP-22 | In repo (path corrected 2026-11-14; the old listing named a different directory and file name) |
+| `packages/core/tests/mcp_core/test_mcp_private_network.py` (override CIDR rules, rebinding, stored shape) | PRP-69 | In repo |
+| `tests/security/mcp/test_private_network_override.py` (rebinding at connect, cross-server reuse, smuggled forms, switch off, Government, single write path) | PRP-69 | In repo |
 | `tests/security/egress/` (no Commercial egress from Government) | PRP-20 | In repo (`ci_gate.py` and README; the in-cluster proof stays OPEN) |
 
 ## Emulator limits (G12)

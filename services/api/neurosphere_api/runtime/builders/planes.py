@@ -99,6 +99,7 @@ from neurosphere_api.runtime.builders import (
     ComponentUnavailableError,
 )
 from neurosphere_api.runtime.builders.write_targets import configure_write_targets
+from neurosphere_api.runtime.settings import mcp_private_network_enabled
 
 __all__ = [
     "BUILDER",
@@ -368,7 +369,13 @@ def _mcp_admin(ctx: BuildContext) -> None:
     store = _backend(ctx, "mcp_server_store", McpServerStore)
     if store is None:
         store = ctx.port(PortName.mcp_server_store)
-    registry = McpRegistry(store, McpClientPolicy(cloud=ctx.settings.cloud_profile.cloud))
+    registry = McpRegistry(
+        store,
+        McpClientPolicy(
+            cloud=ctx.settings.cloud_profile.cloud,
+            private_network_enabled=mcp_private_network_enabled(),  # ADR-0009, default off
+        ),
+    )
     # SSRF-vetted, IP-pinned transport; no outbound credentials are configured (none is read).
     external = ExternalMcpClient(registry)
     configure_mcp_admin(ctx.app, McpAdminPlane(registry=registry, client=external, audit=audit))

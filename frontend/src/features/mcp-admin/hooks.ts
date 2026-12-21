@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { createMutationHook, createQueryHook } from "../../api/index.js";
 import {
   mcpServerPath,
+  mcpServerPrivateNetworkPath,
   mcpServerSyncPath,
   mcpServerToolsPath,
   mcpServersPath,
@@ -10,12 +11,14 @@ import {
 } from "./paths";
 import type {
   ApproveVars,
+  ClearPrivateNetworkVars,
   ListParams,
   RegisterVars,
   RevokeVars,
   ServerPage,
   ServerParams,
   ServerView,
+  SetPrivateNetworkVars,
   SyncVars,
   SyncView,
   ToolList,
@@ -84,6 +87,26 @@ export const useRevokeTool = createMutationHook<RevokeVars, ToolList>({
       method: "DELETE",
       path: mcpToolApprovalPath(v.serverId, v.toolName),
       query: { reason: v.reason },
+      ifMatch: v.etag,
+    }),
+});
+
+/** Set the ADR-0009 override; the server re-checks every CIDR, the host and the switch. */
+export const useSetPrivateNetwork = createMutationHook<SetPrivateNetworkVars, ServerView>({
+  mutate: (client, v) =>
+    client.request<ServerView>({
+      method: "PUT",
+      path: mcpServerPrivateNetworkPath(v.serverId),
+      body: { host: v.host, cidrs: [...v.cidrs] },
+      ifMatch: v.etag,
+    }),
+});
+
+export const useClearPrivateNetwork = createMutationHook<ClearPrivateNetworkVars, ServerView>({
+  mutate: (client, v) =>
+    client.request<ServerView>({
+      method: "DELETE",
+      path: mcpServerPrivateNetworkPath(v.serverId),
       ifMatch: v.etag,
     }),
 });
