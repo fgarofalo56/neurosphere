@@ -112,11 +112,19 @@ MAX_LIMIT: Final = 500
 
 ReadAccess = Annotated[EntityAccess, Depends(entity_access(Permission.DATA_READ))]
 CurateAccess = Annotated[EntityAccess, Depends(entity_access(Permission.CATALOG_CURATE))]
-ReadScope = Annotated[IdentityScope, Depends(require(Permission.DATA_READ))]
+#: ``data.read`` plus an allowed-read record (PRP-83): domains and a count, never an id or term.
+ListAudit = Annotated[ReadAudit, Depends(audited_read(Permission.DATA_READ, "catalog.entity_list"))]
+LineageAudit = Annotated[ReadAudit, Depends(audited_read(Permission.DATA_READ, "catalog.lineage"))]
+RecertAudit = Annotated[
+    ReadAudit, Depends(audited_read(Permission.DATA_READ, "catalog.recertifications"))
+]
+ExportAudit = Annotated[ReadAudit, Depends(audited_read(Permission.DATA_EXPORT, "catalog.export"))]
+EntityAudit = Annotated[
+    ReadAudit, Depends(audited_read(Permission.DATA_READ, "catalog.entity_read"))
+]
 #: ``data.read`` plus the allowed-read audit (PRP-48 item 4, #69).
 SearchAudit = Annotated[ReadAudit, Depends(audited_read(Permission.DATA_READ, "catalog.search"))]
 CurateScope = Annotated[IdentityScope, Depends(require(Permission.CATALOG_CURATE))]
-ExportScope = Annotated[IdentityScope, Depends(require(Permission.DATA_EXPORT))]
 Service = Annotated[CatalogService, Depends(get_service)]
 Graph = Annotated[GraphQuery, Depends(get_graph)]
 Repository = Annotated[CatalogRepository, Depends(get_repository)]
@@ -168,7 +176,7 @@ def build_router() -> APIRouter:
 
     @router.get("/entities", response_model=Page[CatalogEntity])
     async def list_entities(
-        scope: ReadScope,
+        audit: ListAudit,
         repository: Repository,
         entity_type: EntityTypes = None,
         domain_id: DomainIds = None,
@@ -179,9 +187,11 @@ def build_router() -> APIRouter:
         flt = EntityFilter(
             entity_types=entity_type, domain_ids=domain_id, lifecycle_statuses=lifecycle
         )
-        return await repository.list_entities(
-            scope, flt, PageRequest(page_size=page_size, cursor=cursor)
+        page = await repository.list_entities(
+            audit.scope, flt, PageRequest(page_size=page_size, cursor=cursor)
         )
+        await audit.allowed({e.domain_id.root for e in page.items}, len(page.items))
+        return page
 
     @router.post("/entities", response_model=CatalogEntity, status_code=status.HTTP_201_CREATED)
     async def create_entity(
@@ -254,8 +264,11 @@ def build_router() -> APIRouter:
         return entity
 
     @router.get("/entities/{entity_id:path}", response_model=CatalogEntity)
-    async def get_entity(response: Response, access: ReadAccess) -> CatalogEntity:
+    async def get_entity(
+        response: Response, access: ReadAccess, audit: EntityAudit
+    ) -> CatalogEntity:
         response.headers["ETag"] = _quoted(access.entity.etag.root)
+        await audit.allowed([access.entity.domain_id.root], 1)
         return access.entity
 
     # ------------------------------------------------------------------ search / lineage
@@ -274,7 +287,7 @@ def build_router() -> APIRouter:
 
     @router.post("/lineage/neighbors", response_model=GraphResult)
     async def neighbors(
-        body: LineageNeighborsRequest, scope: ReadScope, graph: Graph
+        body: LineageNeighborsRequest, audit: LineageAudit, graph: Graph
     ) -> GraphResult:
         request = NeighborsRequest(
             node_id=body.node_id,
@@ -283,10 +296,12 @@ def build_router() -> APIRouter:
             budget=clamp_budget(body.budget),
             view="presented",
         )
-        return await graph.neighbors(scope, request)
+        result = await graph.neighbors(audit.scope, request)
+        await audit.allowed({n.domain_id.root for n in result.nodes}, len(result.nodes))
+        return result
 
     @router.post("/lineage/impact", response_model=GraphResult)
-    async def impact(body: LineageImpactRequest, scope: ReadScope, graph: Graph) -> GraphResult:
+    async def impact(body: LineageImpactRequest, audit: LineageAudit, graph: Graph) -> GraphResult:
         request = ImpactRequest(
             node_id=body.node_id,
             direction=body.direction,
@@ -294,7 +309,9 @@ def build_router() -> APIRouter:
             budget=clamp_budget(body.budget),
             view="presented",
         )
-        return await graph.impact_paths(scope, request)
+        result = await graph.impact_paths(audit.scope, request)
+        await audit.allowed({n.domain_id.root for n in result.nodes}, len(result.nodes))
+        return result
 
     # ------------------------------------------------------------------ import / export
 
@@ -316,7 +333,7 @@ def build_router() -> APIRouter:
 
     @router.get("/export", response_model=ExportPage)
     async def export(
-        scope: ExportScope,
+        audit: ExportAudit,
         service: Service,
         entity_type: EntityTypes = None,
         domain_id: DomainIds = None,
@@ -327,27 +344,31 @@ def build_router() -> APIRouter:
         flt = EntityFilter(
             entity_types=entity_type, domain_ids=domain_id, lifecycle_statuses=lifecycle
         )
-        return await service.export_page(
-            scope, flt, PageRequest(page_size=page_size, cursor=cursor)
+        page = await service.export_page(
+            audit.scope, flt, PageRequest(page_size=page_size, cursor=cursor)
         )
+        await audit.allowed(page.domains, len(page.items))
+        return page
 
     # ------------------------------------------------------------------ governance
 
     @router.get("/recertifications", response_model=RecertificationPage)
     async def recertifications(
-        scope: ReadScope,
+        audit: RecertAudit,
         service: Service,
         within_days: Annotated[int, Query(ge=0, le=365)] = 30,
         include: Literal["due", "overdue", "both"] = "both",
         page_size: PageSize = 100,
         cursor: CursorParam = None,
     ) -> RecertificationPage:
-        return await service.due_recertifications(
-            scope,
+        result = await service.due_recertifications(
+            audit.scope,
             within_days=within_days,
             include=include,
             page=PageRequest(page_size=page_size, cursor=cursor),
         )
+        await audit.allowed(audit.scope.allowed_domains, len(result.items))
+        return result
 
     @router.post("/reconcile/stale-agents/dry-run", response_model=StaleAgentPlan)
     async def stale_dry_run(

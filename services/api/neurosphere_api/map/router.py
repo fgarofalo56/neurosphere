@@ -32,9 +32,9 @@ from neurosphere_core.auth.scope import Permission, PrincipalPseudonymizer
 from neurosphere_core.catalog import CatalogRepository, GraphQuery
 from neurosphere_core.catalog.graph.access import AccessEngine
 from neurosphere_core.errors import NotFoundError
-from neurosphere_core.scope import IdentityScope
 
-from neurosphere_api.authz import domain_from_path, require
+from neurosphere_api.authz import domain_from_path
+from neurosphere_api.authz.read_audit import ReadAudit, audited_read
 from neurosphere_api.map.dependencies import (
     DEFAULT_EDGE_BUDGET,
     DEFAULT_NODE_BUDGET,
@@ -65,9 +65,17 @@ __all__ = ["PREFIX", "build_router", "register"]
 
 PREFIX: Final = "/api/v1/map"
 
-ReadScope = Annotated[
-    IdentityScope, Depends(require(Permission.DATA_READ, domain_from_path("domain_id")))
-]
+
+def _read(operation: str) -> object:
+    """``data.read`` on the addressed domain plus an allowed-read record (PRP-83): the domain and
+    the result count only, never a filter, search term or node id."""
+    return Depends(audited_read(Permission.DATA_READ, operation, domain_from_path("domain_id")))
+
+
+ViewportAudit = Annotated[ReadAudit, _read("map.viewport")]
+SearchAudit = Annotated[ReadAudit, _read("map.search")]
+NeighborhoodAudit = Annotated[ReadAudit, _read("map.neighborhood")]
+ImpactAudit = Annotated[ReadAudit, _read("map.impact")]
 Engine = Annotated[AccessEngine, Depends(get_access_engine)]
 Graph = Annotated[GraphQuery, Depends(get_graph)]
 Repository = Annotated[CatalogRepository, Depends(get_repository)]
@@ -96,7 +104,7 @@ def build_router() -> APIRouter:
     @router.get("/domains/{domain_id}/viewport", response_model=ViewportResponse)
     async def get_viewport(
         domain_id: DomainPath,
-        scope: ReadScope,
+        audit: ViewportAudit,
         graph: Graph,
         repository: Repository,
         reader: Reader,
@@ -116,8 +124,8 @@ def build_router() -> APIRouter:
         filters = parse_filters(
             node_type=node_type, tag=tag, environment=environment, cloud=cloud, health=health
         )
-        return await build_viewport(
-            scope=scope,
+        result = await build_viewport(
+            scope=audit.scope,
             domain_id=domain_id,
             cluster_id=cluster_id,
             cursor=cursor,
@@ -131,11 +139,13 @@ def build_router() -> APIRouter:
             limits=limits,
             filters=filters,
         )
+        await audit.allowed([domain_id], len(result.nodes))
+        return result
 
     @router.get("/domains/{domain_id}/search", response_model=SearchResponse)
     async def search(
         domain_id: DomainPath,
-        scope: ReadScope,
+        audit: SearchAudit,
         graph: Graph,
         repository: Repository,
         reader: Reader,
@@ -154,8 +164,8 @@ def build_router() -> APIRouter:
         filters = parse_filters(
             node_type=node_type, tag=tag, environment=environment, cloud=cloud, health=health
         )
-        return await search_domain(
-            scope=scope,
+        found = await search_domain(
+            scope=audit.scope,
             domain_id=domain_id,
             q=q,
             limit=limit,
@@ -168,12 +178,14 @@ def build_router() -> APIRouter:
             limits=limits,
             settings=settings,
         )
+        await audit.allowed([domain_id], len(found.matches))
+        return found
 
     @router.get("/domains/{domain_id}/neighborhood/{node_id:path}", response_model=ViewportResponse)
     async def get_neighborhood(
         domain_id: DomainPath,
         node_id: NodePath,
-        scope: ReadScope,
+        audit: NeighborhoodAudit,
         graph: Graph,
         repository: Repository,
         reader: Reader,
@@ -184,7 +196,7 @@ def build_router() -> APIRouter:
         edge_budget: EdgeBudget = DEFAULT_EDGE_BUDGET,
     ) -> ViewportResponse:
         result = await build_neighborhood(
-            scope=scope,
+            scope=audit.scope,
             domain_id=domain_id,
             node_id=node_id,
             node_budget=node_budget,
@@ -199,13 +211,14 @@ def build_router() -> APIRouter:
         if result is None:
             # Missing, out of scope and other-domain nodes share one body.
             raise NotFoundError("node not found", reason="node_not_found")
+        await audit.allowed([domain_id], len(result.nodes))
         return result
 
     @router.post("/domains/{domain_id}/impact", response_model=ImpactResponse)
     async def post_impact(
         domain_id: DomainPath,
         body: ImpactRequest,
-        scope: ReadScope,
+        audit: ImpactAudit,
         engine: Engine,
         graph: Graph,
         repository: Repository,
@@ -216,7 +229,7 @@ def build_router() -> APIRouter:
         settings: Settings,
     ) -> ImpactResponse:
         result = await build_impact(
-            scope=scope,
+            scope=audit.scope,
             domain_id=domain_id,
             node_id=body.node_id,
             max_depth=body.max_depth,
@@ -233,6 +246,7 @@ def build_router() -> APIRouter:
         if result is None:
             # Missing, unreadable and other-domain nodes share the neighbourhood route's 404.
             raise NotFoundError("node not found", reason="node_not_found")
+        await audit.allowed([domain_id], sum(len(level.nodes) for level in result.levels))
         return result
 
     return router
