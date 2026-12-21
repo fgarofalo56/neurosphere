@@ -22003,6 +22003,70 @@
         "title": "PrincipalPage",
         "type": "object"
       },
+      "PrivateNetworkBody": {
+        "additionalProperties": false,
+        "description": "ADR-0009 override request. Shape checks only: the core is authoritative.\n\nThe bounds here only keep the audited request small (the core refuses more than 8 CIDRs,\na host other than the server's, and every non-overridable range, and those refusals are\naudited); characters are limited to what a host name or a CIDR can contain.",
+        "properties": {
+          "cidrs": {
+            "items": {
+              "maxLength": 43,
+              "minLength": 1,
+              "pattern": "^[0-9A-Fa-f:./%]+$",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Cidrs",
+            "type": "array"
+          },
+          "host": {
+            "maxLength": 254,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9.-]+$",
+            "title": "Host",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "cidrs"
+        ],
+        "title": "PrivateNetworkBody",
+        "type": "object"
+      },
+      "PrivateNetworkView": {
+        "additionalProperties": false,
+        "properties": {
+          "cidrs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cidrs",
+            "type": "array"
+          },
+          "host": {
+            "title": "Host",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "cidrs",
+          "set_by",
+          "set_at"
+        ],
+        "title": "PrivateNetworkView",
+        "type": "object"
+      },
       "ProducerCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -27903,6 +27967,26 @@
           "pending_count": {
             "title": "Pending Count",
             "type": "integer"
+          },
+          "private_network": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrivateNetworkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "private_network_active": {
+            "default": false,
+            "title": "Private Network Active",
+            "type": "boolean"
+          },
+          "private_network_enabled": {
+            "default": false,
+            "title": "Private Network Enabled",
+            "type": "boolean"
           },
           "registered_at": {
             "format": "date-time",
@@ -50127,6 +50211,122 @@
           }
         },
         "summary": "Update Server",
+        "tags": [
+          "mcp-admin"
+        ]
+      }
+    },
+    "/api/v1/mcp/admin/servers/{server_id}/private-network": {
+      "delete": {
+        "operationId": "clear_private_network_api_v1_mcp_admin_servers__server_id__private_network_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mcp-[0-9a-f]{32}$",
+              "title": "Server Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Private Network",
+        "tags": [
+          "mcp-admin"
+        ]
+      },
+      "put": {
+        "operationId": "set_private_network_api_v1_mcp_admin_servers__server_id__private_network_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "server_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mcp-[0-9a-f]{32}$",
+              "title": "Server Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateNetworkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Private Network",
         "tags": [
           "mcp-admin"
         ]

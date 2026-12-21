@@ -22,6 +22,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstrai
 
 __all__ = [
     "ApproveToolBody",
+    "PrivateNetworkBody",
+    "PrivateNetworkView",
     "RegisterServerBody",
     "ServerPage",
     "ServerView",
@@ -59,6 +61,28 @@ class UpdateServerBody(_Model):
         if self.display_name is None and self.status is None:
             raise ValueError("send display_name, status or both")
         return self
+
+
+class PrivateNetworkBody(_Model):
+    """ADR-0009 override request. Shape checks only: the core is authoritative.
+
+    The bounds here only keep the audited request small (the core refuses more than 8 CIDRs,
+    a host other than the server's, and every non-overridable range, and those refusals are
+    audited); characters are limited to what a host name or a CIDR can contain.
+    """
+
+    host: Annotated[str, Field(min_length=1, max_length=254, pattern=r"^[A-Za-z0-9.-]+$")]
+    cidrs: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=43, pattern=r"^[0-9A-Fa-f:./%]+$")]],
+        Field(min_length=1, max_length=16),
+    ]
+
+
+class PrivateNetworkView(_Model):
+    host: str
+    cidrs: list[str]
+    set_by: str
+    set_at: AwareDatetime
 
 
 class ApproveToolBody(_Model):
@@ -120,6 +144,11 @@ class ServerView(_Model):
     pending_count: int
     approved_count: int
     revoked_count: int
+    #: ADR-0009: the stored override (``null`` when none), the deployment switch
+    #: (``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED``) and whether the override is in effect.
+    private_network: PrivateNetworkView | None = None
+    private_network_enabled: bool = False
+    private_network_active: bool = False
 
 
 class ServerPage(_Model):
@@ -194,8 +223,21 @@ def tool_view(record: ToolRecord) -> ToolView:
     )
 
 
-def server_view(server: RegisteredServer) -> ServerView:
+def _private_network_view(server: RegisteredServer) -> PrivateNetworkView | None:
+    override = server.private_network
+    if override is None:
+        return None
+    return PrivateNetworkView(
+        host=override.host,
+        cidrs=list(override.cidrs),
+        set_by=override.set_by,
+        set_at=override.set_at,
+    )
+
+
+def server_view(server: RegisteredServer, *, private_network_enabled: bool) -> ServerView:
     states = [t.approval.state for t in server.tools]
+    override = _private_network_view(server)
     return ServerView(
         id=server.id,
         url=server.url,
@@ -212,6 +254,9 @@ def server_view(server: RegisteredServer) -> ServerView:
         pending_count=states.count("pending"),
         approved_count=states.count("approved"),
         revoked_count=states.count("revoked"),
+        private_network=override,
+        private_network_enabled=private_network_enabled,
+        private_network_active=override is not None and private_network_enabled,
     )
 
 
@@ -220,9 +265,11 @@ def tool_list(server: RegisteredServer) -> ToolList:
     return ToolList(server_id=server.id, etag=server.etag, items=[tool_view(t) for t in tools])
 
 
-def sync_view(server: RegisteredServer, result: SyncResult) -> SyncView:
+def sync_view(
+    server: RegisteredServer, result: SyncResult, *, private_network_enabled: bool
+) -> SyncView:
     return SyncView(
-        server=server_view(server),
+        server=server_view(server, private_network_enabled=private_network_enabled),
         added=list(result.added),
         changed=list(result.changed),
         revoked=list(result.revoked),

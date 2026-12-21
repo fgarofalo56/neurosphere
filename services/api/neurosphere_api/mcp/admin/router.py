@@ -10,6 +10,13 @@
 | GET    | ``/servers/{server_id}/tools``               | ``config.manage`` |
 | POST   | ``/servers/{server_id}/tools/{tool}/approval`` (``If-Match``) | ``config.manage`` |
 | DELETE | ``/servers/{server_id}/tools/{tool}/approval`` (``If-Match``) | ``config.manage`` |
+| PUT    | ``/servers/{server_id}/private-network`` (``If-Match``) | ``config.manage`` |
+| DELETE | ``/servers/{server_id}/private-network`` (``If-Match``) | ``config.manage`` |
+
+The two ``private-network`` routes set and clear the ADR-0009 per-server override (exact host
+plus private CIDRs). Setting is refused (``forbidden`` ``private_network_disabled``) unless the
+deployment switch ``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED`` is on; clearing always works. Both
+are audited (``mcp.server.private_network.set`` / ``.clear``), refusals included.
 
 Every route requires the deployment-scoped ``config.manage`` on the server side
 (``require_deployment_admin``, PRP-48 item 3, #114: held on the customer's reserved control
@@ -26,12 +33,14 @@ from typing import Annotated, Final
 from fastapi import APIRouter, Depends, FastAPI, Header, Path, Query, Request, Response, status
 from neurosphere_core.auth.scope import Permission
 from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.mcp import RegisteredServer
 from neurosphere_core.paging.models import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from neurosphere_core.scope import IdentityScope
 
 from neurosphere_api.authz.deployment_scope import require_deployment_admin
 from neurosphere_api.mcp.admin.models import (
     ApproveToolBody,
+    PrivateNetworkBody,
     RegisterServerBody,
     ServerPage,
     ServerView,
@@ -94,6 +103,10 @@ def _set_etag(response: Response, etag: str | None) -> None:
         response.headers["ETag"] = quoted
 
 
+def _view(server: RegisteredServer, service: McpAdminService) -> ServerView:
+    return server_view(server, private_network_enabled=service.private_network_enabled)
+
+
 def build_router() -> APIRouter:
     router = APIRouter(tags=["mcp-admin"])
 
@@ -109,7 +122,7 @@ def build_router() -> APIRouter:
             scope, _correlation(request), url=body.url, display_name=body.display_name
         )
         _set_etag(response, server.etag)
-        return server_view(server)
+        return _view(server, service)
 
     @router.get("/servers", response_model=ServerPage)
     async def list_servers(
@@ -120,7 +133,7 @@ def build_router() -> APIRouter:
     ) -> ServerPage:
         servers, next_cursor, truncated = await service.list_servers(after=cursor, limit=limit)
         return ServerPage(
-            items=[server_view(s) for s in servers],
+            items=[_view(s, service) for s in servers],
             next_cursor=next_cursor,
             truncated=truncated,
         )
@@ -131,7 +144,7 @@ def build_router() -> APIRouter:
     ) -> ServerView:
         server = await service.get(server_id)
         _set_etag(response, server.etag)
-        return server_view(server)
+        return _view(server, service)
 
     @router.patch("/servers/{server_id}", response_model=ServerView)
     async def update_server(
@@ -152,7 +165,43 @@ def build_router() -> APIRouter:
             status=body.status,
         )
         _set_etag(response, server.etag)
-        return server_view(server)
+        return _view(server, service)
+
+    @router.put("/servers/{server_id}/private-network", response_model=ServerView)
+    async def set_private_network(
+        request: Request,
+        response: Response,
+        server_id: ServerPath,
+        body: PrivateNetworkBody,
+        if_match: IfMatch,
+        scope: ConfigScope,
+        service: Service,
+    ) -> ServerView:
+        server = await service.set_private_network(
+            scope,
+            _correlation(request),
+            server_id,
+            host=body.host,
+            cidrs=tuple(body.cidrs),
+            if_match=if_match,
+        )
+        _set_etag(response, server.etag)
+        return _view(server, service)
+
+    @router.delete("/servers/{server_id}/private-network", response_model=ServerView)
+    async def clear_private_network(
+        request: Request,
+        response: Response,
+        server_id: ServerPath,
+        if_match: IfMatch,
+        scope: ConfigScope,
+        service: Service,
+    ) -> ServerView:
+        server = await service.clear_private_network(
+            scope, _correlation(request), server_id, if_match=if_match
+        )
+        _set_etag(response, server.etag)
+        return _view(server, service)
 
     @router.post("/servers/{server_id}/sync", response_model=SyncView)
     async def sync_server(
@@ -167,7 +216,7 @@ def build_router() -> APIRouter:
             scope, _correlation(request), server_id, if_match=if_match
         )
         _set_etag(response, server.etag)
-        return sync_view(server, result)
+        return sync_view(server, result, private_network_enabled=service.private_network_enabled)
 
     @router.get("/servers/{server_id}/tools", response_model=ToolList)
     async def list_tools(
