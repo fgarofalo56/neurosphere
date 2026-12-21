@@ -27,7 +27,7 @@ PROVIDER_HOSTS = {
     "aws": {"docs.aws.amazon.com"},
     "gcp": {"docs.cloud.google.com", "cloud.google.com"},
 }
-AWS_34 = set(
+AWS_34: set[str] = set(
     (
         "us-east-1 us-east-2 us-west-1 us-west-2 af-south-1 ap-east-1 ap-south-2 ap-southeast-3 "
         "ap-southeast-5 ap-southeast-4 ap-south-1 ap-southeast-6 ap-northeast-3 ap-northeast-2 "
@@ -36,7 +36,7 @@ AWS_34 = set(
         "eu-central-2 il-central-1 mx-central-1 me-south-1 me-central-1 sa-east-1"
     ).split()
 )
-GCP_43 = set(
+GCP_43: set[str] = set(
     (
         "africa-south1 asia-east1 asia-east2 asia-northeast1 asia-northeast2 asia-northeast3 "
         "asia-south1 asia-south2 asia-southeast1 asia-southeast2 asia-southeast3 "
