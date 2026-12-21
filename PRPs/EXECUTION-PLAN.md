@@ -62,8 +62,7 @@ on a red `main`.
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-135: Semantic matching and embedding port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | sonnet | required | none | - | - | `prp-135-semantic-matching` |
-| 2 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | none | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
+| 1 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | none | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
 
 Gate before the next wave: Every Azure and governance live gate has evidence or is recorded OPEN with its reason.
 
@@ -117,7 +116,6 @@ Gate before the next wave: No Azure import remains outside adapter modules; the 
 ```mermaid
 flowchart LR
   subgraph W33
-    P135["PRP-135"]
     P136["PRP-136"]
   end
   subgraph W35
@@ -170,7 +168,6 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 | Wave | PRP | Tier-1 files it owns |
 |---|---|---|
-| W33 | PRP-135 | `services/api/neurosphere_api/runtime/builders/search.py` |
 | W35 | PRP-86 | `packages/contracts/schemas/**` |
 | W36 | PRP-93 | `frontend/src/app/Providers.tsx`<br>`frontend/src/app/App.tsx`<br>`frontend/tests/mock-api/server.ts`<br>`frontend/package.json`<br>`pnpm-lock.yaml`<br>`docs/licenses.md`<br>`docs/adr/0002-stack-pins.md` |
 | W37 | PRP-91 | `services/api/neurosphere_api/runtime/builders/search.py` |
@@ -180,20 +177,12 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 Paste one into a fresh Claude Code session started at the repo root.
 
-### PRP-135 (W33)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-135-semantic-matching-and-embedding-port.md
-
-Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-135-semantic-matching cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
-
 ### PRP-136 (W33)
 
 ```text
 /prp:prp-execute PRPs/backlog/PRP-136-governance-live-gates-campaign.md
 
-Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governance-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governance-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-86 (W35)

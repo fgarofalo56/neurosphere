@@ -12,6 +12,7 @@ from neurosphere_core.catalog.repo import InMemoryCatalogRepository
 from neurosphere_core.search.azure import catalog_index_definition
 from neurosphere_core.search.embedding import providers
 from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImports]
+    FINANCE,
     Composed,
     compose,
     configure_auth_env,
@@ -19,7 +20,7 @@ from runtime_api.runtime_helpers import (  # pyright: ignore[reportMissingImport
 
 from .data_helpers import builders_with_real_data, data_overrides
 from .test_search_builder import BODY as _BODY
-from .test_search_builder import SEARCH_URL, _ids, _seed
+from .test_search_builder import HR, SEARCH_URL, _ids, _seed
 
 
 def _compose(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> Composed:
@@ -30,8 +31,6 @@ def _compose(monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> Composed:
     overrides = data_overrides(clock)
     repo = overrides.backends["catalog_repository"]
     assert isinstance(repo, InMemoryCatalogRepository)
-    from .test_search_builder import FINANCE, HR
-
     _seed(repo, "support-bot", FINANCE, "payroll triage helper")
     _seed(repo, "hr-bot", HR, "payroll secrets agent")
     return compose(overrides, builders=builders_with_real_data(), clock=clock)

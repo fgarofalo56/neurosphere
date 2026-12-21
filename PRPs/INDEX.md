@@ -31,7 +31,7 @@ _none_
 | PRP | Shipped | PR |
 |---|---|---|
 | [PRP-131-model-and-agent-cards-and-safety-evaluation-records](shipped/PRP-131-model-and-agent-cards-and-safety-evaluation-records.md) | 2026-12-21 |  |
-| [PRP-135-semantic-matching-and-embedding-port](backlog/PRP-135-semantic-matching-and-embedding-port.md) | 2026-12-21 |  |
+| [PRP-135-semantic-matching-and-embedding-port](shipped/PRP-135-semantic-matching-and-embedding-port.md) | 2026-12-21 |  |
 | [PRP-83-data-subject-requests-and-residency](shipped/PRP-83-data-subject-requests-and-residency.md) | 2026-12-21 |  |
 | [PRP-127-ai-system-register-tiering-and-impact-assessments](shipped/PRP-127-ai-system-register-tiering-and-impact-assessments.md) | 2026-12-20 |  |
 | [PRP-128-ai-risk-framework-mappings](shipped/PRP-128-ai-risk-framework-mappings.md) | 2026-12-20 |  |
