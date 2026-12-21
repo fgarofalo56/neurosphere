@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handle as adminCore } from "./admin-core.ts";
 import { handle as adminCoverage } from "./admin-coverage.ts";
+import { handle as adminLifecycle } from "./admin-lifecycle.ts";
 import { handle as adminQuarantine } from "./admin-quarantine.ts";
 import { handle as adminSources } from "./admin-sources.ts";
 import { handle as agentMatch } from "./agent-match.ts";
@@ -74,6 +75,7 @@ describe("feature mock registry", () => {
       incidentTickets,
       incidents,
       attestation,
+      adminLifecycle,
       adminCore,
       mapTopology,
     ]);

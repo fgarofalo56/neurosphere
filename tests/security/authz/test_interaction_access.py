@@ -174,7 +174,9 @@ def test_the_investigator_of_the_domain_gets_replay_payloads(tmp_path: Path) -> 
     assert response.status_code == 200, response.text
     assert all(mark in response.text for mark in s.marks)
     assert s.world.store.content_reads == decrypts + 2
-    assert s.world.events[-3:] == [
+    # The trace read also appends its own allowed-read record (PRP-83); it comes last.
+    events = [e for e in s.world.events if e != "audit:replay.trace"]
+    assert events[-3:] == [
         "audit:interaction.read",
         f"decrypt:{s.ids[0]}",
         f"decrypt:{s.ids[1]}",
@@ -223,7 +225,10 @@ def test_refused_caller_never_gets_a_replay_payload(tmp_path: Path, case_id: str
     else:
         assert len(s.world.denials.attempts) == 1  # require() or the reader recorded it
     assert s.world.store.content_reads == before[0]
-    assert s.world.counters() == before
+    # A payload-free 200 appends one allowed-read record (replay.trace, PRP-83) and nothing else:
+    # no decrypt, no unwrap.
+    allowed_read = 1 if response.status_code == 200 else 0
+    assert s.world.counters() == (before[0], before[1], before[2] + allowed_read)
 
 
 # --- 422: purpose before anything -----------------------------------------------------------------

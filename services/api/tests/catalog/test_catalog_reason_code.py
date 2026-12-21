@@ -107,7 +107,10 @@ def test_unknown_code_or_extra_field_is_422(verb: str, entity: str, body: dict[s
     api = _api()
     response = _post(api, entity, verb, body)
     assert response.status_code == 422, response.text
-    assert asyncio.run(api.audit_records()) == []
+    # The ETag read the helper makes first is an allowed-read record (PRP-83); the refused write
+    # itself leaves nothing.
+    written = [r for r in asyncio.run(api.audit_records()) if r.operation != "catalog.entity_read"]
+    assert written == []
 
 
 def test_if_match_paths_are_unchanged_with_a_reason_code() -> None:

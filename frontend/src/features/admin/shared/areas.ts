@@ -16,6 +16,7 @@ import {
 } from "../sources/apiPaths";
 import { ADMIN_CAPTURE_ROUTE } from "../capture/paths";
 import { ADMIN_LABELS_ROUTE } from "../labels/paths";
+import { ADMIN_LIFECYCLE_ROUTE } from "../lifecycle/paths";
 import { ADMIN_NOTIFICATIONS_ROUTE } from "../notifications/paths";
 import { ADMIN_QUARANTINE_ROUTE } from "../quarantine/paths";
 
@@ -182,5 +183,15 @@ export const ADMIN_AREAS: readonly AdminArea[] = [
       "Map the labels your catalog uses to sensitivity categories; see how far label sources reach.",
     group: "sources",
     permission: "config.manage",
+  },
+  // PRP-83 item 5: legal holds, data-subject requests and the residency report.
+  {
+    id: "lifecycle",
+    label: "Holds and requests",
+    to: `/${ADMIN_LIFECYCLE_ROUTE}`,
+    description:
+      "Place legal holds, ask for erasure or deletion with a dry run first, and see where domain data lives.",
+    group: "oversight",
+    permission: "lifecycle.manage",
   },
 ];

@@ -21,6 +21,24 @@ param publicNetworkAccess string = 'Disabled'
 @allowed(['Standard', 'Premium'])
 param skuName string = 'Standard'
 
+@description('Key Vault URI (https, ends in the vault DNS suffix) that holds the customer-managed key. Used only with cmkKeyName.')
+param cmkKeyVaultUri string = ''
+
+@description('Name of the Key Vault key for customer-managed-key encryption of the created namespace. Empty keeps platform-managed keys (the default). Premium or Dedicated only, new (empty) namespaces only; needs cmkKeyVaultUri and cmkIdentityId.')
+param cmkKeyName string = ''
+
+@description('Key version. Empty omits the property.')
+param cmkKeyVersion string = ''
+
+@description('Resource id of the user-assigned managed identity that reads the key (Key Vault get, wrapKey, unwrapKey, list). Required with cmkKeyName.')
+param cmkIdentityId string = ''
+
+var cmkEnabled = !empty(cmkKeyName)
+// Deliberate deploy-time failures (same pattern as main.bicep): CMK needs the Premium SKU and is
+// unverified in Azure Government.
+var cmkGate = { ok: '' }
+var cmkGuard = cmkGate[(cmkEnabled && skuName != 'Premium') ? 'cmk_requires_premium_sku' : ((cmkEnabled && environment().name == 'AzureUSGovernment') ? 'cmk_unverified_in_government' : ((cmkEnabled && empty(cmkKeyVaultUri)) ? 'cmk_key_requires_cmkKeyVaultUri' : ((cmkEnabled && empty(cmkIdentityId)) ? 'cmk_key_requires_cmkIdentityId' : 'ok')))]
+
 resource namespace 'Microsoft.EventHub/namespaces@2024-01-01' = if (empty(reuse)) {
   name: name
   location: location
@@ -30,10 +48,36 @@ resource namespace 'Microsoft.EventHub/namespaces@2024-01-01' = if (empty(reuse)
     tier: skuName
     capacity: 1
   }
+  identity: cmkEnabled
+    ? {
+        type: 'UserAssigned'
+        userAssignedIdentities: {
+          '${cmkIdentityId}': {}
+        }
+      }
+    : null
   properties: {
     disableLocalAuth: true
     minimumTlsVersion: '1.2'
     publicNetworkAccess: publicNetworkAccess
+    // Customer-managed key: null (property absent) unless cmkKeyName is set.
+    encryption: cmkEnabled
+      ? {
+          keySource: 'Microsoft.KeyVault'
+          keyVaultProperties: [
+            union(
+              {
+                keyName: cmkKeyName
+                keyVaultUri: '${cmkKeyVaultUri}${cmkGuard}'
+                identity: {
+                  userAssignedIdentity: cmkIdentityId
+                }
+              },
+              empty(cmkKeyVersion) ? {} : { keyVersion: cmkKeyVersion }
+            )
+          ]
+        }
+      : null
   }
 }
 

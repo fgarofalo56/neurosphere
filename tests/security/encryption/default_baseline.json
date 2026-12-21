@@ -1,0 +1,55 @@
+{
+  "cosmos": {
+    "apiVersion": "2024-11-15",
+    "has_identity": false,
+    "properties": "[union(createObject('databaseAccountOfferType', 'Standard', 'disableLocalAuth', true(), 'minimalTlsVersion', 'Tls12', 'publicNetworkAccess', parameters('publicNetworkAccess'), 'locations', createArray(createObject('locationName', parameters('location'), 'failoverPriority', 0, 'isZoneRedundant', false())), 'consistencyPolicy', createObject('defaultConsistencyLevel', 'Session')), if(equals(parameters('capacityMode'), 'Serverless'), createObject('capabilities', createArray(createObject('name', 'EnableServerless'))), createObject()))]",
+    "sku": null,
+    "type": "Microsoft.DocumentDB/databaseAccounts"
+  },
+  "eventhubs": {
+    "apiVersion": "2024-01-01",
+    "has_identity": false,
+    "properties": {
+      "disableLocalAuth": true,
+      "minimumTlsVersion": "1.2",
+      "publicNetworkAccess": "[parameters('publicNetworkAccess')]"
+    },
+    "sku": {
+      "capacity": 1,
+      "name": "[parameters('skuName')]",
+      "tier": "[parameters('skuName')]"
+    },
+    "type": "Microsoft.EventHub/namespaces"
+  },
+  "search": {
+    "apiVersion": "2023-11-01",
+    "has_identity": false,
+    "properties": {
+      "disableLocalAuth": true,
+      "hostingMode": "default",
+      "partitionCount": 1,
+      "publicNetworkAccess": "[if(equals(parameters('publicNetworkAccess'), 'Enabled'), 'enabled', 'disabled')]",
+      "replicaCount": 1
+    },
+    "sku": {
+      "name": "[parameters('skuName')]"
+    },
+    "type": "Microsoft.Search/searchServices"
+  },
+  "storage": {
+    "apiVersion": "2023-05-01",
+    "has_identity": false,
+    "properties": {
+      "allowBlobPublicAccess": false,
+      "allowSharedKeyAccess": false,
+      "defaultToOAuthAuthentication": true,
+      "minimumTlsVersion": "TLS1_2",
+      "publicNetworkAccess": "[parameters('publicNetworkAccess')]",
+      "supportsHttpsTrafficOnly": true
+    },
+    "sku": {
+      "name": "[parameters('skuName')]"
+    },
+    "type": "Microsoft.Storage/storageAccounts"
+  }
+}

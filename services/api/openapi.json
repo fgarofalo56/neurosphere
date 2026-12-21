@@ -6592,6 +6592,42 @@
         "title": "ContentParts",
         "type": "array"
       },
+      "ContentStoreResidencyView": {
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "storage_account": {
+            "title": "Storage Account",
+            "type": "string"
+          },
+          "within_policy": {
+            "enum": [
+              "true",
+              "false",
+              "unknown"
+            ],
+            "title": "Within Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "storage_account",
+          "region",
+          "within_policy"
+        ],
+        "title": "ContentStoreResidencyView",
+        "type": "object"
+      },
       "ContextWindowTokens": {
         "minimum": 0.0,
         "title": "ContextWindowTokens",
@@ -9315,6 +9351,35 @@
           "items"
         ],
         "title": "DomainPage",
+        "type": "object"
+      },
+      "DomainResidencyView": {
+        "additionalProperties": false,
+        "properties": {
+          "domain_id": {
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "residency_region": {
+            "title": "Residency Region",
+            "type": "string"
+          },
+          "within_policy": {
+            "enum": [
+              "true",
+              "false",
+              "unknown"
+            ],
+            "title": "Within Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain_id",
+          "residency_region",
+          "within_policy"
+        ],
+        "title": "DomainResidencyView",
         "type": "object"
       },
       "DomainSummary": {
@@ -13937,7 +14002,7 @@
             ],
             "title": "Record Id"
           },
-          "subject_id": {
+          "subject_ref": {
             "anyOf": [
               {
                 "type": "string"
@@ -13946,7 +14011,7 @@
                 "type": "null"
               }
             ],
-            "title": "Subject Id"
+            "title": "Subject Ref"
           },
           "target_kind": {
             "anyOf": [
@@ -13965,7 +14030,7 @@
           "reason_code",
           "target_kind",
           "record_id",
-          "subject_id",
+          "subject_ref",
           "data_class",
           "custodians",
           "placed_at"
@@ -23580,10 +23645,32 @@
             "title": "State",
             "type": "string"
           },
+          "subject_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Ref"
+          },
           "submitted_at": {
             "format": "date-time",
             "title": "Submitted At",
             "type": "string"
+          },
+          "target_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Summary"
           },
           "updated_at": {
             "anyOf": [
@@ -23680,6 +23767,56 @@
         ],
         "title": "ResidencyGeography",
         "type": "string"
+      },
+      "ResidencyReportView": {
+        "additionalProperties": false,
+        "properties": {
+          "approved_regions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved Regions",
+            "type": "array"
+          },
+          "content_store": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContentStoreResidencyView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainResidencyView"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "invalid_entries": {
+            "title": "Invalid Entries",
+            "type": "integer"
+          },
+          "policy": {
+            "enum": [
+              "enforced",
+              "unset"
+            ],
+            "title": "Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy",
+          "approved_regions",
+          "invalid_entries",
+          "domains",
+          "content_store"
+        ],
+        "title": "ResidencyReportView",
+        "type": "object"
       },
       "ResourceGrantChange": {
         "additionalProperties": false,
@@ -35778,6 +35915,27 @@
         "summary": "Get Price Sheet Coverage",
         "tags": [
           "admin-platform-price-sheets"
+        ]
+      }
+    },
+    "/api/v1/admin/platform/residency": {
+      "get": {
+        "operationId": "residency_report_api_v1_admin_platform_residency_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResidencyReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Residency Report",
+        "tags": [
+          "admin-platform-residency"
         ]
       }
     },

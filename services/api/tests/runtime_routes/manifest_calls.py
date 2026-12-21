@@ -330,6 +330,14 @@ MANIFEST_CALLS: Final[dict[str, tuple[ApiCall, ...]]] = {
         ApiCall("/api/v1/catalog/labels/domains/{domain}/mappings"),
         ApiCall("/api/v1/catalog/labels/domains/{domain}/unmapped"),
     ),
+    # PRP-83 item 5: holds, data-subject requests, worker status and the residency card.
+    "/admin/lifecycle": (
+        *_SHELL,
+        ApiCall("/api/v1/lifecycle/status"),
+        ApiCall("/api/v1/lifecycle/holds"),
+        ApiCall("/api/v1/lifecycle/requests"),
+        ApiCall("/api/v1/admin/platform/residency"),
+    ),
     "/admin/gateways": _SHELL,
     "/admin/catalog-import": _SHELL,
     "/admin/pricing": (

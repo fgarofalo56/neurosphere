@@ -145,3 +145,37 @@ async def test_queued_dry_run_stays_dry_after_the_hold_lifts() -> None:
     results = await rig.engine.process_queue()
     assert [r.dry_run for r in results] == [True]
     assert "r1" in rig.target.records
+
+
+async def test_a_pending_dry_run_does_not_absorb_a_real_request() -> None:
+    # PRP-83 review blocker: dry run first (as the page requires), then the real request for the
+    # same held target. Both must queue, both must be denied on record, and both must be decided
+    # when the hold lifts.
+    from neurosphere_core.lifecycle import LegalHold
+
+    from .lifecycle_helpers import NOW
+
+    rig = make_rig(mode="execute")
+    rig.target.put(record("r1", age_days=100))
+    hold = LegalHold.model_validate(
+        {"reason_code": "litigation", "placed_at": NOW, "record_id": "r1"}
+    )
+    await rig.holds.place(hold)
+    dry_req = LifecycleRequest(
+        request_id="req-dry",
+        action=ActionKind.DELETE,
+        target=TargetRef(target_kind="catalog", container="records", record_id="r1"),
+    )
+    real_req = dry_req.model_copy(update={"request_id": "req-real"})
+    denied_before = sum(1 for k, _, _ in await rig.audit_records() if k == "denied")
+    assert (await rig.engine.submit(dry_req, make_ctx(), dry_run=True)).status is JobStatus.QUEUED
+    assert (await rig.engine.submit(real_req, make_ctx())).status is JobStatus.QUEUED
+    denied = sum(1 for k, _, _ in await rig.audit_records() if k == "denied") - denied_before
+    assert denied >= 2
+    await rig.holds.release(hold.hold_id)
+    results = await rig.engine.process_queue()
+    by_id = {r.request_id: r for r in results}
+    assert set(by_id) == {"req-dry", "req-real"}
+    assert by_id["req-dry"].dry_run is True
+    assert by_id["req-real"].dry_run is False
+    assert "r1" not in rig.target.records

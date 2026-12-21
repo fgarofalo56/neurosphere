@@ -35,7 +35,12 @@ def test_prp_83_articles_are_present() -> None:
 
 def test_rows_prp_83_will_satisfy_are_planned_or_have_paths() -> None:
     by_id = {m.control.control_id: m for m in _gdpr().controls}
-    for n in (5, 17, 30, 44, 45, 46):
+    # PRP-83 moved 5 (storage limits), 17 (erasure) and 44 (transfer principle, residency) to
+    # designed with paths; 30, 45 and 46 have no repository evidence and stay planned.
+    for n in (5, 17, 44):
+        assert by_id[f"gdpr.art-{n}"].mapping.support_status.root == "designed"
+        assert by_id[f"gdpr.art-{n}"].mapping.repo_paths
+    for n in (30, 45, 46):
         assert by_id[f"gdpr.art-{n}"].mapping.support_status.root == "planned"
 
 
