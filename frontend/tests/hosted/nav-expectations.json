@@ -88,6 +88,7 @@
         { "status": 404, "path_prefix": "/api/v1/gateways/domains/", "reason": "a gateway removed since the list was read answers 404 and the page says so", "owner": "PRP-139" }
       ]
     },
+    "/cards": { "allowed": { "reason": "the page opens on a form: a card needs a subject id that an operator enters", "owner": "PRP-131" } },
     "/risk": { "rows": "risk-system-row", "allowed": { "no_rows_reason": "risk-system-row is absent while the register is empty and this page renders an empty marker instead", "reason": "no AI system is registered in a fresh tenant", "owner": "PRP-127" } },
     "/risk/system": {
       "via": { "list": "/risk", "link": "a[href^='/risk/system']" },

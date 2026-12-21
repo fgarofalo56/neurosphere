@@ -31,6 +31,7 @@ import { handle as risk } from "./risk.ts";
 import { handle as incidentTickets } from "./incident-tickets.ts";
 import { handle as incidents } from "./incidents.ts";
 import { handle as attestation } from "./attestation.ts";
+import { handle as cards } from "./cards.ts";
 import { handle as roleMapping } from "./role-mapping.ts";
 import { handle as sourceStatus } from "./sourceStatus.ts";
 
@@ -94,6 +95,8 @@ export const FEATURE_HANDLERS: readonly FeatureMockHandler[] = [
   incidents,
   // PRP-130: `/api/v1/catalog/attestations/**`; before the catalog handler.
   attestation,
+  // PRP-131 item 6: `/api/v1/cards/**` and `/api/v1/evaluation/safety/**` only.
+  cards,
   adminCore,
   // PRP-77: answers only the map-incident fixture domain family; passes everything else.
   mapTopology,
