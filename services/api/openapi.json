@@ -2051,7 +2051,7 @@
           "decided_by": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PersonId"
+                "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__PersonId"
               },
               {
                 "type": "null"
@@ -5482,6 +5482,107 @@
         "title": "CaptureStatusView",
         "type": "object"
       },
+      "CardView": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "card_kind": {
+            "enum": [
+              "agent_card",
+              "model_card"
+            ],
+            "title": "Card Kind",
+            "type": "string"
+          },
+          "customer_authored": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Customer Authored",
+            "type": "array"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "export_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Export Sha256",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SystemCardField"
+            },
+            "maxItems": 100,
+            "title": "Fields",
+            "type": "array"
+          },
+          "generated_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "object"
+          },
+          "safety_records": {
+            "items": {
+              "$ref": "#/components/schemas/SafetyEvaluationRecord"
+            },
+            "title": "Safety Records",
+            "type": "array"
+          },
+          "safety_truncated": {
+            "title": "Safety Truncated",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "scope_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/neurosphere_contracts__admin__v1__common__ReasonCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent|agent_version|model_deployment):[a-z0-9._/=-]+$",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "card_id",
+          "card_kind",
+          "subject_id",
+          "generated_at",
+          "fields",
+          "export_sha256",
+          "template_version",
+          "disclaimer",
+          "labels",
+          "customer_authored",
+          "safety_records",
+          "safety_truncated"
+        ],
+        "title": "CardView",
+        "type": "object"
+      },
       "CatalogDomainSearchRequest": {
         "additionalProperties": false,
         "description": "``POST /api/v1/catalog/domains/{domain}/search``: the server sets the domain filter.",
@@ -8010,7 +8111,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "decided_by": {
-            "$ref": "#/components/schemas/PersonId"
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__PersonId"
           },
           "decision": {
             "enum": [
@@ -8340,6 +8441,27 @@
           "dataset_version"
         ],
         "title": "Dataset",
+        "type": "object"
+      },
+      "DatasetBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset_id": {
+            "pattern": "^[a-z0-9][a-z0-9._:/=-]{0,255}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "dataset_version": {
+            "pattern": "^[A-Za-z0-9._+-]{1,64}$",
+            "title": "Dataset Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "dataset_version"
+        ],
+        "title": "DatasetBody",
         "type": "object"
       },
       "Date-Input": {
@@ -9770,7 +9892,7 @@
         "description": "Steward decision on one edge (accept, reject, override, lock, unlock), applied with optimistic concurrency. The schema has no field that removes or replaces evidence_ids or security_evidence_ids, so an override cannot erase security evidence; observed facts are retained and the lock changes presented lineage only. lock and override decisions require a lock with locked=true, reason, expiry and actor. Python validators: validate_override_preserves_security_evidence, validate_customer_segment_matches, validate_override_relation_matches_edge (relation_type equals the type segment of edge_id), validate_lock_expiry_after_decision.",
         "properties": {
           "actor": {
-            "$ref": "#/components/schemas/PersonId"
+            "$ref": "#/components/schemas/PersonId-Input"
           },
           "add_evidence_ids": {
             "anyOf": [
@@ -9832,7 +9954,7 @@
           "lock": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Lock"
+                "$ref": "#/components/schemas/Lock-Input"
               },
               {
                 "type": "null"
@@ -9905,7 +10027,7 @@
         "description": "Steward decision on one edge (accept, reject, override, lock, unlock), applied with optimistic concurrency. The schema has no field that removes or replaces evidence_ids or security_evidence_ids, so an override cannot erase security evidence; observed facts are retained and the lock changes presented lineage only. lock and override decisions require a lock with locked=true, reason, expiry and actor. Python validators: validate_override_preserves_security_evidence, validate_customer_segment_matches, validate_override_relation_matches_edge (relation_type equals the type segment of edge_id), validate_lock_expiry_after_decision.",
         "properties": {
           "actor": {
-            "$ref": "#/components/schemas/PersonId"
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__PersonId"
           },
           "add_evidence_ids": {
             "anyOf": [
@@ -9967,7 +10089,7 @@
           "lock": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Lock"
+                "$ref": "#/components/schemas/Lock-Output"
               },
               {
                 "type": "null"
@@ -11938,6 +12060,79 @@
           "detected_categories"
         ],
         "title": "Filters",
+        "type": "object"
+      },
+      "FindingsBody": {
+        "additionalProperties": false,
+        "description": "Findings per severity as the tool reported them; omitted or null means not reported.",
+        "properties": {
+          "critical": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Critical"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          }
+        },
+        "title": "FindingsBody",
         "type": "object"
       },
       "FindingsSummaryItem": {
@@ -16249,14 +16444,59 @@
         "title": "LinkView",
         "type": "object"
       },
-      "Lock": {
+      "Lock-Input": {
         "additionalProperties": false,
         "description": "Steward lock. Locks change presented lineage, never retained observations; re-inference must respect them. A lock (locked=true) requires reason, expiry and actor. Python validator validate_lock_expiry_after_decision enforces expiry later than the decision time.",
         "properties": {
           "actor": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PersonId"
+                "$ref": "#/components/schemas/PersonId-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "locked"
+        ],
+        "title": "Lock",
+        "type": "object"
+      },
+      "Lock-Output": {
+        "additionalProperties": false,
+        "description": "Steward lock. Locks change presented lineage, never retained observations; re-inference must respect them. A lock (locked=true) requires reason, expiry and actor. Python validator validate_lock_expiry_after_decision enforces expiry later than the decision time.",
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__PersonId"
               },
               {
                 "type": "null"
@@ -18450,7 +18690,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "lock": {
-            "$ref": "#/components/schemas/Lock"
+            "$ref": "#/components/schemas/Lock-Output"
           },
           "provenance": {
             "$ref": "#/components/schemas/Provenance"
@@ -18946,7 +19186,7 @@
         "title": "Person",
         "type": "object"
       },
-      "PersonId": {
+      "PersonId-Input": {
         "maxLength": 512,
         "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:person:[a-z0-9._/=-]+$",
         "title": "PersonId",
@@ -20360,7 +20600,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "lock": {
-            "$ref": "#/components/schemas/Lock"
+            "$ref": "#/components/schemas/Lock-Output"
           },
           "override_ids": {
             "items": {
@@ -22172,7 +22412,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "lock": {
-            "$ref": "#/components/schemas/Lock"
+            "$ref": "#/components/schemas/Lock-Output"
           },
           "provenance": {
             "$ref": "#/components/schemas/Provenance"
@@ -22811,10 +23051,170 @@
         "title": "ReconciliationResponse",
         "type": "object"
       },
+      "RecordBody": {
+        "additionalProperties": false,
+        "properties": {
+          "attack_categories": {
+            "default": [],
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Attack Categories",
+            "type": "array"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence_refs": {
+            "default": [],
+            "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "findings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingsBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9._:-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "imported_artifact_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported Artifact Sha256"
+          },
+          "method": {
+            "enum": [
+              "red_team_manual",
+              "red_team_automated",
+              "benchmark",
+              "content_safety_eval",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "performed_at": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?Z$",
+            "title": "Performed At",
+            "type": "string"
+          },
+          "performed_by": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "pattern": "^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performed By"
+          },
+          "tool_ref": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Ref"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "method",
+          "performed_at"
+        ],
+        "title": "RecordBody",
+        "type": "object"
+      },
       "RecordId": {
         "pattern": "^[A-Za-z0-9._:-]{1,128}$",
         "title": "RecordId",
         "type": "string"
+      },
+      "RecordList": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SafetyEvaluationRecord"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "available",
+          "items",
+          "truncated"
+        ],
+        "title": "RecordList",
+        "type": "object"
       },
       "RecordPointer": {
         "maxLength": 512,
@@ -25762,7 +26162,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "lock": {
-            "$ref": "#/components/schemas/Lock"
+            "$ref": "#/components/schemas/Lock-Output"
           },
           "provenance": {
             "$ref": "#/components/schemas/Provenance"
@@ -25832,6 +26232,267 @@
           "updated_at"
         ],
         "title": "RunsAsRelation",
+        "type": "object"
+      },
+      "SafetyDatasetPointer": {
+        "maxLength": 400,
+        "pattern": "^dataset:[a-z0-9][a-z0-9._:/=-]{0,255}@[A-Za-z0-9._+-]{1,64}$",
+        "title": "SafetyDatasetPointer",
+        "type": "string"
+      },
+      "SafetyDatasetRef": {
+        "additionalProperties": false,
+        "description": "Versioned reference to the evaluation dataset; ids only, never dataset content.",
+        "properties": {
+          "dataset_id": {
+            "$ref": "#/components/schemas/OpaqueId"
+          },
+          "dataset_version": {
+            "$ref": "#/components/schemas/Version"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "dataset_version"
+        ],
+        "title": "SafetyDatasetRef",
+        "type": "object"
+      },
+      "SafetyEvaluationRecord": {
+        "additionalProperties": false,
+        "description": "A recorded safety or red-team evaluation of one agent version or model deployment (PRP-110; written by PRP-131). NeuroSphere records that a named method was run on a date and how many findings of each severity the tool reported; it does not run attacks, grade them or state that anything is safe. Unknown is null, never 0: a severity count the tool did not report is null and passed is null unless the tool reported it. Evidence is by reference only (pointers and an artifact digest): the record has no field for an attack prompt, a model output or free-text findings.",
+        "properties": {
+          "attack_categories": {
+            "items": {
+              "$ref": "#/components/schemas/Token"
+            },
+            "maxItems": 32,
+            "title": "Attack Categories",
+            "type": "array"
+          },
+          "cloud": {
+            "$ref": "#/components/schemas/Cloud"
+          },
+          "customer_id": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__CustomerId"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyDatasetRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domain_id": {
+            "$ref": "#/components/schemas/DomainId"
+          },
+          "evidence_refs": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/HttpsUrl"
+                },
+                {
+                  "$ref": "#/components/schemas/RecordPointer"
+                },
+                {
+                  "$ref": "#/components/schemas/SafetyDatasetPointer"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "title": "Evidence Refs",
+            "type": "array"
+          },
+          "findings_by_severity": {
+            "$ref": "#/components/schemas/SafetyFindingCounts"
+          },
+          "imported_artifact_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported Artifact Sha256"
+          },
+          "method": {
+            "enum": [
+              "red_team_manual",
+              "red_team_automated",
+              "benchmark",
+              "content_safety_eval",
+              "other"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "imported",
+              "internal"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "performed_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "performed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/neurosphere_contracts__admin__v1__common__PersonId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "record_id": {
+            "$ref": "#/components/schemas/Slug"
+          },
+          "recorded_at": {
+            "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
+          },
+          "recorded_by": {
+            "$ref": "#/components/schemas/PrincipalId"
+          },
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "subject_id": {
+            "maxLength": 512,
+            "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:(agent_version|model_deployment):[a-z0-9._/=-]+$",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "tool_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "record_id",
+          "cloud",
+          "customer_id",
+          "domain_id",
+          "subject_id",
+          "method",
+          "origin",
+          "tool_ref",
+          "attack_categories",
+          "performed_at",
+          "performed_by",
+          "findings_by_severity",
+          "passed",
+          "evidence_refs",
+          "imported_artifact_sha256",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "SafetyEvaluationRecord",
+        "type": "object"
+      },
+      "SafetyFindingCount": {
+        "anyOf": [
+          {
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "SafetyFindingCount"
+      },
+      "SafetyFindingCounts": {
+        "additionalProperties": false,
+        "description": "Number of findings per severity as the tool reported them. Each count is an integer of 0 or more, or null when the tool did not report it: unknown is null, never 0.",
+        "properties": {
+          "critical": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyFindingCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "high": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyFindingCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "info": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyFindingCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "low": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyFindingCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafetyFindingCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info"
+        ],
+        "title": "SafetyFindingCounts",
         "type": "object"
       },
       "SamplingRate": {
@@ -28450,6 +29111,58 @@
           "ai_system_id"
         ],
         "title": "SystemBody",
+        "type": "object"
+      },
+      "SystemCardField": {
+        "additionalProperties": false,
+        "description": "One card field with its provenance.",
+        "properties": {
+          "field_id": {
+            "pattern": "^[a-z][a-z0-9_.-]{0,63}$",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "source_kind": {
+            "enum": [
+              "catalog",
+              "evaluation",
+              "safety_evaluation",
+              "policy",
+              "risk",
+              "not_recorded"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordPointer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field_id",
+          "value",
+          "source_kind"
+        ],
+        "title": "SystemCardField",
         "type": "object"
       },
       "SystemDetailView": {
@@ -31271,7 +31984,7 @@
             "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__Timestamp"
           },
           "lock": {
-            "$ref": "#/components/schemas/Lock"
+            "$ref": "#/components/schemas/Lock-Output"
           },
           "provenance": {
             "$ref": "#/components/schemas/Provenance"
@@ -32222,6 +32935,12 @@
         "title": "CustomerId",
         "type": "string"
       },
+      "neurosphere_contracts__admin__v1__common__PersonId": {
+        "maxLength": 512,
+        "pattern": "^(commercial|government):[a-z0-9._-]{1,128}:entra:person:p-[0-9a-f]{64}$",
+        "title": "PersonId",
+        "type": "string"
+      },
       "neurosphere_contracts__admin__v1__common__ReasonCode": {
         "pattern": "^[a-z][a-z0-9_]{0,63}$",
         "title": "ReasonCode",
@@ -32268,6 +32987,12 @@
       "neurosphere_contracts__catalog__v1__common__EvidenceId": {
         "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/=-]{0,255}$",
         "title": "EvidenceId",
+        "type": "string"
+      },
+      "neurosphere_contracts__catalog__v1__common__PersonId": {
+        "maxLength": 512,
+        "pattern": "^(commercial|government):[a-z0-9._-]+:[a-z0-9._-]+:person:[a-z0-9._/=-]+$",
+        "title": "PersonId",
         "type": "string"
       },
       "neurosphere_contracts__catalog__v1__common__ReasonCode": {
@@ -32398,7 +33123,7 @@
           "principal_id": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PersonId"
+                "$ref": "#/components/schemas/neurosphere_contracts__catalog__v1__common__PersonId"
               },
               {
                 "type": "null"
@@ -38090,6 +38815,250 @@
         "summary": "Capabilities",
         "tags": [
           "ui-adapters"
+        ]
+      }
+    },
+    "/api/v1/cards/domains/{domain}/agent-versions/{subject_id}": {
+      "get": {
+        "operationId": "agent_card_api_v1_cards_domains__domain__agent_versions__subject_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Card",
+        "tags": [
+          "cards"
+        ]
+      }
+    },
+    "/api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id}": {
+      "get": {
+        "operationId": "export_agent_card_api_v1_cards_domains__domain__exports_agent_versions__subject_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Agent Card",
+        "tags": [
+          "cards"
+        ]
+      }
+    },
+    "/api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id}": {
+      "get": {
+        "operationId": "export_model_card_api_v1_cards_domains__domain__exports_model_deployments__subject_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Model Card",
+        "tags": [
+          "cards"
+        ]
+      }
+    },
+    "/api/v1/cards/domains/{domain}/model-deployments/{subject_id}": {
+      "get": {
+        "operationId": "model_card_api_v1_cards_domains__domain__model_deployments__subject_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Model Card",
+        "tags": [
+          "cards"
         ]
       }
     },
@@ -43914,6 +44883,202 @@
           }
         },
         "summary": "List Results",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records": {
+      "get": {
+        "operationId": "list_records_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Records",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "post": {
+        "operationId": "record_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafetyEvaluationRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records/from-evaluation/{evaluation_id}": {
+      "post": {
+        "operationId": "record_from_evaluation_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_from_evaluation__evaluation_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Domain",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "subject_id",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "maxLength": 300,
+              "minLength": 1,
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SafetyEvaluationRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record From Evaluation",
         "tags": [
           "evaluation"
         ]

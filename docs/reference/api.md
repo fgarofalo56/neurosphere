@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `f99882e6b30af685fdee82eba528836a49018a96`. Generated: 2026-12-20.
+> Source commit: `4d0c26aa4c4bfd4102d213e3ed834a4fde900b12`. Generated: 2026-12-21.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 356 operations on 304 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 363 operations on 310 paths.
 
 ## Status and verification
 
@@ -135,6 +135,10 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | audit | GET | `/api/v1/audit/siem/status` | Audit Siem Status |
 | audit | GET | `/audit/chains/{chain_id}/records` | List Audit Records |
 | audit | GET | `/audit/chains/{chain_id}/verify` | Verify Audit Chain |
+| cards | GET | `/api/v1/cards/domains/{domain}/agent-versions/{subject_id}` | Agent Card |
+| cards | GET | `/api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id}` | Export Agent Card |
+| cards | GET | `/api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id}` | Export Model Card |
+| cards | GET | `/api/v1/cards/domains/{domain}/model-deployments/{subject_id}` | Model Card |
 | catalog | POST | `/api/v1/catalog/access/could` | Who could access these data assets |
 | catalog | POST | `/api/v1/catalog/access/dependents` | Entities affected when a node fails |
 | catalog | POST | `/api/v1/catalog/access/query` | Who reads or writes these data assets |
@@ -248,6 +252,9 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | evaluation | GET | `/api/v1/evaluation/domains/{domain}/calibration-samples` | Calibration Sample |
 | evaluation | GET | `/api/v1/evaluation/domains/{domain}/quality` | Quality |
 | evaluation | GET | `/api/v1/evaluation/domains/{domain}/results` | List Results |
+| evaluation | GET | `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records` | List Records |
+| evaluation | POST | `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records` | Record |
+| evaluation | POST | `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records/from-evaluation/{evaluation_id}` | Record From Evaluation |
 | federation | GET | `/api/v1/federation/cell-summary` | Cell Summary |
 | federation | GET | `/api/v1/federation/summary` | Merged Summary |
 | finops | GET | `/api/v1/finops/domains/{domain}/forecast` | Get Forecast |
@@ -1150,6 +1157,36 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Verify Audit Chain
 - Parameters: `chain_id` (path, required)
 - Responses: `200` `ChainVerification`; `422` `HTTPValidationError`
+
+### Tag: cards
+
+#### GET `/api/v1/cards/domains/{domain}/agent-versions/{subject_id}`
+
+- Operation id: `agent_card_api_v1_cards_domains__domain__agent_versions__subject_id__get`
+- Summary: Agent Card
+- Parameters: `domain` (path, required), `subject_id` (path, required)
+- Responses: `200` `CardView`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id}`
+
+- Operation id: `export_agent_card_api_v1_cards_domains__domain__exports_agent_versions__subject_id__get`
+- Summary: Export Agent Card
+- Parameters: `domain` (path, required), `subject_id` (path, required), `format` (query)
+- Responses: `200` no body; `422` `HTTPValidationError`
+
+#### GET `/api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id}`
+
+- Operation id: `export_model_card_api_v1_cards_domains__domain__exports_model_deployments__subject_id__get`
+- Summary: Export Model Card
+- Parameters: `domain` (path, required), `subject_id` (path, required), `format` (query)
+- Responses: `200` no body; `422` `HTTPValidationError`
+
+#### GET `/api/v1/cards/domains/{domain}/model-deployments/{subject_id}`
+
+- Operation id: `model_card_api_v1_cards_domains__domain__model_deployments__subject_id__get`
+- Summary: Model Card
+- Parameters: `domain` (path, required), `subject_id` (path, required)
+- Responses: `200` `CardView`; `422` `HTTPValidationError`
 
 ### Tag: catalog
 
@@ -2126,6 +2163,28 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: List Results
 - Parameters: `domain` (path, required), `subject_id` (query), `dimension` (query), `cursor` (query), `limit` (query)
 - Responses: `200` `ResultsList`; `422` `HTTPValidationError`
+
+#### GET `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records`
+
+- Operation id: `list_records_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_get`
+- Summary: List Records
+- Parameters: `domain` (path, required), `subject_id` (path, required), `limit` (query)
+- Responses: `200` `RecordList`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records`
+
+- Operation id: `record_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_post`
+- Summary: Record
+- Parameters: `domain` (path, required), `subject_id` (path, required)
+- Request body: application/json: `RecordBody` (required)
+- Responses: `201` `SafetyEvaluationRecord`; `422` `HTTPValidationError`
+
+#### POST `/api/v1/evaluation/safety/domains/{domain}/subjects/{subject_id}/records/from-evaluation/{evaluation_id}`
+
+- Operation id: `record_from_evaluation_api_v1_evaluation_safety_domains__domain__subjects__subject_id__records_from_evaluation__evaluation_id__post`
+- Summary: Record From Evaluation
+- Parameters: `domain` (path, required), `subject_id` (path, required), `evaluation_id` (path, required)
+- Responses: `201` `SafetyEvaluationRecord`; `422` `HTTPValidationError`
 
 ### Tag: federation
 
