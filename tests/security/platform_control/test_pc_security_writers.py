@@ -27,6 +27,10 @@ EXPECTED = {
     "services/api/neurosphere_api/catalog/service.py",
     "services/workers/neurosphere_workers/connector_runner/sink_entity.py",
     "services/workers/neurosphere_workers/publication/recorder.py",
+    # PRP-130 owner stamp: only an attested `still_owned` owner_recertification, only on an
+    # active `owner` entity in the obligation's domain, only recertified_at/recertify_by/
+    # updated_at, ETag-conditional. Never an agent or AgentVersion.
+    "services/workers/neurosphere_workers/attestation/stamp.py",
 }
 
 

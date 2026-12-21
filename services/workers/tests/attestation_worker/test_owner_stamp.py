@@ -130,3 +130,28 @@ async def test_retire_requested_notifies_and_opens_one_review_without_a_lifecycl
     assert len(retire_events) == 1
     sealed = await world.stores.attestations.get(CUSTOMER, D1, target.obligation.attestation_id)
     assert sealed is not None and sealed.obligation.status == "attested"
+
+
+async def test_the_stamp_never_writes_an_entity_that_is_not_an_owner() -> None:
+    # tests/security/platform_control/test_pc_security_writers.py allows this writer only
+    # because it can touch nothing but an owner record: an agent subject is skipped unwritten.
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from neurosphere_workers.attestation.stamp import CatalogOwnerStamper
+
+    catalog = AsyncMock()
+    catalog.get_entity.return_value = SimpleNamespace(
+        entity_type="agent", domain_id=D1, lifecycle_status="active"
+    )
+    record = SimpleNamespace(
+        status="attested",
+        statement_code="still_owned",
+        attestation_kind="owner_recertification",
+        attested_at=SimpleNamespace(root="2026-12-05T08:00:00Z"),
+        subject_id=f"commercial:{CUSTOMER}:foundry:agent:a1",
+    )
+    obligation: Any = SimpleNamespace(attestation=record, domain_id=D1)
+    result = await CatalogOwnerStamper(catalog).stamp(CURATOR, obligation, 100, NOW)
+    assert result == "skipped"
+    catalog.update_entity.assert_not_called()
