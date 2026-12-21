@@ -30,13 +30,13 @@ class VectorIndexSink:
 
     def __init__(self, embedding: EmbeddingService, index: InProcessCosineIndex | None) -> None:
         self._embedding = embedding
-        self._index = index
+        self._cosine_index = index
         self._allowance: RefreshAllowance | None = None
         self._pending: dict[str, SearchDocument] = {}
 
     @property
     def index(self) -> InProcessCosineIndex | None:
-        return self._index
+        return self._cosine_index
 
     @property
     def pending(self) -> int:
@@ -61,12 +61,12 @@ class VectorIndexSink:
 
     async def _put(self, pairs: Sequence[tuple[SearchDocument, Vector]]) -> None:
         for document, vector in pairs:
-            if self._index is not None:
-                self._index.upsert(document, vector)
+            if self._cosine_index is not None:
+                self._cosine_index.upsert(document, vector)
 
     async def _drop(self, ids: Sequence[str]) -> None:
-        if self._index is not None:
-            self._index.delete(ids)
+        if self._cosine_index is not None:
+            self._cosine_index.delete(ids)
 
     async def _embed(self, documents: list[SearchDocument]) -> None:
         allowance = self._allowance or self._embedding.budget.start_refresh()
