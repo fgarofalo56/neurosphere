@@ -101,8 +101,10 @@ class InMemoryRequestQueue:
         self._items: dict[str, QueuedRequest] = {}
 
     async def enqueue(self, item: QueuedRequest) -> bool:
-        key = item.request.dedupe_key
-        if any(q.request.dedupe_key == key for q in self._items.values()):
+        # PRP-83: the run kind is part of the queue key, so a pending dry run never absorbs a real
+        # request for the same target (and the reverse).
+        key = (item.request.dedupe_key, item.dry_run)
+        if any((q.request.dedupe_key, q.dry_run) == key for q in self._items.values()):
             return False
         self._items[item.request.request_id] = item
         return True
