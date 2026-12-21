@@ -163,12 +163,27 @@ jobs:
         # The top-level `tests` root is split the same way: "tests 1" and "tests 3" name four
         # sub-directories between them, "tests 2" runs the rest of `tests` by --ignore of
         # exactly those. "tests 1" held all four until it passed 40 min on 2026-12-20 (PR 625
-        # and PR 630, owner decision); tests/security is now on its own.
+        # and PR 630, owner decision); tests/security is now on its own. tests/security alone
+        # then passed 40 min twice (PR 635, PR 647; owner decision 2026-12-20). The authz suite
+        # alone took 39 min (2,491 tests in 47 files, one directory), so it is split by file:
+        # "tests 4" and "tests 5" name balanced file groups (about 830 tests each, by count on
+        # 2026-12-20) and "tests 6" runs the rest of tests/security/authz by --ignore of exactly
+        # those files, so a new authz file lands in "tests 6" and nothing runs twice. "tests 1"
+        # runs tests/security without authz.
         # tests/test_ci_python_shards.py pins this against `testpaths`.
         shard:
           - name: tests 1
             invocations: |
-              tests/security
+              tests/security --ignore=tests/security/authz
+          - name: tests 4
+            invocations: |
+              tests/security/authz/test_admin_coverage.py tests/security/authz/test_admin_identity.py tests/security/authz/test_admin_producers.py tests/security/authz/test_admin_producers_secrecy.py tests/security/authz/test_admin_quarantine_secrecy.py tests/security/authz/test_agent_identity.py tests/security/authz/test_api_paths.py tests/security/authz/test_catalog_could_access.py tests/security/authz/test_catalog_lineage_export.py tests/security/authz/test_catalog_registration.py tests/security/authz/test_deployment_scope.py tests/security/authz/test_governance_decide.py tests/security/authz/test_governance_tool_guard.py tests/security/authz/test_interaction_access.py tests/security/authz/test_map_topology_secrecy.py tests/security/authz/test_risk_register.py
+          - name: tests 5
+            invocations: |
+              tests/security/authz/test_admin_connectors.py tests/security/authz/test_admin_connectors_secrecy.py tests/security/authz/test_admin_identity_revocation.py tests/security/authz/test_admin_platform.py tests/security/authz/test_agent_match.py tests/security/authz/test_agent_match_secrecy.py tests/security/authz/test_cache_paths.py tests/security/authz/test_catalog_registration_leak.py tests/security/authz/test_claim_role_mapping.py tests/security/authz/test_coverage.py tests/security/authz/test_export_paths.py tests/security/authz/test_finops_budgets.py tests/security/authz/test_governance_gateway.py tests/security/authz/test_incident_access.py tests/security/authz/test_map_topology.py tests/security/authz/test_registration_check.py
+          - name: tests 6
+            invocations: |
+              tests/security/authz --ignore=tests/security/authz/test_admin_coverage.py --ignore=tests/security/authz/test_admin_identity.py --ignore=tests/security/authz/test_admin_producers.py --ignore=tests/security/authz/test_admin_producers_secrecy.py --ignore=tests/security/authz/test_admin_quarantine_secrecy.py --ignore=tests/security/authz/test_agent_identity.py --ignore=tests/security/authz/test_api_paths.py --ignore=tests/security/authz/test_catalog_could_access.py --ignore=tests/security/authz/test_catalog_lineage_export.py --ignore=tests/security/authz/test_catalog_registration.py --ignore=tests/security/authz/test_deployment_scope.py --ignore=tests/security/authz/test_governance_decide.py --ignore=tests/security/authz/test_governance_tool_guard.py --ignore=tests/security/authz/test_interaction_access.py --ignore=tests/security/authz/test_map_topology_secrecy.py --ignore=tests/security/authz/test_risk_register.py --ignore=tests/security/authz/test_admin_connectors.py --ignore=tests/security/authz/test_admin_connectors_secrecy.py --ignore=tests/security/authz/test_admin_identity_revocation.py --ignore=tests/security/authz/test_admin_platform.py --ignore=tests/security/authz/test_agent_match.py --ignore=tests/security/authz/test_agent_match_secrecy.py --ignore=tests/security/authz/test_cache_paths.py --ignore=tests/security/authz/test_catalog_registration_leak.py --ignore=tests/security/authz/test_claim_role_mapping.py --ignore=tests/security/authz/test_coverage.py --ignore=tests/security/authz/test_export_paths.py --ignore=tests/security/authz/test_finops_budgets.py --ignore=tests/security/authz/test_governance_gateway.py --ignore=tests/security/authz/test_incident_access.py --ignore=tests/security/authz/test_map_topology.py --ignore=tests/security/authz/test_registration_check.py
           - name: tests 3
             invocations: |
               tests/integration tests/conformance tests/load

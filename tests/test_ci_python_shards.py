@@ -66,7 +66,8 @@ def test_shards_cover_testpaths_exactly_once() -> None:
     assert sorted(sub_paths) == sorted(ignored)
     assert len(sub_paths) == len(set(sub_paths))
     for path in sub_paths:
-        assert (ROOT / path).is_dir(), path
+        # A sub-directory, or a test file (tests/security/authz is split by file).
+        assert (ROOT / path).is_dir() or (ROOT / path).is_file(), path
     assert sorted(whole) == sorted(expected)
     assert len(whole) == len(set(whole))
 
