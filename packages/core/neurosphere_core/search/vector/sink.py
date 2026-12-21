@@ -16,6 +16,7 @@ from neurosphere_core.search.embedding import (
     EmbeddingService,
     RefreshAllowance,
 )
+from neurosphere_core.search.embedding.models import Vector
 from neurosphere_core.search.fixture.index import SearchDocument
 from neurosphere_core.search.vector.index import InProcessCosineIndex
 
@@ -27,14 +28,14 @@ _log = logging.getLogger("neurosphere_core.search.vector")
 class VectorIndexSink:
     """``IndexSink`` (plus the refresh hooks) feeding an ``InProcessCosineIndex``."""
 
-    def __init__(self, embedding: EmbeddingService, index: InProcessCosineIndex) -> None:
+    def __init__(self, embedding: EmbeddingService, index: InProcessCosineIndex | None) -> None:
         self._embedding = embedding
         self._index = index
         self._allowance: RefreshAllowance | None = None
         self._pending: dict[str, SearchDocument] = {}
 
     @property
-    def index(self) -> InProcessCosineIndex:
+    def index(self) -> InProcessCosineIndex | None:
         return self._index
 
     @property
@@ -56,22 +57,29 @@ class VectorIndexSink:
     async def delete(self, ids: Sequence[str]) -> None:
         for doc_id in ids:
             self._pending.pop(doc_id, None)
-        self._index.delete(ids)
+        await self._drop(ids)
+
+    async def _put(self, pairs: Sequence[tuple[SearchDocument, Vector]]) -> None:
+        for document, vector in pairs:
+            if self._index is not None:
+                self._index.upsert(document, vector)
+
+    async def _drop(self, ids: Sequence[str]) -> None:
+        if self._index is not None:
+            self._index.delete(ids)
 
     async def _embed(self, documents: list[SearchDocument]) -> None:
         allowance = self._allowance or self._embedding.budget.start_refresh()
         by_id = {d.id: d for d in documents}
         items = {i: CatalogText(d.text) for i, d in by_id.items() if d.text.strip()}
-        for doc_id in by_id.keys() - items.keys():  # nothing to embed: lexical only
-            self._index.delete([doc_id])
-            self._pending.pop(doc_id, None)
+        blank = sorted(by_id.keys() - items.keys())  # nothing to embed: lexical only
         outcome = await self._embedding.embed_items(items, allowance)
-        for doc_id, vector in outcome.vectors.items():
-            self._index.upsert(by_id[doc_id], vector)
+        # A stale vector for changed text must not rank; those documents stay lexical-only.
+        await self._drop([*blank, *sorted(outcome.skipped)])
+        await self._put([(by_id[i], v) for i, v in sorted(outcome.vectors.items())])
+        for doc_id in [*blank, *outcome.vectors]:
             self._pending.pop(doc_id, None)
         for doc_id in outcome.skipped:
-            # A stale vector for changed text must not rank; the document stays lexical-only.
-            self._index.delete([doc_id])
             self._pending[doc_id] = by_id[doc_id]
         _log.info(
             "embedding refresh: %d embedded, %d cached, %d skipped",
