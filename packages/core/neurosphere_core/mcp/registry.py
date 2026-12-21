@@ -28,9 +28,11 @@ from neurosphere_core.audit.canonical import digests_equal
 from neurosphere_core.errors import ValidationIssue
 from neurosphere_core.mcp.errors import (
     CLOUD_BOUNDARY_MISMATCH,
+    INVALID_PRIVATE_NETWORK_OVERRIDE,
     INVALID_REGISTRATION,
     MCP_SERVER_DISABLED,
     OUTSIDE_GOVERNMENT_BOUNDARY,
+    PRIVATE_NETWORK_DISABLED,
     SSRF_BLOCKED_ADDRESS,
     TOOL_HASH_CHANGED,
     TOOL_HASH_MISMATCH,
@@ -44,12 +46,13 @@ from neurosphere_core.mcp.errors import (
 from neurosphere_core.mcp.manifest import ValidatedManifest
 from neurosphere_core.mcp.models import (
     McpClientPolicy,
+    PrivateNetworkOverride,
     RegisteredServer,
     SyncResult,
     ToolApproval,
     ToolRecord,
 )
-from neurosphere_core.mcp.ssrf import blocked_address_reason
+from neurosphere_core.mcp.ssrf import blocked_address_reason, parse_override_cidrs
 from neurosphere_core.mcp.urls import (
     ServerUrl,
     check_hostname_allowed,
@@ -60,11 +63,14 @@ from neurosphere_core.mcp.urls import (
 __all__ = [
     "HASH_CHANGED",
     "apply_approval",
+    "apply_private_network",
+    "apply_private_network_clear",
     "apply_revocation",
     "apply_sync",
     "check_boundary",
     "check_callable",
     "new_registration",
+    "normalize_override_host",
 ]
 
 HASH_CHANGED = "hash_changed"
@@ -281,6 +287,58 @@ def apply_revocation(
         updated_at=now,
     )
     return _replace_tool(server, record.model_copy(update={"approval": approval}))
+
+
+def normalize_override_host(raw: str) -> str:
+    """An administrator-typed host, compared like a URL host: lowercase, one trailing dot off."""
+    host = raw.strip().lower()
+    return host[:-1] if host.endswith(".") else host
+
+
+def apply_private_network(
+    server: RegisteredServer,
+    *,
+    host: str,
+    cidrs: tuple[str, ...] | list[str],
+    actor: str,
+    policy: McpClientPolicy,
+    now: datetime,
+) -> RegisteredServer:
+    """Set (or replace) the ADR-0009 override on ``server``.
+
+    Order: the deployment switch (``forbidden`` ``private_network_disabled``), the cloud and
+    Government boundary (``check_boundary``, never bypassed), then the exact-host bind and the
+    CIDR rules (``invalid_private_network_override`` / ``private_network_cidr_refused``).
+    """
+    if not policy.private_network_enabled:
+        raise forbidden(
+            PRIVATE_NETWORK_DISABLED, "private-network MCP servers are disabled in this deployment"
+        )
+    if server.cloud is not policy.cloud:
+        raise forbidden(CLOUD_BOUNDARY_MISMATCH, "the server is registered for another cloud")
+    url = normalize_server_url(server.url)
+    check_hostname_allowed(url)
+    check_boundary(url, policy)
+    if url.ip_literal:
+        raise invalid(
+            INVALID_PRIVATE_NETWORK_OVERRIDE, "an IP-literal server cannot carry an override"
+        )
+    if normalize_override_host(host) != url.host:
+        raise invalid(
+            INVALID_PRIVATE_NETWORK_OVERRIDE, "host must be the server's exact registered host"
+        )
+    networks = parse_override_cidrs(tuple(cidrs))
+    override = PrivateNetworkOverride(
+        host=url.host, cidrs=tuple(str(n) for n in networks), set_by=actor, set_at=now
+    )
+    return RegisteredServer.model_validate(
+        {**server.model_dump(), "private_network": override.model_dump()}
+    )
+
+
+def apply_private_network_clear(server: RegisteredServer) -> RegisteredServer:
+    """Remove the override (allowed whatever the deployment switch says)."""
+    return RegisteredServer.model_validate({**server.model_dump(), "private_network": None})
 
 
 def check_callable(

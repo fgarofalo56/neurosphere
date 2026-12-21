@@ -127,3 +127,26 @@ class McpRegistry:
         return await self._store.revoke(
             server_id, tool_name, actor=actor, reason=reason, now=self._clock(), if_match=if_match
         )
+
+    async def set_private_network(
+        self,
+        server_id: str,
+        *,
+        host: str,
+        cidrs: tuple[str, ...],
+        actor: str,
+        if_match: str,
+    ) -> RegisteredServer:
+        """ADR-0009 override, under this registry's policy (switch, boundary, CIDR rules)."""
+        return await self._store.set_private_network(
+            server_id,
+            host=host,
+            cidrs=cidrs,
+            actor=actor,
+            policy=self._policy,
+            now=self._clock(),
+            if_match=if_match,
+        )
+
+    async def clear_private_network(self, server_id: str, *, if_match: str) -> RegisteredServer:
+        return await self._store.clear_private_network(server_id, if_match=if_match)

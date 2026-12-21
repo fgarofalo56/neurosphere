@@ -23,6 +23,7 @@ __all__ = [
     "CLOUD_BOUNDARY_MISMATCH",
     "INVALID_CREDENTIAL_HEADER",
     "INVALID_MANIFEST",
+    "INVALID_PRIVATE_NETWORK_OVERRIDE",
     "INVALID_REGISTRATION",
     "INVALID_SERVER_URL",
     "INVALID_TOOL_ARGUMENTS",
@@ -36,6 +37,8 @@ __all__ = [
     "MCP_SERVER_UNAVAILABLE",
     "MISSING_DATA_READ",
     "OUTSIDE_GOVERNMENT_BOUNDARY",
+    "PRIVATE_NETWORK_CIDR_REFUSED",
+    "PRIVATE_NETWORK_DISABLED",
     "SERVER_ALREADY_REGISTERED",
     "SERVER_MODIFIED",
     "SSRF_BLOCKED_ADDRESS",
@@ -65,6 +68,10 @@ MISSING_DATA_READ: Final = "missing_data_read"
 #: The external server rejected the platform's own outbound credential (HTTP 401/403). Not
 #: transient: retrying with the same credential cannot succeed and only adds load.
 MCP_AUTH_REJECTED: Final = "mcp_auth_rejected"
+#: ADR-0009: the deployment switch ``NS_MCP_CLIENT_PRIVATE_NETWORK_ENABLED`` is off.
+PRIVATE_NETWORK_DISABLED: Final = "private_network_disabled"
+#: ADR-0009: a CIDR is outside the overridable ranges or overlaps a never-overridable range.
+PRIVATE_NETWORK_CIDR_REFUSED: Final = "private_network_cidr_refused"
 
 # invalid_schema
 INVALID_SERVER_URL: Final = "invalid_server_url"
@@ -78,6 +85,8 @@ INVALID_REGISTRATION: Final = "invalid_registration"
 TOOL_NOT_FOUND: Final = "tool_not_found"
 TOOL_NOT_APPROVABLE: Final = "tool_not_approvable"
 INVALID_CREDENTIAL_HEADER: Final = "invalid_credential_header"
+#: ADR-0009: malformed or out-of-bounds override (CIDR syntax, count, prefix, host mismatch).
+INVALID_PRIVATE_NETWORK_OVERRIDE: Final = "invalid_private_network_override"
 
 # stale_version
 SERVER_MODIFIED: Final = "server_modified"
