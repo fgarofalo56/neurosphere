@@ -144,8 +144,8 @@ platform. Hybrid needs two things: an approved embedding deployment and the sear
 | `NS_EMBEDDING_REGION` | unset | Region of the deployment, used for the capability lookup |
 | `NS_EMBEDDING_SKU` | `Regional Standard` | Or `Data Zone Standard` |
 | `NS_EMBEDDING_DIMENSIONS` | model default | Optional smaller output size |
-| `NS_EMBEDDING_MAX_ITEMS_PER_REFRESH` | 2000 | Hard cap per index refresh (owner decision GD-30) |
-| `NS_EMBEDDING_MAX_ITEMS_PER_DAY` | 20000 | Hard cap per UTC day, queries included (owner decision GD-30) |
+| `NS_EMBEDDING_MAX_ITEMS_PER_REFRESH` | 2000 | Cap per index refresh, per API process (owner decision GD-30); see "Cost control" |
+| `NS_EMBEDDING_MAX_ITEMS_PER_DAY` | 20000 | Cap per UTC day, queries included, per API process; resets when the process restarts (owner decision GD-30); see "Cost control" |
 | `NS_EMBEDDING_TIMEOUT_MS` | 1500 | Budget for one query embedding |
 
 What an operator must approve before turning it on: the embedding deployment (it is paid), the
@@ -183,6 +183,14 @@ limits: at most 2,048 inputs, 300,000 tokens per request and 8,192 tokens per in
 inputs are truncated). The token count is an estimate that errs high (one token per three bytes).
 The first refresh of a large catalog can exhaust the cap; the counter is visible in the log as
 counts, and no text, id or vector is logged.
+
+The caps and the cache live in memory in each API process. They are not shared between replicas
+and they reset when a process restarts. The real ceiling is therefore the number of API replicas
+times `NS_EMBEDDING_MAX_ITEMS_PER_DAY` per UTC day, and every restart can re-embed up to
+`NS_EMBEDDING_MAX_ITEMS_PER_REFRESH` documents, because the cache starts empty. Until the counter
+is shared (issue 687), run one API replica while embeddings are on, set the caps with the replica
+count in mind, and watch the counter in the log after restarts. A cap that has to hold for the
+whole deployment is not provided today.
 
 ## Authorization and content
 

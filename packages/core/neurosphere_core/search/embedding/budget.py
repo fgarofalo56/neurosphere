@@ -3,6 +3,10 @@
 ``RefreshAllowance.take(n)`` grants at most what both caps still allow and consumes it at once, so
 a call is never made past a cap. A failed call refunds what it did not spend. The counter holds
 numbers only.
+
+The counter lives in this process's memory: it is not shared between replicas and it resets when
+the process restarts, so the deployment-wide ceiling is replicas x the daily cap (issue 687 tracks
+a shared counter). The runbook ``docs/runbooks/semantic-search.md`` states this for operators.
 """
 
 from __future__ import annotations
