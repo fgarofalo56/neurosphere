@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `c2c0020cd07a948fbd03f200dd6629f8227827c0`. Generated: 2026-12-20.
+> Source commit: `f99882e6b30af685fdee82eba528836a49018a96`. Generated: 2026-12-20.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 355 operations on 303 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 356 operations on 304 paths.
 
 ## Status and verification
 
@@ -95,6 +95,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-platform-price-sheets | POST | `/api/v1/admin/platform/price-sheets` | Upload Price Sheet |
 | admin-platform-price-sheets | GET | `/api/v1/admin/platform/price-sheets/{snapshot_id}` | Get Price Sheet |
 | admin-platform-price-sheets | GET | `/api/v1/admin/platform/price-sheets/{snapshot_id}/coverage` | Get Price Sheet Coverage |
+| admin-platform-residency | GET | `/api/v1/admin/platform/residency` | Residency Report |
 | admin-platform-review-policy | GET | `/api/v1/admin/platform/review-policy` | Get Review Policy |
 | admin-platform-review-policy | PUT | `/api/v1/admin/platform/review-policy` | Put Review Policy |
 | admin-producers | GET | `/api/v1/admin/sources/producers` | List Producers |
@@ -845,6 +846,14 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Summary: Get Price Sheet Coverage
 - Parameters: `snapshot_id` (path, required)
 - Responses: `200` `CoverageView`; `422` `HTTPValidationError`
+
+### Tag: admin-platform-residency
+
+#### GET `/api/v1/admin/platform/residency`
+
+- Operation id: `residency_report_api_v1_admin_platform_residency_get`
+- Summary: Residency Report
+- Responses: `200` `ResidencyReportView`
 
 ### Tag: admin-platform-review-policy
 

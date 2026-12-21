@@ -1,6 +1,7 @@
 ---
 name: PRP-83-data-subject-requests-and-residency
-status: backlog
+status: shipped
+shipped: 2026-12-21
 priority: P2
 order: 74
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-81-compliance-mappings-soc2-iso27001-gdpr, PRP-102-encrypted-in
 wave: W32
 branch: prp-83-dsr-and-residency
 allow_parallel: true
-issues: []
+issues: [657, 658, 659, 660]
 ---
 
 # PRP-83: Data-subject requests, legal holds and residency
@@ -289,19 +290,27 @@ A data-subject export route or download; automatic subject discovery across stor
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 Residency policy and report | done | prp-83-dsr-and-residency | `neurosphere_core.residency`, check in `DomainAdmin._check`, `GET /api/v1/admin/platform/residency`; tests `packages/core/tests/residency`, `services/api/tests/residency_api` |
+| 2 Lifecycle API corrections | done | prp-83-dsr-and-residency | job key includes `dry_run` (`LifecycleJob.dedupe_key`), `subject_ref` and `target_summary`; tests `packages/core/tests/lifecycle_dedupe`, `services/api/tests/lifecycle_api` |
+| 3 Wider allowed-read audit and coverage test | done | prp-83-dsr-and-residency | 14 routes audited; `tests/security/authz/test_read_audit_coverage.py` with 60 reasoned exemptions |
+| 4 Optional customer-managed keys in Bicep | done | prp-83-dsr-and-residency | four modules plus `main.bicep`; `tests/security/encryption/test_bicep_cmk.py` compiles with `az bicep` |
+| 5 Admin lifecycle page | done | prp-83-dsr-and-residency | `frontend/src/features/admin/lifecycle`, mock `admin-lifecycle.ts` |
+| 6 Authorization, e2e, mapping flips and runbook | done | prp-83-dsr-and-residency | `tests/security/authz/test_lifecycle_admin.py`, Playwright spec, `docs/runbooks/data-protection.md`, GDPR rows 5, 17 and 44 |
+| 7 Integration and close-out | done | prp-83-dsr-and-residency | Tier-3 regeneration, changelog fragment; no local execute-mode evidence (no compose stack in this session) |
 
 ## Completion note (filled at ship)
-- Date, PR, merge commit:
+- Date, PR, merge commit: 2026-12-21, PR #661, merge commit set by the orchestrator at merge.
+- Acceptance criteria: page and banner (met); hold place and release with exact selectors and a typed release confirmation (met); request form with dry run on by default, typed action for a real request, `deduplicated` shown, outcomes in plain words (met); dry run and real request are separate jobs, identical real requests dedupe, a stored legacy job is not corrupted (met); no subject id in views or stored audit records (met, asserted on the stored lifecycle chain); residency refusal at domain creation with `policy: unset` unchanged (met); interaction content (partial: blob and index record are handled as one unit and holds win, tested in `services/workers/tests/lifecycle_interactions/test_dsr_subject_requests.py`, but outcomes carry no counts and a hold has no domain or agent selector, #660); content store residency (partial: listed with region not known, no refusal on creation, #658); residency report route (met); read-audit coverage (met for the named routes; 60 other read routes are exempt with a reason, 37 of them marked follow-up, #659); CMK parameters (met within the decisions below); runbook (met); GDPR rows 5, 17 and 44 moved to designed (met). The exit sentence about a hosted execute-mode erasure is OPEN.
 - Deviations from the blueprint and why:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files or calling raw APIs?):
+  - Search gets only an enforcement parameter: the pinned API `2023-11-01` has no service-level key, and moving to a preview API was ruled out (#657 tracks per-index keys). Event Hubs refuses a key off Premium. Storage, Event Hubs and Search keys are refused in Azure Government (`cmk_unverified_in_government`); Cosmos is allowed. User-assigned identity only. Key-without-identity and the other refusals use the repo's deploy-time guard pattern (a missing-key lookup), not a compile-time assertion, because Bicep has no assert here. Parameters are a vault URI plus a key name per service, not one key URI.
+  - "Byte for byte" is proven against `tests/security/encryption/default_baseline.json`, the compiled resources from before the change: Cosmos keeps the old `union(...)` text as a prefix and gains one empty argument, the others keep their old `properties` object plus one null-gated property.
+  - The job key lives in `LifecycleJob.dedupe_key` (`jobs_common.py`) and `jobs_cosmos.py` reads it, because the Cosmos store was split out of `jobs.py` after the PRP was written. Both files were outside the Ownership block.
+  - `HoldView` no longer returns `subject_id` (replaced by `subject_ref`), so a hold list never shows a subject id either.
+  - Report runs keep the report service's own `report.run` record; adding a second one doubled it, so `run` is an exemption of the audited-elsewhere kind.
+  - Files outside the Ownership block that had to change: `packages/core/neurosphere_core/lifecycle/jobs_common.py`, `jobs_cosmos.py`, `frontend/src/features/admin/routes.tsx`, `frontend/src/features/admin/shared/shared.test.tsx`, `frontend/tests/mock-api/features/registry.test.ts`, `packages/core/tests/compliance_lib/test_library_gdpr.py` and its `golden/gdpr.bundle.json`, `services/api/tests/catalog/test_catalog_reason_code.py` (the ETag read it makes is now an allowed-read record), `services/api/tests/authz/test_route_inventory.py`, `services/api/tests/runtime_routes/test_manifest_routes_serve.py`, the five composition goldens, and a new test file `services/workers/tests/lifecycle_interactions/test_dsr_subject_requests.py`.
+  - The newly audited operations are `catalog.entity_list`, `catalog.entity_read`, `catalog.lineage`, `catalog.export`, `catalog.recertifications`, `map.viewport`, `map.search`, `map.neighborhood`, `map.impact`, `replay.trace_list`, `replay.trace`, `report.list` and `report.read`.
+- Descoped items: write-time residency checks on ingest and connectors and a declared content-store region (#658); per-index Search keys (#657); counts and domain or agent hold selectors for interaction content (#660); allowed-read audit for the remaining read routes (#659); the local emulator execute-mode evidence under `docs/evidence/PRP-83/` (the session ran no compose stack).
+- OPEN gates: hosted execute-mode erasure with evidence; G06 customer inputs (retention policy, legal-hold process); a CMK deployment against a real Key Vault key, the Azure Government availability check and a what-if of the changed modules; whether the Event Hubs key version is optional; the measured cost of the added read-audit records; the real-stack walk of `/admin/lifecycle` (the lifecycle API answers 503 `lifecycle_unconfigured` where its stores are not wired); visual baselines (Docker only, not run).
+- Env vars for the operator: `NS_RESIDENCY_APPROVED_REGIONS` (API; comma-separated ARM region names; unset means no enforcement). `NS_LIFECYCLE_MODE` is unchanged and still defaults to `dry_run`. Bicep parameters: `cmkKeyVaultUri`, `cmkIdentityId`, `cosmosCmkKeyName`, `storageCmkKeyName`, `eventHubsCmkKeyName`, `eventHubsSkuName`, `searchCmkEnforcement` (all default empty or Standard).
+- Follow-up issue numbers: #657, #658, #659, #660.
+- Product check (can an operator use it without editing files or calling raw APIs?): yes for holds and dry-run or real requests from `/admin/lifecycle` once the lifecycle worker role is running. Switching the worker to execute mode and setting the approved regions stay operator settings, by design.
