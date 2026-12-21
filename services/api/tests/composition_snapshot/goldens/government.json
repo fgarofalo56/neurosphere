@@ -2,6 +2,7 @@
   "builders": [
     "authz",
     "notifications",
+    "embedding",
     "data",
     "planes",
     "copilot",
@@ -146,6 +147,12 @@
       "required": true,
       "state": "ok",
       "step": true
+    },
+    "embedding": {
+      "reason": null,
+      "required": false,
+      "state": "disabled",
+      "step": false
     },
     "evaluation": {
       "reason": null,
@@ -357,6 +364,7 @@
       "dependencies": {
         "composition": "unavailable",
         "composition.analytics_adapter.analytics_government_unverified": "unavailable",
+        "composition.embedding.disabled": "ok",
         "composition.interaction_capture.disabled": "ok",
         "composition.interaction_explorer.disabled": "ok"
       },
@@ -824,6 +832,9 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "embedding_runtime": {
+      "class": "neurosphere_api:EmbeddingRuntime"
     },
     "hitl_service": {
       "class": "neurosphere_core:HitlService",
@@ -1386,6 +1397,9 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "embedding_runtime": {
+      "class": "neurosphere_api:EmbeddingRuntime"
     },
     "estate_coverage": {
       "class": "neurosphere_api:CoveragePlane",

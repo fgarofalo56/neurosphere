@@ -1,6 +1,6 @@
 ---
 name: PRP-135-semantic-matching-and-embedding-port
-status: backlog
+status: shipped
 priority: P2
 order: 135
 review: required
@@ -15,6 +15,7 @@ wave: W33
 branch: prp-135-semantic-matching
 allow_parallel: true
 issues: []
+shipped: 2026-12-21
 ---
 
 # PRP-135: Semantic matching and embedding port
@@ -257,20 +258,29 @@ A trained or LLM re-ranker; embeddings of interaction content, audit records, te
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-135-semantic-matching | verified facts runbook, 14 matrix rows |
+| 2 | done | prp-135-semantic-matching | embedding port, providers, budget, cache, settings |
+| 3 | done | prp-135-semantic-matching | vector core, RRF, hybrid search, result fields |
+| 4 | done | prp-135-semantic-matching | Azure vector field, vector leg and sink (disabled: no verified row) |
+| 5 | done | prp-135-semantic-matching | embedding builder, hybrid composition, pins |
+| 6 | partial | prp-135-semantic-matching | pure embedding_signal only; wiring blocked (#682) |
+| 7 | done | prp-135-semantic-matching | search_docs hybrid and offline eval; API composition not wired (#683) |
+| 8 | done | prp-135-semantic-matching | runbook, changelog, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-21, PR number in the PR description.
+- Result: works for the port, cost caps, content guard, boundary checks, scope-first vector and hybrid search with fallbacks, the Azure vector leg (offline only), the composition and the offline evaluation. Partial: the matcher signal and API exposure of the ranking fields. Default off was verified by test (no provider constructed, lexical index definition unchanged).
 - Deviations:
-- Descoped items (each backend: verified-built, disabled with reason, or OPEN):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues (duplicates worker wiring; pgvector for PRP-91):
-- Product check (can an operator see which signals ranked a result, and is lexical still the default):
+  - Matcher signal: only the pure function exists. The contract enum `signal_name` has no `embedding` value and `signals_unavailable` is already at its maximum of 8 (contracts are not owned), and `matching/service.py` and `matching/settings.py` are not owned. Issue #682.
+  - The Azure vector leg is built and tested against a fake service but disabled: there is no verified Commercial `ai_search.vector_search` row and the Government row is `unverified`. The in-process cosine index serves hybrid; in Government with Azure search, hybrid stays off (`embedding_capability_unavailable`). Issue #685.
+  - The `embedding` component cannot carry a reason while `disabled` (the registry only gives reasons to `failed`), so the reason is on `app.state.embedding_runtime`, `SearchRuntime.hybrid_reason` and the log; a disabled provider never blocks readiness.
+  - `search_docs` hybrid works with a `HybridDocsSearcher`, but the API docs-corpus composition (`copilot/tooling.py`) and `GraphResult` (catalog/**) were not owned, so the catalog search API does not show `ranking` and the docs corpus is not wrapped yet. Issue #683.
+  - Azure vector scores are the service's `@search.score`; fusion uses rank only.
+  - The offline evaluation with the Fixture provider shows hybrid slightly below lexical (recall at 1: 0.71 lexical, 0.64 hybrid). That is hash-vector plumbing and says nothing about a real model.
+  - In-process p95 at 10,000 documents: about 70 ms at 64 dimensions, about 590 ms at 1,536 (in the runbook).
+  - Files outside Ownership, each needed: `services/api/neurosphere_api/runtime/builders/embedding.py` (new, the `embedding` component), `runtime/builders/__init__.py` (one line in `default_builders`), `docs/runbooks/system-settings.md` (checklist row), `services/api/tests/runtime_api/test_readiness.py`, `runtime_backends/test_non_azure_composition.py`, the composition_snapshot goldens (regenerated), `tests/unit/capabilities/test_loader.py` and `test_row_lint.py` (row count and date pins).
+- Descoped items: Azure vector leg (built, disabled with reason), pgvector (not built, seam only), matcher wiring (#682), duplicates worker wiring (#684), docs corpus composition (#683).
+- OPEN gates: live embedding call and real-embedding quality evaluation (PRP-136); live Azure AI Search vector query, `preFilter` on a real index and 10,000-document latency (PRP-64); Azure AI Search vector search in Government was not found. No live or paid call was made.
+- Env vars for the operator: NS_SEARCH_MODE, NS_SEARCH_VECTOR_INDEX, NS_EMBEDDING_PROVIDER, NS_EMBEDDING_ENDPOINT, NS_EMBEDDING_DEPLOYMENT, NS_EMBEDDING_MODEL, NS_EMBEDDING_REGION, NS_EMBEDDING_SKU, NS_EMBEDDING_DIMENSIONS, NS_EMBEDDING_MAX_ITEMS_PER_REFRESH, NS_EMBEDDING_MAX_ITEMS_PER_DAY, NS_EMBEDDING_TIMEOUT_MS.
+- Follow-up issues: #682 matcher signal wiring; #683 docs corpus composition and API ranking fields; #684 duplicates worker wiring; #685 Azure vector verification and the pgvector seam.
+- Product check: a result carries `ranking`, `signals_used` and `fallback_reason` in process, but the catalog search API does not expose them yet (#683). Lexical is still the default and nothing changes unless an operator sets the variables above.

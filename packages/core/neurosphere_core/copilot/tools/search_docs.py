@@ -37,6 +37,7 @@ from neurosphere_core.auth.scope import Permission, domains_with_permission
 from neurosphere_core.catalog import EntityFilter
 from neurosphere_core.catalog.protocol import GraphResult, GraphSearchRequest
 from neurosphere_core.copilot.retrieval.docs import DocsPassage, tokenize
+from neurosphere_core.copilot.retrieval.hybrid import RankedDocsSearcher, RankedPassages
 from neurosphere_core.copilot.tools.args import ToolArgs
 from neurosphere_core.copilot.tools.errors import ToolPermissionError
 from neurosphere_core.copilot.tools.models import Citation, FreshnessPolicy, ToolRecord, ToolResult
@@ -191,24 +192,26 @@ def _summary_rows(batch: SummaryBatch, readable: frozenset[str], tokens: set[str
     return [row for _, _, row in ranked]
 
 
-def _doc_rows(passages: Sequence[DocsPassage], built_at: datetime) -> list[_Row]:
+def _doc_rows(
+    passages: Sequence[DocsPassage],
+    built_at: datetime,
+    ranked: RankedPassages | None = None,
+) -> list[_Row]:
     as_of = _iso(built_at)
-    return [
-        (
-            p.passage_id,
-            "document",
-            "product_docs",
-            as_of,
-            {
-                "title": p.title,
-                "heading": p.heading,
-                "url": p.url,
-                "text": p.text,
-                "corpus_built_at": as_of,
-            },
-        )
-        for p in passages
-    ]
+    rows: list[_Row] = []
+    for p in passages:
+        data: dict[str, JsonValue] = {
+            "title": p.title,
+            "heading": p.heading,
+            "url": p.url,
+            "text": p.text,
+            "corpus_built_at": as_of,
+        }
+        if ranked is not None:  # only a hybrid-capable searcher adds these keys (PRP-135)
+            data["ranking"] = ranked.ranking
+            data["signals_used"] = list(ranked.signals_used)
+        rows.append((p.passage_id, "document", "product_docs", as_of, data))
+    return rows
 
 
 def _round_robin(lists: Sequence[list[_Row]], limit: int) -> tuple[list[_Row], bool]:
@@ -259,13 +262,24 @@ def search_docs_spec(
         included: list[JsonValue] = []
         truncated = False
         per_source: list[list[_Row]] = []
+        docs_ranking: dict[str, JsonValue] | None = None
 
         if "product_docs" in wanted:
             if docs is None:
                 omitted.append({"section": "product_docs", "reason": "docs_corpus_unconfigured"})
             else:
                 included.append("product_docs")
-                per_source.append(_doc_rows(docs.search(args.term, args.limit), docs.built_at))
+                if isinstance(docs, RankedDocsSearcher):
+                    ranked = await docs.search_ranked(args.term, args.limit)
+                    per_source.append(_doc_rows(ranked.passages, docs.built_at, ranked))
+                    docs_ranking = {
+                        "ranking": ranked.ranking,
+                        "signals_used": list(ranked.signals_used),
+                        "fallback_reason": ranked.fallback_reason,
+                        "passages_not_embedded": ranked.passages_not_embedded,
+                    }
+                else:
+                    per_source.append(_doc_rows(docs.search(args.term, args.limit), docs.built_at))
 
         if "catalog" in wanted:
             if not readable:
@@ -340,16 +354,13 @@ def search_docs_spec(
                     freshness=freshness.state(as_of, now),
                 )
             )
-        records.append(
-            ToolRecord(
-                record_id=META_RECORD_ID,
-                kind="search_docs_meta",
-                data={
-                    "sources_included": included,
-                    "sections_omitted": omitted,
-                },
-            )
-        )
+        meta: dict[str, JsonValue] = {
+            "sources_included": included,
+            "sections_omitted": omitted,
+        }
+        if docs_ranking is not None:
+            meta["docs_ranking"] = docs_ranking
+        records.append(ToolRecord(record_id=META_RECORD_ID, kind="search_docs_meta", data=meta))
         return ToolResult(
             tool=TOOL_NAME,
             records=tuple(records),

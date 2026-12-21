@@ -18,16 +18,24 @@ import re
 from typing import Any, Final, Protocol
 
 from azure.search.documents.indexes.models import (
+    HnswAlgorithmConfiguration,
+    HnswParameters,
     SearchableField,
+    SearchField,
     SearchIndex,
     SimpleField,
+    VectorSearch,
+    VectorSearchProfile,
 )
 
 from neurosphere_core.search.azure.filters import FIELD_ENTITY_ID
 from neurosphere_core.search.fixture.index import SearchDocument
 
 __all__ = [
+    "FIELD_EMBEDDING_MODEL",
+    "FIELD_EMBEDDING_VERSION",
     "FIELD_ENTITY_ID",
+    "FIELD_VECTOR",
     "IndexAdminBackend",
     "catalog_index_definition",
     "decode_document_key",
@@ -37,6 +45,12 @@ __all__ = [
 ]
 
 DEFAULT_INDEX_NAME: Final = "neurosphere-catalog"
+#: Optional vector fields (PRP-135). Present only when hybrid search is enabled.
+FIELD_VECTOR: Final = "text_vector"
+FIELD_EMBEDDING_MODEL: Final = "embedding_model"
+FIELD_EMBEDDING_VERSION: Final = "embedding_version"
+_VECTOR_PROFILE: Final = "ns-vector-profile"
+_VECTOR_ALGORITHM: Final = "ns-hnsw"
 #: Azure caps a document key at 1024 characters.
 _MAX_KEY: Final = 1024
 _KEY_RE: Final = re.compile(r"^[A-Za-z0-9_-]+\Z")
@@ -74,27 +88,65 @@ def decode_document_key(encoded: str) -> str:
 
 
 def to_azure_document(document: SearchDocument) -> dict[str, Any]:
-    """Map a ``SearchDocument`` to the Azure index document (encoded key + ``entity_id``)."""
+    """Map a ``SearchDocument`` to the Azure index document (encoded key + ``entity_id``).
+
+    Vector fields are never part of this body: they are written separately, and only when hybrid
+    search is on (see ``neurosphere_core.search.azure.vector``).
+    """
     body = document.model_dump()
     body["id"] = encode_document_key(document.id)
     body[FIELD_ENTITY_ID] = document.id
     return body
 
 
-def catalog_index_definition(name: str = DEFAULT_INDEX_NAME) -> SearchIndex:
-    """The catalog index: opaque key, filterable scope fields, searchable ``text``."""
+def catalog_index_definition(
+    name: str = DEFAULT_INDEX_NAME, *, vector_dimensions: int | None = None
+) -> SearchIndex:
+    """The catalog index: opaque key, filterable scope fields, searchable ``text``.
+
+    ``vector_dimensions`` (default ``None``) adds the optional vector field, its HNSW profile and
+    the filterable ``embedding_model`` and ``embedding_version`` fields. Without it the
+    definition is exactly the lexical one. Per the verified facts a vector field is a new field
+    (added without a rebuild) of type ``Collection(Edm.Single)`` with ``dimensions`` and a profile.
+    """
     string = "Edm.String"
+    fields: list[Any] = [
+        SimpleField(name="id", type=string, key=True, filterable=True),
+        SimpleField(name=FIELD_ENTITY_ID, type=string, filterable=True),
+        SimpleField(name="entity", type=string, filterable=True),
+        SimpleField(name="cloud", type=string, filterable=True),
+        SimpleField(name="customer_id", type=string, filterable=True),
+        SimpleField(name="domain_id", type=string, filterable=True),
+        SearchableField(name="text", type=string),
+    ]
+    if vector_dimensions is None:
+        return SearchIndex(name=name, fields=fields)
+    fields += [
+        SimpleField(name=FIELD_EMBEDDING_MODEL, type=string, filterable=True),
+        SimpleField(name=FIELD_EMBEDDING_VERSION, type=string, filterable=True),
+        SearchField(
+            name=FIELD_VECTOR,
+            type="Collection(Edm.Single)",
+            searchable=True,
+            vector_search_dimensions=vector_dimensions,
+            vector_search_profile_name=_VECTOR_PROFILE,
+        ),
+    ]
     return SearchIndex(
         name=name,
-        fields=[
-            SimpleField(name="id", type=string, key=True, filterable=True),
-            SimpleField(name=FIELD_ENTITY_ID, type=string, filterable=True),
-            SimpleField(name="entity", type=string, filterable=True),
-            SimpleField(name="cloud", type=string, filterable=True),
-            SimpleField(name="customer_id", type=string, filterable=True),
-            SimpleField(name="domain_id", type=string, filterable=True),
-            SearchableField(name="text", type=string),
-        ],
+        fields=fields,
+        vector_search=VectorSearch(
+            algorithms=[
+                HnswAlgorithmConfiguration(
+                    name=_VECTOR_ALGORITHM, parameters=HnswParameters(metric="cosine")
+                )
+            ],
+            profiles=[
+                VectorSearchProfile(
+                    name=_VECTOR_PROFILE, algorithm_configuration_name=_VECTOR_ALGORITHM
+                )
+            ],
+        ),
     )
 
 

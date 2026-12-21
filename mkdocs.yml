@@ -179,6 +179,7 @@ nav:
       - runbooks/new-user-test.md
       - runbooks/budgets.md
       - runbooks/agent-identity.md
+      - runbooks/semantic-search.md
   - Walkthroughs:
       - walkthroughs/admin.md
       - walkthroughs/analyst.md

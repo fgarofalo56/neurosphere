@@ -53,7 +53,7 @@ def _azure_rows() -> list[CapabilityMatrixEntry]:
 
 def test_every_shipped_azure_row_keeps_its_id_and_key() -> None:
     rows = _azure_rows()
-    assert len(rows) == 662
+    assert len(rows) == 676  # 662 shipped plus the 14 PRP-135 text-embedding-3 rows
     for row in rows:
         assert row.id == _pre_prp86_row_id(row) == derive_row_id(row)
         assert row_key(row) == _pre_prp86_row_key(row)
