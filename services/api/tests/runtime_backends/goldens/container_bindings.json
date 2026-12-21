@@ -44,7 +44,8 @@
       "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
       "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
       "neurosphere_core:CosmosSafetyEvaluationStore -> safety_evaluation_records",
-      "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
+      "neurosphere_core:CosmosSourceStatusRepository -> admin_config",
+      "neurosphere_core:CosmosUsageStore -> product_usage"
     ],
     "requested": [
       "action_execution_control",
@@ -99,6 +100,7 @@
       "policy_definitions",
       "policy_exceptions",
       "policy_violations",
+      "product_usage",
       "recommendation_feedback",
       "recommendations",
       "reports",
@@ -153,7 +155,8 @@
       "neurosphere_core:CosmosRiskDocuments -> impact_assessments",
       "neurosphere_core:CosmosRiskDocuments -> risk_determinations",
       "neurosphere_core:CosmosSafetyEvaluationStore -> safety_evaluation_records",
-      "neurosphere_core:CosmosSourceStatusRepository -> admin_config"
+      "neurosphere_core:CosmosSourceStatusRepository -> admin_config",
+      "neurosphere_core:CosmosUsageStore -> product_usage"
     ],
     "requested": [
       "action_execution_control",
@@ -208,6 +211,7 @@
       "policy_definitions",
       "policy_exceptions",
       "policy_violations",
+      "product_usage",
       "recommendation_feedback",
       "recommendations",
       "reports",

@@ -224,7 +224,8 @@ def test_the_call_map_covers_exactly_the_manifest() -> None:
     # PRP-132 added /incidents, /incidents/detail and /incidents/rules (78).
     # PRP-130 added /attestations, /attestations/campaigns and /attestations/campaigns/detail (81).
     # PRP-83 item 5 added /admin/lifecycle (82). PRP-131 added /cards (83).
-    assert len(manifest) == 83
+    # PRP-134 added /finops/chargeback and /metrics/product (85).
+    assert len(manifest) == 85
     assert sorted(calls.MANIFEST_CALLS) == sorted(manifest)
 
 

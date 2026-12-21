@@ -86,6 +86,7 @@ OPTIONAL_COMPONENTS: Final = (
     "governance_checks",
     "safety_evaluations",
     "cards",
+    "product_metrics",
 )
 #: Startup steps that are not components but still gate readiness when they fail.
 STARTUP_STEPS: Final = ("cosmos_containers",)

@@ -74,6 +74,7 @@ _OPTIONAL_DISABLED = (
     "governance_checks",  # PRP-129: disabled without a catalog repository
     "safety_evaluations",  # PRP-131: disabled without a catalog repository
     "cards",
+    "product_metrics",  # PRP-134: disabled without a Cosmos database outside local
 )
 
 

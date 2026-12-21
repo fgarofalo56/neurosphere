@@ -30,11 +30,15 @@ __all__ = [
     "WAU_KEY",
     "BlockStatus",
     "Comparison",
+    "DataOrigin",
     "MeasurementBlock",
+    "PartPoint",
     "WeekPoint",
     "acceptance_block",
     "answer_time_block",
+    "completeness_block",
     "suppressed",
+    "unavailable_block",
     "weekly_active_block",
 ]
 
@@ -72,6 +76,17 @@ class WeekPoint(_Model):
     suppressed: bool = False
 
 
+class PartPoint(_Model):
+    """One field of a composite measure (the completeness block lists owner, version, tags)."""
+
+    label: str
+    status: BlockStatus
+    numerator: int | None = None
+    denominator: int | None = None
+    reason: str | None = None
+    basis: str | None = None
+
+
 class Comparison(_Model):
     status: BlockStatus
     reason: str
@@ -93,6 +108,8 @@ class MeasurementBlock(_Model):
     target: str
     data_origin: DataOrigin
     weeks: list[WeekPoint] = []
+    parts: list[PartPoint] = []
+    partial: bool = False
     comparison: Comparison | None = None
 
 
@@ -262,5 +279,82 @@ def answer_time_block(
         reason="group_below_minimum" if latest.suppressed else None,
         window_start=latest.window_start,
         window_end=latest.window_end,
+        **base,
+    )
+
+
+_LABELS: Final = {
+    ACCEPTANCE_KEY: "Recommendation acceptance rate",
+    COMPLETENESS_KEY: "Agent metadata completeness",
+    WAU_KEY: "Copilot weekly active users",
+    ANSWER_TIME_KEY: "Copilot answer time",
+}
+_SOURCES: Final = {
+    ACCEPTANCE_KEY: "recommendations.match_metrics",
+    COMPLETENESS_KEY: "catalog.completeness",
+    WAU_KEY: "product_usage",
+    ANSWER_TIME_KEY: "product_usage",
+}
+
+
+def unavailable_block(
+    key: str,
+    reason: str,
+    data_origin: DataOrigin,
+    *,
+    basis: str = "This measure cannot be read right now; the reason code says why.",
+    comparison: Comparison | None = None,
+) -> MeasurementBlock:
+    """A block whose source is missing. Never a zero and never a guess."""
+    return MeasurementBlock(
+        key=key,
+        label=_LABELS[key],
+        status="unavailable",
+        reason=reason,
+        source=_SOURCES[key],
+        basis=basis,
+        target=TARGETS[key],
+        data_origin=data_origin,
+        comparison=comparison,
+    )
+
+
+def completeness_block(
+    *,
+    total: int,
+    all_three: PartPoint,
+    parts: list[PartPoint],
+    truncated: bool,
+    data_origin: DataOrigin,
+) -> MeasurementBlock:
+    """From the catalog completeness numbers: agents with an owner, a version label and
+    capability tags. A field the catalog reports unavailable stays unavailable here."""
+    basis = (
+        "Active agents in the domains you can read that carry an owner, a version label and "
+        "capability tags, divided by all such agents scanned. This counts whether the fields "
+        "are filled in; it says nothing about whether they are right. Each field is also "
+        "shown on its own, with the catalog's own basis."
+    )
+    if truncated:
+        basis += " The catalog scan hit its bound, so the counts are partial."
+    base = {
+        "key": COMPLETENESS_KEY,
+        "label": _LABELS[COMPLETENESS_KEY],
+        "source": _SOURCES[COMPLETENESS_KEY],
+        "basis": basis,
+        "target": TARGETS[COMPLETENESS_KEY],
+        "data_origin": data_origin,
+        "parts": parts,
+        "partial": truncated,
+    }
+    if all_three.status != "measured" or all_three.numerator is None:
+        return MeasurementBlock(
+            status="unavailable", reason=all_three.reason or "field_unavailable", **base
+        )
+    return MeasurementBlock(
+        status="measured",
+        numerator=all_three.numerator,
+        denominator=total,
+        value=all_three.numerator / total if total else None,
         **base,
     )

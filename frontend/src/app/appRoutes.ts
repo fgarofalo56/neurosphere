@@ -35,6 +35,7 @@ import { riskRoutes } from "../features/risk/routes";
 import { incidentRoutes } from "../features/incidents/routes";
 import { attestationRoutes } from "../features/attestation/routes";
 import { cardsRoutes } from "../features/cards/routes";
+import { metricsRoutes } from "../features/metrics/routes";
 
 /**
  * Every feature route the app registers as a child of the shell layout. The route manifest test
@@ -77,4 +78,5 @@ export const appRoutes: readonly RouteObject[] = [
   ...incidentRoutes,
   ...attestationRoutes,
   ...cardsRoutes,
+  ...metricsRoutes,
 ];

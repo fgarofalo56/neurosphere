@@ -14,6 +14,7 @@
     "admin_platform",
     "admin_system",
     "sources_status",
+    "product_metrics",
     "quarantine",
     "catalog_revisions",
     "estate",
@@ -251,6 +252,12 @@
     "policy_store": {
       "reason": null,
       "required": true,
+      "state": "ok",
+      "step": false
+    },
+    "product_metrics": {
+      "reason": null,
+      "required": false,
       "state": "ok",
       "step": false
     },
@@ -733,7 +740,11 @@
     "GET /api/v1/cards/domains/{domain}/agent-versions/{subject_id:path} agent_card",
     "GET /api/v1/cards/domains/{domain}/model-deployments/{subject_id:path} model_card",
     "GET /api/v1/cards/domains/{domain}/exports/agent-versions/{subject_id:path} export_agent_card",
-    "GET /api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id:path} export_model_card"
+    "GET /api/v1/cards/domains/{domain}/exports/model-deployments/{subject_id:path} export_model_card",
+    "GET /api/v1/finops/chargeback/domains/{domain}/cost-centers cost_centers",
+    "GET /api/v1/finops/chargeback/domains/{domain}/cost-centers/export export_cost_centers",
+    "GET /api/v1/metrics/product/domains/{domain} domain_metrics",
+    "GET /api/v1/metrics/product/customer customer_metrics"
   ],
   "shared": {
     "action_service": {
@@ -1278,6 +1289,14 @@
         "neurosphere_api:ReadAuditStats"
       ]
     },
+    "copilot_usage_sink": {
+      "class": "neurosphere_core:StoreUsageSink",
+      "reaches": [
+        "neurosphere_core:CosmosUsageStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
+      ]
+    },
     "estate_coverage": {
       "class": "neurosphere_api:CoveragePlane",
       "reaches": [
@@ -1638,6 +1657,14 @@
       "reaches": [
         "neurosphere_core:PrincipalPseudonymizer",
         "neurosphere_core:PseudonymKey"
+      ]
+    },
+    "product_metrics": {
+      "class": "neurosphere_api:ProductMetricsPlane",
+      "reaches": [
+        "neurosphere_core:CosmosUsageStore",
+        "runtime_api:FakeContainer",
+        "runtime_api:FakeDatabase"
       ]
     },
     "quarantine_reader": {

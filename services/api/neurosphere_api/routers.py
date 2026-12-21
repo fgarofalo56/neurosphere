@@ -355,6 +355,12 @@ def _register_finops_chargeback(registry: RouterRegistry) -> None:
     register(registry)
 
 
+def _register_product_metrics(registry: RouterRegistry) -> None:
+    from neurosphere_api.metrics.product import register
+
+    register(registry)
+
+
 def _register_catalog_revisions(registry: RouterRegistry) -> None:
     from neurosphere_api.catalog.revisions import register
 
@@ -525,6 +531,7 @@ REGISTERED: tuple[RegisterHook, ...] = (
     _register_safety_records,
     _register_cards,
     _register_finops_chargeback,
+    _register_product_metrics,
 )
 
 

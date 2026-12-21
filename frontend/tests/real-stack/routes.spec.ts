@@ -312,6 +312,10 @@ const ENTRIES: readonly Entry[] = [
   // The dev price sheet prices only synthetic-model, so the forecast may answer 200 with
   // `available: false`; the page then shows its unavailable state (issue 560: not a 409).
   { route: "/finops/forecast" },
+  // PRP-134: the chargeback table is empty until ledger entries exist; the page still renders.
+  { route: "/finops/chargeback" },
+  // PRP-134: blocks without feedback or agents carry their own status; the page renders either way.
+  { route: "/metrics/product" },
   { route: "/gateways" },
   {
     route: "/gateways/detail",
