@@ -1276,13 +1276,21 @@ _VAULT_SUFFIX_BY_CLOUD: Mapping[str, str] = {
 }
 
 
+AZURE_CREDENTIAL_KINDS = frozenset({"key_vault_secret", "managed_identity"})
+
+
 def check_credential_reference_cloud(reference: Doc, cloud: str) -> Problems:
     """A key_vault_secret CredentialReference names a vault on the owning document's cloud.
 
     Commercial references use ``vault.azure.net``, Government ``vault.usgovcloudapi.net``; a
     Government document never resolves a credential from a Commercial vault (or the reverse).
+    PRP-86: a Government document uses the two Azure kinds only; the AWS, Google, Kubernetes,
+    Vault and workload-identity kinds are refused there (Government stays Azure-only).
     """
-    if reference.get("kind") != "key_vault_secret":
+    kind = reference.get("kind")
+    if cloud == "government" and kind not in AZURE_CREDENTIAL_KINDS:
+        return [f"credential kind {kind!r} is not accepted on a government document"]
+    if kind != "key_vault_secret":
         return []
     suffix = _VAULT_SUFFIX_BY_CLOUD.get(cloud)
     if suffix is None:

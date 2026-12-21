@@ -38,6 +38,16 @@ class KeyVaultSecretReference(CredentialReference):
     )
 
 
+class SecretStoreReference(CredentialReference):
+    """
+    PRP-86: a CredentialReference to a secret held in AWS Secrets Manager, Google Secret Manager, a Kubernetes Secret or Vault KV (identities alone, managed_identity and workload_identity, cannot hold an endpoint). Accepted only where the deployment enables the kind (core accepted_kinds; none by default until PRP-94) and never on a Government channel (check_credential_reference_cloud).
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+
 class NotificationChannel(BaseModel):
     """
     A notification channel (PRP-99; body of admin_kind notification_channel). The endpoint is never a property of this document: it lives in Key Vault and is referenced by endpoint_credential (key_vault_secret only). The one exception is local_sink_url, a plain-HTTP loopback or compose-service URL for local development (core refuses local_sink unless NS_ENV=local). Rules the Pydantic projection drops (if/then) are pinned by tests/contracts/test_governance_a_notifications.py: local_sink requires local_sink_url and local_sink_url requires local_sink; endpoint_credential is null only with local_sink; a webhook channel needs hmac_credential unless local_sink.
@@ -70,13 +80,13 @@ class NotificationChannel(BaseModel):
     """
     The one host this channel may call: a lowercase bare DNS hostname (no scheme, port, path or IP literal; the last label starts with a letter), checked against the egress allow-list at send time.
     """
-    endpoint_credential: KeyVaultSecretReference | None = None
+    endpoint_credential: KeyVaultSecretReference | SecretStoreReference | None = None
     """
-    Key Vault secret holding the endpoint URL or transport settings. Null only when local_sink is true.
+    Key Vault secret holding the endpoint URL or transport settings, or (PRP-86) a reference to a secret in another secret store (secret_store_reference). Null only when local_sink is true.
     """
-    hmac_credential: KeyVaultSecretReference | None = None
+    hmac_credential: KeyVaultSecretReference | SecretStoreReference | None = None
     """
-    Key Vault secret holding the webhook signing material. Required (non-null) for kind webhook unless local_sink.
+    Key Vault secret holding the webhook signing material, or (PRP-86) a reference to a secret in another secret store (secret_store_reference). Required (non-null) for kind webhook unless local_sink.
     """
     local_sink: StrictBool | None = False
     """

@@ -394,3 +394,29 @@ plus `sa-west-1` from the EKS, RDS, S3 and Secrets Manager endpoint pages;
 https://docs.cloud.google.com/compute/docs/regions-zones, 43 regions). Neither provider page
 gives a regex, so the hyphenated alternative is derived from the listed codes. This departs
 from the empty allowlist of PRP-70 on purpose.
+
+**Credential-reference kinds.** `CredentialReference.kind` gains `aws_secrets_manager`
+(`secret_arn`), `gcp_secret_manager` (`secret_version_name`), `kubernetes_secret`
+(`kubernetes_secret_name`, `kubernetes_secret_key`), `vault_kv` (`vault_mount`, `vault_path`,
+`vault_key`) and `workload_identity` (`workload_identity_subject`). Appended `allOf` members give
+each kind exactly its own members and keep the PRP-86 members off the two Azure kinds. Every new
+member has an anchored, bounded pattern taken from the provider identifier documentation
+observed on 2026-12-21 (cited in each description; where a page gives prose but no regex the
+pattern is derived from the prose, and where the prose is silent the pattern is a stated
+bound, not a vendor rule) and a `not` list that refuses known credential formats. Only the
+commercial `aws` partition is accepted. `check_credential_reference_cloud` refuses the new kinds
+on a Government document. Core accepts a new kind only when the deployment's `accepted_kinds`
+includes it (default the two Azure kinds, until PRP-94 adds readers).
+`NotificationChannel.endpoint_credential` and `hmac_credential` gain a third `anyOf` branch,
+`$defs/secret_store_reference` (the four secret-store kinds; identities cannot hold an endpoint).
+The admin no-credential-values walker accepts `secret_arn`, `secret_version_name`,
+`kubernetes_secret_name`, `kubernetes_secret_key` and `vault_key` only on `CredentialReference`
+and only while each keeps its pattern and its credential-format refusal.
+
+**Identity wording (ADR-0010 D-3).** The principal-id pattern is unchanged; the description now
+says the literal `entra` segment is a namespace label for every identity provider. No other
+pattern in `admin/v1` changed.
+
+**Snapshot.** `ALLOWED_TIGHTENINGS` holds the two region-pattern entries above for the
+independent review. After the review accepts them, refresh
+`tests/contracts/fixtures/v1-baseline/` and empty the allowlist in the same change.

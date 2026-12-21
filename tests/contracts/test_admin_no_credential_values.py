@@ -7,7 +7,11 @@ credential: a snake_case segment ``secret``, ``password``, ``passwd``, ``pwd``, 
 
 * ``secret_sha256``: a 64-hex digest (pattern-checked here), never the secret;
 * ``ProducerSecretIssued.secret``: the response-only, shown-once producer secret (PRP-41);
-* ``setting_key``: a lookup identifier, allowed only while it is enum-constrained.
+* ``setting_key``: a lookup identifier, allowed only while it is enum-constrained;
+* the PRP-86 ``CredentialReference`` members ``secret_arn``, ``secret_version_name``,
+  ``kubernetes_secret_name``, ``kubernetes_secret_key`` and ``vault_key``: identifiers, allowed
+  only on that schema and only while each has an anchored, bounded pattern and refuses every
+  known credential format.
 
 Every admin object also forbids additional properties, so a credential cannot be smuggled in
 under an undeclared name.
@@ -102,8 +106,48 @@ def credential_findings(rel: str, schema: dict[str, Any] | None = None) -> list[
                     continue
                 if name == "secret_uri" and _is_vault_reference(body, document):
                     continue
+                if _is_reference_identifier(rel, pointer, name, body):
+                    continue
                 findings.append(f"{rel}{pointer}")
     return findings
+
+
+#: PRP-86 reference members whose names carry "secret" or "key" but hold an identifier (a secret
+#: ARN, a secret version name, a Kubernetes Secret name or data key, a Vault field name).
+REFERENCE_IDENTIFIERS = frozenset(
+    {
+        "secret_arn",
+        "secret_version_name",
+        "kubernetes_secret_name",
+        "kubernetes_secret_key",
+        "vault_key",
+    }
+)
+CREDENTIAL_REFERENCE = "admin/v1/credential-reference.schema.json"
+
+
+def _refuses_credential_formats(body: dict[str, Any]) -> bool:
+    formats = [
+        item["not"]["anyOf"]
+        for item in body.get("allOf") or []
+        if isinstance(item.get("not"), dict) and isinstance(item["not"].get("anyOf"), list)
+    ]
+    return any(len(f) >= 8 for f in formats)
+
+
+def _is_reference_identifier(rel: str, pointer: str, name: str, body: dict[str, Any]) -> bool:
+    """A PRP-86 member of CredentialReference itself: an anchored, bounded identifier grammar
+    that also refuses every known credential format. Anywhere else the name is a finding."""
+    pattern = str(body.get("pattern", ""))
+    return (
+        rel == CREDENTIAL_REFERENCE
+        and pointer == f"/properties/{name}"
+        and name in REFERENCE_IDENTIFIERS
+        and pattern.startswith("^")
+        and pattern.endswith("$")
+        and isinstance(body.get("maxLength"), int)
+        and _refuses_credential_formats(body)
+    )
 
 
 def _resolve_local(body: dict[str, Any], document: dict[str, Any]) -> dict[str, Any]:
@@ -181,6 +225,19 @@ def test_walker_allows_hash_but_not_plain_secret_sha256() -> None:
     assert credential_findings("admin/v1/x.schema.json", hashed) == []
     loose = {"properties": {"secret_sha256": {"type": "string"}}}
     assert credential_findings("admin/v1/x.schema.json", loose)
+
+
+@pytest.mark.parametrize("name", sorted(REFERENCE_IDENTIFIERS))
+def test_reference_identifiers_need_grammar_and_format_refusal(name: str) -> None:
+    """PRP-86: a loose reference member, or one outside CredentialReference, is a finding."""
+    shipped = load_schema(CREDENTIAL_REFERENCE)["properties"][name]
+    assert _is_reference_identifier(CREDENTIAL_REFERENCE, f"/properties/{name}", name, shipped)
+    loose = {"properties": {name: {"type": "string", "maxLength": 64}}}
+    assert credential_findings(CREDENTIAL_REFERENCE, loose)
+    no_refusal = {"properties": {name: {k: v for k, v in shipped.items() if k != "allOf"}}}
+    assert credential_findings(CREDENTIAL_REFERENCE, no_refusal)
+    elsewhere = {"properties": {name: shipped}}
+    assert credential_findings("admin/v1/connector-config.schema.json", elsewhere)
 
 
 def test_identifier_key_must_stay_enum_constrained() -> None:
