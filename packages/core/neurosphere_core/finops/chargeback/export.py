@@ -52,6 +52,16 @@ CSV_COLUMNS: Final = (
     "window_end",
     "generated_at",
     "basis",
+    # Report-level state on every row (review fix): a capped scan, entries in other currencies
+    # or entries not yet chargeable must be visible in the file itself, so a CSV is never a
+    # silent partial. ``complete`` above is per row; ``report_complete`` is the whole report's.
+    "report_complete",
+    "truncated",
+    "cap",
+    "scanned",
+    "allocation_coverage",
+    "pending_invoice_entry_count",
+    "other_currency_entry_count",
 )
 
 
@@ -90,6 +100,14 @@ def _row_cells(report: CostCenterReport, row: CostCenterRow, generated_at: str) 
         format_time(report.window_end),
         generated_at,
         neutralise_cell(report.basis),
+        "true" if report.complete else "false",
+        "true" if report.truncated else "false",
+        str(report.cap),
+        str(report.scanned),
+        _opt(report.allocation_coverage),
+        # Empty in showback (no pending concept), a count (possibly 0) in chargeback.
+        "" if report.pending_invoice is None else str(report.pending_invoice.entry_count),
+        str(sum(report.other_currencies.values())),
     ]
 
 

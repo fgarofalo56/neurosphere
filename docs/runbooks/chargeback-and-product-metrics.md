@@ -43,7 +43,10 @@ ledger keeps no agent id, so neither store holds both keys. A cross-tab needs a 
 change and is an owner follow-up.
 
 Export is CSV or JSON, for callers who hold `data.export` on the domain. The file repeats the
-window, the view, the currency and the time it was made on every CSV row. A text cell that a
+window, the view, the currency and the time it was made on every CSV row. Every row also carries
+the report-level state: `report_complete`, `truncated`, `cap` and `scanned` (a capped scan is
+partial even when a row's own `complete` is true), `allocation_coverage`,
+`pending_invoice_entry_count` (chargeback only) and `other_currency_entry_count`. A text cell that a
 spreadsheet could read as a formula is prefixed with an apostrophe. The response carries the
 SHA-256 of the body in the `X-Content-SHA256` header. Every export writes one audit record
 (`finops.chargeback_export`) before the body is returned, with the domain, format, window, view,

@@ -63,6 +63,54 @@ def test_csv_rows_match_report_and_carry_the_context() -> None:
     )
 
 
+def test_a_capped_report_is_never_a_silent_partial_in_csv() -> None:
+    # Review blocker: per-row ``complete`` can be true while the scan was capped. Every row must
+    # carry the report-level state.
+    report = build_cost_center_report(
+        [entry(f"e{n}", cost_center="cc-1", amount="1.00") for n in range(3)]
+        + [entry("eur", cost_center="cc-1", amount="1.00", currency="EUR")],
+        customer_id=CUSTOMER,
+        domain_ids=frozenset({DOMAIN}),
+        mode="showback",
+        currency="USD",
+        window=WINDOW,
+        today=TODAY,
+        max_entries=2,
+    )
+    assert report.truncated is True and report.complete is False
+    rows = list(csv.DictReader(io.StringIO(render_csv(report, NOW))))
+    assert rows
+    for row in rows:
+        assert row["truncated"] == "true"
+        assert row["report_complete"] == "false"
+        assert row["cap"] == "2" and row["scanned"] == "2"
+        assert row["pending_invoice_entry_count"] == ""  # showback has no pending concept
+        assert row["other_currency_entry_count"] == str(sum(report.other_currencies.values()))
+
+
+def test_csv_carries_pending_invoice_and_other_currencies_in_chargeback() -> None:
+    report = build_cost_center_report(
+        [
+            entry("inv", kind="invoiced", cost_center="cc-1", amount="2.00"),
+            entry("est", cost_center="cc-1", amount="1.00"),
+            entry("eur", cost_center="cc-1", amount="1.00", currency="EUR"),
+        ],
+        customer_id=CUSTOMER,
+        domain_ids=frozenset({DOMAIN}),
+        mode="chargeback",
+        currency="USD",
+        window=WINDOW,
+        today=TODAY,
+    )
+    assert report.pending_invoice is not None
+    rows = list(csv.DictReader(io.StringIO(render_csv(report, NOW))))
+    for row in rows:
+        assert row["truncated"] == "false"
+        assert row["report_complete"] == ("true" if report.complete else "false")
+        assert row["pending_invoice_entry_count"] == str(report.pending_invoice.entry_count)
+        assert row["other_currency_entry_count"] == str(sum(report.other_currencies.values()))
+
+
 def test_json_export_is_canonical_and_has_meta() -> None:
     report = _report([entry("a", cost_center="cc-1", amount="2.50")])
     body = render_json(report, NOW)
