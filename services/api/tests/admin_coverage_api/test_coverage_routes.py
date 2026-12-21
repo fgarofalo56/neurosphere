@@ -63,12 +63,14 @@ NOW = datetime(2026, 12, 14, 10, 0, tzinfo=UTC)
 CUSTOMER = "contoso"
 #: Built kinds leave this set (entra_identity: PRP-118, purview: PRP-120,
 #: unity_catalog: PRP-121, m365_copilot: PRP-122, github_copilot: PRP-123,
-#: anthropic_claude: PRP-125, entra_shadow_ai: PRP-126); they list as not_configured.
+#: anthropic_claude: PRP-125, entra_shadow_ai: PRP-126, github_issues: PRP-133); they list as
+#: not_configured.
 BUILT = {
     "anthropic_claude",
     "entra_identity",
     "entra_shadow_ai",
     "github_copilot",
+    "github_issues",
     "m365_copilot",
     "purview",
     "unity_catalog",
@@ -76,7 +78,6 @@ BUILT = {
 SCAFFOLDS = {
     "cursor",
     "openai_enterprise",
-    "github_issues",
 }
 
 

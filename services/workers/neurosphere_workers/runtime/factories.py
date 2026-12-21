@@ -2267,6 +2267,24 @@ async def register_write_targets(
     from neurosphere_workers.actions.lineage_push import build_lineage_push_targets
 
     build_lineage_push_targets(registry, cloud=settings.cloud_profile.cloud.value)
+    # PRP-133: GitHub Issues for ticket_create (off by default, NS_TICKETS_GITHUB_*; Commercial
+    # only). The token is a Key Vault reference read per call by the workload identity; the API
+    # registers the same connector but only dry-runs, which never reads it. Lazy imports.
+    from neurosphere_connector_github_issues import build_ticket_targets
+
+    from neurosphere_workers.connector_config.keyvault import (
+        KeyVaultSecretReader,
+        default_vault_token_provider,
+    )
+
+    ticket_cloud = settings.cloud_profile.cloud
+    build_ticket_targets(
+        registry,
+        cloud=ticket_cloud.value,
+        secret_reader=KeyVaultSecretReader(
+            cloud=ticket_cloud, token_provider=default_vault_token_provider(ticket_cloud)
+        ),
+    )
     return registry.names()
 
 

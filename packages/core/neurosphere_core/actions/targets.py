@@ -30,6 +30,7 @@ __all__ = [
     "DEPLOY_ACTION_CONNECTORS",
     "DEPLOY_CONNECTOR",
     "FOUNDRY_SWAP_CONNECTOR",
+    "GITHUB_ISSUES_CONNECTOR",
     "PLATFORM_CONTROL_ACTION_KINDS",
     "PLATFORM_CONTROL_CONNECTOR",
     "PURVIEW_LINEAGE_CONNECTOR",
@@ -54,6 +55,9 @@ DEPLOY_CONNECTOR: Final = "deploy-orchestrator"
 #: stay advisory.
 UNITY_LINEAGE_CONNECTOR: Final = "unity-catalog-lineage-push"
 PURVIEW_LINEAGE_CONNECTOR: Final = "purview-lineage-push"
+
+#: PRP-133: the ticket write connector (``connectors/reference/github-issues``).
+GITHUB_ISSUES_CONNECTOR: Final = "github-issues"
 
 #: PRP-108: the write target for NeuroSphere's own governed state ("NeuroSphere state change").
 PLATFORM_CONTROL_CONNECTOR: Final = "platform-control"
@@ -108,6 +112,9 @@ ACTION_CONNECTORS: Final[Mapping[str, str]] = MappingProxyType(
         "enforcement_mode_change": PLATFORM_CONTROL_CONNECTOR,
         # PRP-121: target entity type ``unity_lineage`` (default) or ``purview_lineage``.
         "lineage_push": UNITY_LINEAGE_CONNECTOR,
+        # PRP-133: an incident handed to GitHub Issues (target entity type ``incident``).
+        # Registered only when NS_TICKETS_GITHUB_* is configured; otherwise advisory.
+        "ticket_create": GITHUB_ISSUES_CONNECTOR,
     }
 )
 

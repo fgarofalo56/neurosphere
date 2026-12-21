@@ -687,6 +687,9 @@
     "PUT /api/v1/admin/alert-rules/{alert_rule_id} update_rule",
     "POST /api/v1/admin/alert-rules/{alert_rule_id}/disable disable_rule",
     "POST /api/v1/governance/checks/registration registration_check",
+    "GET /api/v1/incidents/{incident_id}/tickets get_incident_tickets",
+    "POST /api/v1/incidents/{incident_id}/tickets/draft draft_incident_ticket",
+    "POST /api/v1/incidents/{incident_id}/tickets/link link_incident_ticket",
     "Route /mcp Starlette"
   ],
   "shared": {

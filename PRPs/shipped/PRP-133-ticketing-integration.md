@@ -1,6 +1,7 @@
 ---
 name: PRP-133-ticketing-integration
-status: backlog
+status: shipped
+shipped: 2026-12-20
 priority: P2
 order: 133
 review: required
@@ -14,7 +15,7 @@ depends_on: [PRP-132-alert-rules-and-incidents, PRP-117-connector-runner-and-est
 wave: W31
 branch: prp-133-ticketing
 allow_parallel: true
-issues: []
+issues: [650, 651, 652, 653, 654, 655]
 ---
 
 # PRP-133: Ticketing integration
@@ -257,20 +258,31 @@ Two-way sync of ticket status; deleting tickets; ServiceNow and Jira write conne
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | serial-after Tier-1 grant |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-133-ticketing | Verification records from the official pages read 2026-12-20; mkdocs nav |
+| 2 | done | prp-133-ticketing | render, guard, intent (diff codec), registry, draft, settings under `incidents/ticketing` |
+| 3 | done | prp-133-ticketing | `GitHubIssuesConnector`, client, registration; fake transport tests |
+| 4 | done | prp-133-ticketing | `incidents/tickets.py` (panel, draft, link), linker, ABAC suite |
+| 5 | done | prp-133-ticketing | Tier-1 grant GIVEN for W31 by the orchestrator (session s-c12247): registration lines in `targets.py`, `write_targets.py`, `factories.py`; flow test in `services/api/tests/incident_tickets_api` |
+| 6 | done | prp-133-ticketing | `TicketPanel` mounted on the detail page; mock API handler |
+| 7 | done | prp-133-ticketing | descriptor `built`, `live_check.py`, conformance and endpoint grep tests |
+| 8 | done | prp-133-ticketing | runbook `#tickets`, README, changelog, Tier-3 regeneration |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-20, PR opened from `prp-133-ticketing` (see the PR for the number).
 - Deviations:
-- Descoped items (GitHub, ServiceNow, Jira each: verified-built, not found, or OPEN; whether item 5 was granted):
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an approver see the exact ticket, and does the incident show the created ticket):
+  - Orchestrator decisions (binding): the marker is a VISIBLE body line (`NeuroSphere ticket marker: nsticket<32 hex>`), not an HTML comment; search is a best-effort second guard; verify reads the issue back by the number apply recorded; rollback closes with a comment and never deletes.
+  - The draft route drafts the intent itself (`governed_route=True`) instead of returning an unsigned body: `ticket_create` joined `GOVERNED_ROUTE_KINDS` (one token in `actions/service.py`), so the generic, chat and MCP paths are refused and no caller can hand-build a ticket. `ticket_create` also joined `PINNED_NO_SELF_APPROVAL` (one token in `review_policy.py`). Pinned tests updated.
+  - The marker is derived from the customer, incident and idempotency key: the intent id does not exist when the ticket is rendered, so it is not printed.
+  - No labels are sent (labels need push access and are silently dropped without it, G1); severity is in the title.
+  - `ticket_key` is `owner/name/issues/<n>`: PRP-132's timeline entry `ref` grammar has no `#`.
+  - The audit id on the `TicketRef` is an `incident.ticket_record` record written by the linker (intent id, ticket key as target version, reason code only).
+  - No optional component `incident_ticketing`: availability is reported by the panel (`systems[].reason`) and registration log reason codes.
+  - Settings live in `neurosphere_core.incidents.ticketing.settings` so the API never imports the connector package (single-executor-path guard).
+  - The end-to-end flow test is `services/api/tests/incident_tickets_api/test_ticket_flow_e2e.py`, not `tests/integration/incident_ticketing/`.
+  - Ticket records (marker to number) are per process; durable store is #651.
+  - PRP-132's `link_ticket` is wired only through `POST .../tickets/link`, with `If-Match` and the `incident.manage` recheck on the incident's domain (review nit #636).
+- Descoped items: GitHub Issues verified-built (Commercial; GHE.com and GHES by configuration). ServiceNow not built (OAuth details and incident role not found). Jira not built (no service credential option, residency not found). Item 5 granted. Violations AC not met (#653). Copilot/MCP drafting refused by design (#654). Execution-time `incident.manage` recheck not built (#652).
+- OPEN gates: live GitHub run (#650, PRP-136); issue body size limit, search of the marker and its index delay, search permission (verification file "not found").
+- Env vars for the operator: `NS_TICKETS_GITHUB_ENABLED`, `NS_TICKETS_GITHUB_REPOSITORY`, `NS_TICKETS_GITHUB_HOST`, `NS_TICKETS_GITHUB_ENTERPRISE_SERVER`, `NS_TICKETS_GITHUB_CREDENTIAL_URI`, `NS_TICKETS_CONSOLE_URL` (API and executor worker; `docs/runbooks/incidents.md#tickets`).
+- Follow-up issues: #650, #651, #652, #653, #654, #655.
+- Product check: yes for both against the fake GitHub. The panel shows the exact title and body bound to the request key, the action confirmation binds the same diff, and after "Record on incident" the detail page lists the ticket link and a timeline entry. Not checked against a live GitHub (#650).

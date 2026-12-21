@@ -14,6 +14,7 @@ import {
 import { IncidentProblem, Person, SeverityText, StatusText, WriteError } from "./parts";
 import { INCIDENTS_ROUTE, INCIDENT_PARAM, incidentHref, mapHref } from "./paths";
 import { ENTRY_LABELS, LINK_LABELS, STATUS_LABELS, STRINGS, labelOf } from "./strings";
+import { TicketPanel } from "./ticketing/TicketPanel";
 import type { IncidentDetailView, TimelineEntryView } from "./types";
 
 const useStyles = makeStyles({
@@ -268,6 +269,7 @@ function Detail({ incidentId }: { readonly incidentId: string }): ReactElement {
           </ul>
         )}
       </Panel>
+      {canManage ? <TicketPanel incident={i} /> : null}
       {canManage ? <Actions incident={i} /> : <p className={styles.muted}>{STRINGS.readOnly}</p>}
       <Panel title={STRINGS.timelineTitle} landmark="region">
         <ol className={styles.list} data-testid="incident-timeline">

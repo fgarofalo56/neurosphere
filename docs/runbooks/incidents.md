@@ -118,3 +118,62 @@ or with the role off, nothing is read and nothing is written.
 - `uv run pytest -q services/api/tests/incidents_api`
 - `uv run pytest -q tests/security/authz/test_incident_access.py`
 - `uv run pytest -q tests/integration/incidents`
+
+## Tickets
+
+An incident can be handed to GitHub Issues through the action executor (PRP-133). ServiceNow
+and Jira are listed but not built; the reasons are in
+`docs/connectors/verification/servicenow.md` and `docs/connectors/verification/jira.md`.
+
+What a ticket holds: the incident id, severity, status and domain, the alert rule id and name,
+the evidence link kinds and refs, the affected entity ids the requester can see (others are
+counted, not named), the pseudonymous owner id, a link back to the incident and a visible marker
+line. It never holds a comment, captured content, a person's name or a secret. A rule name or
+incident title that looks like a secret, a card number or an e-mail address stops the request
+(`ticket_body_rejected`); the text is not echoed anywhere.
+
+Who does what:
+
+1. A domain steward (`incident.manage` and `action.propose` on the incident's domain) opens the
+   incident, presses "Create ticket", reads the exact ticket and presses "Request ticket". This
+   drafts a `ticket_create` action. The generic action route, the copilot and MCP cannot draft
+   one (`governed_route_required`).
+2. The requester validates and confirms it on the action page; the confirmation binds the exact
+   title and body.
+3. Someone else with `action.approve` on the domain approves it. The requester cannot approve
+   their own ticket, whatever the stored review policy says.
+4. The executor worker creates the issue, records its number, reads it back by number and
+   compares title, body and state. A missing or changed issue is a failure, not a success.
+5. Back on the incident, "Record on incident" adds the ticket link and a timeline entry.
+
+Undo closes the issue with a comment saying it was created in error. NeuroSphere never deletes
+an issue.
+
+Use a private repository: an issue can notify watchers, and a public repository shows it to
+anyone. Give NeuroSphere a GitHub App installation (or, for a trial, a fine-grained token)
+limited to that one repository with Issues read and write. Store the token in Key Vault and set
+only its reference.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NS_TICKETS_GITHUB_ENABLED` | `false` | registers the `github-issues` write target |
+| `NS_TICKETS_GITHUB_REPOSITORY` | unset | the one repository, `owner/name` |
+| `NS_TICKETS_GITHUB_HOST` | `api.github.com` | API host only: `api.github.com`, `api.<subdomain>.ghe.com`, or a GitHub Enterprise Server host |
+| `NS_TICKETS_GITHUB_ENTERPRISE_SERVER` | `false` | `true` when the host is GitHub Enterprise Server (base path `/api/v3`) |
+| `NS_TICKETS_GITHUB_CREDENTIAL_URI` | unset | Key Vault secret identifier of the token, on the deployment's own vault host |
+| `NS_TICKETS_CONSOLE_URL` | unset | console origin for the link in the ticket (`https://host`); unset gives a console path |
+
+Set them on both the API and the executor worker. Government deployments never register the
+target (`ticket_host_outside_cloud`). A missing or wrong setting is logged with a reason code and
+the incident page says why tickets are not available.
+
+A lost response after the create call does not create a second issue: the executor never
+repeats an apply, and verify looks the issue up by its marker. If GitHub search has not indexed
+it yet, the action fails with `apply_not_observed` for an operator to check; look for the marker
+line in the repository before retrying.
+
+Tests:
+
+- `uv run pytest -q connectors/reference/github-issues packages/core/tests/incident_ticketing`
+- `uv run pytest -q services/api/tests/incident_tickets_api`
+- `uv run pytest -q tests/security/authz/test_ticket_create_access.py`
