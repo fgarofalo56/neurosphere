@@ -39,6 +39,32 @@ var cmkEnabled = !empty(cmkKeyName)
 var cmkGate = { ok: '' }
 var cmkGuard = cmkGate[(cmkEnabled && skuName != 'Premium') ? 'cmk_requires_premium_sku' : ((cmkEnabled && environment().name == 'AzureUSGovernment') ? 'cmk_unverified_in_government' : ((cmkEnabled && empty(cmkKeyVaultUri)) ? 'cmk_key_requires_cmkKeyVaultUri' : ((cmkEnabled && empty(cmkIdentityId)) ? 'cmk_key_requires_cmkIdentityId' : 'ok')))]
 
+var baseProperties = {
+  disableLocalAuth: true
+  minimumTlsVersion: '1.2'
+  publicNetworkAccess: publicNetworkAccess
+}
+// Left out without a key, never sent as null (Storage refuses a null, see storage.bicep).
+var cmkProperties = cmkEnabled
+  ? {
+      encryption: {
+        keySource: 'Microsoft.KeyVault'
+        keyVaultProperties: [
+          union(
+            {
+              keyName: cmkKeyName
+              keyVaultUri: '${cmkKeyVaultUri}${cmkGuard}'
+              identity: {
+                userAssignedIdentity: cmkIdentityId
+              }
+            },
+            empty(cmkKeyVersion) ? {} : { keyVersion: cmkKeyVersion }
+          )
+        ]
+      }
+    }
+  : {}
+
 resource namespace 'Microsoft.EventHub/namespaces@2024-01-01' = if (empty(reuse)) {
   name: name
   location: location
@@ -56,29 +82,7 @@ resource namespace 'Microsoft.EventHub/namespaces@2024-01-01' = if (empty(reuse)
         }
       }
     : null
-  properties: {
-    disableLocalAuth: true
-    minimumTlsVersion: '1.2'
-    publicNetworkAccess: publicNetworkAccess
-    // Customer-managed key: null (property absent) unless cmkKeyName is set.
-    encryption: cmkEnabled
-      ? {
-          keySource: 'Microsoft.KeyVault'
-          keyVaultProperties: [
-            union(
-              {
-                keyName: cmkKeyName
-                keyVaultUri: '${cmkKeyVaultUri}${cmkGuard}'
-                identity: {
-                  userAssignedIdentity: cmkIdentityId
-                }
-              },
-              empty(cmkKeyVersion) ? {} : { keyVersion: cmkKeyVersion }
-            )
-          ]
-        }
-      : null
-  }
+  properties: union(baseProperties, cmkProperties)
 }
 
 // The reused namespace may live in another group; these are only read when reuse is set.

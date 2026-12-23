@@ -41,6 +41,34 @@ var cmkEnabled = !empty(cmkKeyName)
 var cmkGate = { ok: '' }
 var cmkGuard = cmkGate[(cmkEnabled && environment().name == 'AzureUSGovernment') ? 'cmk_unverified_in_government' : ((cmkEnabled && empty(cmkKeyVaultUri)) ? 'cmk_key_requires_cmkKeyVaultUri' : ((cmkEnabled && empty(cmkIdentityId)) ? 'cmk_key_requires_cmkIdentityId' : 'ok'))]
 
+var baseProperties = {
+  allowSharedKeyAccess: false
+  allowBlobPublicAccess: false
+  minimumTlsVersion: 'TLS1_2'
+  supportsHttpsTrafficOnly: true
+  publicNetworkAccess: publicNetworkAccess
+  defaultToOAuthAuthentication: true
+}
+// Without a key the property must be left out. A null reaches the resource provider and Storage
+// refuses it (UnknownEncryptionKeySource, hosted deploy of rc.11, 2026-12-23).
+var cmkProperties = cmkEnabled
+  ? {
+      encryption: {
+        keySource: 'Microsoft.Keyvault'
+        keyvaultproperties: union(
+          {
+            keyname: cmkKeyName
+            keyvaulturi: '${cmkKeyVaultUri}${cmkGuard}'
+          },
+          empty(cmkKeyVersion) ? {} : { keyversion: cmkKeyVersion }
+        )
+        identity: {
+          userAssignedIdentity: cmkIdentityId
+        }
+      }
+    }
+  : {}
+
 resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = if (empty(reuse)) {
   name: name
   location: location
@@ -56,31 +84,8 @@ resource account 'Microsoft.Storage/storageAccounts@2023-05-01' = if (empty(reus
           '${cmkIdentityId}': {}
         }
       }
-    : null
-  properties: {
-    allowSharedKeyAccess: false
-    allowBlobPublicAccess: false
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
-    publicNetworkAccess: publicNetworkAccess
-    defaultToOAuthAuthentication: true
-    // Customer-managed key: null (property absent) unless cmkKeyName is set.
-    encryption: cmkEnabled
-      ? {
-          keySource: 'Microsoft.Keyvault'
-          keyvaultproperties: union(
-            {
-              keyname: cmkKeyName
-              keyvaulturi: '${cmkKeyVaultUri}${cmkGuard}'
-            },
-            empty(cmkKeyVersion) ? {} : { keyversion: cmkKeyVersion }
-          )
-          identity: {
-            userAssignedIdentity: cmkIdentityId
-          }
-        }
-      : null
-  }
+    : { type: 'None' }
+  properties: union(baseProperties, cmkProperties)
 }
 
 @description('Resource id of the storage account in use (reused or newly created).')
