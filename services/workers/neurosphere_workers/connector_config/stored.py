@@ -94,6 +94,7 @@ ALLOWED_SETTINGS: Final[Mapping[str, frozenset[str]]] = {
             "max_queries_per_tick",
             "max_events_per_tick",
             "app_role_names",
+            "read_foundry_requests",
             "allow_unverified_government",
             "producer_id",
             "source_id",

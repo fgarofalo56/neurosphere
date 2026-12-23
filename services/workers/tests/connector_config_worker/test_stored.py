@@ -33,6 +33,7 @@ def test_allowed_settings_match_the_documented_list() -> None:
             "max_queries_per_tick",
             "max_events_per_tick",
             "app_role_names",
+            "read_foundry_requests",
             "allow_unverified_government",
             "producer_id",
             "source_id",

@@ -23,6 +23,13 @@ explanations, `gen_ai.conversation.id`, user and end-user ids, email, name, clie
 `Status.message`, command text, target hosts and URLs, the trace, exception and event tables.
 Content recording on the workload is **not required** and is never read; leave it off.
 
+With `read_foundry_requests=true` the role also reads the `RequestResponse` resource log that a
+Foundry account sends to the workspace (`AzureDiagnostics`): time, correlation id, duration, HTTP
+status, model name and version, input and output tokens. The caller's object id and IP address are
+in the same log and are never selected; the log has no message content. These rows name no agent
+and no trace, so they fill latency, error and per-model token figures, not trace replay. Cost
+figures come from the cost ledger (a billing export or gateway cost records), not from here.
+
 When a row carries `ItemCount` above 1 the event records `sampling.rate = 1 / count`; counts are
 never multiplied up.
 
@@ -112,7 +119,8 @@ Defaults and bounds (settings `NS_AZURE_MONITOR_AI_*`, or the same names in the 
 | `max_events_per_tick` | 20000 | 1 to 100000 |
 | `batch_size` | 100 | 1 to 500 |
 | `workspace_ids` | none | 1 to 4 GUIDs |
-| `app_role_names` | all | optional list; other roles are skipped after the query |
+| `app_role_names` | all | optional list; other roles are skipped after the query (spans only, not Foundry requests) |
+| `read_foundry_requests` | false | true also reads the Foundry request log |
 
 Change a guard by replacing the stored configuration in the console, then restart the workers.
 Re-reads are safe: event ids are deterministic, so the overlap does not double count.
@@ -122,6 +130,10 @@ The query cost on the Analytics plan is UNVERIFIED; keep the defaults until the 
 
 A workload that **also pushes OTLP** to the ingest edge is counted twice: the same span has the
 same event id under two source ids, and nothing detects it. Use one path per workload.
+
+The same holds for `read_foundry_requests`: turn it on only when the applications calling those
+Foundry accounts do not also send GenAI spans, push OTLP, or go through a gateway whose LLM logs
+are read. Each of those would record the same call a second time.
 
 The reader sets the external agent id from `gen_ai.agent.id` only. An agent that Foundry discovered
 is not matched automatically, because aliases are keyed by source id; until a steward declares one
