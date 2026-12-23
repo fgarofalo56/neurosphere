@@ -37,7 +37,7 @@
       "pattern": "^[a-z][a-z0-9_]{0,63}$"
     },
     "principal_id": {
-      "description": "Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer: cloud:customer:entra:(person|principal):p-<64 hex>. Never a UPN, email address or raw directory object id.",
+      "description": "Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer from the identity provider's subject: cloud:customer:entra:(person|principal):p-<64 hex>. The literal entra segment is a namespace label kept for every identity provider (ADR-0010 D-3: OIDC principals are minted under it by PRP-93); it does not mean the principal is in Microsoft Entra ID. Never a UPN, email address or raw identity provider object id.",
       "type": "string",
       "maxLength": 512,
       "pattern": "^(commercial|government):[a-z0-9._-]{1,128}:entra:(person|principal):p-[0-9a-f]{64}$"

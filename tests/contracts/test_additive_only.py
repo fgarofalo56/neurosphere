@@ -42,6 +42,8 @@ UPPER_BOUNDS = ("maxLength", "maxItems", "maxProperties", "maximum", "exclusiveM
 LOWER_BOUNDS = ("minLength", "minItems", "minProperties", "minimum", "exclusiveMinimum")
 
 # (schema, JSON Pointer, change kind) -> reason. Every entry is recorded in ADR-0004.
+#: Empty after the PRP-86 refresh: its two region-pattern entries (owner decision D-4) are
+#: recorded in ADR-0004 and the snapshot now carries the widened patterns.
 ALLOWED_TIGHTENINGS: dict[tuple[str, str, str], str] = {}
 
 

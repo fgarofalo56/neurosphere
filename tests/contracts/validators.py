@@ -996,11 +996,56 @@ def check_evaluation_sampling_counts(result: Doc) -> Problems:
 # --------------------------------------------------------------------------- deployment, connectors
 
 
+NON_AZURE_PLATFORMS = frozenset({"aws", "gcp", "kubernetes"})
+AZURE_ONLY_HOSTING = frozenset({"aks", "appservice"})
+AZURE_ONLY_ANALYTICS = frozenset({"fabric", "synapse"})
+HOSTING_PLATFORM = {"eks": "aws", "gke": "gcp"}
+_GOV_LOOKING_REGION = re.compile(r"us-?(gov|dod)")
+_AZURE_REGION = re.compile(r"\*|[a-z][a-z0-9]{2,39}")
+
+
+def check_platform_region(platform: str, cloud: object, region: object) -> Problems:
+    """PRP-86: a non-Azure platform is commercial only and never names a Government-looking
+    region (usgov, usdod, us-gov-, us-dod-); AWS never names a cn- (aws-cn) region; an Azure
+    region keeps the unhyphenated ARM form it had before PRP-86."""
+    if platform not in NON_AZURE_PLATFORMS:
+        if isinstance(region, str) and not _AZURE_REGION.fullmatch(region):
+            return [f"azure region {region!r} is not an ARM region name"]
+        return []
+    problems: Problems = []
+    if cloud == "government":
+        problems.append(f"cloud government is valid only with platform azure, not {platform}")
+    if isinstance(region, str):
+        if _GOV_LOOKING_REGION.match(region):
+            problems.append(f"{platform} region {region!r} looks like a Government region")
+        if platform == "aws" and region.startswith("cn-"):
+            problems.append(f"aws region {region!r} is outside the commercial aws partition")
+    return problems
+
+
 def check_deployment_manifest(manifest: Doc) -> Problems:
     """Each service appears at most once; existing_resource_id is not repeated across
-    services (ARM IDs compare case-insensitively)."""
+    services (ARM IDs compare case-insensitively); the PRP-86 platform rules hold (a
+    non-Azure platform is commercial, uses no Azure-only hosting or analytics value and no
+    Government-looking region; eks needs aws, gke needs gcp)."""
     services = [_mapping(s) for s in _list(manifest.get("services"))]
-    problems = [
+    platform = manifest.get("platform", "azure")
+    hosting = manifest.get("hosting_profile")
+    problems: Problems = []
+    needed = HOSTING_PLATFORM.get(hosting) if isinstance(hosting, str) else None
+    if needed is not None and platform != needed:
+        problems.append(f"hosting_profile {hosting!r} requires platform {needed!r}")
+    if platform in NON_AZURE_PLATFORMS:
+        if hosting in AZURE_ONLY_HOSTING:
+            problems.append(f"hosting_profile {hosting!r} is platform azure only")
+        if manifest.get("analytics_backend") in AZURE_ONLY_ANALYTICS:
+            problems.append(
+                f"analytics_backend {manifest.get('analytics_backend')!r} is platform azure only"
+            )
+        problems += check_platform_region(str(platform), manifest.get("cloud"), None)
+    for region in _list(manifest.get("regions")):
+        problems += check_platform_region(str(platform), None, region)
+    problems += [
         f"service {name!r} appears {count} times"
         for name, count in Counter(s.get("service") for s in services).items()
         if count > 1
@@ -1020,7 +1065,12 @@ def check_deployment_manifest(manifest: Doc) -> Problems:
 
 def capability_row_id(entry: Doc) -> str | None:
     """Derived row id: <service>.<feature>.<cloud>.<region>.<sku-or-any>, lowercased; any
-    stands for a null sku and for the * region. None when a component is not a string."""
+    stands for a null sku and for the * region. A row of a platform other than azure (PRP-86)
+    is prefixed with <platform>.; an Azure row (platform absent or azure) is unchanged. None
+    when a component is not a string."""
+    platform = entry.get("platform", "azure")
+    if not isinstance(platform, str):
+        return None
     service, feature = entry.get("service"), entry.get("feature")
     cloud, region, sku = entry.get("cloud"), entry.get("region"), entry.get("sku")
     if not (
@@ -1037,7 +1087,10 @@ def capability_row_id(entry: Doc) -> str | None:
     else:
         return None
     region_part = "any" if region == "*" else region
-    return ".".join([service, feature, cloud, region_part, sku_part]).lower()
+    parts = [service, feature, cloud, region_part, sku_part]
+    if platform != "azure":
+        parts.insert(0, platform)
+    return ".".join(parts).lower()
 
 
 def capability_region_covers(entry_cloud: str, entry_region: str, cloud: str, region: str) -> bool:
@@ -1055,11 +1108,20 @@ def capability_region_covers(entry_cloud: str, entry_region: str, cloud: str, re
 
 
 def check_capability_matrix(entries: Sequence[Doc], today: date | None = None) -> Problems:
-    """(service, feature, cloud, region, sku) is unique across a matrix; id is unique and
-    equals the derived convention; observed_on is not in the future (UTC)."""
+    """(platform, service, feature, cloud, region, sku) is unique across a matrix (an absent
+    platform is azure); id is unique and equals the derived convention; observed_on is not in
+    the future (UTC); a non-Azure row is commercial and names no Government-looking region,
+    and an AWS row no cn- region (PRP-86)."""
     today = today or datetime.now(UTC).date()
     keys = Counter(
-        (e.get("service"), e.get("feature"), e.get("cloud"), e.get("region"), e.get("sku"))
+        (
+            e.get("platform", "azure"),
+            e.get("service"),
+            e.get("feature"),
+            e.get("cloud"),
+            e.get("region"),
+            e.get("sku"),
+        )
         for e in entries
     )
     problems = [f"duplicate capability row {key}" for key, count in keys.items() if count > 1]
@@ -1072,6 +1134,9 @@ def check_capability_matrix(entries: Sequence[Doc], today: date | None = None) -
         observed = _date(e.get("observed_on"))
         if observed is not None and observed > today:
             problems.append(f"observed_on {observed} is in the future (today {today})")
+        problems += check_platform_region(
+            str(e.get("platform", "azure")), e.get("cloud"), e.get("region")
+        )
     return problems
 
 
@@ -1211,13 +1276,21 @@ _VAULT_SUFFIX_BY_CLOUD: Mapping[str, str] = {
 }
 
 
+AZURE_CREDENTIAL_KINDS = frozenset({"key_vault_secret", "managed_identity"})
+
+
 def check_credential_reference_cloud(reference: Doc, cloud: str) -> Problems:
     """A key_vault_secret CredentialReference names a vault on the owning document's cloud.
 
     Commercial references use ``vault.azure.net``, Government ``vault.usgovcloudapi.net``; a
     Government document never resolves a credential from a Commercial vault (or the reverse).
+    PRP-86: a Government document uses the two Azure kinds only; the AWS, Google, Kubernetes,
+    Vault and workload-identity kinds are refused there (Government stays Azure-only).
     """
-    if reference.get("kind") != "key_vault_secret":
+    kind = reference.get("kind")
+    if cloud == "government" and kind not in AZURE_CREDENTIAL_KINDS:
+        return [f"credential kind {kind!r} is not accepted on a government document"]
+    if kind != "key_vault_secret":
         return []
     suffix = _VAULT_SUFFIX_BY_CLOUD.get(cloud)
     if suffix is None:
