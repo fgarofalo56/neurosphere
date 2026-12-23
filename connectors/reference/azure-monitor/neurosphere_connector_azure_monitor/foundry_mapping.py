@@ -30,9 +30,9 @@ __all__ = ["map_foundry_request_row"]
 _SCHEMA_VERSION: Final = "1.0.0"
 _GUID: Final = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 _DATED_VERSION: Final = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})T00:00:00(?:\.0+)?Z")
-#: Model families the price snapshots list under ``azure_openai``. Foundry also serves other
-#: vendors' models; those keep the platform's name, so no OpenAI price is ever applied to them.
-_OPENAI_MODEL: Final = re.compile(r"(?:gpt-|o[0-9]|text-embedding-)", re.IGNORECASE)
+#: Model families the price snapshots list under ``azure_openai`` (not the open-weight
+#: ``gpt-oss`` models). Every other model keeps the platform's name.
+_OPENAI_MODEL: Final = re.compile(r"(?:gpt-(?!oss)|o[0-9]|text-embedding-)", re.IGNORECASE)
 
 
 def _outcome(status: int | None) -> Literal["success", "error", "timeout", "unknown"]:

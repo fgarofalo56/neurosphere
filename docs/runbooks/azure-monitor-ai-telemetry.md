@@ -2,8 +2,8 @@
 
 The `azure_monitor_ai` worker role (PRP-141) reads GenAI spans that a workload already sends to a
 workspace-based Application Insights resource, and posts them to the ingest edge as ordinary
-telemetry events under the source `azure-monitor-ai`. Nothing here was run against Azure: the live
-gate is OPEN (`docs/evidence/PRP-141/README.md`). Commercial only for the gate; Government is below.
+telemetry events under the source `azure-monitor-ai`. With `read_foundry_requests=true` it also
+reads model calls from the Foundry request log. The role has no live gate result: the gate is OPEN (`docs/evidence/PRP-141/README.md`). Commercial only for the gate; Government is below.
 
 ## 1. What is read and never read
 
@@ -69,8 +69,8 @@ assignment can take up to 10 minutes to apply.
    (`docs/runbooks/connector-config.md` section 2).
 2. Open Admin, Sources, Connectors, and connect the source `azure_monitor_ai`. Settings:
    `workspace_ids` (1 to 4 workspace GUIDs), one domain, `producer_id`, `source_id`
-   (`azure-monitor-ai`), the credential as a `key_vault_secret` reference, and any guard from
-   section 6. Only one configuration of this kind is allowed per customer.
+   (`azure-monitor-ai`), the credential as a `key_vault_secret` reference, and any setting from
+   section 6 (`read_foundry_requests` among them; read section 7 before turning it on). Only one configuration of this kind is allowed per customer.
 3. **Restart the workers.** The stored configuration is read at start; there is no hot reload.
 4. Wait one interval (default 5 minutes) and read the status (section 5).
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,9 @@ sys.modules[_SPEC.name] = rig
 _SPEC.loader.exec_module(rig)
 
 
-def _event(index: int, *, status: int = 200) -> Any:
+def _event(index: int, *, status: int = 200, seconds_later: int = 0) -> Any:
     row = {
-        "TimeGenerated": rig.NOW.isoformat(),
+        "TimeGenerated": (rig.NOW + timedelta(seconds=seconds_later)).isoformat(),
         "CorrelationId": f"11111111-2222-4333-8444-{index:012d}",
         "DurationMs": 1000 * index,
         "HttpStatus": status,
@@ -48,6 +49,10 @@ async def test_calls_without_an_agent_count_in_the_domain_totals_once() -> None:
     assert not result.rejected
     outcome = await rig.feed(world, edge)
     assert (outcome.accepted, outcome.duplicates) == (3, 1)
+    # So is one that a later poll reads with a later time.
+    await edge.post([_event(2, seconds_later=5)])
+    later = await rig.feed(world, edge, start=4)
+    assert (later.accepted, later.duplicates) == (0, 1)
     await world.drain()
 
     hourly = [

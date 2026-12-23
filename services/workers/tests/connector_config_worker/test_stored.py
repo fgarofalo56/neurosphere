@@ -44,6 +44,12 @@ def test_allowed_settings_match_the_documented_list() -> None:
     )
 
 
+def test_the_foundry_log_switch_is_off_unless_stored() -> None:
+    assert _build().read_foundry_requests is False
+    assert _build(read_foundry_requests=True).read_foundry_requests is True
+    assert _build(read_foundry_requests="true").read_foundry_requests is True
+
+
 def test_stored_values_win_and_environment_does_not_leak(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

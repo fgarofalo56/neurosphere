@@ -87,8 +87,9 @@ def test_missing_values_stay_unknown() -> None:
     assert event.duration_ms is None and event.model_version is None
 
 
-def test_another_vendors_model_is_not_labelled_openai() -> None:
-    event = map_foundry_request_row(row(ModelName="Llama-4-Scout", ModelVersion="1"), **ARGS)
+@pytest.mark.parametrize("model", ["Llama-4-Scout", "gpt-oss-120b"])
+def test_other_models_are_not_labelled_azure_openai(model: str) -> None:
+    event = map_foundry_request_row(row(ModelName=model, ModelVersion="1"), **ARGS)
     dumped = event.model_dump(mode="json")
     assert (dumped["provider"], dumped["model_version"]) == ("microsoft_foundry", "1")
 
