@@ -25,9 +25,9 @@ import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final, Literal, Protocol
+from typing import Any, Final, Literal, Protocol, get_args
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from neurosphere_core.auth.scope import Permission, domains_with_permission
 from neurosphere_core.copilot.tools.args import ToolArgs
@@ -188,6 +188,16 @@ def _normalize(key: str) -> str:
     return re.sub(r"[-_\s]", "", key).lower()
 
 
+def _nested_field_names(args_model: type[ToolArgs]) -> frozenset[str]:
+    """Field names of the models a tool nests directly under its own arguments."""
+    names: set[str] = set()
+    for info in args_model.model_fields.values():
+        for candidate in (info.annotation, *get_args(info.annotation)):
+            if isinstance(candidate, type) and issubclass(candidate, BaseModel):
+                names.update(candidate.model_fields)
+    return frozenset(names)
+
+
 def _safe_names(keys: list[str]) -> tuple[str, ...]:
     """Bounded, charset-restricted key names; anything odd is replaced, never echoed."""
     names = [k[:_MAX_KEY_LENGTH] if _SAFE_KEY.match(k) else "<unprintable>" for k in keys]
@@ -314,7 +324,10 @@ class ToolRegistry:
         extra = [k for k in keys if k not in declared]
         if extra:
             self._refuse(spec.name, "argument_not_allowed", extra, scope)
-            raise ArgumentNotAllowedError
+            raise ArgumentNotAllowedError(
+                allowed=tuple(sorted(declared)),
+                misplaced=set(extra) <= _nested_field_names(spec.args_model),
+            )
 
         try:
             args = spec.args_model.model_validate(dict(raw_args))
@@ -368,8 +381,13 @@ class ToolRegistry:
 
     def _refuse(self, tool: str, reason: str, keys: list[str], scope: IdentityScope) -> None:
         names = _safe_names(keys)
+        # In the message too: a plain log handler drops ``extra``, which left the hosted log
+        # without the tool or the reason (issue 511). Names are charset-restricted and bounded.
         logger.warning(
-            "copilot tool call refused",
+            "copilot tool call refused: tool=%s reason=%s keys=%s",
+            tool,
+            reason,
+            ",".join(names) or "-",
             extra={
                 "tool": tool,
                 "reason": reason,

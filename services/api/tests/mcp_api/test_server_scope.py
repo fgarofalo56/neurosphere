@@ -170,7 +170,9 @@ async def test_scope_shaped_arguments_are_refused_logged_and_never_consulted(
     assert harness.world.domains_asked() == set()  # no port was called at all
     refused = [r for r in caplog.records if r.getMessage() == "mcp tool call refused"]
     assert refused and getattr(refused[0], "reason", None) == "scope_argument_refused"
-    registry_log = [r for r in caplog.records if r.getMessage() == "copilot tool call refused"]
+    registry_log = [
+        r for r in caplog.records if r.getMessage().startswith("copilot tool call refused: ")
+    ]
     assert registry_log and key in getattr(registry_log[0], "key_names", ())
     assert all(cs.OPERATIONS not in r.getMessage() for r in caplog.records)
 

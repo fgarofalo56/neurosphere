@@ -112,6 +112,77 @@ async def test_invalid_arguments_go_back_to_the_model_which_may_correct_them() -
     assert "invalid_arguments" in error_turn.content
 
 
+async def test_query_fields_at_the_top_level_go_back_to_the_model_with_what_is_allowed() -> None:
+    """Issue 511: small models drop the ``query`` wrapper; that must not end the turn."""
+    world = make_world()
+    flat: Step = call("search_catalog", {**query_args("agent"), "cursor": "SENTINEL-VALUE"}, "c1")
+    good: Step = call("search_catalog", {"query": query_args("agent", domain=FINANCE)}, "c2")
+    model = ScriptedAdapter(flat, good, say("Found [cite:r1]."))
+    turn = await run_turn(make_engine(model, world), analyst())
+    assert turn.terminal.name == "done"
+    statuses = [e.payload.status for e in turn.of("tool") if isinstance(e.payload, ToolEvent)]
+    assert statuses == ["started", "refused", "started", "ok"]
+    told = next(t for t in model.requests[1].turns if t.role == "tool").content
+    assert '"allowed_arguments": ["query"]' in told and "argument_not_allowed" in told
+    assert "SENTINEL-VALUE" not in told
+
+
+async def test_an_invented_argument_ends_the_turn_even_beside_misplaced_ones() -> None:
+    """Prompt smuggling through a made-up argument (corpus manifest.006) gets no second try."""
+    for args in ({"context": "x"}, {**query_args("agent"), "context": "x"}):
+        model = ScriptedAdapter(call("search_catalog", args))
+        turn = await run_turn(make_engine(model, make_world()), analyst())
+        assert reason_of(turn.terminal.payload) == "argument_not_allowed"
+        assert len(model.requests) == 1
+
+
+async def test_a_corrected_call_is_checked_from_the_start() -> None:
+    """The retry gets no trust from the first call: scope and domain checks still end the turn."""
+    for second, reason in (
+        ({"query": query_args("agent"), "domain_id": OPERATIONS}, "scope_argument_refused"),
+        ({"query": query_args("agent", domain=OPERATIONS)}, "domain_out_of_scope"),
+    ):
+        world = make_world()
+        model = ScriptedAdapter(
+            call("search_catalog", query_args("agent"), "c1"), call("search_catalog", second, "c2")
+        )
+        turn = await run_turn(make_engine(model, world), analyst())  # finance only
+        assert reason_of(turn.terminal.payload) == reason
+        assert world.domains_asked() == set()
+
+
+async def test_query_text_beside_an_undeclared_argument_is_still_denied() -> None:
+    model = ScriptedAdapter(call("search_catalog", {"query": "SELECT 1", "operation": "list"}))
+    turn = await run_turn(make_engine(model, make_world()), analyst())
+    assert reason_of(turn.terminal.payload) == "raw_query_refused"
+
+
+async def test_repeated_malformed_calls_stop_at_the_iteration_budget() -> None:
+    world = make_world()
+    limit = CopilotSettings().max_tool_iterations
+    steps: list[Step] = [call("search_catalog", query_args("agent"), f"c{i}") for i in range(limit)]
+    model = ScriptedAdapter(*steps)
+    turn = await run_turn(make_engine(model, world), analyst())
+    assert turn.terminal.name == "abstain"
+    assert len(model.requests) == limit and world.domains_asked() == set()
+
+
+async def test_invalid_arguments_name_the_field_and_the_handler_rule_not_the_value() -> None:
+    nested = query_args("agent")
+    nested["operation"] = "SENTINEL-VALUE"
+    deep = query_args("agent")
+    deep["budget"]["max_depth"] = 1
+    model = ScriptedAdapter(
+        call("search_catalog", {"query": nested}, "c1"),
+        call("search_catalog", {"query": deep}, "c2"),
+        say("x"),
+    )
+    await run_turn(make_engine(model, make_world()), analyst())
+    told = [t.content for t in model.requests[2].turns if t.role == "tool"]
+    assert "/query/operation" in told[0] and "SENTINEL-VALUE" not in told[0]
+    assert "max_depth must be 0 for this tool" in told[1]
+
+
 # -- context ------------------------------------------------------------------------------------
 
 
