@@ -8,7 +8,10 @@ outcome. The rules, in the order they bind:
 2. The model is offered exactly the registry manifest (plus ``render_chart`` when a chart
    validator is bound). Scope is the server-derived ``IdentityScope`` and is never a model input.
 3. Any policy refusal (unregistered tool or argument, scope-shaped argument, missing permission,
-   raw query, domain outside the scope, rejected chart plan) ends the turn as ``denied``.
+   raw query, domain outside the scope, rejected chart plan) ends the turn as ``denied``. A
+   malformed call (invalid values, or the tool's own nested fields sent one level too high) is
+   refused and audited too, but the model is told what the tool accepts and may try again within
+   the turn's iteration budget; the new call passes every check from the start (issue 511).
 4. The model's final text is held back until it passes the output guard (no echoed system
    instructions, no secret-shaped content): a violation is ``denied`` and no token is released.
 5. No tool records -> ``abstain`` (``no_authorized_evidence``). A citation that no tool result of
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -46,6 +50,7 @@ from neurosphere_core.copilot.models import (
 )
 from neurosphere_core.copilot.models import ToolSpec as ModelToolSpec
 from neurosphere_core.copilot.tools import (
+    ArgumentNotAllowedError,
     CatalogReader,
     Citation,
     CopilotToolDependencies,
@@ -131,6 +136,8 @@ CHART_TOOL: Final = "render_chart"
 _UNREGISTERED: Final = "<unregistered>"
 _TOKEN_CHUNK: Final = 80
 _MAX_TOOL_CONTENT: Final = 24_000
+_MAX_PROBLEMS: Final = 8
+_SAFE_POINTER: Final = re.compile(r"[A-Za-z0-9_/.\-]{1,200}")
 
 SYSTEM_PROMPT: Final = (
     "You are the NeuroSphere governance copilot for one signed-in user. Answer only from the "
@@ -311,6 +318,30 @@ def _bound_floats(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_bound_floats(v) for v in cast(Sequence[Any], value)]
     return value
+
+
+def _correction(exc: InvalidSchemaError | ArgumentNotAllowedError) -> str:
+    """What the model is told about a malformed call: fixed text, field paths and error types.
+
+    Never an argument value. Paths can hold key names the model itself sent, so they are
+    restricted to a plain charset and bounded.
+    """
+    body: dict[str, Any] = {"error": exc.reason or "invalid_arguments"}
+    if isinstance(exc, ArgumentNotAllowedError):
+        body["allowed_arguments"] = list(exc.allowed)
+        body["hint"] = "Send only these top-level arguments; nest every other field inside them."
+        return json.dumps(body)
+    if exc.detail:
+        body["detail"] = exc.detail
+    if exc.errors:
+        body["problems"] = [
+            {
+                "path": e.pointer if _SAFE_POINTER.fullmatch(e.pointer) else "<unprintable>",
+                "type": e.detail,
+            }
+            for e in exc.errors[:_MAX_PROBLEMS]
+        ]
+    return json.dumps(body)
 
 
 def _tool_content(result: ToolResult, state: _Run) -> str:
@@ -638,8 +669,8 @@ class CopilotEngine:
             except _DeniedError:
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="refused"))
                 raise
-            except InvalidSchemaError as exc:
-                result, content = None, json.dumps({"error": exc.reason or "invalid_arguments"})
+            except (InvalidSchemaError, ArgumentNotAllowedError) as exc:
+                result, content = None, _correction(exc)
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="refused"))
             else:
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="ok"))
@@ -664,25 +695,31 @@ class CopilotEngine:
         state: _Run,
         deadline: float,
     ) -> tuple[ToolResult | None, str]:
-        """Run one call. Policy refusals raise ``_DeniedError``; a bad-arguments error propagates as
-        ``InvalidSchemaError`` for the model to correct; dependency failures end the turn."""
+        """Run one call. Policy refusals raise ``_DeniedError``; a malformed call propagates as
+        ``InvalidSchemaError`` or ``ArgumentNotAllowedError`` for the model to correct; dependency
+        failures end the turn."""
         if call.tool_name == CHART_TOOL:
             return None, self._chart(call.arguments, state)
         args: Mapping[str, object] = call.arguments
         if call.tool_name in registry.names:
-            if any(d not in scope.allowed_domains for d in domain_filter_values(args)):
+            # The second reading covers query fields sent one level too high: another domain is
+            # a policy refusal wherever the filter sits, not a mistake to correct.
+            asked = (*domain_filter_values(args), *domain_filter_values({"query": args}))
+            if any(d not in scope.allowed_domains for d in asked):
                 raise _DeniedError("domain_out_of_scope")
             if context.narrowed and isinstance(args.get("query"), Mapping):
                 args = rewrite_domain_filter(args, context.applied_domains)
         try:
             async with asyncio.timeout_at(deadline):
                 result = await registry.invoke(call.tool_name, args, scope)
-        except ForbiddenError as exc:
-            raise _DeniedError(exc.reason or "forbidden") from None
-        except InvalidSchemaError:
+        except (InvalidSchemaError, ArgumentNotAllowedError) as exc:
+            if isinstance(exc, ArgumentNotAllowedError) and not exc.misplaced:
+                raise _DeniedError(exc.reason or "forbidden") from None  # an invented argument
             if has_raw_query(args):  # query text instead of a structured query
                 raise _DeniedError("raw_query_refused") from None
             raise
+        except ForbiddenError as exc:
+            raise _DeniedError(exc.reason or "forbidden") from None
         if call.tool_name in _QUERY_TOOLS:
             state.queries.append(_QueryCall(call.tool_name, dict(args), result))
         return result, _tool_content(result, state)

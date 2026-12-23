@@ -100,6 +100,35 @@ class ToolDependencies:
     freshness: FreshnessPolicy = field(default_factory=FreshnessPolicy)
 
 
+# -- usage text for the model --------------------------------------------------------------------
+
+# The argument schema alone does not say that everything nests under ``query``, nor the limits the
+# handlers add, and small models then send the query fields at the top level (issues 489, 511).
+# ``test_tool_usage_examples.py`` validates each example against the tool's argument model.
+_LIST_USAGE = (
+    " Put every query field inside `query`, never at the top level. operation is list, "
+    "max_depth is 0, and only lifecycle_status and domain_id can be filtered. "
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "agent", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
+_COST_USAGE = (
+    " Put every query field inside `query`; only metric (cost, latency or errors) sits beside it. "
+    "operation is aggregate, max_depth is 0, time_range is required and time_bucket is day or "
+    'hour. Example arguments: {"metric": "cost", "query": {"schema_version": "1.0.0", '
+    '"operation": "aggregate", "entity": "cost_record", "time_range": {"start": '
+    '"2026-01-01T00:00:00Z", "end": "2026-01-08T00:00:00Z"}, "time_bucket": "day", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
+_RECOMMENDATION_USAGE = (
+    " Put every query field inside `query`, never at the top level. operation is list, entity is "
+    "recommendation, max_depth is 0, and only kind and domain_id can be filtered. "
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "recommendation", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
+
+
 # -- shared helpers ------------------------------------------------------------------------------
 
 
@@ -453,14 +482,15 @@ def build_default_registry(
         [
             ToolSpec(
                 "search_catalog",
-                "Search catalog entities in the caller's readable domains.",
+                "Search catalog entities in the caller's readable domains." + _LIST_USAGE,
                 SearchCatalogArgs,
                 Permission.DATA_READ,
                 _search_catalog(deps),
             ),
             ToolSpec(
                 "get_cost_summary",
-                "Cost, latency or error aggregates for the caller's readable domains.",
+                "Cost, latency or error aggregates for the caller's readable domains."
+                + _COST_USAGE,
                 CostSummaryArgs,
                 Permission.DATA_READ,
                 _get_cost_summary(deps),
@@ -474,7 +504,7 @@ def build_default_registry(
             ),
             ToolSpec(
                 "list_recommendations",
-                "List recommendations in the caller's readable domains.",
+                "List recommendations in the caller's readable domains." + _RECOMMENDATION_USAGE,
                 ListRecommendationsArgs,
                 Permission.DATA_READ,
                 _list_recommendations(deps),
