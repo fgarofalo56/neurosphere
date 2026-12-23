@@ -148,18 +148,18 @@ only when the package is dev-only (hypothesis, for example).
 | attrs | 26.1.0 | MIT | https://pypi.org/project/attrs/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-core | 1.41.0 | MIT | https://pypi.org/project/azure-core/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-core-tracing-opentelemetry | 1.0.0b13 | MIT | https://pypi.org/project/azure-core-tracing-opentelemetry/ | runtime; pre-release version; no support window recorded |
-| azure-cosmos | 4.17.1 | MIT | https://pypi.org/project/azure-cosmos/ | runtime; no EOL published locally; Dependabot tracks releases |
+| azure-cosmos | 4.17.2 | MIT | https://pypi.org/project/azure-cosmos/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-eventhub | 5.15.1 | MIT | https://pypi.org/project/azure-eventhub/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-eventhub-checkpointstoreblob-aio | 1.2.0 | MIT | https://pypi.org/project/azure-eventhub-checkpointstoreblob-aio/ | runtime; no EOL published locally; Dependabot tracks releases |
-| azure-identity | 1.27.0 | MIT | https://pypi.org/project/azure-identity/ | runtime; no EOL published locally; Dependabot tracks releases |
-| azure-monitor-opentelemetry | 1.8.12 | MIT | https://pypi.org/project/azure-monitor-opentelemetry/ | runtime; no EOL published locally; Dependabot tracks releases |
-| azure-monitor-opentelemetry-exporter | 1.0.0b59 | MIT | https://pypi.org/project/azure-monitor-opentelemetry-exporter/ | runtime; pre-release version; no support window recorded |
+| azure-identity | 1.27.1 | MIT | https://pypi.org/project/azure-identity/ | runtime; no EOL published locally; Dependabot tracks releases |
+| azure-monitor-opentelemetry | 1.8.13 | MIT | https://pypi.org/project/azure-monitor-opentelemetry/ | runtime; no EOL published locally; Dependabot tracks releases |
+| azure-monitor-opentelemetry-exporter | 1.0.0b61 | MIT | https://pypi.org/project/azure-monitor-opentelemetry-exporter/ | runtime; pre-release version; no support window recorded |
 | azure-search-documents | 12.1.0 | MIT | https://pypi.org/project/azure-search-documents/ | runtime; no EOL published locally; Dependabot tracks releases |
 | azure-storage-blob | 12.31.1 | MIT | https://pypi.org/project/azure-storage-blob/ | runtime; no EOL published locally; Dependabot tracks releases |
 | black | 26.10.1 | MIT | https://pypi.org/project/black/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | boolean-py | 5.0 | BSD-2-Clause | https://pypi.org/project/boolean-py/ | dev-only; no EOL published locally; Dependabot tracks releases |
-| boto3 | 1.44.13 | Apache-2.0 | https://pypi.org/project/boto3/ | runtime; no EOL published locally; Dependabot tracks releases |
-| botocore | 1.44.15 | Apache-2.0 | https://pypi.org/project/botocore/ | runtime; no EOL published locally; Dependabot tracks releases |
+| boto3 | 1.45.0 | Apache-2.0 | https://pypi.org/project/boto3/ | runtime; no EOL published locally; Dependabot tracks releases |
+| botocore | 1.45.6 | Apache-2.0 | https://pypi.org/project/botocore/ | runtime; no EOL published locally; Dependabot tracks releases |
 | cachecontrol | 0.14.4 | Apache-2.0 | https://pypi.org/project/cachecontrol/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | certifi | 2026.10.19 | MPL-2.0 | https://pypi.org/project/certifi/ | runtime; no EOL published locally; Dependabot tracks releases |
 | cffi | 2.1.1 | MIT-0 | https://pypi.org/project/cffi/ | runtime; no EOL published locally; Dependabot tracks releases |
@@ -170,24 +170,24 @@ only when the package is dev-only (hypothesis, for example).
 | cyclonedx-python-lib | 11.12.0 | Apache-2.0 | https://pypi.org/project/cyclonedx-python-lib/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | datamodel-code-generator | 0.86.0 | MIT | https://pypi.org/project/datamodel-code-generator/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | defusedxml | 0.7.1 | PSF-2.0 | https://pypi.org/project/defusedxml/ | dev-only; 0.x: minor releases may break; no support window recorded |
-| fastapi | 0.165.0 | MIT | https://pypi.org/project/fastapi/ | runtime; 0.x: minor releases may break; no support window recorded |
+| fastapi | 0.165.2 | MIT | https://pypi.org/project/fastapi/ | runtime; 0.x: minor releases may break; no support window recorded |
 | filelock | 4.3.3 | MIT | https://pypi.org/project/filelock/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | https://pypi.org/project/frozenlist/ | runtime; no EOL published locally; Dependabot tracks releases |
 | genson | 1.4.0 | MIT | https://pypi.org/project/genson/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | google-api-core | 2.46.0 | Apache-2.0 | https://pypi.org/project/google-api-core/ | runtime; no EOL published locally; Dependabot tracks releases |
-| google-auth | 2.63.4 | Apache-2.0 | https://pypi.org/project/google-auth/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-auth | 2.63.7 | Apache-2.0 | https://pypi.org/project/google-auth/ | runtime; no EOL published locally; Dependabot tracks releases |
 | google-cloud-core | 2.9.0 | Apache-2.0 | https://pypi.org/project/google-cloud-core/ | runtime; no EOL published locally; Dependabot tracks releases |
-| google-cloud-storage | 3.18.0 | Apache-2.0 | https://pypi.org/project/google-cloud-storage/ | runtime; no EOL published locally; Dependabot tracks releases |
+| google-cloud-storage | 3.18.2 | Apache-2.0 | https://pypi.org/project/google-cloud-storage/ | runtime; no EOL published locally; Dependabot tracks releases |
 | google-crc32c | 1.9.1 | Apache-2.0 | https://pypi.org/project/google-crc32c/ | runtime; no EOL published locally; Dependabot tracks releases |
 | google-resumable-media | 2.11.0 | Apache-2.0 | https://pypi.org/project/google-resumable-media/ | runtime; no EOL published locally; Dependabot tracks releases |
 | googleapis-common-protos | 1.76.0 | Apache-2.0 | https://pypi.org/project/googleapis-common-protos/ | runtime; no EOL published locally; Dependabot tracks releases |
 | h11 | 0.16.0 | MIT | https://pypi.org/project/h11/ | runtime; 0.x: minor releases may break; no support window recorded |
 | httpcore | 1.0.9 | BSD-3-Clause | https://pypi.org/project/httpcore/ | runtime; no EOL published locally; Dependabot tracks releases |
 | httpcore2 | 2.16.0 | BSD-3-Clause | https://pypi.org/project/httpcore2/ | runtime; no EOL published locally; Dependabot tracks releases |
-| httpx | 0.28.1 | BSD-3-Clause | https://pypi.org/project/httpx/ | runtime; 0.x: minor releases may break; no support window recorded |
+| httpx | 0.29.0 | BSD-3-Clause | https://pypi.org/project/httpx/ | runtime; 0.x: minor releases may break; no support window recorded |
 | httpx2 | 2.16.0 | BSD-3-Clause | https://pypi.org/project/httpx2/ | runtime; no EOL published locally; Dependabot tracks releases |
 | httpx2-jsfetch | 1.0 | BSD-3-Clause | https://pypi.org/project/httpx2-jsfetch/ | runtime; PyPI license_expression, https://pypi.org/project/httpx2-jsfetch/1.0/, retrieved 2026-10-22; locked only for sys_platform == 'emscripten' (mcp -> httpx2, PRP-22) |
-| hypothesis | 6.170.22 | MPL-2.0 | https://pypi.org/project/hypothesis/ | dev-only; dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
+| hypothesis | 6.173.3 | MPL-2.0 | https://pypi.org/project/hypothesis/ | dev-only; dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
 | idna | 3.20 | BSD-3-Clause | https://pypi.org/project/idna/ | runtime; no EOL published locally; Dependabot tracks releases |
 | inflect | 7.5.0 | MIT | https://pypi.org/project/inflect/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | iniconfig | 2.3.1 | MIT | https://pypi.org/project/iniconfig/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -242,29 +242,29 @@ only when the package is dev-only (hypothesis, for example).
 | neurosphere-workspace | 0.0.0 | first-party | workspace | first-party |
 | nodeenv | 1.11.0 | BSD | https://pypi.org/project/nodeenv/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | oauthlib | 4.0.1 | BSD-3-Clause | https://pypi.org/project/oauthlib/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-api | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-api/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-exporter-http-transport | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-http-transport/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-exporter-otlp-common | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-common/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-exporter-otlp-proto-common | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-common/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-exporter-otlp-proto-http | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-instrumentation | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-asgi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-asgi/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-dbapi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-dbapi/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-django | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-django/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-fastapi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-fastapi/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-flask | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-flask/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-httpx | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-httpx/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-logging | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-logging/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-psycopg2 | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-psycopg2/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-requests | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-requests/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-urllib | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-urllib3 | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib3/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-instrumentation-wsgi | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-wsgi/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-proto | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-proto/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-resource-detector-azure | 0.3.0 | Apache-2.0 | https://pypi.org/project/opentelemetry-resource-detector-azure/ | runtime; 0.x: minor releases may break; no support window recorded |
-| opentelemetry-sdk | 1.45.2 | Apache-2.0 | https://pypi.org/project/opentelemetry-sdk/ | runtime; no EOL published locally; Dependabot tracks releases |
-| opentelemetry-semantic-conventions | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-semantic-conventions/ | runtime; pre-release version; no support window recorded |
-| opentelemetry-util-http | 0.66b2 | Apache-2.0 | https://pypi.org/project/opentelemetry-util-http/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-api | 1.45.3 | Apache-2.0 | https://pypi.org/project/opentelemetry-api/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-http-transport | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-http-transport/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-common | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-common/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-proto-common | 1.45.3 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-common/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-otlp-proto-http | 1.45.3 | Apache-2.0 | https://pypi.org/project/opentelemetry-exporter-otlp-proto-http/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-instrumentation | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-asgi | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-asgi/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-dbapi | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-dbapi/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-django | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-django/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-fastapi | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-fastapi/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-flask | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-flask/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-httpx | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-httpx/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-logging | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-logging/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-psycopg2 | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-psycopg2/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-requests | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-requests/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-urllib | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-urllib3 | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-urllib3/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-instrumentation-wsgi | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-instrumentation-wsgi/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-proto | 1.45.3 | Apache-2.0 | https://pypi.org/project/opentelemetry-proto/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-resource-detector-azure | 0.4.0 | Apache-2.0 | https://pypi.org/project/opentelemetry-resource-detector-azure/ | runtime; 0.x: minor releases may break; no support window recorded |
+| opentelemetry-sdk | 1.45.3 | Apache-2.0 | https://pypi.org/project/opentelemetry-sdk/ | runtime; no EOL published locally; Dependabot tracks releases |
+| opentelemetry-semantic-conventions | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-semantic-conventions/ | runtime; pre-release version; no support window recorded |
+| opentelemetry-util-http | 0.66b3 | Apache-2.0 | https://pypi.org/project/opentelemetry-util-http/ | runtime; pre-release version; no support window recorded |
 | packageurl-python | 0.17.6 | MIT | https://pypi.org/project/packageurl-python/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | https://pypi.org/project/packaging/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pathspec | 1.1.1 | MPL-2.0 | https://pypi.org/project/pathspec/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -284,7 +284,7 @@ only when the package is dev-only (hypothesis, for example).
 | pycparser | 3.11 | BSD-3-Clause | https://pypi.org/project/pycparser/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pydantic | 2.14.4 | MIT | https://pypi.org/project/pydantic/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pydantic-core | 2.50.5 | MIT | https://pypi.org/project/pydantic-core/ | runtime; no EOL published locally; Dependabot tracks releases |
-| pydantic-settings | 2.16.3 | MIT | https://pypi.org/project/pydantic-settings/ | runtime; no EOL published locally; Dependabot tracks releases |
+| pydantic-settings | 2.16.4 | MIT | https://pypi.org/project/pydantic-settings/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pygments | 2.21.0 | BSD-2-Clause | https://pypi.org/project/pygments/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | pyjwt | 2.15.1 | MIT | https://pypi.org/project/pyjwt/ | runtime; no EOL published locally; Dependabot tracks releases |
 | pyparsing | 3.3.3 | MIT | https://pypi.org/project/pyparsing/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -296,14 +296,14 @@ only when the package is dev-only (hypothesis, for example).
 | python-multipart | 0.0.32 | Apache-2.0 | https://pypi.org/project/python-multipart/ | runtime; 0.x: minor releases may break; no support window recorded |
 | pytokens | 0.4.1 | MIT | https://pypi.org/project/pytokens/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | pywin32 | 312 | PSF-2.0 | https://pypi.org/project/pywin32/ | runtime; no EOL published locally; Dependabot tracks releases |
-| pyyaml | 6.0.4 | MIT | https://pypi.org/project/pyyaml/ | runtime; no EOL published locally; Dependabot tracks releases |
+| pyyaml | 6.0.5 | MIT | https://pypi.org/project/pyyaml/ | runtime; no EOL published locally; Dependabot tracks releases |
 | referencing | 0.37.0 | MIT | https://pypi.org/project/referencing/ | runtime; 0.x: minor releases may break; no support window recorded |
 | requests | 2.34.2 | Apache-2.0 | https://pypi.org/project/requests/ | runtime; no EOL published locally; Dependabot tracks releases |
 | requests-oauthlib | 2.0.0 | ISC | https://pypi.org/project/requests-oauthlib/ | runtime; no EOL published locally; Dependabot tracks releases |
 | respx | 0.23.1 | BSD-3-Clause | https://pypi.org/project/respx/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | rich | 15.0.0 | MIT | https://pypi.org/project/rich/ | dev-only; no EOL published locally; Dependabot tracks releases |
 | rpds-py | 2026.9.1 | MIT | https://pypi.org/project/rpds-py/ | runtime; no EOL published locally; Dependabot tracks releases |
-| ruff | 0.17.6 | MIT | https://pypi.org/project/ruff/ | dev-only; 0.x: minor releases may break; no support window recorded |
+| ruff | 0.17.8 | MIT | https://pypi.org/project/ruff/ | dev-only; 0.x: minor releases may break; no support window recorded |
 | s3transfer | 0.19.3 | Apache-2.0 | https://pypi.org/project/s3transfer/ | runtime; 0.x: minor releases may break; no support window recorded |
 | six | 1.17.0 | MIT | https://pypi.org/project/six/ | runtime; no EOL published locally; Dependabot tracks releases |
 | sortedcontainers | 2.4.0 | Apache-2.0 | https://pypi.org/project/sortedcontainers/ | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -317,34 +317,30 @@ only when the package is dev-only (hypothesis, for example).
 | typing-inspection | 0.4.4 | MIT | https://pypi.org/project/typing-inspection/ | runtime; 0.x: minor releases may break; no support window recorded |
 | urllib3 | 2.8.0 | MIT | https://pypi.org/project/urllib3/ | runtime; no EOL published locally; Dependabot tracks releases |
 | uvicorn | 0.54.0 | BSD-3-Clause | https://pypi.org/project/uvicorn/ | runtime; 0.x: minor releases may break; no support window recorded |
-| websockets | 16.1.1 | BSD-3-Clause | https://pypi.org/project/websockets/ | runtime; no EOL published locally; Dependabot tracks releases |
+| websockets | 17.4 | BSD-3-Clause | https://pypi.org/project/websockets/ | runtime; no EOL published locally; Dependabot tracks releases |
 | wrapt | 2.5.0 | BSD-2-Clause | https://pypi.org/project/wrapt/ | runtime; no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | https://pypi.org/project/yarl/ | runtime; no EOL published locally; Dependabot tracks releases |
 
-#### npm (pnpm-lock.yaml): 452 packages
+#### npm (pnpm-lock.yaml): 449 packages
 
 | Component | Pin | Licence | Source | Note |
 |---|---|---|---|---|
 | @adobe/css-tools | 4.5.0 | MIT | https://www.npmjs.com/package/@adobe/css-tools | dev-only; no EOL published locally; Dependabot tracks releases |
 | @apidevtools/json-schema-ref-parser | 11.9.3 | MIT | https://www.npmjs.com/package/@apidevtools/json-schema-ref-parser | dev-only; no EOL published locally; Dependabot tracks releases |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | https://www.npmjs.com/package/@axe-core/playwright | dev-only; no EOL published locally; Dependabot tracks releases |
-| @azure/msal-browser | 5.30.0 | MIT | https://www.npmjs.com/package/@azure/msal-browser | runtime; no EOL published locally; Dependabot tracks releases |
-| @azure/msal-common | 16.17.0 | MIT | https://www.npmjs.com/package/@azure/msal-common | runtime; no EOL published locally; Dependabot tracks releases |
-| @azure/msal-react | 5.8.3 | MIT | https://www.npmjs.com/package/@azure/msal-react | runtime; no EOL published locally; Dependabot tracks releases |
+| @azure/msal-browser | 5.31.2 | MIT | https://www.npmjs.com/package/@azure/msal-browser | runtime; no EOL published locally; Dependabot tracks releases |
+| @azure/msal-common | 16.18.0 | MIT | https://www.npmjs.com/package/@azure/msal-common | runtime; no EOL published locally; Dependabot tracks releases |
+| @azure/msal-react | 5.9.0 | MIT | https://www.npmjs.com/package/@azure/msal-react | runtime; no EOL published locally; Dependabot tracks releases |
 | @babel/code-frame | 7.29.7 | MIT | https://www.npmjs.com/package/@babel/code-frame | dev-only; no EOL published locally; Dependabot tracks releases |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | https://www.npmjs.com/package/@babel/helper-validator-identifier | dev-only; no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.10 | MIT | https://www.npmjs.com/package/@babel/runtime | dev-only; no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.16 | MIT | https://www.npmjs.com/package/@babel/runtime | runtime; no EOL published locally; Dependabot tracks releases |
-| @cacheable/memory | 2.2.0 | MIT | https://www.npmjs.com/package/@cacheable/memory | dev-only; no EOL published locally; Dependabot tracks releases |
-| @cacheable/utils | 2.5.0 | MIT | https://www.npmjs.com/package/@cacheable/utils | dev-only; no EOL published locally; Dependabot tracks releases |
-| @emnapi/core | 2.0.0-beta.2 | MIT | https://www.npmjs.com/package/@emnapi/core | dev-only; pre-release version; no support window recorded |
-| @emnapi/runtime | 2.0.0-beta.2 | MIT | https://www.npmjs.com/package/@emnapi/runtime | dev-only; pre-release version; no support window recorded |
-| @emnapi/wasi-threads | 2.2.0 | MIT | https://www.npmjs.com/package/@emnapi/wasi-threads | dev-only; no EOL published locally; Dependabot tracks releases |
+| @cacheable/memory | 2.2.2 | MIT | https://www.npmjs.com/package/@cacheable/memory | dev-only; no EOL published locally; Dependabot tracks releases |
+| @cacheable/utils | 2.5.2 | MIT | https://www.npmjs.com/package/@cacheable/utils | dev-only; no EOL published locally; Dependabot tracks releases |
 | @emotion/hash | 0.9.2 | MIT | https://www.npmjs.com/package/@emotion/hash | runtime; 0.x: minor releases may break; no support window recorded |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | https://www.npmjs.com/package/@eslint-community/eslint-utils | dev-only; no EOL published locally; Dependabot tracks releases |
-| @eslint-community/regexpp | 4.12.3 | MIT | https://www.npmjs.com/package/@eslint-community/regexpp | dev-only; no EOL published locally; Dependabot tracks releases |
 | @eslint-community/regexpp | 4.12.4 | MIT | https://www.npmjs.com/package/@eslint-community/regexpp | dev-only; no EOL published locally; Dependabot tracks releases |
-| @eslint/config-array | 0.23.6 | Apache-2.0 | https://www.npmjs.com/package/@eslint/config-array | dev-only; 0.x: minor releases may break; no support window recorded |
+| @eslint/config-array | 0.23.7 | Apache-2.0 | https://www.npmjs.com/package/@eslint/config-array | dev-only; 0.x: minor releases may break; no support window recorded |
 | @eslint/config-helpers | 0.7.0 | Apache-2.0 | https://www.npmjs.com/package/@eslint/config-helpers | dev-only; 0.x: minor releases may break; no support window recorded |
 | @eslint/core | 1.2.1 | Apache-2.0 | https://www.npmjs.com/package/@eslint/core | dev-only; no EOL published locally; Dependabot tracks releases |
 | @eslint/js | 10.0.1 | MIT | https://www.npmjs.com/package/@eslint/js | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -431,12 +427,12 @@ only when the package is dev-only (hypothesis, for example).
 | @humanfs/types | 0.15.0 | Apache-2.0 | https://www.npmjs.com/package/@humanfs/types | dev-only; 0.x: minor releases may break; no support window recorded |
 | @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 | https://www.npmjs.com/package/@humanwhocodes/module-importer | dev-only; no EOL published locally; Dependabot tracks releases |
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 | https://www.npmjs.com/package/@humanwhocodes/retry | dev-only; 0.x: minor releases may break; no support window recorded |
-| @inquirer/ansi | 2.0.9 | MIT | https://www.npmjs.com/package/@inquirer/ansi | dev-only; no EOL published locally; Dependabot tracks releases |
-| @inquirer/confirm | 6.3.3 | MIT | https://www.npmjs.com/package/@inquirer/confirm | dev-only; no EOL published locally; Dependabot tracks releases |
-| @inquirer/core | 12.0.4 | MIT | https://www.npmjs.com/package/@inquirer/core | dev-only; no EOL published locally; Dependabot tracks releases |
-| @inquirer/figures | 2.0.9 | MIT | https://www.npmjs.com/package/@inquirer/figures | dev-only; no EOL published locally; Dependabot tracks releases |
-| @inquirer/type | 4.2.0 | MIT | https://www.npmjs.com/package/@inquirer/type | dev-only; no EOL published locally; Dependabot tracks releases |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match | dev-only; no EOL published locally; Dependabot tracks releases |
+| @inquirer/ansi | 2.1.2 | MIT | https://www.npmjs.com/package/@inquirer/ansi | dev-only; no EOL published locally; Dependabot tracks releases |
+| @inquirer/confirm | 6.4.2 | MIT | https://www.npmjs.com/package/@inquirer/confirm | dev-only; no EOL published locally; Dependabot tracks releases |
+| @inquirer/core | 12.1.2 | MIT | https://www.npmjs.com/package/@inquirer/core | dev-only; no EOL published locally; Dependabot tracks releases |
+| @inquirer/figures | 2.1.1 | MIT | https://www.npmjs.com/package/@inquirer/figures | dev-only; no EOL published locally; Dependabot tracks releases |
+| @inquirer/type | 4.3.2 | MIT | https://www.npmjs.com/package/@inquirer/type | dev-only; no EOL published locally; Dependabot tracks releases |
+| @isaacs/nonrecursive-glob-match | 1.1.9 | BlueOak-1.0.0 | https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match | dev-only; no EOL published locally; Dependabot tracks releases |
 | @jridgewell/resolve-uri | 3.1.3 | MIT | https://www.npmjs.com/package/@jridgewell/resolve-uri | dev-only; no EOL published locally; Dependabot tracks releases |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | https://www.npmjs.com/package/@jridgewell/sourcemap-codec | dev-only; no EOL published locally; Dependabot tracks releases |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | https://www.npmjs.com/package/@jridgewell/trace-mapping | dev-only; 0.x: minor releases may break; no support window recorded |
@@ -444,66 +440,62 @@ only when the package is dev-only (hypothesis, for example).
 | @keyv/bigmap | 1.3.1 | MIT | https://www.npmjs.com/package/@keyv/bigmap | dev-only; no EOL published locally; Dependabot tracks releases |
 | @keyv/serialize | 1.1.1 | MIT | https://www.npmjs.com/package/@keyv/serialize | dev-only; no EOL published locally; Dependabot tracks releases |
 | @msw/url | 0.1.3 | MIT | https://www.npmjs.com/package/@msw/url | dev-only; 0.x: minor releases may break; no support window recorded |
-| @mswjs/interceptors | 0.45.12 | MIT | https://www.npmjs.com/package/@mswjs/interceptors | dev-only; 0.x: minor releases may break; no support window recorded |
-| @napi-rs/wasm-runtime | 1.2.6 | MIT | https://www.npmjs.com/package/@napi-rs/wasm-runtime | dev-only; no EOL published locally; Dependabot tracks releases |
+| @mswjs/interceptors | 0.45.15 | MIT | https://www.npmjs.com/package/@mswjs/interceptors | dev-only; 0.x: minor releases may break; no support window recorded |
 | @open-draft/until | 3.0.1 | MIT | https://www.npmjs.com/package/@open-draft/until | dev-only; no EOL published locally; Dependabot tracks releases |
-| @oxc-project/types | 0.156.0 | MIT | https://www.npmjs.com/package/@oxc-project/types | dev-only; 0.x: minor releases may break; no support window recorded |
-| @playwright/test | 1.65.1 | Apache-2.0 | https://www.npmjs.com/package/@playwright/test | dev-only; no EOL published locally; Dependabot tracks releases |
+| @oxc-project/types | 0.161.0 | MIT | https://www.npmjs.com/package/@oxc-project/types | dev-only; 0.x: minor releases may break; no support window recorded |
+| @playwright/test | 1.66.0 | Apache-2.0 | https://www.npmjs.com/package/@playwright/test | dev-only; no EOL published locally; Dependabot tracks releases |
 | @remix-run/route-pattern | 0.22.1 | MIT | https://www.npmjs.com/package/@remix-run/route-pattern | runtime; 0.x: minor releases may break; no support window recorded |
-| @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-android-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-darwin-x64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-x64 | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-freebsd-x64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-freebsd-x64 | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm-gnueabihf | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-musl | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-ppc64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-s390x-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-x64-musl | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-musl | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-openharmony-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-wasm32-wasi | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-wasm32-wasi | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-arm64-msvc | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-x64-msvc | dev-only; no EOL published locally; Dependabot tracks releases |
-| @rolldown/pluginutils | 1.1.1 | MIT | https://www.npmjs.com/package/@rolldown/pluginutils | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-android-arm-eabi | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm-eabi | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-android-arm64 | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-android-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-darwin-arm64 | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-darwin-x64 | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-darwin-x64 | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-freebsd-x64 | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-freebsd-x64 | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm-gnueabihf | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm-gnueabihf | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm64-gnu | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm64-musl | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-arm64-musl | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-ppc64-gnu | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-ppc64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-s390x-gnu | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-s390x-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-x64-gnu | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-gnu | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-x64-musl | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-linux-x64-musl | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-openharmony-arm64 | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-openharmony-arm64 | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-wasm32-wasi | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-wasm32-wasi | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-win32-arm64-msvc | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-arm64-msvc | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-win32-x64-msvc | 1.4.0 | MIT | https://www.npmjs.com/package/@rolldown/binding-win32-x64-msvc | dev-only; no EOL published locally; Dependabot tracks releases |
+| @rolldown/pluginutils | 1.1.2 | MIT | https://www.npmjs.com/package/@rolldown/pluginutils | dev-only; no EOL published locally; Dependabot tracks releases |
 | @swc/helpers | 0.5.24 | Apache-2.0 | https://www.npmjs.com/package/@swc/helpers | runtime; 0.x: minor releases may break; no support window recorded |
-| @tanstack/query-core | 5.108.4 | MIT | https://www.npmjs.com/package/@tanstack/query-core | runtime; no EOL published locally; Dependabot tracks releases |
-| @tanstack/react-query | 5.108.4 | MIT | https://www.npmjs.com/package/@tanstack/react-query | runtime; no EOL published locally; Dependabot tracks releases |
+| @tanstack/query-core | 5.108.9 | MIT | https://www.npmjs.com/package/@tanstack/query-core | runtime; no EOL published locally; Dependabot tracks releases |
+| @tanstack/react-query | 5.108.9 | MIT | https://www.npmjs.com/package/@tanstack/react-query | runtime; no EOL published locally; Dependabot tracks releases |
 | @testing-library/dom | 10.4.2 | MIT | https://www.npmjs.com/package/@testing-library/dom | dev-only; no EOL published locally; Dependabot tracks releases |
-| @testing-library/jest-dom | 7.0.1 | MIT | https://www.npmjs.com/package/@testing-library/jest-dom | dev-only; no EOL published locally; Dependabot tracks releases |
+| @testing-library/jest-dom | 8.0.0 | MIT | https://www.npmjs.com/package/@testing-library/jest-dom | dev-only; no EOL published locally; Dependabot tracks releases |
 | @testing-library/react | 16.3.3 | MIT | https://www.npmjs.com/package/@testing-library/react | dev-only; no EOL published locally; Dependabot tracks releases |
-| @testing-library/user-event | 14.6.13 | MIT | https://www.npmjs.com/package/@testing-library/user-event | dev-only; no EOL published locally; Dependabot tracks releases |
-| @tybys/wasm-util | 0.10.4 | MIT | https://www.npmjs.com/package/@tybys/wasm-util | dev-only; 0.x: minor releases may break; no support window recorded |
+| @testing-library/user-event | 14.6.15 | MIT | https://www.npmjs.com/package/@testing-library/user-event | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/aria-query | 5.0.4 | MIT | https://www.npmjs.com/package/@types/aria-query | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/chai | 5.2.3 | MIT | https://www.npmjs.com/package/@types/chai | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/debug | 4.1.13 | MIT | https://www.npmjs.com/package/@types/debug | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/deep-eql | 4.0.2 | MIT | https://www.npmjs.com/package/@types/deep-eql | dev-only; no EOL published locally; Dependabot tracks releases |
-| @types/esrecurse | 4.3.1 | MIT | https://www.npmjs.com/package/@types/esrecurse | dev-only; no EOL published locally; Dependabot tracks releases |
-| @types/estree | 1.0.10 | MIT | https://www.npmjs.com/package/@types/estree | runtime; no EOL published locally; Dependabot tracks releases |
-| @types/estree | 1.0.11 | MIT | https://www.npmjs.com/package/@types/estree | dev-only; no EOL published locally; Dependabot tracks releases |
+| @types/estree | 1.0.11 | MIT | https://www.npmjs.com/package/@types/estree | runtime; no EOL published locally; Dependabot tracks releases |
 | @types/geojson | 7946.0.16 | MIT | https://www.npmjs.com/package/@types/geojson | runtime; no EOL published locally; Dependabot tracks releases |
 | @types/json-schema | 7.0.15 | MIT | https://www.npmjs.com/package/@types/json-schema | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/lodash | 4.17.26 | MIT | https://www.npmjs.com/package/@types/lodash | dev-only; no EOL published locally; Dependabot tracks releases |
 | @types/ms | 2.1.0 | MIT | https://www.npmjs.com/package/@types/ms | dev-only; no EOL published locally; Dependabot tracks releases |
-| @types/node | 26.6.11 | MIT | https://www.npmjs.com/package/@types/node | dev-only; no EOL published locally; Dependabot tracks releases |
-| @types/react | 19.3.3 | MIT | https://www.npmjs.com/package/@types/react | runtime; no EOL published locally; Dependabot tracks releases |
+| @types/node | 26.6.12 | MIT | https://www.npmjs.com/package/@types/node | dev-only; no EOL published locally; Dependabot tracks releases |
+| @types/react | 19.3.4 | MIT | https://www.npmjs.com/package/@types/react | runtime; no EOL published locally; Dependabot tracks releases |
 | @types/react-dom | 19.3.0 | MIT | https://www.npmjs.com/package/@types/react-dom | runtime; no EOL published locally; Dependabot tracks releases |
 | @types/set-cookie-parser | 2.4.10 | MIT | https://www.npmjs.com/package/@types/set-cookie-parser | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/eslint-plugin | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/eslint-plugin | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/parser | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/parser | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/project-service | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/project-service | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/scope-manager | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/scope-manager | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/tsconfig-utils | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/type-utils | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/type-utils | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/types | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/types | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/typescript-estree | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/typescript-estree | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/utils | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/utils | dev-only; no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/visitor-keys | 8.74.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/visitor-keys | dev-only; no EOL published locally; Dependabot tracks releases |
-| @vitejs/plugin-react | 6.3.0 | MIT | https://www.npmjs.com/package/@vitejs/plugin-react | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/eslint-plugin | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/eslint-plugin | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/parser | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/parser | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/project-service | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/project-service | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/scope-manager | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/scope-manager | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/tsconfig-utils | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/tsconfig-utils | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/type-utils | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/type-utils | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/types | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/types | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/typescript-estree | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/typescript-estree | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/utils | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/utils | dev-only; no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/visitor-keys | 8.76.0 | MIT | https://www.npmjs.com/package/@typescript-eslint/visitor-keys | dev-only; no EOL published locally; Dependabot tracks releases |
+| @vitejs/plugin-react | 6.3.1 | MIT | https://www.npmjs.com/package/@vitejs/plugin-react | dev-only; no EOL published locally; Dependabot tracks releases |
 | @vitest/mocker | 5.1.2 | MIT | https://www.npmjs.com/package/@vitest/mocker | dev-only; no EOL published locally; Dependabot tracks releases |
 | @vitest/spy | 5.1.2 | MIT | https://www.npmjs.com/package/@vitest/spy | dev-only; no EOL published locally; Dependabot tracks releases |
-| acorn | 8.19.0 | MIT | https://www.npmjs.com/package/acorn | dev-only; no EOL published locally; Dependabot tracks releases |
+| acorn | 8.19.2 | MIT | https://www.npmjs.com/package/acorn | dev-only; no EOL published locally; Dependabot tracks releases |
 | acorn-jsx | 5.3.2 | MIT | https://www.npmjs.com/package/acorn-jsx | dev-only; no EOL published locally; Dependabot tracks releases |
 | ajv | 6.15.0 | MIT | https://www.npmjs.com/package/ajv | dev-only; no EOL published locally; Dependabot tracks releases |
 | ajv | 8.20.0 | MIT | https://www.npmjs.com/package/ajv | runtime; no EOL published locally; Dependabot tracks releases |
@@ -518,41 +510,43 @@ only when the package is dev-only (hypothesis, for example).
 | axe-core | 4.14.0 | MPL-2.0 | https://www.npmjs.com/package/axe-core | dev-only; no EOL published locally; Dependabot tracks releases |
 | axe-core | 4.14.1 | MPL-2.0 | https://www.npmjs.com/package/axe-core | dev-only; no EOL published locally; Dependabot tracks releases |
 | balanced-match | 4.0.4 | MIT | https://www.npmjs.com/package/balanced-match | dev-only; no EOL published locally; Dependabot tracks releases |
-| bcp-47 | 2.1.2 | MIT | https://www.npmjs.com/package/bcp-47 | dev-only; no EOL published locally; Dependabot tracks releases |
-| bcp-47-match | 2.0.3 | MIT | https://www.npmjs.com/package/bcp-47-match | dev-only; no EOL published locally; Dependabot tracks releases |
-| brace-expansion | 5.0.13 | MIT | https://www.npmjs.com/package/brace-expansion | dev-only; no EOL published locally; Dependabot tracks releases |
-| cacheable | 2.5.0 | MIT | https://www.npmjs.com/package/cacheable | dev-only; no EOL published locally; Dependabot tracks releases |
+| bcp-47 | 3.0.1 | MIT | https://www.npmjs.com/package/bcp-47 | dev-only; no EOL published locally; Dependabot tracks releases |
+| bcp-47-match | 3.0.0 | MIT | https://www.npmjs.com/package/bcp-47-match | dev-only; no EOL published locally; Dependabot tracks releases |
+| brace-expansion | 5.1.6 | MIT | https://www.npmjs.com/package/brace-expansion | dev-only; no EOL published locally; Dependabot tracks releases |
+| cacheable | 2.6.0 | MIT | https://www.npmjs.com/package/cacheable | dev-only; no EOL published locally; Dependabot tracks releases |
 | chai | 6.3.0 | MIT | https://www.npmjs.com/package/chai | dev-only; no EOL published locally; Dependabot tracks releases |
 | chalk | 5.6.2 | MIT | https://www.npmjs.com/package/chalk | dev-only; no EOL published locally; Dependabot tracks releases |
+| character-entities | 2.0.2 | MIT | https://www.npmjs.com/package/character-entities | dev-only; no EOL published locally; Dependabot tracks releases |
 | cli-width | 4.1.0 | ISC | https://www.npmjs.com/package/cli-width | dev-only; no EOL published locally; Dependabot tracks releases |
 | cliui | 9.0.1 | ISC | https://www.npmjs.com/package/cliui | runtime; no EOL published locally; Dependabot tracks releases |
 | commander | 2.20.3 | MIT | https://www.npmjs.com/package/commander | runtime; no EOL published locally; Dependabot tracks releases |
 | commander | 7.2.0 | MIT | https://www.npmjs.com/package/commander | runtime; no EOL published locally; Dependabot tracks releases |
-| cookie | 2.0.1 | MIT | https://www.npmjs.com/package/cookie | dev-only; no EOL published locally; Dependabot tracks releases |
+| cookie | 2.0.2 | MIT | https://www.npmjs.com/package/cookie | dev-only; no EOL published locally; Dependabot tracks releases |
 | cookie-es | 3.1.1 | MIT | https://www.npmjs.com/package/cookie-es | runtime; no EOL published locally; Dependabot tracks releases |
 | cross-spawn | 7.1.2 | MIT | https://www.npmjs.com/package/cross-spawn | dev-only; no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | https://www.npmjs.com/package/css.escape | dev-only; no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.4 | MIT | https://www.npmjs.com/package/csstype | runtime; no EOL published locally; Dependabot tracks releases |
 | d3-array | 3.2.4 | ISC | https://www.npmjs.com/package/d3-array | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-color | 3.1.0 | ISC | https://www.npmjs.com/package/d3-color | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-delaunay | 6.0.4 | ISC | https://www.npmjs.com/package/d3-delaunay | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-dispatch | 3.0.1 | ISC | https://www.npmjs.com/package/d3-dispatch | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-dsv | 3.0.1 | ISC | https://www.npmjs.com/package/d3-dsv | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-ease | 3.0.1 | BSD-3-Clause | https://www.npmjs.com/package/d3-ease | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-force | 3.0.0 | ISC | https://www.npmjs.com/package/d3-force | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-format | 3.1.2 | ISC | https://www.npmjs.com/package/d3-format | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-geo | 3.1.1 | ISC | https://www.npmjs.com/package/d3-geo | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-geo-projection | 4.0.0 | ISC | https://www.npmjs.com/package/d3-geo-projection | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-hierarchy | 3.1.2 | ISC | https://www.npmjs.com/package/d3-hierarchy | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-interpolate | 3.0.1 | ISC | https://www.npmjs.com/package/d3-interpolate | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-path | 3.1.0 | ISC | https://www.npmjs.com/package/d3-path | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-quadtree | 3.0.1 | ISC | https://www.npmjs.com/package/d3-quadtree | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-scale | 4.0.2 | ISC | https://www.npmjs.com/package/d3-scale | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-scale-chromatic | 3.1.0 | ISC | https://www.npmjs.com/package/d3-scale-chromatic | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-shape | 3.2.0 | ISC | https://www.npmjs.com/package/d3-shape | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-time | 3.1.0 | ISC | https://www.npmjs.com/package/d3-time | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-time-format | 4.1.0 | ISC | https://www.npmjs.com/package/d3-time-format | runtime; no EOL published locally; Dependabot tracks releases |
-| d3-timer | 3.0.1 | ISC | https://www.npmjs.com/package/d3-timer | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-array | 3.2.5 | ISC | https://www.npmjs.com/package/d3-array | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-color | 3.1.1 | ISC | https://www.npmjs.com/package/d3-color | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-delaunay | 6.0.6 | ISC | https://www.npmjs.com/package/d3-delaunay | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-dispatch | 3.0.2 | ISC | https://www.npmjs.com/package/d3-dispatch | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-dsv | 3.0.2 | ISC | https://www.npmjs.com/package/d3-dsv | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-ease | 3.0.2 | BSD-3-Clause | https://www.npmjs.com/package/d3-ease | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-force | 3.0.1 | ISC | https://www.npmjs.com/package/d3-force | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-format | 3.1.3 | ISC | https://www.npmjs.com/package/d3-format | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-geo | 3.1.2 | ISC | https://www.npmjs.com/package/d3-geo | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-geo-projection | 4.0.1 | ISC | https://www.npmjs.com/package/d3-geo-projection | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-hierarchy | 3.1.3 | ISC | https://www.npmjs.com/package/d3-hierarchy | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-interpolate | 3.0.2 | ISC | https://www.npmjs.com/package/d3-interpolate | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-path | 3.1.1 | ISC | https://www.npmjs.com/package/d3-path | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-quadtree | 3.0.2 | ISC | https://www.npmjs.com/package/d3-quadtree | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-scale | 4.0.3 | ISC | https://www.npmjs.com/package/d3-scale | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-scale-chromatic | 3.1.1 | ISC | https://www.npmjs.com/package/d3-scale-chromatic | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-shape | 3.2.1 | ISC | https://www.npmjs.com/package/d3-shape | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-time | 3.1.1 | ISC | https://www.npmjs.com/package/d3-time | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-time-format | 4.1.1 | ISC | https://www.npmjs.com/package/d3-time-format | runtime; no EOL published locally; Dependabot tracks releases |
+| d3-timer | 3.0.2 | ISC | https://www.npmjs.com/package/d3-timer | runtime; no EOL published locally; Dependabot tracks releases |
 | data-urls | 8.0.0 | MIT | https://www.npmjs.com/package/data-urls | dev-only; no EOL published locally; Dependabot tracks releases |
 | debug | 4.4.3 | MIT | https://www.npmjs.com/package/debug | dev-only; no EOL published locally; Dependabot tracks releases |
 | decimal.js | 10.6.0 | MIT | https://www.npmjs.com/package/decimal.js | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -570,13 +564,12 @@ only when the package is dev-only (hypothesis, for example).
 | es-module-lexer | 2.3.2 | MIT | https://www.npmjs.com/package/es-module-lexer | dev-only; no EOL published locally; Dependabot tracks releases |
 | escalade | 3.2.0 | MIT | https://www.npmjs.com/package/escalade | runtime; no EOL published locally; Dependabot tracks releases |
 | escape-string-regexp | 4.0.0 | MIT | https://www.npmjs.com/package/escape-string-regexp | dev-only; no EOL published locally; Dependabot tracks releases |
-| eslint | 10.15.0 | MIT | https://www.npmjs.com/package/eslint | dev-only; no EOL published locally; Dependabot tracks releases |
-| eslint-scope | 9.1.2 | BSD-2-Clause | https://www.npmjs.com/package/eslint-scope | dev-only; no EOL published locally; Dependabot tracks releases |
+| eslint | 10.17.0 | MIT | https://www.npmjs.com/package/eslint | dev-only; no EOL published locally; Dependabot tracks releases |
+| eslint-scope | 9.1.3 | BSD-2-Clause | https://www.npmjs.com/package/eslint-scope | dev-only; no EOL published locally; Dependabot tracks releases |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 | https://www.npmjs.com/package/eslint-visitor-keys | dev-only; no EOL published locally; Dependabot tracks releases |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 | https://www.npmjs.com/package/eslint-visitor-keys | dev-only; no EOL published locally; Dependabot tracks releases |
 | espree | 11.2.0 | BSD-2-Clause | https://www.npmjs.com/package/espree | dev-only; no EOL published locally; Dependabot tracks releases |
 | esquery | 1.7.0 | BSD-3-Clause | https://www.npmjs.com/package/esquery | dev-only; no EOL published locally; Dependabot tracks releases |
-| esrecurse | 4.3.0 | BSD-2-Clause | https://www.npmjs.com/package/esrecurse | dev-only; no EOL published locally; Dependabot tracks releases |
 | estraverse | 5.3.0 | BSD-2-Clause | https://www.npmjs.com/package/estraverse | dev-only; no EOL published locally; Dependabot tracks releases |
 | estree-walker | 3.0.3 | MIT | https://www.npmjs.com/package/estree-walker | dev-only; no EOL published locally; Dependabot tracks releases |
 | esutils | 2.0.3 | BSD-2-Clause | https://www.npmjs.com/package/esutils | dev-only; no EOL published locally; Dependabot tracks releases |
@@ -592,8 +585,8 @@ only when the package is dev-only (hypothesis, for example).
 | fdir | 6.5.0 | MIT | https://www.npmjs.com/package/fdir | dev-only; no EOL published locally; Dependabot tracks releases |
 | file-entry-cache | 11.1.5 | MIT | https://www.npmjs.com/package/file-entry-cache | dev-only; no EOL published locally; Dependabot tracks releases |
 | find-up | 5.0.0 | MIT | https://www.npmjs.com/package/find-up | dev-only; no EOL published locally; Dependabot tracks releases |
-| flat-cache | 6.1.23 | MIT | https://www.npmjs.com/package/flat-cache | dev-only; no EOL published locally; Dependabot tracks releases |
-| flatted | 3.4.4 | ISC | https://www.npmjs.com/package/flatted | dev-only; no EOL published locally; Dependabot tracks releases |
+| flat-cache | 6.1.25 | MIT | https://www.npmjs.com/package/flat-cache | dev-only; no EOL published locally; Dependabot tracks releases |
+| flatted | 3.6.1 | ISC | https://www.npmjs.com/package/flatted | dev-only; no EOL published locally; Dependabot tracks releases |
 | fsevents | 2.3.3 | MIT | https://www.npmjs.com/package/fsevents | dev-only; no EOL published locally; Dependabot tracks releases |
 | get-caller-file | 2.0.5 | ISC | https://www.npmjs.com/package/get-caller-file | runtime; no EOL published locally; Dependabot tracks releases |
 | get-east-asian-width | 1.7.0 | MIT | https://www.npmjs.com/package/get-east-asian-width | runtime; no EOL published locally; Dependabot tracks releases |
@@ -603,13 +596,14 @@ only when the package is dev-only (hypothesis, for example).
 | graphology-utils | 2.5.2 | MIT | https://www.npmjs.com/package/graphology-utils | runtime; no EOL published locally; Dependabot tracks releases |
 | graphql | 16.14.2 | MIT | https://www.npmjs.com/package/graphql | dev-only; no EOL published locally; Dependabot tracks releases |
 | hashery | 1.5.1 | MIT | https://www.npmjs.com/package/hashery | dev-only; no EOL published locally; Dependabot tracks releases |
+| hashery | 3.0.6 | MIT | https://www.npmjs.com/package/hashery | dev-only; no EOL published locally; Dependabot tracks releases |
 | headers-polyfill | 5.0.1 | MIT | https://www.npmjs.com/package/headers-polyfill | dev-only; no EOL published locally; Dependabot tracks releases |
 | hookified | 1.15.1 | MIT | https://www.npmjs.com/package/hookified | dev-only; no EOL published locally; Dependabot tracks releases |
-| hookified | 2.2.0 | MIT | https://www.npmjs.com/package/hookified | dev-only; no EOL published locally; Dependabot tracks releases |
+| hookified | 3.3.0 | MIT | https://www.npmjs.com/package/hookified | dev-only; no EOL published locally; Dependabot tracks releases |
 | html-encoding-sniffer | 7.0.0 | MIT | https://www.npmjs.com/package/html-encoding-sniffer | dev-only; no EOL published locally; Dependabot tracks releases |
 | iconv-lite | 0.6.3 | MIT | https://www.npmjs.com/package/iconv-lite | runtime; 0.x: minor releases may break; no support window recorded |
 | ignore | 5.3.2 | MIT | https://www.npmjs.com/package/ignore | dev-only; no EOL published locally; Dependabot tracks releases |
-| ignore | 7.0.17 | MIT | https://www.npmjs.com/package/ignore | dev-only; no EOL published locally; Dependabot tracks releases |
+| ignore | 7.0.18 | MIT | https://www.npmjs.com/package/ignore | dev-only; no EOL published locally; Dependabot tracks releases |
 | imurmurhash | 0.1.4 | MIT | https://www.npmjs.com/package/imurmurhash | dev-only; 0.x: minor releases may break; no support window recorded |
 | indent-string | 4.0.0 | MIT | https://www.npmjs.com/package/indent-string | dev-only; no EOL published locally; Dependabot tracks releases |
 | internmap | 2.0.3 | ISC | https://www.npmjs.com/package/internmap | runtime; no EOL published locally; Dependabot tracks releases |
@@ -624,7 +618,7 @@ only when the package is dev-only (hypothesis, for example).
 | js-tokens | 4.0.0 | MIT | https://www.npmjs.com/package/js-tokens | dev-only; no EOL published locally; Dependabot tracks releases |
 | js-yaml | 4.3.2 | MIT | https://www.npmjs.com/package/js-yaml | dev-only; no EOL published locally; Dependabot tracks releases |
 | js-yaml | 5.4.3 | MIT | https://www.npmjs.com/package/js-yaml | dev-only; no EOL published locally; Dependabot tracks releases |
-| jsdom | 31.0.0 | MIT | https://www.npmjs.com/package/jsdom | dev-only; no EOL published locally; Dependabot tracks releases |
+| jsdom | 31.3.0 | MIT | https://www.npmjs.com/package/jsdom | dev-only; no EOL published locally; Dependabot tracks releases |
 | json-schema-to-typescript | 16.0.0 | MIT | https://www.npmjs.com/package/json-schema-to-typescript | dev-only; no EOL published locally; Dependabot tracks releases |
 | json-schema-traverse | 0.4.1 | MIT | https://www.npmjs.com/package/json-schema-traverse | dev-only; 0.x: minor releases may break; no support window recorded |
 | json-schema-traverse | 1.0.0 | MIT | https://www.npmjs.com/package/json-schema-traverse | runtime; no EOL published locally; Dependabot tracks releases |
@@ -648,16 +642,17 @@ only when the package is dev-only (hypothesis, for example).
 | locate-path | 6.0.0 | MIT | https://www.npmjs.com/package/locate-path | dev-only; no EOL published locally; Dependabot tracks releases |
 | lodash | 4.18.1 | MIT | https://www.npmjs.com/package/lodash | dev-only; no EOL published locally; Dependabot tracks releases |
 | lodash-es | 4.18.1 | MIT | https://www.npmjs.com/package/lodash-es | dev-only; no EOL published locally; Dependabot tracks releases |
-| lru-cache | 11.5.3 | BlueOak-1.0.0 | https://www.npmjs.com/package/lru-cache | dev-only; no EOL published locally; Dependabot tracks releases |
+| lru-cache | 11.6.2 | BlueOak-1.0.0 | https://www.npmjs.com/package/lru-cache | dev-only; no EOL published locally; Dependabot tracks releases |
 | lz-string | 1.5.0 | MIT | https://www.npmjs.com/package/lz-string | dev-only; no EOL published locally; Dependabot tracks releases |
 | magic-string | 1.4.5 | MIT | https://www.npmjs.com/package/magic-string | dev-only; no EOL published locally; Dependabot tracks releases |
 | min-indent | 1.0.1 | MIT | https://www.npmjs.com/package/min-indent | dev-only; no EOL published locally; Dependabot tracks releases |
-| minimatch | 11.0.9 | BlueOak-1.0.0 | https://www.npmjs.com/package/minimatch | dev-only; no EOL published locally; Dependabot tracks releases |
+| minimatch | 11.0.18 | BlueOak-1.0.0 | https://www.npmjs.com/package/minimatch | dev-only; no EOL published locally; Dependabot tracks releases |
 | minimist | 1.2.8 | MIT | https://www.npmjs.com/package/minimist | dev-only; no EOL published locally; Dependabot tracks releases |
 | ms | 2.1.3 | MIT | https://www.npmjs.com/package/ms | dev-only; no EOL published locally; Dependabot tracks releases |
-| msw | 3.0.8 | MIT | https://www.npmjs.com/package/msw | dev-only; no EOL published locally; Dependabot tracks releases |
+| msw | 3.0.11 | MIT | https://www.npmjs.com/package/msw | dev-only; no EOL published locally; Dependabot tracks releases |
 | mute-stream | 3.0.0 | ISC | https://www.npmjs.com/package/mute-stream | dev-only; no EOL published locally; Dependabot tracks releases |
 | nanoid | 3.3.20 | MIT | https://www.npmjs.com/package/nanoid | dev-only; no EOL published locally; Dependabot tracks releases |
+| napi-windows-process-start-time | 0.1.0 | MIT | https://www.npmjs.com/package/napi-windows-process-start-time | dev-only; 0.x: minor releases may break; no support window recorded |
 | natural-compare | 1.4.0 | MIT | https://www.npmjs.com/package/natural-compare | dev-only; no EOL published locally; Dependabot tracks releases |
 | obug | 3.0.0 | MIT | https://www.npmjs.com/package/obug | dev-only; no EOL published locally; Dependabot tracks releases |
 | optionator | 0.9.4 | MIT | https://www.npmjs.com/package/optionator | dev-only; 0.x: minor releases may break; no support window recorded |
@@ -670,23 +665,23 @@ only when the package is dev-only (hypothesis, for example).
 | path-key | 3.1.1 | MIT | https://www.npmjs.com/package/path-key | dev-only; no EOL published locally; Dependabot tracks releases |
 | picocolors | 1.1.1 | ISC | https://www.npmjs.com/package/picocolors | dev-only; no EOL published locally; Dependabot tracks releases |
 | picomatch | 4.0.7 | MIT | https://www.npmjs.com/package/picomatch | dev-only; no EOL published locally; Dependabot tracks releases |
-| playwright | 1.65.1 | Apache-2.0 | https://www.npmjs.com/package/playwright | dev-only; no EOL published locally; Dependabot tracks releases |
-| playwright-core | 1.65.1 | Apache-2.0 | https://www.npmjs.com/package/playwright-core | dev-only; no EOL published locally; Dependabot tracks releases |
-| postcss | 8.5.32 | MIT | https://www.npmjs.com/package/postcss | dev-only; no EOL published locally; Dependabot tracks releases |
+| playwright | 1.66.0 | Apache-2.0 | https://www.npmjs.com/package/playwright | dev-only; no EOL published locally; Dependabot tracks releases |
+| playwright-core | 1.66.0 | Apache-2.0 | https://www.npmjs.com/package/playwright-core | dev-only; no EOL published locally; Dependabot tracks releases |
+| postcss | 8.5.35 | MIT | https://www.npmjs.com/package/postcss | dev-only; no EOL published locally; Dependabot tracks releases |
 | prelude-ls | 1.2.1 | MIT | https://www.npmjs.com/package/prelude-ls | dev-only; no EOL published locally; Dependabot tracks releases |
-| prettier | 3.10.1 | MIT | https://www.npmjs.com/package/prettier | dev-only; no EOL published locally; Dependabot tracks releases |
+| prettier | 3.10.3 | MIT | https://www.npmjs.com/package/prettier | dev-only; no EOL published locally; Dependabot tracks releases |
 | pretty-format | 27.5.1 | MIT | https://www.npmjs.com/package/pretty-format | dev-only; no EOL published locally; Dependabot tracks releases |
 | punycode | 2.3.1 | MIT | https://www.npmjs.com/package/punycode | dev-only; no EOL published locally; Dependabot tracks releases |
-| qified | 0.10.1 | MIT | https://www.npmjs.com/package/qified | dev-only; 0.x: minor releases may break; no support window recorded |
+| qified | 0.13.4 | MIT | https://www.npmjs.com/package/qified | dev-only; 0.x: minor releases may break; no support window recorded |
 | react | 19.3.1 | MIT | https://www.npmjs.com/package/react | runtime; no EOL published locally; Dependabot tracks releases |
 | react-dom | 19.3.1 | MIT | https://www.npmjs.com/package/react-dom | runtime; no EOL published locally; Dependabot tracks releases |
 | react-is | 17.0.2 | MIT | https://www.npmjs.com/package/react-is | dev-only; no EOL published locally; Dependabot tracks releases |
-| react-router | 8.5.3 | MIT | https://www.npmjs.com/package/react-router | runtime; no EOL published locally; Dependabot tracks releases |
+| react-router | 8.5.5 | MIT | https://www.npmjs.com/package/react-router | runtime; no EOL published locally; Dependabot tracks releases |
 | redent | 3.0.0 | MIT | https://www.npmjs.com/package/redent | dev-only; no EOL published locally; Dependabot tracks releases |
 | require-from-string | 2.0.2 | MIT | https://www.npmjs.com/package/require-from-string | runtime; no EOL published locally; Dependabot tracks releases |
-| rettime | 0.11.12 | MIT | https://www.npmjs.com/package/rettime | dev-only; 0.x: minor releases may break; no support window recorded |
+| rettime | 0.11.13 | MIT | https://www.npmjs.com/package/rettime | dev-only; 0.x: minor releases may break; no support window recorded |
 | robust-predicates | 3.0.3 | Unlicense | https://www.npmjs.com/package/robust-predicates | runtime; no EOL published locally; Dependabot tracks releases |
-| rolldown | 1.2.19 | MIT | https://www.npmjs.com/package/rolldown | dev-only; no EOL published locally; Dependabot tracks releases |
+| rolldown | 1.4.0 | MIT | https://www.npmjs.com/package/rolldown | dev-only; no EOL published locally; Dependabot tracks releases |
 | rtl-css-js | 1.16.1 | MIT | https://www.npmjs.com/package/rtl-css-js | runtime; no EOL published locally; Dependabot tracks releases |
 | rw | 1.3.3 | BSD-3-Clause | https://www.npmjs.com/package/rw | runtime; no EOL published locally; Dependabot tracks releases |
 | safer-buffer | 2.1.2 | MIT | https://www.npmjs.com/package/safer-buffer | runtime; no EOL published locally; Dependabot tracks releases |
@@ -696,9 +691,9 @@ only when the package is dev-only (hypothesis, for example).
 | set-cookie-parser | 3.1.3 | MIT | https://www.npmjs.com/package/set-cookie-parser | dev-only; no EOL published locally; Dependabot tracks releases |
 | shebang-command | 2.0.0 | MIT | https://www.npmjs.com/package/shebang-command | dev-only; no EOL published locally; Dependabot tracks releases |
 | shebang-regex | 3.0.0 | MIT | https://www.npmjs.com/package/shebang-regex | dev-only; no EOL published locally; Dependabot tracks releases |
-| sigma | 4.0.6 | MIT | https://www.npmjs.com/package/sigma | runtime; no EOL published locally; Dependabot tracks releases |
+| sigma | 4.1.1 | MIT | https://www.npmjs.com/package/sigma | runtime; no EOL published locally; Dependabot tracks releases |
 | signal-exit | 4.1.0 | ISC | https://www.npmjs.com/package/signal-exit | dev-only; no EOL published locally; Dependabot tracks releases |
-| source-map-js | 1.2.2 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js | dev-only; no EOL published locally; Dependabot tracks releases |
+| source-map-js | 1.3.0 | BSD-3-Clause | https://www.npmjs.com/package/source-map-js | dev-only; no EOL published locally; Dependabot tracks releases |
 | std-env | 4.3.0 | MIT | https://www.npmjs.com/package/std-env | dev-only; no EOL published locally; Dependabot tracks releases |
 | string-width | 7.2.0 | MIT | https://www.npmjs.com/package/string-width | runtime; no EOL published locally; Dependabot tracks releases |
 | string-width | 8.3.0 | MIT | https://www.npmjs.com/package/string-width | runtime; no EOL published locally; Dependabot tracks releases |
@@ -713,7 +708,7 @@ only when the package is dev-only (hypothesis, for example).
 | tldts | 7.4.18 | MIT | https://www.npmjs.com/package/tldts | dev-only; no EOL published locally; Dependabot tracks releases |
 | tldts-core | 7.4.18 | MIT | https://www.npmjs.com/package/tldts-core | dev-only; no EOL published locally; Dependabot tracks releases |
 | topojson-client | 3.1.0 | ISC | https://www.npmjs.com/package/topojson-client | runtime; no EOL published locally; Dependabot tracks releases |
-| tough-cookie | 6.0.2 | BSD-3-Clause | https://www.npmjs.com/package/tough-cookie | dev-only; no EOL published locally; Dependabot tracks releases |
+| tough-cookie | 6.1.1 | BSD-3-Clause | https://www.npmjs.com/package/tough-cookie | dev-only; no EOL published locally; Dependabot tracks releases |
 | tr46 | 7.0.0 | MIT | https://www.npmjs.com/package/tr46 | dev-only; no EOL published locally; Dependabot tracks releases |
 | ts-api-utils | 2.5.0 | MIT | https://www.npmjs.com/package/ts-api-utils | dev-only; no EOL published locally; Dependabot tracks releases |
 | tslib | 2.8.1 | 0BSD | https://www.npmjs.com/package/tslib | runtime; no EOL published locally; Dependabot tracks releases |
@@ -721,51 +716,53 @@ only when the package is dev-only (hypothesis, for example).
 | type-check | 0.4.0 | MIT | https://www.npmjs.com/package/type-check | dev-only; 0.x: minor releases may break; no support window recorded |
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | https://www.npmjs.com/package/type-fest | dev-only; no EOL published locally; Dependabot tracks releases |
 | typescript | 6.0.3 | Apache-2.0 | https://www.npmjs.com/package/typescript | dev-only; pinned 6.0.x; TS 7 incompatible with typescript-eslint (ADR-0002) |
-| typescript-eslint | 8.74.0 | MIT | https://www.npmjs.com/package/typescript-eslint | dev-only; no EOL published locally; Dependabot tracks releases |
-| undici | 8.12.3 | MIT | https://www.npmjs.com/package/undici | dev-only; no EOL published locally; Dependabot tracks releases |
+| typescript-eslint | 8.76.0 | MIT | https://www.npmjs.com/package/typescript-eslint | dev-only; no EOL published locally; Dependabot tracks releases |
+| undici | 8.14.1 | MIT | https://www.npmjs.com/package/undici | dev-only; no EOL published locally; Dependabot tracks releases |
 | undici-types | 8.9.0 | MIT | https://www.npmjs.com/package/undici-types | dev-only; no EOL published locally; Dependabot tracks releases |
-| until-async | 3.0.2 | MIT | https://www.npmjs.com/package/until-async | dev-only; no EOL published locally; Dependabot tracks releases |
+| until-async | 3.0.3 | MIT | https://www.npmjs.com/package/until-async | dev-only; no EOL published locally; Dependabot tracks releases |
 | uri-js | 4.4.1 | BSD-2-Clause | https://www.npmjs.com/package/uri-js | dev-only; no EOL published locally; Dependabot tracks releases |
 | use-sync-external-store | 1.7.0 | MIT | https://www.npmjs.com/package/use-sync-external-store | runtime; no EOL published locally; Dependabot tracks releases |
-| vega | 6.4.0 | BSD-3-Clause | https://www.npmjs.com/package/vega | runtime; no EOL published locally; Dependabot tracks releases |
+| vega | 6.4.3 | BSD-3-Clause | https://www.npmjs.com/package/vega | runtime; no EOL published locally; Dependabot tracks releases |
 | vega-canvas | 2.0.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-canvas | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-crossfilter | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-crossfilter | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-dataflow | 6.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-dataflow | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-encode | 5.2.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-encode | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-crossfilter | 5.1.5 | BSD-3-Clause | https://www.npmjs.com/package/vega-crossfilter | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-dataflow | 6.1.5 | BSD-3-Clause | https://www.npmjs.com/package/vega-dataflow | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-encode | 5.2.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-encode | runtime; no EOL published locally; Dependabot tracks releases |
 | vega-event-selector | 4.0.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-event-selector | runtime; no EOL published locally; Dependabot tracks releases |
 | vega-expression | 6.2.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-expression | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-force | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-force | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-format | 2.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-format | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-functions | 6.2.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-functions | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-geo | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-geo | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-hierarchy | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-hierarchy | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-interpreter | 2.3.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-interpreter | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-label | 2.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-label | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-expression | 6.2.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-expression | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-force | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-force | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-format | 2.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-format | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-functions | 6.2.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-functions | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-geo | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-geo | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-hierarchy | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-hierarchy | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-interpreter | 2.3.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-interpreter | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-label | 2.1.5 | BSD-3-Clause | https://www.npmjs.com/package/vega-label | runtime; no EOL published locally; Dependabot tracks releases |
 | vega-lite | 6.5.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-lite | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-loader | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-loader | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-parser | 7.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-parser | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-projection | 2.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-projection | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-regression | 2.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-regression | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-runtime | 7.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-runtime | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-scale | 8.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-scale | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-scenegraph | 5.3.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-scenegraph | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-selections | 6.1.5 | BSD-3-Clause | https://www.npmjs.com/package/vega-selections | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-statistics | 2.0.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-statistics | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-time | 3.3.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-time | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-transforms | 5.2.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-transforms | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-typings | 2.3.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-typings | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-loader | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-loader | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-parser | 7.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-parser | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-projection | 2.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-projection | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-regression | 2.1.5 | BSD-3-Clause | https://www.npmjs.com/package/vega-regression | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-runtime | 7.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-runtime | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-scale | 8.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-scale | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-scenegraph | 5.3.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-scenegraph | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-selections | 6.1.6 | BSD-3-Clause | https://www.npmjs.com/package/vega-selections | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-statistics | 2.0.1 | BSD-3-Clause | https://www.npmjs.com/package/vega-statistics | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-time | 3.3.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-time | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-transforms | 5.2.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-transforms | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-typings | 2.3.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-typings | runtime; no EOL published locally; Dependabot tracks releases |
 | vega-util | 2.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-util | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-view | 6.2.0 | BSD-3-Clause | https://www.npmjs.com/package/vega-view | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-view-transforms | 5.2.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-view-transforms | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-voronoi | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-voronoi | runtime; no EOL published locally; Dependabot tracks releases |
-| vega-wordcloud | 5.1.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-wordcloud | runtime; no EOL published locally; Dependabot tracks releases |
-| vite | 8.3.8 | MIT | https://www.npmjs.com/package/vite | dev-only; no EOL published locally; Dependabot tracks releases |
+| vega-util | 2.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-util | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-view | 6.2.2 | BSD-3-Clause | https://www.npmjs.com/package/vega-view | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-view-transforms | 5.2.3 | BSD-3-Clause | https://www.npmjs.com/package/vega-view-transforms | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-voronoi | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-voronoi | runtime; no EOL published locally; Dependabot tracks releases |
+| vega-wordcloud | 5.1.4 | BSD-3-Clause | https://www.npmjs.com/package/vega-wordcloud | runtime; no EOL published locally; Dependabot tracks releases |
+| vite | 8.4.3 | MIT | https://www.npmjs.com/package/vite | dev-only; no EOL published locally; Dependabot tracks releases |
 | vitest | 5.1.2 | MIT | https://www.npmjs.com/package/vitest | dev-only; no EOL published locally; Dependabot tracks releases |
 | vitest-axe | 0.1.0 | MIT | https://www.npmjs.com/package/vitest-axe | dev-only; 0.x: minor releases may break; no support window recorded |
 | w3c-xmlserializer | 6.0.0 | MIT | https://www.npmjs.com/package/w3c-xmlserializer | dev-only; no EOL published locally; Dependabot tracks releases |
 | webidl-conversions | 8.0.1 | BSD-2-Clause | https://www.npmjs.com/package/webidl-conversions | dev-only; no EOL published locally; Dependabot tracks releases |
 | whatwg-mimetype | 5.0.0 | MIT | https://www.npmjs.com/package/whatwg-mimetype | dev-only; no EOL published locally; Dependabot tracks releases |
-| whatwg-url | 17.3.0 | MIT | https://www.npmjs.com/package/whatwg-url | dev-only; no EOL published locally; Dependabot tracks releases |
+| whatwg-url | 17.3.2 | MIT | https://www.npmjs.com/package/whatwg-url | dev-only; no EOL published locally; Dependabot tracks releases |
 | which | 2.0.2 | ISC | https://www.npmjs.com/package/which | dev-only; no EOL published locally; Dependabot tracks releases |
 | why-is-node-running | 3.2.1 | MIT | https://www.npmjs.com/package/why-is-node-running | dev-only; no EOL published locally; Dependabot tracks releases |
 | word-wrap | 1.2.5 | MIT | https://www.npmjs.com/package/word-wrap | dev-only; no EOL published locally; Dependabot tracks releases |

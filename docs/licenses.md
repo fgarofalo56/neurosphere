@@ -33,18 +33,18 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | attrs | 26.1.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-core | 1.41.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-core-tracing-opentelemetry | 1.0.0b13 | MIT | runtime | pre-release version; no support window recorded |
-| azure-cosmos | 4.17.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| azure-cosmos | 4.17.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-eventhub | 5.15.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-eventhub-checkpointstoreblob-aio | 1.2.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| azure-identity | 1.27.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| azure-monitor-opentelemetry | 1.8.12 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| azure-monitor-opentelemetry-exporter | 1.0.0b59 | MIT | runtime | pre-release version; no support window recorded |
+| azure-identity | 1.27.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| azure-monitor-opentelemetry | 1.8.13 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| azure-monitor-opentelemetry-exporter | 1.0.0b61 | MIT | runtime | pre-release version; no support window recorded |
 | azure-search-documents | 12.1.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | azure-storage-blob | 12.31.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | black | 26.10.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | boolean-py | 5.0 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
-| boto3 | 1.44.13 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| botocore | 1.44.15 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| boto3 | 1.45.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| botocore | 1.45.6 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | cachecontrol | 0.14.4 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | certifi | 2026.10.19 | MPL-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | cffi | 2.1.1 | MIT-0 | runtime | no EOL published locally; Dependabot tracks releases |
@@ -55,24 +55,24 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | cyclonedx-python-lib | 11.12.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | datamodel-code-generator | 0.86.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | defusedxml | 0.7.1 | PSF-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
-| fastapi | 0.165.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
+| fastapi | 0.165.2 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | filelock | 4.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | genson | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | google-api-core | 2.46.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| google-auth | 2.63.4 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-auth | 2.63.7 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | google-cloud-core | 2.9.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| google-cloud-storage | 3.18.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| google-cloud-storage | 3.18.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | google-crc32c | 1.9.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | google-resumable-media | 2.11.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | googleapis-common-protos | 1.76.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | h11 | 0.16.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | httpcore | 1.0.9 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | httpcore2 | 2.16.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| httpx | 0.28.1 | BSD-3-Clause | runtime | 0.x: minor releases may break; no support window recorded |
+| httpx | 0.29.0 | BSD-3-Clause | runtime | 0.x: minor releases may break; no support window recorded |
 | httpx2 | 2.16.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | httpx2-jsfetch | 1.0 | BSD-3-Clause | runtime | PyPI license_expression, https://pypi.org/project/httpx2-jsfetch/1.0/, retrieved 2026-10-22; locked only for sys_platform == 'emscripten' (mcp -> httpx2, PRP-22) |
-| hypothesis | 6.170.22 | MPL-2.0 | dev-only | dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
+| hypothesis | 6.173.3 | MPL-2.0 | dev-only | dev-only: MPL-2.0 is file-level copyleft (ADR-0002) |
 | idna | 3.20 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | inflect | 7.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | iniconfig | 2.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -127,29 +127,29 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | neurosphere-workspace | 0.0.0 | first-party | first-party | workspace member |
 | nodeenv | 1.11.0 | BSD | dev-only | no EOL published locally; Dependabot tracks releases |
 | oauthlib | 4.0.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-api | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-exporter-http-transport | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-exporter-otlp-common | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-exporter-otlp-proto-common | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-exporter-otlp-proto-http | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-instrumentation | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-asgi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-dbapi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-django | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-fastapi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-flask | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-httpx | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-logging | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-psycopg2 | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-requests | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-urllib | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-urllib3 | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-instrumentation-wsgi | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-proto | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-resource-detector-azure | 0.3.0 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
-| opentelemetry-sdk | 1.45.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| opentelemetry-semantic-conventions | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
-| opentelemetry-util-http | 0.66b2 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-api | 1.45.3 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-http-transport | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-common | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-exporter-otlp-proto-common | 1.45.3 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-exporter-otlp-proto-http | 1.45.3 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-instrumentation | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-asgi | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-dbapi | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-django | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-fastapi | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-flask | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-httpx | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-logging | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-psycopg2 | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-requests | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-urllib | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-urllib3 | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-instrumentation-wsgi | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-proto | 1.45.3 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-resource-detector-azure | 0.4.0 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
+| opentelemetry-sdk | 1.45.3 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
+| opentelemetry-semantic-conventions | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
+| opentelemetry-util-http | 0.66b3 | Apache-2.0 | runtime | pre-release version; no support window recorded |
 | packageurl-python | 0.17.6 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | pathspec | 1.1.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -169,7 +169,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | pycparser | 3.11 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | pydantic | 2.14.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | pydantic-core | 2.50.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| pydantic-settings | 2.16.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| pydantic-settings | 2.16.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | pygments | 2.21.0 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | pyjwt | 2.15.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | pyparsing | 3.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -181,14 +181,14 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | python-multipart | 0.0.32 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
 | pytokens | 0.4.1 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | pywin32 | 312 | PSF-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
-| pyyaml | 6.0.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| pyyaml | 6.0.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | referencing | 0.37.0 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | requests | 2.34.2 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | requests-oauthlib | 2.0.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
 | respx | 0.23.1 | BSD-3-Clause | dev-only | 0.x: minor releases may break; no support window recorded |
 | rich | 15.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | rpds-py | 2026.9.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| ruff | 0.17.6 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
+| ruff | 0.17.8 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | s3transfer | 0.19.3 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
 | six | 1.17.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | sortedcontainers | 2.4.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -202,34 +202,30 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | typing-inspection | 0.4.4 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | urllib3 | 2.8.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | uvicorn | 0.54.0 | BSD-3-Clause | runtime | 0.x: minor releases may break; no support window recorded |
-| websockets | 16.1.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| websockets | 17.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | wrapt | 2.5.0 | BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 
-## npm (pnpm-lock.yaml) - 452 packages
+## npm (pnpm-lock.yaml) - 449 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
 | @adobe/css-tools | 4.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @apidevtools/json-schema-ref-parser | 11.9.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
-| @azure/msal-browser | 5.30.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @azure/msal-common | 16.17.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @azure/msal-react | 5.8.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @azure/msal-browser | 5.31.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @azure/msal-common | 16.18.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @azure/msal-react | 5.9.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @babel/code-frame | 7.29.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.10 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @babel/runtime | 7.29.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @cacheable/memory | 2.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @cacheable/utils | 2.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @emnapi/core | 2.0.0-beta.2 | MIT | dev-only | pre-release version; no support window recorded |
-| @emnapi/runtime | 2.0.0-beta.2 | MIT | dev-only | pre-release version; no support window recorded |
-| @emnapi/wasi-threads | 2.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @cacheable/memory | 2.2.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @cacheable/utils | 2.5.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @emotion/hash | 0.9.2 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | @eslint-community/eslint-utils | 4.10.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @eslint-community/regexpp | 4.12.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @eslint-community/regexpp | 4.12.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @eslint/config-array | 0.23.6 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
+| @eslint/config-array | 0.23.7 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | @eslint/config-helpers | 0.7.0 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | @eslint/core | 1.2.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | @eslint/js | 10.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -316,12 +312,12 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @humanfs/types | 0.15.0 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
 | @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
-| @inquirer/ansi | 2.0.9 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @inquirer/confirm | 6.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @inquirer/core | 12.0.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @inquirer/figures | 2.0.9 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @inquirer/type | 4.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| @inquirer/ansi | 2.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @inquirer/confirm | 6.4.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @inquirer/core | 12.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @inquirer/figures | 2.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @inquirer/type | 4.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @isaacs/nonrecursive-glob-match | 1.1.9 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | @jridgewell/resolve-uri | 3.1.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @jridgewell/trace-mapping | 0.3.31 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
@@ -329,66 +325,62 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | @keyv/bigmap | 1.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @keyv/serialize | 1.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @msw/url | 0.1.3 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
-| @mswjs/interceptors | 0.45.12 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
-| @napi-rs/wasm-runtime | 1.2.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @mswjs/interceptors | 0.45.15 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | @open-draft/until | 3.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @oxc-project/types | 0.156.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
-| @playwright/test | 1.65.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| @oxc-project/types | 0.161.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
+| @playwright/test | 1.66.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | @remix-run/route-pattern | 0.22.1 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
-| @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-android-arm64 | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-darwin-x64 | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-freebsd-x64 | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-linux-x64-musl | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-wasm32-wasi | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @rolldown/pluginutils | 1.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-android-arm-eabi | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-android-arm64 | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-darwin-arm64 | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-darwin-x64 | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-freebsd-x64 | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm-gnueabihf | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm64-gnu | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-arm64-musl | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-ppc64-gnu | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-s390x-gnu | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-x64-gnu | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-linux-x64-musl | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-openharmony-arm64 | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-wasm32-wasi | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-win32-arm64-msvc | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/binding-win32-x64-msvc | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @rolldown/pluginutils | 1.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @swc/helpers | 0.5.24 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |
-| @tanstack/query-core | 5.108.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @tanstack/react-query | 5.108.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @tanstack/query-core | 5.108.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @tanstack/react-query | 5.108.9 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @testing-library/dom | 10.4.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @testing-library/jest-dom | 7.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @testing-library/jest-dom | 8.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @testing-library/react | 16.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @testing-library/user-event | 14.6.13 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @tybys/wasm-util | 0.10.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
+| @testing-library/user-event | 14.6.15 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/aria-query | 5.0.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/chai | 5.2.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/debug | 4.1.13 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/deep-eql | 4.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/esrecurse | 4.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/estree | 1.0.10 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| @types/estree | 1.0.11 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @types/estree | 1.0.11 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/geojson | 7946.0.16 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/json-schema | 7.0.15 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/lodash | 4.17.26 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @types/ms | 2.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/node | 26.6.11 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @types/react | 19.3.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| @types/node | 26.6.12 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @types/react | 19.3.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/react-dom | 19.3.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | @types/set-cookie-parser | 2.4.10 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/eslint-plugin | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/parser | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/project-service | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/scope-manager | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/type-utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/types | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/typescript-estree | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/utils | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @typescript-eslint/visitor-keys | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| @vitejs/plugin-react | 6.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/eslint-plugin | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/parser | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/project-service | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/scope-manager | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/tsconfig-utils | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/type-utils | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/types | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/typescript-estree | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/utils | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @typescript-eslint/visitor-keys | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| @vitejs/plugin-react | 6.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @vitest/mocker | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | @vitest/spy | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| acorn | 8.19.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| acorn | 8.19.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | acorn-jsx | 5.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ajv | 6.15.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ajv | 8.20.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -403,41 +395,43 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | axe-core | 4.14.0 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | axe-core | 4.14.1 | MPL-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | balanced-match | 4.0.4 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| bcp-47 | 2.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| bcp-47-match | 2.0.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| brace-expansion | 5.0.13 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| cacheable | 2.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| bcp-47 | 3.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| bcp-47-match | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| brace-expansion | 5.1.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| cacheable | 2.6.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | chai | 6.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | chalk | 5.6.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| character-entities | 2.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | cli-width | 4.1.0 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | cliui | 9.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
 | commander | 2.20.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | commander | 7.2.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| cookie | 2.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| cookie | 2.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | cookie-es | 3.1.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | cross-spawn | 7.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | css.escape | 1.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | csstype | 3.2.4 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | d3-array | 3.2.4 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-color | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-delaunay | 6.0.4 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-dispatch | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-dsv | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-ease | 3.0.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-force | 3.0.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-format | 3.1.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-geo | 3.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-geo-projection | 4.0.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-hierarchy | 3.1.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-interpolate | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-path | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-quadtree | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-scale | 4.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-scale-chromatic | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-shape | 3.2.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-time | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-time-format | 4.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| d3-timer | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-array | 3.2.5 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-color | 3.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-delaunay | 6.0.6 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-dispatch | 3.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-dsv | 3.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-ease | 3.0.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-force | 3.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-format | 3.1.3 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-geo | 3.1.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-geo-projection | 4.0.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-hierarchy | 3.1.3 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-interpolate | 3.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-path | 3.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-quadtree | 3.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-scale | 4.0.3 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-scale-chromatic | 3.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-shape | 3.2.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-time | 3.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-time-format | 4.1.1 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
+| d3-timer | 3.0.2 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
 | data-urls | 8.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | debug | 4.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | decimal.js | 10.6.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -455,13 +449,12 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | es-module-lexer | 2.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | escalade | 3.2.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | escape-string-regexp | 4.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| eslint | 10.15.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| eslint-scope | 9.1.2 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
+| eslint | 10.17.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| eslint-scope | 9.1.3 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | espree | 11.2.0 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | esquery | 1.7.0 | BSD-3-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
-| esrecurse | 4.3.0 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | estraverse | 5.3.0 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | estree-walker | 3.0.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | esutils | 2.0.3 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
@@ -477,8 +470,8 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | fdir | 6.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | file-entry-cache | 11.1.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | find-up | 5.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| flat-cache | 6.1.23 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| flatted | 3.4.4 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
+| flat-cache | 6.1.25 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| flatted | 3.6.1 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | fsevents | 2.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | get-caller-file | 2.0.5 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
 | get-east-asian-width | 1.7.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -488,13 +481,14 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | graphology-utils | 2.5.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | graphql | 16.14.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | hashery | 1.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| hashery | 3.0.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | headers-polyfill | 5.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | hookified | 1.15.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| hookified | 2.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| hookified | 3.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | html-encoding-sniffer | 7.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | iconv-lite | 0.6.3 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | ignore | 5.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| ignore | 7.0.17 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| ignore | 7.0.18 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | imurmurhash | 0.1.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | indent-string | 4.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | internmap | 2.0.3 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
@@ -509,7 +503,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | js-tokens | 4.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | js-yaml | 4.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | js-yaml | 5.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| jsdom | 31.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| jsdom | 31.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | json-schema-to-typescript | 16.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | json-schema-traverse | 0.4.1 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | json-schema-traverse | 1.0.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -533,16 +527,17 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | locate-path | 6.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | lodash | 4.18.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | lodash-es | 4.18.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| lru-cache | 11.5.3 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| lru-cache | 11.6.2 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | lz-string | 1.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | magic-string | 1.4.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | min-indent | 1.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| minimatch | 11.0.9 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| minimatch | 11.0.18 | BlueOak-1.0.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | minimist | 1.2.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ms | 2.1.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| msw | 3.0.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| msw | 3.0.11 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | mute-stream | 3.0.0 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | nanoid | 3.3.20 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| napi-windows-process-start-time | 0.1.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | natural-compare | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | obug | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | optionator | 0.9.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
@@ -555,23 +550,23 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | path-key | 3.1.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | picocolors | 1.1.1 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | picomatch | 4.0.7 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| playwright | 1.65.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
-| playwright-core | 1.65.1 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
-| postcss | 8.5.32 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| playwright | 1.66.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| playwright-core | 1.66.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| postcss | 8.5.35 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | prelude-ls | 1.2.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| prettier | 3.10.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| prettier | 3.10.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | pretty-format | 27.5.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | punycode | 2.3.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| qified | 0.10.1 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
+| qified | 0.13.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | react | 19.3.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | react-dom | 19.3.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | react-is | 17.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| react-router | 8.5.3 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| react-router | 8.5.5 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | redent | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | require-from-string | 2.0.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| rettime | 0.11.12 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
+| rettime | 0.11.13 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | robust-predicates | 3.0.3 | Unlicense | runtime | no EOL published locally; Dependabot tracks releases |
-| rolldown | 1.2.19 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| rolldown | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | rtl-css-js | 1.16.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | rw | 1.3.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | safer-buffer | 2.1.2 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -581,9 +576,9 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | set-cookie-parser | 3.1.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | shebang-command | 2.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | shebang-regex | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| sigma | 4.0.6 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| sigma | 4.1.1 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | signal-exit | 4.1.0 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
-| source-map-js | 1.2.2 | BSD-3-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
+| source-map-js | 1.3.0 | BSD-3-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | std-env | 4.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | string-width | 7.2.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | string-width | 8.3.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
@@ -598,7 +593,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | tldts | 7.4.18 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | tldts-core | 7.4.18 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | topojson-client | 3.1.0 | ISC | runtime | no EOL published locally; Dependabot tracks releases |
-| tough-cookie | 6.0.2 | BSD-3-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
+| tough-cookie | 6.1.1 | BSD-3-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | tr46 | 7.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | ts-api-utils | 2.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | tslib | 2.8.1 | 0BSD | runtime | no EOL published locally; Dependabot tracks releases |
@@ -606,51 +601,53 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | type-check | 0.4.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | type-fest | 5.10.0 | (MIT OR CC0-1.0) | dev-only | no EOL published locally; Dependabot tracks releases |
 | typescript | 6.0.3 | Apache-2.0 | dev-only | pinned 6.0.x; TS 7 incompatible with typescript-eslint (ADR-0002) |
-| typescript-eslint | 8.74.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| undici | 8.12.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| typescript-eslint | 8.76.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| undici | 8.14.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | undici-types | 8.9.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| until-async | 3.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| until-async | 3.0.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | uri-js | 4.4.1 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | use-sync-external-store | 1.7.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
-| vega | 6.4.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega | 6.4.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-canvas | 2.0.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-crossfilter | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-dataflow | 6.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-encode | 5.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-crossfilter | 5.1.5 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-dataflow | 6.1.5 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-encode | 5.2.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-event-selector | 4.0.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-expression | 6.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-force | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-format | 2.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-functions | 6.2.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-geo | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-hierarchy | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-interpreter | 2.3.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-label | 2.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-expression | 6.2.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-force | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-format | 2.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-functions | 6.2.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-geo | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-hierarchy | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-interpreter | 2.3.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-label | 2.1.5 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-lite | 6.5.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-loader | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-parser | 7.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-projection | 2.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-regression | 2.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-runtime | 7.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-scale | 8.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-scenegraph | 5.3.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-selections | 6.1.5 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-statistics | 2.0.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-time | 3.3.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-transforms | 5.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-typings | 2.3.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-loader | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-parser | 7.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-projection | 2.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-regression | 2.1.5 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-runtime | 7.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-scale | 8.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-scenegraph | 5.3.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-selections | 6.1.6 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-statistics | 2.0.1 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-time | 3.3.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-transforms | 5.2.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-typings | 2.3.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | vega-util | 2.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-view | 6.2.0 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-view-transforms | 5.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-voronoi | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vega-wordcloud | 5.1.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
-| vite | 8.3.8 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| vega-util | 2.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-view | 6.2.2 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-view-transforms | 5.2.3 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-voronoi | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vega-wordcloud | 5.1.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| vite | 8.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | vitest | 5.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | vitest-axe | 0.1.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | w3c-xmlserializer | 6.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | webidl-conversions | 8.0.1 | BSD-2-Clause | dev-only | no EOL published locally; Dependabot tracks releases |
 | whatwg-mimetype | 5.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| whatwg-url | 17.3.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| whatwg-url | 17.3.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | which | 2.0.2 | ISC | dev-only | no EOL published locally; Dependabot tracks releases |
 | why-is-node-running | 3.2.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | word-wrap | 1.2.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
