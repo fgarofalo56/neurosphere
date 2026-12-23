@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import AsyncIterator, Mapping
 from typing import Any
 
+import pytest
 from copilot_api_harness import (  # pyright: ignore[reportMissingImports]
     FINANCE,
     OPERATIONS,
@@ -136,6 +137,14 @@ async def test_an_invented_argument_ends_the_turn_even_beside_misplaced_ones() -
         assert len(model.requests) == 1
 
 
+async def test_a_misplaced_filter_on_another_domain_gets_no_second_try() -> None:
+    world = make_world()
+    model = ScriptedAdapter(call("search_catalog", query_args("agent", domain=OPERATIONS)))
+    turn = await run_turn(make_engine(model, world), analyst())  # finance only
+    assert reason_of(turn.terminal.payload) == "domain_out_of_scope"
+    assert len(model.requests) == 1 and world.domains_asked() == set()
+
+
 async def test_a_corrected_call_is_checked_from_the_start() -> None:
     """The retry gets no trust from the first call: scope and domain checks still end the turn."""
     for second, reason in (
@@ -155,6 +164,20 @@ async def test_query_text_beside_an_undeclared_argument_is_still_denied() -> Non
     model = ScriptedAdapter(call("search_catalog", {"query": "SELECT 1", "operation": "list"}))
     turn = await run_turn(make_engine(model, make_world()), analyst())
     assert reason_of(turn.terminal.payload) == "raw_query_refused"
+
+
+async def test_the_log_line_names_known_arguments_only(caplog: pytest.LogCaptureFixture) -> None:
+    model = ScriptedAdapter(
+        call("search_catalog", query_args("agent"), "c1"),
+        call("search_catalog", {"operation": "list", "leaked_words\n": 1}, "c2"),
+    )
+    with caplog.at_level("WARNING", logger="neurosphere.copilot.tools"):
+        await run_turn(make_engine(model, make_world()), analyst())
+    lines = [r.getMessage() for r in caplog.records if "tool call refused" in r.getMessage()]
+    assert len(lines) == 2
+    assert "tool=search_catalog reason=argument_not_allowed" in lines[0]
+    assert "operation" in lines[0] and "budget" in lines[0]
+    assert lines[1].endswith("keys=operation,<undeclared>")
 
 
 async def test_repeated_malformed_calls_stop_at_the_iteration_budget() -> None:

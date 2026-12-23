@@ -52,3 +52,13 @@ def test_the_example_values_pass_the_handler_rules() -> None:
     walk = examples["graph_query"]
     assert set(walk["traversal"]["relations"]) <= set(graph.COPILOT_RELATIONS)
     assert 1 <= walk["budget"]["max_depth"] <= graph.MAX_GRAPH_DEPTH
+
+
+@pytest.mark.parametrize("direction", ["outgoing", "incoming"])
+def test_the_directions_named_for_impact_paths_are_accepted(direction: str) -> None:
+    usage = graph._USAGE  # pyright: ignore[reportPrivateUsage]
+    assert "direction outgoing or incoming" in usage
+    example = _example(usage)
+    example["query"]["operation"] = "impact_paths"
+    example["query"]["traversal"]["direction"] = direction
+    graph.GraphQueryArgs.model_validate(example)

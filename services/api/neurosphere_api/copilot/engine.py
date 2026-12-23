@@ -702,7 +702,10 @@ class CopilotEngine:
             return None, self._chart(call.arguments, state)
         args: Mapping[str, object] = call.arguments
         if call.tool_name in registry.names:
-            if any(d not in scope.allowed_domains for d in domain_filter_values(args)):
+            # The second reading covers query fields sent one level too high: another domain is
+            # a policy refusal wherever the filter sits, not a mistake to correct.
+            asked = (*domain_filter_values(args), *domain_filter_values({"query": args}))
+            if any(d not in scope.allowed_domains for d in asked):
                 raise _DeniedError("domain_out_of_scope")
             if context.narrowed and isinstance(args.get("query"), Mapping):
                 args = rewrite_domain_filter(args, context.applied_domains)

@@ -107,7 +107,8 @@ class ToolDependencies:
 # ``test_tool_usage_examples.py`` validates each example against the tool's argument model.
 _LIST_USAGE = (
     " Put every query field inside `query`, never at the top level. operation is list, "
-    "max_depth is 0, and only lifecycle_status can be filtered. Example arguments: "
+    "max_depth is 0, and only lifecycle_status and domain_id can be filtered. "
+    "Example arguments: "
     '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "agent", '
     '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
 )
@@ -121,7 +122,8 @@ _COST_USAGE = (
 )
 _RECOMMENDATION_USAGE = (
     " Put every query field inside `query`, never at the top level. operation is list, entity is "
-    "recommendation, max_depth is 0, and only one kind can be filtered. Example arguments: "
+    "recommendation, max_depth is 0, and only kind and domain_id can be filtered. "
+    "Example arguments: "
     '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "recommendation", '
     '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
 )

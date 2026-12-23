@@ -200,7 +200,7 @@ def _nested_field_names(args_model: type[ToolArgs]) -> frozenset[str]:
 
 def _safe_names(keys: list[str]) -> tuple[str, ...]:
     """Bounded, charset-restricted key names; anything odd is replaced, never echoed."""
-    names = [k[:_MAX_KEY_LENGTH] if _SAFE_KEY.match(k) else "<unprintable>" for k in keys]
+    names = [k[:_MAX_KEY_LENGTH] if _SAFE_KEY.fullmatch(k) else "<unprintable>" for k in keys]
     return tuple(names[:_MAX_LOGGED_KEYS])
 
 
@@ -220,6 +220,11 @@ class ToolRegistry:
         if len(set(names)) != len(names):
             raise ValueError("duplicate tool name")
         self._specs: Mapping[str, ToolSpec] = {s.name: s for s in specs}
+        known: set[str] = set()
+        for spec in self._specs.values():
+            known.update(spec.args_model.model_fields)
+            known.update(_nested_field_names(spec.args_model))
+        self._known_keys = frozenset(known)
         self._sink = sink
         self._observer = observer
         self._hook = decision_hook
@@ -382,12 +387,17 @@ class ToolRegistry:
     def _refuse(self, tool: str, reason: str, keys: list[str], scope: IdentityScope) -> None:
         names = _safe_names(keys)
         # In the message too: a plain log handler drops ``extra``, which left the hosted log
-        # without the tool or the reason (issue 511). Names are charset-restricted and bounded.
+        # without the tool or the reason (issue 511). Only names this server knows are spelled
+        # out there: an invented name is model text and could itself carry data.
+        shown = [
+            n if n in self._known_keys or _normalize(n) in SCOPE_SHAPED_KEYS else "<undeclared>"
+            for n in names
+        ]
         logger.warning(
             "copilot tool call refused: tool=%s reason=%s keys=%s",
             tool,
             reason,
-            ",".join(names) or "-",
+            ",".join(shown) or "-",
             extra={
                 "tool": tool,
                 "reason": reason,

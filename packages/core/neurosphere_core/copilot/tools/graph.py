@@ -180,7 +180,7 @@ class GraphQueryArgs(ToolArgs):
 _USAGE = (
     " Put every query field inside `query`; only access_mode (read, write or any) sits beside it. "
     "neighbors and impact_paths need a traversal and max_depth 1 or more; impact_paths needs "
-    "direction out or in. Example arguments: "
+    "direction outgoing or incoming. Example arguments: "
     '{"query": {"schema_version": "1.0.0", "operation": "neighbors", "entity": "agent", '
     '"traversal": {"start_ids": ["<an id a tool returned>"], "relations": ["uses_model"], '
     '"direction": "both"}, "budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 1}}}'
