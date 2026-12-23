@@ -1,6 +1,7 @@
 """``AzureMonitorAiPoller``: one tick reads GenAI spans from each configured workspace.
 
-Per workspace and per kind (``APP_GENAI_DEPENDENCIES``, ``APP_GENAI_REQUESTS``) one connector poll
+Per workspace and per kind (``APP_GENAI_DEPENDENCIES``, ``APP_GENAI_REQUESTS``, and
+``FOUNDRY_REQUESTS`` when ``read_foundry_requests`` is set) one connector poll
 runs from a stored watermark (minus the overlap) or from the first-poll lookback. Rows are mapped
 with ``map_genai_row`` and posted to the ingest edge as CloudEvents under a registered producer,
 exactly like the gateway poller. The connector's ``next_watermark`` is committed ONLY after every
@@ -30,6 +31,7 @@ from neurosphere_connector_azure_monitor import (
     PollBounds,
     PollResult,
     SourceKind,
+    map_foundry_request_row,
     map_genai_row,
 )
 from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
@@ -189,7 +191,10 @@ class AzureMonitorAiPoller:
             self._status = RunObservation("idle", "no_workspaces")
             return
         state = _Tick()
-        units = [(workspace, kind) for workspace in workspaces for kind in GENAI_KINDS]
+        kinds = GENAI_KINDS
+        if cfg.read_foundry_requests:
+            kinds = (*GENAI_KINDS, SourceKind.FOUNDRY_REQUESTS)
+        units = [(workspace, kind) for workspace in workspaces for kind in kinds]
         offset = self._offset % len(units)
         for step, (workspace, kind) in enumerate(units[offset:] + units[:offset]):
             if state.stop:
@@ -258,7 +263,7 @@ class AzureMonitorAiPoller:
             await connector.close()
 
         state.queries += max(1, result.requests_made)
-        events = self._map(state, result)
+        events = self._map(state, result, kind)
         state.rows += len(result.records)
 
         remaining_events = cfg.max_events_per_tick - state.events_posted
@@ -291,19 +296,28 @@ class AzureMonitorAiPoller:
         state.ok_units += 1
         self._note_partial(state, result, index, budget_limited=pages < full_pages)
 
-    def _map(self, state: _Tick, result: PollResult) -> list[dict[str, Any]]:
+    def _map(self, state: _Tick, result: PollResult, kind: SourceKind) -> list[dict[str, Any]]:
         cfg = self._settings
         events: list[dict[str, Any]] = []
         for row in result.records:
             try:
-                telemetry = map_genai_row(
-                    row,
-                    cloud=self._cloud,
-                    customer_id=self._customer_id,
-                    source_id=cfg.source_id,
-                    domain_id=self._domain_id,
-                    app_role_names=cfg.roles,
-                )
+                if kind is SourceKind.FOUNDRY_REQUESTS:
+                    telemetry = map_foundry_request_row(
+                        row,
+                        cloud=self._cloud,
+                        customer_id=self._customer_id,
+                        source_id=cfg.source_id,
+                        domain_id=self._domain_id,
+                    )
+                else:
+                    telemetry = map_genai_row(
+                        row,
+                        cloud=self._cloud,
+                        customer_id=self._customer_id,
+                        source_id=cfg.source_id,
+                        domain_id=self._domain_id,
+                        app_role_names=cfg.roles,
+                    )
             except GenAiRowSkipped:
                 state.rows_skipped += 1
                 continue

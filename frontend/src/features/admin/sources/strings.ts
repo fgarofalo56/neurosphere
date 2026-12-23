@@ -213,7 +213,7 @@ export const CONNECTOR_STRINGS = {
   },
   settingsHint: "Scalar values only. Names such as secret, token or key are refused by the API.",
   azureMonitorHint:
-    "For Azure Monitor: workspace_ids (1 to 4 workspace GUIDs, comma separated), interval_seconds (60 or more), producer_id, source_id and api_base_url. The credential is the Key Vault reference of the producer secret; a managed identity is refused. One domain only.",
+    "For Azure Monitor: workspace_ids (1 to 4 workspace GUIDs, comma separated), interval_seconds (60 or more), producer_id, source_id and api_base_url. Add read_foundry_requests=true to read model calls from the Foundry request log too; leave it out if the same applications already send GenAI spans, or calls are counted twice. The credential is the Key Vault reference of the producer secret; a managed identity is refused. One domain only.",
   settingsInvalid: "Each line must look like name=value with a lower-case name.",
   restartNote:
     "Changes apply after the API and workers restart. For a Key Vault reference, grant the runtime identity the Key Vault Secrets User role on that vault.",

@@ -2,8 +2,8 @@
 
 The `azure_monitor_ai` worker role (PRP-141) reads GenAI spans that a workload already sends to a
 workspace-based Application Insights resource, and posts them to the ingest edge as ordinary
-telemetry events under the source `azure-monitor-ai`. Nothing here was run against Azure: the live
-gate is OPEN (`docs/evidence/PRP-141/README.md`). Commercial only for the gate; Government is below.
+telemetry events under the source `azure-monitor-ai`. With `read_foundry_requests=true` it also
+reads model calls from the Foundry request log. The role has no live gate result: the gate is OPEN (`docs/evidence/PRP-141/README.md`). Commercial only for the gate; Government is below.
 
 ## 1. What is read and never read
 
@@ -22,6 +22,13 @@ messages, system instructions, tool definitions, tool call arguments and results
 explanations, `gen_ai.conversation.id`, user and end-user ids, email, name, client address,
 `Status.message`, command text, target hosts and URLs, the trace, exception and event tables.
 Content recording on the workload is **not required** and is never read; leave it off.
+
+With `read_foundry_requests=true` the role also reads the `RequestResponse` resource log that a
+Foundry account sends to the workspace (`AzureDiagnostics`): time, correlation id, duration, HTTP
+status, model name and version, input and output tokens. The caller's object id and IP address are
+in the same log and are never selected; the log has no message content. These rows name no agent
+and no trace, so they fill latency, error and per-model token figures, not trace replay. Cost
+figures come from the cost ledger (a billing export or gateway cost records), not from here.
 
 When a row carries `ItemCount` above 1 the event records `sampling.rate = 1 / count`; counts are
 never multiplied up.
@@ -62,8 +69,8 @@ assignment can take up to 10 minutes to apply.
    (`docs/runbooks/connector-config.md` section 2).
 2. Open Admin, Sources, Connectors, and connect the source `azure_monitor_ai`. Settings:
    `workspace_ids` (1 to 4 workspace GUIDs), one domain, `producer_id`, `source_id`
-   (`azure-monitor-ai`), the credential as a `key_vault_secret` reference, and any guard from
-   section 6. Only one configuration of this kind is allowed per customer.
+   (`azure-monitor-ai`), the credential as a `key_vault_secret` reference, and any setting from
+   section 6 (`read_foundry_requests` among them; read section 7 before turning it on). Only one configuration of this kind is allowed per customer.
 3. **Restart the workers.** The stored configuration is read at start; there is no hot reload.
 4. Wait one interval (default 5 minutes) and read the status (section 5).
 
@@ -112,7 +119,8 @@ Defaults and bounds (settings `NS_AZURE_MONITOR_AI_*`, or the same names in the 
 | `max_events_per_tick` | 20000 | 1 to 100000 |
 | `batch_size` | 100 | 1 to 500 |
 | `workspace_ids` | none | 1 to 4 GUIDs |
-| `app_role_names` | all | optional list; other roles are skipped after the query |
+| `app_role_names` | all | optional list; other roles are skipped after the query (spans only, not Foundry requests) |
+| `read_foundry_requests` | false | true also reads the Foundry request log |
 
 Change a guard by replacing the stored configuration in the console, then restart the workers.
 Re-reads are safe: event ids are deterministic, so the overlap does not double count.
@@ -122,6 +130,10 @@ The query cost on the Analytics plan is UNVERIFIED; keep the defaults until the 
 
 A workload that **also pushes OTLP** to the ingest edge is counted twice: the same span has the
 same event id under two source ids, and nothing detects it. Use one path per workload.
+
+The same holds for `read_foundry_requests`: turn it on only when the applications calling those
+Foundry accounts do not also send GenAI spans, push OTLP, or go through a gateway whose LLM logs
+are read. Each of those would record the same call a second time.
 
 The reader sets the external agent id from `gen_ai.agent.id` only. An agent that Foundry discovered
 is not matched automatically, because aliases are keyed by source id; until a steward declares one
