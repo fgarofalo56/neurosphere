@@ -22,6 +22,12 @@ export const STRINGS = {
   freshnessTitle: "Data freshness",
   analyticsTitle: "Analytics",
   totalLabel: "Total",
+  syntheticPrices: "synthetic price list, not real prices",
+  unpricedTitle: "Some calls have no price",
+  unpricedBody: "They are not counted in any spend figure.",
+  setPrices: "Set prices",
+  askAdminPrices: "Ask an administrator to add the missing prices.",
+  noSingleFigure: "No single figure for this range. See the chart.",
   incompleteDelta: "incomplete total",
   domainRequiredTitle: "Choose a domain",
   domainRequired: "Choose a domain to view this dashboard.",
@@ -48,7 +54,20 @@ export const STRINGS = {
 } as const;
 
 export function priceVersionText(pv: PriceVersion): string {
-  return `price version ${pv.id} (effective ${pv.effective_date})`;
+  const text = `price version ${pv.id} (effective ${pv.effective_date})`;
+  return pv.synthetic === true ? `${text}, synthetic` : text;
+}
+
+/** Visible suffix of a label whose figure rests on made-up prices. */
+export function syntheticLabel(label: string, synthetic: boolean): string {
+  return synthetic ? `${label}, ${STRINGS.syntheticPrices}` : label;
+}
+
+/** Names the one bucket a headline shows. Bucket starts are ISO 8601 UTC. */
+export function latestBucketLabel(label: string, t: string, grain: "day" | "hour"): string {
+  return grain === "day"
+    ? `${label}, latest day ${t.slice(0, 10)}`
+    : `${label}, latest hour ${t.slice(0, 16).replace("T", " ")} UTC`;
 }
 
 export function lagText(seconds: number): string {

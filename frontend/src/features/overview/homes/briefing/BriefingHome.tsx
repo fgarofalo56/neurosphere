@@ -17,6 +17,9 @@ import {
   type ChartSeries,
 } from "../../../../design-system";
 import { COST_DASHBOARD_PATH } from "../../../dashboards/paths";
+import { isUnpriced, seriesUsesSyntheticPrices } from "../../../dashboards/prices";
+import { STRINGS as DASHBOARD_STRINGS, syntheticLabel } from "../../../dashboards/strings";
+import { UnpricedNotice } from "../../../dashboards/UnpricedNotice";
 import type { Series } from "../../../dashboards/types";
 import { MAP_PATH } from "../../../map/paths";
 import { REVIEW_PATH } from "../../../review/paths";
@@ -156,7 +159,11 @@ function spendParts(rows: readonly Series[]): SpendPart[] {
     if (s.total.status !== "known" || s.total.value === null) continue;
     const amount =
       s.currency === null ? formatNumber(s.total.value) : formatCurrency(s.total.value, s.currency);
-    parts.push({ amount, basis: s.kind });
+    parts.push({
+      amount,
+      basis: s.kind,
+      ...(seriesUsesSyntheticPrices(s) ? { note: DASHBOARD_STRINGS.syntheticPrices } : {}),
+    });
   }
   return parts;
 }
@@ -235,7 +242,9 @@ function SpendingSection({
   const styles = useStyles();
   const isAdmin = useIsAdmin();
   const cost = useCostTile({ domainId });
-  const rows = (cost.data?.series ?? []).filter((s) => s.unit === "currency");
+  const all = (cost.data?.series ?? []).filter((s) => s.unit === "currency");
+  const rows = all.filter((s) => !isUnpriced(s));
+  const unpriced = rows.length < all.length;
   const parts = spendParts(rows);
   const series = chartSeries(rows);
   let body: ReactNode;
@@ -252,6 +261,8 @@ function SpendingSection({
     );
   } else if (cost.isPending) {
     body = <LoadingState label="Loading spending" variant="card" rows={3} />;
+  } else if (parts.length === 0 && unpriced) {
+    body = <UnpricedNotice />;
   } else if (parts.length === 0) {
     body =
       // Connecting a source is an administrator's job: anyone else is told to ask, not sent to
@@ -278,6 +289,7 @@ function SpendingSection({
             ariaLabel={S.spending.chartLabel}
           />
         ) : null}
+        {unpriced ? <UnpricedNotice /> : null}
       </div>
     );
   }
@@ -309,8 +321,10 @@ function BriefingBody({
   const approval = useAwaitingTile({ domainId, state: "awaiting_approval" });
   const confirmation = useAwaitingTile({ domainId, state: "awaiting_confirmation" });
 
-  const rows = (cost.data?.series ?? []).filter((s) => s.unit === "currency");
+  const all = (cost.data?.series ?? []).filter((s) => s.unit === "currency");
+  const rows = all.filter((s) => !isUnpriced(s));
   const firstSpend = spendParts(rows)[0];
+  const onlyUnpriced = firstSpend === undefined && all.length > rows.length;
   const entries = sources.entries;
   const sourcesKnown = sources.status === "success";
   const reporting = reportingCount(entries);
@@ -348,6 +362,8 @@ function BriefingBody({
             />
           ) : cost.isPending ? (
             <KpiCard label={S.figures.spendLabel} state="loading" />
+          ) : onlyUnpriced ? (
+            <UnpricedNotice />
           ) : firstSpend === undefined ? (
             <KpiCard
               label={S.figures.spendLabel}
@@ -355,7 +371,10 @@ function BriefingBody({
               {...(isAdmin ? { next: { label: S.figures.connectNext, to: CONNECTORS_HREF } } : {})}
             />
           ) : (
-            <KpiCard label={S.figures.spendLabel} value={firstSpend.amount} />
+            <KpiCard
+              label={syntheticLabel(S.figures.spendLabel, firstSpend.note !== undefined)}
+              value={firstSpend.amount}
+            />
           )}
           {firstSpend?.basis != null ? (
             <p className={styles.caption}>{`Shown on an ${firstSpend.basis} basis`}</p>

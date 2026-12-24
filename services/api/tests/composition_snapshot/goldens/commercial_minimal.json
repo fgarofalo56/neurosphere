@@ -1533,6 +1533,9 @@
         "neurosphere_core:PseudonymKey"
       ]
     },
+    "price_snapshot_store": {
+      "class": "none"
+    },
     "product_metrics": {
       "class": "neurosphere_api:ProductMetricsPlane",
       "reaches": [

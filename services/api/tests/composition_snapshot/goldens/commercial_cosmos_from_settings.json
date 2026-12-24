@@ -1836,6 +1836,12 @@
         "neurosphere_core:SiemSinkHealth"
       ]
     },
+    "price_snapshot_store": {
+      "class": "neurosphere_core:CosmosPriceSnapshotStore",
+      "reaches": [
+        "composition_snapshot:_FakeSyncContainer"
+      ]
+    },
     "product_metrics": {
       "class": "neurosphere_api:ProductMetricsPlane",
       "reaches": [

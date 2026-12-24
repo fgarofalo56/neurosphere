@@ -140,6 +140,7 @@ def test_endpoint_serializes_null_not_zero_and_flags_partial_total() -> None:
         "status": "unknown",
         "complete": False,
         "price_version": None,
+        "synthetic_prices": False,
     } in by_value
     assert any(v["value"] == 0.0 and v["status"] == "known" for v in by_value)
     assert series["total"]["value"] == 12.5
@@ -156,6 +157,7 @@ def test_all_unknown_total_is_unknown_over_the_wire() -> None:
         "status": "unknown",
         "complete": False,
         "price_version": None,
+        "synthetic_prices": False,
     }
 
 
@@ -168,9 +170,15 @@ def test_price_versions_carry_id_and_effective_date_and_unresolved_is_incomplete
         cost_point(FINANCE, 2, "4.00", versions=(unresolved,)),
     )
     body = api.get(ALICE, FINANCE, "cost", days=7).json()
-    assert body["price_versions"] == [{"id": "pv-1", "effective_date": "2026-09-01"}]
+    assert body["price_versions"] == [
+        {"id": "pv-1", "effective_date": "2026-09-01", "synthetic": None}
+    ]
     (series,) = body["series"]
-    assert series["total"]["price_version"] == {"id": "pv-1", "effective_date": "2026-09-01"}
+    assert series["total"]["price_version"] == {
+        "id": "pv-1",
+        "effective_date": "2026-09-01",
+        "synthetic": None,
+    }
     flags = sorted(p["value"]["complete"] for p in series["points"])
     assert flags == [False, True]
     assert series["total"]["complete"] is False

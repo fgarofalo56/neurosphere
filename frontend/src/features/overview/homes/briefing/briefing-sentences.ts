@@ -98,10 +98,13 @@ export function briefingSentence(counts: BriefingCounts): string {
 export interface SpendPart {
   readonly amount: string;
   readonly basis: string | null;
+  /** A note that must travel with the amount, e.g. that its prices are made up. */
+  readonly note?: string;
 }
 
 function spendPartText(part: SpendPart): string {
-  return part.basis === null ? part.amount : `${part.amount} (${part.basis})`;
+  const notes = [part.basis, part.note].filter((n) => n !== null && n !== undefined);
+  return notes.length === 0 ? part.amount : `${part.amount} (${notes.join(", ")})`;
 }
 
 /**

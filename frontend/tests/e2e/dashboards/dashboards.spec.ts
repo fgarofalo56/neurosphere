@@ -101,13 +101,16 @@ test.describe("cost dashboard", () => {
 });
 
 test.describe("latency, errors and coverage dashboards", () => {
-  test("latency shows unknown totals (percentiles do not combine) and errors are labelled", async ({
+  test("latency shows no single total (percentiles do not combine) and errors are labelled", async ({
     page,
   }) => {
     await page.goto(dashboardUrl("latency", DOMAIN_OK));
     const p95 = seriesBlock(page, "Latency p95");
     await expect(p95).toBeVisible();
-    await expect(p95.getByTestId("metric-value").first()).toHaveText("unknown");
+    await expect(p95).toContainText("No single figure for this range");
+    await expect(
+      page.getByRole("group", { name: "Latency p95, latest day 2026-10-03" }),
+    ).toBeVisible();
     await expect(page.getByTestId("section-errors")).toBeVisible();
     await expect(seriesBlock(page, "Error rate")).toBeVisible();
   });

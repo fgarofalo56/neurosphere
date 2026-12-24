@@ -22013,6 +22013,17 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "synthetic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synthetic"
           }
         },
         "required": [
@@ -33430,6 +33441,11 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "synthetic_prices": {
+            "default": false,
+            "title": "Synthetic Prices",
+            "type": "boolean"
           },
           "value": {
             "anyOf": [
