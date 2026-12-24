@@ -774,10 +774,16 @@ def _billing_reader(ctx: BackendContext) -> object:
             account_url=export.storage_account_url,
             container=export.container,
             manifest_blob=export.manifest_blob,
+            export_folder=export.export_folder,
             credential=credential,
         )
     )
-    return AzureBillingConnector(source=source, basis=export.basis, amount_kind="invoiced")
+    return AzureBillingConnector(
+        source=source,
+        basis=export.basis,
+        amount_kind="invoiced",
+        meter_categories=export.meter_category_set,
+    )
 
 
 def _azure_monitor_poller(ctx: BackendContext) -> object:
