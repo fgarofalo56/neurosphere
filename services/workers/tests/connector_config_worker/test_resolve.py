@@ -39,6 +39,11 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ENV_NAMES:
         monkeypatch.delenv(name, raising=False)
 
+    async def _no_wait(seconds: float) -> None:
+        return None
+
+    monkeypatch.setattr(resolve, "retry_sleep", _no_wait)
+
 
 def _reader(monkeypatch: pytest.MonkeyPatch, reader: FakeReader) -> FakeReader:
     monkeypatch.setattr(resolve, "build_reader", lambda cloud, *, client_id, timeout: reader)

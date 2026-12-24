@@ -6,3 +6,4 @@
 ### Fixed
 
 - Billing export: nothing is stored from an incomplete export. Before, a day could keep a partial amount because the first amount stored for a day is never replaced.
+- Workers: a connector config store that cannot be read at start is retried instead of being treated as empty. A connector with no environment settings now restarts until the store answers, where it used to stay `not_configured` until someone restarted the process.

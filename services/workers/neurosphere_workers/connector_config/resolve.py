@@ -3,8 +3,12 @@
 ``resolve_*_settings(cfg, lifetime)`` returns the existing settings class (so the role builders'
 own checks run unchanged) or :data:`IDLE` markers:
 
-* source ``env``, no stored record of the kind, or a store read failure -> the env-built settings,
-  byte-identical to today's behaviour (a failure is one log line, never a startup failure);
+* source ``env``, or no stored record of the kind (also: no store is configured, or its row is
+  invalid) -> the env-built settings;
+* the store cannot be read within the retry budget -> the env-built settings when the environment
+  has settings for the kind, else :class:`~.loader.ConnectorStoreUnavailableError`. That error is
+  transient: the supervisor restarts the role with backoff until the store answers. It is never
+  treated as "no stored config";
 * a stored config -> settings built from the stored fields only (stored wins, the environment does
   not leak in); the producer secret of ``gateway_poll`` and ``billing_export`` is read from Key
   Vault with the workload identity. A failed read raises
@@ -19,8 +23,10 @@ reason code the API gave at creation time.
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from typing import TYPE_CHECKING, Final
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Final, Protocol
 
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.admin import AdminConfigRepository
@@ -70,11 +76,22 @@ def build_reader(cloud: CloudName, *, client_id: str | None, timeout: float) -> 
     )
 
 
+async def retry_sleep(seconds: float) -> None:
+    """The wait between store reads (tests replace this function)."""
+    await asyncio.sleep(seconds)
+
+
+class _EnvSettings(Protocol):
+    @property
+    def unconfigured(self) -> bool: ...
+
+
 async def _stored(
     cfg: RuntimeConfig,
     lifetime: ClientLifetime,
     kind: str,
     repository: AdminConfigRepository | None,
+    env_settings: Callable[[], _EnvSettings],
 ) -> tuple[ConnectorConfig | ConnectorIdle | None, ConnectorConfigSettings]:
     """The stored config, an idle marker, or ``None`` meaning "use the environment"."""
     options = ConnectorConfigSettings()
@@ -86,9 +103,22 @@ async def _stored(
     except Exception:
         loader.log_store_unavailable(kind)
     else:
-        config = await loader.load_stored_config(
-            repo, cfg.customer_id, kind, timeout_seconds=options.timeout_seconds
-        )
+        try:
+            config = await loader.load_stored_config(
+                repo,
+                cfg.customer_id,
+                kind,
+                timeout_seconds=options.timeout_seconds,
+                sleep=retry_sleep,
+            )
+        except loader.ConnectorStoreUnavailableError:
+            if options.source == "store" or env_settings().unconfigured:
+                raise
+            _log.warning(
+                "connector config store unavailable; using the environment",
+                extra={"event": "worker.connector_config_env_fallback", "connector_kind": kind},
+            )
+            return None, options
     if config is None:
         if options.source == "store":
             return ConnectorIdle(kind, "no_stored_config"), options
@@ -133,7 +163,7 @@ async def resolve_gateway_poll_settings(
     *,
     repository: AdminConfigRepository | None = None,
 ) -> GatewayPollSettings | ConnectorIdle:
-    found, options = await _stored(cfg, lifetime, "gateway_poll", repository)
+    found, options = await _stored(cfg, lifetime, "gateway_poll", repository, GatewayPollSettings)
     if found is None:
         return GatewayPollSettings()
     if isinstance(found, ConnectorIdle):
@@ -154,7 +184,9 @@ async def resolve_foundry_discovery_settings(
     *,
     repository: AdminConfigRepository | None = None,
 ) -> FoundryDiscoverySettings | ConnectorIdle:
-    found, _options = await _stored(cfg, lifetime, "foundry_discovery", repository)
+    found, _options = await _stored(
+        cfg, lifetime, "foundry_discovery", repository, FoundryDiscoverySettings
+    )
     if found is None:
         return FoundryDiscoverySettings()
     if isinstance(found, ConnectorIdle):
@@ -171,7 +203,9 @@ async def resolve_billing_export_settings(
     *,
     repository: AdminConfigRepository | None = None,
 ) -> BillingExportSettings | ConnectorIdle:
-    found, options = await _stored(cfg, lifetime, "billing_export", repository)
+    found, options = await _stored(
+        cfg, lifetime, "billing_export", repository, BillingExportSettings
+    )
     if found is None:
         return BillingExportSettings()
     if isinstance(found, ConnectorIdle):
@@ -192,7 +226,9 @@ async def resolve_azure_monitor_ai_settings(
     *,
     repository: AdminConfigRepository | None = None,
 ) -> AzureMonitorAiSettings | ConnectorIdle:
-    found, options = await _stored(cfg, lifetime, "azure_monitor_ai", repository)
+    found, options = await _stored(
+        cfg, lifetime, "azure_monitor_ai", repository, AzureMonitorAiSettings
+    )
     if found is None:
         return AzureMonitorAiSettings()
     if isinstance(found, ConnectorIdle):
