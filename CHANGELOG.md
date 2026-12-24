@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.12] - 2026-12-23
+
+Fixes from the hosted rc.11 check: the assistant, the empty latency and model pages, and the storage deploy failure. No contract schema, Cosmos container or migration changed since 0.1.0-rc.11.
+
+### Added
+- The Azure Monitor connector can read model calls from the Foundry request log (model, tokens, duration, HTTP status) with `read_foundry_requests=true`. It is off by default because an application that also sends GenAI spans would be counted twice (issue 540).
+
+### Fixed
+- The assistant no longer ends a turn as denied when the model puts a tool's own query fields at the wrong level: it is told what the tool accepts and may try again within the turn budget. Invented arguments and scope, permission, policy and raw-query refusals still end the turn (issue 511).
+- The log line for a refused assistant tool call names the tool, the reason and the argument names, never values (issue 511).
+- Deployments without customer-managed keys failed on the storage account with `UnknownEncryptionKeySource`; the storage, Event Hubs and AI Search templates now leave the key property out when no key is set (PRP-83).
+
+
 ## [0.1.0-rc.11] - 2026-12-23
 
 Governance enforcement, connectors, compliance records and alerting: the PRPs merged since 0.1.0-rc.10. Live gates listed as OPEN in the entries below have not run.
