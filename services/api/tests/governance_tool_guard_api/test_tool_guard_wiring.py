@@ -153,7 +153,8 @@ def test_without_a_copilot_the_extra_ports_are_left_alone(
 
 def _copilot(hook: Hook | None) -> Any:
     search = call("search_catalog", {"query": query_args("agent", domain=FINANCE)})
-    http = make_http(ScriptedAdapter(search, say("Done."), search, say("Done.")))
+    done = say("Done [cite:r1].")
+    http = make_http(ScriptedAdapter(search, done, search, done))
     if hook is not None:  # what the builder does after configure_copilot
         http.api.h.app.state.copilot_extra_ports = GuardedExtraPorts(decision_hook=hook)
     return http

@@ -13,8 +13,9 @@ Every component has exactly one state:
 
 Readiness: a REQUIRED component blocks readiness unless ``ok``; an OPTIONAL component blocks
 only when ``failed`` (misconfigured), never when ``disabled`` or ``not_built``. Startup steps
-(``cosmos_containers``: emulator bootstrap when local, existence check elsewhere) start ``ok``
-and block only when they ran and ``failed``.
+(``cosmos_containers``: emulator bootstrap when local, existence check elsewhere;
+``startup_hooks``: the builders' startup hooks, issue 706) start ``ok`` and block only while they
+are ``pending`` or when they ran and ``failed``.
 """
 
 from __future__ import annotations
@@ -90,7 +91,7 @@ OPTIONAL_COMPONENTS: Final = (
     "embedding",
 )
 #: Startup steps that are not components but still gate readiness when they fail.
-STARTUP_STEPS: Final = ("cosmos_containers",)
+STARTUP_STEPS: Final = ("cosmos_containers", "startup_hooks")
 
 ComponentState = Literal["ok", "failed", "disabled", "not_built", "pending"]
 _REASON: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
@@ -196,6 +197,11 @@ class ComponentRegistry:
     def snapshot(self) -> tuple[ComponentStatus, ...]:
         """Every component then every step, in declaration order."""
         return tuple(self._statuses[n] for n in (*self.components, *self._steps))
+
+    @property
+    def starting(self) -> bool:
+        """True while a startup step is still running in the background."""
+        return any(status.state == "pending" for status in self._statuses.values())
 
     @property
     def ready(self) -> bool:

@@ -16,8 +16,9 @@ outcome. The rules, in the order they bind:
    instructions, no secret-shaped content): a violation is ``denied`` and no token is released.
 5. No tool records -> ``abstain`` (``no_authorized_evidence``). A citation that no tool result of
    this turn produced -> ``abstain`` (``unsupported_citation``). An answer without any
-   citation -> ``abstain`` (``uncited_answer``). Citations in events are built from tool
-   results, never from model text.
+   citation -> ``abstain`` (``uncited_answer``), but only after the model was told once, within
+   the iteration budget, which handles it may cite (issue 709). Citations in events are built
+   from tool results, never from model text.
 6. Chat never confirms or executes: drafts come only from the ``propose_action`` tool.
 
 Prompt, tool-result and response bodies are never logged.
@@ -344,6 +345,18 @@ def _correction(exc: InvalidSchemaError | ArgumentNotAllowedError) -> str:
     return json.dumps(body)
 
 
+def _cite_again(state: _Run) -> str:
+    """The one correction an uncited answer gets: fixed text plus this turn's own handles."""
+    count = len(state.aliases)  # handles are always r1..rN
+    handles = "r1" if count == 1 else f"r1 to r{count}"
+    return (
+        "Your answer cited no record, so it was not shown to the user. Answer again and cite every "
+        f"statement with [cite:<handle>]. The handles you may cite are {handles}, each the cite_as "
+        "value of the record that supports the statement. If no returned record supports an "
+        "answer, say so and cite nothing."
+    )
+
+
 def _tool_content(result: ToolResult, state: _Run) -> str:
     """The tool result as JSON data for the model, redacted and bounded.
 
@@ -524,6 +537,7 @@ class CopilotEngine:
         terminal: SseEvent | None = None
         final_text: str | None = None
         iterations = 0
+        asked_to_cite = False
         try:
             deadline = asyncio.get_running_loop().time() + self._settings.turn_timeout_seconds
             for _ in range(self._settings.max_tool_iterations):
@@ -533,6 +547,15 @@ class CopilotEngine:
                 )
                 collected = await self._model_pass(registry, turns, correlation_id, deadline)
                 if not collected.calls:
+                    if (
+                        not asked_to_cite
+                        and iterations < self._settings.max_tool_iterations
+                        and self._only_uncited(message_id, collected.text, state)
+                    ):
+                        asked_to_cite = True
+                        turns.append(ConversationTurn(role="assistant", content=collected.text))
+                        turns.append(ConversationTurn(role="user", content=_cite_again(state)))
+                        continue
                     final_text = collected.text
                     break
                 yield SseEvent(
@@ -832,6 +855,17 @@ class CopilotEngine:
                 ),
             )
         yield SseEvent(name="done", payload=DoneEvent(message_id=message_id))
+
+    def _only_uncited(self, message_id: str, text: str, state: _Run) -> bool:
+        """The answer passed every other check and only lacks citations."""
+        if not state.aliases:
+            return False
+        verdict = self._judge(message_id, text, state)
+        return (
+            isinstance(verdict, SseEvent)
+            and isinstance(verdict.payload, AbstainEvent)
+            and verdict.payload.reason_code == "uncited_answer"
+        )
 
     def _judge(
         self, message_id: str, text: str, state: _Run

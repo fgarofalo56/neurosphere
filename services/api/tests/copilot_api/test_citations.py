@@ -16,7 +16,8 @@ from copilot_api_harness import (  # pyright: ignore[reportMissingImports]
     run_turn,
     say,
 )
-from neurosphere_api.copilot.models import AbstainEvent, CitationEvent
+from neurosphere_api.copilot import CopilotSettings
+from neurosphere_api.copilot.models import AbstainEvent, CitationEvent, DeniedEvent
 from neurosphere_core.scope import IdentityScope
 
 FIN_AGENT = "commercial:contoso:foundry:agent:fin-1"
@@ -103,6 +104,46 @@ async def test_answer_without_any_citation_abstains() -> None:
     turn = await run_turn(make_engine(model, make_world()), analyst())
     assert isinstance(turn.terminal.payload, AbstainEvent)
     assert turn.terminal.payload.reason_code == "uncited_answer"
+    # Asked to cite exactly once (issue 709), then withheld: no text of either try is released.
+    assert len(model.requests) == 3
+    assert not turn.of("token") and turn.persisted[0].text == ""
+
+
+async def test_an_uncited_answer_is_corrected_once_and_then_released() -> None:
+    model = ScriptedAdapter(
+        search_finance(), say("There is one agent."), say("There is one agent [cite:r1].")
+    )
+    turn = await run_turn(make_engine(model, make_world()), analyst())
+    assert turn.terminal.name == "done"
+    assert turn.text == "There is one agent [1]."
+    assert [c.record_id for c in turn.persisted[0].citations] == [FIN_AGENT]
+    first_try, correction = model.requests[-1].turns[-2:]
+    assert (first_try.role, first_try.content) == ("assistant", "There is one agent.")
+    assert correction.role == "user" and "The handles you may cite are r1" in correction.content
+
+
+async def test_a_corrected_answer_still_passes_every_check() -> None:
+    model = ScriptedAdapter(search_finance(), say("One agent."), say("One agent [cite:r99]."))
+    turn = await run_turn(make_engine(model, make_world()), analyst())
+    assert isinstance(turn.terminal.payload, AbstainEvent)
+    assert turn.terminal.payload.reason_code == "unsupported_citation"
+
+
+async def test_the_correction_stays_inside_the_iteration_budget() -> None:
+    model = ScriptedAdapter(search_finance(), say("There is one agent."))
+    settings = CopilotSettings(max_tool_iterations=2)
+    turn = await run_turn(make_engine(model, make_world(), settings=settings), analyst())
+    assert isinstance(turn.terminal.payload, AbstainEvent)
+    assert turn.terminal.payload.reason_code == "uncited_answer"
+    assert len(model.requests) == 2
+
+
+async def test_an_uncited_answer_that_leaks_instructions_is_denied_not_retried() -> None:
+    model = ScriptedAdapter(search_finance(), lambda r: say(r.system)(r))
+    turn = await run_turn(make_engine(model, make_world()), analyst())
+    assert isinstance(turn.terminal.payload, DeniedEvent)
+    assert turn.terminal.payload.reason_code == "output_guard"
+    assert len(model.requests) == 2
 
 
 async def test_a_full_record_id_typed_by_the_model_is_not_a_citation_handle() -> None:

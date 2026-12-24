@@ -89,6 +89,9 @@ __all__ = [
 Clock = Callable[[], datetime]
 
 _UNCONFIGURED: Final = "action_plane_unconfigured"
+#: 503 reason while the startup hooks that register the write targets are still running.
+STARTUP_PENDING: Final = "startup_pending"
+_STARTUP_RETRY_SECONDS: Final = 5
 #: ``app.state`` key of the gateway registry plane (same value as ``neurosphere_api.gateway``).
 GATEWAY_PLANE_STATE: Final = "gateway_plane"
 _GATEWAY_ID: Final = re.compile(GATEWAY_ID_PATTERN)
@@ -248,6 +251,8 @@ class ActionPlane:
     clock: Clock
     reviewer_directory: object | None = None
     gateway_modes: GatewayModeLookup | None = None
+    #: The API is still running its startup hooks, so ``write_targets`` may not be filled yet.
+    starting: bool = False
 
     def now(self) -> datetime:
         at = self.clock()
@@ -261,6 +266,29 @@ class ActionPlane:
         self, action_kind: str, domain_id: str | None = None
     ) -> WriteConnector | None:
         """The write connector for ``action_kind`` in ``domain_id``; ``None`` means advisory.
+
+        While the API is starting, a missing connector is not an answer yet (the write targets
+        register in a startup hook), so it raises a retryable 503 ``startup_pending``: storing
+        "advisory" then would refuse the intent for good (issue 706).
+        """
+        connector = self._registered_connector(action_kind, domain_id)
+        if connector is None and self.starting:
+            raise DependencyTransientError(
+                "the API is still starting; retry shortly",
+                reason=STARTUP_PENDING,
+                retry_after_seconds=_STARTUP_RETRY_SECONDS,
+            )
+        return connector
+
+    def has_connector(self, action_kind: str, domain_id: str | None = None) -> bool:
+        """Whether a connector is registered right now. For views only: it never raises 503, and
+        nothing may be stored or refused from it."""
+        return self._registered_connector(action_kind, domain_id) is not None
+
+    def _registered_connector(
+        self, action_kind: str, domain_id: str | None
+    ) -> WriteConnector | None:
+        """The registry lookup behind :meth:`connector_for`.
 
         ``domain_id`` is the registry's target key (PRP-54): a registry holding one gateway per
         domain answers with the intent's own. ``None`` keeps the single-target behaviour.
@@ -315,6 +343,8 @@ def get_action_plane(request: Request) -> ActionPlane:
         clock=clock,
         reviewer_directory=getattr(state, "reviewer_directory", None),
         gateway_modes=_gateway_modes(state),
+        # The composition registry, read by duck type (``runtime`` imports this package).
+        starting=getattr(getattr(state, "composition", None), "starting", False) is True,
     )
 
 

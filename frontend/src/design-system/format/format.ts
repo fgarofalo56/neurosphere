@@ -54,11 +54,16 @@ export function formatCurrency(
   }
 }
 
-/** Milliseconds as a short duration such as "1h 2m 3s" or "250 ms". */
+/**
+ * Milliseconds as a short duration: "250 ms", "4.0s" (one decimal below a minute),
+ * "1h 2m 3s". Rounds to the nearest shown unit, never down.
+ */
 export function formatDuration(ms: number | null | undefined): string {
   if (!isFiniteNumber(ms) || ms < 0) return UNKNOWN_TEXT;
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  const totalSeconds = Math.floor(ms / 1000);
+  if (Math.round(ms) < 1000) return `${Math.round(ms)} ms`;
+  const tenths = Math.round(ms / 100);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}s`;
+  const totalSeconds = Math.round(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -67,7 +72,7 @@ export function formatDuration(ms: number | null | undefined): string {
   if (days > 0) parts.push(`${days}d`);
   if (hours > 0) parts.push(`${hours}h`);
   if (minutes > 0) parts.push(`${minutes}m`);
-  if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`);
+  if (seconds > 0) parts.push(`${seconds}s`);
   return parts.join(" ");
 }
 
