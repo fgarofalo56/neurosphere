@@ -244,7 +244,7 @@ def _manifest(**overrides: Any) -> dict[str, Any]:
         {"regions": ["cn-north-1"]},
         {"platform": "gcp", "hosting_profile": "kubernetes", "regions": ["usgovvirginia"]},
     ],
-    ids=str,
+    ids=lambda o: str({k: "<absent>" if v is _ABSENT else v for k, v in o.items()}),
 )
 def test_manifest_platform_rules_refused_by_schema_and_validator(
     overrides: dict[str, Any],

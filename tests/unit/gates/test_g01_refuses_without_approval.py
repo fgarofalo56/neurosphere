@@ -32,7 +32,8 @@ REUSED_APIM = (
 )
 # Credential-shaped values are generated per run so no secret-looking literal is committed.
 FAKE_JWT = "eyJ" + uuid.uuid4().hex + ".eyJ" + uuid.uuid4().hex + "." + uuid.uuid4().hex
-FAKE_KEY = "AccountKey=" + base64.b64encode(os.urandom(46)).decode()
+# No slash: one test appends the key to an ARM id, and a random `//` makes that id invalid.
+FAKE_KEY = "AccountKey=" + base64.b64encode(os.urandom(46)).decode().replace("/", "+")
 
 
 def _load() -> ModuleType:
@@ -312,6 +313,7 @@ def test_scrubber_fails_the_run_on_secret_in_whitelisted_field(tmp_path: Path) -
 @pytest.mark.parametrize(
     "bad",
     [FAKE_JWT, FAKE_KEY, "SharedAccessKey=abc", "-----BEGIN PRIVATE KEY-----", "x" * 45 + "=="],
+    ids=["jwt", "account-key", "shared-access-key", "private-key-block", "long-base64"],
 )
 def test_scrubber_patterns(bad: str) -> None:
     mod = _load()
