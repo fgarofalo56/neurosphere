@@ -74,7 +74,7 @@ const REASON_SENTENCES: Readonly<Record<string, string>> = {
     "The export is not complete yet, for example a month that is still open. Only closed months are read.",
   unchanged: "Nothing changed since the last successful run.",
   no_closed_month:
-    "No finished month is ready to read yet. A month is read five days after it ends. If one should be there, check the export folder setting.",
+    "No finished month is ready to read yet. Only an export written at least five days after the month ends is used. If one should be there, check the export folder setting and when the export runs.",
   meter_category_column_missing:
     "The export has no meter category column, so the category filter cannot be applied. Nothing was stored.",
   export_folder_too_large:

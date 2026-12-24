@@ -10,7 +10,8 @@ from the documented client library
 - ``export_folder``: ``<directory>/<exportName>``. The documented layout is
   ``<folder>/<YYYYMMDD-YYYYMMDD>/<RunID>/manifest.json`` with one or several run ids per month
   (https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-improved-exports#faq).
-  The newest closed month's most recently written manifest is chosen on every read.
+  The newest closed month's most recently written manifest is chosen on every read; one
+  written before the month settled is never used.
 
 The credential is injected (async token credential); none is created here, and no
 network is touched until a read is called.
@@ -46,9 +47,9 @@ __all__ = [
     "select_manifest",
 ]
 
-#: Full UTC days that must pass after a calendar month ends before its export is read. The
-#: poller keeps the first amount posted for a day, so reading a month before late usage has
-#: settled would lock in wrong numbers.
+#: Full UTC days that must pass after a calendar month ends before an export of it counts:
+#: a file written earlier is ignored. The poller keeps the first amount posted for a day, so
+#: a file from before late usage has settled would lock in wrong numbers.
 MONTH_SETTLE_DAYS: Final = 5
 #: Most blobs one folder listing may return. The listing is in name order, so cutting it short
 #: would hide the newest months: going over is an error, never a truncation.
@@ -68,11 +69,11 @@ def _period_month(start_text: str, end_text: str) -> tuple[int, int] | None:
     return start.year, start.month
 
 
-def _is_closed(month: tuple[int, int], now: datetime) -> bool:
+def _settled_at(month: tuple[int, int]) -> datetime:
     year, number = month
     following = date(year + 1, 1, 1) if number == 12 else date(year, number + 1, 1)
     month_end = datetime(following.year, following.month, 1, tzinfo=UTC)
-    return now - month_end >= timedelta(days=MONTH_SETTLE_DAYS)
+    return month_end + timedelta(days=MONTH_SETTLE_DAYS)
 
 
 def select_manifest(
@@ -80,8 +81,9 @@ def select_manifest(
 ) -> str | None:
     """The manifest to read from ``(name, last_modified)`` pairs, or None without a closed month.
 
-    Only ``<folder>/<period>/<run id>/manifest.json`` counts. The newest closed month wins and,
-    within it, the latest ``last_modified``.
+    Only ``<folder>/<period>/<run id>/manifest.json`` counts, and only when it was written
+    after its month settled. The newest such month wins and, within it, the latest
+    ``last_modified``.
     """
     prefix = f"{folder}/"
     best: tuple[tuple[int, int], datetime, str] | None = None
@@ -92,7 +94,10 @@ def select_manifest(
         if match is None:
             continue
         month = _period_month(match[1], match[2])
-        if month is None or not _is_closed(month, now):
+        if month is None:
+            continue
+        settled = _settled_at(month)
+        if now < settled or modified < settled:
             continue
         candidate = (month, modified, name)
         if best is None or candidate > best:

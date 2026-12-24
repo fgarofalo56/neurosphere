@@ -45,12 +45,19 @@ def _select(blobs: list[tuple[str, datetime]], now: datetime = NOW) -> str | Non
 def test_newest_closed_month_wins_and_within_it_the_latest_written_run() -> None:
     blobs = [
         (SEP, _at(30)),  # written last of all, but an older month
-        (OCT_2, _at(5)),
-        (OCT_1, _at(3)),
+        (OCT_2, _at(8)),
+        (OCT_1, _at(6)),
         (NOV, _at(18)),  # open month
     ]
     assert _select(blobs) == OCT_2
-    assert _select([(OCT_1, _at(6)), (OCT_2, _at(5))]) == OCT_1
+    assert _select([(OCT_1, _at(9)), (OCT_2, _at(8))]) == OCT_1
+
+
+def test_a_file_written_before_the_month_settled_is_never_used() -> None:
+    early = datetime(2026, 11, 5, 23, 59, 59, tzinfo=UTC)
+    assert _select([(OCT_1, early)]) is None
+    assert _select([(OCT_1, early), (SEP, _at(6, 10))]) == SEP
+    assert _select([(OCT_1, early), (OCT_2, _at(6))]) == OCT_2
 
 
 def test_an_open_month_alone_selects_nothing() -> None:
@@ -67,7 +74,7 @@ def test_an_open_month_alone_selects_nothing() -> None:
     ],
 )
 def test_a_month_is_closed_only_after_five_full_days(now: datetime, expected: str) -> None:
-    blobs = [(SEP, _at(6, 10)), (OCT_1, _at(1))]
+    blobs = [(SEP, _at(6, 10)), (OCT_1, _at(6))]
     assert blob_source.MONTH_SETTLE_DAYS == 5
     assert _select(blobs, now) == expected
 
@@ -75,7 +82,7 @@ def test_a_month_is_closed_only_after_five_full_days(now: datetime, expected: st
 def test_year_boundary() -> None:
     december = _run("20261201-20261231", "r")
     january = _run("20270101-20270131", "r")
-    blobs = [(december, _at(3, 1, 2027)), (january, _at(20, 1, 2027))]
+    blobs = [(december, _at(6, 1, 2027)), (january, _at(6, 2, 2027))]
     assert _select(blobs, datetime(2027, 1, 5, tzinfo=UTC)) is None
     assert _select(blobs, datetime(2027, 1, 6, tzinfo=UTC)) == december
     assert _select(blobs, datetime(2027, 2, 6, tzinfo=UTC)) == january
@@ -177,7 +184,7 @@ async def test_folder_mode_reads_the_chosen_run_and_resolves_once_per_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     container = FakeContainer()
-    container.add_run(OCT_1, "2026-10-02,1,USD,/r,m,AI\n", _at(2), 1)
+    container.add_run(OCT_1, "2026-10-02,1,USD,/r,m,AI\n", _at(12), 1)
     connector = AzureBillingConnector(
         source=_source(monkeypatch, container, export_folder=FOLDER), basis="actual"
     )
@@ -186,7 +193,7 @@ async def test_folder_mode_reads_the_chosen_run_and_resolves_once_per_read(
     assert container.prefixes == [f"{FOLDER}/"]
     assert first.export.complete
 
-    container.add_run(OCT_2, "2026-10-02,2,USD,/r,m,AI\n", _at(4), 1)
+    container.add_run(OCT_2, "2026-10-02,2,USD,/r,m,AI\n", _at(14), 1)
     second = await connector.read()
     assert [a.cost for a in second.aggregates] == [Decimal(2)]
     assert len(container.prefixes) == 2
@@ -204,7 +211,7 @@ async def test_folder_without_a_closed_month_is_its_own_error(
 
 async def test_listing_is_bounded_and_errors_are_mapped(monkeypatch: pytest.MonkeyPatch) -> None:
     container = FakeContainer()
-    container.add_run(OCT_1, "2026-10-02,1,USD,/r,m,AI\n", _at(2), 1)
+    container.add_run(OCT_1, "2026-10-02,1,USD,/r,m,AI\n", _at(12), 1)
     source = _source(monkeypatch, container, export_folder=FOLDER)
     monkeypatch.setattr(blob_source, "MAX_LISTED_BLOBS", 1)
     with pytest.raises(InvalidSchemaError) as caught:
@@ -240,7 +247,7 @@ async def test_category_filter_is_exact_and_completeness_counts_every_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     container = FakeContainer()
-    container.add_run(OCT_1, CATEGORY_ROWS, _at(2), 5)
+    container.add_run(OCT_1, CATEGORY_ROWS, _at(12), 5)
     result = await AzureBillingConnector(
         source=_source(monkeypatch, container, export_folder=FOLDER),
         basis="actual",
@@ -262,7 +269,7 @@ async def test_category_filter_without_the_column_fails_and_returns_no_rows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     container = FakeContainer()
-    container.add_run(OCT_1, CATEGORY_ROWS, _at(2), 5)
+    container.add_run(OCT_1, CATEGORY_ROWS, _at(12), 5)
     part = OCT_1.replace("manifest.json", "part0.csv")
     container.add(
         part,

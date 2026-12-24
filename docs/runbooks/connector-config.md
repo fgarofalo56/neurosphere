@@ -61,8 +61,10 @@ Until a closed month exists the run succeeds with reason `no_closed_month`. Sett
 `manifest_blob` and `export_folder` is refused (`billing_export_location_conflict`). A folder
 listing over 50,000 blobs fails with `export_folder_too_large`.
 
-The reader takes the latest manifest of a closed month even if that file was written before the
-month was closed. Keep the export running past month end so that a final run exists.
+A file written before those five days are over is ignored, however new it is. Use an export that
+writes the finished month on or after the 6th (UTC): a monthly export of last month's costs
+scheduled for then, or `Export selected dates` run by hand. A daily month-to-date export may
+never write such a file.
 
 `meter_categories` is a comma-separated list matched exactly, ignoring case, against the
 `meterCategory` column. Rows in other categories are not stored and are counted as
