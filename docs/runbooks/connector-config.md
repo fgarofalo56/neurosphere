@@ -110,9 +110,16 @@ the workers (or the connector roles).
 | `NS_WORKER_CONNECTOR_CONFIG_SOURCE` | `auto` (default): stored wins per kind, else the environment. `env`: ignore the store (rollback switch). `store`: ignore the environment. |
 | `NS_WORKER_CONNECTOR_CONFIG_TIMEOUT_SECONDS` | Bound of the store read and of each Key Vault read (default 10). |
 
-- No stored config for a kind, or a store read failure: the role behaves exactly as before
-  (environment). A store failure is one log line, `connector_config_store_unavailable`, never a
-  startup failure.
+- No stored config for a kind: the role uses the environment.
+- The store cannot be read (unreachable, slow, throttled or refusing): the role reads it four
+  times, waiting 1, 2 and 4 seconds, and logs `connector_config_store_unavailable`. If the
+  environment has settings for the kind, the role then runs on them until the next restart.
+  Otherwise (and always with `source=store`) the role goes to `backoff` with reason
+  `ConnectorStoreUnavailableError`, readiness is false, and the supervisor rebuilds it (waits of
+  up to 60 seconds) until the store answers. No restart is needed, other roles are not affected,
+  and the source status is not set to `not_configured`.
+- A missing `admin_config` container or a stored row that fails validation is not retried: the
+  role uses the environment, with the same log line.
 - A stored config with `enabled=false`: the role idles and does **not** fall back to the
   environment for that kind.
 - A stored value cannot widen a Government guard: `billing_export` in Government still fails with

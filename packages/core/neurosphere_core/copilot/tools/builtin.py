@@ -16,7 +16,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, get_args
 
 from neurosphere_contracts.query.v1.structured_query import StructuredQuery
 
@@ -25,6 +25,7 @@ from neurosphere_core.aggregates import AggregateWindow, Grain, parse_time
 from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.auth.scope import Permission, domains_with_permission, permits
 from neurosphere_core.catalog import EntityFilter
+from neurosphere_core.catalog.protocol import EntityTypeName
 from neurosphere_core.copilot.tools.args import (
     CostSummaryArgs,
     EvidenceArgs,
@@ -107,9 +108,14 @@ class ToolDependencies:
 # ``test_tool_usage_examples.py`` validates each example against the tool's argument model.
 _LIST_USAGE = (
     " Put every query field inside `query`, never at the top level. operation is list, "
-    "max_depth is 0, and only lifecycle_status and domain_id can be filtered. "
+    "max_depth is 0, and only lifecycle_status and domain_id can be filtered. entity selects the "
+    "one type that is returned, so set it to the type the question is about, one of: "
+    f"{', '.join(get_args(EntityTypeName))}. "
     "Example arguments: "
-    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "agent", '
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "model_deployment", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}} '
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "tool", '
     '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
 )
 _COST_USAGE = (
