@@ -10,7 +10,7 @@ Latency percentiles cannot be combined across buckets, so a latency series total
 than an invented number.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from decimal import Decimal
 
 from neurosphere_core.aggregates import (
@@ -52,7 +52,14 @@ def _currency(code: str) -> str | None:
     return None if code == UNKNOWN_CURRENCY else code
 
 
-def _resolved(refs: Iterable[PriceVersionRef]) -> tuple[list[PriceVersion], bool]:
+def _label(subject: str, code: str) -> str:
+    """The series label; the ledger's internal "no currency" code is never shown."""
+    return f"{subject} ({'currency undetermined' if code == UNKNOWN_CURRENCY else code})"
+
+
+def _resolved(
+    refs: Iterable[PriceVersionRef], synthetic: Mapping[str, bool]
+) -> tuple[list[PriceVersion], bool]:
     """Price versions with a known effective date, and whether every ref resolved."""
     found: dict[str, PriceVersion] = {}
     all_resolved = True
@@ -60,7 +67,9 @@ def _resolved(refs: Iterable[PriceVersionRef]) -> tuple[list[PriceVersion], bool
         if ref.effective_date is None:
             all_resolved = False
             continue
-        found[ref.id] = PriceVersion(id=ref.id, effective_date=ref.effective_date)
+        found[ref.id] = PriceVersion(
+            id=ref.id, effective_date=ref.effective_date, synthetic=synthetic.get(ref.id)
+        )
     return sorted(found.values(), key=lambda p: (p.effective_date, p.id)), all_resolved
 
 
@@ -86,7 +95,7 @@ def _wrap(
 
 
 def _cost_series(
-    key: str, points: tuple[CostPoint, ...], truncated: bool
+    key: str, points: tuple[CostPoint, ...], truncated: bool, synthetic: Mapping[str, bool]
 ) -> tuple[Series, list[PriceVersion]]:
     first = points[0]
     seen: list[PriceVersion] = []
@@ -94,15 +103,24 @@ def _cost_series(
     known_sum = Decimal(0)
     any_known = False
     all_complete = not truncated
+    any_synthetic = False
     for point in points:
-        versions, resolved = _resolved(point.price_versions)
+        versions, resolved = _resolved(point.price_versions, synthetic)
         seen.extend(versions)
+        # Over every ref, also one without an effective date (absent from ``versions``).
+        made_up = any(synthetic.get(ref.id) for ref in point.price_versions)
         if point.amount is None:
             value = UNKNOWN
             all_complete = False
         else:
             complete = point.complete and resolved
-            value = known_value(point.amount, complete=complete, price_version=_latest(versions))
+            value = known_value(
+                point.amount,
+                complete=complete,
+                price_version=_latest(versions),
+                synthetic_prices=made_up,
+            )
+            any_synthetic = any_synthetic or made_up
             known_sum += point.amount
             any_known = True
             all_complete = all_complete and complete
@@ -112,10 +130,11 @@ def _cost_series(
             known_sum,
             complete=all_complete,
             price_version=_latest(_resolved_union(seen)),
+            synthetic_prices=any_synthetic,
         )
     else:
         total = UNKNOWN
-    label = f"{first.kind.capitalize()} cost ({first.currency})"
+    label = _label(f"{first.kind.capitalize()} cost", first.currency)
     series = _wrap(key, label, first.kind, "currency", _currency(first.currency), total, mapped)
     return series, seen
 
@@ -207,7 +226,7 @@ def _coverage_series(key: str, points: tuple[CoveragePoint, ...], truncated: boo
     total = known_value(known / entries, complete=all_complete) if entries > 0 else UNKNOWN
     return _wrap(
         f"coverage:{first.currency}",
-        f"Coverage ({first.currency})",
+        _label("Coverage", first.currency),
         None,
         "ratio",
         _currency(first.currency),
@@ -219,7 +238,10 @@ def _coverage_series(key: str, points: tuple[CoveragePoint, ...], truncated: boo
 # --------------------------------------------------------------------------- entry point
 
 
-def map_result(metric: MetricName, result: QueryResult) -> MappedMetric:
+def map_result(
+    metric: MetricName, result: QueryResult, synthetic: Mapping[str, bool] | None = None
+) -> MappedMetric:
+    """``synthetic`` maps a price version id to its stored flag; an absent id is unknown."""
     series: list[Series] = []
     versions: list[PriceVersion] = []
     for aggregate in result.series:
@@ -228,7 +250,7 @@ def map_result(metric: MetricName, result: QueryResult) -> MappedMetric:
         if metric == "cost":
             cost = tuple(p for p in aggregate.points if isinstance(p, CostPoint))
             if cost:
-                one, seen = _cost_series(aggregate.key, cost, result.truncated)
+                one, seen = _cost_series(aggregate.key, cost, result.truncated, synthetic or {})
                 series.append(one)
                 versions.extend(seen)
         elif metric == "latency":

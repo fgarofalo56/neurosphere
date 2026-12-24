@@ -91,23 +91,26 @@ def _price_store(ctx: BuildContext) -> PriceSnapshotStore:
     return ctx.port(PortName.price_snapshot_store, client=client)
 
 
-def _plane(ctx: BuildContext) -> tuple[PlatformAdminPlane, DomainRegistry, AdminConfigRepository]:
+def _plane(
+    ctx: BuildContext,
+) -> tuple[PlatformAdminPlane, DomainRegistry, AdminConfigRepository, PriceSnapshotStore]:
     cloud = ctx.settings.cloud_profile.cloud.value
     repository = _repository(ctx)
     registry = DomainRegistry(repository)
+    prices = _price_store(ctx)
     admin = PlatformAdmin(
         domains=DomainAdmin(repository, cloud=cloud),  # type: ignore[arg-type]
         registry=registry,
         budgets=BudgetAdmin(repository, registry),
         price_sheets=PriceSheetAdmin(
-            _price_store(ctx),
+            prices,
             cloud=cloud,  # type: ignore[arg-type]
             allow_synthetic=ctx.settings.env == "local",
         ),
         review_policy=ReviewPolicyAdmin(repository),
     )
     plane = PlatformAdminPlane(admin=admin, audit=lambda: ctx.maybe_shared(AUDIT_REPOSITORY))
-    return plane, registry, repository
+    return plane, registry, repository, prices
 
 
 def _load_review_policy(ctx: BuildContext, repository: AdminConfigRepository) -> None:
@@ -141,13 +144,15 @@ def _load_review_policy(ctx: BuildContext, repository: AdminConfigRepository) ->
 
 def build(ctx: BuildContext) -> None:
     configure_admin_platform(ctx.app, None)
+    ctx.app.state.price_snapshot_store = None
     try:
-        plane, registry, repository = _plane(ctx)
+        plane, registry, repository, prices = _plane(ctx)
     except ComponentUnavailableError as exc:
         _log.warning("component admin_platform disabled: %s", exc.reason)
         ctx.disabled("admin_platform")
         return
     configure_admin_platform(ctx.app, plane)
+    ctx.app.state.price_snapshot_store = prices  # dashboards read the synthetic flag
     ctx.publish(DOMAIN_REGISTRY, registry)
     _load_review_policy(ctx, repository)
     ctx.ok("admin_platform")

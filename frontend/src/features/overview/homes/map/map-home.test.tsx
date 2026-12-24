@@ -445,3 +445,53 @@ describe("Map home: no domain", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+const madeUp = {
+  value: 4,
+  status: "known",
+  complete: true,
+  price_version: null,
+  synthetic_prices: true,
+};
+const noPrice = { value: null, status: "unknown", complete: false, price_version: null };
+const PRICE_SERIES = [
+  {
+    key: "estimated:USD",
+    label: "Estimated cost (USD)",
+    kind: "estimated",
+    unit: "currency",
+    currency: "USD",
+    total: madeUp,
+    points: [{ t: "2026-12-10T00:00:00Z", value: madeUp }],
+  },
+  {
+    key: "estimated:XXX",
+    label: "Estimated cost (currency undetermined)",
+    kind: "estimated",
+    unit: "currency",
+    currency: null,
+    total: noPrice,
+    points: [{ t: "2026-12-10T00:00:00Z", value: noPrice }],
+  },
+];
+
+describe("Map home: prices", () => {
+  it("marks synthetic spend and replaces the unpriced card with a sentence", async () => {
+    renderHome({ ...RUNNING, "/dashboards/domains/": ok({ series: PRICE_SERIES }) });
+    const strip = await screen.findByTestId("kpi-strip");
+    expect(
+      await within(strip).findByRole("group", {
+        name: "Spend, 7 days (estimated), synthetic price list, not real prices",
+      }),
+    ).toBeTruthy();
+    const note = within(strip).getByRole("note", { name: "Some calls have no price" });
+    expect(within(note).getByRole("link", { name: "Set prices" })).toBeTruthy();
+    expect(within(strip).queryByText("No data yet")).toBeNull();
+    expect(within(strip).queryByRole("link", { name: "Connect cost and billing" })).toBeNull();
+    const spend = screen.getByTestId("spend-card");
+    await waitFor(() =>
+      expect(within(spend).getByText("synthetic price list, not real prices")).toBeTruthy(),
+    );
+    expect(document.body.textContent).not.toContain("XXX");
+  });
+});

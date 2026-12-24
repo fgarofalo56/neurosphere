@@ -42,6 +42,9 @@ class _Model(BaseModel):
 class PriceVersion(_Model):
     id: str
     effective_date: date
+    #: Whether the stored price list is marked synthetic (invented numbers). ``None``: the price
+    #: list could not be looked up, so nothing is claimed either way.
+    synthetic: bool | None = None
 
 
 class MetricValue(_Model):
@@ -49,6 +52,10 @@ class MetricValue(_Model):
     status: Literal["known", "unknown"]
     complete: bool
     price_version: PriceVersion | None = None
+    #: True when at least one price list behind this value is synthetic (a total or a point can
+    #: use several, and ``price_version`` names only the newest). False does not assert that the
+    #: prices are real.
+    synthetic_prices: bool = False
 
     @model_validator(mode="after")
     def _pair_status_and_value(self) -> Self:
@@ -63,11 +70,19 @@ UNKNOWN = MetricValue(value=None, status="unknown", complete=False, price_versio
 
 
 def known_value(
-    value: float | int | Decimal, *, complete: bool, price_version: PriceVersion | None = None
+    value: float | int | Decimal,
+    *,
+    complete: bool,
+    price_version: PriceVersion | None = None,
+    synthetic_prices: bool = False,
 ) -> MetricValue:
     """A known value; ``0`` stays a known 0."""
     return MetricValue(
-        value=float(value), status="known", complete=complete, price_version=price_version
+        value=float(value),
+        status="known",
+        complete=complete,
+        price_version=price_version,
+        synthetic_prices=synthetic_prices,
     )
 
 

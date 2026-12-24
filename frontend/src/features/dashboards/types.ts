@@ -9,6 +9,8 @@ export type SeriesUnit = "currency" | "ms" | "ratio" | "count";
 export interface PriceVersion {
   readonly id: string;
   readonly effective_date: string;
+  /** Stored flag of the price list; null or absent means it is not known. */
+  readonly synthetic?: boolean | null;
 }
 
 export interface MetricValue {
@@ -16,6 +18,8 @@ export interface MetricValue {
   readonly status: "known" | "unknown";
   readonly complete: boolean;
   readonly price_version: PriceVersion | null;
+  /** True when a synthetic price list is behind the value. */
+  readonly synthetic_prices?: boolean;
 }
 
 export interface SeriesPoint {
