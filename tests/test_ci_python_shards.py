@@ -77,7 +77,7 @@ def test_shards_run_the_default_marker_selection() -> None:
     pytest_steps = [step for step in steps if step.get("name") == "Pytest"]
     assert len(pytest_steps) == 1
     script = pytest_steps[0]["run"]
-    assert "uv run pytest -q $args || rc=1" in script
+    assert "uv run pytest -q -n auto --dist loadfile $args || rc=1" in script
     assert script.rstrip().endswith("exit $rc")
     assert "-m " not in script
 

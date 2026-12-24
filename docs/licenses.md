@@ -16,7 +16,7 @@ fail unless allowlisted with a reason (ADR-0002, PRP-00 Clarification 10).
 
 Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002)
 
-## Python (uv.lock) - 185 packages
+## Python (uv.lock) - 187 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | cyclonedx-python-lib | 11.12.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
 | datamodel-code-generator | 0.86.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | defusedxml | 0.7.1 | PSF-2.0 | dev-only | 0.x: minor releases may break; no support window recorded |
+| execnet | 2.1.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | fastapi | 0.165.2 | MIT | runtime | 0.x: minor releases may break; no support window recorded |
 | filelock | 4.3.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | frozenlist | 1.8.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
@@ -176,6 +177,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | pyright | 1.1.414 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | pytest | 9.2.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | pytest-asyncio | 1.5.0 | Apache-2.0 | dev-only | no EOL published locally; Dependabot tracks releases |
+| pytest-xdist | 3.9.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | python-dateutil | 2.9.0.post0 | Apache-2.0 AND BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | python-dotenv | 1.2.4 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | python-multipart | 0.0.32 | Apache-2.0 | runtime | 0.x: minor releases may break; no support window recorded |

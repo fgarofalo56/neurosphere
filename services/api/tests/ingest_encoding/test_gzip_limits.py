@@ -92,7 +92,7 @@ def test_decoder_corrupt_checksum() -> None:
     assert reason_of(exc) == "malformed_json"
 
 
-@pytest.mark.parametrize("data", [b"", gzip.compress(b"payload")[:-6]])
+@pytest.mark.parametrize("data", [b"", gzip.compress(b"payload")[:-6]], ids=["empty", "cut"])
 def test_decoder_truncated_stream(data: bytes) -> None:
     with pytest.raises(InvalidSchemaError) as exc:
         decode(data)

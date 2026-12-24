@@ -312,6 +312,7 @@ def test_scrubber_fails_the_run_on_secret_in_whitelisted_field(tmp_path: Path) -
 @pytest.mark.parametrize(
     "bad",
     [FAKE_JWT, FAKE_KEY, "SharedAccessKey=abc", "-----BEGIN PRIVATE KEY-----", "x" * 45 + "=="],
+    ids=["jwt", "account-key", "shared-access-key", "private-key-block", "long-base64"],
 )
 def test_scrubber_patterns(bad: str) -> None:
     mod = _load()

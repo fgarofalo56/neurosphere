@@ -223,6 +223,8 @@ jobs:
           helm version --short
           az bicep install
           az bicep version
+      # One worker per core. loadfile keeps every test of a file in one worker, in file order, so
+      # module fixtures are built once and tests that share module state stay together.
       - name: Pytest
         env:
           INVOCATIONS: ${{ matrix.shard.invocations }}
@@ -232,7 +234,7 @@ jobs:
             [ -n "$args" ] || continue
             echo "::group::pytest $args"
             # shellcheck disable=SC2086 # word splitting of the path list is intended
-            uv run pytest -q $args || rc=1
+            uv run pytest -q -n auto --dist loadfile $args || rc=1
             echo "::endgroup::"
           done <<< "$INVOCATIONS"
           exit $rc
