@@ -58,13 +58,17 @@ _RUN_MANIFEST = re.compile(r"([0-9]{8})-([0-9]{8})/[^/]+/manifest\.json")
 
 
 def _period_month(start_text: str, end_text: str) -> tuple[int, int] | None:
-    """The (year, month) of a ``YYYYMMDD-YYYYMMDD`` period inside one calendar month."""
+    """The (year, month) of a ``YYYYMMDD-YYYYMMDD`` period covering one whole month.
+
+    A run over selected days is not the month: reading it would leave the rest unreported.
+    """
     try:
         start = datetime.strptime(start_text, "%Y%m%d").date()
         end = datetime.strptime(end_text, "%Y%m%d").date()
     except ValueError:
         return None
-    if start > end or (start.year, start.month) != (end.year, end.month):
+    next_day = end + timedelta(days=1)
+    if start.day != 1 or next_day.day != 1 or (start.year, start.month) != (end.year, end.month):
         return None
     return start.year, start.month
 

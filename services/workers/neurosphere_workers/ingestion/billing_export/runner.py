@@ -33,6 +33,9 @@ Rules:
   basis) and exclude the amount and the export run, so re-reading the same or a later export
   yields the same ids and the pipeline dedupes on ``(customer_id, source_id, event_id)``.
   Limit: a later restatement of an already-ingested day keeps the first amount.
+* Nothing is posted from an incomplete export (a partition missing, or a row count that
+  differs from the manifest). A missing partition can hold more cost for a day already
+  seen, and the first amount posted for a day is the one that is kept.
 * The checkpoint is the SHA-256 of the manifest bytes of the last export fully posted. It is held
   in memory: a restart re-posts once, which the dedupe makes harmless. It advances only when the
   export was complete and every record was accepted. While open-period days were held, the
@@ -272,6 +275,20 @@ class BillingExportPoller:
             status.status = STATUS_UNCHANGED
             return
 
+        if status.rows_dropped_no_date or not export.complete:
+            logger.warning(
+                "billing export incomplete or has dateless rows",
+                extra={
+                    "event": "billing_export.incomplete",
+                    "rows_dropped_no_date": status.rows_dropped_no_date,
+                    "blobs_missing": len(status.blobs_missing),
+                    "complete": export.complete,
+                },
+            )
+        if not export.complete:
+            status.status = STATUS_INCOMPLETE
+            return  # nothing posted, no checkpoint: the next tick re-reads
+
         events: list[dict[str, Any]] = []
         fresh: dict[str, str] = {}
         for agg in result.aggregates:
@@ -315,16 +332,6 @@ class BillingExportPoller:
             status.status = STATUS_INGEST_FAILED
             return
 
-        if status.rows_dropped_no_date or status.blobs_missing or not export.complete:
-            logger.warning(
-                "billing export incomplete or has dateless rows",
-                extra={
-                    "event": "billing_export.incomplete",
-                    "rows_dropped_no_date": status.rows_dropped_no_date,
-                    "blobs_missing": len(status.blobs_missing),
-                    "complete": export.complete,
-                },
-            )
         if status.restated:
             logger.warning(
                 "billing export restated closed days (first amount kept)",
@@ -338,8 +345,8 @@ class BillingExportPoller:
                     "held_open_period": status.held_open_period,
                 },
             )
-        if not export.complete or not accepted_all:
-            status.status = STATUS_INCOMPLETE if not export.complete else STATUS_INGEST_FAILED
+        if not accepted_all:
+            status.status = STATUS_INGEST_FAILED
             return  # no checkpoint: the next tick re-reads, replays are deduped
         for digest, amount in fresh.items():
             self._posted_amounts.setdefault(digest, amount)

@@ -60,6 +60,21 @@ def test_a_file_written_before_the_month_settled_is_never_used() -> None:
     assert _select([(OCT_1, early), (OCT_2, _at(6))]) == OCT_2
 
 
+def test_a_run_over_part_of_a_month_is_never_used() -> None:
+    start_only = _run("20261001-20261003", "run-p")
+    end_only = _run("20261002-20261031", "run-q")
+    assert _select([(OCT_1, _at(6)), (start_only, _at(8)), (end_only, _at(9))]) == OCT_1
+    assert _select([(start_only, _at(8)), (end_only, _at(9))]) is None
+
+
+def test_february_ends_on_its_own_last_day() -> None:
+    now = datetime(2028, 3, 10, tzinfo=UTC)
+    written = datetime(2028, 3, 7, tzinfo=UTC)
+    leap = _run("20280201-20280229", "r")
+    assert _select([(_run("20280201-20280228", "r"), written)], now) is None
+    assert _select([(leap, written)], now) == leap
+
+
 def test_an_open_month_alone_selects_nothing() -> None:
     assert _select([(NOV, _at(18))]) is None
     assert _select([]) is None
