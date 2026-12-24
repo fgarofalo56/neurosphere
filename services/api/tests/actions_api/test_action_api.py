@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -269,6 +270,58 @@ def test_advisory_intent_is_reviewable_but_never_confirms_or_approves() -> None:
     assert api.get_intent(_id(view)).json()["intent"]["state"] == "awaiting_confirmation"
     assert asyncio.run(api.hitl_store.due(parse_timestamp("2099-01-01T00:00:00Z"))) == []
     assert api.connector.dry_runs == [] and api.connector.forbidden_calls == []
+
+
+def _starting(api: Api, value: bool) -> None:
+    api.h.app.state.composition = SimpleNamespace(starting=value)
+
+
+def _assert_startup_pending(response: Any) -> None:
+    assert response.status_code == 503, response.text
+    assert problem(response)["reason"] == "startup_pending"
+    assert int(response.headers["Retry-After"]) >= 1
+
+
+def test_validation_before_the_connector_registers_is_retryable_not_advisory() -> None:
+    # Issue 706: the write targets register in a startup hook that can outlast the first request.
+    api = make_api(with_connector=False)
+    drafted = api.drafted()
+    _starting(api, True)
+    writes = api.intents.replace_calls
+    _assert_startup_pending(api.step(ALICE, _id(drafted), "validate"))
+    assert api.intents.replace_calls == writes  # nothing stored
+    assert api.get_intent(_id(drafted)).json()["intent"]["state"] == "drafted"  # reads still work
+
+    api.registry.register(api.connector)
+    _starting(api, False)
+    validated = api.step(ALICE, _id(drafted), "validate").json()
+    assert validated["intent"]["state"] == "validated" and validated["advisory"] is False
+
+
+def test_confirm_and_decide_during_a_restart_are_retryable() -> None:
+    api = make_api()
+    presented = api.presented()
+    empty = type(api.registry)()
+    ready, api.h.app.state.write_targets = api.h.app.state.write_targets, empty
+    _starting(api, True)
+    body = {"confirmation_hash": _hash(presented)}
+    _assert_startup_pending(api.step(ALICE, _id(presented), "confirm", body))
+    waiting = api.get_intent(_id(presented)).json()
+    assert waiting["intent"]["state"] == "awaiting_confirmation"
+
+    api.h.app.state.write_targets = ready
+    confirmed = api.step(ALICE, _id(presented), "confirm", body).json()
+    assert confirmed["intent"]["state"] == "awaiting_approval"
+    api.h.app.state.write_targets = empty
+    _assert_startup_pending(_approve(api, confirmed))
+    api.h.app.state.write_targets = ready
+    assert _approve(api, confirmed).status_code == 200
+
+
+def test_a_registered_connector_serves_while_the_api_is_still_starting() -> None:
+    api = make_api()
+    _starting(api, True)
+    assert api.validated()["advisory"] is False
 
 
 def test_unknown_action_kind_is_advisory() -> None:

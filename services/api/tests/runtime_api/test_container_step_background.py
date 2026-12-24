@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from neurosphere_api.runtime import compose as compose_module
+from neurosphere_api.runtime.builders import BuilderSpec
 from neurosphere_api.runtime.status import ComponentRegistry
 from neurosphere_core.cloud import Settings
 
@@ -68,6 +69,37 @@ def test_a_fast_verify_settles_before_the_first_request(monkeypatch: pytest.Monk
         deps = client.get("/readyz").json()["dependencies"]
     assert PENDING not in deps
     assert composed.registry.get("cosmos_containers").state == "ok"
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_slow_startup_hook_blocks_readiness_until_it_ends(
+    monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    # Issue 706: the API served, and reported ready, before its hooks had run.
+    release = threading.Event()
+
+    async def hook() -> None:
+        while not release.is_set():  # noqa: ASYNC110 - a thread Event, not awaitable
+            await asyncio.sleep(0.01)
+        if fails:
+            raise RuntimeError("hook failed")
+
+    pending = "composition.startup_hooks.pending"
+    monkeypatch.setattr(compose_module, "STARTUP_GRACE_SECONDS", 0.05)
+    slow = BuilderSpec("slow", (), lambda ctx: ctx.on_startup(hook))
+    composed = compose(builders=(*authz_only(), slow))
+    with composed.client() as client:
+        assert client.get("/healthz").status_code == 200
+        response = client.get("/readyz")
+        assert response.status_code == 503
+        assert response.json()["dependencies"][pending] == "unavailable"
+        assert composed.registry.starting is True
+        release.set()
+        deadline = time.monotonic() + 10
+        while composed.registry.starting and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert composed.registry.starting is False
+        assert pending not in client.get("/readyz").json()["dependencies"]
 
 
 def test_only_a_step_can_be_pending() -> None:

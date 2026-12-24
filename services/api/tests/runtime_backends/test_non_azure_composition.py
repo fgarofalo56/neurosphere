@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from neurosphere_api.app import create_app
 from neurosphere_api.runtime import compose_app
+from neurosphere_api.runtime.status import STARTUP_STEPS
 from neurosphere_core.cloud import CloudName, Settings
 from neurosphere_core.platform import DeploymentTarget
 from runtime_api.runtime_helpers import configure_auth_env  # pyright: ignore[reportMissingImports]
@@ -135,10 +136,10 @@ def test_kubernetes_without_an_adapter_composes_and_is_not_ready(
         assert (status.state, status.reason) == ("failed", reason), name
     for name in _OPTIONAL_DISABLED:
         assert registry.get(name).state == "disabled", name
-    classified = {*_STORE_BACKED, *_DEPENDENT, *_OPTIONAL_DISABLED, "cosmos_containers"}
+    classified = {*_STORE_BACKED, *_DEPENDENT, *_OPTIONAL_DISABLED, *STARTUP_STEPS}
     assert {status.name for status in registry.snapshot()} == classified
-    # Nothing reports ``ok`` off Azure except the container step (it no-ops without a client).
-    assert [s.name for s in registry.snapshot() if s.state == "ok"] == ["cosmos_containers"]
+    # Nothing reports ``ok`` off Azure except the startup steps (nothing to run).
+    assert [s.name for s in registry.snapshot() if s.state == "ok"] == list(STARTUP_STEPS)
 
 
 def test_azure_default_still_composes_the_cosmos_unconfigured_reason(

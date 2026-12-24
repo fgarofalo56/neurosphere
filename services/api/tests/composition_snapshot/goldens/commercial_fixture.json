@@ -340,6 +340,12 @@
       "state": "ok",
       "step": false
     },
+    "startup_hooks": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": true
+    },
     "tool_guard": {
       "reason": null,
       "required": false,
