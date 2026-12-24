@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.14] - 2026-12-24
+
+Fixes from the hosted rc.13 check: actions submitted while the API starts, assistant answers without citations, and duration rounding. No contract schema, Cosmos container or migration changed since 0.1.0-rc.13.
+
+### Fixed
+- `/readyz` stays not ready until the API's startup hooks finish, and an action handled before its write connector is registered gets a retryable 503 `startup_pending`. It was stored as advisory for good (#706).
+- The assistant asks the model once more when an answer built on tool results cites nothing. An answer that is still uncited is withheld as before (#709).
+- Durations between 1 and 60 seconds show one decimal, and longer ones round to the nearest second. A 3,990 ms latency reads "4.0s", not "3s" (#710).
+
+
 ## [0.1.0-rc.13] - 2026-12-23
 
 Fixes from the hosted rc.12 check: connector start-up, the assistant's catalog search, and the cost and latency pages, plus folder reading for the billing export connector. No contract schema, Cosmos container or migration changed since 0.1.0-rc.12.
