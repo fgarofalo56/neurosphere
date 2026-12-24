@@ -73,6 +73,12 @@ const REASON_SENTENCES: Readonly<Record<string, string>> = {
   incomplete_export:
     "The export is not complete yet, for example a month that is still open. Only closed months are read.",
   unchanged: "Nothing changed since the last successful run.",
+  no_closed_month:
+    "No finished month is ready to read yet. Only an export written at least five days after the month ends is used. If one should be there, check the export folder setting and when the export runs.",
+  meter_category_column_missing:
+    "The export has no meter category column, so the category filter cannot be applied. Nothing was stored.",
+  export_folder_too_large:
+    "The export folder holds more files than one run will list. Point the setting at a smaller folder.",
   tick_error: "The last run stopped on an internal error. It will be tried again.",
   worker_domain_access_missing: "The ingestion worker has no access to the connector's domain.",
   awaiting_first_run: "Configured, waiting for the first run.",

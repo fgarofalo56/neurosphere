@@ -29,6 +29,9 @@ INGEST_FAILED: Final = "ingest_failed"
 CLOUD_NOT_SUPPORTED: Final = "cloud_not_supported"
 INCOMPLETE_EXPORT: Final = "incomplete_export"
 UNCHANGED: Final = "unchanged"
+NO_CLOSED_MONTH: Final = "no_closed_month"
+METER_CATEGORY_COLUMN_MISSING: Final = "meter_category_column_missing"
+EXPORT_FOLDER_TOO_LARGE: Final = "export_folder_too_large"
 _GATEWAY_PARTIAL: Final = frozenset({"partial", "rate_limited", "stalled"})
 _GATEWAY_CLOUD: Final = frozenset({"cloud_mismatch", "refused_government_unverified"})
 
@@ -77,6 +80,7 @@ def observe_billing(status: TickStatus) -> RunObservation:
         "blobs_missing": len(status.blobs_missing),
         "held_open_period": status.held_open_period,
         "restated": status.restated,
+        "rows_filtered_by_category": status.rows_filtered_by_category,
     }
     code = status.status
     if code == "idle":
@@ -87,6 +91,12 @@ def observe_billing(status: TickStatus) -> RunObservation:
         return RunObservation("failed", SOURCE_ACCESS_DENIED, counts)
     if code == "ingest_failed":
         return RunObservation("failed", INGEST_FAILED, counts)
+    if code == "no_closed_month":
+        return RunObservation("ok", NO_CLOSED_MONTH, counts)
+    if code == "category_column_missing":
+        return RunObservation("failed", METER_CATEGORY_COLUMN_MISSING, counts)
+    if code == "listing_too_large":
+        return RunObservation("failed", EXPORT_FOLDER_TOO_LARGE, counts)
     if code == "incomplete":
         return RunObservation("partial", INCOMPLETE_EXPORT, counts)
     if code == "unchanged":

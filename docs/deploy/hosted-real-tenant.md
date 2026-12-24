@@ -184,8 +184,11 @@ managed identity or a Key Vault secret reference; no key or connection string is
   `resource/project` pairs, exactly one domain. Hosted uses the workers' system-assigned identity.
 - API Management AI gateways: register the gateway under the domain (Admin Gateways), then add a
   `gateway_poll` configuration with `api_base_url` and the producer reference.
-- Cost and billing: kind `billing_export` with `storage_account_url`, `container`, `manifest_blob`,
-  `api_base_url` and the producer reference, exactly one domain.
+- Cost and billing: kind `billing_export` with `storage_account_url`, `container`,
+  `export_folder` (`<directory>/<exportName>`, so each new month is picked up without an edit; or
+  `manifest_blob` for one fixed run), `api_base_url` and the producer reference, exactly one
+  domain. Add `meter_categories` to store only some meter categories. A month is read five days
+  after it ends; see `docs/runbooks/connector-config.md`.
 
 A stored configuration is read when a role starts; there is no hot reload. **Restart the workers
 site after each console change:**

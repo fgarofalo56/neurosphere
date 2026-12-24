@@ -50,6 +50,7 @@ __all__ = [
     "CostRow",
     "ExportBlobNotFoundError",
     "ExportBlobSource",
+    "ExportNoClosedMonthError",
     "ExportReadResult",
     "aggregate_daily",
     "parse_cost_csv",
@@ -76,6 +77,7 @@ _ALIASES: dict[str, tuple[str, ...]] = {
     "meter_id": ("meterid",),
     "meter_name": ("metername",),
     "subscription_id": ("subscriptionid", "subscriptionguid"),
+    "meter_category": ("metercategory",),
 }
 
 
@@ -87,6 +89,7 @@ class CostRow(BaseModel):
     resource_id: str | None = None
     meter_id: str | None = None
     meter_name: str | None = None
+    meter_category: str | None = None
     subscription_id: str | None = None
     currency: str | None = None
     cost: Decimal | None = None
@@ -140,6 +143,10 @@ class ExportReadResult(BaseModel):
 
 class ExportBlobNotFoundError(Exception):
     """A partition named by the manifest does not exist (yet) in the container."""
+
+
+class ExportNoClosedMonthError(Exception):
+    """An export folder holds no run of a closed month yet. Expected, not a failure."""
 
 
 class ExportBlobSource(Protocol):
@@ -207,6 +214,7 @@ def parse_cost_csv(
     basis: CostBasis,
     amount_kind: AmountKind = "estimated",
     stats: _ParseStats | None = None,
+    require_meter_category: bool = False,
 ) -> list[CostRow]:
     """Parse one export partition. Missing/blank/garbled cost -> None (never 0)."""
     stats = stats if stats is not None else _ParseStats()
@@ -216,6 +224,11 @@ def parse_cost_csv(
     cols = _column_map(reader.fieldnames)
     if cols["cost"] is None and cols["date"] is None:
         raise InvalidSchemaError("export has neither a date nor a cost column")
+    if require_meter_category and cols["meter_category"] is None:
+        raise InvalidSchemaError(
+            "export has no meterCategory column to filter on",
+            reason="export_meter_category_column_missing",
+        )
     rows: list[CostRow] = []
     for raw in reader:
         stats.rows_read += 1
@@ -234,6 +247,7 @@ def parse_cost_csv(
                 resource_id=_cell(raw, cols["resource_id"]),
                 meter_id=_cell(raw, cols["meter_id"]),
                 meter_name=_cell(raw, cols["meter_name"]),
+                meter_category=_cell(raw, cols["meter_category"]),
                 subscription_id=_cell(raw, cols["subscription_id"]),
                 currency=currency.upper() if currency else None,
                 cost=cost,
@@ -340,6 +354,7 @@ async def read_export(
     basis: CostBasis,
     amount_kind: AmountKind = "estimated",
     max_decompressed_bytes: int = MAX_DECOMPRESSED_BYTES,
+    require_meter_category: bool = False,
 ) -> ExportReadResult:
     """Read every partition named by the manifest and report completeness honestly."""
     manifest_bytes = await source.read_manifest()
@@ -370,7 +385,11 @@ async def read_export(
             )
         rows.extend(
             parse_cost_csv(
-                data.decode("utf-8-sig"), basis=basis, amount_kind=amount_kind, stats=stats
+                data.decode("utf-8-sig"),
+                basis=basis,
+                amount_kind=amount_kind,
+                stats=stats,
+                require_meter_category=require_meter_category,
             )
         )
     # The manifest's own ``blobCount`` is the expectation when present, so a manifest whose list

@@ -74,6 +74,8 @@ ALLOWED_SETTINGS: Final[Mapping[str, frozenset[str]]] = {
             "storage_account_url",
             "container",
             "manifest_blob",
+            "export_folder",
+            "meter_categories",
             "basis",
             "interval_seconds",
             "producer_id",
@@ -314,10 +316,12 @@ def foundry_discovery_problem(
 def billing_export_problem(
     settings: BillingExportSettings, cloud: CloudName
 ) -> tuple[str, str] | None:
+    location = settings.location_problem
+    if settings.storage_account_url is not None and settings.container is not None and location:
+        return f"/settings/{location[0]}", location[1]
     checks = (
         ("storage_account_url", settings.storage_account_url),
         ("container", settings.container),
-        ("manifest_blob", settings.manifest_blob),
         ("domain_id", settings.domain_id),
         ("api_base_url", settings.api_base_url),
     )

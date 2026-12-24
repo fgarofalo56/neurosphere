@@ -13,6 +13,8 @@ https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-improve
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from neurosphere_connector import BaseConnector, build_manifest
 from neurosphere_connector.health import Clock, CoverageReport, FreshnessReport, utc_now
 from neurosphere_contracts.connectors.v1.connector_manifest import (
@@ -46,6 +48,8 @@ class BillingReadResult(BaseModel):
     aggregates: list[BillingAggregate]
     #: Rows that could not be placed on a day and are therefore in no aggregate.
     rows_dropped_no_date: int = 0
+    #: Rows left out of the aggregates because their meter category was not selected.
+    rows_filtered_by_category: int = 0
 
 
 class AzureBillingConnector(BaseConnector):
@@ -58,12 +62,17 @@ class AzureBillingConnector(BaseConnector):
         basis: CostBasis,
         amount_kind: AmountKind = "estimated",
         clock: Clock = utc_now,
+        meter_categories: Collection[str] | None = None,
     ) -> None:
         super().__init__(clock=clock)
         self._source = source
         self._basis: CostBasis = basis
         self._amount_kind: AmountKind = amount_kind
         self._clock = clock
+        #: None keeps every row. Matching is exact and case-insensitive.
+        self._meter_categories = (
+            None if meter_categories is None else frozenset(c.casefold() for c in meter_categories)
+        )
 
     @property
     def manifest(self) -> ConnectorManifest:
@@ -90,9 +99,20 @@ class AzureBillingConnector(BaseConnector):
         )
 
     async def _read(self) -> BillingReadResult:
-        export = await read_export(self._source, basis=self._basis, amount_kind=self._amount_kind)
+        wanted = self._meter_categories
+        export = await read_export(
+            self._source,
+            basis=self._basis,
+            amount_kind=self._amount_kind,
+            require_meter_category=wanted is not None,
+        )
+        # Completeness is judged on every row (``export``); only the aggregates are filtered.
+        rows = export.rows
+        if wanted is not None:
+            rows = [r for r in rows if (r.meter_category or "").casefold() in wanted]
         return BillingReadResult(
             export=export,
-            aggregates=aggregate_daily(export.rows),
+            aggregates=aggregate_daily(rows),
             rows_dropped_no_date=export.rows_without_date,
+            rows_filtered_by_category=len(export.rows) - len(rows),
         )

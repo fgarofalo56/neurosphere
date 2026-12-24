@@ -1738,8 +1738,8 @@ async def build_billing_export(cfg: RuntimeConfig, lifetime: ClientLifetime) -> 
         raise RoleConfigError("billing_export_storage_account_url_missing")
     if export.container is None:
         raise RoleConfigError("billing_export_container_missing")
-    if export.manifest_blob is None:
-        raise RoleConfigError("billing_export_manifest_blob_missing")
+    if export.location_problem is not None:
+        raise RoleConfigError(export.location_problem[1])
     if export.domain_id is None:
         raise RoleConfigError("billing_export_domain_id_missing")
     if export.api_base_url is None:

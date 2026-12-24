@@ -494,6 +494,9 @@ describe("ConnectorsPage first sources and run status", () => {
       "cloud_not_supported",
       "incomplete_export",
       "unchanged",
+      "no_closed_month",
+      "meter_category_column_missing",
+      "export_folder_too_large",
       "tick_error",
       "awaiting_first_run",
     ];

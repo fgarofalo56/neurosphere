@@ -130,17 +130,18 @@ async def test_rejected_records_hold_the_checkpoint() -> None:
     assert poller.last_status.status == STATUS_OK
 
 
-async def test_missing_partition_posts_what_exists_but_does_not_checkpoint() -> None:
+async def test_missing_partition_posts_nothing_until_the_export_is_complete() -> None:
     ingest = FakeIngest()
     source = FakeBlobSource(manifest(rows=None), {PART0: CSV0.encode()})  # PART1 absent
     poller = make_poller(source, ingest)
     await poller.tick()
     assert poller.last_status.status == STATUS_INCOMPLETE
     assert poller.last_status.blobs_missing == (PART1,)
-    assert len(ingest.events) == 3
+    assert ingest.events == []
     source.blobs[PART1] = b"Date,CostInBillingCurrency,BillingCurrencyCode,ResourceId,MeterId\n"
     await poller.tick()  # the partition arrived: complete now, checkpointed
     assert poller.last_status.status == STATUS_OK
+    assert len(ingest.events) == 3
     await poller.tick()
     assert poller.last_status.status == STATUS_UNCHANGED
 

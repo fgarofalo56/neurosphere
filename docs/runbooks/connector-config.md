@@ -32,7 +32,7 @@ The body is the `admin/v1` `ConnectorConfig`: `connector_id`, `connector_kind`
 `settings`, `credential` and `enabled`. One active configuration per kind.
 
 A body the worker would refuse is a 422 with a field pointer and nothing is stored (for example a
-`billing_export` without `manifest_blob`). Also refused: a secret-like setting name, nested
+`billing_export` without `manifest_blob` or `export_folder`). Also refused: a secret-like setting name, nested
 settings, a URL with userinfo or a query string, a Key Vault URI of the other cloud, and a
 credential of the wrong kind (`gateway_poll` and `billing_export` need `key_vault_secret`;
 `foundry_discovery` and `otel` take `managed_identity`, recorded and reported as
@@ -42,9 +42,42 @@ credential of the wrong kind (`gateway_poll` and `billing_export` need `key_vaul
 |---|---|
 | `gateway_poll` | `api_base_url` (required), `interval_seconds`, `window_seconds`, `lookback_seconds`, `batch_size`, `producer_id`, `source_id`, `metrics_app_id`, `allow_unverified_government`, `managed_identity_client_id` |
 | `foundry_discovery` | `projects` (`resource/project,...`, required), `interval_seconds`, `max_items`, `max_pages`; exactly one domain |
-| `billing_export` | `storage_account_url`, `container`, `manifest_blob`, `api_base_url` (all required), `basis`, `interval_seconds`, `batch_size`, `producer_id`, `source_id`, `managed_identity_client_id`; exactly one domain; Commercial only |
+| `billing_export` | `storage_account_url`, `container`, `api_base_url` (all required), exactly one of `manifest_blob` and `export_folder`, `meter_categories`, `basis`, `interval_seconds`, `batch_size`, `producer_id`, `source_id`, `managed_identity_client_id`; exactly one domain; Commercial only |
 | `azure_monitor_ai` | `workspace_ids` (1 to 4 GUIDs, required), the guards `interval_seconds`, `window_seconds`, `lookback_seconds`, `overlap_seconds`, `max_queries_per_tick`, `max_events_per_tick`, `batch_size`, `app_role_names`, `read_foundry_requests`, `allow_unverified_government`, `producer_id`, `source_id`, `api_base_url`, `managed_identity_client_id`; exactly one domain; credential `key_vault_secret`; see `docs/runbooks/azure-monitor-ai-telemetry.md` |
 | `otel` | `producer_id`, `source_id` (stored and validated; nothing consumes it yet) |
+
+### Billing export location and category filter
+
+`manifest_blob` is the full blob path of one run's `manifest.json`. It is read as written, so
+someone has to change it each month.
+
+`export_folder` is `<directory>/<exportName>` inside the container. The reader expects the layout
+Cost Management writes,
+`<folder>/<YYYYMMDD-YYYYMMDD>/<RunID>/manifest.json`
+(<https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-improved-exports#faq>),
+and on each run takes the newest closed month and, within it, the manifest written last. A month
+is closed five full UTC days after it ends, because the first amount stored for a day is kept.
+Until a closed month exists the run succeeds with reason `no_closed_month`. Setting both
+`manifest_blob` and `export_folder` is refused (`billing_export_location_conflict`). A folder
+listing over 50,000 blobs fails with `export_folder_too_large`.
+
+A file written before those five days are over is ignored, however new it is. Use an export that
+writes the finished month on or after the 6th (UTC): a monthly export of last month's costs
+scheduled for then, or `Export selected dates` run by hand for the whole month. A run over part
+of a month is ignored, and a daily month-to-date export may never write a file late enough.
+
+Only the newest closed month is read. If the worker is down for more than a month, the months in
+between are not filled in later; read each one with `manifest_blob`.
+
+`meter_categories` is a comma-separated list matched exactly, ignoring case, against the
+`meterCategory` column. Rows in other categories are not stored and are counted as
+`rows_filtered_by_category`. The completeness check against the manifest still counts every row.
+If the file has no such column the run fails with `meter_category_column_missing` and stores
+nothing. Without the setting every row is stored. A misspelled category is not an error: the run
+succeeds with 0 stored, so check `rows_filtered_by_category`.
+
+Nothing is stored from an export with a missing partition or a row count that differs from its
+manifest. The run reports `incomplete_export` and is tried again.
 
 Gateway registrations stay in their own registry (`POST /domains/{d}/gateways`); a `gateway_poll`
 config only selects which domains are polled. When `producer_id` is set, the config is checked
