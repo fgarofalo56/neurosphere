@@ -85,7 +85,7 @@ from integration.workers_runtime.support import (
     WORKER_TENANT_ID,
 )
 
-from .conftest import real_stack_tenant
+from .conftest import real_stack_tenant, startup_finished
 
 pytestmark = pytest.mark.integration
 
@@ -285,6 +285,7 @@ async def _api(validator: JwtValidator, producers_file: Path) -> AsyncIterator[h
         CompositionOverrides(authenticator=validator, policy_repository=_api_policy()),
     )
     async with app.router.lifespan_context(app):
+        await startup_finished()
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://api.invalid"
         ) as client:
