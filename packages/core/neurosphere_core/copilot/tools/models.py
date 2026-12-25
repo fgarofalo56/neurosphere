@@ -90,6 +90,16 @@ class FreshnessPolicy:
             return "unknown"
         return "fresh" if now.astimezone(UTC) - observed <= self.max_age else "stale"
 
+    def of_row(self, kind: str, source: str, as_of: str | None, now: datetime) -> FreshnessState:
+        """The state of one record.
+
+        A catalog entity's ``as_of`` is the time it last changed. Nothing stores when a source
+        last confirmed it, so its age says nothing about freshness: ``unknown``, never ``stale``.
+        """
+        if source == "catalog" or (source == "catalog_graph" and kind != "graph_edge"):
+            return "unknown"
+        return self.state(as_of, now)
+
 
 def unknown_citations(cited_ids: Iterable[str], results: Iterable[ToolResult]) -> tuple[str, ...]:
     """Cited ids that no tool result of this turn produced (sorted, deduplicated).

@@ -351,7 +351,7 @@ def search_docs_spec(
                     kind=kind,
                     source=source,
                     as_of=as_of,
-                    freshness=freshness.state(as_of, now),
+                    freshness=freshness.of_row(kind, source, as_of, now),
                 )
             )
         meta: dict[str, JsonValue] = {

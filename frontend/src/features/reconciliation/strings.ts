@@ -1,4 +1,5 @@
 /** Every user-visible string of the reconciliation view. No vendor names. */
+import { formatLag } from "../../design-system";
 import type { Granularity, SourceName } from "./types";
 
 export const STRINGS = {
@@ -59,5 +60,5 @@ export const STRINGS = {
 } as const;
 
 export function lagText(seconds: number): string {
-  return `${seconds} s`;
+  return formatLag(seconds);
 }

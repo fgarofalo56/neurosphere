@@ -58,6 +58,7 @@ export const STRINGS = {
     label: "Sources",
     freshness: { fresh: "Fresh", stale: "Stale", unknown: "Freshness unknown" },
     asOf: "as of",
+    lastChanged: "last changed",
     asOfUnknown: "date unknown",
     opensInNewTab: "opens in a new tab",
     window: (start: string, end: string) => `window ${start} to ${end}`,

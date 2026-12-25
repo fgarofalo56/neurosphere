@@ -42,7 +42,8 @@ async def test_every_citation_resolves_to_a_tool_result_and_carries_freshness() 
     citation = citations[0]
     assert isinstance(citation, CitationEvent)
     assert citation.record_id == FIN_AGENT
-    assert citation.freshness == "fresh" and citation.as_of == "2026-10-21T08:00:00Z"
+    # A catalog date is the last change, so it proves neither fresh nor stale.
+    assert citation.freshness == "unknown" and citation.as_of == "2026-10-21T08:00:00Z"
     assert citation.kind == "agent" and citation.source == "catalog"
     # The marker became a numbered reference; the text never carries raw ids from the model.
     assert turn.text == "The finance agent is active [1]."
@@ -77,8 +78,29 @@ async def test_invented_citation_abstains_and_nothing_is_released() -> None:
     turn = await run_turn(make_engine(model, make_world()), analyst())
     assert isinstance(turn.terminal.payload, AbstainEvent)
     assert turn.terminal.payload.reason_code == "unsupported_citation"
+    # Asked to correct it exactly once (issue 709), then withheld.
+    assert len(model.requests) == 3
     assert not turn.of("token") and not turn.of("citation")
     assert turn.persisted[0].status == "abstain" and turn.persisted[0].text == ""
+
+
+@pytest.mark.parametrize(
+    "marker",
+    ["[cite:r99]", "[cite:r1,r2]", "[cite:r1-r2]"],
+    ids=["invented", "list", "range"],
+)
+async def test_a_wrong_citation_is_corrected_once_and_then_released(marker: str) -> None:
+    model = ScriptedAdapter(
+        search_finance(), say(f"There is one agent {marker}."), say("There is one agent [cite:r1].")
+    )
+    turn = await run_turn(make_engine(model, make_world()), analyst())
+    assert turn.terminal.name == "done"
+    assert turn.text == "There is one agent [1]."
+    assert [c.record_id for c in turn.persisted[0].citations] == [FIN_AGENT]
+    correction = model.requests[-1].turns[-1]
+    assert correction.role == "user"
+    assert "cited a handle that no tool result has" in correction.content
+    assert "one handle in each marker" in correction.content
 
 
 async def test_one_invented_citation_among_real_ones_still_abstains() -> None:

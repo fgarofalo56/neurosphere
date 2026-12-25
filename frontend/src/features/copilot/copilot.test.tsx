@@ -7,7 +7,7 @@ import { axe } from "vitest-axe";
 import { QueryProvider, createApiClient } from "../../api/index.js";
 import { detailHref } from "../actions/ActionsPage";
 import { CopilotDock } from "./CopilotDock";
-import { actionDetailHref, displayText } from "./components";
+import { CitationList, actionDetailHref, displayText } from "./components";
 import { buildMessageContext, timeRangeFromParams } from "./requestContext";
 import {
   CopilotSelectionProvider,
@@ -330,6 +330,25 @@ describe("document and summary citations", () => {
 });
 
 describe("answered stream", () => {
+  it("labels a catalog date as the last change, not as a stale reading", () => {
+    render(
+      <CitationList
+        citations={[
+          {
+            record_id: "r1",
+            kind: "model_deployment",
+            source: "catalog",
+            as_of: "2026-12-15T20:45:07Z",
+            freshness: "unknown",
+          },
+        ]}
+      />,
+    );
+    const item = within(screen.getByTestId("citations")).getByRole("listitem");
+    expect(item).toHaveTextContent("Freshness unknown, last changed 2026-12-15T20:45:07Z");
+    expect(item).not.toHaveTextContent("as of");
+  });
+
   it("renders tokens, citations with freshness in words, and the chart", async () => {
     const { impl } = stubFetch(() => sse(ANSWERED));
     mount(impl);

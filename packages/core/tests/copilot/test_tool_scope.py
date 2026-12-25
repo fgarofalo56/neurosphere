@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -14,6 +15,7 @@ from neurosphere_core.copilot.tools import (
     ToolResult,
     unknown_citations,
 )
+from neurosphere_core.copilot.tools.models import FreshnessPolicy
 from neurosphere_core.errors import ForbiddenError
 from neurosphere_core.scope import IdentityScope
 
@@ -252,7 +254,8 @@ async def test_citations_come_from_returned_records_with_explicit_freshness(
     scope = finance_viewer(scope_factory)
     fresh = await harness.registry.invoke("search_catalog", {"query": query_args("agent")}, scope)
     assert [c.record_id for c in fresh.citations] == [r.record_id for r in fresh.records]
-    assert fresh.citations[0].freshness == "fresh"
+    # The catalog date is the last change; no source confirmation time is stored.
+    assert fresh.citations[0].freshness == "unknown"
     assert fresh.citations[0].as_of == "2026-10-21T08:00:00Z"
     assert fresh.content_trust == "untrusted_data"
 
@@ -289,3 +292,13 @@ async def test_invented_citations_fail_the_check(
         "commercial:contoso:foundry:agent:ops-1",
         "made-up",
     )
+
+
+def test_only_a_catalog_entity_date_is_not_read_as_freshness() -> None:
+    policy = FreshnessPolicy()
+    now = datetime(2026, 12, 25, tzinfo=UTC)
+    old = "2026-12-15T20:45:07Z"
+    assert policy.of_row("model_deployment", "catalog", old, now) == "unknown"
+    assert policy.of_row("agent", "catalog_graph", old, now) == "unknown"
+    assert policy.of_row("graph_edge", "catalog_graph", old, now) == "stale"
+    assert policy.of_row("telemetry_summary", "aggregates", old, now) == "stale"

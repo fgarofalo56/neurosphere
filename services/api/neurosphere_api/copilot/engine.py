@@ -16,7 +16,7 @@ outcome. The rules, in the order they bind:
    instructions, no secret-shaped content): a violation is ``denied`` and no token is released.
 5. No tool records -> ``abstain`` (``no_authorized_evidence``). A citation that no tool result of
    this turn produced -> ``abstain`` (``unsupported_citation``). An answer without any
-   citation -> ``abstain`` (``uncited_answer``), but only after the model was told once, within
+   citation -> ``abstain`` (``uncited_answer``). Both only after the model was told once, within
    the iteration budget, which handles it may cite (issue 709). Citations in events are built
    from tool results, never from model text.
 6. Chat never confirms or executes: drafts come only from the ``propose_action`` tool.
@@ -345,15 +345,23 @@ def _correction(exc: InvalidSchemaError | ArgumentNotAllowedError) -> str:
     return json.dumps(body)
 
 
-def _cite_again(state: _Run) -> str:
-    """The one correction an uncited answer gets: fixed text plus this turn's own handles."""
+#: Citation verdicts the model may correct once per turn; every other verdict is final.
+_CITATION_FAULTS: Final = {
+    "uncited_answer": "Your answer cited no record",
+    "unsupported_citation": "Your answer cited a handle that no tool result has",
+}
+
+
+def _cite_again(state: _Run, fault: str) -> str:
+    """The one correction a badly cited answer gets: fixed text plus this turn's own handles."""
     count = len(state.aliases)  # handles are always r1..rN
     handles = "r1" if count == 1 else f"r1 to r{count}"
     return (
-        "Your answer cited no record, so it was not shown to the user. Answer again and cite every "
+        f"{_CITATION_FAULTS[fault]}, so it was not shown to the user. Answer again and cite every "
         f"statement with [cite:<handle>]. The handles you may cite are {handles}, each the cite_as "
-        "value of the record that supports the statement. If no returned record supports an "
-        "answer, say so and cite nothing."
+        "value of the record that supports the statement. Put one handle in each marker: "
+        "[cite:<handle>][cite:<handle>] for two records, never a list or a range. If no returned "
+        "record supports an answer, say so and cite nothing."
     )
 
 
@@ -547,15 +555,15 @@ class CopilotEngine:
                 )
                 collected = await self._model_pass(registry, turns, correlation_id, deadline)
                 if not collected.calls:
-                    if (
-                        not asked_to_cite
-                        and iterations < self._settings.max_tool_iterations
-                        and self._only_uncited(message_id, collected.text, state)
-                    ):
-                        asked_to_cite = True
-                        turns.append(ConversationTurn(role="assistant", content=collected.text))
-                        turns.append(ConversationTurn(role="user", content=_cite_again(state)))
-                        continue
+                    if not asked_to_cite and iterations < self._settings.max_tool_iterations:
+                        fault = self._citation_fault(message_id, collected.text, state)
+                        if fault is not None:
+                            asked_to_cite = True
+                            turns.append(ConversationTurn(role="assistant", content=collected.text))
+                            turns.append(
+                                ConversationTurn(role="user", content=_cite_again(state, fault))
+                            )
+                            continue
                     final_text = collected.text
                     break
                 yield SseEvent(
@@ -856,16 +864,18 @@ class CopilotEngine:
             )
         yield SseEvent(name="done", payload=DoneEvent(message_id=message_id))
 
-    def _only_uncited(self, message_id: str, text: str, state: _Run) -> bool:
-        """The answer passed every other check and only lacks citations."""
+    def _citation_fault(self, message_id: str, text: str, state: _Run) -> str | None:
+        """The reason code when only the citations of the answer are wrong, else None."""
         if not state.aliases:
-            return False
+            return None
         verdict = self._judge(message_id, text, state)
-        return (
+        if (
             isinstance(verdict, SseEvent)
             and isinstance(verdict.payload, AbstainEvent)
-            and verdict.payload.reason_code == "uncited_answer"
-        )
+            and verdict.payload.reason_code in _CITATION_FAULTS
+        ):
+            return verdict.payload.reason_code
+        return None
 
     def _judge(
         self, message_id: str, text: str, state: _Run
