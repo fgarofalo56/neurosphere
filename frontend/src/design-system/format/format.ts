@@ -76,6 +76,21 @@ export function formatDuration(ms: number | null | undefined): string {
   return parts.join(" ");
 }
 
+/**
+ * A data lag in seconds: "120 s" (exact below three minutes), "12 min", "8 h 17 min",
+ * "3 d" from two days up.
+ */
+export function formatLag(seconds: number | null | undefined): string {
+  if (!isFiniteNumber(seconds) || seconds < 0) return UNKNOWN_TEXT;
+  if (Math.round(seconds) < 180) return `${Math.round(seconds)} s`;
+  const totalMinutes = Math.round(seconds / 60);
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  if (totalMinutes >= 2880) return `${Math.round(totalMinutes / 1440)} d`;
+  const minutes = totalMinutes % 60;
+  const hours = `${Math.floor(totalMinutes / 60)} h`;
+  return minutes === 0 ? hours : `${hours} ${minutes} min`;
+}
+
 const RELATIVE_UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
   ["year", 31_536_000],
   ["month", 2_592_000],

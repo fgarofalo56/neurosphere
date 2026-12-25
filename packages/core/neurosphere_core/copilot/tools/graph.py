@@ -219,7 +219,7 @@ def _rows_to_result(
                 kind=kind,
                 source=source,
                 as_of=as_of,
-                freshness=policy.state(as_of, now),
+                freshness=policy.of_row(kind, source, as_of, now),
             )
         )
     return ToolResult(

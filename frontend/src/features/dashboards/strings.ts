@@ -1,4 +1,5 @@
 /** Every status string for dashboards lives here so tests assert exact values. No vendor names. */
+import { formatLag } from "../../design-system";
 import type { AnalyticsState, PriceVersion } from "./types";
 
 export const STRINGS = {
@@ -71,5 +72,5 @@ export function latestBucketLabel(label: string, t: string, grain: "day" | "hour
 }
 
 export function lagText(seconds: number): string {
-  return `${seconds} s`;
+  return formatLag(seconds);
 }

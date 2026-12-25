@@ -136,7 +136,9 @@ export function CitationList({
                 c.source
               )}
               . <strong>{C.freshness[c.freshness]}</strong>,{" "}
-              {c.as_of === null ? C.asOfUnknown : `${C.asOf} ${c.as_of}`}
+              {c.as_of === null
+                ? C.asOfUnknown
+                : `${c.freshness === "unknown" ? C.lastChanged : C.asOf} ${c.as_of}`}
               {c.kind === "telemetry_summary" && c.window_start && c.window_end
                 ? `, ${C.window(c.window_start, c.window_end)}`
                 : ""}

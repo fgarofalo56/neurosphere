@@ -224,7 +224,7 @@ def _build_result(
                 kind=kind,
                 source=source,
                 as_of=as_of,
-                freshness=deps.freshness.state(as_of, now),
+                freshness=deps.freshness.of_row(kind, source, as_of, now),
             )
         )
     return ToolResult(
