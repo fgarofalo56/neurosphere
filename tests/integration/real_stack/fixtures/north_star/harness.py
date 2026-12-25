@@ -48,7 +48,7 @@ from neurosphere_workers.runtime.supervisor import RoleSupervisor
 
 from sandbox.demo.governance.sink.server import SinkServer, make_server
 
-from ...conftest import real_stack_tenant
+from ...conftest import real_stack_tenant, startup_finished
 
 CUSTOMER: Final = "synthco"
 CLOUD: Final = "commercial"
@@ -172,16 +172,6 @@ class ApiHandle:
     client: httpx.AsyncClient
 
 
-async def _startup_finished(limit_s: float = 120) -> None:
-    """Wait for the API's startup hooks. ``compose_app`` waits only a short grace period and then
-    serves while they run, so on a slow runner an intent could be validated before its write
-    connector was registered and stay advisory (issue #706)."""
-    pending = {t for t in asyncio.all_tasks() if t.get_name() == "ns-composition-startup"}
-    if pending:
-        _, late = await asyncio.wait(pending, timeout=limit_s)
-        assert not late, f"the API startup hooks did not finish within {limit_s:.0f}s"
-
-
 @contextlib.asynccontextmanager
 async def running_api(
     validator: JwtValidator,
@@ -221,7 +211,7 @@ async def running_api(
     assert configured is True
     compose_app(app, settings, CompositionOverrides(authenticator=validator, backends=backends))
     async with app.router.lifespan_context(app):
-        await _startup_finished()
+        await startup_finished()
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://api.invalid"
         ) as client:
