@@ -582,7 +582,7 @@ only when the package is dev-only (hypothesis, for example).
 | fast-levenshtein | 2.0.6 | MIT | https://www.npmjs.com/package/fast-levenshtein | dev-only; no EOL published locally; Dependabot tracks releases |
 | fast-string-truncated-width | 3.0.3 | MIT | https://www.npmjs.com/package/fast-string-truncated-width | dev-only; no EOL published locally; Dependabot tracks releases |
 | fast-string-width | 3.0.2 | MIT | https://www.npmjs.com/package/fast-string-width | dev-only; no EOL published locally; Dependabot tracks releases |
-| fast-uri | 3.1.8 | BSD-3-Clause | https://www.npmjs.com/package/fast-uri | runtime; no EOL published locally; Dependabot tracks releases |
+| fast-uri | 3.1.9 | BSD-3-Clause | https://www.npmjs.com/package/fast-uri | runtime; no EOL published locally; Dependabot tracks releases |
 | fast-wrap-ansi | 0.2.2 | MIT | https://www.npmjs.com/package/fast-wrap-ansi | dev-only; 0.x: minor releases may break; no support window recorded |
 | fdir | 6.5.0 | MIT | https://www.npmjs.com/package/fdir | dev-only; no EOL published locally; Dependabot tracks releases |
 | file-entry-cache | 11.1.5 | MIT | https://www.npmjs.com/package/file-entry-cache | dev-only; no EOL published locally; Dependabot tracks releases |
