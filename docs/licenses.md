@@ -467,7 +467,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | fast-levenshtein | 2.0.6 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | fast-string-truncated-width | 3.0.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | fast-string-width | 3.0.2 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
-| fast-uri | 3.1.8 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
+| fast-uri | 3.1.9 | BSD-3-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | fast-wrap-ansi | 0.2.2 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | fdir | 6.5.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | file-entry-cache | 11.1.5 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
