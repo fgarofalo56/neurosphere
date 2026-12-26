@@ -63,6 +63,7 @@ from neurosphere_core.copilot.tools import (
     ToolResult,
     ToolSpec,
     build_copilot_registry,
+    model_parameters,
     unknown_citations,
 )
 from neurosphere_core.copilot.tools.registry import ToolDecisionHook
@@ -71,6 +72,7 @@ from neurosphere_core.errors import (
     ForbiddenError,
     InvalidSchemaError,
     NeuroSphereError,
+    RateLimitedError,
 )
 from neurosphere_core.observability import get_logger
 from neurosphere_core.scope import IdentityScope
@@ -269,6 +271,8 @@ class _Run:
     charts: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     aliases: dict[str, str] = field(default_factory=dict[str, str])
     """Citation handle -> record id, for the records the model was shown this turn."""
+    throttle_wait: float = 0.0
+    """Seconds spent waiting for a rate-limited model; the turn deadline moves by as much."""
 
 
 def _utc_now() -> datetime:
@@ -457,8 +461,10 @@ class CopilotEngine:
         clock: Callable[[], datetime] = _utc_now,
         extra_ports: CopilotExtraPorts | None = None,
         tool_auditor: CopilotToolAuditor | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._adapter = adapter
+        self._sleep = sleep
         self._ports = ports
         self._settings = settings or CopilotSettings()
         self._charts_enabled = chart_validator is not None
@@ -553,7 +559,7 @@ class CopilotEngine:
                 yield SseEvent(
                     name="progress", payload=ProgressEvent(phase="model", iteration=iterations)
                 )
-                collected = await self._model_pass(registry, turns, correlation_id, deadline)
+                collected = await self._model_pass(registry, turns, correlation_id, deadline, state)
                 if not collected.calls:
                     if not asked_to_cite and iterations < self._settings.max_tool_iterations:
                         fault = self._citation_fault(message_id, collected.text, state)
@@ -570,7 +576,13 @@ class CopilotEngine:
                     name="progress", payload=ProgressEvent(phase="tools", iteration=iterations)
                 )
                 async for event in self._tool_phase(
-                    registry, scope, context, collected, turns, state, deadline
+                    registry,
+                    scope,
+                    context,
+                    collected,
+                    turns,
+                    state,
+                    deadline + state.throttle_wait,
                 ):
                     yield event
             else:
@@ -611,6 +623,7 @@ class CopilotEngine:
                 "correlation_id": correlation_id,
                 "iterations": iterations,
                 "tool_results": len(state.results),
+                "throttle_wait_seconds": state.throttle_wait,
                 "duration_ms": int((time.monotonic() - started) * 1000),
             },
         )
@@ -622,7 +635,7 @@ class CopilotEngine:
             ModelToolSpec(
                 name=s.name,
                 description=s.description,
-                parameters=s.args_model.model_json_schema(),
+                parameters=model_parameters(s.args_model),
             )
             for s in registry.manifest()
         ]
@@ -647,6 +660,7 @@ class CopilotEngine:
         turns: Sequence[ConversationTurn],
         correlation_id: str,
         deadline: float,
+        state: _Run,
     ) -> _Collected:
         request = ModelRequest(
             system=SYSTEM_PROMPT,
@@ -655,6 +669,28 @@ class CopilotEngine:
             max_output_tokens=self._settings.max_output_tokens,
             correlation_id=correlation_id[:128] or "copilot",
         )
+        while True:
+            try:
+                return await self._read_model(request, deadline + state.throttle_wait)
+            except RateLimitedError as exc:
+                # The endpoint refuses before it streams, so nothing of this pass was used and
+                # no tool ran: sending the same request again repeats nothing.
+                wait = float(max(exc.retry_after_seconds or 1, 1))
+                retrying = state.throttle_wait + wait <= self._settings.max_throttle_wait_seconds
+                _LOG.warning(
+                    "copilot model rate limited",
+                    extra={
+                        "correlation_id": correlation_id,
+                        "retry_after_seconds": wait,
+                        "retrying": retrying,
+                    },
+                )
+                if not retrying:
+                    raise
+                await self._sleep(wait)
+                state.throttle_wait += wait
+
+    async def _read_model(self, request: ModelRequest, deadline: float) -> _Collected:
         limit = self._settings.max_output_tokens * 8
         out = _Collected()
         parts: list[str] = []

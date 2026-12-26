@@ -27,6 +27,8 @@ from neurosphere_core.auth.scope import Permission, domains_with_permission, per
 from neurosphere_core.catalog import EntityFilter
 from neurosphere_core.catalog.protocol import EntityTypeName
 from neurosphere_core.copilot.tools.args import (
+    LIST_REFUSED_FIELDS,
+    PLAIN_REFUSED_FIELDS,
     CostSummaryArgs,
     EvidenceArgs,
     ListRecommendationsArgs,
@@ -78,7 +80,6 @@ TOOL_NAMES: Final = (
 
 _CATALOG_LIFECYCLES: Final = ("draft", "active", "deprecated", "retired")
 _NON_CATALOG_ENTITIES: Final = ("telemetry_event", "cost_record", "evaluation_result")
-_PLAIN_QUERY_FIELDS: Final = ("cursor", "fields", "group_by", "sort", "traversal")
 
 Row = tuple[str, str, str, "str | None", dict[str, Any]]
 """(record_id, kind, source, as_of, data): the raw material of one record and its citation."""
@@ -157,9 +158,9 @@ def _require_query(query: StructuredQuery, operation: str) -> None:
         raise ToolBudgetError(f"operation must be {operation}", reason="unsupported_operation")
     if query.budget.max_depth != 0:
         raise ToolBudgetError("max_depth must be 0 for this tool", reason="depth_denied")
-    unsupported = [name for name in _PLAIN_QUERY_FIELDS if getattr(query, name) is not None]
+    unsupported = [name for name in PLAIN_REFUSED_FIELDS if getattr(query, name) is not None]
     if operation == "list":
-        unsupported += [n for n in ("aggregations", "time_bucket") if getattr(query, n) is not None]
+        unsupported += [n for n in LIST_REFUSED_FIELDS if getattr(query, n) is not None]
     if unsupported:
         raise ToolBudgetError(
             "query uses clauses this tool does not support", reason="unsupported_query"

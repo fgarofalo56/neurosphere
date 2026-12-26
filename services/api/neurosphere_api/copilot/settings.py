@@ -43,6 +43,9 @@ class CopilotSettings:
     max_tool_calls_per_iteration: int = 4
     max_output_tokens: int = 1024
     turn_timeout_seconds: float = 30.0
+    max_throttle_wait_seconds: float = 30.0
+    """Total time one turn may spend waiting for a rate-limited model. It comes on top of
+    ``turn_timeout_seconds``; ``0`` fails the turn on the first refusal."""
     max_text_chars: int = 4000
     """Longest accepted user message (and longest stored text)."""
     history_turns: int = 12
@@ -64,6 +67,8 @@ class CopilotSettings:
             raise ValueError("retention periods must be positive")
         if self.max_tool_iterations < 1 or self.max_tool_calls_per_iteration < 1:
             raise ValueError("tool budgets must be positive")
+        if self.max_throttle_wait_seconds < 0:
+            raise ValueError("max_throttle_wait_seconds must not be negative")
         if self.turn_timeout_seconds <= 0 or self.max_output_tokens < 1:
             raise ValueError("turn budgets must be positive")
 
