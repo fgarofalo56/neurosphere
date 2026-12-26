@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.16] - 2026-12-26
+
+Fix from the hosted rc.15 check: assistant questions that failed when the model was rate limited. No contract schema, Cosmos container or migration changed since 0.1.0-rc.15.
+
+### Fixed
+- The assistant waits and tries again when its model is rate limited, for up to 30 seconds per question, where it used to fail at once (issue #718).
+- The assistant sends much smaller tool definitions to its model, so each question uses fewer tokens (issue #718).
+
+
 ## [0.1.0-rc.15] - 2026-12-25
 
 Fixes from the hosted rc.14 check: assistant answers with a wrong citation, the "Stale" label on catalog sources, and the data lag display. No contract schema, Cosmos container or migration changed since 0.1.0-rc.14.
