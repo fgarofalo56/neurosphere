@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0-rc.15] - 2026-12-25
+
+Fixes from the hosted rc.14 check: assistant answers with a wrong citation, the "Stale" label on catalog sources, and the data lag display. No contract schema, Cosmos container or migration changed since 0.1.0-rc.14.
+
+### Fixed
+- The assistant also asks the model once more when an answer cites a record that no tool returned. An answer that is still wrongly cited is withheld as before (#709).
+- Assistant sources from the catalog no longer say "Stale" because a record has not changed for a day. They show when the record last changed (#709).
+- The dashboards and the reconciliation page show data lag as "8 h 17 min", not as raw seconds (#709).
+
+
 ## [0.1.0-rc.14] - 2026-12-24
 
 Fixes from the hosted rc.13 check: actions submitted while the API starts, assistant answers without citations, and duration rounding. No contract schema, Cosmos container or migration changed since 0.1.0-rc.13.
