@@ -51,6 +51,7 @@ from neurosphere_core.copilot.tools.graph import (
     GraphQueryArgs,
 )
 from neurosphere_core.copilot.tools.matching import MAX_MATCH_DOMAINS, RecommendAgentArgs
+from neurosphere_core.copilot.tools.model_schema import model_parameters
 from neurosphere_core.copilot.tools.models import (
     Citation,
     FreshnessPolicy,
@@ -163,6 +164,7 @@ __all__ = [
     "build_copilot_registry",
     "build_default_registry",
     "governance_specs",
+    "model_parameters",
     "search_docs_spec",
     "unknown_citations",
 ]
