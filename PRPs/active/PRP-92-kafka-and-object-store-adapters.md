@@ -1,6 +1,9 @@
 ---
 name: PRP-92-kafka-and-object-store-adapters
-status: backlog
+status: active
+started: 2026-12-27
+execution: session
+max_lanes: 2
 priority: P3
 order: 83
 review: required
@@ -22,7 +25,7 @@ issues: []
 ## Goal
 Implement the non-Azure halves of the two ports PRP-88 introduces. For event streaming: a Kafka-API publisher for the ingest edge, an `EventConsumer` that joins a consumer group and commits only after the batch is durably accepted, and a Kafka SIEM sink. For object storage: an S3-API `ObjectStore` (Amazon S3 and any S3-compatible store) and a native Google Cloud Storage `ObjectStore`, both with atomic create-if-absent. Archive, quarantine, replay and lifecycle archive then run on them. Each adapter is proven by a conformance suite against a local container (an Apache Kafka broker and an S3-compatible store from compose fragments), extending the shared checks PRP-88 wrote, with a deliberately broken implementation per suite. At-least-once delivery, idempotent consumption, consumer-group checkpointing and the quarantine path match the Event Hubs behaviour. It is for operators on AWS (MSK, S3), GCP (Managed Kafka, GCS) and on-prem Kubernetes (Strimzi, an S3-compatible store), and for PRP-94, PRP-96 and PRP-98.
 
-Out of scope: the ports and the worker composition seam (PRP-88); adapter package scaffolding, dependency pins and the API provider (PRP-87); broker and bucket authentication beyond local anonymous or TLS-only containers, IAM and workload-identity token providers (PRP-94); PostgreSQL stores (PRP-89 to PRP-91); Helm values, the in-cluster operators and the on-prem bundle (PRP-96); Terraform for MSK, Managed Kafka, S3 and GCS (PRP-97); a Pub/Sub adapter (OPEN: ordering keys and per-message acks do not map onto the partition and offset contract). This PRP adds no dependency and does not touch `pyproject.toml` or `uv.lock`: it uses `aiokafka`, `aiobotocore` and `google-cloud-storage` as pinned by PRP-87 in `packages/adapters-kafka` and `packages/adapters-objectstore`. Real MSK, Managed Kafka, S3 and GCS runs are OPEN and handed to PRP-98.
+Out of scope: the ports and the worker composition seam (PRP-88); adapter package scaffolding, dependency pins and the API provider (PRP-87); broker and bucket authentication beyond local anonymous or TLS-only containers, IAM and workload-identity token providers (PRP-94); PostgreSQL stores (PRP-89 to PRP-91); Helm values, the in-cluster operators and the on-prem bundle (PRP-96); Terraform for MSK, Managed Kafka, S3 and GCS (PRP-97); a Pub/Sub adapter (OPEN: ordering keys and per-message acks do not map onto the partition and offset contract). This PRP adds no dependency and does not touch `pyproject.toml` or `uv.lock`: it uses `aiokafka`, `boto3` and `google-cloud-storage` as pinned by PRP-87 in `packages/adapters-kafka` and `packages/adapters-objectstore`. Real MSK, Managed Kafka, S3 and GCS runs are OPEN and handed to PRP-98.
 
 ## Why
 - Original PRD 5f (`git show 9fbf5f4c:docs/PRD.md`): "provider-specific managed-service substitutions (e.g., Event Hubs vs. MSK vs. Pub/Sub) behind a common abstraction layer" and "Core platform logic ... is cloud-agnostic; only infra adapters differ." Original 2a: "Supports at least one managed event broker (Azure Event Hubs, Kafka, or GCP Pub/Sub)".
@@ -31,7 +34,7 @@ Out of scope: the ports and the worker composition seam (PRP-88); adapter packag
 - The consumer contract is small and maps one to one: `RawMessage(partition_id, offset, sequence_number, enqueued_time)` (`services/workers/neurosphere_workers/ingestion/models.py:65`), start from the earliest position (`starting_position="-1"`, `ingestion/consumer.py:132`), commit only after `process_batch` returned (`:95-106`), drain on shutdown (`:120-165`). PRP-88 puts these behind `EventConsumer`.
 - Archive and quarantine require atomic first-write-wins: the archive docstring says create-if-absent must fail when the object exists (`services/workers/neurosphere_workers/archive/protocols.py:22-24`), and `archive/sink.py:106` and `quarantine/blob.py:118` depend on it for redelivery safety. The design flags conditional writes on S3-compatible stores and the GCS S3-interop path as UNVERIFIED; this PRP verifies them first.
 - The SIEM path has a neutral Protocol and one network sink: `SiemSink` (`packages/core/neurosphere_core/audit/siem.py:69`), `EventHubsSiemSink` (`audit/siem_eventhubs.py:81`, one batch per event, send timeout). The sink choice is a closed literal in `services/api/neurosphere_api/runtime/settings.py` (`AuditSiemSettings.sink`).
-- Dependency licences matter: `scripts/licenses_report.py` fails copyleft packages. `aiokafka`, `aiobotocore` and `google-cloud-storage` are Apache-2.0 (PRP-87 records the rows). A local S3-compatible server image is not a linked dependency and is not scanned, but its licence needs an explicit owner note (design section 5.3), which is why item 1 verifies it.
+- Dependency licences matter: `scripts/licenses_report.py` fails copyleft packages. `aiokafka`, `boto3` and `google-cloud-storage` are Apache-2.0 (PRP-87 records the rows). A local S3-compatible server image is not a linked dependency and is not scanned, but its licence needs an explicit owner note (design section 5.3), which is why item 1 verifies it.
 
 ## Acceptance criteria
 - [ ] Interaction content blobs: the S3 and GCS `ObjectStore` implementations carry the interaction content container of PRP-102 (`interaction_blobs`: create-if-absent per blob, read, delete, list by prefix; only already-redacted, encrypted envelopes are written by callers), proven by an extension of the object-store conformance suite with the delete-blob-then-index ordering the lifecycle target needs; content never appears in logs or in the conformance output.
@@ -63,6 +66,13 @@ Out of scope: the ports and the worker composition seam (PRP-88); adapter packag
 | 9 | SIEM wiring | edit the Tier-1 builder here | The sink class and its tests live here; selecting it (the `data.py` builder branch) is a `[serial-after: PRP-87]` item, because that file is PRP-87's seam; the `AuditSiemSettings.sink` literal gains `kafka` as a Tier-2 additive edit of `runtime/settings.py` (PRP-93 also appends there in W36). If PRP-87's provider already exposes a SIEM sink registry, only a registration is needed |
 | 10 | Compose lane in W36 | parallel; serialized | Serialized: PRP-89 holds the W36 portable compose lane first, this PRP second (its compose-backed gates are `[serial-after: PRP-89]`), PRP-93 third. This PRP's fragments use their own project names (`ns-portable-kafka`, `ns-portable-objectstore`) and ports and never the fixed project name of the main stack; only one session at a time may run them |
 | 11 | Event Hubs Kafka endpoint | reuse the Kafka adapter on Azure | Not scoped; Azure keeps the Event Hubs adapters from PRP-88. Whether the Event Hubs emulator speaks Kafka stays UNVERIFIED and is irrelevant here |
+| 12 | Registration (supersedes every `register_worker`, `NS_*_KIND` and "kind" in this PRP) | as written; as shipped by PRP-88 | As shipped (#530): one `registration.register(registry)` per package, keyed by `DeploymentTarget` and port name. `event_consumer` (option `ingestion`), `event_publisher` and `siem_sink`: Kafka on aws, gcp and kubernetes. `object_store` (option `purpose`): S3 on aws and kubernetes, GCS on gcp. Nothing is registered on azure. Unknown options raise `TypeError`. Importing or registering loads no vendor SDK |
+| 13 | S3 client | `aiobotocore`; `boto3` | `boto3` through `asyncio.to_thread` (owner decision 2026-12-10, PRP-87 clarification 6) |
+| 14 | Local S3 store (settles row 5) | MinIO; SeaweedFS | SeaweedFS 4.57, Apache-2.0. Checked 2026-12-27: the `minio/minio` repository is archived and states it is no longer maintained, and the `latest` and ADR-0002 tags return 404 on Docker Hub, so the D-5 condition fails. Item 1 must still show atomic `If-None-Match: *`; if SeaweedFS fails it, stop and report |
+| 15 | Fragment and suite names | `objectstore.yml`; one fragment per backend | `kafka.yml`, `s3.yml`, `gcs.yml`, because the PRP-89 runner pairs a fragment with `test_*_<fragment>.py` and sets `NS_PORTABLE_<FRAGMENT>_REQUIRED` |
+| 16 | Publisher selection (#518) | leave unwired; edit `ingest/bootstrap.py` | Owner approved 2026-12-27: item 6 selects the publisher by platform there. Azure behaviour is unchanged. The scan and apply bootstraps stay in #518 |
+| 17 | `on_committed_runs_after_the_commit` can hang when a poll splits two events (#521) | harness workaround; fix the check | Owner approved 2026-12-27: item 4 makes that one fix in `checks.py` and reruns the memory and Event Hubs fake suites |
+| 18 | Consumer port | as in PRP-88's blueprint | `run` also takes `on_committed`, awaited after the commit through `notify_committed` (PRP-88 clarification 17) |
 
 ## Context manifest
 
@@ -88,8 +98,8 @@ Out of scope: the ports and the worker composition seam (PRP-88); adapter packag
 ### Interfaces provided
 - `neurosphere_adapters_kafka`: `KafkaPublisher` (a `Publisher`), `KafkaEventConsumer` (an `EventConsumer`), `KafkaSiemSink` (a `SiemSink`, `name="kafka"`), `KafkaSettings` (env prefix `NS_KAFKA_`: `BOOTSTRAP_SERVERS`, `TOPIC`, `GROUP_ID`, `SIEM_TOPIC`, `CLIENT_ID`, `SECURITY_PROTOCOL` = `plaintext`|`ssl`, plaintext only when `NS_ENV=local`), and `registration.register_worker(registry)` (PRP-88 lazy table) / `registration.register(registry)` (PRP-87 entry point: publisher and SIEM sink) for kind `kafka`.
 - `neurosphere_adapters_objectstore`: `S3ObjectStore`, `GcsObjectStore`, `ObjectStoreSettings` (env prefix `NS_OBJECTSTORE_`, beside PRP-88's `NS_OBJECTSTORE_KIND` override: `S3_ENDPOINT_URL`, `S3_REGION`, `S3_FORCE_PATH_STYLE`, `GCS_PROJECT`, `GCS_API_ENDPOINT`; the emulator endpoint is refused outside local), `probe_atomic_create(store)`, and `registration.register_worker(registry)` for kinds `s3` and `gcs`. Buckets reuse the existing container settings (`NS_ARCHIVE_CONTAINER`, `NS_QUARANTINE_CONTAINER`), so no new bucket variable.
-- Compose fragments `infra/compose/portable/kafka.yml` (project `ns-portable-kafka`, broker on `127.0.0.1:29092`) and `infra/compose/portable/objectstore.yml` (project `ns-portable-objectstore`, S3 API on `127.0.0.1:29000`, optional GCS emulator under a profile).
-- Conformance: `tests/conformance/eventstream/test_kafka.py`, `tests/conformance/objectstore/test_s3.py` and `test_gcs.py`, `tests/conformance/siem/{checks,test_memory,test_kafka}.py`, with broken twins.
+- Compose fragments `infra/compose/portable/kafka.yml` (project `ns-portable-kafka`, broker on `127.0.0.1:29092`) and `infra/compose/portable/s3.yml` (project `ns-portable-s3`, S3 API on `127.0.0.1:29000`) and `infra/compose/portable/gcs.yml` (project `ns-portable-gcs`, GCS emulator on `127.0.0.1:29443`).
+- Conformance: `tests/conformance/eventstream/test_eventstream_kafka.py`, `tests/conformance/objectstore/test_objectstore_s3.py` and `test_objectstore_gcs.py`, `tests/conformance/siem/{checks,test_siem_memory,test_siem_kafka}.py`, with broken twins.
 - `docs/deploy/portable-streaming-and-objects.md`: the verification record and the operator notes for these two backends.
 - Kinds `kafka`, `s3`, `gcs` on the PRP-88 registry; the SIEM sink kind `kafka` (selection wiring in item 6).
 - New `NS_*` names for the operator (`.env.example` cannot be edited by an agent): all `NS_KAFKA_*` and `NS_OBJECTSTORE_*` names above, as listed in PRP-85's registry of platform settings.
@@ -125,9 +135,12 @@ owns:
   - tests/conformance/objectstore/**
   - tests/conformance/siem/**
   - infra/compose/portable/kafka.yml
-  - infra/compose/portable/objectstore.yml
+  - infra/compose/portable/s3.yml
+  - infra/compose/portable/gcs.yml
   - docs/deploy/portable-streaming-and-objects.md
-tier1: []
+tier1:
+  - services/api/neurosphere_api/runtime/builders/data.py
+  - services/api/neurosphere_api/ingest/bootstrap.py
 tier2_appends:
   - mkdocs.yml
   - services/api/neurosphere_api/runtime/settings.py
@@ -154,11 +167,11 @@ must_not_touch:
 Parallelization: item 1 first. Items 2 and 3 [P] after item 1 (separate packages). Item 4 after 2; item 5 after 3. Item 6 is serial. Item 7 last.
 
 ### Item 1 - Verify-first record and compose fragments
-- Deliverable: run each check below against the local containers and record the outcome (verified, failed plus fallback taken, OPEN) with image tags or digests and licences in `docs/deploy/portable-streaming-and-objects.md`. (a) Kafka: an official `apache/kafka` image in KRaft single-node mode starts healthy with a host-reachable advertised listener; its licence is Apache-2.0; fallback: the same project's native-image variant. (b) `aiokafka` as pinned talks to that broker (produce with idempotence and `acks=all`, group join, manual commit); fallback: relax idempotent production and rely on consumer idempotency, or stop with `[serial-after: PRP-87]` for `confluent-kafka`. (c) The local S3-compatible store: a maintained official image is still published; its licence (MinIO is AGPL-3.0, customer-side only, owner note needed); `If-None-Match: *` on `PutObject` returns 412 to the second writer; the pinned `botocore` model has `IfNoneMatch` on `PutObject` (inspect the installed service model; fallback: add the header through a botocore event hook); fallback store: SeaweedFS (Apache-2.0); any other candidate stays UNVERIFIED until run. (d) GCS: `if_generation_match=0` yields a precondition failure for the second writer against `fake-gcs-server` or another emulator selected through `STORAGE_EMULATOR_HOST`; fallback if the emulator ignores preconditions: the adapter suite runs against an in-process fake of the `Bucket` and `Blob` calls (proves the mapping, not the service) and live GCS atomicity is recorded OPEN. (e) S3 metadata behaviour (lower-case keys, ASCII values, no metadata in `ListObjectsV2`). Write the two compose fragments (healthchecks, own project name and ports, pinned tags or digests, no secrets).
-- Owned files: `infra/compose/portable/kafka.yml`, `infra/compose/portable/objectstore.yml`, `docs/deploy/portable-streaming-and-objects.md`.
+- Deliverable: run each check below against the local containers and record the outcome (verified, failed plus fallback taken, OPEN) with image tags or digests and licences in `docs/deploy/portable-streaming-and-objects.md`. (a) Kafka: an official `apache/kafka` image in KRaft single-node mode starts healthy with a host-reachable advertised listener; its licence is Apache-2.0; fallback: the same project's native-image variant. (b) `aiokafka` as pinned talks to that broker (produce with idempotence and `acks=all`, group join, manual commit); fallback: relax idempotent production and rely on consumer idempotency, or stop with `[serial-after: PRP-87]` for `confluent-kafka`. (c) The local S3-compatible store: a maintained official image is still published; its licence (MinIO is AGPL-3.0, customer-side only, owner note needed); `If-None-Match: *` on `PutObject` returns 412 to the second writer; the pinned `botocore` model has `IfNoneMatch` on `PutObject` (inspect the installed service model; fallback: add the header through a botocore event hook); fallback store: SeaweedFS (Apache-2.0); any other candidate stays UNVERIFIED until run. (d) GCS: `if_generation_match=0` yields a precondition failure for the second writer against `fake-gcs-server` or another emulator selected through `STORAGE_EMULATOR_HOST`; fallback if the emulator ignores preconditions: the adapter suite runs against an in-process fake of the `Bucket` and `Blob` calls (proves the mapping, not the service) and live GCS atomicity is recorded OPEN. (e) S3 metadata behaviour (lower-case keys, ASCII values, no metadata in `ListObjectsV2`). Write the three compose fragments (healthchecks, own project name and ports, pinned tags or digests, no secrets).
+- Owned files: `infra/compose/portable/{kafka,s3,gcs}.yml`, `docs/deploy/portable-streaming-and-objects.md`.
 - Must NOT touch: `docker-compose.yml`, PRP-89's `postgres.yml`.
 - Depends on: PRP-88 merged; PRP-87 skeletons present; this PRP holds the compose lane in W36 after PRP-89.
-- Acceptance criteria: `docker compose -f infra/compose/portable/kafka.yml up -d --wait` and the same for `objectstore.yml` become healthy and tear down with `down -v`; every UNVERIFIED point from the design (MinIO conditional create, GCS conditional create, `aiokafka` against the broker, image licences) has a recorded outcome; a failed check names its fallback and what it changes in this PRP.
+- Acceptance criteria: `docker compose -f infra/compose/portable/kafka.yml up -d --wait` and the same for `s3.yml` and `gcs.yml` become healthy and tear down with `down -v`; every UNVERIFIED point from the design (MinIO conditional create, GCS conditional create, `aiokafka` against the broker, image licences) has a recorded outcome; a failed check names its fallback and what it changes in this PRP.
 - Tests: the doc is reviewed; the fragments are exercised by items 4 and 5.
 - Pattern references: `docker-compose.yml:36-84` (service and healthcheck style), `infra/compose/eventhubs.config.json`.
 
@@ -172,7 +185,7 @@ Parallelization: item 1 first. Items 2 and 3 [P] after item 1 (separate packages
 - Pattern references: `ingest/publisher.py:17-45`, `ingestion/consumer.py:96-165`, `audit/siem_eventhubs.py:81-110`.
 
 ### Item 3 - S3 and GCS object stores  [P]
-- Deliverable: `ObjectStoreSettings`, `S3ObjectStore` (injected or created `aiobotocore` client, `IfNoneMatch="*"` create, 412 and 409 to False, paginated list with bounded `HeadObject` for metadata, taxonomy mapping), `GcsObjectStore` (`if_generation_match=0`, listing with metadata, `asyncio.to_thread` behind a semaphore), `probe_atomic_create`, the non-local credential refusal, and `registration.py` (kinds `s3`, `gcs` for the purposes archive, quarantine, replay, lifecycle_archive).
+- Deliverable: `ObjectStoreSettings`, `S3ObjectStore` (injected or created `boto3` client, every call through `asyncio.to_thread` behind a bounded semaphore, `IfNoneMatch="*"` create, 412 and 409 to False, paginated list with bounded `HeadObject` for metadata, taxonomy mapping), `GcsObjectStore` (`if_generation_match=0`, listing with metadata, `asyncio.to_thread` behind a semaphore), `probe_atomic_create`, the non-local credential refusal, and `registration.py` (kinds `s3`, `gcs` for the purposes archive, quarantine, replay, lifecycle_archive).
 - Owned files: `packages/adapters-objectstore/neurosphere_adapters_objectstore/**`, `packages/adapters-objectstore/tests/**`.
 - Must NOT touch: the package `pyproject.toml`, core ports.
 - Depends on: item 1.
@@ -181,18 +194,18 @@ Parallelization: item 1 first. Items 2 and 3 [P] after item 1 (separate packages
 - Pattern references: `archive/sink.py:100-114`, `packages/core/neurosphere_core/clients/factories.py:56-63`.
 
 ### Item 4 - Kafka and SIEM conformance
-- Deliverable: `tests/conformance/eventstream/test_kafka.py` (loads PRP-88's `checks.py`; adds group-member split, rebalance redelivery, restart resume, new-group earliest start, early-commit broken twin, shutdown drain) and an ingestion-level test that runs the real `IngestionConsumer` and `process_batch` with in-memory sinks over Kafka: a duplicate delivery counts once and a malformed message is quarantined with its offset committed. `tests/conformance/siem/{checks,test_memory,test_kafka}.py` (one record per event, redacted JSON body, timeout raises, `SiemExporter` isolation) with a broken twin that swallows errors.
-- Owned files: `tests/conformance/eventstream/test_kafka.py`, `tests/conformance/eventstream/kafka_support.py`, `tests/conformance/siem/**`.
-- Must NOT touch: PRP-88's `checks.py` (extend through new modules; a needed change to `checks.py` is a follow-up note).
+- Deliverable: `tests/conformance/eventstream/test_eventstream_kafka.py` (loads PRP-88's `checks.py`; adds group-member split, rebalance redelivery, restart resume, new-group earliest start, early-commit broken twin, shutdown drain) and an ingestion-level test that runs the real `IngestionConsumer` and `process_batch` with in-memory sinks over Kafka: a duplicate delivery counts once and a malformed message is quarantined with its offset committed. `tests/conformance/siem/{checks,test_siem_memory,test_siem_kafka}.py` (one record per event, redacted JSON body, timeout raises, `SiemExporter` isolation) with a broken twin that swallows errors.
+- Owned files: `tests/conformance/eventstream/test_eventstream_kafka.py`, `tests/conformance/eventstream/test_ingestion_kafka.py`, `tests/conformance/eventstream/kafka_support.py`, the one check in `tests/conformance/eventstream/checks.py` named in clarification 17, `tests/conformance/siem/**`.
+- Must NOT touch: the rest of PRP-88's `checks.py` (extend through new modules).
 - Depends on: item 2.
 - Acceptance criteria: the stream criteria above pass on the local broker under marker `portable`; the broken twin fails the redelivery check; tests use short session timeouts and a hard per-test timeout so a stuck rebalance fails fast.
 - Tests: `tests/conformance/eventstream`, `tests/conformance/siem`.
 - Pattern references: `tests/integration/catalog/test_repo_cosmos.py:37-42`, `services/workers/tests/ingestion/test_poison.py`, `test_dedupe.py`.
 
 ### Item 5 - Object store conformance
-- Deliverable: `tests/conformance/objectstore/test_s3.py` (against the compose store; the atomic-create probe and the 8-writer race; long names; large object), `test_gcs.py` (emulator or the in-process fake chosen in item 1, stated in the test docstring), shared checks loaded from PRP-88's `checks.py`, and a broken twin whose `put_if_absent` overwrites. An archive-sink and quarantine-sink round trip on each store (redelivery writes once; manifest build lists with `sha256` metadata) proves the call sites.
-- Owned files: `tests/conformance/objectstore/test_s3.py`, `tests/conformance/objectstore/test_gcs.py`, `tests/conformance/objectstore/store_support.py`.
-- Must NOT touch: PRP-88's `checks.py` and `test_azure_blob.py`.
+- Deliverable: `tests/conformance/objectstore/test_objectstore_s3.py` (against the compose store; the atomic-create probe and the 8-writer race; long names; large object), `test_objectstore_gcs.py` (emulator or the in-process fake chosen in item 1, stated in the test docstring), shared checks loaded from PRP-88's `checks.py`, and a broken twin whose `put_if_absent` overwrites. An archive-sink and quarantine-sink round trip on each store (redelivery writes once; manifest build lists with `sha256` metadata) proves the call sites.
+- Owned files: `tests/conformance/objectstore/test_objectstore_s3.py`, `tests/conformance/objectstore/test_objectstore_gcs.py`, `tests/conformance/objectstore/store_support.py`.
+- Must NOT touch: PRP-88's `checks.py` and `test_objectstore_azure_blob.py`.
 - Depends on: item 3.
 - Acceptance criteria: the object criteria above pass for S3 on the local store; for GCS they pass on the emulator or, if item 1 recorded the fallback, on the fake with the live atomicity recorded OPEN; the broken twin fails first-write-wins.
 - Tests: `tests/conformance/objectstore`, `services/workers/tests/archive`, `services/workers/tests/quarantine` unchanged.
@@ -200,7 +213,7 @@ Parallelization: item 1 first. Items 2 and 3 [P] after item 1 (separate packages
 
 ### Item 6 - SIEM and publisher selection  [serial-after: PRP-87]
 - Deliverable: only if PRP-87's provider lacks registries for the ingest `Publisher` and the SIEM sink: allow `kafka` in `AuditSiemSettings.sink` (`services/api/neurosphere_api/runtime/settings.py`, the literal beside `file` and `eventhubs`; Tier-2 additive) and add the `kafka` branch in the data builder's `_siem_exporter` (`runtime/builders/data.py`), mirroring `_eventhubs_sink` including the component report and the `audit_siem_settings_invalid` reason; select `KafkaPublisher` in the edge builder when the stream kind is `kafka`. These are PRP-87's Tier-1 files: this item runs only after PRP-87 merged and edits nothing else. If registries exist, this item is a registration check and closes empty.
-- Owned files: `runtime/builders/data.py` by serial hand-off from PRP-87 (not listed in Ownership); `runtime/settings.py` as a Tier-2 line.
+- Owned files: `runtime/builders/data.py` (SIEM branch only), `ingest/bootstrap.py` (publisher selection only, clarification 16), `runtime/settings.py` as a Tier-2 line, and tests for them under `services/api/tests/runtime_data` and `services/api/tests/ingest*`.
 - Must NOT touch: builders unrelated to SIEM and the publisher.
 - Depends on: items 2 and 4; PRP-87 merged.
 - Acceptance criteria: `services/api/tests/runtime_data` and `runtime_api` pass unchanged (no new component, `default_builders` order unchanged); a configured `kafka` sink exports a redacted event to the local broker; an invalid configuration reports `audit_siem_settings_invalid` without echoing values.
@@ -220,11 +233,9 @@ uv run ruff check .
 uv run ruff format --check .
 uv run pyright
 uv run pytest -q packages/adapters-kafka/tests packages/adapters-objectstore/tests tests/conformance/eventstream tests/conformance/objectstore tests/conformance/siem services/workers/tests/archive services/workers/tests/quarantine services/workers/tests/ingestion tests/security/authz
-docker compose -f infra/compose/portable/kafka.yml up -d --wait
-docker compose -f infra/compose/portable/objectstore.yml up -d --wait
-uv run pytest -q -m portable tests/conformance/eventstream tests/conformance/objectstore tests/conformance/siem
-docker compose -f infra/compose/portable/objectstore.yml down -v
-docker compose -f infra/compose/portable/kafka.yml down -v
+uv run python scripts/portable/run_conformance.py --backend kafka
+uv run python scripts/portable/run_conformance.py --backend s3
+uv run python scripts/portable/run_conformance.py --backend gcs
 python scripts/validate_planning.py
 powershell -NoProfile -ExecutionPolicy Bypass -File ~/.claude/hooks/verify-gates.ps1 -Mode full
 ```
@@ -252,7 +263,7 @@ No paid call is made. Everything here runs against local containers or recorded 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
+| 1 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
