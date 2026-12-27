@@ -34,13 +34,18 @@ def check_name(name: str) -> None:
 
 
 def check_metadata(metadata: Mapping[str, str] | None) -> dict[str, str]:
-    """The port's rule, plus what an HTTP header would alter or cannot carry."""
-    checked = validate_metadata(metadata)
+    """The port's rule, then what an HTTP header would alter or cannot carry.
+
+    Surrounding whitespace is trimmed, not refused: header transport drops it anyway, and the
+    quarantine sink writes the unvalidated id of a rejected message, so refusing it would leave
+    that message unquarantined and its partition stuck.
+    """
+    checked = {key: value.strip() for key, value in validate_metadata(metadata).items()}
     for key, value in checked.items():
         if not _KEY_CHARACTERS.issuperset(key):
             raise ValueError("metadata keys may hold only a-z, 0-9, '_', '-' and '.'")
-        if not value.isprintable() or value != value.strip():
-            raise ValueError(f"metadata value for {key!r} must be printable and not padded")
+        if not value.isprintable():
+            raise ValueError(f"metadata value for {key!r} must be printable")
     return checked
 
 

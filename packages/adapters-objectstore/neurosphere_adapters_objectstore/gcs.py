@@ -113,7 +113,11 @@ def _info(name: str, blob: Any, *, include_metadata: bool) -> ObjectInfo:
 
 
 class GcsObjectStore:
-    """``ObjectStore`` over one bucket. ``client`` is a ``google.cloud.storage.Client``."""
+    """``ObjectStore`` over one bucket. ``client`` is a ``google.cloud.storage.Client``.
+
+    The startup probe passes a short ``timeout``, ``retries=False`` and ``offload=False``: it has
+    a thread of its own that can be abandoned, which an executor thread cannot.
+    """
 
     def __init__(
         self,
@@ -123,6 +127,9 @@ class GcsObjectStore:
         concurrency: int = CONCURRENCY,
         page_size: int = 1000,
         owns_client: bool = False,
+        timeout: tuple[float, float] = TIMEOUT,
+        retries: bool = True,
+        offload: bool = True,
     ) -> None:
         self._client = client
         self._bucket_name = bucket
@@ -130,6 +137,9 @@ class GcsObjectStore:
         self._slots = asyncio.Semaphore(concurrency)
         self._page_size = page_size
         self._owns_client = owns_client
+        self._timeout = timeout
+        self._retry = _RETRY if retries else None
+        self._offload = offload
 
     async def close(self) -> None:
         if self._owns_client:
@@ -138,7 +148,7 @@ class GcsObjectStore:
     async def _call[T](self, call: Callable[[], T]) -> T:
         async with self._slots:
             try:
-                return await asyncio.to_thread(call)
+                return await asyncio.to_thread(call) if self._offload else call()
             except Exception as exc:
                 mapped = _translate(exc)
                 if mapped is None:
@@ -150,7 +160,7 @@ class GcsObjectStore:
 
         def probe() -> None:
             found = self._client.list_blobs(
-                self._bucket_name, max_results=1, timeout=TIMEOUT, retry=_RETRY
+                self._bucket_name, max_results=1, timeout=self._timeout, retry=self._retry
             )
             list(found)
 
@@ -168,8 +178,8 @@ class GcsObjectStore:
             data,
             content_type="application/octet-stream",
             if_generation_match=generation,
-            timeout=TIMEOUT,
-            retry=_RETRY,
+            timeout=self._timeout,
+            retry=self._retry,
         )
 
     async def put_if_absent(
@@ -211,7 +221,7 @@ class GcsObjectStore:
 
         def read() -> bytes:
             blob = self._bucket.blob(name)
-            return bytes(blob.download_as_bytes(timeout=TIMEOUT, retry=_RETRY))
+            return bytes(blob.download_as_bytes(timeout=self._timeout, retry=self._retry))
 
         try:
             return await self._call(read)
@@ -220,8 +230,11 @@ class GcsObjectStore:
             raise
 
     async def head(self, name: str) -> ObjectInfo | None:
+        """Telling a missing object from a missing bucket needs list permission on the bucket."""
         check_name(name)
-        blob = await self._call(lambda: self._bucket.get_blob(name, timeout=TIMEOUT, retry=_RETRY))
+        blob = await self._call(
+            lambda: self._bucket.get_blob(name, timeout=self._timeout, retry=self._retry)
+        )
         if blob is None:
             await self._require_bucket()
             return None
@@ -230,7 +243,9 @@ class GcsObjectStore:
     async def delete(self, name: str) -> None:
         check_name(name)
         try:
-            await self._call(lambda: self._bucket.blob(name).delete(timeout=TIMEOUT, retry=_RETRY))
+            await self._call(
+                lambda: self._bucket.blob(name).delete(timeout=self._timeout, retry=self._retry)
+            )
         except NotFoundError:
             await self._require_bucket()
 
@@ -242,8 +257,8 @@ class GcsObjectStore:
                 self._bucket_name,
                 prefix=prefix,
                 page_size=self._page_size,
-                timeout=TIMEOUT,
-                retry=_RETRY,
+                timeout=self._timeout,
+                retry=self._retry,
             )
             return found.pages
 

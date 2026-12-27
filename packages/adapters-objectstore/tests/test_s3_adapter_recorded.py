@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
+import threading
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -29,6 +32,9 @@ from neurosphere_core.errors import (
     PayloadTooLargeError,
 )
 from neurosphere_core.platform.errors import PortUnavailableError
+from neurosphere_workers.ingestion.models import QuarantineRecord
+from neurosphere_workers.ingestion.reasons import QuarantineReason
+from neurosphere_workers.quarantine.blob import BlobQuarantineSink
 
 
 class _Raw(io.BytesIO):
@@ -262,9 +268,7 @@ async def test_list_with_metadata_keeps_order_skips_deleted_and_pages_lazily() -
     assert [i.name async for i in listing] == []
 
 
-@pytest.mark.parametrize(
-    "metadata", [{"Upper": "v"}, {"k": "é"}, {"k": " padded"}, {"k": "a\nb"}, {"a b": "v"}]
-)
+@pytest.mark.parametrize("metadata", [{"Upper": "v"}, {"k": "é"}, {"k": "a\nb"}, {"a b": "v"}])
 async def test_unsafe_metadata_is_refused_before_any_request(metadata: dict[str, str]) -> None:
     store, wire = _build()
     with pytest.raises(ValueError, match="metadata"):
@@ -332,3 +336,83 @@ def test_outside_local_without_credentials_is_refused() -> None:
     with pytest.raises(PortUnavailableError) as caught:
         create_s3_client(settings, env="prod")
     assert caught.value.reason == "objectstore_auth_unconfigured"
+
+
+#: Customer ids the pipeline passes on from a rejected message (at most 256 characters) that the
+#: sink keeps as metadata.
+_UNTRUSTED_IDS = [
+    " acme",
+    "acme ",
+    "  acme  ",
+    " ",
+    " " * 255 + "x",
+    "x" * 256,
+    "a    b",
+    "".join(chr(code) for code in range(32, 127)),
+    "=?utf-8?q?abc?=",
+]
+
+
+def _rejected_record(customer_id: str) -> QuarantineRecord:
+    now = datetime.now(UTC)
+    return QuarantineRecord(
+        doc_id="0" * 64,
+        reason=QuarantineReason.INVALID_WIRE,
+        attempts=1,
+        partition_id="0",
+        offset="7",
+        sequence_number=7,
+        enqueued_time=now,
+        quarantined_at=now,
+        customer_id=customer_id,
+        payload={"bad": 1},
+    )
+
+
+@pytest.mark.parametrize("customer_id", _UNTRUSTED_IDS)
+async def test_quarantine_sink_metadata_is_stored_trimmed(customer_id: str) -> None:
+    store, wire = _build()
+    wire.replies.append(_Reply())
+    await BlobQuarantineSink(store).write(_rejected_record(customer_id))
+    (sent,) = wire.sent
+    assert sent.headers["x-amz-meta-customer_id"] == customer_id.strip()
+
+
+async def test_a_call_leaves_the_event_loop_running() -> None:
+    client = create_s3_client(load_objectstore_settings({}, env="local"), env="local")
+    released = threading.Event()
+    seen: list[bool] = []
+
+    def slow(request: Any, **_: Any) -> AWSResponse:
+        seen.append(released.wait(2))  # only another task on the loop can release it
+        return AWSResponse(request.url, 200, {"content-length": "0"}, _Raw())
+
+    client.meta.events.register("before-send.s3", slow)
+
+    async def release() -> None:
+        released.set()
+
+    await asyncio.gather(S3ObjectStore(client, "bkt").put("k", b"x"), release())
+    assert seen == [True]
+
+
+async def test_calls_in_flight_are_bounded() -> None:
+    client = create_s3_client(load_objectstore_settings({}, env="local"), env="local")
+    lock = threading.Lock()
+    flying: list[int] = [0]
+    peaks: list[int] = []
+
+    def slow(request: Any, **_: Any) -> AWSResponse:
+        with lock:
+            flying[0] += 1
+            peaks.append(flying[0])
+        threading.Event().wait(0.05)  # time.sleep is patched out above
+        with lock:
+            flying[0] -= 1
+        return AWSResponse(request.url, 200, {"content-length": "0"}, _Raw())
+
+    client.meta.events.register("before-send.s3", slow)
+    store = S3ObjectStore(client, "bkt", concurrency=2)
+    await asyncio.gather(*(store.put(f"k{number}", b"x") for number in range(6)))
+    assert len(peaks) == 6
+    assert max(peaks) <= 2

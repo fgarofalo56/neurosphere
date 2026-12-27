@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import io
 import json
+import threading
 from collections import deque
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, ClassVar
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -23,6 +26,9 @@ from neurosphere_core.errors import (
     PayloadTooLargeError,
 )
 from neurosphere_core.platform.errors import PortUnavailableError
+from neurosphere_workers.ingestion.models import QuarantineRecord
+from neurosphere_workers.ingestion.reasons import QuarantineReason
+from neurosphere_workers.quarantine.blob import BlobQuarantineSink
 from requests.adapters import BaseAdapter
 
 
@@ -224,6 +230,7 @@ async def test_list_pages_with_prefix_token_and_metadata_in_one_call_per_page() 
     assert [(i.name, i.size) for i in listed] == [("p/a", 3), ("p/b", 3), ("p/c", 3)]
     assert dict(listed[0].metadata) == {"sha256": "aa"}
     first, second = wire.sent
+    assert first.query["maxResults"] == ["2"]
     assert first.query["prefix"] == ["p/"]
     assert "pageToken" not in first.query
     assert second.query["pageToken"] == ["next-1"]
@@ -258,3 +265,66 @@ def test_outside_local_credentials_are_required_and_the_service_endpoint_is_fixe
     monkeypatch.setenv("API_ENDPOINT_OVERRIDE", "http://ambient.invalid")
     client = gcs.create_gcs_client(settings, env="prod", credentials=AnonymousCredentials())
     assert client._connection.API_BASE_URL == "https://storage.googleapis.com"
+
+
+#: Customer ids the pipeline passes on from a rejected message (at most 256 characters) that the
+#: sink keeps as metadata.
+_UNTRUSTED_IDS = [
+    " acme",
+    "acme ",
+    "  acme  ",
+    " ",
+    " " * 255 + "x",
+    "x" * 256,
+    "a    b",
+    "".join(chr(code) for code in range(32, 127)),
+    "=?utf-8?q?abc?=",
+]
+
+
+def _rejected_record(customer_id: str) -> QuarantineRecord:
+    now = datetime.now(UTC)
+    return QuarantineRecord(
+        doc_id="0" * 64,
+        reason=QuarantineReason.INVALID_WIRE,
+        attempts=1,
+        partition_id="0",
+        offset="7",
+        sequence_number=7,
+        enqueued_time=now,
+        quarantined_at=now,
+        customer_id=customer_id,
+        payload={"bad": 1},
+    )
+
+
+@pytest.mark.parametrize("customer_id", _UNTRUSTED_IDS)
+async def test_quarantine_sink_metadata_is_stored_trimmed(customer_id: str) -> None:
+    store, wire = _build()
+    wire.replies.append(_json(_object("records/x")))
+    await BlobQuarantineSink(store).write(_rejected_record(customer_id))
+    (sent,) = wire.sent
+    assert f'"customer_id": {json.dumps(customer_id.strip())}'.encode() in sent.body
+
+
+async def test_a_call_leaves_the_event_loop_running() -> None:
+    released = threading.Event()
+    seen: list[bool] = []
+
+    class _Held(_Wire):
+        def send(self, request: Any, *args: Any, **kwargs: Any) -> requests.Response:
+            seen.append(released.wait(2))  # only another task on the loop can release it
+            return super().send(request, *args, **kwargs)
+
+    wire = _Held()
+    wire.replies.append(_json(_object("k")))
+    session = requests.Session()
+    session.mount("http://", wire)
+    settings = load_objectstore_settings({}, env="local")
+    client = gcs.create_gcs_client(settings, env="local", http=session)
+
+    async def release() -> None:
+        released.set()
+
+    await asyncio.gather(gcs.GcsObjectStore(client, "bkt").put("k", b"x"), release())
+    assert seen == [True]

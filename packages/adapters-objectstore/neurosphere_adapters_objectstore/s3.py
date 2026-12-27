@@ -69,6 +69,9 @@ def create_s3_client(
     env: str,
     credentials: Credentials | None = None,
     pool: int = CONCURRENCY,
+    connect_timeout: float = CONNECT_TIMEOUT_SECONDS,
+    read_timeout: float = READ_TIMEOUT_SECONDS,
+    attempts: int = 3,
 ) -> Any:
     """A client that takes nothing from AWS config files, profiles or instance metadata.
 
@@ -93,9 +96,9 @@ def create_s3_client(
     elif credentials is not None:
         botocore_session.register_component("credential_provider", _FixedCredentials(credentials))
     config = Config(
-        connect_timeout=CONNECT_TIMEOUT_SECONDS,
-        read_timeout=READ_TIMEOUT_SECONDS,
-        retries={"mode": "standard", "total_max_attempts": 3},
+        connect_timeout=connect_timeout,
+        read_timeout=read_timeout,
+        retries={"mode": "standard", "total_max_attempts": attempts},
         max_pool_connections=pool,
         s3={"addressing_style": "path" if settings.s3_force_path_style else "auto"},
         # Only NS_OBJECTSTORE_S3_ENDPOINT_URL may redirect, never AWS_ENDPOINT_URL_S3.
@@ -152,7 +155,11 @@ def _translate(exc: Exception) -> NeuroSphereError | None:
 
 
 class S3ObjectStore:
-    """``ObjectStore`` over one bucket. ``client`` is a boto3 S3 client."""
+    """``ObjectStore`` over one bucket. ``client`` is a boto3 S3 client.
+
+    ``offload=False`` runs SDK calls on the calling thread, for the startup probe only: it has a
+    thread of its own that can be abandoned, which an executor thread cannot.
+    """
 
     def __init__(
         self,
@@ -162,6 +169,7 @@ class S3ObjectStore:
         concurrency: int = CONCURRENCY,
         page_size: int = 1000,
         owns_client: bool = False,
+        offload: bool = True,
     ) -> None:
         self._client = client
         self._bucket = bucket
@@ -169,6 +177,7 @@ class S3ObjectStore:
         self._slots = asyncio.Semaphore(concurrency)
         self._page_size = page_size
         self._owns_client = owns_client
+        self._offload = offload
 
     async def close(self) -> None:
         if self._owns_client:
@@ -177,7 +186,7 @@ class S3ObjectStore:
     async def _call[T](self, call: Callable[[], T]) -> T:
         async with self._slots:
             try:
-                return await asyncio.to_thread(call)
+                return await asyncio.to_thread(call) if self._offload else call()
             except Exception as exc:
                 mapped = _translate(exc)
                 if mapped is None:
@@ -230,6 +239,7 @@ class S3ObjectStore:
         return await self._call(read)
 
     async def head(self, name: str) -> ObjectInfo | None:
+        """Telling a missing object from a missing bucket needs list permission on the bucket."""
         check_name(name)
         try:
             found = await self._call(
