@@ -6,7 +6,7 @@
 
 | PRP | Priority | Progress | Items | Models | Review |
 |---|---|---|---|---|---|
-| [PRP-92-kafka-and-object-store-adapters](active/PRP-92-kafka-and-object-store-adapters.md) | P3 | 1/7 (14%) | todo 4, in-progress 2, merged 1 | sonnet / sonnet | required |
+| [PRP-92-kafka-and-object-store-adapters](active/PRP-92-kafka-and-object-store-adapters.md) | P3 | 2/7 (28%) | todo 3, in-progress 2, merged 2 | sonnet / sonnet | required |
 
 ## Backlog
 
