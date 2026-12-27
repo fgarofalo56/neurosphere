@@ -1,5 +1,145 @@
 # Portable streaming and object storage
 
+These are the Kafka, Amazon S3 and Google Cloud Storage adapters that stand in for Event Hubs and Blob Storage when `NS_PLATFORM` is `aws`, `gcp` or `kubernetes`, and they have been run only against local containers.
+
+## What works today
+
+| `NS_PLATFORM` | Event publisher, event consumer, SIEM sink | Object store |
+|---|---|---|
+| `azure` (default) | Event Hubs, unchanged | Blob Storage, unchanged |
+| `aws` | Kafka | S3 |
+| `kubernetes` | Kafka | S3 |
+| `gcp` | Kafka | Google Cloud Storage |
+
+Outside `NS_ENV=local`, neither Kafka nor either object store can start yet: nothing supplies a credential until PRP-94.
+
+The platform does not yet run end to end on `aws`, `gcp` or `kubernetes`:
+
+- The ingest edge selects the Kafka publisher.
+- The ingestion worker role needs ledger and outbox stores, and builds its archive and quarantine stores, through a port that only Azure registers (PRP-90). On another platform it does not start, so the Kafka consumer has been exercised by the conformance suites only.
+- API replay reads the archive through a Blob container client that only the Azure provider builds.
+- No object store path exists for interaction content.
+
+## Settings
+
+Set `NS_PLATFORM` to choose the backends and `NS_ENV` to choose the security rules. An empty value counts as unset for the Kafka and object store settings.
+
+### Kafka
+
+The publisher, consumer and SIEM sink read the same settings.
+
+| Name | Default | Meaning |
+|---|---|---|
+| `NS_KAFKA_BOOTSTRAP_SERVERS` | none, required | Comma-separated `host:port` list. A value containing `@` or `://` is refused |
+| `NS_KAFKA_TOPIC` | `telemetry` | Topic for ingested events |
+| `NS_KAFKA_GROUP_ID` | the value of `NS_INGESTION_CONSUMER_GROUP` | Consumer group of the ingestion worker |
+| `NS_INGESTION_CONSUMER_GROUP` | `normalizer` | Used when `NS_KAFKA_GROUP_ID` is unset |
+| `NS_KAFKA_SIEM_TOPIC` | `neurosphere-audit` | Topic for exported audit events |
+| `NS_KAFKA_CLIENT_ID` | `neurosphere` | Client id sent to the brokers |
+| `NS_KAFKA_SECURITY_PROTOCOL` | `plaintext` when `NS_ENV=local`, else `ssl` | `plaintext` or `ssl` |
+
+The ingest edge is configured only when `NS_INGEST_PRODUCERS_FILE` or the producer store is set, as on Azure. To export audit events to Kafka, set `NS_AUDIT_SIEM_SINK=kafka` (the default is `none`). `eventhubs` is accepted only on `azure` and `kafka` only on the other platforms.
+
+The adapters do not create topics. Create both and choose the partition count yourself. Records are keyed by `customer|source`, so each source keeps its order.
+
+How the clients behave:
+
+- The publisher uses idempotent production with `acks=all` and gives up after 20 seconds. The caller then retries the whole request, so a record can arrive twice.
+- The consumer starts a new group at the earliest offset and commits after the handler returns. A failed batch is read again after a backoff of up to 5 seconds. A handler has 900 seconds before the group drops the member.
+- The SIEM sink sends one JSON record per audit event and gives up after 10 seconds.
+
+### Object storage
+
+| Name | Default | Meaning |
+|---|---|---|
+| `NS_ARCHIVE_CONTAINER` | `ns-archive` | Bucket for the `archive`, `replay` and `lifecycle_archive` purposes |
+| `NS_QUARANTINE_CONTAINER` | `ns-quarantine` | Bucket for quarantined messages |
+| `NS_OBJECTSTORE_S3_ENDPOINT_URL` | `http://127.0.0.1:29000` when local, else the SDK's Amazon S3 endpoint | S3 endpoint. Must be `https` outside local, with no user, password, query or fragment |
+| `NS_OBJECTSTORE_S3_REGION` | `us-east-1` when local, else unset | S3 region |
+| `NS_OBJECTSTORE_S3_FORCE_PATH_STYLE` | `true` when local, else `false` | `true`, `false`, `1` or `0` |
+| `NS_OBJECTSTORE_GCS_PROJECT` | `local` when local, else unset | Google Cloud project |
+| `NS_OBJECTSTORE_GCS_API_ENDPOINT` | `http://127.0.0.1:29443` when local | Emulator endpoint, local only. Outside local the client always uses `https://storage.googleapis.com` |
+
+The adapters do not create buckets. A bucket name shorter than 3 characters is refused. When `NS_ENV=local`, the S3 adapter signs with fixed dummy keys and the GCS adapter is anonymous.
+
+## What refuses to start
+
+These are the reason codes. The adapter and platform ones come with the `capability_unavailable` error; `audit_siem_settings_invalid` is the reason on a component report. No message repeats a setting's value.
+
+| Reason | Cause |
+|---|---|
+| `kafka_config` | A `NS_KAFKA_*` value is missing or invalid, including `NS_KAFKA_SECURITY_PROTOCOL=plaintext` outside `NS_ENV=local` |
+| `kafka_auth_unconfigured` | `NS_ENV` is not `local` and no token provider exists (PRP-94) |
+| `objectstore_static_credential` | Outside local, a name starting `NS_OBJECTSTORE_`, `NS_S3_`, `NS_GCS_`, `NS_AWS_` or `NS_GOOGLE_` and containing `KEY`, `SECRET`, `TOKEN`, `CREDENTIAL`, `PASSWORD` or `HMAC`; or, in any environment, an endpoint URL carrying a user or password |
+| `objectstore_config` | A malformed endpoint or boolean, a short bucket name, or, outside local, an `http` endpoint, a set `NS_OBJECTSTORE_GCS_API_ENDPOINT` or a set `STORAGE_EMULATOR_HOST` |
+| `objectstore_auth_unconfigured` | `NS_ENV` is not `local` and no credential provider exists (PRP-94) |
+| `objectstore_atomic_create_unsupported` | The store accepted or applied a second conditional create of the same object, or answered that conditional create is not implemented |
+| `objectstore_bucket_missing` | The configured bucket does not exist |
+| `audit_siem_settings_invalid` | The SIEM sink could not be built. This covers the Kafka reasons above when the sink is `kafka` |
+| `platform_backend_missing` | The platform has no backend for a port a role needs |
+
+Where the failure shows up:
+
+- Ingest edge: a bad publisher setting stops application startup.
+- Workers: the process logs the reason and exits with a non-zero code.
+- SIEM: the application starts, the `audit_siem` component reports `failed`, and audit records are still written.
+
+The atomic-create probe runs when an `archive` or `quarantine` store is built. It writes a small object under `_ns-probe/`, tries to create it again and deletes it, so the credential needs write and delete access to that prefix. It has 4 seconds; a slow or unreachable store is reported as a transient error. There is no check-then-write fallback. The `replay` and `lifecycle_archive` purposes are not probed. Since the Azure-only ingestion wiring is what builds the `archive` and `quarantine` stores today, no worker role on another platform reaches the probe yet; the conformance suites do.
+
+## Operator notes
+
+None of the services below was contacted. These notes come from the adapter code.
+
+### Kafka services
+
+The clients support plaintext (local only), TLS, and TLS with SASL OAUTHBEARER through a token provider that PRP-94 will supply. There is no setting for a SASL password, a client certificate or a CA file: TLS uses the default trust store of the process.
+
+- Amazon MSK (not run): IAM authentication would have to go through OAUTHBEARER, because the `aiokafka` source lists no `AWS_MSK_IAM` mechanism.
+- Google Cloud Managed Service for Apache Kafka (not run): it would use the same token provider hook.
+- Strimzi (not run on any cluster): outside `NS_ENV=local` the same token requirement applies, and the broker certificate has to verify against the default trust store.
+
+Authorization failures are mapped to a forbidden error in code, but the local broker has no authorization, so this has not been seen against a broker.
+
+### Amazon S3 and compatible stores
+
+Amazon S3 has not been run. The adapter needs `PutObject` with `If-None-Match: *` to refuse a second writer, and `NS_OBJECTSTORE_S3_ENDPOINT_URL` points it at a compatible store. It ignores `AWS_ENDPOINT_URL_S3`, AWS config files, profiles and instance metadata, so outside local it has no credential until PRP-94. Listing with metadata costs one `HeadObject` per object.
+
+### Google Cloud Storage
+
+The real service has not been run. The adapter uses the native API with `if_generation_match=0` for create-if-absent, not the S3-interoperable API. It does not consult application default credentials, so outside local it has no credential until PRP-94.
+
+## Conformance suites
+
+The suites need Docker. The runner starts the compose fragment in `infra/compose/portable/`, runs the tests marked `portable`, and removes the containers if it started them. `kafka` covers the event stream and SIEM suites.
+
+```bash
+uv run python scripts/portable/run_conformance.py --list
+uv run python scripts/portable/run_conformance.py --backend kafka
+uv run python scripts/portable/run_conformance.py --backend s3
+uv run python scripts/portable/run_conformance.py --backend gcs
+```
+
+## Open gates
+
+These are handed to PRP-98. Each needs `NS_LIVE_APPROVED=1` and an operator.
+
+- Amazon MSK with IAM broker authentication.
+- Google Cloud Managed Service for Apache Kafka.
+- Strimzi on a real cluster.
+- Amazon S3 conditional writes.
+- Atomic create on the real Google Cloud Storage service.
+- Consumer-group lag and throughput at the original NFR scale.
+- Measured RPO and RTO of the event path. Broker replication and retention are the operator's design; a Kafka topic does not give you Event Hubs geo-disaster recovery.
+- The owner's licence acceptance of the S3-compatible store.
+
+Also open:
+
+- Interaction content on S3 or GCS: the PRP-92 acceptance criterion is not met, because no object store path for it exists.
+- Ingestion on another platform: its stores are still built from the Azure wiring (PRP-90).
+- Publisher selection for the scan and apply bootstraps (issue 518).
+- There is no tool to copy events from Event Hubs to Kafka or objects between stores.
+- The generated [platform ports](../dev/platform-ports.md) page still shows these four ports as not yet implemented, because its source inventory has not been updated.
+
 ## Verification record
 
 PRP-92 item 1, run on 2026-12-27 on Windows 11 with Docker 29.10.1, against the compose fragments in `infra/compose/portable/`. Clients: `aiokafka` 0.15.0, `boto3` 1.45.0 with `botocore` 1.45.6, `google-cloud-storage` 3.18.2. The probe scripts were throwaway and are not committed; the conformance suites of items 4 and 5 are the repeatable form of these checks.
@@ -66,8 +206,8 @@ The fragment configures no S3 identities, so the store does not check credential
 | Check | How it was run | Outcome | What it changes for this PRP |
 |---|---|---|---|
 | `STORAGE_EMULATOR_HOST` | Set it, build a client with and without `api_endpoint` | An explicit `api_endpoint` wins, but the client still marks itself as using an emulator; without one the variable sets the endpoint | The adapter refuses the variable outside `local` instead of relying on precedence |
-| `AWS_ENDPOINT_URL_S3` | Set it, build a client with and without `endpoint_url` | An explicit `endpoint_url` wins; without one the variable redirects the client | Outside `local`, decide explicitly whether to allow it |
-| Ambient AWS profile | `boto3.client("s3")` with no explicit keys on a developer machine | `botocore` went to the user's profile and failed on its login provider | Tests and local runs pass explicit keys and point `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at the null device |
+| `AWS_ENDPOINT_URL_S3` | Set it, build a client with and without `endpoint_url` | An explicit `endpoint_url` wins; without one the variable redirects the client | The S3 adapter ignores it in every environment; only `NS_OBJECTSTORE_S3_ENDPOINT_URL` redirects the client |
+| Ambient AWS profile | `boto3.client("s3")` with no explicit keys on a developer machine | `botocore` went to the user's profile and failed on its login provider | The S3 adapter reads no AWS config file, profile or instance metadata, and signs with fixed dummy keys when `NS_ENV=local` |
 
 ## Images and licences
 
