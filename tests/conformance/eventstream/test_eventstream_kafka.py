@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 from aiokafka import AIOKafkaConsumer
+from aiokafka.abc import ConsumerRebalanceListener
 from kafka_support import (
     HARD_TIMEOUT,
     PARTITIONS,
@@ -53,6 +54,10 @@ def _load_checks() -> ModuleType:
 
 
 checks: Any = _load_checks()
+
+#: How long a rebalance must stay open while a batch is held: five heartbeats of
+#: ``fast_consumer``, and well inside its session (3 s) and rebalance (20 s) timeouts.
+_HELD_WINDOW = 1.0
 
 
 @pytest.fixture
@@ -158,7 +163,7 @@ async def test_commit_before_handler_twin_fails(name: str, kafka: Cluster) -> No
 
     def build(group: str) -> EventConsumer:
         return fast_consumer(
-            kafka_settings(topic=topic), group, consumer_factory=_commits_on_fetch(topic)
+            kafka_settings(topic=topic), group, consumer_factory=_commits_on_fetch()
         )
 
     broken = KafkaHarness(kafka, topic, build)
@@ -168,7 +173,7 @@ async def test_commit_before_handler_twin_fails(name: str, kafka: Cluster) -> No
             await checks.CHECKS[name](broken)
 
 
-def _commits_on_fetch(topic: str) -> Callable[..., Any]:
+def _commits_on_fetch() -> Callable[..., Any]:
     return lambda **options: _CommitsOnFetch(**options)
 
 
@@ -203,8 +208,10 @@ class _Member:
         *,
         max_batch_size: int = 2,
         max_wait_seconds: float = 0.05,
+        client_type: type[AIOKafkaConsumer] = AIOKafkaConsumer,
     ) -> None:
         self.client: Any = None
+        self._client_type = client_type
         self.consumer = fast_consumer(
             kafka_settings(topic=topic), group, consumer_factory=self._factory
         )
@@ -215,7 +222,7 @@ class _Member:
         )
 
     def _factory(self, **options: Any) -> Any:
-        self.client = AIOKafkaConsumer(**options)
+        self.client = self._client_type(**options)
         return self.client
 
     def assigned(self) -> set[int]:
@@ -309,9 +316,20 @@ async def test_two_members_split_partitions_and_a_leaver_loses_only_its_batch(
                 return await kafka.group_state(group) == "PreparingRebalance"
 
             await eventually(rebalancing, "the second member to trigger a rebalance")
-            assert not journal.done, "a partition moved while its batch was still being handled"
-            gate.set()
             joined = b
+            # Watching for something that must NOT happen, so a bounded wait is right: a member
+            # that does not drain rejoins within a heartbeat and the group moves on.
+            clock = asyncio.get_running_loop().time
+            until = clock() + _HELD_WINDOW
+            while True:
+                assert not joined.assigned(), "a partition moved while its batch was being handled"
+                assert not journal.done and not journal.overlaps, "the held batch moved"
+                state = await kafka.group_state(group)
+                assert state == "PreparingRebalance", f"the group did not wait: {state}"
+                if clock() >= until:
+                    break
+                await asyncio.sleep(0.05)
+            gate.set()
             await eventually(
                 lambda: len(a.assigned()) == 2 and len(joined.assigned()) == 2,
                 "the partitions to be split",
@@ -345,6 +363,95 @@ async def test_two_members_split_partitions_and_a_leaver_loses_only_its_batch(
     for partition in range(PARTITIONS):
         offsets = [row[2] for row in journal.done if row[1] == partition]
         assert offsets == [0, 1, 2, 3], f"partition {partition} out of order: {offsets}"
+
+
+class _Recording(ConsumerRebalanceListener):
+    """Notes each rebalance callback in ``log``, then hands it to the adapter's listener."""
+
+    def __init__(self, inner: Any, log: list[str]) -> None:
+        self._inner = inner
+        self._log = log
+
+    async def on_partitions_revoked(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self, revoked: Any
+    ) -> None:
+        self._log.append("revoked")
+        await self._inner.on_partitions_revoked(revoked)
+
+    def on_partitions_assigned(self, assigned: Any) -> None:
+        self._log.append("assigned")
+        self._inner.on_partitions_assigned(assigned)
+
+
+def _one_poll_client(log: list[str]) -> type[AIOKafkaConsumer]:
+    """A client whose first poll returns every partition at once, and that logs rebalances."""
+
+    class _OnePoll(AIOKafkaConsumer):
+        filled = False
+
+        def subscribe(self, topics: Any = (), pattern: Any = None, listener: Any = None) -> None:
+            super().subscribe(topics, pattern=pattern, listener=_Recording(listener, log))
+
+        async def getmany(
+            self, *partitions: Any, timeout_ms: int = 0, max_records: Any = None
+        ) -> Any:
+            found: dict[Any, Any] = {}
+            while True:
+                found.update(
+                    await super().getmany(
+                        *partitions, timeout_ms=timeout_ms, max_records=max_records
+                    )
+                )
+                if self.filled or not found or len(found) == PARTITIONS:
+                    self.filled = self.filled or bool(found)
+                    return found
+
+    return _OnePoll
+
+
+async def test_records_fetched_before_a_revocation_are_not_handled_after_it(
+    kafka: Cluster,
+) -> None:
+    """Partitions fetched and still waiting their turn belong to the revoked assignment."""
+    topic = await kafka.topic("stale")
+    group = kafka.group("stale")
+    journal = _Journal()
+    gate, entered = asyncio.Event(), asyncio.Event()
+    log: list[str] = []  # a's rebalance callbacks and handler calls, in order
+
+    async def hold_first(batch: EventBatch) -> None:
+        log.append(f"handled {batch.partition_id}")
+        entered.set()
+        await gate.wait()
+
+    async with asyncio.timeout(HARD_TIMEOUT):
+        wave = _wave("stale")
+        for partition, bodies in wave.items():
+            await kafka.send(topic, partition, bodies)
+        a = _Member(
+            topic,
+            group,
+            journal.handler("a", hold_first),
+            max_batch_size=len(_flat(wave)),
+            client_type=_one_poll_client(log),
+        )
+        b: _Member | None = None
+        try:
+            await asyncio.wait_for(entered.wait(), 15)
+            b = _Member(topic, group, journal.handler("b"))
+            # The first "revoked" is the initial join.
+            await eventually(lambda: log.count("revoked") == 2, "a's partitions to be revoked")
+            gate.set()
+            await eventually(lambda: _flat(wave) <= set(journal.bodies()), "every record")
+        finally:
+            gate.set()
+            if b is not None:
+                await b.stop()
+            await a.stop()
+
+    second = [i for i, entry in enumerate(log) if entry == "revoked"][1]
+    assert log[second + 1] == "assigned", f"a stale batch was handled after a revocation: {log}"
+    assert sorted(journal.bodies()) == sorted(_flat(wave)), "a record was handled twice"
 
 
 async def test_a_handler_failure_right_after_a_rebalance_does_not_stall(kafka: Cluster) -> None:

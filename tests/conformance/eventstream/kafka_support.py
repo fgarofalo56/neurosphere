@@ -11,6 +11,7 @@ groups expire on the broker (the client has no call to delete them).
 from __future__ import annotations
 
 import asyncio
+import functools
 import os
 import socket
 import uuid
@@ -37,13 +38,21 @@ def bootstrap() -> str:
     return os.environ.get("NS_PORTABLE_KAFKA_BOOTSTRAP") or "127.0.0.1:29092"
 
 
-def require_broker() -> str:
-    """The broker address; skips (or fails, when required) if nothing answers there."""
-    address = bootstrap()
+@functools.cache
+def _answers(address: str) -> bool:
+    """Probed once per session: a refused connect alone takes about 2 s on Windows."""
     host, _, port = address.rpartition(":")
     try:
         socket.create_connection((host, int(port)), timeout=3).close()
     except OSError:
+        return False
+    return True
+
+
+def require_broker() -> str:
+    """The broker address; skips (or fails, when required) if nothing answers there."""
+    address = bootstrap()
+    if not _answers(address):
         message = f"no Kafka broker at {address}; start it with: {_START}"
         if os.environ.get("NS_PORTABLE_KAFKA_REQUIRED", "0") not in ("", "0", "false"):
             pytest.fail(message, pytrace=False)

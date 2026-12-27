@@ -85,10 +85,14 @@ async def test_memory_sink_passes(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["unreachable_destination_raises", "exporter_isolates_a_failing_sink"]
+    ("name", "violation"),
+    [
+        ("unreachable_destination_raises", "must raise"),
+        ("exporter_isolates_a_failing_sink", "the failing sink was not counted"),
+    ],
 )
-async def test_swallowing_twin_fails(name: str) -> None:
-    with pytest.raises(AssertionError):
+async def test_swallowing_twin_fails(name: str, violation: str) -> None:
+    with pytest.raises(AssertionError, match=violation):
         await checks.CHECKS[name](SwallowingHarness())
 
 

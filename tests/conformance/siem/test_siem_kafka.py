@@ -39,8 +39,9 @@ def _load(name: str, path: Path) -> ModuleType:
 
 
 checks: Any = _load("conformance_siem_checks_kafka", _HERE.with_name("checks.py"))
-support: Any = _load(
-    "conformance_siem_kafka_support", _HERE.parents[1] / "eventstream" / "kafka_support.py"
+# Under the name the eventstream suites import, so the session probes the broker only once.
+support: Any = sys.modules.get("kafka_support") or _load(
+    "kafka_support", _HERE.parents[1] / "eventstream" / "kafka_support.py"
 )
 
 _SEND_TIMEOUT = 2.0
@@ -159,13 +160,17 @@ class _SwallowingHarness(KafkaSiemHarness):
 
 
 @pytest.mark.parametrize(
-    "name", ["unreachable_destination_raises", "exporter_isolates_a_failing_sink"]
+    ("name", "violation"),
+    [
+        ("unreachable_destination_raises", "must raise"),
+        ("exporter_isolates_a_failing_sink", "the failing sink was not counted"),
+    ],
 )
-async def test_swallowing_twin_fails(name: str, refused_port: int) -> None:
+async def test_swallowing_twin_fails(name: str, violation: str, refused_port: int) -> None:
     async with asyncio.timeout(support.HARD_TIMEOUT), _harness(refused_port) as harness:
         broken = _SwallowingHarness(harness._broker, harness.topic, refused_port)
         try:
-            with pytest.raises(AssertionError):
+            with pytest.raises(AssertionError, match=violation):
                 await checks.CHECKS[name](broken)
         finally:
             await broken.close()
