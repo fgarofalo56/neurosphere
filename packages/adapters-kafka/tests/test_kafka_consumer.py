@@ -522,3 +522,74 @@ async def test_record_without_value_or_timestamp() -> None:
     await stop(consumer, task)
     assert seen[0].events[0].body == b""
     assert seen[0].events[0].enqueued_time is None
+
+
+class RebalancingClient(StubClient):
+    """The group rebalances while a poll is waiting, so its records carry the new epoch."""
+
+    rebalance_in_poll = True
+
+    async def getmany(
+        self, *, timeout_ms: int, max_records: int
+    ) -> dict[TopicPartition, list[Record]]:
+        if self.rebalance_in_poll:
+            self.rebalance_in_poll = False
+            await self.rebalance()
+        return await super().getmany(timeout_ms=timeout_ms, max_records=max_records)
+
+
+async def test_a_failure_after_a_rebalance_during_a_poll_does_not_stall_the_partition() -> None:
+    client = RebalancingClient()
+    client.add(P0, b"a")
+    consumer = build(client)
+    attempts: list[int] = []
+
+    async def handler(batch: EventBatch) -> None:
+        attempts.append(len(batch.events))
+        if len(attempts) == 1:
+            raise ValueError("boom")
+
+    task = start(consumer, handler)
+    await until(lambda: client.committed.get(P0) == 1)
+    await stop(consumer, task)
+    assert len(attempts) == 2
+    assert P0 not in client.paused_now
+
+
+async def test_a_rebalance_forgets_the_backoff_of_the_old_assignment() -> None:
+    client = StubClient()
+    client.add(P0, b"a")
+    consumer = build(client, backoff_base_seconds=0.2)
+    attempts: list[int] = []
+
+    async def handler(batch: EventBatch) -> None:
+        attempts.append(len(batch.events))
+        if len(attempts) == 1:
+            raise ValueError("boom")
+
+    task = start(consumer, handler)
+    await until(lambda: client.of("pause"))
+    await client.rebalance()
+    await until(lambda: len(attempts) == 2)
+    await asyncio.sleep(0.3)  # past the old backoff
+    await stop(consumer, task)
+    assert client.of("resume") == []
+
+
+async def test_a_batch_that_fails_after_its_partition_was_revoked_is_not_rewound() -> None:
+    client = StubClient()
+    client.add(P0, b"a")
+    consumer = build(client)
+    rebalances: list[asyncio.Task[None]] = []
+
+    async def handler(batch: EventBatch) -> None:
+        if not rebalances:
+            rebalances.append(asyncio.create_task(client.rebalance()))
+            await asyncio.sleep(0.01)  # the revocation is now waiting for this batch
+            raise ValueError("boom")
+
+    task = start(consumer, handler)
+    await until(lambda: client.committed.get(P0) == 1)
+    await stop(consumer, task)
+    assert client.of("seek") == []
+    assert client.of("pause") == []

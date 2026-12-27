@@ -6,7 +6,6 @@ stays a ``TimeoutError`` so the exporter reports it as one. Nothing here logs th
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Callable, Mapping
 from typing import Any, Final
@@ -14,8 +13,12 @@ from typing import Any, Final
 from aiokafka import AIOKafkaProducer
 from aiokafka.abc import AbstractTokenProvider
 
-from neurosphere_adapters_kafka.connection import LazyProducer, connection_options
-from neurosphere_adapters_kafka.errors import translating_kafka
+from neurosphere_adapters_kafka.connection import (
+    STOP_TIMEOUT_SECONDS,
+    LazyProducer,
+    connection_options,
+)
+from neurosphere_adapters_kafka.errors import translate_kafka_error
 from neurosphere_adapters_kafka.settings import KafkaSettings
 
 __all__ = ["DEFAULT_SEND_TIMEOUT_SECONDS", "KafkaSiemSink"]
@@ -45,16 +48,22 @@ class KafkaSiemSink:
         self._topic = settings.siem_topic
         self._timeout = send_timeout_seconds
         self._client = LazyProducer(
-            lambda: producer_factory(**options, acks="all", enable_idempotence=True)
+            lambda: producer_factory(**options, acks="all", enable_idempotence=True),
+            settle_seconds=min(STOP_TIMEOUT_SECONDS, send_timeout_seconds),
         )
 
     async def emit(self, event: Mapping[str, Any]) -> None:
         body = _body(event)
         # The bound covers the first start too: an audit append must not wait on the broker.
-        async with asyncio.timeout(self._timeout):
-            with translating_kafka():
-                producer = await self._client.get()
-                await producer.send_and_wait(self._topic, body)
+        try:
+            await self._client.deliver([(self._topic, body, None)], self._timeout)
+        except TimeoutError:
+            raise  # the exporter reports a timeout as one
+        except Exception as exc:
+            mapped = translate_kafka_error(exc)
+            if mapped is None:
+                raise
+            raise mapped from None
 
     async def close(self) -> None:
         await self._client.close()

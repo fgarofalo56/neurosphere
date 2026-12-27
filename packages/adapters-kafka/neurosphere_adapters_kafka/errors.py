@@ -19,7 +19,13 @@ from neurosphere_core.errors import (
     PayloadTooLargeError,
 )
 
-__all__ = ["REASON_UNAVAILABLE", "is_retriable", "translate_kafka_error", "translating_kafka"]
+__all__ = [
+    "REASON_UNAVAILABLE",
+    "breaks_producer",
+    "is_retriable",
+    "translate_kafka_error",
+    "translating_kafka",
+]
 
 REASON_UNAVAILABLE: Final = "kafka_unavailable"
 
@@ -46,6 +52,32 @@ _UNREACHABLE: Final = (
 )
 
 
+#: The idempotent producer's own state is unusable (or it was retired under a waiting send).
+#: A new producer gets a new id and sequence, so for the caller these are worth retrying.
+_PRODUCER_STATE: Final = (
+    kafka.OutOfOrderSequenceNumber,
+    kafka.InvalidProducerEpoch,
+    kafka.InvalidProducerIdMapping,
+    kafka.UnknownProducerId,
+    kafka.ProducerFenced,
+    kafka.ProducerClosed,
+)
+
+
+def breaks_producer(exc: BaseException, *, delivered: bool) -> bool:
+    """Whether the producer that raised ``exc`` must be replaced.
+
+    aiokafka advances a partition's sequence before it sends and never takes it back, so after any
+    final refusal of a batch (``delivered``) the broker rejects everything that follows. An error
+    from ``send`` itself consumed no sequence, except that a dead sender reports through it.
+    """
+    if isinstance(exc, _PRODUCER_STATE):
+        return True
+    if not isinstance(exc, kafka.KafkaError) or is_retriable(exc):
+        return False
+    return delivered or not isinstance(exc, _TOO_LARGE)
+
+
 def is_retriable(exc: BaseException) -> bool:
     if isinstance(exc, _FORBIDDEN):
         return False
@@ -63,6 +95,10 @@ def translate_kafka_error(exc: BaseException) -> NeuroSphereError | None:
         return ForbiddenError(f"the broker refused the credential or the operation ({name})")
     if isinstance(exc, _TOO_LARGE):
         return PayloadTooLargeError(f"a message is larger than the broker accepts ({name})")
+    if isinstance(exc, _PRODUCER_STATE):
+        return DependencyTransientError(
+            f"the producer has to be replaced ({name})", reason=REASON_UNAVAILABLE
+        )
     if is_retriable(exc):
         return DependencyTransientError(
             f"the broker is unreachable or timed out ({name})", reason=REASON_UNAVAILABLE

@@ -31,7 +31,11 @@ from neurosphere_core.eventstream import (
     notify_committed,
 )
 
-from neurosphere_adapters_kafka.connection import connection_options, stop_quietly
+from neurosphere_adapters_kafka.connection import (
+    connection_options,
+    quiet_client_logs,
+    stop_quietly,
+)
 from neurosphere_adapters_kafka.errors import is_retriable, translating_kafka
 from neurosphere_adapters_kafka.settings import DEFAULT_GROUP_ID, KafkaSettings
 
@@ -147,6 +151,7 @@ class KafkaEventConsumer:
         client: Any = None
         try:
             with translating_kafka():
+                quiet_client_logs()
                 client = self._factory(**self._options)
                 client.subscribe([self._topic], listener=_Listener(self))
                 started, _ = await self._unless_closed(client.start())
@@ -187,10 +192,7 @@ class KafkaEventConsumer:
         self, state: _Run, wait: float, limit: int
     ) -> tuple[dict[TopicPartition, list[Any]], int] | None:
         now = asyncio.get_running_loop().time()
-        if state.epoch != self._epoch:  # a new assignment starts unpaused
-            state.epoch = self._epoch
-            state.resume_at.clear()
-            state.failures.clear()
+        self._sync(state)
         for partition, due in list(state.resume_at.items()):
             if due <= now:
                 del state.resume_at[partition]
@@ -255,7 +257,20 @@ class KafkaEventConsumer:
     def _owns(self, state: _Run, partition: TopicPartition, epoch: int) -> bool:
         return epoch == self._epoch and partition in state.client.assignment()
 
+    def _sync(self, state: _Run) -> None:
+        """Forget the backoffs of an earlier assignment: a new one starts unpaused.
+
+        Called before the backoff state is read or written. A rebalance during a poll hands out
+        records of the new epoch, and a pause recorded for them under the old one would be
+        forgotten by the next poll, leaving the partition paused for good.
+        """
+        if state.epoch != self._epoch:
+            state.epoch = self._epoch
+            state.resume_at.clear()
+            state.failures.clear()
+
     def _rewind(self, state: _Run, partition: TopicPartition, offset: int) -> None:
+        self._sync(state)
         failures = state.failures.get(partition, 0) + 1
         state.failures[partition] = failures
         delay = min(self._backoff_max, self._backoff_base * 2 ** min(failures - 1, 20))
@@ -279,7 +294,8 @@ class KafkaEventConsumer:
             return True
         self._log(
             "kafka.commit_skipped",
-            "commit not accepted; the partition's owner reads the batch again",
+            "commit not accepted; a later commit of the partition covers the batch, "
+            "or its next owner reads it again",
             partition_id=str(partition.partition),
             error_type=reason,
         )
