@@ -166,15 +166,17 @@ class AdmissionSettings(BaseSettings):
 
 
 class AuditSiemSettings(BaseSettings):
-    """``NS_AUDIT_SIEM_SINK`` (``none`` | ``stdout`` | ``file``) and ``NS_AUDIT_SIEM_FILE_PATH``.
+    """``NS_AUDIT_SIEM_SINK`` (``none`` | ``stdout`` | ``file`` | ``eventhubs`` | ``kafka``).
 
-    Every sink receives only ``to_siem_event`` output (redacted again at export) and needs no
-    network or secret. ``file`` appends JSON lines to a local path and requires the path.
+    Every sink receives only ``to_siem_event`` output (redacted again at export). ``stdout`` and
+    ``file`` need no network; ``file`` appends JSON lines to ``NS_AUDIT_SIEM_FILE_PATH``.
+    ``eventhubs`` is for ``NS_PLATFORM=azure``; ``kafka`` is for every other platform and is
+    configured by the adapter's ``NS_KAFKA_*`` settings. No sink takes a secret here.
     """
 
     model_config = SettingsConfigDict(env_prefix="NS_AUDIT_SIEM_", frozen=True, extra="forbid")
 
-    sink: Literal["none", "stdout", "file", "eventhubs"] = "none"
+    sink: Literal["none", "stdout", "file", "eventhubs", "kafka"] = "none"
     file_path: Path | None = None
     #: PRP-40: Event Hubs namespace (bare name or a host in this deployment's cloud), hub name
     #: and optional user-assigned managed identity client id. Identity only, never a key.
