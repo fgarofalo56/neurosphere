@@ -1,0 +1,33 @@
+# Throwaway S3-compatible store (SeaweedFS) for the `portable` conformance suites (PRP-92). Never
+# a deployment.
+#
+#   docker compose -f infra/compose/portable/s3.yml up -d --wait
+#
+# - Own project name and host port, so it never touches the main `neurosphere` stack.
+# - No S3 identities are configured, so the store does not check credentials. Clients still have
+#   to sign: pass the literal `local` as access key and secret key, never a real profile.
+# - Every bucket takes its own volumes; small volumes and a high volume count keep a suite that
+#   creates several buckets from running out.
+# - Data lives in tmpfs: no volume, gone when the container stops.
+name: ns-portable-s3
+
+services:
+  s3:
+    image: chrislusf/seaweedfs:4.57
+    command:
+      - server
+      - -s3
+      - -s3.port=8333
+      - -ip.bind=0.0.0.0
+      - -volume.max=200
+      - -master.volumeSizeLimitMB=64
+    ports:
+      - "127.0.0.1:29000:8333"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s

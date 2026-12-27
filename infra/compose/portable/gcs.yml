@@ -1,0 +1,30 @@
+# Throwaway Google Cloud Storage emulator (fake-gcs-server) for the `portable` conformance suites
+# (PRP-92). Never a deployment.
+#
+#   docker compose -f infra/compose/portable/gcs.yml up -d --wait
+#
+# - Own project name and host port, so it never touches the main `neurosphere` stack.
+# - Plain HTTP, no authentication: a local fixture.
+# - The external URL and public host are the host address, so resumable uploads and media links
+#   come back to 127.0.0.1:29443.
+# - The memory backend keeps everything in the process: no volume, gone when the container stops.
+# - The image tag is pinned by digest as well.
+name: ns-portable-gcs
+
+services:
+  gcs:
+    image: fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef
+    command:
+      - -scheme=http
+      - -port=4443
+      - -backend=memory
+      - -external-url=http://127.0.0.1:29443
+      - -public-host=127.0.0.1:29443
+    ports:
+      - "127.0.0.1:29443:4443"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4443/storage/v1/b"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
