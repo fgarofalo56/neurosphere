@@ -269,7 +269,7 @@ No paid call is made. Everything here runs against local containers or recorded 
 | 4 | merged | a40cc5e2, merge 88be3669 | Opus review blocker (two-member test passed when revocation was ignored) fixed in one round; the orchestrator reran the three revocation mutants on Kafka and each now fails the suite. 70 passed on the broker, Kafka gate 36 of 36. Snyk not run (signed out after a restart). 2026-12-27 |
 | 5 | merged | a362a8b4, merge d4d5126b | 19 of 19 on S3 and GCS, two copies at once; Snyk 0; Opus approved. Interaction content criterion open: no ObjectStore path exists. 2026-12-27 |
 | 6 | merged | 9c3a3b5f, merge aaa51c58 | 285 API tests and 25 broker tests pass. Opus review: 1 blocker (the SIEM status route failed for a kafka sink), fixed by the orchestrator outside the item's file list: `audit/models.py`, its test, `openapi.json`. Snyk not run (signed out after a restart). 2026-12-27 |
-| 7 | in-progress | orchestrator, integration branch | started 2026-12-27 |
+| 7 | merged | 00aa9bcd | Docs only, no separate review. Docs tests 281, strict mkdocs build, planning validator, ruff and pyright pass; Kafka 36 of 36, S3 19 of 19, GCS 19 of 19 on local containers. The local gate pytest run was cut off at 84% after 50 minutes with no failure seen: CI is the full run. Not met, for the completion note: ingestion cannot start off Azure (`ingestion_stores` is Azure-only, PRP-90), nothing starts outside `NS_ENV=local` until PRP-94, `docs/dev/platform-ports.md` still lists these ports as not implemented (generated from `platform/inventory.py`, must-not-touch here). 2026-12-27 |
 
 ## Completion note (filled at ship)
 - Date and PR:
