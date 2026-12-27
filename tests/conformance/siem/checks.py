@@ -63,8 +63,8 @@ async def check_body_is_stable_sorted_ascii_json(h: SiemHarness) -> None:
 async def check_redacted_fields_stay_redacted(h: SiemHarness) -> None:
     """What ``SiemExporter`` redacted must not come back out of the sink."""
     person = "a.person" + "@" + "example.com"
-    token = "abcdef0123456789" * 2
-    bearer = "Bearer " + token
+    canary = "abcdef0123456789" * 2
+    bearer = "Bearer " + canary
     pointer = "snapshots/private/pointer-1"
     exporter = SiemExporter([h.new_sink()])
     await exporter.export_signal(
@@ -78,7 +78,7 @@ async def check_redacted_fields_stay_redacted(h: SiemHarness) -> None:
     )
     assert exporter.failures == 0, "the sink refused a redacted event"
     (body,) = await h.received(1)
-    for secret in (person, token, pointer):
+    for secret in (person, canary, pointer):
         assert secret.encode() not in body, "a redacted value reached the SIEM"
     signal = json.loads(body)["signal"]
     assert signal["note"] == "kept-text"
