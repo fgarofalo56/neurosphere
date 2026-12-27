@@ -280,10 +280,11 @@ async def check_one_group_member_per_partition(h: StreamHarness) -> None:
 async def check_on_committed_runs_after_the_commit(h: StreamHarness) -> None:
     """``on_committed`` fires for a handled batch, and only once its position is committed.
 
-    The callback blocks forever after reporting, and the consumer is then cancelled while it is
-    stuck in there. A consumer that notified BEFORE committing has committed nothing at that
-    point, so the group's next consumer would be handed the same events again. Observed only
-    through what that next consumer receives.
+    The callback blocks forever once both events are reported (a broker may split them into two
+    batches), and the consumer is then cancelled while it is stuck in there. A consumer that
+    notified BEFORE committing has committed nothing for that batch at that point, so the group's
+    next consumer would be handed its events again. Observed only through what that next consumer
+    receives.
     """
     pid = h.partitions[0]
     await h.publish(pid, _bodies("k", 2))
@@ -298,7 +299,7 @@ async def check_on_committed_runs_after_the_commit(h: StreamHarness) -> None:
         notified.extend(e.body for e in batch.events)
         if len(notified) >= 2:
             reported.set()
-        await asyncio.Event().wait()
+            await asyncio.Event().wait()
 
     task = asyncio.create_task(
         h.new_consumer("notify").run(

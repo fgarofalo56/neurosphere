@@ -3703,6 +3703,7 @@
               "stdout",
               "file",
               "eventhubs",
+              "kafka",
               "unknown"
             ],
             "title": "Sink",

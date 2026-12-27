@@ -70,7 +70,7 @@ Gate before the next wave: Every Azure and governance live gate has evidence or 
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-92: Kafka event streaming and S3 and GCS object storage](backlog/PRP-92-kafka-and-object-store-adapters.md) | sonnet | required | none | PRP-87, PRP-89 | - | `prp-92-kafka-and-object-store-adapters` |
+| 1 | [PRP-92: Kafka event streaming and S3 and GCS object storage](active/PRP-92-kafka-and-object-store-adapters.md) | sonnet | required | none | PRP-87, PRP-89 | - | `prp-92-kafka-and-object-store-adapters` |
 | 2 | [PRP-93: Generic OIDC identity beside Entra (API, workers and frontend)](backlog/PRP-93-generic-oidc-identity.md) | opus | required | none | PRP-87, PRP-89 | - | `prp-93-generic-oidc` |
 | 3 | [PRP-95: Model endpoints, OTLP telemetry and portable analytics](backlog/PRP-95-model-telemetry-and-analytics-adapters.md) | sonnet | required | none | PRP-87 | - | `prp-95-model-telemetry-and-analytics-adapters` |
 
@@ -154,6 +154,7 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 
 | Wave | PRP | Tier-1 files it owns |
 |---|---|---|
+| W36 | PRP-92 | `services/api/neurosphere_api/runtime/builders/data.py`<br>`services/api/neurosphere_api/ingest/bootstrap.py` |
 | W36 | PRP-93 | `frontend/src/app/Providers.tsx`<br>`frontend/src/app/App.tsx`<br>`frontend/tests/mock-api/server.ts`<br>`frontend/package.json`<br>`pnpm-lock.yaml`<br>`docs/licenses.md`<br>`docs/adr/0002-stack-pins.md` |
 | W37 | PRP-91 | `services/api/neurosphere_api/runtime/builders/search.py` |
 | W38 | PRP-96 | `infra/helm/**`<br>`docker-compose.yml`<br>`Makefile` |
@@ -173,7 +174,7 @@ Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governa
 ### PRP-92 (W36)
 
 ```text
-/prp:prp-execute PRPs/backlog/PRP-92-kafka-and-object-store-adapters.md
+/prp:prp-execute PRPs/active/PRP-92-kafka-and-object-store-adapters.md
 
 Context for this run: wave W36 of PRPs/EXECUTION-PLAN.md, branch prp-92-kafka-and-object-store-adapters cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```

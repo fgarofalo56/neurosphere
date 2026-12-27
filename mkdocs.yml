@@ -124,6 +124,7 @@ nav:
       - deploy/hosted-real-tenant.md
       - deploy/hosted-everything-on.md
       - deploy/delivery.md
+      - deploy/portable-streaming-and-objects.md
   - Runbooks:
       - runbooks/operations.md
       - runbooks/write-targets.md
