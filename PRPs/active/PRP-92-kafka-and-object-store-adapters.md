@@ -266,10 +266,10 @@ No paid call is made. Everything here runs against local containers or recorded 
 | 1 | merged | e9f1891f, merge cde1bdb2 | S3 and GCS race: 1 winner on 64 of 64 keys (orchestrator probe, 8 writers), agent runs 200 of 200; Kafka up and idempotent send. Compose and docs only, no separate review. 2026-12-27 |
 | 2 | merged | eec86e59, merge 44f45f24 | 3 review blockers fixed in one round; reproductions rerun by the orchestrator on Kafka and closed by a Haiku pass. 135 tests, 8 of 8 shared checks, Snyk 0. 2026-12-27 |
 | 3 | merged | fc8a0600, merge 0eaa70b7 | 2 review blockers fixed in one round; reproductions rerun by the orchestrator on both stores and closed by a Haiku pass. 9 of 9 shared checks on S3 and GCS, 212 tests, Snyk 0. 2026-12-27 |
-| 4 | in-progress | 379d8e4c | 35 of 35 on Kafka. Opus review: 1 blocker (the two-member test passes when revocation is ignored); rework round 1 of 1 dispatched 2026-12-27 |
+| 4 | merged | a40cc5e2, merge 88be3669 | Opus review blocker (two-member test passed when revocation was ignored) fixed in one round; the orchestrator reran the three revocation mutants on Kafka and each now fails the suite. 70 passed on the broker, Kafka gate 36 of 36. Snyk not run (signed out after a restart). 2026-12-27 |
 | 5 | merged | a362a8b4, merge d4d5126b | 19 of 19 on S3 and GCS, two copies at once; Snyk 0; Opus approved. Interaction content criterion open: no ObjectStore path exists. 2026-12-27 |
-| 6 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
-| 7 | todo | | |
+| 6 | merged | 9c3a3b5f, merge aaa51c58 | 285 API tests and 25 broker tests pass. Opus review: 1 blocker (the SIEM status route failed for a kafka sink), fixed by the orchestrator outside the item's file list: `audit/models.py`, its test, `openapi.json`. Snyk not run (signed out after a restart). 2026-12-27 |
+| 7 | in-progress | orchestrator, integration branch | started 2026-12-27 |
 
 ## Completion note (filled at ship)
 - Date and PR:
