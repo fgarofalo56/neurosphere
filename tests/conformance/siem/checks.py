@@ -88,8 +88,9 @@ async def check_redacted_fields_stay_redacted(h: SiemHarness) -> None:
 async def check_unreachable_destination_raises(h: SiemHarness) -> None:
     sink = h.new_unreachable_sink()
     raised: Exception | None = None
+    bound = asyncio.timeout(RAISE_WITHIN)
     try:
-        async with asyncio.timeout(RAISE_WITHIN) as bound:
+        async with bound:
             await sink.emit({"event_type": "conformance"})
     except Exception as exc:
         assert not bound.expired(), "emit did not give up within the bound"
