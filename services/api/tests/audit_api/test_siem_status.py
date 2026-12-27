@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import get_args
 
+import pytest
+from neurosphere_api.audit.models import AuditSiemStatus
+from neurosphere_api.runtime.settings import AuditSiemSettings
 from neurosphere_core.audit.siem_health import SiemSinkHealth
 
 from .audit_api_helpers import AUDITOR_ALL, AUDITOR_FO, STEWARD, make_world
@@ -46,6 +50,28 @@ def test_failed_configuration_is_reported() -> None:
     )
     body = w.get(AUDITOR_ALL, STATUS).json()
     assert (body["state"], body["reason"]) == ("failed", "audit_siem_settings_invalid")
+
+
+@pytest.mark.parametrize("sink", ["stdout", "file", "eventhubs", "kafka"])
+def test_every_configurable_sink_is_reported(sink: str) -> None:
+    """PRP-92 item 6: a sink the settings accept must not break the status read."""
+    w = make_world()
+    w.h.app.state.siem_sink_health = SiemSinkHealth(sink, clock=_at)
+    ok = w.get(AUDITOR_ALL, STATUS)
+    assert ok.status_code == 200, ok.text
+    assert (ok.json()["sink"], ok.json()["state"]) == (sink, "ok")
+    w.h.app.state.siem_sink_health = SiemSinkHealth(
+        sink, state="failed", reason="audit_siem_settings_invalid"
+    )
+    failed = w.get(AUDITOR_ALL, STATUS)
+    assert failed.status_code == 200, failed.text
+    assert (failed.json()["sink"], failed.json()["state"]) == (sink, "failed")
+
+
+def test_status_model_lists_every_sink_the_settings_accept() -> None:
+    configurable = set(get_args(AuditSiemSettings.model_fields["sink"].annotation))
+    reported = set(get_args(AuditSiemStatus.model_fields["sink"].annotation))
+    assert configurable <= reported
 
 
 def test_not_built_when_nothing_composed_the_sink() -> None:

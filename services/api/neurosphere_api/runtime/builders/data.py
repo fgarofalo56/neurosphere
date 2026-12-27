@@ -77,6 +77,7 @@ from neurosphere_core.hitl import DecisionLog, HitlService
 from neurosphere_core.ledger import LedgerStore
 from neurosphere_core.notifications.hitl import OutboxNotifier
 from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.recommendations import RecommendationStore
 from neurosphere_core.recommendations.matching import (
     InMemoryFeedbackStore,
@@ -422,8 +423,10 @@ def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> SiemSink:
 
     ``ctx.overrides.backend("audit_siem_producer")`` supplies a fake producer in tests. The
     namespace is resolved against this deployment's ``CloudProfile`` only, so a host from the
-    other cloud is refused (``audit_siem_settings_invalid``), never sent to.
+    other cloud is refused (``audit_siem_settings_invalid``), never sent to. Azure only.
     """
+    if ctx.settings.platform is not DeploymentTarget.AZURE:
+        raise ComponentUnavailableError(_SIEM_INVALID)
     producer: Any = ctx.overrides.backend("audit_siem_producer")
     if producer is not None:
         return ctx.port(PortName.siem_sink, producer=producer)
@@ -461,6 +464,20 @@ def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> SiemSink:
     return ctx.port(PortName.siem_sink, producer=client)
 
 
+def _kafka_sink(ctx: BuildContext) -> SiemSink:
+    """The platform's registered sink (PRP-92), configured by ``NS_KAFKA_*``; never on Azure.
+
+    ``ctx.port`` hands the adapter the composition lifetime, so the sink is closed at shutdown.
+    Every build failure is the one component reason: the adapter's detail is not repeated.
+    """
+    if ctx.settings.platform is DeploymentTarget.AZURE:
+        raise ComponentUnavailableError(_SIEM_INVALID)
+    try:
+        return ctx.port(PortName.siem_sink)
+    except ComponentUnavailableError:
+        raise ComponentUnavailableError(_SIEM_INVALID) from None
+
+
 def _siem_exporter(ctx: BuildContext) -> SiemExporter | None:
     """``NS_AUDIT_SIEM_*``: the configured sink, or ``None`` (the default, no export).
 
@@ -485,6 +502,8 @@ def _siem_exporter(ctx: BuildContext) -> SiemExporter | None:
             sink = JsonLinesFileSink(conf.file_path)
         elif conf.sink == "eventhubs":
             sink = _eventhubs_sink(ctx, conf)
+        elif conf.sink == "kafka":
+            sink = _kafka_sink(ctx)
         else:  # pragma: no cover - the settings validators refuse every other combination
             raise ComponentUnavailableError(_SIEM_INVALID)
     except ComponentUnavailableError as exc:
