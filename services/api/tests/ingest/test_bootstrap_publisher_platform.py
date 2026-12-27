@@ -261,8 +261,9 @@ async def _broker_or_skip() -> None:
         if os.environ.get("NS_PORTABLE_KAFKA_REQUIRED") == "1":
             pytest.fail("the Kafka broker is required and not reachable")
         pytest.skip("no Kafka broker on 127.0.0.1:29092")
-    writer.close()
-    await writer.wait_closed()
+    else:
+        writer.close()
+        await writer.wait_closed()
 
 
 @pytest.mark.portable

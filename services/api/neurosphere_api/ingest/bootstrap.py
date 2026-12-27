@@ -22,7 +22,7 @@ from typing import Any, cast
 from fastapi import FastAPI
 from neurosphere_core.clients import ClientLifetime, create_eventhub_producer
 from neurosphere_core.cloud import Settings
-from neurosphere_core.platform.registry import BackendContext, PortName
+from neurosphere_core.platform.registry import BackendContext, BackendRegistry, PortName
 from neurosphere_core.platform.target import DeploymentTarget
 
 from neurosphere_api.ingest.auth import ProducerRegistry, StaticProducerRegistry
@@ -66,16 +66,18 @@ def _event_publisher(
             namespace=conf.eventhubs_namespace,
         )
         return EventHubsPublisher(producer)
-    # Imported here: only a platform without Event Hubs needs the adapter registry.
-    from neurosphere_api.runtime.backends import select_backends
-
+    # The core registry, not the API runtime's: this package is a capture source and may not
+    # import the composition root (tests/security/capture_sources).
+    registry = BackendRegistry()
+    registry.load_entry_points()
     context = BackendContext(
         settings=settings,
         platform_profile=settings.platform_profile,
         environ=os.environ,
         lifetime=lifetime,
     )
-    return cast(Publisher, select_backends(settings).create(PortName.event_publisher, context))
+    backends = registry.for_target(settings.platform)
+    return cast(Publisher, backends.create(PortName.event_publisher, context))
 
 
 def configure_ingest_from_settings(
