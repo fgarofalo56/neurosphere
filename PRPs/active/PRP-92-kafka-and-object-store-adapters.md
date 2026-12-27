@@ -267,8 +267,8 @@ No paid call is made. Everything here runs against local containers or recorded 
 | 2 | merged | eec86e59, merge 44f45f24 | 3 review blockers fixed in one round; reproductions rerun by the orchestrator on Kafka and closed by a Haiku pass. 135 tests, 8 of 8 shared checks, Snyk 0. 2026-12-27 |
 | 3 | merged | fc8a0600, merge 0eaa70b7 | 2 review blockers fixed in one round; reproductions rerun by the orchestrator on both stores and closed by a Haiku pass. 9 of 9 shared checks on S3 and GCS, 212 tests, Snyk 0. 2026-12-27 |
 | 4 | in-progress | 379d8e4c | 35 of 35 on Kafka. Opus review: 1 blocker (the two-member test passes when revocation is ignored); rework round 1 of 1 dispatched 2026-12-27 |
-| 5 | review | a362a8b4 | 19 of 19 on S3 and on GCS, rerun by the orchestrator; Snyk 0; Opus review running 2026-12-27 |
-| 6 | todo | | |
+| 5 | merged | a362a8b4, merge d4d5126b | 19 of 19 on S3 and GCS, two copies at once; Snyk 0; Opus approved. Interaction content criterion open: no ObjectStore path exists. 2026-12-27 |
+| 6 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
 | 7 | todo | | |
 
 ## Completion note (filled at ship)
