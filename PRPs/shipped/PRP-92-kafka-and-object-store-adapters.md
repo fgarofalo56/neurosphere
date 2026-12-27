@@ -1,6 +1,9 @@
 ---
 name: PRP-92-kafka-and-object-store-adapters
-status: active
+status: shipped
+shipped: 2026-12-27
+pr: 722
+ac_not_met: [AC1, AC10]
 started: 2026-12-27
 execution: session
 max_lanes: 2
@@ -38,18 +41,18 @@ Out of scope: the ports and the worker composition seam (PRP-88); adapter packag
 
 ## Acceptance criteria
 - [ ] Interaction content blobs: the S3 and GCS `ObjectStore` implementations carry the interaction content container of PRP-102 (`interaction_blobs`: create-if-absent per blob, read, delete, list by prefix; only already-redacted, encrypted envelopes are written by callers), proven by an extension of the object-store conformance suite with the delete-blob-then-index ordering the lifecycle target needs; content never appears in logs or in the conformance output.
-- [ ] Given the verify-first checklist (item 1), Then every UNVERIFIED point has a recorded outcome (verified, failed with the fallback taken, or OPEN) in `docs/deploy/portable-streaming-and-objects.md`, with the image tags or digests and licences actually used.
-- [ ] Given `KafkaPublisher.publish(messages)`, Then each message is sent with key `partition_key()` and value `to_bytes()`, `acks=all` and idempotent production, messages with one key stay in order, and broker failures map to the taxonomy (transient to `DependencyTransientError`, authorization to `ForbiddenError`, oversize to `PayloadTooLargeError`) without echoing broker text.
-- [ ] Given a handler that raises, When `KafkaEventConsumer` runs, Then no offset is committed and the batch is redelivered to the same or another group member; given a handler that returns, Then the offset after the last event of that partition batch is committed (`last_offset + 1`). Given a new consumer in the same group after a restart, Then consumption resumes after the committed offset; given a new group, Then it starts from the earliest offset.
-- [ ] Given two consumers in one group on a topic with several partitions, Then every message is handled by exactly one member at a time, per-partition order is preserved, and a member leaving causes redelivery of only its uncommitted batch.
-- [ ] Given a malformed message on the topic, When the real `IngestionConsumer` and pipeline run on the Kafka consumer, Then the message is quarantined through the quarantine sink and its offset is committed; given the same message delivered twice (redelivery or a producer retry), Then the ledger effect happens once (accepted markers), as with Event Hubs.
-- [ ] Given `close()`, Then the in-flight handler finishes, its offset is committed, and `run` returns; no batch is committed that its handler did not finish.
-- [ ] Given `KafkaSiemSink.emit(event)`, Then one record with a stable JSON body (sorted keys, ASCII) is produced within the send timeout; a timeout or broker error raises and is isolated by `SiemExporter` as for Event Hubs.
-- [ ] Given `S3ObjectStore` and `GcsObjectStore`, Then they pass PRP-88's shared `ObjectStore` checks: first-write-wins under 8 concurrent writers, overwrite on `put`, `get` of a missing name raises `NotFoundError`, listing by prefix across more than 1,000 names with metadata, ASCII metadata round trip with lower-case keys, idempotent delete, customer-prefix isolation, a 5 MiB object round trip.
+- [x] Given the verify-first checklist (item 1), Then every UNVERIFIED point has a recorded outcome (verified, failed with the fallback taken, or OPEN) in `docs/deploy/portable-streaming-and-objects.md`, with the image tags or digests and licences actually used.
+- [x] Given `KafkaPublisher.publish(messages)`, Then each message is sent with key `partition_key()` and value `to_bytes()`, `acks=all` and idempotent production, messages with one key stay in order, and broker failures map to the taxonomy (transient to `DependencyTransientError`, authorization to `ForbiddenError`, oversize to `PayloadTooLargeError`) without echoing broker text.
+- [x] Given a handler that raises, When `KafkaEventConsumer` runs, Then no offset is committed and the batch is redelivered to the same or another group member; given a handler that returns, Then the offset after the last event of that partition batch is committed (`last_offset + 1`). Given a new consumer in the same group after a restart, Then consumption resumes after the committed offset; given a new group, Then it starts from the earliest offset.
+- [x] Given two consumers in one group on a topic with several partitions, Then every message is handled by exactly one member at a time, per-partition order is preserved, and a member leaving causes redelivery of only its uncommitted batch.
+- [x] Given a malformed message on the topic, When the real `IngestionConsumer` and pipeline run on the Kafka consumer, Then the message is quarantined through the quarantine sink and its offset is committed; given the same message delivered twice (redelivery or a producer retry), Then the ledger effect happens once (accepted markers), as with Event Hubs.
+- [x] Given `close()`, Then the in-flight handler finishes, its offset is committed, and `run` returns; no batch is committed that its handler did not finish.
+- [x] Given `KafkaSiemSink.emit(event)`, Then one record with a stable JSON body (sorted keys, ASCII) is produced within the send timeout; a timeout or broker error raises and is isolated by `SiemExporter` as for Event Hubs.
+- [x] Given `S3ObjectStore` and `GcsObjectStore`, Then they pass PRP-88's shared `ObjectStore` checks: first-write-wins under 8 concurrent writers, overwrite on `put`, `get` of a missing name raises `NotFoundError`, listing by prefix across more than 1,000 names with metadata, ASCII metadata round trip with lower-case keys, idempotent delete, customer-prefix isolation, a 5 MiB object round trip.
 - [ ] Given a store that does not enforce conditional writes, Then the adapter's startup probe detects it and the role refuses to start with `capability_unavailable` reason `objectstore_atomic_create_unsupported`; it never degrades to check-then-write.
-- [ ] Given `NS_ENV` other than `local`, Then plaintext Kafka, anonymous endpoints and static access keys in `NS_*` are refused with the existing "no static credential outside local" rule; non-local authentication is supplied by PRP-94's token providers, and without one the adapter raises `capability_unavailable` (`kafka_auth_unconfigured`, `objectstore_auth_unconfigured`).
-- [ ] Given the deliberately broken implementations (a consumer that commits before the handler returns, an object store whose `put_if_absent` overwrites), Then the shared checks fail for each.
-- [ ] No secret, key or connection string appears in logs, errors, audit or OpenAPI.
+- [x] Given `NS_ENV` other than `local`, Then plaintext Kafka, anonymous endpoints and static access keys in `NS_*` are refused with the existing "no static credential outside local" rule; non-local authentication is supplied by PRP-94's token providers, and without one the adapter raises `capability_unavailable` (`kafka_auth_unconfigured`, `objectstore_auth_unconfigured`).
+- [x] Given the deliberately broken implementations (a consumer that commits before the handler returns, an object store whose `put_if_absent` overwrites), Then the shared checks fail for each.
+- [x] No secret, key or connection string appears in logs, errors, audit or OpenAPI.
 - PRP exit: touched suites, `tests/conformance/{eventstream,objectstore,siem}`, `tests/security/authz`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; `portable-conformance` discovers the new compose fragments and directories without edits.
 
 ## Clarifications (decided)
@@ -266,16 +269,27 @@ No paid call is made. Everything here runs against local containers or recorded 
 | 1 | merged | e9f1891f, merge cde1bdb2 | S3 and GCS race: 1 winner on 64 of 64 keys (orchestrator probe, 8 writers), agent runs 200 of 200; Kafka up and idempotent send. Compose and docs only, no separate review. 2026-12-27 |
 | 2 | merged | eec86e59, merge 44f45f24 | 3 review blockers fixed in one round; reproductions rerun by the orchestrator on Kafka and closed by a Haiku pass. 135 tests, 8 of 8 shared checks, Snyk 0. 2026-12-27 |
 | 3 | merged | fc8a0600, merge 0eaa70b7 | 2 review blockers fixed in one round; reproductions rerun by the orchestrator on both stores and closed by a Haiku pass. 9 of 9 shared checks on S3 and GCS, 212 tests, Snyk 0. 2026-12-27 |
-| 4 | merged | a40cc5e2, merge 88be3669 | Opus review blocker (two-member test passed when revocation was ignored) fixed in one round; the orchestrator reran the three revocation mutants on Kafka and each now fails the suite. 70 passed on the broker, Kafka gate 36 of 36. Snyk not run (signed out after a restart). 2026-12-27 |
+| 4 | merged | a40cc5e2, merge 88be3669 | Opus review blocker (two-member test passed when revocation was ignored) fixed in one round; the orchestrator reran the three revocation mutants on Kafka and each now fails the suite. 70 passed on the broker, Kafka gate 36 of 36. Snyk 0 (run after sign-in, before the PR merged). 2026-12-27 |
 | 5 | merged | a362a8b4, merge d4d5126b | 19 of 19 on S3 and GCS, two copies at once; Snyk 0; Opus approved. Interaction content criterion open: no ObjectStore path exists. 2026-12-27 |
-| 6 | merged | 9c3a3b5f, merge aaa51c58 | 285 API tests and 25 broker tests pass. Opus review: 1 blocker (the SIEM status route failed for a kafka sink), fixed by the orchestrator outside the item's file list: `audit/models.py`, its test, `openapi.json`. Snyk not run (signed out after a restart). 2026-12-27 |
+| 6 | merged | 9c3a3b5f, merge aaa51c58 | 285 API tests and 25 broker tests pass. Opus review: 1 blocker (the SIEM status route failed for a kafka sink), fixed by the orchestrator outside the item's file list: `audit/models.py`, its test, `openapi.json`. Snyk 0 (run after sign-in, before the PR merged). First CI run caught the ingest bootstrap importing the API composition root (capture-source guard) and two CodeQL errors; fixed in e4c0f9ad. 2026-12-27 |
 | 7 | merged | 00aa9bcd | Docs only, no separate review. Docs tests 281, strict mkdocs build, planning validator, ruff and pyright pass; Kafka 36 of 36, S3 19 of 19, GCS 19 of 19 on local containers. The local gate pytest run was cut off at 84% after 50 minutes with no failure seen: CI is the full run. Not met, for the completion note: ingestion cannot start off Azure (`ingestion_stores` is Azure-only, PRP-90), nothing starts outside `NS_ENV=local` until PRP-94, `docs/dev/platform-ports.md` still lists these ports as not implemented (generated from `platform/inventory.py`, must-not-touch here). 2026-12-27 |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-27, PR #722 (branch `prp-92-kafka-and-object-store-adapters`), squash merge a1c8c8b3. CI on head e4c0f9ad: 42 check runs passed, 3 skipped.
+- Evidence for the ticked criteria: `packages/adapters-kafka/tests` and `packages/adapters-objectstore/tests`; `run_conformance.py --backend kafka` 36 of 36, `--backend s3` 19 of 19, `--backend gcs` 19 of 19 on local containers (Kafka 4.4.0, SeaweedFS 4.57, fake-gcs-server 1.56.1); the item 4 review mutants (ignore revocation, no drain, no epoch) each fail the suite; the verification record is in `docs/deploy/portable-streaming-and-objects.md`.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  1. The goal that archive, quarantine, replay and lifecycle archive run on the new backends is not met. `ingestion_stores` is registered for Azure only and API replay still uses the Blob container client, so on aws, gcp and kubernetes the Kafka consumer and both object stores are reached only by the conformance suites. PRP-90 owns the wiring.
+  2. SeaweedFS replaces MinIO as the local S3 store (clarification 14).
+  3. Item 6 edited files outside its list: `services/api/neurosphere_api/audit/models.py`, `services/api/tests/audit_api/test_siem_status.py` and `services/api/openapi.json`, so that `GET /api/v1/audit/siem/status` reports a `kafka` sink. The owner kept this in the PR (2026-12-27).
+  4. `ingest/bootstrap.py` selects the Kafka publisher through the core `BackendRegistry`, not the API runtime's `select_backends`: the ingest package is a capture source and may not import the composition root (`tests/security/capture_sources`).
+  5. One made-up redaction canary in `tests/conformance/siem/checks.py` tripped the secret scan; the variable was renamed and the old commit's fingerprint added to `.gitleaksignore`.
+  6. `docs/dev/platform-ports.md` still lists `event_publisher`, `event_consumer`, `object_store` and `siem_sink` as not implemented. It is generated from `platform/inventory.py`, which this PRP may not edit (#723).
+- Descoped items: none.
+- OPEN gates: Amazon MSK with IAM authentication, Google Cloud Managed Service for Apache Kafka, Strimzi on a real cluster, Amazon S3 conditional writes, GCS atomic create against the real service, consumer lag and throughput at NFR scale, measured RPO and RTO of the event path, and the owner's acceptance of the local S3 store licence. None was run; all belong to PRP-98.
+- Env vars for the operator: `NS_PLATFORM`, `NS_ENV`, `NS_KAFKA_BOOTSTRAP_SERVERS`, `NS_KAFKA_TOPIC`, `NS_KAFKA_GROUP_ID`, `NS_KAFKA_SIEM_TOPIC`, `NS_KAFKA_CLIENT_ID`, `NS_KAFKA_SECURITY_PROTOCOL`, `NS_AUDIT_SIEM_SINK` (new value `kafka`), `NS_OBJECTSTORE_S3_ENDPOINT_URL`, `NS_OBJECTSTORE_S3_REGION`, `NS_OBJECTSTORE_S3_FORCE_PATH_STYLE`, `NS_OBJECTSTORE_GCS_PROJECT`, `NS_OBJECTSTORE_GCS_API_ENDPOINT`. Existing names that also apply: `NS_INGESTION_CONSUMER_GROUP`, `NS_INGEST_PRODUCERS_FILE`, `NS_ARCHIVE_CONTAINER`, `NS_QUARANTINE_CONTAINER`. There is no setting for a Kafka CA file, client certificate or SASL password.
+- Follow-up issue numbers: #723 (unmet items and item 6 review nits); #518 (scan and apply bootstraps) and #530 (PRP-90 and PRP-91 text) stay open.
+- Product check (can an operator use it without editing files): no. Outside `NS_ENV=local` the Kafka and object store backends refuse to start until PRP-94 adds authentication, and the ingestion role does not start off Azure until PRP-90. Azure deployments are unchanged.
+
+### Acceptance criteria not met
+- AC1 (interaction content blobs on S3 and GCS): measured, no `ObjectStore` path exists for interaction content, so the conformance extension was not written; target, the PRP-102 content container carried by both stores with the delete-then-index ordering proven. Operator decision 2026-12-27: merged with this listed as not met in PR #722. Follow-up #723.
+- AC10 (a store without conditional writes makes the role refuse to start): measured, the adapter's probe returns `capability_unavailable` / `objectstore_atomic_create_unsupported` in the adapter tests, but the probe runs only for archive and quarantine stores, which only the Azure wiring builds, so no role on another platform reaches it; target, a role on aws, gcp or kubernetes refuses to start. Operator decision 2026-12-27: merged with this listed as not met in PR #722. Follow-up #723.
