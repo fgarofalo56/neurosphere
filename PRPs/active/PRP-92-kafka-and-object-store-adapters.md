@@ -263,9 +263,9 @@ No paid call is made. Everything here runs against local containers or recorded 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
-| 2 | todo | | |
-| 3 | todo | | |
+| 1 | merged | e9f1891f, merge cde1bdb2 | S3 and GCS race: 1 winner on 64 of 64 keys (orchestrator probe, 8 writers), agent runs 200 of 200; Kafka up and idempotent send. Compose and docs only, no separate review. 2026-12-27 |
+| 2 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
+| 3 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
