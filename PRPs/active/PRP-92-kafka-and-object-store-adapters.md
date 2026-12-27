@@ -264,8 +264,8 @@ No paid call is made. Everything here runs against local containers or recorded 
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | e9f1891f, merge cde1bdb2 | S3 and GCS race: 1 winner on 64 of 64 keys (orchestrator probe, 8 writers), agent runs 200 of 200; Kafka up and idempotent send. Compose and docs only, no separate review. 2026-12-27 |
-| 2 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
-| 3 | in-progress | agent worktree | sonnet, dispatched 2026-12-27 |
+| 2 | in-progress | rework of 7939faef | Review: CHANGES REQUIRED, 3 blockers reproduced on Kafka (stall after rebalance plus handler failure; a refused record breaks the producer; publish hangs in an outage). Rework round 1 of 1 dispatched. 2026-12-27 |
+| 3 | in-progress | rework of 960776fa | Review: CHANGES REQUIRED, 2 blockers reproduced (padded metadata stops quarantine for good; the start-up probe blocks the worker loop 12 to 41 s in an outage). Rework round 1 of 1 dispatched. 2026-12-27 |
 | 4 | todo | | |
 | 5 | todo | | |
 | 6 | todo | | |
