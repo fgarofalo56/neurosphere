@@ -83,17 +83,23 @@ def _otlp_url(environ: Mapping[str, str], signal: str) -> str:
         url = f"{base.rstrip('/')}/v1/{signal.lower()}" if base else ""
     if not url:
         raise TelemetryConfigError(f"{EXPORTER_SETTING}=otlp needs {OTLP_ENDPOINT}")
-    try:
-        parts = urlsplit(url)
-        usable = parts.scheme in ("http", "https") and bool(parts.hostname)
-    except ValueError:
-        usable = False
     # A credential belongs in OTEL_EXPORTER_OTLP_HEADERS, never in the URL.
-    if not usable or "@" in parts.netloc or "?" in url or "#" in url:
+    if not _usable_url(url):
         raise TelemetryConfigError(
             f"{variable} must be an http or https URL with no credentials, query or fragment"
         )
     return url
+
+
+def _usable_url(url: str) -> bool:
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or not host:
+        return False
+    return "@" not in parts.netloc and "?" not in url and "#" not in url
 
 
 def otlp_exporters(environ: Mapping[str, str] | None = None) -> TelemetryExporters:

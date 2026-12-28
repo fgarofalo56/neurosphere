@@ -11,7 +11,8 @@ existing ``AnalyticsProbe``:
 
 Settings (names only; never a credential, the executor uses a managed-identity token):
 ``NS_ANALYTICS_BACKEND`` (``none`` default, ``fixture``, ``fabric``, ``synapse``,
-``databricks``), ``NS_ANALYTICS_REGION`` and, for Databricks, ``NS_ANALYTICS_DATABRICKS_HOST``,
+``databricks``, ``postgres``), ``NS_ANALYTICS_REGION`` and, for Databricks,
+``NS_ANALYTICS_DATABRICKS_HOST``,
 ``_WAREHOUSE_ID``, ``_CATALOG``, ``_SCHEMA``. The cloud comes from ``NS_CLOUD``.
 
 Reason codes (never values): ``analytics_settings_invalid``, ``analytics_fixture_not_local``,
@@ -22,6 +23,8 @@ token audience is verified for Commercial only), ``analytics_build_error``.
 
 Test fakes: ``ctx.overrides.backend("analytics_http_client")`` (an ``httpx.AsyncClient``, for
 example over ``httpx.MockTransport``) together with ``backend("analytics_token_provider")``.
+``postgres`` takes an injected pool factory, ``backend("analytics_postgres_pool")``; until one is
+wired (PRP-94) it reports ``analytics_executor_unavailable``.
 Nothing is connected at build time.
 """
 
@@ -45,6 +48,7 @@ from neurosphere_core.analytics.databricks import (
     create_databricks_executor,
 )
 from neurosphere_core.analytics.databricks.executor import TokenProvider
+from neurosphere_core.analytics.postgres.executor import PoolFactory, PostgresStatementExecutor
 from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -61,7 +65,7 @@ COMPONENTS: Final = ("analytics_adapter",)
 
 _log = logging.getLogger("neurosphere_api.runtime")
 
-Backend = Literal["none", "fixture", "fabric", "synapse", "databricks"]
+Backend = Literal["none", "fixture", "fabric", "synapse", "databricks", "postgres"]
 _HEALTH_LIMITS: Final = ExecutionLimits(max_rows_scanned=1, max_cost_units=Decimal(1))
 _HEALTH_STATEMENT: Final = Statement(sql="SELECT 1", params=())
 
@@ -111,7 +115,39 @@ def _install(ctx: BuildContext, analytics: AnalyticsSettings) -> None:
         return
     if analytics.backend in ("fabric", "synapse"):
         raise ComponentUnavailableError("analytics_executor_unavailable")
+    if analytics.backend == "postgres":
+        _install_postgres(ctx, analytics, cloud)
+        return
     _install_databricks(ctx, analytics, cloud)
+
+
+def _install_postgres(ctx: BuildContext, analytics: AnalyticsSettings, cloud: str) -> None:
+    region, platform = analytics.region, ctx.settings.platform.value
+    if not region:
+        raise ComponentUnavailableError("analytics_settings_invalid")
+    try:
+        statuses = list_backends(cloud=cloud, region=region, platform=platform)
+    except (CapabilityUnavailableError, InvalidSchemaError):
+        raise ComponentUnavailableError("analytics_config_invalid") from None
+    status = next((s for s in statuses if s.name == "postgres"), None)
+    if status is None or status.status != "supported":
+        code = "not_verified" if status is None else status.reason_code
+        raise ComponentUnavailableError(_matrix_reason(code))
+    pool_factory = ctx.overrides.backend("analytics_postgres_pool")
+    if not callable(pool_factory):
+        raise ComponentUnavailableError("analytics_executor_unavailable")
+    executor = PostgresStatementExecutor(cast("PoolFactory", pool_factory))
+    adapter: Any = create_adapter(
+        "postgres", cloud=cloud, region=region, executor=executor, platform=platform
+    )
+
+    async def health() -> bool:
+        await executor.execute(_HEALTH_STATEMENT, limits=_HEALTH_LIMITS)
+        return True
+
+    ctx.app.state.analytics_adapter = adapter
+    ctx.app.state.analytics_region = region
+    ctx.app.state.analytics_health = health
 
 
 def _databricks_config(analytics: AnalyticsSettings, cloud: str) -> DatabricksConfig:
@@ -162,7 +198,9 @@ def _executor(ctx: BuildContext, config: DatabricksConfig) -> DatabricksStatemen
 def _install_databricks(ctx: BuildContext, analytics: AnalyticsSettings, cloud: str) -> None:
     config = _databricks_config(analytics, cloud)
     try:
-        statuses = list_backends(cloud=cloud, region=config.region)
+        statuses = list_backends(
+            cloud=cloud, region=config.region, platform=ctx.settings.platform.value
+        )
     except CapabilityUnavailableError as exc:
         raise ComponentUnavailableError(_matrix_reason(exc.reason)) from None
     except InvalidSchemaError:
@@ -179,6 +217,7 @@ def _install_databricks(ctx: BuildContext, analytics: AnalyticsSettings, cloud: 
         region=config.region,
         config=config.model_dump(mode="json", exclude={"cloud", "region"}),
         executor=executor,
+        platform=ctx.settings.platform.value,
     )
 
     async def health() -> bool:
