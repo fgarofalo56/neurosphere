@@ -246,29 +246,73 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | serial-after PRP-64 |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
-| 9 | todo | | |
-| 10 | todo | | |
-| 11 | todo | | |
-| 12 | todo | | |
-| 13 | todo | | |
-| 14 | todo | | |
-| 15 | todo | | |
-| 16 | todo | | |
-| 17 | todo | | serial-after PRP-135 |
-| 18 | todo | | serial-after PRP-64 |
+| 1 | merged | prp-136-governance-live-gates | Resumed 2026-12-27 (s-d9b89e): origin/main merged, az now on Limitlessdata - Main, the sheet lives in the main checkout's temp/campaign/approvals.md. 2026-12-21, no live call. Gate scripts present; --help refuses (exit 2) before argparse without NS_LIVE_APPROVED, flags read from source. az: Limitlessdata - DLZ, AzureCloud. G18 to G21 free (PRP-98 also assumes G18 to G20). OPEN up front: 8 Purview (needs existing account), 9 push (#593), 12 not built, 17 no live script plus PRP-135/#687, email and Cursor not built, 5 blocked until PRP-64 manage. Sheet in temp/campaign/approvals.md |
+| 2 | merged | prp-136-governance-live-gates | OPEN (not run) 2026-12-28: capture could not be turned on (item 3), so nothing was stored or read. docs/evidence/governance/key-wrap-OPEN-20261228.md |
+| 3 | merged | prp-136-governance-live-gates | FAIL at S3 2026-12-28, cap USD 30, spend 0: capture proposal approved, executor apply refused (worker_scope_denied), intent then stuck in executing with a no-delay retry loop; six defects recorded. docs/evidence/governance/north-star-rerun-20261228T041700Z.md |
+| 4 | merged | prp-136-governance-live-gates | OPEN (not run): approved 2026-12-27, withdrawn by the owner at close-out; no receiver supplied. docs/evidence/governance/notifications-OPEN-20261228.md |
+| 5 | merged | prp-136-governance-live-gates | OPEN (not run): PRP-64 shipped with G17 manage OPEN, dependency unmet. docs/evidence/governance/gateway-enforce-OPEN-20261228.md |
+| 6 | merged | prp-136-governance-live-gates | OPEN (not run): owner declined 2026-12-27. docs/evidence/governance/gateway-capture-OPEN-20261228.md |
+| 7 | merged | prp-136-governance-live-gates | FAIL 2026-12-28: both runs stopped at worker start on an unavailable store (revocation_unavailable, then policy_store_unavailable) and the runner waits the full interval before a retry; nothing read. docs/evidence/governance/entra-identity-20261228T033122Z.md |
+| 8 | merged | prp-136-governance-live-gates | OPEN (not run): approved 2026-12-27, withdrawn at close-out; no account named. docs/evidence/governance/purview-OPEN-20261228.md |
+| 9 | merged | prp-136-governance-live-gates | OPEN (not run) read, OPEN (blocked #593) push: owner declined 2026-12-27. docs/evidence/governance/unity-OPEN-20261228.md |
+| 10 | merged | prp-136-governance-live-gates | FAIL 2026-12-28, cap USD 1, spend 0: attempt 1 no token (system-assigned identity plus required client id), attempt 2 vendor 400 because the connector sends period=D28 unquoted; 0 of 3 answered. docs/evidence/governance/m365-copilot-20261228T033122Z.md |
+| 11 | merged | prp-136-governance-live-gates | OPEN (not run) GitHub Copilot, OPEN (not built) Cursor: withdrawn at close-out. docs/evidence/governance/github-copilot-OPEN-20261228.md |
+| 12 | merged | prp-136-governance-live-gates | OPEN (not built). docs/evidence/governance/openai-enterprise-OPEN-20261228.md |
+| 13 | merged | prp-136-governance-live-gates | OPEN (not run): withdrawn at close-out; no organisation or key. docs/evidence/governance/anthropic-OPEN-20261228.md |
+| 14 | merged | prp-136-governance-live-gates | PARTIAL 2026-12-28: attempt 2 answered 2 of 3 sources (sign-ins, consent grants; cloud-app discovery not built); counts not readable, no detections role. docs/evidence/governance/shadow-ai-20261228T033202Z.md |
+| 15 | merged | prp-136-governance-live-gates | OPEN (not run): withdrawn at close-out; no repository or application. docs/evidence/governance/ci-gate-OPEN-20261228.md |
+| 16 | merged | prp-136-governance-live-gates | OPEN (not run): no incident source, actions role off on hosted, no repository or token. docs/evidence/governance/github-issues-OPEN-20261228.md |
+| 17 | merged | prp-136-governance-live-gates | OPEN (not run): owner declined 2026-12-27 (no live script, #687 open). docs/evidence/governance/embedding-OPEN-20261228.md |
+| 18 | merged | prp-136-governance-live-gates | 2026-12-28: register rows, changelog fragment, completion note written; teardown done and listed in the completion note (the actions worker role stays off on hosted by the owner's decision) |
 
 ## Completion note (filled at ship)
-- Date, PR:
+- Date, PR: 2026-12-28, PR 727.
+- Outcomes (item, outcome, evidence under `docs/evidence/governance/`, spend USD, register row):
+
+| Item | Outcome | Evidence | Spend | Row |
+|---|---|---|---|---|
+| 1 Preflight | done | none (temp sheet) | 0 | none |
+| 2 Key wrap | OPEN (not run) | key-wrap-OPEN-20261228.md | 0 | G18 |
+| 3 Hosted north-star | FAIL at S3 | north-star-rerun-20261228T041700Z.md | 0 | G06, G18 |
+| 4 Notifications | OPEN (not run); email OPEN (not built) | notifications-OPEN-20261228.md | 0 | G19 |
+| 5 Gateway enforcement | OPEN (not run) | gateway-enforce-OPEN-20261228.md | 0 | G17 |
+| 6 Gateway content source | OPEN (not run) | gateway-capture-OPEN-20261228.md | 0 | G06 |
+| 7 Entra entitlement | FAIL | entra-identity-20261228T033122Z.md | 0 | G04 |
+| 8 Purview | OPEN (not run) | purview-OPEN-20261228.md | 0 | G04 |
+| 9 Unity Catalog | OPEN (not run); push OPEN (blocked) | unity-OPEN-20261228.md | 0 | G04 |
+| 10 Microsoft 365 Copilot | FAIL | m365-copilot-20261228T033122Z.md | 0 | G04 |
+| 11 GitHub Copilot, Cursor | OPEN (not run); Cursor OPEN (not built) | github-copilot-OPEN-20261228.md | 0 | G04 |
+| 12 ChatGPT Enterprise | OPEN (not built) | openai-enterprise-OPEN-20261228.md | 0 | G04 |
+| 13 Anthropic | OPEN (not run) | anthropic-OPEN-20261228.md | 0 | G04 |
+| 14 Entra shadow AI | PARTIAL | shadow-ai-20261228T033202Z.md | 0 | G04 |
+| 15 CI gate | OPEN (not run) | ci-gate-OPEN-20261228.md | 0 | G20 |
+| 16 GitHub Issues | OPEN (not run) | github-issues-OPEN-20261228.md | 0 | G04 |
+| 17 Embedding | OPEN (not run) | embedding-OPEN-20261228.md | 0 | G21 |
+| 18 Close-out | done | this note | 0 | G04, G06, G17, G18 to G21 |
+
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
+  - No gate script or product file was changed.
+  - The changelog fragment is `changelog.d/PRP-136-governance-live-gates-campaign.md` (the repository rule is the PRP file stem), not `changelog.d/PRP-136.md` as Ownership says.
+  - The connector checklist scripts for items 10 and 14 ran (exit 3, no call); the others did not.
+  - Item 3 ran by hand through the API with one throwaway test user as the maker; the hosted spec was not used, so `docs/evidence/north-star/` has no new directory.
+  - The owner told the session on 2026-12-27 to create what the run needed. The session changed hosted app settings, created and deleted a test user and a user-assigned identity, and added and removed policy-store rows. The owner ran the two Graph permission grants and the first approval needed the owner's explicit yes.
+  - `ns-steward-b` held the `admin` app role for about 40 minutes, by the owner's choice, so that a second administrator could add the owner's policy-store row.
+- Descoped items: none. Every item has an outcome.
+- OPEN gates: G04 (estate connectors), G06 (hosted capture), G17 (enforcement), G18, G19, G20, G21; Government everywhere; AWS and GCP out of scope.
+- Teardown (2026-12-28):
+  - Deleted: test user `ns-steward-b`; user-assigned identity `nsdemo-workers-connectors-uami`; the six connector configs created for the run; the policy-store rows for the worker, `steward-b` and the owner on the test domain.
+  - Revoked: the five read permissions the owner granted to the workers' system-assigned identity before the first connector attempt (that identity could not be used by the connectors, so the same five were then granted to the user-assigned identity, which is deleted).
+  - Removed: `connector_runner` from the hosted `NS_WORKER_ROLES`.
+  - Retained on purpose: `NS_WORKER_OBJECT_ID` on the API site (the fix for defect 3; the next Bicep deploy removes it); the seeded north-star objects (for the rerun).
+  - Left in a changed state: the `actions` worker role is OFF on hosted, by the owner's decision, because one `capture_policy_change` intent on the test domain is stuck in `executing` and restarting the role restarts its retry loop. Approved actions do not execute on hosted until the executor fix is deployed and the role is restored.
+- Env vars for the operator: none new.
+- Follow-up issues (drafted in the evidence files, filed only with the owner's go-ahead):
+  1. Executor: a refused apply leaves the intent in `executing` with a no-delay retry loop.
+  2. Executor and review checks ignore Entra-mapped and deployment-owner roles; no bootstrap for a person's policy-store row on hosted.
+  3. Hosted profile: `NS_WORKER_OBJECT_ID` missing on the API site.
+  4. Worker needs `catalog.curate` to apply platform-control changes; bootstrap grants `viewer`; the dry run does not check it.
+  5. Hosted profile: managed-identity connectors cannot get a token (client id required, system-assigned identity only); `connector_runner`, `alerting` and `detections` roles absent.
+  6. `m365-copilot` connector: usage period sent unquoted.
+  7. Connector runner: a first run that fails at start waits the full interval; no run-now.
+  8. Docs: north-star runbook, `docs/integrations/cicd.md` and the notification test route (facts listed in the evidence).
+  9. Register ids: `PRPs/backlog/PRP-98-*.md` assumes G18 to G20, now taken; it must use G22 onward.
