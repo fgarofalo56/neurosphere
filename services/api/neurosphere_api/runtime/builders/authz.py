@@ -53,7 +53,6 @@ from collections.abc import Callable
 from typing import Final
 
 import httpx
-from neurosphere_contracts.admin.v1.domain_definition import DomainDefinition
 from neurosphere_contracts.audit.v1.audit_record import Subject
 from neurosphere_core.admin.platform import DomainRegistry
 from neurosphere_core.audit import (
@@ -328,17 +327,8 @@ class RegistryDomainDirectory:
             raise DependencyTransientError(
                 "domain registry is not configured", reason="domain_directory_unavailable"
             )
-        # DomainRegistry has no public listing yet; ``_all`` is its own active-domain read.
-        documents = await registry._all(customer_id, include_retired=False)
         control = customer_control_domain_id(self._cloud, customer_id)
-        domains: list[str] = []
-        for document in documents:
-            if document.status != "active" or not isinstance(document.body, DomainDefinition):
-                continue
-            domain_id = document.body.domain_id.root
-            if domain_id != control:
-                domains.append(domain_id)
-        return tuple(domains)
+        return tuple(d for d in await registry.active_domain_ids(customer_id) if d != control)
 
 
 def _claim_mapping(
