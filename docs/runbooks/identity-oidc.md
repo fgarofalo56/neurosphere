@@ -15,12 +15,9 @@ A deployment has exactly one provider. OIDC is refused when `NS_CLOUD` is `gover
 | Amazon Cognito | UNVERIFIED: built from documentation, tested with locally signed tokens only |
 | A Google identity provider | not offered |
 
-Two gaps stop a new OIDC installation from being usable without help:
-
-- There is no supported way to create the first administrator. Token roles grant nothing, the Entra
-  role mapping is refused, and the operator grant script accepts Entra object ids only.
-- Outside `NS_ENV=local` the pseudonym key still has to come with an Azure Key Vault reference.
-  Other secret stores arrive with PRP-94.
+One gap stops a new OIDC installation from being usable without help: outside `NS_ENV=local` the
+pseudonym key still has to come with an Azure Key Vault reference. Other secret stores arrive with
+PRP-94.
 
 ## Choose the tenant label once
 
@@ -54,6 +51,8 @@ Set the same values on the API and on the workers.
 | `NS_AUTH_OIDC_IDENTITY_TYPE_CLAIM` | no | claim that tells services from people |
 | `NS_AUTH_OIDC_APP_IDENTITY_VALUES` | with the claim above | values that mean a service |
 | `NS_AUTH_OIDC_ROLES_CLAIM`, `NS_AUTH_OIDC_GROUPS_CLAIM`, `NS_AUTH_OIDC_SCOPES_CLAIM` | no | copied from the token. Roles and groups never grant access. The scopes claim is needed for MCP |
+| `NS_AUTH_OIDC_OWNER_SUBJECT` | no | the subject of the deployment owner, who becomes the first administrator (see below) |
+| `NS_AUTH_OIDC_OWNER_DOMAINS` | no | comma list of the domain ids the owner will work in |
 | `NS_AUTH_OIDC_LEEWAY_SECONDS` | no | clock difference allowed, 60 by default, at most 300 |
 
 A claim is a top-level name (`groups`, `cognito:groups`) or a parent and a member
@@ -79,6 +78,29 @@ two ids differ.
 
 `NS_MCP_AUDIENCES` lists the audiences of the MCP server, or its client ids in `client_id` mode.
 None of them may also be accepted by the REST API. Tokens need the scope `mcp.invoke`.
+
+## The first administrator
+
+Token roles grant nothing here, so the API writes the first administrator's row itself, once, when
+it starts. Do this before the first start:
+
+1. Set `NS_AUTH_OIDC_OWNER_SUBJECT` to the subject claim of the person who will administer the
+   deployment, exactly as the provider sends it (upper and lower case count).
+2. Set `NS_AUTH_OIDC_OWNER_DOMAINS` to the domains you plan to use, for example
+   `commercial:acme:catalog:domain:finance`. They need not exist yet. An administrator can only give
+   access to domains they manage, and nobody can add a domain to their own row, so a domain that is
+   missing here cannot be reached later by the owner alone.
+3. Start the API and let the owner sign in. **Admin, Identity, Your access** shows `admin` and
+   `domain_steward` with source policy store.
+4. If you listed domains, register them now under **Admin, Domains**.
+
+[Identity admin](identity-admin.md#1-the-first-administrator) says what the row holds, when it
+expires and how the second person gets one. You need the second person: nobody approves their own
+action.
+
+If the owner has left, if the row has expired with no other administrator, or if a domain was
+forgotten, name another person as owner and restart. That person must never have had a row. Their row
+covers the domains registered at that moment, and they can then change the first owner's row.
 
 ## Web application
 
@@ -159,6 +181,8 @@ with one of the reasons below. Protected routes then answer 503 `authz_unconfigu
 | Reason | Fix |
 |---|---|
 | `oidc_..._missing` | set the named variable |
+| `oidc_owner_subject_invalid` | the owner subject is longer than 128 characters or has characters no token subject may have |
+| `oidc_owner_domains_invalid` | list full domain ids of this deployment, and set the owner subject too |
 | `oidc_unknown_setting` | a variable starting with `NS_AUTH_OIDC_` is not in the table above, usually a typo. Correct or remove it |
 | `oidc_issuer_invalid`, `oidc_jwks_uri_invalid` | a plain URL with a lower-case host, no query |
 | `oidc_issuer_not_https`, `oidc_jwks_uri_not_https` | use https |

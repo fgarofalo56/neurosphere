@@ -162,6 +162,12 @@ the plan and apply jobs fail when it is unset), `NS_HOSTED_CUSTOMER_ID`,
 
 ### Step 3. Create a domain, then bootstrap the worker grant
 
+Two people need a policy-store row on the domain before anyone can propose and approve an action.
+The API writes the deployment owner's row at its first start, for the domains registered by then; it
+leaves an owner who already has a row alone. If the domain is newer than that row, or on a
+deployment that already gave the owner a row by hand, a second administrator adds the domain. The
+steps are in [The second person](../runbooks/identity-admin.md#the-second-person).
+
 The workers' own principal is not a person, and in a fresh customer it has no authority. Sign in as
 an administrator and create at least one domain at `/admin/domains`. Then grant the workers principal
 `viewer` on the domains discovery should write into:

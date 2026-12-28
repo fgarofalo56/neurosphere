@@ -47,6 +47,7 @@ __all__ = [
     "ClaimPath",
     "OidcIssuerConfig",
     "OidcSettings",
+    "is_usable_subject",
     "load_oidc_config",
     "parse_claim_path",
 ]
@@ -81,6 +82,8 @@ CONFIG_REASONS: Final[Mapping[str, str]] = {
     "oidc_claim_path_invalid": "a claim must be a top-level name or parent.member",
     "oidc_required_claims_invalid": "required claims must be unique name=value pairs",
     "oidc_identity_type_incomplete": "the identity type claim and its app values go together",
+    "oidc_owner_subject_invalid": "the owner subject must be one a token could carry",
+    "oidc_owner_domains_invalid": "owner domains must be domain ids and need an owner subject",
     "oidc_unknown_setting": "an environment variable with the NS_AUTH_OIDC_ prefix is unknown",
     _FALLBACK_REASON: "invalid OIDC configuration",
 }
@@ -93,6 +96,8 @@ _MAX_URL: Final = 512
 _DEFAULT_PORT: Final = {"https": 443, "http": 80}
 _CLAIM_NAME: Final = re.compile(r"[A-Za-z0-9_:-]{1,128}")
 _TENANT_LABEL: Final = re.compile(r"[a-z0-9._-]{1,128}")
+_DOMAIN_ID: Final = re.compile(r"commercial:[a-z0-9._-]+:[a-z0-9._-]+:domain:[a-z0-9._=-]+")
+MAX_SUBJECT_LENGTH: Final = 128
 
 
 def _refusal(reason: str) -> PydanticCustomError:
@@ -130,6 +135,11 @@ def parse_claim_path(value: str) -> ClaimPath:
     if len(path) > 2 or not all(_CLAIM_NAME.fullmatch(part) for part in path):
         raise _refusal("oidc_claim_path_invalid")
     return path
+
+
+def is_usable_subject(value: str) -> bool:
+    """The rule the validator applies to a token's subject, so a configured one can match."""
+    return 0 < len(value) <= MAX_SUBJECT_LENGTH and value == value.strip() and value.isprintable()
 
 
 def _claim_path(value: Any) -> Any:
@@ -176,6 +186,10 @@ class OidcIssuerConfig(BaseModel):
     #: ``nbf`` is required unless the operator states that the issuer never sends it.
     require_nbf: bool = True
     leeway_seconds: int = Field(default=DEFAULT_LEEWAY_SECONDS, ge=0, le=MAX_LEEWAY_SECONDS)
+    #: The deployment owner: whose policy-store row the API writes at its first start (#730).
+    owner_subject: str | None = Field(default=None, repr=False)
+    #: Domains that row names besides the registered ones and the customer control domain.
+    owner_domains: tuple[str, ...] = Field(default=(), max_length=64)
 
     @field_validator("cloud")
     @classmethod
@@ -254,6 +268,16 @@ class OidcIssuerConfig(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _owner(self) -> Self:
+        if self.owner_subject is not None and not is_usable_subject(self.owner_subject):
+            raise _refusal("oidc_owner_subject_invalid")
+        if self.owner_domains and self.owner_subject is None:
+            raise _refusal("oidc_owner_domains_invalid")
+        if not all(_DOMAIN_ID.fullmatch(d) and len(d) <= 512 for d in self.owner_domains):
+            raise _refusal("oidc_owner_domains_invalid")
+        return self
+
+    @model_validator(mode="after")
     def _identity_type_complete(self) -> Self:
         if (self.claims.identity_type is None) != (not self.app_identity_values):
             raise _refusal("oidc_identity_type_incomplete")
@@ -313,6 +337,8 @@ class OidcSettings(BaseSettings):
     required_claims: Annotated[tuple[str, ...], NoDecode] = ()
     require_nbf: bool = True
     leeway_seconds: int = DEFAULT_LEEWAY_SECONDS
+    owner_subject: str | None = Field(default=None, repr=False)
+    owner_domains: Annotated[tuple[str, ...], NoDecode] = ()
 
     @field_validator("*", mode="before")
     @classmethod
@@ -350,6 +376,8 @@ class OidcSettings(BaseSettings):
             "required_claims": tuple(_required_claim(item) for item in self.required_claims),
             "require_nbf": self.require_nbf,
             "leeway_seconds": self.leeway_seconds,
+            "owner_subject": self.owner_subject,
+            "owner_domains": self.owner_domains,
         }
         return _build({name: value for name, value in values.items() if value is not None})
 

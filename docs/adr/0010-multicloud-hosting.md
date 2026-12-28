@@ -141,6 +141,7 @@ Names and owner PRP only; each is implemented by its owner, not by PRP-85, excep
 | `NS_KAFKA_BOOTSTRAP_SERVERS`, `_TOPIC`, `_GROUP_ID`, `_SIEM_TOPIC`, `_CLIENT_ID`, `_SECURITY_PROTOCOL`; `NS_OBJECTSTORE_S3_ENDPOINT_URL`, `_S3_REGION`, `_S3_FORCE_PATH_STYLE`, `_GCS_PROJECT`, `_GCS_API_ENDPOINT`; `NS_AUDIT_SIEM_SINK=kafka` | PRP-92 |
 | `NS_AUTH_PROVIDER`, `NS_AUTH_OIDC_*` | PRP-93 |
 | `NS_AUTH_OIDC_REQUIRE_NBF` (default `true`; `false` for Keycloak and Cognito, whose access tokens carry no `nbf`; PRP-96 sets it in the Helm values) | PRP-93 |
+| `NS_AUTH_OIDC_OWNER_SUBJECT`, `NS_AUTH_OIDC_OWNER_DOMAINS` (first administrator, issue 730) | PRP-93 |
 | `NS_SECRETS_AWS_ACCOUNTS`, `_AWS_REGION`, `_GCP_PROJECTS`, `_K8S_MOUNT_ROOTS`, `_VAULT_ADDRESS`, `_VAULT_MOUNT`, `_VAULT_PATH_PREFIX`, `_VAULT_AUTH`, `_VAULT_ROLE`; `NS_WORKLOAD_IDENTITY` | PRP-94 |
 | `NS_COPILOT_MODE` (new values `openai_compatible`, `bedrock`, `vertex`), `NS_COPILOT_APPROVED_HOSTS`, `NS_TELEMETRY_EXPORTER`, `NS_ANALYTICS_BACKEND=postgres` | PRP-95 |
 

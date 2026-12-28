@@ -88,7 +88,7 @@ a domain created later is covered) plus the customer control domain. The documen
   mapping's tenant and audience only. An app-only token never matches. Object ids are written
   as GUIDs, at most 8 owners, no duplicates.
 - Owner roles are mapped roles like any other: they exist only while the token is valid (they
-  expire at the token's `exp`), are never stored, and are audited as `identity.claim_role_applied`
+  expire at the token's `exp`), are not stored, and are audited as `identity.claim_role_applied`
   with claim kind `owner`. Removing the object id from the list removes them at the next token.
 - There is still no wildcard or superuser permission. The owner holds the union of the five role
   permission sets and nothing more. `interaction_investigator` is not part of it: it stays a
@@ -98,6 +98,11 @@ a domain created later is covered) plus the customer control domain. The documen
   approve their own action intent, review item or policy exception. Self-approval is pinned off
   for every review kind; a stored review policy that says otherwise is read as "forbidden" and
   the API refuses to store one.
+- The mapped roles count at the API only. The action executor and the reviewer check read the policy
+  store, so the API also writes each owner one policy-store row at its first start (issue 730).
+  [identity-admin.md](identity-admin.md#1-the-first-administrator) says what it holds and how a second
+  person gets a row. Taking an owner off the list does not remove that row: another administrator
+  removes it.
 - Failures use closed reason codes: `invalid_owners`, `too_many_owners`, `invalid_owner_entry`,
   `invalid_owner_object_id`, `duplicate_owner`.
 
@@ -191,8 +196,9 @@ those before you turn the mapping on. The Entra role mapping panel in the consol
 4. Open Admin, Identity, "Your access": you should see `admin` with source `entra_app_role` and
    `customer_control` true. The Admin pages now load.
 5. Register your first domain. It is covered by the `all` entry within about 30 seconds.
-6. Optional: give yourself or a colleague a stored, time-bound assignment through the identity
-   admin API as a fallback; the old `sbx_grant_operator.py` script is no longer needed for this.
+6. Before anyone proposes or approves an action, both people need a policy-store row: the API ignores
+   mapped roles there. Name yourself in `owners` for yours, and follow
+   [The second person](identity-admin.md#the-second-person) for the other.
 
 ## 8. Display roles and API roles
 
@@ -239,5 +245,6 @@ browser check and the gate stays OPEN (exit 3).
 ## 11. Rollback
 
 Unset `NS_AUTH_ROLE_MAPPINGS` and restart the API. Every scope is then derived from the policy
-store alone, as before. Nothing was stored, so there is nothing to clean up. Remove the Entra
+store alone, as before. Mapped roles were never stored. A row the API wrote for a listed owner stays
+until another administrator removes it. Remove the Entra
 app role assignments too if they should no longer drive the menu.

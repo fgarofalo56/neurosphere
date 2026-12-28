@@ -33,14 +33,13 @@ from neurosphere_core.auth.jwt.jwks import (
     SigningKey,
 )
 from neurosphere_core.auth.jwt.validator import extract_bearer_token, finite_epoch
-from neurosphere_core.auth.oidc.config import ClaimPath, OidcIssuerConfig
+from neurosphere_core.auth.oidc.config import ClaimPath, OidcIssuerConfig, is_usable_subject
 from neurosphere_core.errors import InvalidSchemaError, UnauthorizedError
 
 __all__ = ["OidcValidator", "create_oidc_validator"]
 
 _DETAIL: Final = "invalid bearer token"
 _MISSING: Final = object()
-_MAX_SUBJECT_LENGTH: Final = 128
 
 
 def _reject(reason: str) -> UnauthorizedError:
@@ -185,11 +184,7 @@ class OidcValidator:
         cfg = self._config
         iat, nbf, exp = self._lifetime(payload)
         subject = _required_str(payload, cfg.claims.subject)
-        if (
-            not 0 < len(subject) <= _MAX_SUBJECT_LENGTH
-            or subject != subject.strip()
-            or not subject.isprintable()
-        ):
+        if not is_usable_subject(subject):
             raise _reject("malformed_token")
         try:
             return VerifiedClaims(

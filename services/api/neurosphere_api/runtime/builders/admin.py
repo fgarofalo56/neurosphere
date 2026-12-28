@@ -19,6 +19,10 @@ or failed), the dependent component reports ``disabled`` and the reason code is 
 (``policy_repository_unavailable``, ``revocation_unavailable``). The plane is installed on
 ``app.state.identity_admin`` either way, so the routes fail closed with a 503 reason.
 
+The first-administrator bootstrap (issue #730) is registered here as a startup hook when the
+deployment names an owner: the ``owners`` of ``NS_AUTH_ROLE_MAPPINGS`` on Entra, or
+``NS_AUTH_OIDC_OWNER_SUBJECT``. See ``neurosphere_api.admin.identity.bootstrap``.
+
 Runs after authz and data (it needs policy, revocation and audit) and before analytics
 in ``default_builders``.
 """
@@ -29,19 +33,22 @@ import logging
 import time
 from typing import Final
 
+from neurosphere_core.auth.oidc import load_oidc_config
 from neurosphere_core.auth.revocation import (
     RevocationService,
     ScopePermissionRevocationAuthorizer,
     load_revocation_settings,
 )
-from neurosphere_core.auth.scope import InMemoryPolicyRepository
+from neurosphere_core.auth.scope import DomainDirectory, InMemoryPolicyRepository
 from neurosphere_core.auth.scope.policy_admin import (
     InMemoryPolicyAdminRepository,
     PolicyAdminRepository,
 )
+from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.platform.registry import PortName
 from pydantic import ValidationError
 
+from neurosphere_api.admin.identity.bootstrap import FirstAdminBootstrap, usable_owner_domains
 from neurosphere_api.admin.identity.plane import (
     AuditRevocationAuditor,
     CatalogResourceDomains,
@@ -52,14 +59,20 @@ from neurosphere_api.admin.identity.plane import (
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     CATALOG_REPOSITORY,
+    CLAIM_ROLE_MAPPING,
+    DOMAIN_REGISTRY,
     POLICY_REPOSITORY,
+    PSEUDONYMIZER,
     REVOCATION_HOOKS,
     REVOCATION_STORE,
+    SCOPE_DERIVER,
+    SCOPE_SOURCE,
     BuildContext,
     BuilderSpec,
     ComponentUnavailableError,
     SharedKey,
 )
+from neurosphere_api.runtime.builders.authz import RegistryDomainDirectory
 
 __all__ = [
     "BUILDER",
@@ -119,6 +132,55 @@ def _resource_domains(ctx: BuildContext) -> ResourceDomainResolver | None:
     return CatalogResourceDomains(catalog)  # type: ignore[arg-type]
 
 
+def _owners(ctx: BuildContext) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The configured owners' ids as tokens present them, and their extra domains (OIDC only)."""
+    if ctx.auth_settings().provider == "oidc":
+        try:
+            oidc = load_oidc_config(ctx.settings)
+        except InvalidSchemaError:
+            return (), ()  # authz failed with the reason already
+        return (() if oidc.owner_subject is None else (oidc.owner_subject,)), oidc.owner_domains
+    mapping = ctx.maybe_shared(CLAIM_ROLE_MAPPING)
+    return (() if mapping is None else tuple(o.object_id for o in mapping.owners)), ()
+
+
+def _first_admin(ctx: BuildContext, store: PolicyAdminRepository) -> None:
+    """Register the first-administrator bootstrap when authz is up and an owner is configured."""
+    deriver = ctx.maybe_shared(SCOPE_DERIVER)
+    pseudonymizer = ctx.maybe_shared(PSEUDONYMIZER)
+    revocations = ctx.maybe_shared(REVOCATION_STORE)
+    if (
+        ctx.maybe_shared(SCOPE_SOURCE) is None  # published last: absent when authz failed
+        or deriver is None
+        or pseudonymizer is None
+        or revocations is None
+    ):
+        return
+    owners, domains = _owners(ctx)
+    if not owners:
+        _log.info("first administrator bootstrap: no deployment owner is configured")
+        return
+    if not usable_owner_domains(domains, deriver.config):
+        _log.error("first administrator bootstrap refused: oidc_owner_domains_invalid")
+        return
+    directory: DomainDirectory = RegistryDomainDirectory(
+        lambda: ctx.maybe_shared(DOMAIN_REGISTRY), cloud=deriver.config.cloud.value
+    )
+    bootstrap = FirstAdminBootstrap(
+        binding=deriver.config,
+        owners=owners,
+        extra_domains=domains,
+        pseudonymizer=pseudonymizer,
+        store=store,
+        revocations=revocations,
+        directory=directory,
+        audit=lambda: ctx.maybe_shared(AUDIT_REPOSITORY),
+        clock=ctx.overrides.clock or time.time,
+        cache_hooks=ctx.maybe_shared(REVOCATION_HOOKS),
+    )
+    ctx.on_startup(bootstrap.run)
+
+
 def build(ctx: BuildContext) -> None:
     policy_admin: PolicyAdminRepository | None = None
     if ctx.maybe_shared(POLICY_REPOSITORY) is None:
@@ -128,6 +190,7 @@ def build(ctx: BuildContext) -> None:
         policy_admin = ctx.attempt("policy_admin", lambda: _policy_admin(ctx))
         if policy_admin is not None:
             ctx.publish(POLICY_ADMIN_REPOSITORY, policy_admin)
+            _first_admin(ctx, policy_admin)
 
     revocation: RevocationService | None = None
     if ctx.maybe_shared(REVOCATION_STORE) is None or ctx.maybe_shared(REVOCATION_HOOKS) is None:
