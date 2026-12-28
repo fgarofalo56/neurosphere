@@ -13,6 +13,11 @@
   conversation store is ``CosmosConversationStore`` (``copilot_conversations``), and
   ``configure_copilot`` installs both. Chat drafts through the PRP-17 ``app.state`` action plane,
   i.e. the ONE ``ACTION_SERVICE`` the planes builder published (``get_optional_action_plane``).
+* ``openai_compatible`` / ``bedrock`` / ``vertex`` (PRP-95, ``NS_PLATFORM`` other than azure):
+  the host of ``NS_COPILOT_ENDPOINT`` must be listed in ``NS_COPILOT_APPROVED_HOSTS``,
+  ``NS_COPILOT_DEPLOYMENT`` is the provider's model id, and the matrix needs a row for the
+  platform. The token provider (``bedrock``: the platform's AWS credentials) comes from the
+  platform's backend.
 * ``recorded`` (PRP-78 item 6): the scripted demo adapter, ``NS_ENV=local`` ONLY (owner decision
   D15); any other environment is ``failed("misconfigured")``. No endpoint, no credential. It is
   selectable from the environment alone: a stored ``copilot`` setting only keeps an env adapter
@@ -26,7 +31,8 @@
 Settings (wire contract, plus the gating inputs ``resolve_adapters`` needs): ``NS_COPILOT_MODE``,
 ``NS_COPILOT_ENDPOINT``, ``NS_COPILOT_DEPLOYMENT``, ``NS_COPILOT_API_VERSION``,
 ``NS_COPILOT_REGION``, ``NS_COPILOT_MODEL_FEATURE``, ``NS_COPILOT_SKU`` and
-``NS_COPILOT_OAUTH_SCOPE`` (an explicit token scope, required by Foundry in Government).
+``NS_COPILOT_OAUTH_SCOPE`` (an explicit token scope, required by Foundry in Government), and
+``NS_COPILOT_APPROVED_HOSTS`` (comma-separated exact hostnames, used off Azure only).
 
 Refusal: any environment variable named ``NS_COPILOT_*`` whose name contains ``KEY``, ``SECRET``
 or ``PASSWORD`` refuses startup with :class:`CopilotCredentialConfigError` (names only are
@@ -58,7 +64,8 @@ from neurosphere_core.copilot.models import (
     create_adapter,
     resolve_adapters,
 )
-from neurosphere_core.copilot.models.endpoints import require_endpoint
+from neurosphere_core.copilot.models.endpoints import parse_approved_hosts, require_endpoint
+from neurosphere_core.copilot.models.protocol import PORTABLE_ADAPTER_KINDS
 from neurosphere_core.errors import CapabilityUnavailableError, DependencyTransientError
 from neurosphere_core.platform.registry import PortName
 from pydantic import ValidationError, field_validator
@@ -97,7 +104,15 @@ ENV_PREFIX: Final = "NS_COPILOT_"
 MISCONFIGURED: Final = "misconfigured"
 _CREDENTIAL_MARKERS: Final = ("KEY", "SECRET", "PASSWORD")
 
-CopilotMode = Literal["disabled", "approved_endpoint", "foundry_agent", "recorded"]
+CopilotMode = Literal[
+    "disabled",
+    "approved_endpoint",
+    "foundry_agent",
+    "openai_compatible",
+    "bedrock",
+    "vertex",
+    "recorded",
+]
 
 
 class CopilotCredentialConfigError(StartupRefusedError):
@@ -131,6 +146,7 @@ class CopilotRuntimeSettings(BaseSettings):
     model_feature: str | None = None
     sku: str | None = None
     oauth_scope: str | None = None
+    approved_hosts: str | None = None
 
     @field_validator(
         "endpoint",
@@ -140,6 +156,7 @@ class CopilotRuntimeSettings(BaseSettings):
         "model_feature",
         "sku",
         "oauth_scope",
+        "approved_hosts",
         mode="before",
     )
     @classmethod
@@ -156,10 +173,12 @@ class CopilotRuntimeSettings(BaseSettings):
         if not (self.endpoint and self.deployment and self.region and self.model_feature):
             raise ComponentUnavailableError(MISCONFIGURED)
         try:
+            portable = self.mode in PORTABLE_ADAPTER_KINDS
             return AdapterConfig(
                 kind=self.mode,
                 endpoint=self.endpoint,
-                deployment=self.deployment,
+                deployment=None if portable else self.deployment,
+                model_id=self.deployment if portable else None,
                 model_feature=self.model_feature,
                 sku=self.sku,
                 api_version=self.api_version,
@@ -192,17 +211,27 @@ def _token_provider(ctx: BuildContext) -> Any:
 def _adapter(ctx: BuildContext, settings: CopilotRuntimeSettings) -> ModelAdapter:
     config = settings.adapter_config()
     cloud = ctx.settings.cloud_profile.cloud.value
+    platform = ctx.settings.platform.value
+    hosts = parse_approved_hosts(settings.approved_hosts)
     try:
-        require_endpoint(cloud, config.endpoint)
+        require_endpoint(
+            cloud, config.endpoint, kind=config.kind, platform=platform, approved_hosts=hosts
+        )
     except CapabilityUnavailableError as exc:
         raise ComponentUnavailableError(_reason(exc.reason, "endpoint_refused")) from None
     region = settings.region or ""
-    entries = resolve_adapters(cloud=cloud, region=region, configs=[config])
+    entries = resolve_adapters(
+        cloud=cloud, region=region, configs=[config], platform=platform, approved_hosts=hosts
+    )
     entry = next(e for e in entries if e.kind == settings.mode)
     if not entry.enabled:
         raise ComponentUnavailableError(_reason(entry.reason_code, "capability_unavailable"))
     try:
-        return create_adapter(entry, cloud=cloud, credential=_token_provider(ctx))
+        # Bedrock signs with the platform's AWS credentials; the others send a bearer token.
+        credential = (
+            ctx.port(ApiPortName.credential) if settings.mode == "bedrock" else _token_provider(ctx)
+        )
+        return create_adapter(entry, cloud=cloud, credential=credential)
     except CapabilityUnavailableError as exc:
         raise ComponentUnavailableError(_reason(exc.reason, "capability_unavailable")) from None
 

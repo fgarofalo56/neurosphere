@@ -56,7 +56,9 @@ def _matrix_reason(adapter: object, region: str | None) -> str | None:
     if region is None:
         return "the analytics backend region could not be verified"
     try:
-        statuses = list_backends(cloud=cloud, region=region)
+        statuses = list_backends(
+            cloud=cloud, region=region, platform=getattr(adapter, "platform", "azure")
+        )
     except Exception:
         return "the analytics backend availability could not be verified"
     for status in statuses:
