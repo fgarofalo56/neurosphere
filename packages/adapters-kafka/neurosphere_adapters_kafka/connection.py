@@ -63,7 +63,7 @@ def quiet_client_logs() -> None:
 def connection_options(
     settings: KafkaSettings, token_provider: AbstractTokenProvider | None
 ) -> dict[str, Any]:
-    """Client keyword arguments. Outside ``local`` a token provider (PRP-94) is required."""
+    """Client keyword arguments. Outside ``local`` a token provider is required."""
     if token_provider is None and settings.environment != "local":
         raise PortUnavailableError(
             "kafka_auth_unconfigured",

@@ -322,3 +322,13 @@ def test_local_containers_need_no_identity() -> None:
     ctx = _context(AWS, {}, env="local")
     assert client_auth(view, KAFKA_AUTH, ctx) is None
     assert client_auth(view, OBJECT_STORE_AUTH, ctx) is None
+
+
+def test_the_schema_command_signs_in_like_the_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neurosphere_adapters_postgres.schema import __main__ as command
+
+    for name, value in ENVIRON[K8S].items():
+        monkeypatch.setenv(name, value)
+    settings = _context(K8S).settings
+    assert isinstance(command._sign_in(settings), SecretTokenProvider)
+    assert command._sign_in(_context(DeploymentTarget.AZURE, {}).settings) is None

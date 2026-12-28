@@ -12,11 +12,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 import sys
 from collections.abc import Sequence
+from typing import cast
 
-from neurosphere_core.cloud import load_settings
+from neurosphere_core.cloud import Settings, load_settings
 from neurosphere_core.errors import NeuroSphereError
+from neurosphere_core.platform.ports.tokens import TokenProvider
+from neurosphere_core.platform.registry import BackendContext, BackendRegistry, PortName
 
 from neurosphere_adapters_postgres.pool import PgDatabase
 from neurosphere_adapters_postgres.schema.live import apply_migrations, verify_schema
@@ -37,13 +41,31 @@ def _check() -> int:
     return 0
 
 
+def _sign_in(settings: Settings) -> TokenProvider | None:
+    """The platform's database sign-in, as the API and the workers use it."""
+    registry = BackendRegistry()
+    registry.load_entry_points()
+    backends = registry.for_target(settings.platform)
+    if not backends.supports(PortName.token_provider):
+        return None  # ``PgDatabase`` refuses with ``postgres_auth_missing``
+    context = BackendContext(
+        settings=settings, platform_profile=settings.platform_profile, environ=os.environ
+    )
+    return cast(TokenProvider, backends.create(PortName.token_provider, context))
+
+
 async def _apply() -> int:
-    db = PgDatabase(load_postgres_settings(load_settings().env))
+    settings = load_settings()
+    postgres = load_postgres_settings(settings.env)
+    provider = _sign_in(settings) if postgres.auth == "token" else None
+    db = PgDatabase(postgres, token_provider=provider)
     try:
         applied = await apply_migrations(db)
         await verify_schema(db)
     finally:
         await db.close()
+        if provider is not None:
+            await provider.close()
     print(f"schema: applied {len(applied)} migration(s)" if applied else "schema: up to date")
     return 0
 

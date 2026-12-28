@@ -11,7 +11,7 @@ These are the Kafka, Amazon S3 and Google Cloud Storage adapters that stand in f
 | `kubernetes` | Kafka | S3 |
 | `gcp` | Kafka | Google Cloud Storage |
 
-Outside `NS_ENV=local`, neither Kafka nor either object store can start yet: nothing supplies a credential until PRP-94.
+Outside `NS_ENV=local`, Kafka and the object stores sign in with the identity that `docs/runbooks/workload-identity.md` configures. Without one they refuse to start.
 
 The platform does not yet run end to end on `aws`, `gcp` or `kubernetes`:
 
@@ -69,10 +69,11 @@ These are the reason codes. The adapter and platform ones come with the `capabil
 | Reason | Cause |
 |---|---|
 | `kafka_config` | A `NS_KAFKA_*` value is missing or invalid, including `NS_KAFKA_SECURITY_PROTOCOL=plaintext` outside `NS_ENV=local` |
-| `kafka_auth_unconfigured` | `NS_ENV` is not `local` and no token provider exists (PRP-94) |
+| `kafka_auth_unconfigured` | `NS_ENV` is not `local` and the `neurosphere-adapters-cloudauth` package is not installed |
 | `objectstore_static_credential` | Outside local, a name starting `NS_OBJECTSTORE_`, `NS_S3_`, `NS_GCS_`, `NS_AWS_` or `NS_GOOGLE_` and containing `KEY`, `SECRET`, `TOKEN`, `CREDENTIAL`, `PASSWORD` or `HMAC`; or, in any environment, an endpoint URL carrying a user or password |
 | `objectstore_config` | A malformed endpoint or boolean, a short bucket name, or, outside local, an `http` endpoint, a set `NS_OBJECTSTORE_GCS_API_ENDPOINT` or a set `STORAGE_EMULATOR_HOST` |
-| `objectstore_auth_unconfigured` | `NS_ENV` is not `local` and no credential provider exists (PRP-94) |
+| `objectstore_auth_unconfigured` | `NS_ENV` is not `local` and the `neurosphere-adapters-cloudauth` package is not installed |
+| `workload_identity_unconfigured`, `cloudauth_config`, `static_credential_refused` | The identity settings are missing or refused; see `docs/runbooks/workload-identity.md` |
 | `objectstore_atomic_create_unsupported` | The store accepted or applied a second conditional create of the same object, or answered that conditional create is not implemented |
 | `objectstore_bucket_missing` | The configured bucket does not exist |
 | `audit_siem_settings_invalid` | The SIEM sink could not be built. This covers the Kafka reasons above when the sink is `kafka` |
@@ -92,21 +93,21 @@ None of the services below was contacted. These notes come from the adapter code
 
 ### Kafka services
 
-The clients support plaintext (local only), TLS, and TLS with SASL OAUTHBEARER through a token provider that PRP-94 will supply. There is no setting for a SASL password, a client certificate or a CA file: TLS uses the default trust store of the process.
+The clients support plaintext (local only), TLS, and TLS with SASL OAUTHBEARER. There is no setting for a SASL password, a client certificate or a CA file: TLS uses the default trust store of the process, which `SSL_CERT_FILE` can replace.
 
-- Amazon MSK (not run): IAM authentication would have to go through OAUTHBEARER, because the `aiokafka` source lists no `AWS_MSK_IAM` mechanism.
-- Google Cloud Managed Service for Apache Kafka (not run): it would use the same token provider hook.
-- Strimzi (not run on any cluster): outside `NS_ENV=local` the same token requirement applies, and the broker certificate has to verify against the default trust store.
+- Amazon MSK (not run): IAM authentication goes through OAUTHBEARER, because the `aiokafka` source lists no `AWS_MSK_IAM` mechanism.
+- Google Cloud Managed Service for Apache Kafka (not run): it uses the same mechanism with a token of the Google service account.
+- Strimzi (not run on any cluster): outside `NS_ENV=local` the client sends the pod's projected service-account token, so the listener must accept OAUTHBEARER tokens of the cluster's issuer, and the broker certificate has to verify against the default trust store.
 
 Authorization failures are mapped to a forbidden error in code, but the local broker has no authorization, so this has not been seen against a broker.
 
 ### Amazon S3 and compatible stores
 
-Amazon S3 has not been run. The adapter needs `PutObject` with `If-None-Match: *` to refuse a second writer, and `NS_OBJECTSTORE_S3_ENDPOINT_URL` points it at a compatible store. It ignores `AWS_ENDPOINT_URL_S3`, AWS config files, profiles and instance metadata, so outside local it has no credential until PRP-94. Listing with metadata costs one `HeadObject` per object.
+Amazon S3 has not been run. The adapter needs `PutObject` with `If-None-Match: *` to refuse a second writer, and `NS_OBJECTSTORE_S3_ENDPOINT_URL` points it at a compatible store. It ignores `AWS_ENDPOINT_URL_S3`, AWS config files, profiles and instance metadata, so outside local it uses the configured role, or a key pair read from a secret store. Listing with metadata costs one `HeadObject` per object.
 
 ### Google Cloud Storage
 
-The real service has not been run. The adapter uses the native API with `if_generation_match=0` for create-if-absent, not the S3-interoperable API. It does not consult application default credentials, so outside local it has no credential until PRP-94.
+The real service has not been run. The adapter uses the native API with `if_generation_match=0` for create-if-absent, not the S3-interoperable API. It does not consult application default credentials, so outside local it uses the configured service account.
 
 ## Conformance suites
 
@@ -162,7 +163,7 @@ Every result below is about the local container. No Amazon MSK, Google Cloud Man
 | Unreachable broker | Producer start against a closed port | `KafkaConnectionError` | Maps to `DependencyTransientError` |
 | Authorization failures | Source only | OPEN: the local broker has no authorization | Map `TopicAuthorizationFailedError`, `GroupAuthorizationFailedError` and `ClusterAuthorizationFailedError` to `ForbiddenError` |
 | `getmany`, `seek`, `commit(offsets)`, `committed`, rebalance listener | Installed source; `getmany`, `seek`, `commit` and the listener also exercised against the broker | `AIOKafkaConsumer` has all of them (`committed` was read in the source only); `seek` is synchronous; `subscribe(listener=ConsumerRebalanceListener)` calls `on_partitions_revoked` and `on_partitions_assigned` | None |
-| SASL OAUTHBEARER token provider hook (MSK IAM, Google Managed Kafka) | Source only: `aiokafka.abc.AbstractTokenProvider`, accepted as `sasl_oauth_token_provider` by the producer, consumer and admin client; `async token()`, optional `extensions()` | The hook exists. Live authentication is OPEN (PRP-98) | PRP-94 plugs its token providers in here. The source lists no `AWS_MSK_IAM` mechanism, so MSK IAM has to go through OAUTHBEARER |
+| SASL OAUTHBEARER token provider hook (MSK IAM, Google Managed Kafka) | Source only: `aiokafka.abc.AbstractTokenProvider`, accepted as `sasl_oauth_token_provider` by the producer, consumer and admin client; `async token()`, optional `extensions()` | The hook exists. Live authentication is OPEN (PRP-98) | The token providers are in `neurosphere_adapters_cloudauth.tokens.kafka`. The source lists no `AWS_MSK_IAM` mechanism, so MSK IAM has to go through OAUTHBEARER |
 
 ### S3-compatible store
 

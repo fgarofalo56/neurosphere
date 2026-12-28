@@ -69,8 +69,13 @@ class WorkerSettings(BaseSettings):
     #: The worker's workload identity (Entra service principal / managed identity object id).
     tenant_id: str | None = None
     object_id: str | None = None
+    #: ``NS_WORKER_IDENTITY_AUDIENCE``: client id of the Entra application the managed identity
+    #: requests a token for, to prove ``object_id`` before a scope is derived (#131). Unset: off.
+    identity_audience: str | None = None
 
-    @field_validator("roles", "worker_id", "tenant_id", "object_id", mode="before")
+    @field_validator(
+        "roles", "worker_id", "tenant_id", "object_id", "identity_audience", mode="before"
+    )
     @classmethod
     def _blank(cls, value: Any) -> Any:
         return _blank_is_none(value)

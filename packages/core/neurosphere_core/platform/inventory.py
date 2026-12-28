@@ -81,6 +81,9 @@ _PG = "PostgreSQL store"
 _CS = "neurosphere_core."
 _PGS = "neurosphere_adapters_postgres.foundation."
 _MODELS = "neurosphere_adapters_models."
+_AUTH = "neurosphere_adapters_cloudauth."
+_KAFKA = "neurosphere_adapters_kafka."
+_OBJECTS = "neurosphere_adapters_objectstore."
 
 PORTS: tuple[PortSpec, ...] = (
     _spec(
@@ -284,6 +287,7 @@ PORTS: tuple[PortSpec, ...] = (
         ("neurosphere_api.ingest.publisher.EventHubsPublisher",),
         owner="PRP-92",
         what="Kafka publisher",
+        portable=(_KAFKA + "publisher.KafkaPublisher",),
     ),
     _spec(
         PortName.event_consumer,
@@ -292,6 +296,7 @@ PORTS: tuple[PortSpec, ...] = (
         ("neurosphere_workers.ingestion.consumer.IngestionConsumer",),
         owner="PRP-92",
         what="Kafka consumer",
+        portable=(_KAFKA + "consumer.KafkaEventConsumer",),
     ),
     _spec(
         PortName.object_store,
@@ -300,6 +305,7 @@ PORTS: tuple[PortSpec, ...] = (
         ("azure.storage.blob.aio.ContainerClient",),
         owner="PRP-92",
         what="S3 or GCS object store",
+        portable=(_OBJECTS + "s3.S3ObjectStore", _OBJECTS + "gcs.GcsObjectStore"),
     ),
     _spec(
         PortName.search,
@@ -324,6 +330,11 @@ PORTS: tuple[PortSpec, ...] = (
         (),
         owner="PRP-94",
         what="workload-identity token provider",
+        portable=(
+            _AUTH + "tokens.providers.RdsTokenProvider",
+            _AUTH + "tokens.providers.GoogleTokenProvider",
+            _AUTH + "tokens.providers.SecretTokenProvider",
+        ),
         required=False,
         azure_reason=(
             "no neutral adapter yet: Azure composition builds DefaultAzureCredential directly "
@@ -340,6 +351,7 @@ PORTS: tuple[PortSpec, ...] = (
         ),
         owner="PRP-94",
         what="secret reader",
+        portable=(_AUTH + "reader_set.ReaderSet",),
         required=False,
     ),
     _spec(
@@ -389,6 +401,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "audit.siem_eventhubs.EventHubsSiemSink",),
         owner="PRP-92",
         what="Kafka SIEM sink",
+        portable=(_KAFKA + "siem.KafkaSiemSink",),
         required=False,
     ),
     _spec(

@@ -1,4 +1,5 @@
-"""Build a store for one purpose. ``credentials`` is where PRP-94 plugs its providers in."""
+"""Build a store for one purpose. ``credentials`` come from the
+target's ``OBJECT_STORE_AUTH`` hook (``neurosphere_core.platform.auth_hooks``)."""
 
 from __future__ import annotations
 
