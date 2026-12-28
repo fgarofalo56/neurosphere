@@ -65,6 +65,7 @@ from neurosphere_core.interactions.policy_store import InMemoryCapturePolicyStor
 from neurosphere_core.scope import IdentityScope
 from neurosphere_workers.actions.platform_control import (
     EFFECT_LABEL,
+    WORKER_SCOPE_DENIED,
     WORKER_SCOPE_UNAVAILABLE,
     PlatformControlConnector,
     PlatformControlStores,
@@ -124,8 +125,10 @@ def _pseudonym(char: str) -> str:
 MAKER_ID: Final = f"{CLOUD}:{CUSTOMER}:entra:person:{_pseudonym('b')}"
 
 
-def executor_scope(domains: tuple[str, ...] = (FINANCE,), *, char: str = "a") -> IdentityScope:
-    """The executor's own derived (managed identity) steward scope."""
+def executor_scope(
+    domains: tuple[str, ...] = (FINANCE,), *, char: str = "a", role: str = "domain_steward"
+) -> IdentityScope:
+    """The executor's own derived (managed identity) scope; a steward unless told otherwise."""
     payload: dict[str, Any] = {
         "schema_version": "1.0.0",
         "cloud": CLOUD,
@@ -135,7 +138,7 @@ def executor_scope(domains: tuple[str, ...] = (FINANCE,), *, char: str = "a") ->
             "principal_pseudonym": _pseudonym(char),
             "principal_kind": "managed_identity",
         },
-        "roles": [{"role": "domain_steward", "domain_ids": list(domains)}],
+        "roles": [{"role": role, "domain_ids": list(domains)}],
         "allowed_domains": list(domains),
         "allowed_resources": [],
         "policy_version": "v1",
@@ -519,3 +522,16 @@ def test_without_the_executor_identity_the_dry_run_is_a_definite_refusal() -> No
     check = _checks(view)["target_dry_run"]
     assert check["status"] == "failed"
     assert WORKER_SCOPE_UNAVAILABLE in (check.get("detail") or "")
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_worker_that_cannot_curate_fails_validation_not_apply(kind: str) -> None:
+    """Issue #732: the hosted worker held ``viewer``; the proposal must not validate."""
+    stack = compose_stack()
+    changes = asyncio.run(_seed(stack))
+    stack.scopes.scope = executor_scope((FINANCE,), role="viewer")
+    with stack.composed.client() as client:
+        view = _validate(stack, client, changes[kind])
+    assert view["intent"]["state"] == "failed"
+    check = _checks(view)["target_dry_run"]
+    assert (check["status"], check["detail"]) == ("failed", WORKER_SCOPE_DENIED)

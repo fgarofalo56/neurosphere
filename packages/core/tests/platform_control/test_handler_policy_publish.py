@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
+from neurosphere_contracts.actions.v1.target_ref import TargetRef
 from neurosphere_core.actions.platform_control import (
     ACTION_KIND_MISMATCH,
     CLOUD_BOUNDARY_MISMATCH,
@@ -16,6 +18,7 @@ from neurosphere_core.actions.platform_control import (
     TARGET_VERSION_CHANGED,
     GovernancePolicyPublishHandler,
     InMemoryPriorStateStore,
+    JSONValue,
     PlatformControlRequest,
     PriorStateStore,
 )
@@ -357,6 +360,64 @@ async def test_rollback_restores_the_prior_published_version_and_binding_modes()
         for b in await world.bindings.list(CUSTOMER)
     }
     assert after == before
+
+
+async def _binding_modes(world: PolicyWorld) -> dict[str, str | None]:
+    return {
+        b.binding.binding_id.root: b.binding.mode.root if b.binding.mode else None
+        for b in await world.bindings.list(CUSTOMER)
+    }
+
+
+async def _later_binding(world: PolicyWorld, stored: StoredPolicy) -> str:
+    """A binding of the same policy created after the publish, for one specific target."""
+    made = await world.bindings.ensure_bindings(
+        stored.policy,
+        ["tool_call"],
+        "audit",
+        updated_by=person("c"),
+        target=TargetRef(
+            canonical_id=f"commercial:{CUSTOMER}:foundry:agent:later", entity_type="agent"
+        ),
+    )
+    return made[0].binding.binding_id.root
+
+
+async def test_rollback_leaves_a_binding_created_after_the_publish_alone() -> None:
+    world = policy_world()
+    stored = await _draft(world)
+    handler = _handler(world)
+    run = ctx(SCOPE)
+    applied = await handler.apply(run, _request(stored))
+    created = set(await _binding_modes(world))
+    later = await _later_binding(world, stored)
+
+    await handler.rollback(run, applied.target, applied.rollback_token)
+
+    modes = await _binding_modes(world)
+    later_mode = modes.pop(later)
+    assert later_mode == "audit"
+    assert set(modes) == created and set(modes.values()) == {"off"}
+
+
+async def test_a_snapshot_without_the_created_ids_still_rolls_back() -> None:
+    """Recorded by an older release: every binding without a prior mode is turned off."""
+
+    class OldSnapshots(InMemoryPriorStateStore):
+        async def put(self, customer_id: str, key: str, payload: Mapping[str, JSONValue]) -> None:
+            old = {k: v for k, v in payload.items() if k != "created_binding_ids"}
+            await super().put(customer_id, key, old)
+
+    world = policy_world()
+    stored = await _draft(world)
+    handler = _handler(world, snapshots=OldSnapshots())
+    run = ctx(SCOPE)
+    applied = await handler.apply(run, _request(stored))
+
+    outcome = await handler.rollback(run, applied.target, applied.rollback_token)
+
+    assert outcome.status == "rolled_back"
+    assert set((await _binding_modes(world)).values()) == {"off"}
 
 
 async def test_a_retire_cannot_be_rolled_back() -> None:

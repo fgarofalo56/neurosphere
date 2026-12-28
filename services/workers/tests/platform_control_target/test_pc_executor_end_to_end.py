@@ -9,6 +9,7 @@ Composed with APIM publication recording, both behaviours hold.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -76,11 +77,13 @@ def executor(h: Harness, registry: WriteTargetRegistry) -> PlatformControlExecut
     )
 
 
-async def decision_id(h: Harness, stored: StoredIntent) -> str:
+async def approval_audit_id(h: Harness, stored: StoredIntent) -> str:
     assert stored.review_item_id is not None
     item = await h.approvals.get(stored.review_item_id)
     assert item is not None and item.decision_id is not None
-    return item.decision_id
+    audit_id = h.approvals.audit_ids[item.decision_id]
+    assert audit_id != item.decision_id
+    return audit_id
 
 
 async def agent(world: World) -> AgentVersion:
@@ -138,7 +141,7 @@ async def test_an_approved_intent_of_each_kind_succeeds_with_verify_matched(kind
     assert (report.outcome, report.reason, report.state) == ("succeeded", None, "succeeded")
     stored = await h.current(key)
     assert stored.execution is not None and stored.execution.verify_matched is True
-    await assert_applied(world, kind, key.intent_id, await decision_id(h, stored))
+    await assert_applied(world, kind, key.intent_id, await approval_audit_id(h, stored))
     records = await world.audit.read_range(
         domain_audit_chain_id(CUSTOMER, DOMAIN), start=0, limit=100
     )
@@ -209,6 +212,41 @@ async def test_without_an_approval_record_apply_is_refused_and_nothing_changes()
     assert report.outcome == "failed"
     assert report.reason == EVIDENCE_REQUIRED
     assert (await agent(world)).approval is None
+
+
+async def test_an_approval_without_its_audit_record_is_refused() -> None:
+    world, h = await make_world(), Harness()
+    key = await h.approved(world.change("agent_version_approve"))
+    h.approvals.audit_ids.clear()
+
+    report = await executor(h, registry_with(world.connector)).execute(key)
+
+    assert (report.outcome, report.reason) == ("failed", EVIDENCE_REQUIRED)
+    assert (await agent(world)).approval is None
+
+
+async def test_two_intents_running_together_keep_their_own_ids() -> None:
+    """One executor, two passes interleaved at every store read: each change carries its own
+    intent and approval, never the other's."""
+    world, h = await make_world(), Harness()
+    capture = await h.approved(world.change("capture_policy_change"))
+    approve = await h.approved(world.change("agent_version_approve"))
+    real = world.scopes.get
+
+    async def yielding() -> Any:
+        for _ in range(5):
+            await asyncio.sleep(0)
+        return await real()
+
+    world.scopes.get = yielding  # type: ignore[method-assign]
+    shared = executor(h, registry_with(world.connector))
+    reports = await asyncio.gather(shared.execute(capture), shared.execute(approve))
+
+    assert [r.outcome for r in reports] == ["succeeded", "succeeded"]
+    for key, kind in ((capture, "capture_policy_change"), (approve, "agent_version_approve")):
+        audit_id = await approval_audit_id(h, await h.current(key))
+        await assert_applied(world, kind, key.intent_id, audit_id)
+    assert bound_execution() is None
 
 
 async def test_a_rejected_or_foreign_decision_binds_no_ids() -> None:
