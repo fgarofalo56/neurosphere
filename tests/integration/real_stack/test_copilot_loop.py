@@ -509,7 +509,17 @@ async def test_copilot_to_report_loop_on_the_emulators(
     app, world, transport, registry = copilot_app
     report = Report()
     started = time.monotonic()
-    for name in ("catalog", "aggregates", "recommendations", "audit", "action_plane", "reports"):
+    # A component can be "ok" while its container is still being created (the step runs in the
+    # background), so the container step is asserted too: the fixture waited for it (#351, #533).
+    for name in (
+        "cosmos_containers",
+        "catalog",
+        "aggregates",
+        "recommendations",
+        "audit",
+        "action_plane",
+        "reports",
+    ):
         assert registry.get(name).state == "ok", (name, registry.get(name))
     assert registry.get("copilot").state == "ok", registry.get("copilot")
 

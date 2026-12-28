@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from neurosphere_connector_github_copilot import DESCRIPTOR, GitHubCopilotConnector
@@ -224,11 +224,14 @@ async def test_missing_credential_makes_no_request() -> None:
 )
 async def test_bad_config_makes_no_request(kwargs: dict[str, object], reason: str) -> None:
     recorder = Recorder(github_handler())
-    try:
-        cfg = config(**kwargs)  # type: ignore[arg-type]
-    except ValueError:
-        pytest.skip("contract refuses this shape before the connector sees it")
-    else:
-        ctx, sink = context(recorder, cfg=cfg)
-        assert (await connector().collect(ctx)).reason == reason
-        assert recorder.requests == [] and sink.reports == []
+    # Every case builds a config: none may be skipped, the Government one least of all.
+    ctx, sink = context(recorder, cfg=config(**kwargs))  # type: ignore[arg-type]
+    assert (await connector().collect(ctx)).reason == reason
+    assert recorder.requests == [] and sink.reports == []
+
+
+async def test_a_failed_usage_read_does_not_advance_the_watermark() -> None:
+    ctx, _ = context(Recorder(github_handler(usage_status=500)), since=NOW - timedelta(days=3))
+    result = await connector().collect(ctx)
+    assert result.reason == "github_vendor_error"
+    assert result.watermark is None and result.freshness.watermark is None

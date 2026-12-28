@@ -258,3 +258,15 @@ async def test_usage_list_is_per_customer_bounded_and_sorted(world: World) -> No
     await world.usage.put(report(customer="other", report_id="r-0"), lease=other, now=T0)
     assert [r.report_id.root for r in await world.usage.list("acme", limit=2)] == ["r-1", "r-2"]
     assert await world.usage.get("other", "r-1") is None
+
+
+async def test_usage_list_filters_by_prefix_and_period_before_the_limit(world: World) -> None:
+    lease = await take(world, "A")
+    for report_id in ("a-1", "esa-app-20261201", "esb-1", "r-1"):
+        await world.usage.put(report(report_id=report_id), lease=lease, now=T0)
+    found = await world.usage.list("acme", limit=1, report_id_prefix="esa-")
+    assert [r.report_id.root for r in found] == ["esa-app-20261201"]
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    assert len(await world.usage.list("acme", period_from=start)) == 4
+    later = datetime(2026, 12, 2, tzinfo=UTC)
+    assert list(await world.usage.list("acme", period_from=later)) == []

@@ -17,7 +17,7 @@ import json
 import sys
 from collections.abc import AsyncIterator, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -121,6 +121,9 @@ def wrapped(events: Sequence[TelemetryEvent]) -> list[dict[str, Any]]:
 
 EVENTS = mapped_events()
 COUNT = len(EVENTS)
+# The fixture rows have fixed timestamps. Hour buckets are kept for 14 days, so the aggregates run
+# on a clock just after the newest row; on the wall clock they stop materializing the series.
+NOW = max(datetime.fromisoformat(e.event_time.root) for e in EVENTS) + timedelta(hours=1)
 
 
 @dataclass
@@ -195,7 +198,7 @@ async def build_stack(landed: Landed, *, alias: bool) -> Stack:
         store=store,
         ledger=StoreLedgerSource(InMemoryLedgerStore()),
         events=source,
-        clock=lambda: datetime.now(UTC),
+        clock=lambda: NOW,
     )
     catalog = CatalogProjection(
         repository=rig.repo,  # type: ignore[arg-type]
@@ -219,8 +222,11 @@ async def test_replayed_window_is_deduplicated_by_the_normalizer(landed: Landed)
     assert landed.consumer.duplicates == COUNT
     assert not landed.consumer.quarantined
     assert len(landed.entries) == COUNT  # one outbox entry per event id, none for the replay
+    # Only a model call with a request_id is a cost observation (projections/outbox/mapping.py).
+    # These rows carry none, so the replay must leave the cost ledger empty.
+    assert all(e.request_id is None for e in EVENTS)
     ledger = await landed.pipe.cosmos_docs(landed.pipe.ledger.ledger_container, CUSTOMER)
-    assert len(ledger) == COUNT
+    assert ledger == []
 
 
 async def test_no_content_in_the_archive_or_the_stores(landed: Landed) -> None:

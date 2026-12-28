@@ -82,6 +82,7 @@ OUTPUT_REJECTED: Final = "shadow_ai_output_rejected"
 DAY_TRUNCATED: Final = "sign_ins_day_truncated"
 CONSENT_UNREADABLE: Final = "consent_grants_unreadable"
 NOTHING_ENABLED: Final = "no_source_enabled"
+RETENTION_GAP: Final = "retention_gap"
 MAX_REQUESTS_PER_RUN: Final = 400
 MAX_DAYS_PER_RUN: Final = 6
 MAX_PAGES_PER_DAY: Final = 50
@@ -118,6 +119,11 @@ def _days(ctx: RunContext, now: datetime) -> list[date]:
         out.append(day)
         day += timedelta(days=1)
     return out
+
+
+def _older_than_lookback(since: datetime, now: datetime) -> bool:
+    oldest = now.astimezone(UTC).date() - timedelta(days=MAX_LOOKBACK_DAYS)
+    return since.astimezone(UTC).date() < oldest
 
 
 def _day_end(day: date) -> datetime:
@@ -160,6 +166,11 @@ class EntraShadowAiConnector(EstateConnector):
 
         now = ctx.clock()
         days = _days(ctx, now)
+        # Days between the resume point and the lookback can no longer be read.
+        gap = do_sign_ins and ctx.since is not None and _older_than_lookback(ctx.since, now)
+        if not do_sign_ins:
+            # Consent is a snapshot of now: one day holds it, and the sign-in resume point stays.
+            days = days[-1:]
         expected = len(SIGNALS)
         if not days:
             return RunResult(
@@ -185,6 +196,7 @@ class EntraShadowAiConnector(EstateConnector):
             ids = {a.app_id for a in known.apps}
             for day in days:
                 per_app: dict[str, AppDay] = {}
+                truncated = False
                 if do_sign_ins:
                     start = datetime.combine(day, time.min, tzinfo=UTC)
                     listed = await get_list(
@@ -199,23 +211,34 @@ class EntraShadowAiConnector(EstateConnector):
                         reason = reason or listed.reason
                         break  # watermark stays before this day: it is re-read next run
                     if listed.truncated:
+                        # A recorded gap: never a partial count. Each application gets a report
+                        # with null sign-ins, so the day reads as unknown and not as absent.
                         reason = reason or DAY_TRUNCATED
-                        watermark = _day_end(day)  # a recorded gap, never a partial count
-                        continue
-                    rows = (parse_sign_in(item, key) for item in listed.items)
-                    per_app = sign_ins_by_app((r for r in rows if r is not None), ids, day)
-                    answered.add("sign_ins")
+                        truncated = True
+                    else:
+                        rows = (parse_sign_in(item, key) for item in listed.items)
+                        per_app = sign_ins_by_app((r for r in rows if r is not None), ids, day)
+                        answered.add("sign_ins")
                 try:
                     for app in known.apps:
                         report = _report(
-                            ctx, app, day, per_app, consent, do_sign_ins, min_users, now
+                            ctx,
+                            app,
+                            day,
+                            per_app,
+                            consent,
+                            do_sign_ins and not truncated,
+                            min_users,
+                            now,
+                            keep_empty=truncated,
                         )
                         if report is not None:
                             await ctx.usage.emit(report)
                 except OutputGuardError:
                     reason = reason or OUTPUT_REJECTED
                     break
-                watermark = _day_end(day)
+                if do_sign_ins:
+                    watermark = _day_end(day)
         except RateLimitedError:
             reason = RATE_LIMITED
         except BudgetExhaustedError:
@@ -228,7 +251,7 @@ class EntraShadowAiConnector(EstateConnector):
             ),
             freshness=FreshnessReport(lag_ms=None, watermark=watermark, observed_at=now),
             watermark=watermark or ctx.since,
-            reason=reason,
+            reason=reason or (RETENTION_GAP if gap else None),
         )
 
 
@@ -241,10 +264,16 @@ def _report(
     sign_ins_collected: bool,
     min_users: int,
     now: datetime,
+    *,
+    keep_empty: bool = False,
 ) -> UsageReport | None:
     seen = per_app.get(app.app_id)
     grants = consent.get(app.app_id) if consent is not None else None
-    if seen is None and (grants is None or (grants.admin == 0 and grants.user == 0)):
+    if (
+        not keep_empty
+        and seen is None
+        and (grants is None or (grants.admin == 0 and grants.user == 0))
+    ):
         return None  # nothing to say about this application on this day
     return day_report(
         app_key=app.key,

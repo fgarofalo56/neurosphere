@@ -108,3 +108,54 @@ def test_local_placeholder_is_a_valid_content_ref_kek_uri(cloud: CloudName) -> N
         "byte_length": 1,
     }
     make_record(iid, cloud=cloud.value, content_ref=ref)
+
+
+class _FakeAzure:
+    """Records which credential class is built, and how; it never leaves the process."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.built: list[tuple[str, dict[str, Any]]] = []
+        for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_SECRET"):
+            monkeypatch.setenv(name, "ambient")
+        for name in ("DefaultAzureCredential", "ManagedIdentityCredential"):
+            monkeypatch.setattr(f"azure.identity.{name}", self._recorder(name))
+
+    def _recorder(self, name: str) -> Any:
+        def build(**kwargs: Any) -> _FakeAzure:
+            self.built.append((name, kwargs))
+            return self
+
+        return build
+
+    def get_token(self, *_scopes: str) -> Any:
+        raise RuntimeError("no token in tests")
+
+    def close(self) -> None:
+        return None
+
+
+async def _wrap(settings: InteractionSettings) -> None:
+    with pytest.raises(EnvelopeError):  # the fake credential gives no token, so nothing is sent
+        await build_key_wrapper(settings).wrap(b"0" * 32)
+
+
+@pytest.mark.parametrize("client_id", [None, _CLIENT_ID])
+async def test_the_key_wrapper_uses_the_referenced_identity_and_no_ambient_credential(
+    monkeypatch: pytest.MonkeyPatch, client_id: str | None
+) -> None:
+    azure = _FakeAzure(monkeypatch)
+    reference = {"kind": "managed_identity", "managed_identity_client_id": client_id}
+    await _wrap(InteractionSettings.from_setting(_setting(credential=reference), "commercial"))
+    expected = {"client_id": client_id, "authority": "login.microsoftonline.com"}
+    assert azure.built == [("ManagedIdentityCredential", expected)]
+
+
+async def test_a_reference_of_another_kind_keeps_the_default_credential_chain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    azure = _FakeAzure(monkeypatch)
+    vault_uri = KEK_URI.split("/keys/")[0] + "/secrets/content"
+    reference = {"kind": "key_vault_secret", "secret_uri": vault_uri}
+    await _wrap(InteractionSettings.from_setting(_setting(credential=reference), "commercial"))
+    expected = {"authority": "login.microsoftonline.com"}
+    assert azure.built == [("DefaultAzureCredential", expected)]

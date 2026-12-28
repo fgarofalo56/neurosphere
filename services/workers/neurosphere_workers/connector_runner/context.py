@@ -279,7 +279,7 @@ class RunContextFactory:
         )
         if binding is not None:
             try:
-                create, extras = await _apply_binding(binding, env, inventory)
+                create, extras = await _apply_binding(binding, env, inventory, handle)
             except Exception:
                 create, extras, binding_reason = inventory, {}, BINDING_UNAVAILABLE
                 _log.warning(
@@ -312,8 +312,27 @@ class RunContextFactory:
         return BuiltRun(ctx, http, usage, inventory, event_sink, binding_reason)
 
 
+class _FencedCreate:
+    """A binding's own create port, held to the runner's lease like the default sink."""
+
+    def __init__(self, inner: Any, handle: LeaseHandle) -> None:
+        self._inner = inner
+        self._handle = handle
+
+    async def create(
+        self, *, entity_kind: str, natural_key: str, attributes: Mapping[str, Any]
+    ) -> bool:
+        self._handle.ensure()
+        return await self._inner.create(
+            entity_kind=entity_kind, natural_key=natural_key, attributes=attributes
+        )
+
+
 async def _apply_binding(
-    binding: ConnectorBinding, env: BindingEnvironment, default: RunnerInventorySink
+    binding: ConnectorBinding,
+    env: BindingEnvironment,
+    default: RunnerInventorySink,
+    handle: LeaseHandle,
 ) -> tuple[Any, dict[str, object]]:
     extras: dict[str, object] = {}
     create: Any = default
@@ -323,7 +342,10 @@ async def _apply_binding(
         ports = await _await(binding.inventory(env))
         if not isinstance(ports, InventoryPorts):
             raise TypeError("binding inventory hook returned the wrong type")
-        create = ports.create
+        if ports.create is not default:
+            if not callable(getattr(ports.create, "create", None)):
+                raise TypeError("binding inventory hook returned no create port")
+            create = _FencedCreate(ports.create, handle)
         if ports.update_fields is not None:
             extras[EXTRA_UPDATE_FIELDS] = ports.update_fields
         if ports.upsert_edges is not None:

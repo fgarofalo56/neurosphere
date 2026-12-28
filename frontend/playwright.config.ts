@@ -48,7 +48,9 @@ export default defineConfig({
       command: "node tests/mock-api/server.ts",
       url: `http://127.0.0.1:${apiPort}/api/v1/health`,
       env: { NS_MOCK_API_PORT: String(apiPort), NS_E2E_APP_ORIGIN: appOrigin },
-      reuseExistingServer: !isCi,
+      // The mock keeps what tests write, so one left over from an interrupted run fails later
+      // specs (#554). Never reuse it: the run stops and says the port is taken.
+      reuseExistingServer: false,
     },
     {
       command: `pnpm exec vite --mode e2e --host 127.0.0.1 --port ${appPort} --strictPort`,

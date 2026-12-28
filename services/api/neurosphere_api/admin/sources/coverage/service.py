@@ -230,10 +230,9 @@ def _config_row(
     state: CoverageState = status.state
     reason = status.reason or missing
     last_run = status.last_run_at
-    if (
-        state in _RUN_STATES
-        and last_run is not None
-        and now - last_run > allowed_age(config, descriptor)
+    # A run state with no run time cannot be shown as current.
+    if state in _RUN_STATES and (
+        last_run is None or now - last_run > allowed_age(config, descriptor)
     ):
         state, reason = "stale", NOT_REPORTING
     return _entry(

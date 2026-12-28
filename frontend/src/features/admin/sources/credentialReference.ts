@@ -23,7 +23,8 @@ export function credentialProblem(draft: CredentialDraft): string | undefined {
       ? undefined
       : "Enter a Key Vault secret URI such as https://<vault>.vault.azure.net/secrets/<name>. A secret value is never accepted here.";
   }
-  return CLIENT_ID.test(value)
+  // Empty means the worker's system-assigned identity.
+  return value === "" || CLIENT_ID.test(value)
     ? undefined
     : "Enter the managed identity client id (a GUID). A secret value is never accepted here.";
 }
@@ -33,7 +34,9 @@ export function toReference(draft: CredentialDraft): CredentialReference | null 
   const value = draft.value.trim();
   if (draft.kind === "key_vault_secret") return { kind: "key_vault_secret", secret_uri: value };
   if (draft.kind === "managed_identity") {
-    return { kind: "managed_identity", managed_identity_client_id: value };
+    return value === ""
+      ? { kind: "managed_identity" }
+      : { kind: "managed_identity", managed_identity_client_id: value };
   }
   return null;
 }
@@ -50,5 +53,5 @@ export function fromReference(ref: CredentialReference | null | undefined): Cred
 export function describeReference(ref: CredentialReference | null | undefined): string {
   if (ref === null || ref === undefined) return "None";
   if (ref.kind === "key_vault_secret") return `Key Vault: ${ref.secret_uri ?? ""}`;
-  return `Managed identity: ${ref.managed_identity_client_id ?? ""}`;
+  return `Managed identity: ${ref.managed_identity_client_id ?? "system-assigned"}`;
 }

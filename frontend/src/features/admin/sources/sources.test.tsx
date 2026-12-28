@@ -17,7 +17,7 @@ import {
 } from "../shared/test-support";
 import { SOURCES_STATUS_PATH, connectorPaths, producerPaths } from "./apiPaths";
 import { ConnectorsPage, parseSettings } from "./ConnectorsPage";
-import { credentialProblem } from "./credentialReference";
+import { credentialProblem, toReference } from "./credentialReference";
 import { ProducersPage, parseSources } from "./ProducersPage";
 import { useSandboxStore } from "../../sandbox/store";
 import { SOURCE_STRINGS } from "./strings";
@@ -208,6 +208,10 @@ describe("credential and settings parsing", () => {
       }),
     ).toBeUndefined();
     expect(credentialProblem({ kind: "managed_identity", value: "abc" })).toBeDefined();
+    expect(credentialProblem({ kind: "managed_identity", value: "" })).toBeUndefined();
+    expect(toReference({ kind: "managed_identity", value: " " })).toEqual({
+      kind: "managed_identity",
+    });
   });
 
   it("parses scalar settings", () => {

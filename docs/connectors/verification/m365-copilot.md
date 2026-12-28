@@ -42,7 +42,7 @@ the retrieval date is the only date recorded (OPEN: page revision dates).
 
 | Signal | Documented endpoint | Build |
 |---|---|---|
-| Usage aggregates | `GET https://graph.microsoft.com/v1.0/copilot/reports/getMicrosoft365CopilotUsageUserDetail(period={period}, version={version})`. `period` is `D7`, `D28`, `D90`, `D180` or `ALL`; `version` is optional, the supported value is `v2` (default). The v1.0 response is `200 OK` with a CSV stream (`application/octet-stream`), one row per user. | build: `period` D7, D28, D90 or D180 (setting `usage_period`, default D28); `ALL` is not requested |
+| Usage aggregates | `GET https://graph.microsoft.com/v1.0/copilot/reports/getMicrosoft365CopilotUsageUserDetail(period='{period}', version={version})`. The period is sent in single quotes (unquoted it returned 400 in the live read of 2026-12-28; checked on https://learn.microsoft.com/microsoft-365/copilot/extensibility/api/admin-settings/reports/copilotreportroot-getmicrosoft365copilotusageuserdetail, 2026-12-28, which also states Global service only, not US Government L4 or L5). `period` is `D7`, `D28`, `D90`, `D180` or `ALL`; `version` is optional, the supported value is `v2` (default). The v1.0 response is `200 OK` with a CSV stream (`application/octet-stream`), one row per user. | build: `period` D7, D28, D90 or D180 (setting `usage_period`, default D28); `ALL` is not requested |
 | Usage aggregates, beta | `GET https://graph.microsoft.com/beta/copilot/reports/getMicrosoft365CopilotUsageUserDetail(...)` returns JSON; also a beta by-date report | do not build: documented as "not supported in production" |
 | Copilot Studio agents | Power Platform inventory API, resource type `microsoft.copilotstudio/agents`, token for resource `https://api.powerplatform.com/`; also the Power Platform admin center, the Power Platform for Admins V2 connector, PAC CLI (preview) and the Azure Resource Graph table `PowerPlatformResources` | do not build: see decision table. Azure Resource Graph with a service principal: not verified (OPEN). |
 | Interaction audit | Management Activity API: `GET {root}/subscriptions/content?contentType=Audit.General&startTime={start}&endTime={end}&PublisherIdentifier={id}` lists blobs (`contentType`, `contentId`, `contentUri`, `contentCreated`, `contentExpiration`); `GET {contentUri}` returns a JSON array of audit records. `{root}` is `https://manage.office.com/api/v1.0/{tenant_id}/activity/feed`. Paging: a `NextPageUri` response header while more results remain. | build |
@@ -128,7 +128,12 @@ run). No per-user, per-thread or per-agent row is emitted.
   (AF20051). The connector reads fixed one-hour availability windows (start inclusive, end
   exclusive, as documented) and reports each window as `period_total`. The period is the
   availability window, not the event time. Event-to-availability latency for Copilot records: not
-  fetched (OPEN).
+  fetched (OPEN). Because the windows are keyed on availability, an event that arrives late is in
+  a later window and is not lost when the watermark passes an empty one, so no recent hours are
+  held back (checked in the PRP-122 follow-up, #600). A window over the blob or page cap is read
+  again in halves down to 15 minutes and reported as one hour, after every other window of the run
+  has been read. It is a recorded gap when a 15-minute slice is still over the cap, when a slice
+  cannot be read, or when the requests left for slices do not cover it.
 
 ## Rate limits
 
@@ -140,7 +145,8 @@ run). No per-user, per-thread or per-agent row is emitted.
 - Graph reports throttling and `Retry-After`: not fetched (OPEN). The connector never retries in
   process: on HTTP 429 it stops the run with reason `rate_limited` and a numeric `Retry-After`
   header, when present, only sets the runner's back-off (60 seconds when absent).
-- Per-run budget of the connector: at most 120 HTTP requests, 24 availability windows, 40
+- Per-run budget of the connector: at most 120 HTTP requests (of which at most 80 for reading
+  over-cap windows again in slices), 24 availability windows, 40
   blobs per window, 5 listing pages per window and 8 MiB per response.
 
 ## Cloud availability
@@ -186,6 +192,7 @@ scopes: `https://graph.microsoft.com/.default`, `https://manage.office.com/.defa
 | HTTP 429 | `rate_limited` | run stops, runner backs off |
 | Vendor 5xx, an unreadable body, an oversized body | `m365_vendor_error` | signal unavailable |
 | A window exceeding the blob or page cap | `audit_window_truncated` | the window is not emitted; the gap is counted and the watermark moves past it |
+| A resume point older than the 6-day lookback | `retention_gap` | the hours in between are not read |
 | Copilot Studio agent inventory | none read | coverage expects 3 signals (usage, audit, agent inventory) and the inventory is never counted as answered, so coverage is always partial. No agent is created. The Coverage page shows "agent inventory: not available" (delegated-only API). |
 
 Unknown is null in every metric, never 0. A partial read is never reported as complete.

@@ -42,7 +42,8 @@ class ScopedCatalogView:
         found = await self._repo.get_entity(await self._scopes.get(), entity_id)
         if found is None or _domain_of(found) not in self._guard.domain_ids:
             return None
-        return found
+        # A copy: a binding that edits what it read must not change the repository's object.
+        return found.model_copy(deep=True)
 
     async def list_entities(
         self, *, entity_type: str, domain_ids: Sequence[str] | None = None, limit: int = 200
@@ -55,4 +56,5 @@ class ScopedCatalogView:
         page = await self._repo.list_entities(
             await self._scopes.get(), flt, PageRequest(page_size=size)
         )
-        return cast("Sequence[CatalogEntity]", page.items)
+        items = cast("Sequence[CatalogEntity]", page.items)
+        return tuple(item.model_copy(deep=True) for item in items)

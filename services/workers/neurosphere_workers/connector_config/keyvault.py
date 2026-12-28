@@ -33,6 +33,7 @@ __all__ = [
     "WorkloadCredential",
     "default_credential_factory",
     "default_vault_token_provider",
+    "managed_identity_factory",
 ]
 
 API_VERSION: Final = "7.4"
@@ -88,6 +89,16 @@ def default_credential_factory(authority: str, client_id: str | None, /) -> Work
     if client_id is not None:
         options["managed_identity_client_id"] = client_id
     return DefaultAzureCredential(**options)
+
+
+def managed_identity_factory(authority: str, client_id: str | None, /) -> WorkloadCredential:
+    """The managed identity itself: the system-assigned one when ``client_id`` is ``None``.
+
+    On AKS the SDK uses the pod's workload identity, ``AZURE_CLIENT_ID`` when no id is given.
+    """
+    from azure.identity import ManagedIdentityCredential
+
+    return ManagedIdentityCredential(client_id=client_id, authority=authority)
 
 
 def default_vault_token_provider(

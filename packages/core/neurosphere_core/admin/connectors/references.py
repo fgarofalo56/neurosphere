@@ -137,9 +137,10 @@ class KeyVaultSecretRef:
 
 @dataclass(frozen=True, slots=True)
 class ManagedIdentityRef:
-    """A user-assigned managed identity by client id (an identifier, not a credential)."""
+    """A managed identity: a user-assigned one by client id (an identifier, not a credential),
+    or the workload's system-assigned one when ``client_id`` is None."""
 
-    client_id: str
+    client_id: str | None
 
     def __repr__(self) -> str:
         return "ManagedIdentityRef(...)"
@@ -357,7 +358,8 @@ def parse_credential_reference(
         )
     own = set(CREDENTIAL_KIND_MEMBERS[kind])
     present = {k for k, v in node.items() if k != "kind" and v is not None}
-    if present != own:
+    # A managed identity without a client id is the system-assigned one.
+    if present != own and not (kind == "managed_identity" and not present):
         _refuse(pointer, f"{kind} needs {', '.join(sorted(own))} and nothing else")
     if kind == "key_vault_secret":
         if cloud is None:
@@ -366,7 +368,8 @@ def parse_credential_reference(
             str(node["secret_uri"]), cloud, pointer=f"{pointer}/secret_uri"
         )
     if kind == "managed_identity":
-        return ManagedIdentityRef(client_id=str(node["managed_identity_client_id"]))
+        client_id = node.get("managed_identity_client_id")
+        return ManagedIdentityRef(client_id=None if client_id is None else str(client_id))
     if kind == "aws_secrets_manager":
         return _parse_aws_secret(node, pointer)
     if kind == "gcp_secret_manager":
@@ -387,7 +390,8 @@ def check_credential_reference(
     """``reference`` validated for ``cloud``: an accepted kind with its members and nothing else.
 
     ``key_vault_secret`` needs ``secret_uri`` on the cloud's vault suffix; ``managed_identity``
-    needs ``managed_identity_client_id`` only; the PRP-86 kinds need exactly their members (see
+    takes an optional ``managed_identity_client_id``; the PRP-86 kinds need exactly their
+    members (see
     :func:`parse_credential_reference`). A kind outside ``accepted_kinds`` (default the two
     Azure kinds) is refused with reason ``credential_kind_not_enabled`` before its members are
     read. Returns the parsed model.
@@ -413,10 +417,8 @@ def check_credential_reference(
             _refuse(POINTER, "key_vault_secret needs secret_uri and nothing else")
         parse_key_vault_secret(model.secret_uri, cloud)
     elif model.kind == "managed_identity":
-        if model.managed_identity_client_id is None or _extra_members(
-            model, "managed_identity_client_id"
-        ):
-            _refuse(POINTER, "managed_identity needs managed_identity_client_id only")
+        if _extra_members(model, "managed_identity_client_id"):
+            _refuse(POINTER, "managed_identity takes managed_identity_client_id only")
     else:
         parse_credential_reference(model, cloud=cloud)
     return model
