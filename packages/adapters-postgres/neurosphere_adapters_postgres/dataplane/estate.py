@@ -27,6 +27,7 @@ from neurosphere_core.admin.estate.repository import (
     clamp_limit,
     fence_of,
     new_etag,
+    period_stamp,
 )
 from neurosphere_core.errors import (
     DependencyTransientError,
@@ -39,6 +40,7 @@ from pydantic import ValidationError
 
 from neurosphere_adapters_postgres.collection import (
     ETAG_FIELD,
+    Comparison,
     Partition,
     PgCollection,
     PgQuery,
@@ -277,7 +279,7 @@ def _collected(report: UsageReport) -> datetime:
 
 class PgUsageReportRepository(UsageReportRepository):
     def __init__(self, db: PgDatabase, leases: ConnectorLeaseStore) -> None:
-        self._rows = PgCollection(db, USAGE_CONTAINER, fields=("doc_type", "id"))
+        self._rows = PgCollection(db, USAGE_CONTAINER, fields=("doc_type", "id", "period_start"))
         self._leases = leases
 
     async def _read(
@@ -318,8 +320,28 @@ class PgUsageReportRepository(UsageReportRepository):
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None:
         return (await self._read(customer_id, report_id))[0]
 
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]:
-        query = PgQuery(limit=clamp_limit(limit), eq=(("doc_type", _USAGE_TYPE),), order="id")
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]:
+        compare: builtins.list[tuple[str, Comparison, str]] = []
+        if report_id_prefix:
+            # A half-open string range is the prefix match, as on Cosmos.
+            end = report_id_prefix[:-1] + chr(ord(report_id_prefix[-1]) + 1)
+            compare.append(("id", ">=", report_id_prefix))
+            compare.append(("id", "<", end))
+        if period_from is not None:
+            compare.append(("period_start", ">=", period_stamp(period_from)))
+        query = PgQuery(
+            limit=clamp_limit(limit),
+            eq=(("doc_type", _USAGE_TYPE),),
+            compare=tuple(compare),
+            order="id",
+        )
         with _unavailable():
             rows = await self._rows.query(_partition(customer_id), query)
         found: builtins.list[UsageReport] = []

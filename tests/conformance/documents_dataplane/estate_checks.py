@@ -143,6 +143,21 @@ async def check_lists_are_sorted_bounded_and_per_customer(world: Any) -> None:
         await usage.list(one, limit=0)
 
 
+async def check_usage_filters_apply_before_the_limit(world: Any) -> None:
+    leases, _, usage = world
+    customer = _customer()
+    lease = await _take(leases, customer)
+    for report_id in ("a-1", "a-2", "b-1", "b-2", "c-1"):
+        stored = await usage.put(report(customer, report_id), lease=lease, now=T0)
+        assert stored
+    found = await usage.list(customer, limit=2, report_id_prefix="b-")
+    assert [r.report_id.root for r in found] == ["b-1", "b-2"]
+    assert await usage.list(customer, report_id_prefix="d") == []
+    since = datetime(2026, 12, 1, tzinfo=UTC)
+    assert len(await usage.list(customer, period_from=since)) == 5
+    assert await usage.list(customer, period_from=since + timedelta(seconds=1)) == []
+
+
 async def check_an_older_report_never_replaces_a_newer_one(world: Any) -> None:
     leases, _, usage = world
     customer = _customer()
