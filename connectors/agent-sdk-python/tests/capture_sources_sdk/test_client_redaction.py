@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import logging
+import random
 import secrets
 import string
 import uuid
@@ -200,6 +201,11 @@ def _residue(frame: str, value: str) -> int:
     kept = PLACEHOLDER_RE.sub("", part.text)
     before, after = (side.replace("{{", "{").replace("}}", "}") for side in frame.split("{}"))
     rest = kept[_shared(kept, before) :]
+    # A value that ends like a label (``pwd=``) makes the frame's next word a second labelled
+    # value, so that word is redacted too and only the start of ``after`` remains. No alphabet has
+    # a blank or a quote, which ``after`` begins with, so this hides no value character.
+    if after.startswith(rest):
+        return 0
     return len(rest) - _shared(rest[::-1], after[::-1])
 
 
@@ -208,12 +214,25 @@ def _residue(frame: str, value: str) -> int:
 def test_a_long_credential_leaves_no_residue(frame: str, alphabet: str) -> None:
     # Core's labelled patterns stop at 512 value characters; sweep the lengths behind that.
     chars = _ALPHABETS[alphabet]
+    rng = random.Random(f"{frame}-{alphabet}")  # noqa: S311 - seeded, so a failing length reproduces
     left = {}
     for size in (*range(500, 701), 1400, 5000):
-        residue = _residue(_LONG_FRAMES[frame], "x7" + _random(size - 2, chars))
+        value = "x7" + "".join(rng.choice(chars) for _ in range(size - 2))
+        residue = _residue(_LONG_FRAMES[frame], value)
         if residue:
             left[size] = residue
     assert left == {}
+
+
+@pytest.mark.parametrize("tail", [";PWDW=", ".pwd=", "/passwd:"])
+@pytest.mark.parametrize("size", [511, 512, 513, 567, 605])
+def test_a_value_ending_like_a_label_leaves_no_residue(size: int, tail: str) -> None:
+    value = "x7" + "q" * (size - 2 - len(tail)) + tail
+    assert _residue(_LONG_FRAMES["flag"], value) == 0
+    part = prepare_part("tool_output", _LONG_FRAMES["flag"].format(value), 32768)
+    assert part is not None
+    assert "qqqq" not in part.text
+    assert tail not in part.text
 
 
 @pytest.mark.parametrize("frame", sorted(_LONG_FRAMES))

@@ -128,6 +128,9 @@ export default defineConfig(({ command, mode }) => ({
     environment: "jsdom",
     setupFiles: ["./tests/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "tests/**/*.test.{ts,tsx}"],
+    // Each findBy/waitFor may take 5 s (tests/setup.ts), and a test makes several, so the whole
+    // test needs more than the 5 s default: with every file running at once it ran out (#554).
+    testTimeout: 20_000,
     // One retry in CI only, so a real failure still fails and a flake shows up as "flaky" in the
     // report; locally a failure is never retried. asyncUtilTimeout (5 s) lives in tests/setup.ts.
     retry: process.env["CI"] !== undefined && process.env["CI"] !== "" ? 1 : 0,

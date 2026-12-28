@@ -178,7 +178,14 @@ test.describe("hosted navigation walk", () => {
         },
       ),
     );
-    writeJson("nav-walk.json", all);
+    try {
+      writeJson("nav-walk.json", all);
+    } catch (error) {
+      // Names and counts only, so the walk's outcome survives a full disk or a bad directory.
+      console.error("nav-walk.json was not written; its content follows");
+      console.error(JSON.stringify(all));
+      throw error;
+    }
   });
 
   // Run once per layout: Briefing and Map open "All pages", Console walks its rail areas. The

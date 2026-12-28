@@ -4,6 +4,7 @@ name: deploy-hosted
 #
 # Flow: a release is published from main by `release.yml` (draft release, signed images) ->
 #   resolve   validates the tag, checks it belongs to main, fixes the date-derived parameters
+#   find-release  fails unless the tag has a release (drafts need a write token)
 #   plan      Azure login (OIDC), `hosted_demo.py plan`, plan sha256 in the job summary
 #   apply     waits for a reviewer in the protected environment `hosted-demo`, then
 #             `hosted_demo.py deploy --approve-plan <that hash>`, restarts the frontend and
@@ -84,7 +85,6 @@ jobs:
           RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
           INPUT_APPLY: ${{ inputs.apply }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "workflow_run" ]; then
@@ -110,7 +110,6 @@ jobs:
             echo "::error::tag ${tag} is not an ancestor of main; only releases cut from main deploy"
             exit 1
           fi
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease > /dev/null
           {
             echo "tag=${tag}"
             echo "image_tag=${raw}"
@@ -120,9 +119,26 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "tag=${tag} image_tag=${raw} apply=${apply}"
 
+  # The release of the tag is still a draft here (it is published after the smoke), and GitHub
+  # shows drafts only to a token that can write (#344). So this one read call has its own job with
+  # nothing checked out, and `resolve` keeps a read-only token.
+  find-release:
+    name: find the release of the tag
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: The tag has a release
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease
+
   plan:
     name: plan (what-if)
-    needs: resolve
+    needs: [resolve, find-release]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Unprotected environment with its own federated credential: read access plus what-if.

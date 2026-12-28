@@ -1,0 +1,4 @@
+# Build and test output. Prettier run from frontend/ does not read the root .gitignore.
+dist/
+test-results/
+playwright-report/
