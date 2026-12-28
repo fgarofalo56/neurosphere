@@ -1,6 +1,7 @@
 ---
 name: PRP-90-postgres-data-plane-stores
-status: backlog
+status: shipped
+shipped: 2026-12-28
 priority: P3
 order: 81
 review: required
@@ -34,16 +35,16 @@ Out of scope: the PostgreSQL pool, schema generator, migration runner, TTL sweep
 
 ## Acceptance criteria
 - [ ] Governance-core data-plane stores: PostgreSQL implementations with conformance modules (in-memory twin and PostgreSQL, identical outcomes, customer and domain isolation) for the containers `interaction_index` and `interaction_capture_policies` (the interaction index and capture policy stores of PRP-102 and PRP-103; the index never holds content, only the pointer and metadata; delete of index and blob together is exercised with PRP-92's object store), `notification_outbox` (PRP-107: ordering, retry state, de-duplication key), `connector_status` and `estate_usage` (PRP-117).
-- [ ] Given each store below, When its conformance `CHECKS` run against `InMemory*` and against the PostgreSQL implementation (marker `portable`, compose PostgreSQL), Then both pass with identical results; each module also ships one deliberately broken implementation that fails a named check.
-- [ ] Given two customers using identical ids, When any read, list, write, delete, prune, replace or advance runs for customer A, Then customer B's rows are never returned or changed; every statement binds the customer (and the domain wherever the Cosmos query filtered on it) as parameters, never by string formatting.
-- [ ] Given `LedgerStore.write_entry(entry, None)` for an existing id, Then it returns False; given a stale `expected_version`, Then False and the stored row is unchanged; given the current version, Then True and the version changes. `put_allocation` is idempotent by id.
-- [ ] Given `OutboxStore.append` of the same `(customer_id, id)` twice or from two concurrent tasks, Then exactly one returns True. Given `read_after(customer, cursor, limit)`, Then entries come back strictly after the cursor in `(ts, id)` order, never skipped and never duplicated across successive pages, and an entry committed inside the settle window is not returned until the window passed (the at-least-once guarantee the projection reader depends on).
-- [ ] Given `CheckpointStore.advance` called concurrently with different cursors, Then the stored cursor is the maximum and never moves backwards; the runtime checkpoint `commit` is last-write-wins and survives a restart, and its ids stay apart from sink checkpoints (the `rt-` and `ckpt-` prefixes).
-- [ ] Given `AcceptedMarkerStore.mark_accepted` twice, Then True then False; `WatermarkStore.advance` is monotonic and returns the resulting maximum under concurrency.
-- [ ] Given `PriceSnapshotStore.put` of an existing id with the same content hash, Then False; with a different hash, Then `SnapshotConflictError`; the existing `packages/core/tests/pricing_cosmos/conformance.py` runs unchanged against the PostgreSQL store.
-- [ ] Given a deletion request for ledger or catalog records, Then the PostgreSQL `DocumentBackend` twins read, page by data class with keyset paging (`id > after`), remove idempotently and project exports exactly like the Cosmos backends, and never touch an audit container.
+- [x] Given each store below, When its conformance `CHECKS` run against `InMemory*` and against the PostgreSQL implementation (marker `portable`, compose PostgreSQL), Then both pass with identical results; each module also ships one deliberately broken implementation that fails a named check.
+- [x] Given two customers using identical ids, When any read, list, write, delete, prune, replace or advance runs for customer A, Then customer B's rows are never returned or changed; every statement binds the customer (and the domain wherever the Cosmos query filtered on it) as parameters, never by string formatting.
+- [x] Given `LedgerStore.write_entry(entry, None)` for an existing id, Then it returns False; given a stale `expected_version`, Then False and the stored row is unchanged; given the current version, Then True and the version changes. `put_allocation` is idempotent by id.
+- [x] Given `OutboxStore.append` of the same `(customer_id, id)` twice or from two concurrent tasks, Then exactly one returns True. Given `read_after(customer, cursor, limit)`, Then entries come back strictly after the cursor in `(ts, id)` order, never skipped and never duplicated across successive pages, and an entry committed inside the settle window is not returned until the window passed (the at-least-once guarantee the projection reader depends on).
+- [x] Given `CheckpointStore.advance` called concurrently with different cursors, Then the stored cursor is the maximum and never moves backwards; the runtime checkpoint `commit` is last-write-wins and survives a restart, and its ids stay apart from sink checkpoints (the `rt-` and `ckpt-` prefixes).
+- [x] Given `AcceptedMarkerStore.mark_accepted` twice, Then True then False; `WatermarkStore.advance` is monotonic and returns the resulting maximum under concurrency.
+- [x] Given `PriceSnapshotStore.put` of an existing id with the same content hash, Then False; with a different hash, Then `SnapshotConflictError`; the existing `packages/core/tests/pricing_cosmos/conformance.py` runs unchanged against the PostgreSQL store.
+- [x] Given a deletion request for ledger or catalog records, Then the PostgreSQL `DocumentBackend` twins read, page by data class with keyset paging (`id > after`), remove idempotently and project exports exactly like the Cosmos backends, and never touch an audit container.
 - [ ] Given the worker roles ingestion, projections, aggregates and lifecycle built through PRP-88's registry with kinds `postgres`, in-memory event stream and in-memory object store, When a synthetic telemetry batch is ingested, Then ledger totals and aggregate documents equal those of the all-in-memory run (equivalence test).
-- [ ] No generated SQL from model or user input: every statement is a fixed template with allowlisted identifiers and parameters; no secret, connection string or DSN appears in logs, errors or audit.
+- [x] No generated SQL from model or user input: every statement is a fixed template with allowlisted identifiers and parameters; no secret, connection string or DSN appears in logs, errors or audit.
 - PRP exit: touched suites, `tests/conformance/documents_dataplane`, `tests/conformance/outbox`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; the `portable-conformance` workflow (PRP-89) discovers and runs the new directories without edits.
 
 ## Clarifications (decided)
@@ -57,6 +58,7 @@ Out of scope: the PostgreSQL pool, schema generator, migration runner, TTL sweep
 | 6 | Cross-customer scans | forbid; keep bounded | Keep what the Protocols already do and no more: price snapshots are a global bounded list (`MAX_SNAPSHOTS`, error `price_set_too_large`); everything else is customer-scoped |
 | 7 | Registration | edit PRP-88's lazy table; own module | `neurosphere_adapters_postgres/registry/dataplane.py`, which PRP-89 pre-creates and hands over (its `register_worker` is reached through PRP-89's `registration.py`, which PRP-88's lazy table imports for kind `postgres`), so no Tier-1 file is touched |
 | 8 | Cut line if the session overruns | descope last item | Price snapshots last; see `## Cut line` |
+| 10 | Seams as shipped by PRP-88 and PRP-89 (#530; supersedes every `register_worker`, backend kind and `(port, kind, factory)` above) | as written; as shipped | As shipped: one `registration.register(registry)`, string port names, `registry/dataplane.py`; conformance files are named `test_*_postgres.py`; `worker_documents` registered with the #521 changes it needs |
 | 9 | Compose lane in W37 | parallel; serialized | This PRP is the W37 compose-stack holder: it runs the portable PostgreSQL fragment first; PRP-91 and then PRP-94 run their compose-backed gates only after this PRP released it. Each uses unique schema names per test module; no file is shared |
 
 ## Context manifest
@@ -247,19 +249,36 @@ No paid call is made; every proof runs against a local PostgreSQL container. OPE
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
+| 1 | done | `prp-90-postgres-data-plane-stores` | ledger store and package root |
+| 2 | done | same | aggregates |
+| 3 | done | same | outbox, checkpoints, migration 0005 (index only) |
+| 4 | done | same | markers, watermarks, quarantine |
+| 5 | done | same | price snapshots, lifecycle delete backends |
+| 6 | done, partly met | same | registration and role equivalence; `lifecycle` waits for PRP-91 |
+| 7 | done | same | changelog, runbook, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-28, PR #745 (branch `prp-90-postgres-data-plane-stores`), one session, items in sequence.
+- Stores on PostgreSQL: cost ledger and allocations, aggregates, outbox, projection and runtime checkpoints, accepted markers and watermarks, candidate quarantine, price snapshots, interaction index, capture policies, notification outbox, connector status, lease and usage, ledger and catalog lifecycle delete backends.
+- Roles that run on `aws`, `gcp` and `kubernetes`: `ingestion`, `projections`, `aggregates`. Every other role refuses with `platform_backend_missing`.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  1. Clarification 10 changed the registration design.
+  2. Stores for worker-owned Protocols are in `services/workers/neurosphere_workers/postgres_stores/`, loaded by name from `registry/dataplane.py`: the adapter must not depend on the workers, which depend on it.
+  3. `collection.py` (PRP-89) gained range, containment, keyset, count, customer-wide and global reads; `pool.py` exposes its loop.
+  4. New worker ports: `worker_own_documents`, `worker_notification_outbox`, `worker_interaction_index`, `worker_lifecycle_documents`, `worker_policy_eval_backends` and `worker_azure_workload_identity`. `build_targets` accepts ready backends. Role gates changed in `runtime/factories.py`, `alerting`, `budget_eval` and `connector_runner`.
+  5. Outside ownership: `lifecycle/assembly.py`, `notifications/`, `connector_config/loader.py`, `policy_eval/assembly.py` (the #521 part), `runtime/builders/blob.py` and `admin_platform.py` (non-Azure branches only), `platform/inventory.py`, `tests/architecture/boundary.py`.
+  6. The outbox order stamp is kept in the document (`ns_ts`) and migration 0005 adds only an index, because `verify_schema` compares columns exactly.
+  7. Existing tests edited: PRP-89's registration, schema and collection tests, the composed API test, four worker test files that pinned "no document store off Azure", and the fake port set of the connector runner test.
+- Descoped items: none. Price snapshots were not cut.
+- #521, done: `notifications/builder.py` and `wiring.py`, `connector_config/loader.py`, `policy_eval/assembly.py`. Remaining: `actions/apim.py`, `deploy_http.py`, `deploy_wiring.py`, `detections/role.py`, `sources_status/tick.py`, `load_review_policies`, the Cosmos admin repository in `connector_runner`, `budget_eval` and `alerting`, and the smaller leftovers.
+- #723, done: ingestion and API replay off Azure. The atomic-create probe is now on the ingestion path; no test runs it through a role.
+- OPEN gates: RDS, Aurora and Cloud SQL with IAM authentication, throughput, RPO, RTO and restore drill (PRP-98); the new check tables against a Cosmos emulator; `verify-gates.ps1 -Mode full` and the whole of `tests/security/authz` were not run locally.
+- Env vars for the operator: none new. PRP-89's `NS_POSTGRES_*` apply to the workers too.
+- Follow-up issue numbers: none created by this session. Proposed: (a) a string with U+0000 is refused by `jsonb`, so check ingest rejects it before the ledger; (b) PRP-91 must route `load_review_policies` and the source status store through ports before the HITL and gateway poll roles run off Azure; (c) delivery of notifications off Azure needs a secret reader.
+- Product check (can an operator use it without editing files): partly. A local installation needs environment variables, the schema command and a role list. Outside `NS_ENV=local` nothing connects until PRP-94.
+
+### Acceptance criteria not met
+- AC1 (index and blob deleted together over PRP-92's object store): the delete runs over the in-memory content backend. No content store exists off Azure (#723).
+- AC9 of the list (the four roles equal the in-memory run): `ingestion`, `projections` and `aggregates` do; `lifecycle` needs PRP-91's job, hold, queue and mapping stores.
+- Item 6 (no `azure.*` import on the path): the `neurosphere_core` package inits import the Azure SDK. The test asserts that no Azure client is constructed.
+- PRP exit: CI had not run when this note was written.
