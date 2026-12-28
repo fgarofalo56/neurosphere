@@ -342,6 +342,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      - name: Format check (frontend, #447)
+        run: pnpm --filter @neurosphere/frontend format
       - name: Typecheck
         run: pnpm typecheck
       - name: Test
