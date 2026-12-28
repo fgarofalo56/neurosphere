@@ -277,7 +277,8 @@ Writing or rotating secrets; caching secret values; MCP outbound credential prov
   4. The settings live in the cloudauth package, not as fields of the API and worker settings classes.
   5. Settings not in the PRP-85 registry: `NS_WORKLOAD_IDENTITY_SUBJECT`, `NS_WORKLOAD_IDENTITY_ISSUER`, `NS_SECRETS_VAULT_AUDIENCE`, `NS_SECRETS_KEY_WRAP_KEY`, the five `*_REFERENCE` names below, the value `kubernetes` of `NS_WORKLOAD_IDENTITY`, and `NS_WORKER_IDENTITY_AUDIENCE`.
   6. `workload_identity` is accepted in no stored document: no consumer takes one.
-  7. `tests/conformance` runs OpenBao's `jwt` method at `auth/kubernetes`, because the Kubernetes method needs a cluster.
+  7. One existing assertion changed besides the skeleton test: ingest without an identity reports `workload_identity_unconfigured`, not `kafka_auth_unconfigured`.
+  8. `tests/conformance` runs OpenBao's `jwt` method at `auth/kubernetes`, because the Kubernetes method needs a cluster.
 - Handed-over items: #741 Bedrock credentials, Databricks token and analytics pool are wired. #689 `accepted_kinds`, the notification service and the frontend field are done; the connector SDK keeps its two Azure kinds, because the connector runner passes Key Vault references only. #131 worker token validation is built behind `NS_WORKER_IDENTITY_AUDIENCE` (off by default, Entra only, not run live). #723 the platform inventory is corrected; a client certificate or SASL password for Kafka is not built.
 - UNVERIFIED: the `scopes` parameter of the metadata server, the `sqlservice.login` scope string, the Managed Kafka bootstrap host format, the MSK serverless host format, status 400 for a refused ciphertext in Cloud KMS, and the kubelet's update delay. The runbook lists the source of each.
 - Descoped items: none. The cut line was not used.

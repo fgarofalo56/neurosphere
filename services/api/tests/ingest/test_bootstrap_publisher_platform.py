@@ -186,7 +186,11 @@ def test_publisher_is_closed_when_startup_fails(
             False,
             "kafka_config",
         ),
-        ({"NS_KAFKA_BOOTSTRAP_SERVERS": f"{CANARY}:9092"}, True, "kafka_auth_unconfigured"),
+        (
+            {"NS_KAFKA_BOOTSTRAP_SERVERS": f"{CANARY}:9092"},
+            True,
+            "workload_identity_unconfigured",
+        ),
     ],
     ids=["missing_servers", "bad_servers", "bad_protocol", "non_local_without_auth"],
 )
