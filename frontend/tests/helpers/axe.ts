@@ -11,8 +11,30 @@ export interface AxeViolationSummary {
   readonly nodes: number;
 }
 
+/**
+ * Waits for running fades and transitions to end, so colour contrast is measured on the final
+ * colours and not mid fade-in (#637). Endless animations (spinners) are not waited for.
+ */
+export async function animationsFinished(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const ending = () =>
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === "running" &&
+            a.effect?.getComputedTiming().iterations !== Number.POSITIVE_INFINITY,
+        );
+    // One animation's end can start the next, so ask again until none is left.
+    for (let pass = 0; pass < 5 && ending().length > 0; pass += 1) {
+      await Promise.all(ending().map((a) => a.finished.catch(() => undefined)));
+    }
+  });
+}
+
 /** Playwright: run axe against the current page and return a compact violation list. */
 export async function axeViolations(page: Page): Promise<AxeViolationSummary[]> {
+  await animationsFinished(page);
   // Fluent's Tabster root sentinels are 1px aria-hidden focus stops (aria-hidden-focus); every
   // other axe spec already excludes them, see a11y/axe-support.ts TABSTER_SENTINEL.
   const results = await new AxeBuilder({ page })
