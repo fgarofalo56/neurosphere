@@ -21,11 +21,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Final
 
-from neurosphere_connector import ConnectorDescriptor
+from neurosphere_connector import ConnectorDescriptor, EstateConnector, RunResult
 from neurosphere_connector.health import utc_now
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.admin.estate import (
     ConnectorLeaseStore,
+    ConnectorState,
     ConnectorStatus,
     ConnectorStatusRepository,
     LeaseLostError,
@@ -190,19 +191,13 @@ class ConnectorRunner:
         descriptor = self._descriptors.found.get(kind)
         try:
             if descriptor is None:
-                await self._writer.static(
-                    config, None, state="not_built", reason=CONNECTOR_NOT_INSTALLED
-                )
+                await self._static(config, None, "not_built", CONNECTOR_NOT_INSTALLED)
             elif self._ports.cloud not in descriptor.supported_clouds:
-                await self._writer.static(
-                    config, descriptor, state="idle", reason=CLOUD_UNSUPPORTED
-                )
+                await self._static(config, descriptor, "idle", CLOUD_UNSUPPORTED)
             elif descriptor.status == "not_built":
-                await self._writer.static(config, descriptor, state="not_built", reason=NOT_BUILT)
+                await self._static(config, descriptor, "not_built", NOT_BUILT)
             elif descriptor.mode == "write":
-                await self._writer.static(
-                    config, descriptor, state="idle", reason=WRITE_NOT_SCHEDULED
-                )
+                await self._static(config, descriptor, "idle", WRITE_NOT_SCHEDULED)
             else:
                 self._start(config, descriptor)
                 return
@@ -217,6 +212,30 @@ class ConnectorRunner:
                 },
             )
         self._schedule.succeeded(config_id, STATIC_RECHECK_SECONDS)
+
+    async def _static(
+        self,
+        config: ConnectorConfig,
+        descriptor: ConnectorDescriptor | None,
+        state: ConnectorState,
+        reason: str,
+    ) -> None:
+        """Write a no-run status under the config's lease, so a run in flight is not replaced."""
+        ttl = timedelta(seconds=self._settings.lease_seconds)
+        lease = await self._leases.acquire(
+            self._ports.customer_id,
+            config.connector_id.root,
+            self._worker_id,
+            now=self._clock(),
+            ttl=ttl,
+        )
+        if lease is None:
+            return
+        handle = LeaseHandle(self._leases, lease, clock=self._clock, ttl=ttl)
+        try:
+            await self._writer.static(config, descriptor, state=state, reason=reason)
+        finally:
+            await handle.release()
 
     def _start(self, config: ConnectorConfig, descriptor: ConnectorDescriptor) -> None:
         config_id = config.connector_id.root
@@ -334,17 +353,15 @@ class ConnectorRunner:
             if descriptor.build is None:
                 raise LookupError("descriptor has no build callable")
             connector = descriptor.build(built.ctx)
+            sink = built.event_sink
             result = await run_with_lease(
                 handle,
-                asyncio.wait_for(connector.collect(built.ctx), self._settings.run_timeout_seconds),
+                self._collect(connector, built),
                 renew_every=self._settings.lease_seconds / 3,
                 sleep=self._sleep,
             )
             outcome = classify_result(result)
-            sink = built.event_sink
             if sink is not None:
-                # A failed flush raises and the run is a failure: the watermark does not advance.
-                await sink.flush()
                 if sink.rejected:
                     # The ingest API refused these events for good (validation), so the watermark
                     # still advances: re-sending them forever would not help. Counts only.
@@ -367,4 +384,30 @@ class ConnectorRunner:
             return classify_failure(reason_of(exc), failures + 1, hard=is_hard_failure(exc))
         finally:
             if built is not None:
+                await self._drain_hooks(config, built)
                 await built.http.aclose()
+
+    async def _collect(self, connector: EstateConnector, built: BuiltRun) -> RunResult:
+        """The connector's run and its event flush, both while the lease is being renewed."""
+        result = await asyncio.wait_for(
+            connector.collect(built.ctx), self._settings.run_timeout_seconds
+        )
+        if built.event_sink is not None:
+            # A failed flush raises and the run is a failure: the watermark does not advance.
+            await built.event_sink.flush()
+        return result
+
+    async def _drain_hooks(self, config: ConnectorConfig, built: BuiltRun) -> None:
+        """Run the async rotation hooks a resolver signal queued; nothing else schedules them."""
+        try:
+            await built.ctx.credentials.drain_rotation_hooks()
+        except Exception as exc:  # a connector's hook never changes the run's outcome
+            _log.warning(
+                "connector rotation hook failed",
+                extra={
+                    "event": "worker.connector_rotation_hook_failed",
+                    "connector_kind": config.connector_kind,
+                    "config_id": config.connector_id.root,
+                    "reason": reason_of(exc),
+                },
+            )

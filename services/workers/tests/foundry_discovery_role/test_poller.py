@@ -153,8 +153,11 @@ async def test_existing_curated_entity_is_untouched() -> None:
     repo = FakeRepo()
     curated = object()
     repo.docs[DEPLOY_ID] = curated
-    await _poller(FakeReader(AGENTS, DEPLOYMENTS), repo).tick()
+    poller = _poller(FakeReader(AGENTS, DEPLOYMENTS), repo)
+    await poller.tick()
     assert repo.docs[DEPLOY_ID] is curated
+    # Curated or created elsewhere (no discovered_from): never reported as a project collision.
+    assert poller.last_status.collisions == 0
     assert repo.updates == 0
     assert AGENT_ID in repo.docs
 
