@@ -35,6 +35,7 @@ from neurosphere_core.admin.platform import (
 )
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
 from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore, PriceSnapshotStore
 
 from neurosphere_api.admin.platform.service import PlatformAdminPlane, configure_admin_platform
@@ -79,6 +80,8 @@ def _price_store(ctx: BuildContext) -> PriceSnapshotStore:
         return override
     if _in_memory(ctx):
         return InMemoryPriceSnapshotStore()
+    if ctx.settings.platform is not DeploymentTarget.AZURE:
+        return ctx.port(PortName.price_snapshot_store)  # the platform's store needs no client
     ctx.port(ApiPortName.cosmos_client)  # same availability gate as every other Cosmos component
     client = ctx.port(ApiPortName.sync_cosmos_client, account=ctx.store_settings().cosmos_account)
 

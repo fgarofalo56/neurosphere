@@ -75,7 +75,7 @@ async def check_concurrent_creates_have_one_winner(world: Any) -> None:
     one = record(_customer())
     results = await asyncio.gather(*(world.create(one) for _ in range(6)), return_exceptions=True)
     assert results.count(None) == 1
-    assert all(r is None or r.reason == "interaction_exists" for r in results)
+    assert all(r is None or getattr(r, "reason", "") == "interaction_exists" for r in results)
 
 
 async def check_paging_is_newest_first_without_gaps(world: Any) -> None:
@@ -166,7 +166,8 @@ async def check_subject_purge_removes_index_and_blob(world: Any) -> None:
     found = await backend.page_by_subject(person, 10, None)
     keys = [interaction_record_id(r.interaction_id.root, _domain(customer)) for r in (one, two)]
     assert sorted(doc["id"] for doc in found) == sorted(keys)
-    assert (await backend.read(keys[0]))["data_class"] == "interaction_content"
+    first = await backend.read(keys[0])
+    assert first is not None and first["data_class"] == "interaction_content"
     assert "content_ref" not in await backend.project(keys[0])
     blobs = [
         content_blob_name(
@@ -181,6 +182,7 @@ async def check_subject_purge_removes_index_and_blob(world: Any) -> None:
         await content.put(name, b"sealed-envelope")
     await backend.redact_subject(keys[0])
     redacted = await world.get(customer, _domain(customer), one.interaction_id.root)
+    assert redacted is not None
     assert redacted.principal_id is None and redacted.content_ref is None
     await backend.remove(keys[1])
     await backend.remove(keys[1])

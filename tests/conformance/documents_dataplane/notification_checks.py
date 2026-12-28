@@ -86,12 +86,12 @@ async def check_only_one_worker_claims_and_attempts_are_capped(store: Any) -> No
     assert await store.due(now=now[0], limit=10, customer_id=customer) == []
     now[0] = T0 + timedelta(seconds=61)  # the lease of a dead worker ran out
     reclaimed = await outbox.claim((await store.due(now=now[0], limit=1, customer_id=customer))[0])
-    assert reclaimed.delivery.attempts == 2
+    assert reclaimed is not None and reclaimed.delivery.attempts == 2
     policy = RetryPolicy(max_attempts=2)
     failed = await outbox.mark_attempt_failed(
         reclaimed, reason="http_500", retryable=True, policy=policy
     )
-    assert failed.delivery.status == "failed"
+    assert failed is not None and failed.delivery.status == "failed"
     assert await store.last_error_code(customer, "chan-1") == "http_500"
     assert await store.count_deliveries(customer, channel_id="chan-1", status="failed") == 1
     assert await store.count_deliveries(customer, channel_id="chan-2", status="failed") == 0

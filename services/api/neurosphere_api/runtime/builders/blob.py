@@ -23,6 +23,8 @@ from typing import Any
 from neurosphere_core.clients.factories import ENV_BLOB_CONNECTION_STRING, blob_account_url
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_workers.archive.settings import ArchiveSettings
 from pydantic import ValidationError
 
@@ -72,9 +74,12 @@ def _identity_client(ctx: BuildContext, settings: Settings, archive: ArchiveSett
 
 
 def archive_container(ctx: BuildContext) -> object:
-    """The aio ``ContainerClient`` (or the test override) of the archive container."""
+    """The archive container: an aio ``ContainerClient``, the platform's ``ObjectStore`` off
+    Azure, or the test override."""
     if ctx.overrides.blob_client is not None:
         return ctx.overrides.blob_client
+    if ctx.settings.platform is not DeploymentTarget.AZURE:
+        return ctx.port(PortName.object_store, purpose="replay")  # closed with the composition
     archive = _archive_settings()
     if ctx.settings.env == "local":
         client = _local_client(ctx, ctx.environ, archive.container)
