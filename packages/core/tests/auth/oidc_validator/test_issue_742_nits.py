@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 
 import pytest
 from neurosphere_core.auth.oidc import load_oidc_config
@@ -43,8 +44,9 @@ async def test_a_number_beyond_float_range_is_401_on_both_validators(
     assert (refused.value.status, refused.value.reason) == (401, "malformed_token")
 
     oidc, *_ = make()
+    overrides: dict[str, Any] = {claim: value}
     with pytest.raises(UnauthorizedError) as refused:
-        await oidc.validate(token(**{claim: value}))
+        await oidc.validate(token(**overrides))
     assert (refused.value.status, refused.value.reason) == (401, "malformed_token")
 
 
