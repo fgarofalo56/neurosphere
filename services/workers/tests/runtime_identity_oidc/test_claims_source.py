@@ -105,8 +105,8 @@ async def test_principal_id_uses_label_and_subject() -> None:
         )
         for tenant, subject in ((claims.tenant_id, claims.object_id), (LABEL, SUBJECT))
     }
-    assert len(ids) == 1
-    assert ids.pop().startswith("commercial:synthco:entra:principal:p-")
+    (principal_id,) = ids
+    assert principal_id.startswith("commercial:synthco:entra:principal:p-")
 
 
 @pytest.mark.parametrize(

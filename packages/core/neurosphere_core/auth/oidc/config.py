@@ -53,7 +53,7 @@ __all__ = [
 ENV_PREFIX: Final = "NS_AUTH_OIDC_"
 AudienceMode = Literal["aud", "client_id"]
 #: A top-level claim name, or a parent object and a member of it (Keycloak ``realm_access.roles``).
-type ClaimPath = tuple[str, ...]
+ClaimPath = tuple[str, ...]
 
 _FALLBACK_REASON: Final = "oidc_config_invalid"
 #: Reason code to message. A code is what readiness shows; no message carries a configured value.
