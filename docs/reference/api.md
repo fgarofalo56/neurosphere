@@ -1,7 +1,7 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `28057b21af861d6098f89cbfc49a13dc9cab9a9a`. Generated: 2026-12-28.
+> Source commit: `3a80131dd6315785426a4a55ca2c0451b8985df2`. Generated: 2026-12-28.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
 NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 370 operations on 316 paths.
