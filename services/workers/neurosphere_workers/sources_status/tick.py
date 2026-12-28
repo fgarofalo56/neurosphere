@@ -13,6 +13,7 @@ The wrapper adds one write per tick and nothing else:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -41,6 +42,7 @@ RepositoryFactory = Callable[[], Awaitable[SourceStatusRepository]]
 Clock = Callable[[], datetime]
 
 TICK_ERROR: Final = "tick_error"
+WRITE_TIMEOUT_SECONDS: Final = 10.0
 #: Reasons a role's own taxonomy error may carry through to the stored status. Anything else
 #: (including an unknown reason on a NeuroSphereError) is recorded as ``tick_error``; exception
 #: text is never stored.
@@ -105,6 +107,7 @@ class StatusRecordingTick:
         customer_id: str,
         before: Callable[[], object] | None = None,
         once: bool = False,
+        timeout_seconds: float = WRITE_TIMEOUT_SECONDS,
         clock: Clock = _now,
     ) -> None:
         self._kind: ConnectorKind = kind
@@ -114,6 +117,7 @@ class StatusRecordingTick:
         self._customer = customer_id
         self._before = before
         self._once = once
+        self._timeout = timeout_seconds
         self._clock = clock
         self._repository: SourceStatusRepository | None = None
         self._warned = False
@@ -129,18 +133,27 @@ class StatusRecordingTick:
         except Exception as exc:
             await self._store(RunObservation("failed", _failure_reason(exc)))
             raise
-        await self._store(self._observe())
+        try:
+            observation = self._observe()
+        except Exception as exc:  # an observer bug must not fail a tick that ran
+            self._warn(exc)
+            return
+        await self._store(observation)
 
     async def _store(self, observation: RunObservation) -> None:
         try:
-            status = self._status(observation)
-            if self._repository is None:
-                self._repository = await self._factory()
-            await self._repository.record(self._customer, status)
+            # Bounded: a hung store must not hold the tick for the SDK's own timeout.
+            await asyncio.wait_for(self._write(observation), self._timeout)
         except Exception as exc:  # a status write must never fail or stop a tick
             self._warn(exc)
             return
         self._done = True
+
+    async def _write(self, observation: RunObservation) -> None:
+        status = self._status(observation)
+        if self._repository is None:
+            self._repository = await self._factory()
+        await self._repository.record(self._customer, status)
 
     def _status(self, observation: RunObservation) -> ConnectorRunStatus:
         now = self._clock()

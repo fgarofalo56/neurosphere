@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -273,3 +274,33 @@ async def test_each_idle_role_records_not_configured_once(
     await tick()
     stored = await repo.get("synthco", kind)
     assert stored is not None and stored.state == "not_configured"
+
+
+async def test_an_observer_bug_never_fails_the_tick(caplog: pytest.LogCaptureFixture) -> None:
+    repo = InMemorySourceStatusRepository()
+
+    def broken() -> RunObservation:
+        raise RuntimeError("observer bug")
+
+    tick = StatusRecordingTick(
+        "foundry_discovery", noop, broken, factory(repo), customer_id=CUSTOMER
+    )
+    with caplog.at_level(logging.WARNING):
+        await tick()
+    assert await repo.get(CUSTOMER, "foundry_discovery") is None
+
+
+async def test_a_hung_status_write_is_abandoned() -> None:
+    async def hung() -> SourceStatusRepository:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    tick = StatusRecordingTick(
+        "foundry_discovery",
+        noop,
+        lambda: RunObservation("ok"),
+        hung,
+        customer_id=CUSTOMER,
+        timeout_seconds=0.01,
+    )
+    await asyncio.wait_for(tick(), 5)
