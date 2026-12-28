@@ -34,8 +34,14 @@ A **second domain steward** holding `action.approve` in the target domain approv
 The maker cannot self-approve, even if a stored maker-checker review policy says
 `self_approval_forbidden: false`; the pin wins and logs `self_approval_pinned`.
 An admin role alone cannot propose or approve these changes. No approver-permission override
-using `config.manage` or `govpolicy.manage` is shipped. The worker derives its own scope and
-needs the relevant store permissions (including `catalog.curate` for AgentVersion writes).
+using `config.manage` or `govpolicy.manage` is shipped. The worker writes under its own derived
+scope and needs `catalog.curate` in the target's domain for all five kinds, so it must hold a role
+such as `domain_steward` there. With `viewer` alone (what `bootstrap-worker` grants) validation
+fails: the `target_dry_run` check reads `worker_scope_denied`.
+
+The API plans each change under the worker's identity, so `NS_WORKER_OBJECT_ID` must be set on the
+API as well as on the workers. Unset, every dry run ends `worker_scope_unavailable`. The hosted
+Bicep sets it on both sites. In the Helm chart put it under `env`, which reaches every pod.
 
 ## AgentVersion UI and REST
 
@@ -121,8 +127,17 @@ or provision an enforcement point.
 The executor rechecks permission and target/version, recomputes dry run and binds execution to
 the approved intent/confirmation. Apply and rollback are audited before and after. Verification
 reads the actual stores, not the apply result; a mismatch triggers rollback and records the
-outcome, never a pretend success. Use the durable executor's retry/recovery path for transient
-failures; do not replay raw store writes or manufacture approval evidence. Refresh failed or
+outcome, never a pretend success.
+
+A refusal (permission, validation, a missing target) ends the intent as `failed` with its reason;
+nothing retries it. If the refusal came from the apply and the target could not be read back
+either, the execution record carries `operator_attention`. A transient failure is retried after 5
+seconds, doubling to 5 minutes, 15 times at most; then the intent fails with
+`retry_budget_exhausted` and the record names the last cause in `last_transient_reason`. An
+applied change that can no longer be read back is rolled back. Only the emergency disable holds an
+intent in `executing` without a limit. After a failure, fix the cause and draft the change again.
+
+Do not replay raw store writes or manufacture approval evidence. Refresh failed or
 expired confirmation state and create a fresh draft for changed targets; never confirm an old
 hash. Check action status and read-back after recovery.
 
@@ -134,10 +149,10 @@ hash. Check action status and read-back after recovery.
   restore a version to draft. Retire cannot be undone (`rollback_unavailable`).
 - Binding rollback restores the prior mode; a later intervening change can yield `not_needed`.
 
-Known limits: publish rollback identifies bindings without prior modes as newly created; a
-follow-up must record exact created binding ids to avoid turning off unrelated later bindings.
-Capture planning does not use client `previous_version`. Two-intent concurrency coverage and
-an explicit rollback domain check remain follow-ups. Do not promise arbitrary historical undo.
+Publish rollback turns off only the bindings that publish created. Every rollback refuses a target
+outside the intent's domain (`target_domain_mismatch`). A `previous_version` sent in a capture
+policy body is ignored; the server records the version it replaced. Do not promise arbitrary
+historical undo.
 
 ## Security boundary and evidence
 
@@ -152,8 +167,10 @@ Audit operations include `catalog.approval.submit`, `platform_control.apply`,
 `platform_control.rollback` and the executor/lifecycle records. Evidence contains ids, versions,
 scopes, stages and digests; activated capture carries approved intent/decision evidence,
 published definitions and AgentVersion approval carry their recorded audit links. The connector
-uses the approval decision id as execution approval evidence (there is no separate approval
-audit id on that decision). Audit/evidence never contains interaction content or detector matches.
+stamps the `audit_id` of the audit record written for the approval decision. An approval without
+that record is not executed (`intent_evidence_required`). Changes applied before this was fixed
+(issue #435) carry the decision id instead. Audit/evidence never contains interaction content or
+detector matches.
 These are evidence aids, not an ATO or compliance determination.
 
 ## Evidence and OPEN gates

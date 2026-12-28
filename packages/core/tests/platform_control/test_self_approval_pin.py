@@ -154,6 +154,17 @@ def test_hostile_per_kind_override_is_pinned_and_logged(
     assert len(_pin_logs(caplog)) == 1
 
 
+def test_a_pinned_kind_is_logged_once_however_often_it_is_resolved(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    registry = _hostile_overrides()
+    with caplog.at_level(logging.WARNING, logger=_LOGGER):
+        for _ in range(5):
+            for kind in FIVE:
+                assert registry.resolve("maker_checker", kind).self_approval_forbidden is True
+    assert len(_pin_logs(caplog)) == len(FIVE)
+
+
 def test_every_other_kind_is_pinned_too(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger=_LOGGER):
         assert _hostile_overrides().resolve("maker_checker", UNPINNED).self_approval_forbidden

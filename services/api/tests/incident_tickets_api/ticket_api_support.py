@@ -217,6 +217,7 @@ class TicketWorld:
     auditor: RecordingActionAuditor
     registry: WriteTargetRegistry
     github: FakeGitHub
+    rechecker: GrantTablePermissionRechecker
 
     def auth(self, who: str | None, **extra: str) -> dict[str, str]:
         headers = dict(self.h.auth(who)) if who else {}
@@ -338,7 +339,12 @@ def build(*, github: bool = True) -> TicketWorld:
 
     rechecker = GrantTablePermissionRechecker()
     for who in (STEWARD, CHECKER):
-        for permission in ("action.propose", "action.execute", "action.approve"):
+        for permission in (
+            "action.propose",
+            "action.execute",
+            "action.approve",
+            "incident.manage",
+        ):
             rechecker.grant(principal_id_for(who), CUSTOMER, FINANCE, permission)
     intents = InMemoryIntentStore()
     control = InMemoryExecutionControl()
@@ -400,4 +406,5 @@ def build(*, github: bool = True) -> TicketWorld:
         auditor=auditor,
         registry=registry,
         github=fake,
+        rechecker=rechecker,
     )

@@ -58,6 +58,7 @@ from neurosphere_core.actions.platform_control._common import (
     record_prior_state,
     require_cloud,
     require_evidence,
+    require_intent_domain,
     require_kind,
     stale,
     timestamp,
@@ -579,6 +580,7 @@ class AgentVersionHandler:
                 "the rollback token is not usable", reason=ROLLBACK_TOKEN_INVALID
             )
         entity = await self._load(ctx, target)
+        require_intent_domain(ctx, entity.domain_id.root)
         if digest_of(entity.etag.root) != etag_after:
             # Already rolled back, or a later write moved the entity: undoing it would be wrong.
             return RollbackOutcome(target=target, status="not_needed")

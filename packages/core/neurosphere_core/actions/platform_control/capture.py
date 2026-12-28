@@ -11,8 +11,10 @@ PRP-108 defines the action diff grammar here and maps it onto PRP-103's
 
 ``/state`` names the stage (``proposed`` = propose, ``active`` = activate, ``suspended`` =
 suspend, ``retired`` = retire). ``/policy`` is required for ``propose`` and forbidden otherwise;
-its server-set fields (version, state, approval ids, ``effective_from``) are ignored, exactly as
-PRP-103 documents. Each operation appears once; anything else is ``action_kind_mismatch``.
+its server-set fields (``version``, ``previous_version``, ``state``, the approval ids,
+``effective_from``) are ignored, exactly as PRP-103 documents: a client may send back the body it
+read, and the stored record always names the version it really replaced. Each operation appears
+once; anything else is ``action_kind_mismatch``.
 
 Apply goes ONLY through :func:`~neurosphere_core.interactions.policy_store.
 apply_capture_policy_change` with the approving audit id, so an activation carries the executed
@@ -55,6 +57,7 @@ from neurosphere_core.actions.platform_control._common import (
     record_prior_state,
     require_cloud,
     require_evidence,
+    require_intent_domain,
     require_kind,
     stale,
     token_field,
@@ -540,6 +543,7 @@ class CapturePolicyChangeHandler:
         stored = await self._stored(ctx, policy_id)
         if stored is None:
             raise not_found()
+        require_intent_domain(ctx, stored.policy.domain)
         if stored.policy.version != version_after:
             # Already rolled back, or a later change moved the policy: undoing it would be wrong.
             return RollbackOutcome(target=target, status="not_needed")

@@ -6,13 +6,17 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
 from ticket_api_support import (  # pyright: ignore[reportMissingImports]
     BEARER,
     CHECKER,
+    CUSTOMER,
+    FINANCE,
     REPOSITORY,
     STEWARD,
     TicketWorld,
     build,
+    principal_id_for,
 )
 
 
@@ -138,3 +142,22 @@ def test_link_refusals() -> None:
     assert unknown.status_code == 404 and unknown.json()["reason"] == "ticket_intent_not_found"
     no_match = world.post(STEWARD, path, {"intent_id": drafted})
     assert no_match.status_code in (409, 422)
+
+
+@pytest.mark.parametrize("when", ["before_approval", "before_execution"])
+def test_a_maker_who_lost_incident_manage_creates_no_ticket(when: str) -> None:
+    """Issue #652: ``action.execute`` alone does not carry an approved ticket through."""
+    world = build()
+    intent_id, bound = _confirmed(world, world.seed())
+    maker = principal_id_for(STEWARD)
+    if when == "before_approval":
+        world.rechecker.revoke(maker, CUSTOMER, FINANCE, "incident.manage")
+        assert _decide(world, CHECKER, intent_id, bound).status_code == 403
+    else:
+        assert _decide(world, CHECKER, intent_id, bound).status_code == 200
+        world.rechecker.revoke(maker, CUSTOMER, FINANCE, "incident.manage")
+        report = _execute(world, intent_id)
+        assert (report.outcome, report.reason) == ("failed", "permission_revoked")
+    stored = asyncio.run(world.actions.get(world.key(intent_id)))
+    assert (stored.state, stored.intent.status_reason) == ("failed", "permission_revoked")
+    assert world.github.calls == []

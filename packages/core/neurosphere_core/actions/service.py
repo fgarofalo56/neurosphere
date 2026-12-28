@@ -95,12 +95,17 @@ __all__ = [
     "DEFAULT_EXECUTION_LEASE",
     "DEFAULT_VALIDATION_TTL",
     "EXECUTE_PERMISSION",
+    "MAKER_PERMISSIONS",
     "ActionService",
 ]
 
 SCHEMA_VERSION: Final = "1.0.0"
 EXECUTE_PERMISSION: Final = "action.execute"
 APPROVE_PERMISSION: Final = "action.approve"
+#: Permissions the maker must STILL hold on the intent's domain, besides ``action.execute``, when
+#: the change is approved and again when it is executed: what its draft route checked. Kinds that
+#: need nothing more are not listed.
+MAKER_PERMISSIONS: Final[Mapping[str, tuple[str, ...]]] = {"ticket_create": ("incident.manage",)}
 DEFAULT_CONFIRMATION_TTL: Final = timedelta(minutes=15)
 MIN_CONFIRMATION_TTL: Final = timedelta(seconds=30)
 MAX_CONFIRMATION_TTL: Final = timedelta(days=7)
@@ -857,8 +862,15 @@ class ActionService:
     async def _permitted(
         self, stored: StoredIntent, caller: ActionCaller, op: str, principal_id: str
     ) -> bool:
-        """Maker recheck for ``action.execute``; outage is audited and raised (fail closed)."""
-        return await self._ask(stored, caller, op, principal_id, EXECUTE_PERMISSION)
+        """Maker recheck: ``action.execute`` plus what the kind needs (:data:`MAKER_PERMISSIONS`);
+        outage is audited and raised (fail closed)."""
+        for permission in (
+            EXECUTE_PERMISSION,
+            *MAKER_PERMISSIONS.get(stored.intent.action_kind, ()),
+        ):
+            if not await self._ask(stored, caller, op, principal_id, permission):
+                return False
+        return True
 
     async def _recheck(
         self,

@@ -22,6 +22,7 @@ from neurosphere_core.actions.platform_control.protocol import (
     ROLLBACK_TOKEN_MAX_CHARS,
     ROLLBACK_TOKEN_TOO_LARGE,
     ROLLBACK_UNAVAILABLE,
+    TARGET_DOMAIN_MISMATCH,
     TARGET_NOT_FOUND,
     EvidenceValue,
     PlatformControlContext,
@@ -111,6 +112,18 @@ def neurosphere_target_id(
 
 def not_found() -> NotFoundError:
     return NotFoundError("no such target in scope", reason=TARGET_NOT_FOUND)
+
+
+def target_domain_mismatch() -> ForbiddenError:
+    return ForbiddenError(
+        "the target lives in another domain than the intent", reason=TARGET_DOMAIN_MISMATCH
+    )
+
+
+def require_intent_domain(ctx: PlatformControlContext, domain_id: str) -> None:
+    """A rollback writes only in the executed intent's domain, however wide the scope is."""
+    if ctx.domain_id is not None and domain_id != ctx.domain_id:
+        raise target_domain_mismatch()
 
 
 def stale(detail: str = "the target changed since the intent was confirmed") -> StaleVersionError:

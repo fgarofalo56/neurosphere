@@ -249,6 +249,7 @@ class LoadableReviewPolicyRegistry(ReviewPolicyRegistry):
     def __init__(self) -> None:
         super().__init__()
         self._loaded = False
+        self._pin_logged: set[tuple[str, str | None]] = set()
 
     @property
     def loaded(self) -> bool:
@@ -265,16 +266,19 @@ class LoadableReviewPolicyRegistry(ReviewPolicyRegistry):
 
     def resolve(self, kind: str, action_kind: str | None = None) -> ReviewPolicy:
         """As the base registry, but no kind ever allows self-approval: a stored ``false`` is
-        replaced by ``true`` and logged (no policy body)."""
+        replaced by ``true`` and logged once per kind for this loaded registry (no policy body);
+        resolving is on the hot path of every review read."""
         policy = super().resolve(kind, action_kind)
         if policy.self_approval_forbidden:
             return policy
-        _log.warning(
-            "review_policy_self_approval_pinned review_kind=%s action_kind=%s reason=%s",
-            kind,
-            action_kind,
-            SELF_APPROVAL_PINNED,
-        )
+        if (kind, action_kind) not in self._pin_logged:
+            self._pin_logged.add((kind, action_kind))
+            _log.warning(
+                "review_policy_self_approval_pinned review_kind=%s action_kind=%s reason=%s",
+                kind,
+                action_kind,
+                SELF_APPROVAL_PINNED,
+            )
         return policy.model_copy(update={"self_approval_forbidden": True})
 
     async def load_from(self, repository: AdminConfigRepository, customer_id: str) -> bool:

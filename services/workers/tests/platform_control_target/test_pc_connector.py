@@ -7,6 +7,7 @@ apply and rollback need the executed intent's ids bound by the executor (never t
 from __future__ import annotations
 
 import contextvars
+import dataclasses
 import json
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -195,6 +196,28 @@ async def test_dry_run_maps_handler_refusals_unchanged() -> None:
     assert nobody.value.reason == ACTION_KIND_MISMATCH
 
 
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("with_ids", [False, True])
+async def test_dry_run_refuses_what_the_worker_could_not_apply(kind: str, with_ids: bool) -> None:
+    """Issue #732: without ``catalog.curate`` in the target's domain the plan itself is refused,
+    on the API's validation path (no ids) and on the worker's."""
+    world = await make_world(make_scope(role="viewer"))
+    change = world.change(kind)
+    ids = ids_for(change) if with_ids else None
+    with pytest.raises(ForbiddenError) as denied:
+        await bound(ids, lambda: world.connector.dry_run(write_request(change)))
+    assert denied.value.reason == WORKER_SCOPE_DENIED
+
+
+async def test_dry_run_refuses_an_intent_of_another_domain() -> None:
+    world = await make_world(make_scope((DOMAIN, OTHER_DOMAIN)))
+    change = world.change("capture_policy_change")
+    ids = ids_for(change, domain=OTHER_DOMAIN)
+    with pytest.raises(ForbiddenError) as caught:
+        await bound(ids, lambda: world.connector.dry_run(write_request(change)))
+    assert caught.value.reason == TARGET_DOMAIN_MISMATCH
+
+
 async def test_an_unavailable_worker_scope_is_transient() -> None:
     world = await make_world()
     world.scopes.error = RuntimeError("no tenant")
@@ -377,6 +400,23 @@ async def test_a_target_outside_the_intent_domain_is_refused() -> None:
     with pytest.raises(ForbiddenError) as caught:
         await bound(ids, lambda: world.connector.apply(write_request(change)))
     assert caught.value.reason == TARGET_DOMAIN_MISMATCH
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_a_rollback_stays_in_the_intent_domain(kind: str) -> None:
+    """The worker may curate both domains; a rollback bound to one never writes in the other."""
+    world = await make_world(make_scope((DOMAIN, OTHER_DOMAIN)))
+    change = world.change(kind)
+    ids = ids_for(change)
+    request = write_request(change)
+    applied = await bound(ids, lambda: world.connector.apply(request))
+    foreign = dataclasses.replace(ids, domain_id=OTHER_DOMAIN)
+
+    with pytest.raises(ForbiddenError) as caught:
+        await bound(foreign, lambda: world.connector.rollback(applied))
+
+    assert caught.value.reason == TARGET_DOMAIN_MISMATCH
+    assert (await bound(ids, lambda: world.connector.verify(request))).matched
 
 
 async def test_the_context_variable_is_isolated_per_task() -> None:
