@@ -78,7 +78,8 @@ async def check_lease_expiry_takeover_renew_and_release(world: Any) -> None:
     leases, _, _ = world
     customer = _customer()
     first = await _take(leases, customer)
-    assert await leases.acquire(customer, "cfg-a", "B", now=at(10), ttl=TTL) is None
+    done1 = await leases.acquire(customer, "cfg-a", "B", now=at(10), ttl=TTL)
+    assert done1 is None
     renewed = await leases.renew(first, now=at(60), ttl=TTL)
     assert renewed.etag != first.etag
     assert await leases.holds(first, now=at(61))  # the same acquisition
@@ -88,8 +89,10 @@ async def check_lease_expiry_takeover_renew_and_release(world: Any) -> None:
     await leases.release(renewed, now=at(502))  # lost: ignored
     assert await leases.holds(second, now=at(503))
     await leases.release(second, now=at(504))
-    assert await leases.acquire(customer, "cfg-a", "C", now=at(505), ttl=TTL) is not None
-    assert await leases.acquire(_customer(), "cfg-a", "Z", now=at(505), ttl=TTL) is not None
+    done2 = await leases.acquire(customer, "cfg-a", "C", now=at(505), ttl=TTL)
+    assert done2 is not None
+    done3 = await leases.acquire(_customer(), "cfg-a", "Z", now=at(505), ttl=TTL)
+    assert done3 is not None
 
 
 async def check_a_stale_writer_is_fenced(world: Any) -> None:
@@ -97,7 +100,8 @@ async def check_a_stale_writer_is_fenced(world: Any) -> None:
     customer = _customer()
     first = await _take(leases, customer)
     await statuses.save(status(customer), lease=first, now=T0)
-    assert await usage.put(report(customer), lease=first, now=T0)
+    done4 = await usage.put(report(customer), lease=first, now=T0)
+    assert done4
     second = await _take(leases, customer, "B", 500)
     with pytest.raises(LeaseLostError):
         await statuses.save(status(customer, state="failing"), lease=first, now=at(501))
@@ -114,9 +118,12 @@ async def check_a_stale_writer_is_fenced(world: Any) -> None:
 async def check_static_status_writes_only_a_change(world: Any) -> None:
     _, statuses, _ = world
     customer = _customer()
-    assert await statuses.save_static(status(customer)) is True
-    assert await statuses.save_static(status(customer, updated_at=at(9))) is False
-    assert await statuses.save_static(status(customer, display_name="x")) is True
+    done5 = await statuses.save_static(status(customer))
+    assert done5 is True
+    done6 = await statuses.save_static(status(customer, updated_at=at(9)))
+    assert done6 is False
+    done7 = await statuses.save_static(status(customer, display_name="x"))
+    assert done7 is True
 
 
 async def check_lists_are_sorted_bounded_and_per_customer(world: Any) -> None:
@@ -141,9 +148,12 @@ async def check_an_older_report_never_replaces_a_newer_one(world: Any) -> None:
     customer = _customer()
     lease = await _take(leases, customer)
     newer = report(customer, collected="2026-12-03T00:00:00Z")
-    assert await usage.put(newer, lease=lease, now=T0)
-    assert await usage.put(report(customer), lease=lease, now=T0) is False
-    assert await usage.put(newer, lease=lease, now=T0) is True
+    done8 = await usage.put(newer, lease=lease, now=T0)
+    assert done8
+    done9 = await usage.put(report(customer), lease=lease, now=T0)
+    assert done9 is False
+    done10 = await usage.put(newer, lease=lease, now=T0)
+    assert done10 is True
     assert await usage.get(customer, "r-1") == newer
 
 

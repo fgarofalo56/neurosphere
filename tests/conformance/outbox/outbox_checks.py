@@ -41,8 +41,10 @@ async def drain(outbox: Any, customer: str, page: int = 7) -> list[Any]:
 async def check_append_is_create_if_absent(world: Any) -> None:
     outbox, _, _ = world
     customer = _customer()
-    assert await outbox.append(entry(customer, "a")) is True
-    assert await outbox.append(entry(customer, "a")) is False
+    done1 = await outbox.append(entry(customer, "a"))
+    assert done1 is True
+    done2 = await outbox.append(entry(customer, "a"))
+    assert done2 is False
     results = await asyncio.gather(*(outbox.append(entry(customer, "b")) for _ in range(8)))
     assert results.count(True) == 1
     assert [s.entry.id for s in await drain(outbox, customer)] == ["a", "b"]
@@ -68,9 +70,11 @@ async def check_pages_never_skip_or_repeat(world: Any) -> None:
 async def check_outbox_is_per_customer(world: Any) -> None:
     outbox, _, _ = world
     one, two = _customer(), _customer()
-    assert await outbox.append(entry(one, "same-id"))
+    done3 = await outbox.append(entry(one, "same-id"))
+    assert done3
     assert await outbox.read_after(two, None, 10) == []
-    assert await outbox.append(entry(two, "same-id"))
+    done4 = await outbox.append(entry(two, "same-id"))
+    assert done4
     assert len(await outbox.read_after(one, None, 10)) == 1
 
 

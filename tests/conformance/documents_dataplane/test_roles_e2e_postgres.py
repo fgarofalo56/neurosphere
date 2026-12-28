@@ -38,7 +38,6 @@ from neurosphere_core.ledger.store import InMemoryLedgerStore
 from neurosphere_core.ledger.totals import TimeWindow
 from neurosphere_core.objectstore import InMemoryObjectStore
 from neurosphere_core.platform import DeploymentTarget
-from neurosphere_core.platform.registry import BackendContext, BackendRegistry, PortName
 from neurosphere_workers.aggregates.handler import AggregateProjection
 from neurosphere_workers.aggregates.sources import StoreLedgerSource
 from neurosphere_workers.archive.settings import ArchiveSettings, resolve_pseudonym_key
@@ -64,6 +63,9 @@ from neurosphere_workers.runtime.roles import RoleConfigError
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
 pytestmark = pytest.mark.portable
+BackendContext = registry_module.BackendContext
+BackendRegistry = registry_module.BackendRegistry
+PortName = registry_module.PortName
 
 support: Any = load(
     "dp_ingestion_support",

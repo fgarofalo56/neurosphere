@@ -182,7 +182,8 @@ async def test_due_across_customers_and_the_row_expiry(pg_database: PgDatabase) 
     delivery = checks.delivery("expiry-customer")
     entry, _ = await store.create_if_absent(delivery, dedup_window_seconds=7200)
     assert entry.ttl_seconds == 7200 + notifications.DEDUP_TTL_MARGIN_SECONDS
-    assert (await store.replace(entry, delivery)).ttl_seconds == entry.ttl_seconds
+    done1 = await store.replace(entry, delivery)
+    assert (done1).ttl_seconds == entry.ttl_seconds
     async with pg_database.connection() as connection:
         remaining = await connection.fetchval(
             "SELECT extract(epoch FROM expires_at - now())::float8"

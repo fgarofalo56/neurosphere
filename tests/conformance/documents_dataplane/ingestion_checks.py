@@ -21,8 +21,10 @@ async def check_mark_accepted_is_true_once(world: Any) -> None:
     markers, _ = world
     key = EventKey(_customer(), "src/1", "evt-1")
     assert await markers.is_accepted(key) is False
-    assert await markers.mark_accepted(key) is True
-    assert await markers.mark_accepted(key) is False
+    done1 = await markers.mark_accepted(key)
+    assert done1 is True
+    done2 = await markers.mark_accepted(key)
+    assert done2 is False
     assert await markers.is_accepted(key) is True
 
 
@@ -36,20 +38,25 @@ async def check_concurrent_marks_have_one_winner(world: Any) -> None:
 async def check_markers_are_per_customer_and_source(world: Any) -> None:
     markers, _ = world
     one, two = _customer(), _customer()
-    assert await markers.mark_accepted(EventKey(one, "src", "evt"))
+    done3 = await markers.mark_accepted(EventKey(one, "src", "evt"))
+    assert done3
     assert await markers.is_accepted(EventKey(two, "src", "evt")) is False
     assert await markers.is_accepted(EventKey(one, "other", "evt")) is False
-    assert await markers.mark_accepted(EventKey(two, "src", "evt"))
+    done4 = await markers.mark_accepted(EventKey(two, "src", "evt"))
+    assert done4
 
 
 async def check_watermark_is_monotonic(world: Any) -> None:
     _, watermarks = world
     customer = _customer()
     assert await watermarks.get(customer, "src/a?b") is None
-    assert await watermarks.advance(customer, "src/a?b", T0) == T0
+    done5 = await watermarks.advance(customer, "src/a?b", T0)
+    assert done5 == T0
     later = T0 + timedelta(seconds=5)
-    assert await watermarks.advance(customer, "src/a?b", later) == later
-    assert await watermarks.advance(customer, "src/a?b", T0) == later
+    done6 = await watermarks.advance(customer, "src/a?b", later)
+    assert done6 == later
+    done7 = await watermarks.advance(customer, "src/a?b", T0)
+    assert done7 == later
     assert await watermarks.get(customer, "src/a?b") == later
 
 

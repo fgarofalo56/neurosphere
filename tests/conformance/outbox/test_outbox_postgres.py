@@ -65,7 +65,8 @@ async def test_two_thousand_entries_from_four_writers(pg_database: PgDatabase) -
 async def test_a_new_entry_is_hidden_until_the_window_passed(pg_database: PgDatabase) -> None:
     store = PgOutboxStore(pg_database, settle_seconds=2)
     customer = checks._customer()
-    assert await store.append(checks.entry(customer, "a"))
+    done1 = await store.append(checks.entry(customer, "a"))
+    assert done1
     assert await store.read_after(customer, None, 10) == []
     await asyncio.sleep(3.1)
     assert [s.entry.id for s in await store.read_after(customer, None, 10)] == ["a"]
@@ -82,14 +83,16 @@ async def test_a_slow_commit_is_not_passed_by_a_reader(pg_database: PgDatabase) 
     async def slow() -> None:
         async with rows.writer() as connection:
             document = checks.entry(customer, "slow").model_dump(mode="json")
-            assert await rows.insert(connection, document)
+            done6 = await rows.insert(connection, document)
+            assert done6
             inserted.set()
             await commit.wait()
 
     task = asyncio.create_task(slow())
     await inserted.wait()
     await asyncio.sleep(1.1)
-    assert await store.append(checks.entry(customer, "later"))
+    done2 = await store.append(checks.entry(customer, "later"))
+    assert done2
     assert await store.read_after(customer, None, 10) == []
     await asyncio.sleep(1.0)
     commit.set()
@@ -114,10 +117,13 @@ async def test_a_writer_slower_than_the_window_commits_nothing(pg_database: PgDa
 async def test_the_default_window_bounds_the_writer(pg_database: PgDatabase) -> None:
     rows = PgOutboxRows(pg_database, settle_seconds=5)
     async with rows.writer() as connection:
-        assert await connection.fetchval("SHOW statement_timeout") == "4s"
-        assert await connection.fetchval("SHOW idle_in_transaction_session_timeout") == "4s"
+        done3 = await connection.fetchval("SHOW statement_timeout")
+        assert done3 == "4s"
+        done4 = await connection.fetchval("SHOW idle_in_transaction_session_timeout")
+        assert done4 == "4s"
     async with pg_database.connection() as connection:
-        assert await connection.fetchval("SHOW statement_timeout") != "4s"
+        done5 = await connection.fetchval("SHOW statement_timeout")
+        assert done5 != "4s"
 
 
 async def test_a_cancelled_write_commits_nothing_and_frees_its_connection(

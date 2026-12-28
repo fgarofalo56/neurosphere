@@ -66,8 +66,10 @@ def allocation(customer: str, record_id: str = "a-1") -> AllocationRecord:
 
 async def check_create_is_first_write_wins(store: Any) -> None:
     customer = _customer()
-    assert await store.write_entry(entry(customer), None) is True
-    assert await store.write_entry(entry(customer, amount="9"), None) is False
+    done1 = await store.write_entry(entry(customer), None)
+    assert done1 is True
+    done2 = await store.write_entry(entry(customer, amount="9"), None)
+    assert done2 is False
     found = await store.read_entry(customer, "e-1")
     assert found.entry == entry(customer)
 
@@ -82,13 +84,16 @@ async def check_version_guards_the_replace(store: Any) -> None:
     customer = _customer()
     await store.write_entry(entry(customer), None)
     first = (await store.read_entry(customer, "e-1")).version
-    assert await store.write_entry(entry(customer, amount="2"), first) is True
+    done3 = await store.write_entry(entry(customer, amount="2"), first)
+    assert done3 is True
     second = await store.read_entry(customer, "e-1")
     assert second.version != first
     for stale in (first, "no-such-version", ""):
-        assert await store.write_entry(entry(customer, amount="3"), stale) is False
+        done7 = await store.write_entry(entry(customer, amount="3"), stale)
+        assert done7 is False
     assert (await store.read_entry(customer, "e-1")).entry == entry(customer, amount="2")
-    assert await store.write_entry(entry(customer, "missing"), second.version) is False
+    done4 = await store.write_entry(entry(customer, "missing"), second.version)
+    assert done4 is False
 
 
 async def check_concurrent_replaces_have_one_winner(store: Any) -> None:
@@ -110,7 +115,8 @@ async def check_window_is_half_open(store: Any) -> None:
         "end": WINDOW.end,
     }
     for name, at in moments.items():
-        assert await store.write_entry(entry(customer, name, at=at), None)
+        done8 = await store.write_entry(entry(customer, name, at=at), None)
+        assert done8
     found = await store.list_entries(customer, WINDOW)
     assert sorted(e.id for e in found) == ["inside", "start"]
 
@@ -122,9 +128,11 @@ async def check_customers_never_see_each_other(store: Any) -> None:
     assert await store.read_entry(two, "e-1") is None
     assert await store.list_entries(two, WINDOW) == []
     assert await store.list_allocations(two) == []
-    assert await store.write_entry(entry(two, amount="7"), None) is True
+    done5 = await store.write_entry(entry(two, amount="7"), None)
+    assert done5 is True
     version = (await store.read_entry(two, "e-1")).version
-    assert await store.write_entry(entry(two, amount="8"), version) is True
+    done6 = await store.write_entry(entry(two, amount="8"), version)
+    assert done6 is True
     assert (await store.read_entry(one, "e-1")).entry == entry(one)
 
 

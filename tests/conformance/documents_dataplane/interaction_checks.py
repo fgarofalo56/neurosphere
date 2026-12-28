@@ -67,8 +67,10 @@ async def check_create_get_replace_delete(world: Any) -> None:
     changed = record(customer, interaction_id=key, sensitivity_categories=[])
     await world.replace(changed)
     assert await world.get(customer, domain, key) == changed
-    assert await world.delete(customer, domain, key) is True
-    assert await world.delete(customer, domain, key) is False
+    done1 = await world.delete(customer, domain, key)
+    assert done1 is True
+    done2 = await world.delete(customer, domain, key)
+    assert done2 is False
 
 
 async def check_concurrent_creates_have_one_winner(world: Any) -> None:
@@ -146,7 +148,8 @@ async def check_customers_and_domains_never_cross(world: Any) -> None:
     assert sorted(ids(await world.list_records(limit=10, customer_id=one))) == sorted(
         [key, other_domain.interaction_id.root]
     )
-    assert await world.delete(two, _domain(two), key) is True
+    done3 = await world.delete(two, _domain(two), key)
+    assert done3 is True
     assert await world.get(one, _domain(one), key) == mine
     every = ids(await world.list_records(limit=100, customer_id=one))
     after = ids(await world.list_records(limit=100, customer_id=one, after=every[0]))
