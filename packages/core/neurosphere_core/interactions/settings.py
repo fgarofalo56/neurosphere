@@ -9,6 +9,10 @@ under ``NS_ENV=local``.
 * ``key_vault_key`` requires ``kek_uri`` on the deployment's own cloud (``key_host_refused``
   otherwise); there is no weaker fallback (GD-18). An unknown provider is
   ``key_wrap_unavailable``.
+* Off Azure ``key_vault_key`` is refused with ``capture_key_wrap_unavailable`` (PRP-94). The key
+  services of the other platforms have wrappers (``neurosphere_adapters_cloudauth.keywrap``), but
+  the stored setting can name only a Key Vault key and an Azure storage account, so capture of
+  content stays disabled there.
 * ``local_development`` is refused outside ``NS_ENV=local`` and needs the key path variable.
   The index ``content_ref.kek_uri`` must be a Key Vault key identifier (PRP-99 grammar), so a
   local deployment records the fixed placeholder :func:`local_kek_placeholder` for its cloud;
@@ -42,15 +46,23 @@ from neurosphere_core.crypto import (
     default_key_vault_token_provider,
 )
 from neurosphere_core.crypto.keyvault import VAULT_SUFFIXES
-from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
+from neurosphere_core.errors import (
+    CapabilityUnavailableError,
+    InvalidSchemaError,
+    ValidationIssue,
+)
+from neurosphere_core.platform.secret_refs import deployment_target
+from neurosphere_core.platform.target import DeploymentTarget
 
 __all__ = [
+    "CAPTURE_KEY_WRAP_UNAVAILABLE",
     "ENV_INTERACTION_LOCAL_KEY_FILE",
     "InteractionSettings",
     "build_key_wrapper",
     "local_kek_placeholder",
 ]
 
+CAPTURE_KEY_WRAP_UNAVAILABLE: Final = "capture_key_wrap_unavailable"
 ENV_INTERACTION_LOCAL_KEY_FILE: Final = "NS_INTERACTION_LOCAL_KEY_FILE"
 _LOCAL_PLACEHOLDER_VAULT: Final = "ns-local-dev"
 _LOCAL_PLACEHOLDER_KEY: Final = "local-development"
@@ -106,6 +118,9 @@ class InteractionSettings:
         provider = setting.kek_provider
         local_key_file: Path | None = None
         if provider == "key_vault_key":
+            target = deployment_target(environ) if settings is None else settings.platform
+            if target is not DeploymentTarget.AZURE:
+                raise CapabilityUnavailableError(CAPTURE_KEY_WRAP_UNAVAILABLE)
             if setting.kek_uri is None:
                 raise _config_error("/kek_uri", "kek_uri is required for key_vault_key")
             kek_uri: str | None = setting.kek_uri.root

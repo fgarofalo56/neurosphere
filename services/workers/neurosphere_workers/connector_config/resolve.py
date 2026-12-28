@@ -11,8 +11,9 @@ own checks run unchanged) or :data:`IDLE` markers:
   treated as "no stored config";
 * a stored config -> settings built from the stored fields only (stored wins, the environment does
   not leak in); the producer secret of ``gateway_poll`` and ``billing_export`` is read from Key
-  Vault with the workload identity. A failed read raises
-  ``RoleConfigError("connector_credential_unavailable")``;
+  Vault (on another ``NS_PLATFORM``, through its secret reader) with the workload identity. A kind
+  that platform cannot read raises ``RoleConfigError("credential_reference_invalid")``. A failed
+  read raises ``RoleConfigError("connector_credential_unavailable")``;
 * a stored config with ``enabled=false`` -> :class:`ConnectorIdle`; the role idles and does not
   fall back to the environment for that kind;
 * source ``store`` with no stored record -> :class:`ConnectorIdle` as well.
@@ -33,6 +34,12 @@ from neurosphere_core.admin import AdminConfigRepository
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import CloudName
 from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.platform.secret_refs import (
+    REFERENCE_INVALID,
+    SECRET_KINDS,
+    deployment_target,
+)
+from neurosphere_core.platform.target import DeploymentTarget
 from pydantic import SecretStr
 
 from neurosphere_workers.connector_config import loader, stored
@@ -40,6 +47,7 @@ from neurosphere_workers.connector_config.idle import ConnectorIdle
 from neurosphere_workers.connector_config.keyvault import (
     ConnectorCredentialUnavailableError,
     KeyVaultSecretReader,
+    PlatformSecretReader,
     SecretReader,
     default_vault_token_provider,
 )
@@ -68,7 +76,13 @@ _log = logging.getLogger("neurosphere_workers.connector_config")
 
 
 def build_reader(cloud: CloudName, *, client_id: str | None, timeout: float) -> SecretReader:
-    """The production Key Vault reader (tests replace this function)."""
+    """The production reader of the active ``NS_PLATFORM`` (tests replace this function).
+
+    Azure: the Key Vault reader, as before. Elsewhere the platform's registered secret reader;
+    ``client_id`` names an Azure identity and does not apply there.
+    """
+    if deployment_target() is not DeploymentTarget.AZURE:
+        return PlatformSecretReader()
     return KeyVaultSecretReader(
         cloud=cloud,
         token_provider=default_vault_token_provider(cloud, client_id=client_id),
@@ -136,8 +150,12 @@ async def _secret(
     cfg: RuntimeConfig, config: ConnectorConfig, client_id: str | None, limit_seconds: float
 ) -> SecretStr:
     credential = config.credential
-    if credential is None or credential.kind != "key_vault_secret":
-        raise RoleConfigError(CREDENTIAL_UNAVAILABLE)
+    platform = cfg.settings.platform
+    if platform is DeploymentTarget.AZURE:
+        if credential is None or credential.kind != "key_vault_secret":
+            raise RoleConfigError(CREDENTIAL_UNAVAILABLE)
+    elif credential is None or credential.kind not in SECRET_KINDS[platform]:
+        raise RoleConfigError(REFERENCE_INVALID)
     reader = build_reader(CloudName(cfg.cloud), client_id=client_id, timeout=limit_seconds)
     try:
         return await reader.read(credential)

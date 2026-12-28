@@ -17,7 +17,9 @@ The principal pseudonym key MUST equal the API's, otherwise ``HMAC(tenant:oid)``
 worker principal is unknown to the policy store. The derivation below mirrors the API's resolver
 (``neurosphere_api.runtime.pseudonym``; workers may not import ``services/api``):
 ``NS_AUTH_PSEUDONYM_KEY`` plus ``NS_AUTH_PSEUDONYM_KEY_REFERENCE`` from the platform's Key Vault
-reference, or, only when ``NS_ENV=local``, the fixed public development key.
+reference, or, only when ``NS_ENV=local``, the fixed public development key. On another
+``NS_PLATFORM`` outside local both sides read the key through the platform's secret reader and
+refuse a key value in the environment (PRP-94).
 """
 
 from __future__ import annotations
@@ -42,8 +44,10 @@ from neurosphere_core.auth.scope import (
     ScopeDeriver,
 )
 from neurosphere_core.auth.scope.pseudonym import MIN_KEY_BYTES
-from neurosphere_core.cloud import Settings
-from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.cloud import Settings, load_settings
+from neurosphere_core.errors import InvalidSchemaError, NeuroSphereError
+from neurosphere_core.platform.secret_refs import deployment_target, read_named_secret
+from neurosphere_core.platform.target import DeploymentTarget
 from pydantic import ValidationError
 
 from neurosphere_workers.projections.catalog import WorkloadScopeProvider
@@ -75,7 +79,30 @@ _CLAIMS_LIFETIME: Final = timedelta(hours=1)
 _AUDIENCE: Final = "neurosphere-worker"
 
 
+def _read_key(auth: AuthSettings, target: DeploymentTarget) -> PseudonymKey:
+    """The key from the platform's secret reader; no value is taken from a setting."""
+    if auth.pseudonym_key is not None and auth.pseudonym_key.get_secret_value():
+        raise RoleConfigError("static_credential_refused")
+    if auth.pseudonym_key_reference is None:
+        raise RoleConfigError("pseudonym_key_reference_missing")
+    try:
+        value = read_named_secret(auth.pseudonym_key_reference, load_settings())
+        return PseudonymKey(
+            value.get_secret_value().encode("utf-8"),
+            reference=auth.pseudonym_key_reference,
+            platform=target.value,
+        )
+    except (InvalidSchemaError, ValueError):  # no such reference here, or too short
+        reason = "pseudonym_key_invalid"
+    except NeuroSphereError:
+        reason = "pseudonym_key_unavailable"
+    raise RoleConfigError(reason)
+
+
 def resolve_pseudonym_key(auth: AuthSettings, *, env: str) -> PseudonymKey:
+    target = deployment_target()
+    if target is not DeploymentTarget.AZURE and env != "local":
+        return _read_key(auth, target)
     secret = auth.pseudonym_key
     value = secret.get_secret_value() if secret is not None else ""
     if not value:

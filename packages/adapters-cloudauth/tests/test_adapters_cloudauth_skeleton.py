@@ -15,14 +15,15 @@ def test_module_imports() -> None:
     assert importlib.import_module(MODULE + ".registration") is not None
 
 
-def test_register_leaves_empty_registry_empty() -> None:
+def test_register_serves_every_target_but_azure() -> None:
     registration = importlib.import_module(MODULE + ".registration")
-    assert callable(registration.register)
     registry = BackendRegistry()
     registration.register(registry)
     for target in importlib.import_module("neurosphere_core.platform._names").DeploymentTarget:
         backends = registry.for_target(target)
-        assert not any(backends.supports(port) for port in PortName)
+        served = {port for port in PortName if backends.supports(port)}
+        ours = {PortName.secret_reader, PortName.token_provider}
+        assert served == (set() if target.value == "azure" else ours)
 
 
 def test_entry_point_is_declared() -> None:

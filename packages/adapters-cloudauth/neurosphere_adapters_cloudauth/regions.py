@@ -1,11 +1,14 @@
 """The regions a host name may be built from. A region outside these lists is refused.
 
 AWS: the 34 commercial regions of
-https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html
-(read 2026-12-21). GovCloud and China are separate partitions and are not listed: Government is
-Azure-only. Google hosts carry no region here; the list bounds the location of a Cloud KMS key.
-Google regions: https://docs.cloud.google.com/compute/docs/regions-zones (read 2026-12-21), plus
-``global`` and the multi-regions ``us``, ``europe`` and ``asia``.
+https://docs.aws.amazon.com/global-infrastructure/latest/regions/aws-regions.html (read 2026-12-21)
+and ``sa-west-1``, which only the service endpoint tables list (for example
+https://docs.aws.amazon.com/general/latest/gr/asm.html). GovCloud and China are separate partitions
+and are not listed: Government is Azure-only.
+
+Google hosts carry no region here; the list bounds the location of a Cloud KMS key: the regions of
+https://docs.cloud.google.com/compute/docs/regions-zones (read 2026-12-21), ``global`` and the
+multi-regions ``us``, ``europe`` and ``asia``.
 """
 
 from __future__ import annotations
@@ -20,7 +23,8 @@ AWS_REGIONS: Final = frozenset(
         "ap-southeast-5 ap-southeast-4 ap-south-1 ap-southeast-6 ap-northeast-3 ap-northeast-2 "
         "ap-southeast-1 ap-southeast-2 ap-east-2 ap-southeast-7 ap-northeast-1 ca-central-1 "
         "ca-west-1 eu-central-1 eu-west-1 eu-west-2 eu-south-1 eu-west-3 eu-south-2 eu-north-1 "
-        "eu-central-2 il-central-1 mx-central-1 me-south-1 me-central-1 sa-east-1"
+        "eu-central-2 il-central-1 mx-central-1 me-south-1 me-central-1 sa-east-1 "
+        "sa-west-1"
     ).split()
 )
 

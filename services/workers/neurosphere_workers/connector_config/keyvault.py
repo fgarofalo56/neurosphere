@@ -18,8 +18,10 @@ from typing import Any, Final, Protocol
 import httpx
 from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
 from neurosphere_core.admin.connectors import parse_key_vault_secret
-from neurosphere_core.cloud import CloudName, profile_for
+from neurosphere_core.cloud import CloudName, load_settings, profile_for
 from neurosphere_core.errors import NeuroSphereError
+from neurosphere_core.platform.ports.secrets import SecretReader
+from neurosphere_core.platform.secret_refs import open_secret_reader
 from pydantic import SecretStr
 
 __all__ = [
@@ -28,6 +30,7 @@ __all__ = [
     "ConnectorCredentialUnavailableError",
     "CredentialFactory",
     "KeyVaultSecretReader",
+    "PlatformSecretReader",
     "SecretReader",
     "TokenProvider",
     "WorkloadCredential",
@@ -62,10 +65,6 @@ class ConnectorCredentialUnavailableError(Exception):
 
     def __init__(self) -> None:
         super().__init__(REASON)
-
-
-class SecretReader(Protocol):
-    async def read(self, reference: CredentialReference) -> SecretStr: ...
 
 
 class WorkloadCredential(Protocol):
@@ -163,3 +162,18 @@ class KeyVaultSecretReader:
         if not isinstance(value, str) or not value:
             raise ConnectorCredentialUnavailableError
         return SecretStr(value)
+
+
+class PlatformSecretReader:
+    """The registered ``secret_reader`` of a non-Azure platform with this module's one error.
+
+    The reader is opened per read, so its identity is used only while a role resolves a secret.
+    """
+
+    async def read(self, reference: CredentialReference) -> SecretStr:
+        try:
+            reader = open_secret_reader(load_settings())
+            return await reader.read(reference)
+        except NeuroSphereError:
+            pass  # raised below, so that nothing of the provider is on the chain
+        raise ConnectorCredentialUnavailableError

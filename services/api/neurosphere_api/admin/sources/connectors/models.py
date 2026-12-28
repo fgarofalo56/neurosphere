@@ -25,6 +25,14 @@ class CredentialView(BaseModel):
     kind: str
     secret_uri: str | None = None
     managed_identity_client_id: str | None = None
+    # Names of a secret on AWS, Google Cloud or Kubernetes (PRP-94); never a value.
+    secret_arn: str | None = None
+    secret_version_name: str | None = None
+    kubernetes_secret_name: str | None = None
+    kubernetes_secret_key: str | None = None
+    vault_mount: str | None = None
+    vault_path: str | None = None
+    vault_key: str | None = None
 
 
 class ConnectorView(BaseModel):
@@ -48,6 +56,8 @@ class ConnectorPage(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     items: list[ConnectorView]
+    #: The credential reference kinds this deployment can resolve (from ``NS_PLATFORM``).
+    credential_kinds: list[str] = Field(default_factory=list)
 
 
 def view(document: AdminConfigDocument, warnings: tuple[str, ...] = ()) -> ConnectorView:
@@ -67,6 +77,13 @@ def view(document: AdminConfigDocument, warnings: tuple[str, ...] = ()) -> Conne
             kind=credential.kind,
             secret_uri=credential.secret_uri,
             managed_identity_client_id=credential.managed_identity_client_id,
+            secret_arn=credential.secret_arn,
+            secret_version_name=credential.secret_version_name,
+            kubernetes_secret_name=credential.kubernetes_secret_name,
+            kubernetes_secret_key=credential.kubernetes_secret_key,
+            vault_mount=credential.vault_mount,
+            vault_path=credential.vault_path,
+            vault_key=credential.vault_key,
         ),
         enabled=body.enabled,
         status=document.status,

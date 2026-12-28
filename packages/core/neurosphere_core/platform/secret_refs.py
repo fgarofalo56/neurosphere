@@ -28,7 +28,12 @@ from typing import TYPE_CHECKING, Final, NoReturn, cast
 from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
 from pydantic import SecretStr, ValidationError
 
-from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
+from neurosphere_core.errors import (
+    DependencyTransientError,
+    InvalidSchemaError,
+    NeuroSphereError,
+    ValidationIssue,
+)
 from neurosphere_core.platform._names import DeploymentTarget
 
 if TYPE_CHECKING:
@@ -39,7 +44,9 @@ __all__ = [
     "REFERENCE_INVALID",
     "SECRET_KINDS",
     "accepted_credential_kinds",
+    "deployment_target",
     "open_secret_reader",
+    "read_named_secret",
     "read_secret_blocking",
     "reference_from_text",
 ]
@@ -64,6 +71,14 @@ def accepted_credential_kinds(platform: DeploymentTarget | str) -> frozenset[str
     if target is DeploymentTarget.AZURE:
         return SECRET_KINDS[target] | {"managed_identity"}
     return SECRET_KINDS[target]
+
+
+def deployment_target(environ: Mapping[str, str] | None = None) -> DeploymentTarget:
+    """``NS_PLATFORM`` alone, for a caller that has no ``Settings`` object. An unknown value raises
+    ``ValueError``, as ``Settings`` does."""
+    env = os.environ if environ is None else environ
+    raw = next((v for k, v in env.items() if k.upper() == "NS_PLATFORM"), "").strip()
+    return DeploymentTarget(raw.lower()) if raw else DeploymentTarget.AZURE
 
 
 def _refuse(detail: str) -> NoReturn:
@@ -155,3 +170,21 @@ def read_secret_blocking(reader: SecretReader, reference: CredentialReference) -
 
     threading.Thread(target=run, name="secret-read", daemon=True).start()
     return done.result(timeout=BLOCKING_DEADLINE_SECONDS)
+
+
+def read_named_secret(
+    text: str, settings: Settings, environ: Mapping[str, str] | None = None
+) -> SecretStr:
+    """The secret ``text`` names, read once through the target's reader (blocking, not Azure).
+
+    ``NeuroSphereError`` with a reason code when it cannot be read; there is no other source.
+    """
+    reference = reference_from_text(text, platform=settings.platform)
+    reader = open_secret_reader(settings, environ)
+    try:
+        return read_secret_blocking(reader, reference)
+    except NeuroSphereError:
+        raise
+    except Exception:  # noqa: S110 - a timeout; raised below without a chain
+        pass
+    raise DependencyTransientError("the secret could not be read", reason="credential_unavailable")
