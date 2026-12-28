@@ -36,6 +36,7 @@ from pydantic import BaseModel, ValidationError
 
 from neurosphere_core.admin.models import (
     ADMIN_CONFIG_SCHEMA_VERSION,
+    AZURE_KINDS,
     AdminBody,
     CloudName,
     validate_admin_body,
@@ -184,6 +185,10 @@ class AdminConfigRepository(Protocol):
 class AdminConfigStoreBase(ABC):
     """Shared validation, versioning and precondition rules over four storage primitives."""
 
+    #: The credential kinds this deployment can resolve; a store off Azure sets its platform's
+    #: (``neurosphere_core.platform.secret_refs.accepted_credential_kinds``).
+    accepted_kinds: frozenset[str] = AZURE_KINDS
+
     def __init__(self, *, cloud: CloudName | None = None, clock: Clock | None = None) -> None:
         self._cloud: CloudName | None = cloud
         self._clock: Clock = clock or _utc_now
@@ -240,7 +245,13 @@ class AdminConfigStoreBase(ABC):
         )
 
     def _body(self, kind: str, body: Mapping[str, Any] | BaseModel, customer_id: str) -> AdminBody:
-        return validate_admin_body(kind, body, customer_id=customer_id, cloud=self._cloud)
+        return validate_admin_body(
+            kind,
+            body,
+            customer_id=customer_id,
+            cloud=self._cloud,
+            accepted_kinds=self.accepted_kinds,
+        )
 
     async def create(
         self,

@@ -29,7 +29,7 @@ from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_contracts.admin.v1.producer_record import ProducerRecord
 from pydantic import BaseModel
 
-from neurosphere_core.admin.connectors.references import check_credential_reference
+from neurosphere_core.admin.connectors.references import AZURE_KINDS, check_credential_reference
 from neurosphere_core.admin.models import CloudName, validate_admin_body
 from neurosphere_core.admin.store import DEFAULT_LIST_LIMIT, AdminConfigRepository
 from neurosphere_core.errors import (
@@ -114,9 +114,14 @@ def _check_setting_values(config: ConnectorConfig) -> None:
 
 
 def _as_config(
-    body: Mapping[str, Any] | BaseModel, customer_id: str, cloud: CloudName
+    body: Mapping[str, Any] | BaseModel,
+    customer_id: str,
+    cloud: CloudName,
+    accepted_kinds: frozenset[str],
 ) -> ConnectorConfig:
-    model = validate_admin_body(CONNECTOR_KIND, body, customer_id=customer_id, cloud=cloud)
+    model = validate_admin_body(
+        CONNECTOR_KIND, body, customer_id=customer_id, cloud=cloud, accepted_kinds=accepted_kinds
+    )
     assert isinstance(model, ConnectorConfig)
     return model
 
@@ -130,17 +135,20 @@ class ConnectorConfigAdmin:
         *,
         cloud: CloudName,
         validators: Mapping[str, ConnectorKindValidator],
+        accepted_kinds: frozenset[str] = AZURE_KINDS,
     ) -> None:
         self._repository = repository
         self._cloud: CloudName = cloud
         self._validators = dict(validators)
+        #: The credential kinds this deployment can resolve (``NS_PLATFORM``).
+        self.accepted_kinds = accepted_kinds
 
     # -- validation ---------------------------------------------------------------------------
 
     async def _validate(
         self, customer_id: str, body: Mapping[str, Any] | BaseModel
     ) -> tuple[ConnectorConfig, tuple[str, ...]]:
-        config = _as_config(body, customer_id, self._cloud)
+        config = _as_config(body, customer_id, self._cloud, self.accepted_kinds)
         _check_setting_values(config)
         if config.credential is None:
             # The contract allows null, but the shipped Cosmos twin drops null members on write
@@ -148,7 +156,9 @@ class ConnectorConfigAdmin:
             raise _issue(
                 "/credential", "a credential reference is required", "connector_credential_required"
             )
-        check_credential_reference(config.credential, self._cloud)
+        check_credential_reference(
+            config.credential, self._cloud, accepted_kinds=self.accepted_kinds
+        )
         validator = self._validators.get(config.connector_kind)
         if validator is None:
             raise _issue("/connector_kind", "no validator for this kind", "connector_kind_unknown")

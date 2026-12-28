@@ -14,13 +14,16 @@ what PRP-90 registers. The API's ``api_audit_search_store`` is supplied by the A
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractAsyncContextManager
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final, cast
 
 from neurosphere_core.errors import NeuroSphereError
 from neurosphere_core.platform._names import DeploymentTarget
+from neurosphere_core.platform.auth_hooks import ANALYTICS_POOL
 from neurosphere_core.platform.errors import PortUnavailableError
 from neurosphere_core.platform.registry import BackendContext, Backends, PortName
+from neurosphere_core.platform.secret_refs import accepted_credential_kinds
 from neurosphere_core.platform.startup import PLATFORM_STARTUP
 
 from neurosphere_adapters_postgres.registry.composition import (
@@ -38,6 +41,7 @@ if TYPE_CHECKING:
     from neurosphere_adapters_postgres.foundation.audit import PostgresAuditStore
     from neurosphere_adapters_postgres.foundation.policy import PostgresPolicyRepository
     from neurosphere_adapters_postgres.foundation.revocation import PostgresRevocationStore
+    from neurosphere_adapters_postgres.pool import PgDatabase
 
 __all__ = ["STEP", "TARGETS", "PostgresStartup", "WorkerPort", "register"]
 
@@ -158,7 +162,10 @@ def _admin_config(
 ) -> PostgresAdminConfigRepository:
     from neurosphere_adapters_postgres.foundation.admin_config import PostgresAdminConfigRepository
 
-    return PostgresAdminConfigRepository(database_of(ctx, backends), **options)
+    repository = PostgresAdminConfigRepository(database_of(ctx, backends), **options)
+    # Only references a reader of this platform can resolve may be stored (PRP-94).
+    repository.accepted_kinds = accepted_credential_kinds(ctx.settings.platform)
+    return repository
 
 
 def _admin_config_store(ctx: BackendContext, backends: Backends) -> object:
@@ -204,6 +211,34 @@ def _worker_policy_stack_stores(ctx: BackendContext, backends: Backends) -> obje
         _policy(ctx, backends, options, "policy_container"),
         _revocation(ctx, backends, options, "revocation_container"),
     )
+
+
+# -- analytics -------------------------------------------------------------------------------------
+
+
+class _AnalyticsPool:
+    """The composition's database in the shape ``PostgresStatementExecutor`` acquires from."""
+
+    def __init__(self, db: PgDatabase) -> None:
+        self._db = db
+
+    def acquire(self) -> AbstractAsyncContextManager[Any]:
+        return self._db.connection()
+
+
+def _analytics_pool(ctx: BackendContext, backends: Backends) -> object:
+    """``async () -> pool`` for the PostgreSQL analytics executor (PRP-94).
+
+    The one database of the composition, so analytics signs in like every store and adds no pool.
+    The executor opens a read-only transaction with its own statement timeout per statement.
+    """
+    options_of(ctx, (), "analytics_pool")
+    pool = _AnalyticsPool(shared_database(ctx, backends))
+
+    async def factory() -> _AnalyticsPool:
+        return pool
+
+    return factory
 
 
 # -- startup ---------------------------------------------------------------------------------------
@@ -269,6 +304,7 @@ _FACTORIES: Final[Mapping[PortName, _Factory]] = {
     cast(PortName, WorkerPort.admin_config): _worker_admin_config,
     cast(PortName, WorkerPort.policy_stack_stores): _worker_policy_stack_stores,
     PLATFORM_STARTUP: _platform_startup,
+    ANALYTICS_POOL: _analytics_pool,
 }
 
 

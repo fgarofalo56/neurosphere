@@ -3,7 +3,9 @@
 ``pseudonym = "p-" + HMAC-SHA256(key, tenant_id + ":" + object_id)`` in lowercase hex. The key is
 resolved from a vault by the caller (managed identity in production) and injected as a
 ``PseudonymKey``; it is never read from a file here, and neither the key material nor the raw
-object id is ever logged, rendered by ``repr`` or placed in an exception message. The ``:``
+object id is ever logged, rendered by ``repr`` or placed in an exception message. On Azure the
+reference is a Key Vault secret URI; on another ``platform`` it is the text of any secret reference
+that platform can read (``neurosphere_core.platform.secret_refs``), and ``repr`` hides it. The ``:``
 separator keeps the input unambiguous even though tenant ids are fixed-length GUIDs.
 """
 
@@ -34,18 +36,34 @@ _TYPE_SEGMENT: Final[dict[PrincipalKind, str]] = {
 }
 
 
+def _readable_on(platform: str, reference: str) -> bool:
+    # Lazy: the reference grammar lives in the admin package, which imports this one.
+    from neurosphere_core.errors import InvalidSchemaError
+    from neurosphere_core.platform.secret_refs import reference_from_text
+
+    try:
+        reference_from_text(reference, platform=platform)
+    except InvalidSchemaError:
+        return False
+    return True
+
+
 class PseudonymKey:
     """HMAC key material plus the vault reference it was resolved from. Opaque by design."""
 
-    __slots__ = ("_material", "_reference")
+    __slots__ = ("_material", "_reference", "_shown")
 
-    def __init__(self, material: bytes, *, reference: str) -> None:
+    def __init__(self, material: bytes, *, reference: str, platform: str = "azure") -> None:
         if not isinstance(material, bytes) or len(material) < MIN_KEY_BYTES:
             raise ValueError(f"pseudonym key must be at least {MIN_KEY_BYTES} bytes")
-        if _VAULT_REFERENCE_RE.fullmatch(reference) is None:
-            raise ValueError("pseudonym key reference must be a Key Vault secret URI")
+        if platform == "azure":
+            if _VAULT_REFERENCE_RE.fullmatch(reference) is None:
+                raise ValueError("pseudonym key reference must be a Key Vault secret URI")
+        elif not _readable_on(platform, reference):
+            raise ValueError("pseudonym key reference must name a secret this platform can read")
         self._material = material
         self._reference = reference
+        self._shown = reference if platform == "azure" else "..."
 
     @property
     def reference(self) -> str:
@@ -55,7 +73,7 @@ class PseudonymKey:
         return hmac.new(self._material, message, hashlib.sha256).hexdigest()
 
     def __repr__(self) -> str:
-        return f"PseudonymKey(reference={self._reference!r})"
+        return f"PseudonymKey(reference={self._shown!r})"
 
     __str__ = __repr__
 
