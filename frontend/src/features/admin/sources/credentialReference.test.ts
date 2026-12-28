@@ -83,7 +83,19 @@ describe("credential references", () => {
     for (const value of VALUES) {
       expect(credentialProblem({ kind, value })).toContain("never accepted");
     }
-    expect(credentialProblem({ kind, value: "" })).toContain("never accepted");
+  });
+
+  it("only a managed identity may be empty: the system-assigned one", () => {
+    for (const kind of KINDS.filter((k) => k !== "managed_identity")) {
+      expect(credentialProblem({ kind, value: "" })).toContain("never accepted");
+    }
+    expect(credentialProblem({ kind: "managed_identity", value: "" })).toBeUndefined();
+    expect(toReference({ kind: "managed_identity", value: " " })).toEqual({
+      kind: "managed_identity",
+    });
+    expect(describeReference({ kind: "managed_identity" })).toBe(
+      "Managed identity: system-assigned",
+    );
   });
 
   it.each(KINDS)("%s refuses the reference of another kind", (kind) => {

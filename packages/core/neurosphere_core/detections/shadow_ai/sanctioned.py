@@ -99,6 +99,8 @@ class SanctionedResolver:
 class AliasResolver(Protocol):
     async def resolve_alias(self, scope: Any, key: AliasKey) -> str | None: ...
 
+    async def get_entity(self, scope: Any, entity_id: str) -> Any: ...
+
 
 class RepositoryAliasLookup:
     """Catalog alias lookup through ``CatalogRepository.resolve_alias`` with the worker scope."""
@@ -126,7 +128,12 @@ class RepositoryAliasLookup:
                 for source in self._sources:
                     for kind in _ALIAS_KINDS:
                         key = AliasKey(alias_source_id=source, alias_kind=kind, alias_value=app_id)
-                        if await self._repo.resolve_alias(scope, key) is not None:
+                        entity_id = await self._repo.resolve_alias(scope, key)
+                        if entity_id is None:
+                            continue
+                        # A draft (for example one a connector discovered) sanctions nothing.
+                        entity = await self._repo.get_entity(scope, entity_id)
+                        if entity is not None and entity.lifecycle_status == "active":
                             matched.add(app_id)
         except Exception as exc:
             logger.warning(

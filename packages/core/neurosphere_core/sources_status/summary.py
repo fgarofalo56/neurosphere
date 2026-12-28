@@ -131,6 +131,12 @@ def _state_for(
     enabled: bool,
     gateways: Sequence[GatewayHealth] | None,
 ) -> tuple[SourceState, str | None]:
+    """The state of one source from its stored run and, for gateways, the registrations.
+
+    With no stored run, a gateway whose poll status is not healthy shows ``failing`` from the
+    registration alone. The registrations are only those in domains the caller can read, so two
+    callers can see different gateway states; this is deliberate.
+    """
     polled, gateway_failing = (
         _gateway_evidence(gateways) if kind == "gateway_poll" else (False, False)
     )

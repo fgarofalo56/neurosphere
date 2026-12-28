@@ -115,6 +115,8 @@ export function credentialProblem(draft: CredentialDraft): string | undefined {
   if (looksLikeAValue(value)) {
     return `This looks like a credential itself. Enter a reference to it. ${NEVER}`;
   }
+  // An empty client id means the worker's system-assigned identity.
+  if (draft.kind === "managed_identity" && value === "") return undefined;
   const spec = KIND_SPECS[draft.kind];
   const dotted = draft.kind === "vault_kv" && /(?:^|[/#])\.{1,2}(?:[/#]|$)/.test(value);
   return spec.pattern.test(value) && !dotted ? undefined : spec.problem;
@@ -129,7 +131,9 @@ export function toReference(draft: CredentialDraft): CredentialReference | null 
     case "key_vault_secret":
       return { kind: "key_vault_secret", secret_uri: value };
     case "managed_identity":
-      return { kind: "managed_identity", managed_identity_client_id: value };
+      return value === ""
+        ? { kind: "managed_identity" }
+        : { kind: "managed_identity", managed_identity_client_id: value };
     case "aws_secrets_manager":
       return { kind: "aws_secrets_manager", secret_arn: value };
     case "gcp_secret_manager":
@@ -174,5 +178,7 @@ export function fromReference(ref: CredentialReference | null | undefined): Cred
 /** Short text for a table cell. */
 export function describeReference(ref: CredentialReference | null | undefined): string {
   if (ref === null || ref === undefined) return "None";
-  return `${KIND_SPECS[ref.kind].short}: ${referenceText(ref)}`;
+  const text = referenceText(ref);
+  const shown = ref.kind === "managed_identity" && text === "" ? "system-assigned" : text;
+  return `${KIND_SPECS[ref.kind].short}: ${shown}`;
 }

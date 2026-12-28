@@ -185,6 +185,6 @@ async def test_list_edges_by_domain_pages_and_scopes(database: DatabaseProxy) ->
         outside = await repo.list_edges_by_domain(
             narrow, dom_b, EdgeFilter(), PageRequest(page_size=5)
         )
-        assert outside.items == []
+        assert outside.items == ()
     finally:
         await database.delete_container(container.id)

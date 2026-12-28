@@ -165,7 +165,10 @@ async def test_a_day_over_the_page_cap_is_a_gap_not_a_partial_count() -> None:
     ctx, sink = context(rec, cfg=config(settings={"consent_enabled": False}))
     result = await connector().collect(ctx)
     assert result.reason == "sign_ins_day_truncated"
-    assert sink.reports == []
+    # The day is stored as unknown (null), never as a partial count and never as 0.
+    assert sink.reports
+    assert all(metric(r, "sign_ins") == (None, None) for r in sink.reports)
+    assert all(metric(r, "active_users") == (None, None) for r in sink.reports)
     assert result.watermark == datetime(2026, 12, 19, tzinfo=UTC)
 
 
@@ -177,7 +180,7 @@ async def test_a_paging_link_to_another_host_is_not_followed() -> None:
     result = await connector().collect(ctx)
     assert rec.hosts == {"graph.microsoft.com"}
     assert result.reason == "sign_ins_day_truncated"
-    assert sink.reports == []
+    assert all(metric(r, "sign_ins") == (None, None) for r in sink.reports)
 
 
 async def test_paging_follows_next_links_on_the_same_host() -> None:
@@ -315,3 +318,18 @@ async def test_error_paths_carry_no_person_data_or_token(
         text = result.model_dump_json()
     for marker in MARKERS:
         assert marker not in text + caplog.text + sink.dump()
+
+
+async def test_a_resume_point_past_the_lookback_reports_a_retention_gap() -> None:
+    rec = Recorder(graph(sign_ins=day_sign_ins(APP.app_id, users=6)))
+    ctx, _ = context(rec, since=SINCE - timedelta(days=30))
+    result = await connector().collect(ctx)
+    assert result.reason == "retention_gap"
+
+
+async def test_with_sign_ins_off_the_sign_in_resume_point_does_not_move() -> None:
+    rec = Recorder(graph())
+    ctx, sink = context(rec, cfg=config(settings={"sign_ins_enabled": False}))
+    result = await connector().collect(ctx)
+    assert result.watermark == SINCE
+    assert len({r.period_start.root for r in sink.reports}) <= 1

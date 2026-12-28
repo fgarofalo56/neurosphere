@@ -18,7 +18,10 @@ from neurosphere_workers.connector_runner.reasons import (
     TOKEN_UNAVAILABLE,
     reason_of,
 )
-from neurosphere_workers.connector_runner.tokens import ManagedIdentityTokens
+from neurosphere_workers.connector_runner.tokens import (
+    ManagedIdentityTokens,
+    managed_identity_factory,
+)
 
 from .connector_runner_support import (
     CUSTOMER,
@@ -211,3 +214,84 @@ async def test_a_run_context_built_by_the_runner_exposes_tokens() -> None:
     await run_once(world.runner([make_descriptor(collect=collect)], [make_config()]))
     assert isinstance(seen[0], ManagedIdentityTokens)
     assert repr(seen[0]) == "ManagedIdentityTokens(...)"
+
+
+async def test_no_client_id_means_the_system_assigned_identity() -> None:
+    factory = Factory(FakeClock())
+    config = _with(CredentialReference.model_validate({"kind": "managed_identity"}))
+    await _tokens(config, factory).get(SCOPE)
+    assert factory.calls[0]["client_id"] is None
+
+
+@pytest.fixture
+def ambient(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Credentials in the environment that a managed identity reference must not pick up."""
+    for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_SECRET", "AZURE_USERNAME"):
+        monkeypatch.setenv(name, "ambient")
+
+
+@pytest.mark.parametrize("client_id", [None, CLIENT_ID])
+@pytest.mark.parametrize(
+    ("cloud", "authority"),
+    [
+        (CloudName.COMMERCIAL, "login.microsoftonline.com"),
+        (CloudName.GOVERNMENT, "login.microsoftonline.us"),
+    ],
+)
+async def test_connector_tokens_use_the_referenced_identity_and_no_ambient_credential(
+    ambient: None,
+    monkeypatch: pytest.MonkeyPatch,
+    client_id: str | None,
+    cloud: CloudName,
+    authority: str,
+) -> None:
+    built: list[tuple[str, dict[str, Any]]] = []
+    clock = FakeClock()
+
+    def record(name: str) -> Any:
+        def build(**kwargs: Any) -> FakeCredential:
+            built.append((name, kwargs))
+            return FakeCredential([{}], clock, False)
+
+        return build
+
+    for name in ("DefaultAzureCredential", "ManagedIdentityCredential"):
+        monkeypatch.setattr(f"azure.identity.{name}", record(name))
+    reference = CredentialReference(kind="managed_identity", managed_identity_client_id=client_id)
+    tokens = ManagedIdentityTokens(
+        config=_with(reference),
+        descriptor=dataclasses.replace(make_descriptor(), token_scopes=(SCOPE,)),
+        cloud=cloud,
+        clock=clock,
+    )
+    await tokens.get(SCOPE)
+    assert built == [
+        ("ManagedIdentityCredential", {"client_id": client_id, "authority": authority})
+    ]
+
+
+def test_the_sdk_accepts_the_arguments_and_logs_no_ambient_client_id(
+    ambient: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from azure.identity import ManagedIdentityCredential
+
+    for name in ("IDENTITY_ENDPOINT", "MSI_ENDPOINT", "AZURE_FEDERATED_TOKEN_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    with caplog.at_level(logging.INFO, logger="azure.identity"):
+        credential = managed_identity_factory("login.microsoftonline.us", None)
+    credential.close()
+    assert isinstance(credential, ManagedIdentityCredential)
+    # The SDK names the identity it chose; with none it is the system-assigned one.
+    assert [r.getMessage() for r in caplog.records] == ["ManagedIdentityCredential will use IMDS"]
+
+
+def test_on_aks_the_pods_workload_identity_is_used(
+    ambient: None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    for name in ("IDENTITY_ENDPOINT", "MSI_ENDPOINT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AZURE_AUTHORITY_HOST", "https://login.microsoftonline.us/")
+    monkeypatch.setenv("AZURE_FEDERATED_TOKEN_FILE", "unused")
+    with caplog.at_level(logging.INFO, logger="azure.identity"):
+        managed_identity_factory("login.microsoftonline.us", None).close()
+    assert "workload identity with client_id: ambient" in caplog.text

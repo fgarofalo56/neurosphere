@@ -174,6 +174,27 @@ describe("admin-sources mock", () => {
     ).toBe(false);
   });
 
+  it("takes a managed identity with or without a client id, as the API does", async () => {
+    const create = (id: string, credential: Body) =>
+      call("POST", C, {
+        body: {
+          connector_id: id,
+          connector_kind: "otel",
+          domain_ids: ["d"],
+          settings: {},
+          credential,
+          enabled: true,
+        },
+      });
+    const kind = "managed_identity";
+    const client = "6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5";
+    expect((await create("mi-a", { kind })).status).toBe(201);
+    expect((await create("mi-b", { kind, managed_identity_client_id: null })).status).toBe(201);
+    expect((await create("mi-c", { kind, managed_identity_client_id: client })).status).toBe(201);
+    const bad = await create("mi-d", { kind, managed_identity_client_id: "not-a-guid" });
+    expect(bad.status).toBe(422);
+  });
+
   it("reports, grants and revokes worker access in the real response shape (issue #540)", async () => {
     const path = `${C}/${SOURCES_CONNECTOR_ID}/worker-access`;
     const before = await call("GET", path);

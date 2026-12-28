@@ -207,6 +207,8 @@ async def _usage(run: _Run) -> None:
         run.fail(result.reason)
         run.done(None)
         return
+    # per_user=True means the vendor can group by actor (the schema's meaning). This connector
+    # never asks for that grouping and stores no per-person figure (GD-3); the same for cost.
     for day in sorted(result.usage):
         metrics = analytics.usage_metrics(result.usage[day])
         await run.emit("usage", "anthropic_claude", day, metrics, per_user=True)

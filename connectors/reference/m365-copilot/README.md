@@ -26,6 +26,7 @@ optionally `usage_period` (D7, D28, D90, D180), `usage_enabled` and `audit_enabl
 
 Settings are on unless set to false. One report is emitted per usage refresh and per non-empty
 audit window; the period of an audit report is the window in which Microsoft made the content
-available, not the time of the events. A window over the blob or page cap is skipped as a recorded
-gap (`audit_window_truncated`). The operator live gate is `live_check.py` (refuses without
+available, not the time of the events. A window over the blob or page cap is read again in slices
+when the run has requests left, and is otherwise a recorded gap (`audit_window_truncated`). Hours
+older than the 6-day lookback are a recorded gap too (`retention_gap`). The operator live gate is `live_check.py` (refuses without
 `NS_LIVE_APPROVED=1`, a budget, an operator and a tenant).

@@ -92,6 +92,8 @@ class _AppSummary:
     consent_user: Count
     sign_ins_source: bool
     consent_source: bool
+    #: Observed days whose sign-ins are unknown (a truncated read, or sign-ins switched off).
+    unknown_days: int = 0
 
     @property
     def seen(self) -> bool:
@@ -132,6 +134,7 @@ def _summarise(rows: list[AiAppObservation]) -> _AppSummary:
         consent_user=latest.consent_user if latest else Count(),
         sign_ins_source=any(r.sign_ins.known or r.users.known for r in rows),
         consent_source=latest is not None,
+        unknown_days=sum(1 for r in rows if not r.users.known and r.sign_ins.value is None),
     )
 
 
@@ -181,6 +184,16 @@ class ShadowAiIdentityRule:
                 sources=_sources(False, False),
             )
         summaries = sorted((_summarise(rows) for rows in by_app.values()), key=lambda s: s.key)
+        if not any(s.sign_ins_source or s.consent_source for s in summaries):
+            # Every stored day is unknown: that is not an evaluation either.
+            return ShadowAiIdentityResult(
+                rule_id=self.rule_id,
+                coverage=CoverageStatus.NOT_EVALUATED,
+                reason=REASON_IDENTITY_NOT_COLLECTED,
+                truncated=read.truncated,
+                skipped_invalid=read.skipped_invalid,
+                sources=_sources(False, False),
+            )
         seen = [s for s in summaries if s.seen]
         skipped: dict[str, int] = defaultdict(int)
         skipped["not_seen_in_window"] = len(summaries) - len(seen)
@@ -208,7 +221,9 @@ class ShadowAiIdentityRule:
             rule_id=self.rule_id,
             # Cloud-app discovery is never collected, so the result is always partial.
             coverage=CoverageStatus.PARTIAL,
-            reason=sanctioned.reason if not sanctioned.catalog_checked else None,
+            reason=sanctioned.reason
+            if not sanctioned.catalog_checked
+            else ("usage_read_truncated" if read.truncated else None),
             findings=tuple(findings),
             truncated=read.truncated,
             skipped_invalid=read.skipped_invalid,
@@ -235,6 +250,8 @@ class ShadowAiIdentityRule:
             *(f"source:{name}={status}" for name, status in sources.items()),
             f"catalog_check:{'ok' if catalog_checked else 'unavailable'}",
         ]
+        if summary.unknown_days:
+            evidence.append(f"unknown_days:{summary.unknown_days}")
         return Finding(
             rule_id=self.rule_id,
             rule_version=RULE_SHADOW_AI_IDENTITY_VERSION,

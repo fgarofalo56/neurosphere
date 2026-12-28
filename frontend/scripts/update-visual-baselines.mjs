@@ -56,7 +56,9 @@ const containerScript = [
   'if [ "$NS_VISUAL_MODE" = "check" ]; then',
   "  pnpm exec playwright test --project=visual --reporter=line --update-snapshots=none",
   "else",
-  "  pnpm exec playwright test --project=visual --reporter=line --update-snapshots",
+  // "all": the default rewrites only failing images, so a change under the 1% tolerance kept
+  // its old baseline (#527).
+  "  pnpm exec playwright test --project=visual --reporter=line --update-snapshots=all",
   "  mkdir -p /out",
   "  cp -R tests/e2e/visual/__screenshots__/. /out/",
   "fi",

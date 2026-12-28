@@ -16,6 +16,10 @@ worker replicas never run the same config at once.
 
 What it cannot do:
 
+- **No run-now.** There is no way to start one config on demand. A run that fails because a
+  dependency is unavailable (a reason ending `_unavailable` other than a credential or salt one,
+  `dependency_transient` or `connector_unreachable`) is retried after the backoff, up to five times
+  in a row. Any other failure, and a dependency that stays down, waits the full interval.
 - **No hot reload.** The configs are read once at start. A change to a config, a salt or a
   descriptor applies after the worker restarts.
 - **No write connectors.** A descriptor with mode `write` (`github_issues`) is never scheduled. Its
@@ -108,7 +112,11 @@ is refused with `connector_credential_kind_unsupported`.
 - `managed_identity`: the runner mints a token only for a scope the descriptor declares in its
   `token_scopes`. An undeclared scope is refused with `connector_scope_not_declared`. Any failure
   to get a token is `connector_credential_unavailable`. No token, scope or client id is logged or
-  stored.
+  stored. Give `managed_identity_client_id` for a user-assigned identity. Leave it out to use the
+  worker's system-assigned identity, which needs the vendor permissions granted to it. On AKS,
+  leaving it out means the pod's workload identity, taken from `AZURE_CLIENT_ID`. The hosted
+  profile has a system-assigned identity and grants it no vendor permission, and it does not run the
+  `connector_runner`, `alerting` or `detections` roles.
 
 A connector that emits events also needs a producer registered in the producer admin page. Without
 one the posts are rejected (`events_rejected`).

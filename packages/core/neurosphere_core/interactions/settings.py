@@ -104,6 +104,8 @@ class InteractionSettings:
     managed_identity_client_id: str | None
     local_key_file: Path | None
     max_content_chars_per_interaction: int
+    #: The stored reference is a managed identity: use that identity and nothing else.
+    managed_identity: bool = False
 
     @classmethod
     def from_setting(
@@ -172,6 +174,7 @@ class InteractionSettings:
             managed_identity_client_id=client_id,
             local_key_file=local_key_file,
             max_content_chars_per_interaction=setting.max_content_chars_per_interaction or 65536,
+            managed_identity=identity.kind == "managed_identity",
         )
 
 
@@ -186,7 +189,9 @@ def build_key_wrapper(
         if settings.kek_uri is None:
             raise _config_error("/kek_uri", "kek_uri is required for key_vault_key")
         provider = token_provider or default_key_vault_token_provider(
-            settings.cloud, client_id=settings.managed_identity_client_id
+            settings.cloud,
+            client_id=settings.managed_identity_client_id,
+            managed_identity=settings.managed_identity,
         )
         return KeyVaultKeyWrapper(settings.kek_uri, cloud=settings.cloud, token_provider=provider)
     if settings.kek_provider == "local_development":

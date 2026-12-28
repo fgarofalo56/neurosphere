@@ -54,10 +54,14 @@ export function CredentialReferenceField({
       {value.kind === "none" ? null : (
         <Field
           label={KIND_SPECS[value.kind].label}
-          required
+          required={value.kind !== "managed_identity"}
           validationState={message === undefined ? "none" : "error"}
           validationMessage={message}
-          hint="A reference only. Never paste a key, token or connection string."
+          hint={
+            value.kind !== "managed_identity"
+              ? "A reference only. Never paste a key, token or connection string."
+              : "Leave empty to use the system-assigned identity. On AKS, empty means the pod's workload identity (AZURE_CLIENT_ID). Never paste a key or token."
+          }
         >
           <Input
             autoComplete="off"

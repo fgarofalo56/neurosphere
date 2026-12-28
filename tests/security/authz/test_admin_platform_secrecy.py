@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 
 import pytest
 
@@ -25,6 +26,32 @@ from .world import World
 
 PRICES = ("1.23", "9.8765", "4.4321")
 POLICY_MARKERS = ("14400", "7200", "action.approve")
+
+
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
+
+
+def _appears(marker: str, text: str) -> bool:
+    """A number counts only on its own: audit text holds hashes and ids made of the same digits."""
+    if not marker.isdigit():
+        return marker in text
+    bare = rf"(?<![0-9a-fA-F]){marker}(?![0-9a-fA-F])"
+    return re.search(bare, _UUID.sub("", text)) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "leaked"),
+    [
+        ('{"after": "sha256:ebb7200070a"}', False),
+        ('{"id": "0a1b2c3d-7200-4400-8000-000000000000"}', False),
+        ('{"at": "2026-01-01T00:00:00.007200+00:00"}', False),
+        ('{"sla_seconds": 7200}', True),
+        ("sla=7200s", True),
+        ("sla 7200, next", True),
+    ],
+)
+def test_a_number_marker_is_not_found_inside_a_hash(text: str, leaked: bool) -> None:
+    assert _appears("7200", text) is leaked
 
 
 def _audit_text(world: World) -> str:
@@ -102,7 +129,7 @@ def test_policy_write_keeps_the_body_out_of_logs_and_audit(
     assert "review_policy.replace" in audit
     for text in (caplog.text, audit):
         for marker in POLICY_MARKERS:
-            assert marker not in text, f"{marker!r} leaked"
+            assert not _appears(marker, text), f"{marker!r} leaked"
 
 
 def test_openapi_document_has_no_concrete_price_or_policy_value(

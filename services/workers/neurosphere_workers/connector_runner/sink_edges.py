@@ -182,7 +182,8 @@ class RunnerEdgeSink:
             return False
         old: dict[str, Any] = existing.model_dump(mode="json")
         self._check(old)
-        if not owns_edge(old, self._sources):
+        # Only the config that wrote an edge ends it: a second config of the same kind does not.
+        if not owns_edge(old, self._sources, self._guard.connector_id):
             self.stats.protected += 1
             return False
         if old["validity"].get("valid_to") is not None:
