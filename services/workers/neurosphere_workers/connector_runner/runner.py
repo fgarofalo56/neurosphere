@@ -233,7 +233,7 @@ class ConnectorRunner:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # a store outage must not leave an unobserved task exception
-            self._schedule.failed(config_id, interval)
+            self._schedule.failed(config_id, interval, reason_of(exc))
             _log.warning(
                 "connector run failed",
                 extra={
@@ -292,7 +292,7 @@ class ConnectorRunner:
         if outcome.success:
             self._schedule.succeeded(config_id, interval)
         else:
-            self._schedule.failed(config_id, interval)
+            self._schedule.failed(config_id, interval, outcome.reason, failures=failures + 1)
         _log.info(
             "connector run finished",
             extra={
@@ -306,13 +306,13 @@ class ConnectorRunner:
 
     def _due_at(self, previous: ConnectorStatus | None, interval: int) -> datetime | None:
         """When the stored status says the next run is due (no jitter): ``last_run_at`` plus the
-        interval, or plus the backoff implied by ``consecutive_failures`` after a failed run."""
+        interval, or after a failed run the wait ``Schedule.failure_wait`` gives for it."""
         if previous is None or previous.last_run_at is None:
             return None
         failures = previous.consecutive_failures
         wait = float(interval)
         if failures > 0:
-            wait = max(wait, self._schedule.backoff_seconds(failures))
+            wait = self._schedule.failure_wait(failures, interval, previous.reason)
         # A replica whose clock runs ahead must not park a config for longer than one wait.
         return min(
             previous.last_run_at + timedelta(seconds=wait),

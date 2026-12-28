@@ -34,6 +34,7 @@ __all__ = [
     "TOKEN_UNAVAILABLE",
     "WRITE_NOT_SCHEDULED",
     "EgressRefusedError",
+    "is_dependency_unavailable",
     "is_hard_failure",
     "reason_of",
 ]
@@ -71,6 +72,20 @@ HARD_FAILURE_REASONS: Final = frozenset(
 )
 
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+def is_dependency_unavailable(reason: str | None) -> bool:
+    """A failure because something the run needs could not be reached: worth a short retry.
+
+    ``revocation_unavailable``, ``policy_store_unavailable`` and the like, a transient dependency
+    error and an unreachable vendor host. A hard failure is never one.
+    """
+    if reason is None or reason in HARD_FAILURE_REASONS:
+        return False
+    return reason.endswith("_unavailable") or reason in (
+        "dependency_transient",
+        CONNECTOR_UNREACHABLE,
+    )
 
 
 class EgressRefusedError(httpx.TransportError):
