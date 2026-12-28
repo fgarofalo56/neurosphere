@@ -432,6 +432,16 @@ def test_workers_get_their_identity_in_a_second_pass(arm: dict[str, Any]) -> Non
     assert "NS_WORKER_OBJECT_ID" in final_settings
     assert "workersPrincipalId" in final_settings
     assert "-appservice-bootstrap" in final_settings
+    # The API plans platform-control changes under the same identity (issue #731). union(), so the
+    # rest of the API settings stay; the bootstrap pass cannot know the id yet.
+    assert _param(bootstrap, "apiAppSettings") == "[variables('apiSettingsWithWriteTargets')]"
+    api_settings = _param(final, "apiAppSettings")
+    assert api_settings.startswith("[union(variables('apiSettingsWithWriteTargets'), createObject(")
+    worker_id = re.search(
+        r"'NS_WORKER_OBJECT_ID', (reference\(.+?workersPrincipalId\.value)", api_settings
+    )
+    assert worker_id is not None
+    assert worker_id.group(1) in final_settings
     # The consumer group and hub names match the messaging module defaults.
     assert arm["variables"]["eventHubName"] == "telemetry"
     assert arm["variables"]["consumerGroupName"] == "normalizer"
