@@ -1,0 +1,95 @@
+{
+  "params": {
+    "modelId": "anthropic.example-model-v1:0",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "text": "What does the catalog hold?"
+          }
+        ]
+      }
+    ],
+    "inferenceConfig": {
+      "maxTokens": 1024
+    },
+    "system": [
+      {
+        "text": "You are the NeuroSphere copilot. Use tools; never invent data."
+      }
+    ],
+    "toolConfig": {
+      "tools": [
+        {
+          "toolSpec": {
+            "name": "catalog_search",
+            "description": "Search the authorized catalog for assets by name.",
+            "inputSchema": {
+              "json": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "messageStart": {
+        "role": "assistant"
+      }
+    },
+    {
+      "contentBlockDelta": {
+        "delta": {
+          "text": "The catalog "
+        },
+        "contentBlockIndex": 0
+      }
+    },
+    {
+      "contentBlockDelta": {
+        "delta": {
+          "text": "holds 12 models."
+        },
+        "contentBlockIndex": 0
+      }
+    },
+    {
+      "contentBlockStop": {
+        "contentBlockIndex": 0
+      }
+    },
+    {
+      "messageStop": {
+        "stopReason": "end_turn"
+      }
+    },
+    {
+      "metadata": {
+        "usage": {
+          "inputTokens": 41,
+          "outputTokens": 9,
+          "totalTokens": 50
+        },
+        "metrics": {
+          "latencyMs": 100
+        }
+      }
+    }
+  ]
+}

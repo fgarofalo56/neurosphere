@@ -1,0 +1,148 @@
+{
+  "params": {
+    "modelId": "anthropic.example-model-v1:0",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "text": "Find the summarizer model."
+          }
+        ]
+      }
+    ],
+    "inferenceConfig": {
+      "maxTokens": 1024
+    },
+    "system": [
+      {
+        "text": "You are the NeuroSphere copilot. Use tools; never invent data."
+      }
+    ],
+    "toolConfig": {
+      "tools": [
+        {
+          "toolSpec": {
+            "name": "catalog_search",
+            "description": "Search the authorized catalog for assets by name.",
+            "inputSchema": {
+              "json": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        {
+          "toolSpec": {
+            "name": "suggest_action",
+            "description": "Draft an action for the user to confirm; it is never executed from chat.",
+            "inputSchema": {
+              "json": {
+                "type": "object",
+                "properties": {
+                  "action_type": {
+                    "type": "string"
+                  },
+                  "target_ref": {
+                    "type": "string"
+                  },
+                  "rationale": {
+                    "type": "string"
+                  },
+                  "parameters": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "action_type",
+                  "target_ref"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "messageStart": {
+        "role": "assistant"
+      }
+    },
+    {
+      "contentBlockDelta": {
+        "delta": {
+          "text": "Searching the catalog."
+        },
+        "contentBlockIndex": 0
+      }
+    },
+    {
+      "contentBlockStart": {
+        "start": {
+          "toolUse": {
+            "toolUseId": "call_1",
+            "name": "catalog_search"
+          }
+        },
+        "contentBlockIndex": 1
+      }
+    },
+    {
+      "contentBlockDelta": {
+        "delta": {
+          "toolUse": {
+            "input": "{\"query\": \"summar"
+          }
+        },
+        "contentBlockIndex": 1
+      }
+    },
+    {
+      "contentBlockDelta": {
+        "delta": {
+          "toolUse": {
+            "input": "izer\", \"limit\": 5}"
+          }
+        },
+        "contentBlockIndex": 1
+      }
+    },
+    {
+      "contentBlockStop": {
+        "contentBlockIndex": 1
+      }
+    },
+    {
+      "messageStop": {
+        "stopReason": "tool_use"
+      }
+    },
+    {
+      "metadata": {
+        "usage": {
+          "inputTokens": 88,
+          "outputTokens": 21,
+          "totalTokens": 109
+        },
+        "metrics": {
+          "latencyMs": 100
+        }
+      }
+    }
+  ]
+}
