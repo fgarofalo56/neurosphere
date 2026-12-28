@@ -38,7 +38,8 @@ next record.
 
 - Readiness component `audit_siem` is optional. It's `disabled` for sink `none`, `ok` when the
   sink was built, and `failed` with reason `audit_siem_settings_invalid` on a missing, invalid
-  or cross-cloud setting. A failed optional component blocks readiness, so a misconfigured sink
+  or cross-cloud setting, or `audit_siem_build_failed` when the sink's client could not be
+  created for another reason. A failed optional component blocks readiness, so a misconfigured sink
   is visible. The `audit` component still composes without the sink.
 - `GET /api/v1/audit/siem/status` (needs `audit.read` on the customer control domain) returns
   the sink kind, state, last success time, consecutive failures, totals and the last failure
@@ -75,7 +76,9 @@ next record.
 - Before any byte is streamed, an `audit.export` record is appended to the chain of every
   exported domain. The record holds the row count and format in its outcome detail and a digest
   of the filters as the subject state digest. It holds no record bodies. If that append fails,
-  the export is refused with 503 and nothing is streamed.
+  the export is refused with 503 and nothing is streamed. In an export of several domains the
+  domains recorded before the failure keep their record, so their chains show an export that
+  was refused. The 503 in the API log with the same correlation id tells the two apart.
 - CSV cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return are prefixed with `'`
   so a spreadsheet doesn't evaluate them as formulas.
 
@@ -96,7 +99,9 @@ The decision below is recorded in PRP-40 (Clarification 3):
   `principal_revoked`), a policy-store or revocation-store outage (503) and an authorization
   timeout. The failure is appended to `<customer>.authz-denials` with the actor pseudonym, the
   failure reason code as the denial reason, and operation `authz.derive`. The scope hash is a
-  fixed marker digest because no scope exists.
+  fixed marker digest because no scope exists. The same principal failing with the same code and
+  reason is recorded once per minute on each API replica. The response waits at most two seconds
+  for the record; after that it is sent without one and the API logs `pre-scope audit failed`.
 - **Unauthenticated (401).** No chain record is written: an anonymous caller could otherwise
   flood the hash chain. The failure is sent as a redacted `neurosphere.authn.v1` SIEM event (reason
   code only) and counted in-process per reason.

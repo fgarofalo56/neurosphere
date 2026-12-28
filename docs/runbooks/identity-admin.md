@@ -52,44 +52,41 @@ python -m neurosphere_api.admin.identity.principal_id <object-id-or-subject>
 Make them a member of the domain with
 `PUT /api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id}`:
 
-```json
-{
-  "schema_version": "1.0.0",
-  "op": "add",
-  "principal_id": "<principal id>",
-  "domain_id": "<domain id>",
-  "reason": "second_person"
-}
-```
+    {
+      "schema_version": "1.0.0",
+      "op": "add",
+      "principal_id": "<principal id>",
+      "domain_id": "<domain id>",
+      "reason": "second_person"
+    }
 
 Then give them `domain_steward` with
 `PUT /api/v1/admin/identity/principals/{principal_id}/role-assignments/second-steward`. Send the
 `ETag` of the previous answer as `If-Match`:
 
-```json
-{
-  "schema_version": "1.0.0",
-  "op": "assign",
-  "principal_id": "<principal id>",
-  "assignment_id": "second-steward",
-  "role": "domain_steward",
-  "domain_ids": ["<domain id>"],
-  "reason": "second_person"
-}
-```
+    {
+      "schema_version": "1.0.0",
+      "op": "assign",
+      "principal_id": "<principal id>",
+      "assignment_id": "second-steward",
+      "role": "domain_steward",
+      "domain_ids": ["<domain id>"],
+      "reason": "second_person"
+    }
 
 Now either of them can make a change and the other can approve it.
 
 Also give a second person `admin` on the customer control domain and on your domains, with an
 `expires_at`, before the owner's row expires. Only another administrator can renew the owner's row or
-add a domain to it. On Entra the owner's mapped roles cover new domains at the API, so the owner can
-make the second person `admin` and `domain_steward` on a new domain, and that person then adds the
-domain to the owner's row.
+add a domain to it. On Entra the owner's mapped roles cover new domains at the API: the owner gives
+the second person `admin` and `domain_steward` on the new domain, and the second person then adds it
+to the owner's row.
 
 ### With the operator script (local and hosted demo)
 
-`make grant-operator` still works for the sandbox. It writes a time-bound `admin` assignment over the sandbox domains, including the
-customer-control domain, so that admin holds customer-wide `policy.manage`.
+`make grant-operator` still works for the sandbox. It writes a time-bound `admin`
+assignment over the sandbox domains, including the customer-control domain, so that admin holds
+customer-wide `policy.manage`.
 
 ```bash
 make grant-operator OPERATOR_OID=<object-id> OPERATOR_ROLE=admin

@@ -92,6 +92,9 @@ AUTHENTICATED_MARKER: Final = "__ns_authenticated_self__"
 GROUPS_OVERAGE_ATTRIBUTE: Final = "ns_groups_overage"
 #: ``app.state`` attribute of the optional pre-scope audit hook (PRP-40 item 5).
 PRESCOPE_AUDIT_ATTRIBUTE: Final = "prescope_audit"
+#: Longest a failing auth response waits for that hook (#439): a hung audit store must not hold
+#: the 401, 403 or 503 back.
+PRESCOPE_AUDIT_TIMEOUT_SECONDS: Final = 2.0
 
 _LOG = get_logger("neurosphere_api.authz")
 _PASSTHROUGH_ERRORS: Final = (UnauthorizedError, ForbiddenError, DependencyTransientError)
@@ -191,7 +194,8 @@ async def _audit_prescope(
 ) -> None:
     """Report a pre-scope failure: identity known -> denial record; 401 -> SIEM signal only.
 
-    Never raises and never changes the outcome: the caller re-raises the original error. Other
+    Never raises, never changes the outcome and never takes longer than
+    :data:`PRESCOPE_AUDIT_TIMEOUT_SECONDS`: the caller re-raises the original error. Other
     failures with no verified identity (for example a key-infrastructure outage) are not recorded.
     """
     hook = getattr(request.app.state, PRESCOPE_AUDIT_ATTRIBUTE, None)
@@ -199,10 +203,11 @@ async def _audit_prescope(
         return
     correlation_id = correlation_id_of(request.scope)
     try:
-        if claims is not None:
-            await hook.identity_failure(claims, code, reason, correlation_id)
-        elif code == UnauthorizedError.code:
-            await hook.unauthenticated(reason, correlation_id)
+        async with asyncio.timeout(PRESCOPE_AUDIT_TIMEOUT_SECONDS):
+            if claims is not None:
+                await hook.identity_failure(claims, code, reason, correlation_id)
+            elif code == UnauthorizedError.code:
+                await hook.unauthenticated(reason, correlation_id)
     except Exception:
         _LOG.warning("pre-scope audit failed", extra={"deny_reason": reason or code})
 
