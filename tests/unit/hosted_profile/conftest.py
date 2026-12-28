@@ -100,9 +100,12 @@ def compile_bicep(path: Path) -> dict[str, Any]:
 
 @pytest.fixture(scope="session")
 def scratch_dir() -> Iterator[Path]:
-    SCRATCH.mkdir(parents=True, exist_ok=True)
-    yield SCRATCH
-    shutil.rmtree(SCRATCH, ignore_errors=True)
+    # One folder per xdist worker: a worker that finishes first must not delete the files
+    # another worker is still reading.
+    own = SCRATCH / os.environ.get("PYTEST_XDIST_WORKER", "main")
+    own.mkdir(parents=True, exist_ok=True)
+    yield own
+    shutil.rmtree(own, ignore_errors=True)
 
 
 class SnapshotFailedError(Exception):
