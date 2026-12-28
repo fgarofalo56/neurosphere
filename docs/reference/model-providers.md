@@ -32,6 +32,9 @@ real provider: every adapter is tested with recorded exchanges and local contain
 | `NS_ANALYTICS_BACKEND` | `postgres`, in addition to the existing backends. |
 | `NS_ANALYTICS_REGION` | The region the matrix is checked for. |
 
+Sending a credential in `OTEL_EXPORTER_OTLP_HEADERS` over plain `http` is for in-cluster
+Collectors only. Use `https` for anything that leaves the cluster.
+
 Government deployments run on Azure only. The three portable kinds are refused there with
 `endpoint_cloud_mismatch`, and Government host rules are unchanged.
 

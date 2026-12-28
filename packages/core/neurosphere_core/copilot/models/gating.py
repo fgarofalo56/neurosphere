@@ -23,7 +23,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Any, Final, cast
+from typing import Final
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -291,7 +291,7 @@ def create_adapter(
     return FoundryAgentAdapter(
         availability.config,
         cloud=cloud,
-        credential=cast("Any", credential),
+        credential=credential,  # type: ignore[arg-type]
         transport=transport,
     )
 

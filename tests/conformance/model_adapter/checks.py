@@ -9,6 +9,9 @@ Harness contract:
 * ``failing(status, retry_after)``: an adapter whose provider answers that HTTP status with a
   body containing ``LEAK``.
 * ``garbled()``: an adapter whose provider ends a turn with an unknown finish reason.
+* ``truncated()``: an adapter whose stream starts a tool call and ends with no finish reason.
+* ``errored()``: an adapter whose stream starts a tool call and then reports an error whose
+  text contains ``LEAK``.
 * ``offered_tools(sent)``: the tool names a sent request offers the model.
 """
 
@@ -49,6 +52,10 @@ class AdapterHarness(Protocol):
     def failing(self, status: int, retry_after: str | None) -> ModelAdapter: ...
 
     def garbled(self) -> ModelAdapter: ...
+
+    def truncated(self) -> ModelAdapter: ...
+
+    def errored(self) -> ModelAdapter: ...
 
     def offered_tools(self, sent: dict[str, Any]) -> list[str]: ...
 
@@ -147,6 +154,26 @@ async def refuses_an_invalid_response(harness: AdapterHarness) -> None:
         raise AssertionError("an unknown finish reason was accepted")
 
 
+async def _refuses_without_completing(adapter: ModelAdapter) -> None:
+    events: list[Any] = []
+    try:
+        async for event in adapter.stream(load_conversation("tool_call").request):
+            events.append(event)
+    except DependencyTransientError as exc:
+        assert LEAK not in str(exc)
+    else:
+        raise AssertionError("a failed stream was reported as a finished turn")
+    assert not [e for e in events if not isinstance(e, TextDelta)], events
+
+
+async def refuses_a_truncated_stream_after_a_tool_call(harness: AdapterHarness) -> None:
+    await _refuses_without_completing(harness.truncated())
+
+
+async def refuses_an_error_inside_the_stream(harness: AdapterHarness) -> None:
+    await _refuses_without_completing(harness.errored())
+
+
 CHECKS: Final[dict[str, Check]] = {
     check.__name__: check
     for check in (
@@ -155,5 +182,7 @@ CHECKS: Final[dict[str, Check]] = {
         redacts_before_the_request_leaves,
         maps_failures_to_the_taxonomy_without_bodies,
         refuses_an_invalid_response,
+        refuses_a_truncated_stream_after_a_tool_call,
+        refuses_an_error_inside_the_stream,
     )
 }

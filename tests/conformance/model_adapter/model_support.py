@@ -13,7 +13,7 @@ from types import ModuleType
 from typing import Any
 
 import httpx
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, EventStreamError
 from neurosphere_adapters_models.bedrock import BedrockAdapter
 from neurosphere_adapters_models.openai_compatible import OpenAICompatibleAdapter
 from neurosphere_adapters_models.vertex import VertexAdapter
@@ -127,6 +127,20 @@ class CompatibleHarness:
         content = sse([{"choices": [{"delta": {}, "finish_reason": "surprise"}]}, "[DONE]"])
         return self.build(httpx.MockTransport(lambda _r: httpx.Response(200, content=content)))
 
+    def _replaying(self, *items: Any) -> ModelAdapter:
+        call = {"index": 0, "id": "call_1", "function": {"name": "catalog_search"}}
+        call["function"]["arguments"] = ""
+        content = sse([{"choices": [{"delta": {"tool_calls": [call]}}]}, *items])
+        return self.build(httpx.MockTransport(lambda _r: httpx.Response(200, content=content)))
+
+    def truncated(self) -> ModelAdapter:
+        return self._replaying()
+
+    def errored(self) -> ModelAdapter:
+        # A finish reason follows, so only the error itself can refuse the turn.
+        done = {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]}
+        return self._replaying({"error": {"message": checks.LEAK, "code": 500}}, done, "[DONE]")
+
     def offered_tools(self, sent: dict[str, Any]) -> list[str]:
         return [t["function"]["name"] for t in sent.get("tools", [])]
 
@@ -216,6 +230,18 @@ class BedrockHarness:
 
     def garbled(self) -> ModelAdapter:
         return self.build(FakeBedrock([{"messageStop": {"stopReason": "surprise"}}]))
+
+    def _replaying(self, *events: Any) -> ModelAdapter:
+        start = {"toolUse": {"toolUseId": "call_1", "name": "catalog_search"}}
+        started = {"contentBlockStart": {"start": start, "contentBlockIndex": 1}}
+        return self.build(FakeBedrock([started, *events]))
+
+    def truncated(self) -> ModelAdapter:
+        return self._replaying()
+
+    def errored(self) -> ModelAdapter:
+        error = {"Error": {"Code": "internalServerException", "Message": checks.LEAK}}
+        return self._replaying(EventStreamError(error, "ConverseStream"))
 
     def offered_tools(self, sent: dict[str, Any]) -> list[str]:
         return [t["toolSpec"]["name"] for t in sent.get("toolConfig", {}).get("tools", [])]

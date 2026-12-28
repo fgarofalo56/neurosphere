@@ -66,8 +66,8 @@ def register(registry: BackendRegistry) -> None:
     """Register the three portable model kinds."""
     from neurosphere_core.copilot.models.gating import ModelFactories, register_model_factories
 
+    from neurosphere_adapters_models.vertex import JUDGE_REFUSAL
+
     register_model_factories("openai_compatible", ModelFactories(_openai_adapter, _openai_judge))
     register_model_factories("bedrock", ModelFactories(_bedrock_adapter, _bedrock_judge))
-    register_model_factories(
-        "vertex", ModelFactories(_vertex_adapter, judge_refusal="judge_not_verified")
-    )
+    register_model_factories("vertex", ModelFactories(_vertex_adapter, judge_refusal=JUDGE_REFUSAL))

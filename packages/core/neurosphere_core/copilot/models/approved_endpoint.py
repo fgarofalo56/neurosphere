@@ -147,7 +147,9 @@ async def stream_chat_completions(
     """POST a chat-completions body and normalize the server-sent-event stream.
 
     ``strict_slots`` refuses a second call id on an already used tool-call index: a provider
-    that omits ``index`` would otherwise merge two calls into one.
+    that omits ``index`` would otherwise merge two calls into one. It also refuses a chunk with
+    an ``error`` member and a stream that ends with no finish reason, so a failed turn is never
+    reported as a tool call. The provider's error text is not repeated.
     """
     calls: dict[int, dict[str, str]] = {}
     finish: str | None = None
@@ -166,6 +168,8 @@ async def stream_chat_completions(
                 chunk: dict[str, Any] = json.loads(data)
             except ValueError as exc:
                 raise invalid_response("model stream chunk is not JSON") from exc
+            if strict_slots and chunk.get("error") is not None:
+                raise invalid_response("model stream reported an error")
             reported = chunk.get("usage")
             if isinstance(reported, dict):
                 usage = Usage(
@@ -188,6 +192,8 @@ async def stream_chat_completions(
                     slot["name"] = fn.get("name") or slot["name"]
                     slot["args"] += fn.get("arguments") or ""
                 finish = choice.get("finish_reason") or finish
+    if strict_slots and finish is None:
+        raise invalid_response("stream ended without a finish reason")
     for index in sorted(calls):
         slot = calls[index]
         if not slot["id"] or not slot["name"]:
