@@ -6738,6 +6738,13 @@
       "ConnectorPage": {
         "additionalProperties": false,
         "properties": {
+          "credential_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Credential Kinds",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ConnectorView"
@@ -6774,9 +6781,13 @@
                 "$ref": "#/components/schemas/CredentialView"
               },
               {
+                "$ref": "#/components/schemas/PlatformCredentialView"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Credential"
           },
           "domain_ids": {
             "items": {
@@ -20613,6 +20624,98 @@
           "resource_id"
         ],
         "title": "PlannedResource",
+        "type": "object"
+      },
+      "PlatformCredentialView": {
+        "additionalProperties": false,
+        "description": "The names of a secret on AWS, Google Cloud or Kubernetes (PRP-94); never a value.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "kubernetes_secret_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kubernetes Secret Key"
+          },
+          "kubernetes_secret_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kubernetes Secret Name"
+          },
+          "secret_arn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Arn"
+          },
+          "secret_version_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Version Name"
+          },
+          "vault_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vault Key"
+          },
+          "vault_mount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vault Mount"
+          },
+          "vault_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vault Path"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "PlatformCredentialView",
         "type": "object"
       },
       "Point": {

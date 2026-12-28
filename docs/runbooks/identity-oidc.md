@@ -15,12 +15,12 @@ A deployment has exactly one provider. OIDC is refused when `NS_CLOUD` is `gover
 | Amazon Cognito | UNVERIFIED: built from documentation, tested with locally signed tokens only |
 | A Google identity provider | not offered |
 
-Two gaps stop a new OIDC installation from being usable without help:
+One gap stops a new OIDC installation from being usable without help: there is no supported
+way to create the first administrator. Token roles grant nothing, the Entra role mapping is refused,
+and the operator grant script accepts Entra object ids only.
 
-- There is no supported way to create the first administrator. Token roles grant nothing, the Entra
-  role mapping is refused, and the operator grant script accepts Entra object ids only.
-- Outside `NS_ENV=local` the pseudonym key still has to come with an Azure Key Vault reference.
-  Other secret stores arrive with PRP-94.
+Off Azure the pseudonym key is read from the platform's own secret store. Name the secret in
+`NS_AUTH_PSEUDONYM_KEY_REFERENCE` as `docs/runbooks/workload-identity.md` describes.
 
 ## Choose the tenant label once
 

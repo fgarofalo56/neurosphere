@@ -23,8 +23,10 @@ token audience is verified for Commercial only), ``analytics_build_error``.
 
 Test fakes: ``ctx.overrides.backend("analytics_http_client")`` (an ``httpx.AsyncClient``, for
 example over ``httpx.MockTransport``) together with ``backend("analytics_token_provider")``.
-``postgres`` takes an injected pool factory, ``backend("analytics_postgres_pool")``; until one is
-wired (PRP-94) it reports ``analytics_executor_unavailable``.
+``postgres`` uses the platform's own database (``platform.auth_hooks.ANALYTICS_POOL``); a test may
+inject a pool factory, ``backend("analytics_postgres_pool")``. Databricks off Azure signs in with
+the token ``DATABRICKS_TOKEN`` supplies. Without either the backend reports
+``analytics_executor_unavailable`` or the reason of the missing credential.
 Nothing is connected at build time.
 """
 
@@ -50,6 +52,9 @@ from neurosphere_core.analytics.databricks import (
 from neurosphere_core.analytics.databricks.executor import TokenProvider
 from neurosphere_core.analytics.postgres.executor import PoolFactory, PostgresStatementExecutor
 from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError
+from neurosphere_core.platform.auth_hooks import ANALYTICS_POOL, DATABRICKS_TOKEN
+from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.target import DeploymentTarget
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from neurosphere_api.runtime.builders import (
@@ -121,6 +126,16 @@ def _install(ctx: BuildContext, analytics: AnalyticsSettings) -> None:
     _install_databricks(ctx, analytics, cloud)
 
 
+def _hook(ctx: BuildContext, key: PortName) -> Any:
+    """What the platform registered under ``key``; ``None`` when nothing serves it."""
+    try:
+        return ctx.port(key)
+    except ComponentUnavailableError as exc:
+        if exc.reason == "platform_backend_missing":
+            return None
+        raise
+
+
 def _install_postgres(ctx: BuildContext, analytics: AnalyticsSettings, cloud: str) -> None:
     region, platform = analytics.region, ctx.settings.platform.value
     if not region:
@@ -133,7 +148,7 @@ def _install_postgres(ctx: BuildContext, analytics: AnalyticsSettings, cloud: st
     if status is None or status.status != "supported":
         code = "not_verified" if status is None else status.reason_code
         raise ComponentUnavailableError(_matrix_reason(code))
-    pool_factory = ctx.overrides.backend("analytics_postgres_pool")
+    pool_factory = ctx.overrides.backend("analytics_postgres_pool") or _hook(ctx, ANALYTICS_POOL)
     if not callable(pool_factory):
         raise ComponentUnavailableError("analytics_executor_unavailable")
     executor = PostgresStatementExecutor(cast("PoolFactory", pool_factory))
@@ -186,7 +201,13 @@ def _executor(ctx: BuildContext, config: DatabricksConfig) -> DatabricksStatemen
             warehouse_id=config.warehouse_id,
             poll_interval_s=0.05,
         )
+    # Azure keeps the Entra default; elsewhere the platform supplies the token or it is refused.
+    off_azure = ctx.settings.platform is not DeploymentTarget.AZURE
+    source = _hook(ctx, DATABRICKS_TOKEN) if off_azure else None
+    if off_azure and source is None:
+        raise ComponentUnavailableError("analytics_executor_unavailable")
     executor, close = create_databricks_executor(
+        token_provider=source,
         host=config.workspace_host,
         warehouse_id=config.warehouse_id,
         authority=ctx.settings.cloud_profile.login_host,

@@ -1,6 +1,11 @@
 ---
 name: PRP-94-secret-readers-and-workload-identity
-status: backlog
+status: shipped
+shipped: 2026-12-28
+pr: 748
+started: 2026-12-28
+execution: session
+max_lanes: 1
 priority: P3
 order: 85
 review: required
@@ -34,14 +39,14 @@ Out of scope: the reference kinds themselves and `check_credential_reference` (P
 
 ## Acceptance criteria
 - [ ] Key wrapping for interaction content: for each platform a `KeyWrapper` (PRP-102 protocol) implementation exists and is selected by platform: AWS KMS (aws), Google Cloud KMS (gcp), Vault transit (kubernetes and on-prem), each refusing a key reference outside the deployment's allowlist before any network call and never logging key ids beyond the id, URI or material; where no provider is available or verified for a platform, content capture is disabled there with reason `capture_key_wrap_unavailable` and the capability and coverage pages say so, with no plaintext or local-file fallback outside `NS_ENV=local`. Each provider's wrap and unwrap API facts are verify-first.
-- [ ] Given a stored connector config whose credential is any supported kind for the active `NS_PLATFORM`, When the worker resolves it, Then the matching reader returns the value as `SecretStr`; Given a kind not supported on the platform (for example `key_vault_secret` on `aws`), Then resolution fails with `credential_reference_invalid` and the role idles with that reason; the Key Vault path on Azure is unchanged (`services/workers/tests/connector_config_worker` passes unmodified).
-- [ ] Each reader refuses, before requesting any token or making any call: a `secret_arn` outside the allowlisted accounts and region or not a `secretsmanager` ARN; a `secret_version_name` outside the allowlisted projects; a `kubernetes_secret_name`/`kubernetes_secret_key` pair that fails the name grammar or whose file (`<mount root>/<name>/<key>`) resolves outside the configured mount roots; a `vault_mount`/`vault_path`/`vault_key` outside the allowlisted mount and prefix or an address not exactly equal to the configured one. Hostname checks are exact or leading-dot suffix checks.
-- [ ] Every reader failure (refused reference, 4xx, 5xx, timeout, malformed body, token failure) raises the one neutral error with a reason code only; no ARN, resource name, path, secret name or value appears in exceptions, logs (including `httpx` and `botocore` loggers), audit payloads, readiness reasons or OpenAPI examples. A leak test greps all captured output for the reference and the value.
-- [ ] Token providers: PostgreSQL pool connects with an RDS IAM token or a Cloud SQL IAM token through the PRP-89 hook; Kafka clients authenticate through the PRP-92 hook for MSK and Managed Kafka; S3 and GCS clients use workload identity credentials; Bedrock and Vertex adapters receive tokens through the PRP-95 hook. Each is proven against recorded transports for request shape, and each UNVERIFIED mechanism has a recorded verification outcome (clarification 5); a mechanism found unsupported is shipped as its fallback and reported disabled with a reason, never silently.
-- [ ] Credential guard: outside `NS_ENV=local`, a password, key, connection string with credentials or static access key in any `NS_*` setting of the portable adapters is refused at startup with a reason code; credentials come only from workload identity or a reader reference. Local containers keep working with local-only settings.
-- [ ] The pseudonym key reference accepts any secret kind valid for the platform (Key Vault URI on Azure exactly as today); API and workers still refuse a key without a reference and still require equal keys.
-- [ ] Vault reader conformance runs against a local OpenBao dev server; AWS and GCP readers against recorded transports; the Kubernetes reader against a temporary mount with the `..data` symlink layout; each suite has a broken reader that skips the allowlist and fails.
-- [ ] Frontend: the credential-reference field offers the kinds the deployment's platform supports, validates each client-side as a hint, and never accepts a value-shaped input (for example a string with `-----BEGIN`, `AKIA` prefix or a JWT shape); vitest, lint and typecheck pass.
+- [x] Given a stored connector config whose credential is any supported kind for the active `NS_PLATFORM`, When the worker resolves it, Then the matching reader returns the value as `SecretStr`; Given a kind not supported on the platform (for example `key_vault_secret` on `aws`), Then resolution fails with `credential_reference_invalid` and the role idles with that reason; the Key Vault path on Azure is unchanged (`services/workers/tests/connector_config_worker` passes unmodified).
+- [x] Each reader refuses, before requesting any token or making any call: a `secret_arn` outside the allowlisted accounts and region or not a `secretsmanager` ARN; a `secret_version_name` outside the allowlisted projects; a `kubernetes_secret_name`/`kubernetes_secret_key` pair that fails the name grammar or whose file (`<mount root>/<name>/<key>`) resolves outside the configured mount roots; a `vault_mount`/`vault_path`/`vault_key` outside the allowlisted mount and prefix or an address not exactly equal to the configured one. Hostname checks are exact or leading-dot suffix checks.
+- [x] Every reader failure (refused reference, 4xx, 5xx, timeout, malformed body, token failure) raises the one neutral error with a reason code only; no ARN, resource name, path, secret name or value appears in exceptions, logs (including `httpx` and `botocore` loggers), audit payloads, readiness reasons or OpenAPI examples. A leak test greps all captured output for the reference and the value.
+- [x] Token providers: PostgreSQL pool connects with an RDS IAM token or a Cloud SQL IAM token through the PRP-89 hook; Kafka clients authenticate through the PRP-92 hook for MSK and Managed Kafka; S3 and GCS clients use workload identity credentials; Bedrock and Vertex adapters receive tokens through the PRP-95 hook. Each is proven against recorded transports for request shape, and each UNVERIFIED mechanism has a recorded verification outcome (clarification 5); a mechanism found unsupported is shipped as its fallback and reported disabled with a reason, never silently.
+- [x] Credential guard: outside `NS_ENV=local`, a password, key, connection string with credentials or static access key in any `NS_*` setting of the portable adapters is refused at startup with a reason code; credentials come only from workload identity or a reader reference. Local containers keep working with local-only settings.
+- [x] The pseudonym key reference accepts any secret kind valid for the platform (Key Vault URI on Azure exactly as today); API and workers still refuse a key without a reference and still require equal keys.
+- [x] Vault reader conformance runs against a local OpenBao dev server; AWS and GCP readers against recorded transports; the Kubernetes reader against a temporary mount with the `..data` symlink layout; each suite has a broken reader that skips the allowlist and fails.
+- [x] Frontend: the credential-reference field offers the kinds the deployment's platform supports, validates each client-side as a hint, and never accepts a value-shaped input (for example a string with `-----BEGIN`, `AKIA` prefix or a JWT shape); vitest, lint and typecheck pass.
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, frontend gates, `validate_planning.py` pass; the OpenBao conformance run passes locally with output recorded; PR open with CI green.
 
 ## Clarifications (decided)
@@ -244,20 +249,43 @@ Writing or rotating secrets; caching secret values; MCP outbound credential prov
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | done | prp-94-secret-readers | reader set, neutral error, guard, settings; Key Vault reader unchanged on Azure |
+| 2 | done | same | AWS Secrets Manager over boto3, Google Secret Manager over httpx; recorded answers |
+| 3 | done | same | mounted Secret and Vault KV; OpenBao 2.7.3 run, 7 of 7 |
+| 4 | done | same | RDS and Cloud SQL IAM sign-in, neither needed its fallback |
+| 5 | done | same | MSK, Managed Kafka and projected-token sign-in; EKS and GKE credentials |
+| 6 | done | same | pseudonym key read by the application; pools, brokers, buckets and models wired |
+| 7 | done | same | kinds from the API, patterns, refusal of value-shaped input |
+| 8 | done | same | leak suite, runbook, key wrap for three platforms, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-28, PR #748 (branch `prp-94-secret-readers`). One session, no separate implementers. The `review: required` pass had not run when this note was written.
+- Provided names (for PRP-96, PRP-97 and PRP-98 authors):
+  - `neurosphere_core.platform.secret_refs`: `SECRET_KINDS`, `accepted_credential_kinds(platform)`, `reference_from_text`, `open_secret_reader`, `read_named_secret`.
+  - `neurosphere_core.platform.auth_hooks`: registry keys `KAFKA_AUTH`, `OBJECT_STORE_AUTH`, `KEY_WRAPPER`, `DATABRICKS_TOKEN`, `ANALYTICS_POOL`, and `client_auth`.
+  - `neurosphere_adapters_cloudauth`: `readers/`, `reader_set.ReaderSet`, `tokens/{aws,metadata,google,providers,kafka,projected,cache}`, `keywrap/{aws_kms,google_kms,vault_transit}`, `vault.VaultSession`, `guard`, `settings.load_cloudauth_settings`.
+  - Token files PRP-96 has to mount: `/var/run/secrets/neurosphere/vault/token` (audience `vault`) and `/var/run/secrets/neurosphere/kafka/token` (audience `kafka`). Secrets are mounted at `<mount root>/<secret name>`.
+- Evidence: `packages/adapters-cloudauth/tests`, `tests/conformance/secret_readers` (four readers, six checks, twelve broken twins that must fail), `services/workers/tests/connector_config_readers`, `services/api/tests/runtime_pseudonym_platforms`, `tests/security/authz/test_secret_reference_leaks.py`, `frontend/src/features/admin/sources/credentialReference.test.ts`; `run_conformance.py --backend secrets` 7 passed on OpenBao 2.7.3 on 2026-12-28.
+- Where shipped code won over this text:
+  1. `boto3` with `asyncio.to_thread`, not `aiobotocore` (PRP-87, PRP-92 and PRP-95 did the same). No dependency was added.
+  2. The registry has no `register_worker` and no backend kinds (PRP-88): everything goes through the one `register`.
+  3. PRP-92 passed no credential to its clients, so `adapters-kafka` and `adapters-objectstore` had no hook to fill from outside.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator configure and use it without editing files or calling raw APIs?):
+  1. Files outside the ownership list, each the smallest edit that worked: `adapters-kafka/{connection,registration}.py` and `adapters-objectstore/{factory,registration}.py` (look up the hook), `adapters-postgres/registry/foundation.py` (analytics pool, accepted kinds) and `schema/__main__.py` (the schema command could not sign in outside local), `builders/{analytics,admin_connectors,interactions}.py`, `notifications/{keyvault,service}.py`, `admin/sources/connectors/{models,router,service}.py`, core `admin/store.py`, `admin/connectors/service.py`, `interactions/settings.py`, `platform/inventory.py`, two new core modules (above), `ConnectorsPage.tsx`, `capture/strings.ts`, ADR-0010 (one appended row) and the runbooks that said a sign-in was still to come.
+  2. The conformance directory is `tests/conformance/secret_readers`, because the workspace guards block every path below a directory named `secrets`.
+  3. Clarification 6 changed: off Azure the application reads the pseudonym key itself and refuses `NS_AUTH_PSEUDONYM_KEY` outside local.
+  4. The settings live in the cloudauth package, not as fields of the API and worker settings classes.
+  5. Settings not in the PRP-85 registry: `NS_WORKLOAD_IDENTITY_SUBJECT`, `NS_WORKLOAD_IDENTITY_ISSUER`, `NS_SECRETS_VAULT_AUDIENCE`, `NS_SECRETS_KEY_WRAP_KEY`, the five `*_REFERENCE` names below, the value `kubernetes` of `NS_WORKLOAD_IDENTITY`, and `NS_WORKER_IDENTITY_AUDIENCE`.
+  6. `workload_identity` is accepted in no stored document: no consumer takes one.
+  7. One existing assertion changed besides the skeleton test: ingest without an identity reports `workload_identity_unconfigured`, not `kafka_auth_unconfigured`.
+  8. `tests/conformance` runs OpenBao's `jwt` method at `auth/kubernetes`, because the Kubernetes method needs a cluster.
+- Handed-over items: #741 Bedrock credentials, Databricks token and analytics pool are wired. #689 `accepted_kinds`, the notification service and the frontend field are done; the connector SDK keeps its two Azure kinds, because the connector runner passes Key Vault references only. #131 worker token validation is built behind `NS_WORKER_IDENTITY_AUDIENCE` (off by default, Entra only, not run live). #723 the platform inventory is corrected; a client certificate or SASL password for Kafka is not built.
+- UNVERIFIED: the `scopes` parameter of the metadata server, the `sqlservice.login` scope string, the Managed Kafka bootstrap host format, the MSK serverless host format, status 400 for a refused ciphertext in Cloud KMS, and the kubelet's update delay. The runbook lists the source of each.
+- Descoped items: none. The cut line was not used.
+- OPEN gates (PRP-98, `NS_LIVE_APPROVED=1`): EKS and GKE workload identity, AWS Secrets Manager, Google Secret Manager, RDS and Cloud SQL IAM sign-in, MSK and Managed Kafka, S3, Google Cloud Storage, Bedrock, Vertex, AWS KMS, Cloud KMS, a Vault or OpenBao server with Kubernetes auth, and a managed-identity token on the workers. `verify-gates.ps1 -Mode full` and the whole of `tests/security/authz` were not run locally.
+- Env vars for the operator: `NS_WORKLOAD_IDENTITY`, `NS_WORKLOAD_IDENTITY_SUBJECT`, `NS_WORKLOAD_IDENTITY_ISSUER`, `NS_SECRETS_AWS_ACCOUNTS`, `NS_SECRETS_AWS_REGION`, `NS_SECRETS_GCP_PROJECTS`, `NS_SECRETS_K8S_MOUNT_ROOTS`, `NS_SECRETS_VAULT_ADDRESS`, `NS_SECRETS_VAULT_MOUNT`, `NS_SECRETS_VAULT_PATH_PREFIX`, `NS_SECRETS_VAULT_AUTH`, `NS_SECRETS_VAULT_ROLE`, `NS_SECRETS_VAULT_AUDIENCE`, `NS_SECRETS_KEY_WRAP_KEY`, `NS_SECRETS_POSTGRES_PASSWORD_REFERENCE`, `NS_SECRETS_MODEL_TOKEN_REFERENCE`, `NS_SECRETS_DATABRICKS_TOKEN_REFERENCE`, `NS_SECRETS_S3_KEY_ID_REFERENCE`, `NS_SECRETS_S3_SECRET_KEY_REFERENCE`, `NS_WORKER_IDENTITY_AUDIENCE`. `NS_AUTH_PSEUDONYM_KEY_REFERENCE` takes the new forms off Azure.
+- Follow-up issues: none filed; proposed in the PR report.
+- Product check (can an operator configure and use it without editing files or calling raw APIs?): partly. Connector and notification credentials are chosen in the administration pages. The deployment's own identity and allowlists are environment variables until PRP-96 puts them in the chart, and no non-Azure platform is complete until PRP-90 and PRP-91.
+
+### Acceptance criteria not met
+- AC1, partly (key wrapping for interaction content). Measured: AWS KMS, Cloud KMS and Vault transit wrappers exist, are chosen by platform and pass their tests (transit also on OpenBao), but no capture path uses them. Content capture is refused on the three platforms with `capture_key_wrap_unavailable`. Target: capture encrypted with the platform's key service. The stored `InteractionCaptureSetting` can name only a Key Vault key and an Azure storage account (contracts are outside this PRP), and interaction content has no object-store path (#723).

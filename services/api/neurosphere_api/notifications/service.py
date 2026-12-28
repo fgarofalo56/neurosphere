@@ -35,6 +35,7 @@ from neurosphere_contracts.admin.v1.admin_config_document import AdminConfigDocu
 from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
 from neurosphere_core.admin import admin_config_chain_id
 from neurosphere_core.admin.connectors import parse_key_vault_secret
+from neurosphere_core.admin.connectors.references import parse_credential_reference
 from neurosphere_core.audit import (
     AuditContext,
     AuditDraft,
@@ -67,10 +68,12 @@ from neurosphere_core.notifications.senders import (
     kind_status,
     require_buildable,
 )
+from neurosphere_core.platform.secret_refs import SECRET_KINDS, deployment_target
+from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.scope import IdentityScope
 from pydantic import BaseModel, ValidationError
 
-from neurosphere_api.notifications.keyvault import KeyVaultSecretReader
+from neurosphere_api.notifications.keyvault import default_secret_reader
 from neurosphere_api.notifications.models import (
     DELIVERY_STATUSES,
     ChannelList,
@@ -252,7 +255,7 @@ class NotificationsAdmin:
             sender = build_sender(
                 channel.kind,
                 self._hooks.guard or EgressGuard(),
-                self._hooks.secrets or KeyVaultSecretReader(cloud=CloudName(self._cloud)),
+                self._hooks.secrets or default_secret_reader(CloudName(self._cloud)),
                 setting=setting,
                 deployment_cloud=self._cloud,
                 ns_env=self._env,
@@ -386,6 +389,10 @@ class NotificationsAdmin:
             raise _refuse("/domain_id", "not a domain of this customer", "cross_customer")
 
     def _check_reference(self, pointer: str, reference: CredentialReference | Any) -> None:
+        platform = deployment_target()
+        if platform is not DeploymentTarget.AZURE:
+            self._check_platform_reference(pointer, reference, platform)
+            return
         uri = getattr(reference, "secret_uri", None)
         if getattr(reference, "kind", None) != "key_vault_secret" or not isinstance(uri, str):
             raise _refuse(
@@ -398,6 +405,24 @@ class NotificationsAdmin:
                 "cloud_boundary" if exc.reason == "cross_cloud" else "invalid_credential_reference"
             )
             raise _refuse(pointer, "not a Key Vault secret of this cloud", reason) from None
+
+    def _check_platform_reference(
+        self, pointer: str, reference: Any, platform: DeploymentTarget
+    ) -> None:
+        """Off Azure: a kind this platform can read, with exactly its members."""
+        node = {} if reference is None else reference.model_dump(mode="json", exclude_none=True)
+        valid = node.get("kind") in SECRET_KINDS[platform]
+        if valid:
+            try:
+                parse_credential_reference(node, cloud=self._cloud)
+            except InvalidSchemaError:
+                valid = False
+        if not valid:
+            raise _refuse(
+                pointer,
+                "must be a secret reference this platform can read",
+                "invalid_credential_reference",
+            )
 
     async def _setting(self) -> NotificationsSetting:
         setting = await self._plane.registry.settings(self._customer)

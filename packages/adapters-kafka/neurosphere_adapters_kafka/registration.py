@@ -1,21 +1,25 @@
 """Entry-point registration for the kafka adapters.
 
 ``register`` serves every target that has no Event Hubs. Nothing here, and nothing ``register``
-calls, imports ``aiokafka``; each factory imports its adapter when a port is built. No token
-provider is passed (PRP-94 supplies one), so a start outside ``NS_ENV=local`` is refused.
+calls, imports ``aiokafka``; each factory imports its adapter when a port is built. Outside
+``NS_ENV=local`` the sign-in comes from the target's ``KAFKA_AUTH`` hook
+(``neurosphere_adapters_cloudauth``); without one the client refuses to start.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.platform._names import DeploymentTarget
+from neurosphere_core.platform.auth_hooks import KAFKA_AUTH, client_auth
 from neurosphere_core.platform.errors import PortUnavailableError
-from neurosphere_core.platform.registry import BackendContext, PortName
+from neurosphere_core.platform.registry import BackendContext, Backends, PortName
 
 if TYPE_CHECKING:
+    from aiokafka.abc import AbstractTokenProvider
     from neurosphere_core.clients.lifetime import ClientLifetime
     from neurosphere_core.platform.registry import BackendRegistry
 
@@ -54,15 +58,25 @@ def _settings(ctx: BackendContext) -> KafkaSettings:
         ) from None
 
 
-def _event_publisher(ctx: BackendContext) -> object:
+def _sign_in(ctx: BackendContext, backends: Backends) -> AbstractTokenProvider | None:
+    """The target's SASL/OAUTHBEARER token source as the type aiokafka requires."""
+    source = client_auth(backends, KAFKA_AUTH, ctx)
+    if source is None:
+        return None
+    from neurosphere_adapters_kafka.connection import HookTokenProvider
+
+    return HookTokenProvider(source)
+
+
+def _event_publisher(backends: Backends, ctx: BackendContext) -> object:
     _options(ctx, (), "event_publisher")
     lifetime = _lifetime(ctx)
     from neurosphere_adapters_kafka.publisher import KafkaPublisher
 
-    return lifetime.register(KafkaPublisher(_settings(ctx)))
+    return lifetime.register(KafkaPublisher(_settings(ctx), token_provider=_sign_in(ctx, backends)))
 
 
-def _event_consumer(ctx: BackendContext) -> object:
+def _event_consumer(backends: Backends, ctx: BackendContext) -> object:
     options = _options(ctx, ("ingestion",), "event_consumer")
     lifetime = _lifetime(ctx)
     from neurosphere_adapters_kafka.consumer import KafkaEventConsumer
@@ -70,20 +84,27 @@ def _event_consumer(ctx: BackendContext) -> object:
     settings = _settings(ctx)
     # NS_KAFKA_GROUP_ID wins; otherwise the group the ingestion worker is configured with.
     group = settings.group_id or getattr(options.get("ingestion"), "consumer_group", None)
-    return lifetime.register(KafkaEventConsumer(settings, group_id=group))
+    return lifetime.register(
+        KafkaEventConsumer(settings, group_id=group, token_provider=_sign_in(ctx, backends))
+    )
 
 
-def _siem_sink(ctx: BackendContext) -> object:
+def _siem_sink(backends: Backends, ctx: BackendContext) -> object:
     _options(ctx, (), "siem_sink")
     lifetime = _lifetime(ctx)
     from neurosphere_adapters_kafka.siem import KafkaSiemSink
 
-    return lifetime.register(KafkaSiemSink(_settings(ctx)))
+    return lifetime.register(KafkaSiemSink(_settings(ctx), token_provider=_sign_in(ctx, backends)))
 
 
 def register(registry: BackendRegistry) -> None:
     """Register the Kafka backends of every target but Azure."""
+    factories: dict[PortName, Callable[[Backends, BackendContext], object]] = {
+        PortName.event_publisher: _event_publisher,
+        PortName.event_consumer: _event_consumer,
+        PortName.siem_sink: _siem_sink,
+    }
     for target in _TARGETS:
-        registry.register(target, PortName.event_publisher, _event_publisher)
-        registry.register(target, PortName.event_consumer, _event_consumer)
-        registry.register(target, PortName.siem_sink, _siem_sink)
+        backends = registry.for_target(target)  # a live view: later registrations are visible
+        for port, factory in factories.items():
+            registry.register(target, port, partial(factory, backends))

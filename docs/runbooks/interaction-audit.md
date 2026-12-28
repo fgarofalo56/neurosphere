@@ -403,6 +403,7 @@ version may be disabled. A recorded key id that names a different vault or key i
 | `content_not_secret_free` | The content failed the `RedactedContent` schema; nothing written |
 | `content_integrity_failed` | Tampered or mismatched envelope, header, size, hash or key id |
 | `key_wrap_unavailable` | Key Vault unreachable, throttled (429), timed out or answered badly |
+| `capture_key_wrap_unavailable` | `NS_PLATFORM` is not `azure`: the capture setting cannot name a key of that platform, so content capture is off |
 | `key_host_refused` | The `kek_uri` is malformed or names another cloud's vault |
 | `content_purged` | The index exists but its content was purged |
 | `interaction_not_found`, `interaction_exists` | Read of an unknown id; second write of the same id |

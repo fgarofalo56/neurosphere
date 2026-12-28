@@ -18,8 +18,11 @@ from typing import Any, Final
 import httpx
 from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
 from neurosphere_core.admin.connectors import parse_key_vault_secret
-from neurosphere_core.cloud import CloudName, profile_for
+from neurosphere_core.cloud import CloudName, load_settings, profile_for
 from neurosphere_core.errors import NeuroSphereError
+from neurosphere_core.platform.ports.secrets import SecretReader
+from neurosphere_core.platform.secret_refs import deployment_target, open_secret_reader
+from neurosphere_core.platform.target import DeploymentTarget
 from pydantic import SecretStr
 
 __all__ = [
@@ -28,6 +31,7 @@ __all__ = [
     "KeyVaultSecretReader",
     "NotificationCredentialUnavailableError",
     "TokenProvider",
+    "default_secret_reader",
     "default_vault_token_provider",
 ]
 
@@ -130,3 +134,21 @@ class KeyVaultSecretReader:
         if not isinstance(value, str) or not value:
             raise NotificationCredentialUnavailableError
         return SecretStr(value)
+
+
+class _PlatformSecretReader:
+    """The registered ``secret_reader`` of a non-Azure platform with this module's one error."""
+
+    async def read(self, reference: CredentialReference) -> SecretStr:
+        try:
+            return await open_secret_reader(load_settings()).read(reference)
+        except NeuroSphereError:
+            pass  # raised below, so that nothing of the provider is on the chain
+        raise NotificationCredentialUnavailableError
+
+
+def default_secret_reader(cloud: CloudName) -> SecretReader:
+    """Key Vault on Azure, else the secret reader of the active ``NS_PLATFORM``."""
+    if deployment_target() is DeploymentTarget.AZURE:
+        return KeyVaultSecretReader(cloud=cloud)
+    return _PlatformSecretReader()

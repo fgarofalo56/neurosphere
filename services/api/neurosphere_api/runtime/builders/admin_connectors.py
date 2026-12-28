@@ -25,6 +25,7 @@ from neurosphere_core.admin import (
 from neurosphere_core.admin.connectors import ConnectorConfigAdmin
 from neurosphere_core.auth.scope import InMemoryPolicyRepository
 from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.secret_refs import accepted_credential_kinds
 from neurosphere_workers.connector_config import VALIDATORS
 from neurosphere_workers.runtime.settings import WorkerSettings
 from pydantic import ValidationError
@@ -67,6 +68,7 @@ def _plane(ctx: BuildContext) -> ConnectorAdminPlane:
         _repository(ctx),
         cloud=ctx.settings.cloud_profile.cloud.value,  # type: ignore[arg-type]
         validators=VALIDATORS,
+        accepted_kinds=accepted_credential_kinds(ctx.settings.platform),
     )
     return ConnectorAdminPlane(
         admin=admin,

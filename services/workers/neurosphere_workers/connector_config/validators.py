@@ -6,10 +6,10 @@ pointer and nothing is stored. Core cannot import the workers, so the API passes
 :data:`VALIDATORS` to ``ConnectorConfigAdmin``.
 
 Credential rules: ``gateway_poll`` and ``billing_export`` post to ingest with a producer secret, so
-their credential must be a Key Vault secret reference. ``foundry_discovery`` and ``otel`` need no
-secret; they accept a ``managed_identity`` reference, recorded and reported as
-``credential_not_applied`` (``foundry_discovery``'s token provider takes no client id; nothing
-consumes ``otel`` yet).
+their credential must be a secret reference this platform can read (Key Vault on Azure).
+``foundry_discovery`` and ``otel`` need no secret; they accept a ``managed_identity`` reference,
+recorded and reported as ``credential_not_applied`` (``foundry_discovery``'s token provider takes no
+client id; nothing consumes ``otel`` yet).
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.admin.connectors import ConnectorKindValidator, KindCheck
 from neurosphere_core.admin.models import CloudName as CloudLiteral
 from neurosphere_core.cloud import CloudName
+from neurosphere_core.platform.secret_refs import SECRET_KINDS, deployment_target
 
 from neurosphere_workers.connector_config import stored
 from neurosphere_workers.connector_config.estate_validators import ESTATE_VALIDATORS
@@ -32,7 +33,7 @@ CREDENTIAL_NOT_APPLIED: Final = "credential_not_applied"
 
 def _require_secret_reference(config: ConnectorConfig) -> None:
     credential = config.credential
-    if credential is None or credential.kind != "key_vault_secret":
+    if credential is None or credential.kind not in SECRET_KINDS[deployment_target()]:
         raise refuse("/credential", f"{config.connector_kind}_credential_invalid")
 
 

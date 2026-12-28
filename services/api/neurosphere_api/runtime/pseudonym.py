@@ -13,6 +13,11 @@ Rules:
   ever contacted). Pseudonyms made with it are only meaningful on a local emulator.
 * Any other environment without a key is a configuration error; the authz builder reports it
   as a readiness failure (``authz``), never a fallback.
+* On another ``NS_PLATFORM`` outside local (PRP-94) the application reads the key itself, once at
+  start, through that platform's secret reader. ``NS_AUTH_PSEUDONYM_KEY_REFERENCE`` names the
+  secret (``neurosphere_core.platform.secret_refs`` lists the forms) and ``NS_AUTH_PSEUDONYM_KEY``
+  is refused: a key value in the environment is a static credential. A new key means new
+  pseudonyms, so a rotated key is never picked up while running.
 
 The key material is the UTF-8 encoding of the secret value (at least 32 bytes). Neither the
 value nor its length is logged or placed in an error message.
@@ -25,7 +30,10 @@ from typing import Final
 
 from neurosphere_core.auth.scope import PseudonymKey
 from neurosphere_core.auth.scope.pseudonym import MIN_KEY_BYTES
-from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
+from neurosphere_core.cloud import load_settings
+from neurosphere_core.errors import InvalidSchemaError, NeuroSphereError, ValidationIssue
+from neurosphere_core.platform.secret_refs import deployment_target, read_named_secret
+from neurosphere_core.platform.target import DeploymentTarget
 
 from neurosphere_api.runtime.settings import AuthSettings
 
@@ -57,10 +65,45 @@ def _error(pointer: str, detail: str, reason: str) -> InvalidSchemaError:
     return error
 
 
+def _read_key(settings: AuthSettings, target: DeploymentTarget) -> PseudonymKey:
+    """The key from the platform's secret reader; no value is taken from a setting."""
+    value = settings.pseudonym_key
+    if value is not None and value.get_secret_value():
+        raise _error(
+            "/pseudonym_key",
+            "NS_AUTH_PSEUDONYM_KEY is allowed only on Azure or when NS_ENV=local",
+            "static_credential_refused",
+        )
+    reference = settings.pseudonym_key_reference
+    if reference is None:
+        raise _error(
+            "/pseudonym_key_reference",
+            "NS_AUTH_PSEUDONYM_KEY_REFERENCE must name the secret that holds the key",
+            "pseudonym_key_reference_missing",
+        )
+    try:
+        material = read_named_secret(reference, load_settings()).get_secret_value().encode()
+        return PseudonymKey(material, reference=reference, platform=target.value)
+    except InvalidSchemaError:
+        detail, reason = "names no secret of this platform", "pseudonym_key_invalid"
+    except ValueError:
+        detail, reason = "names a secret that is too short for a key", "pseudonym_key_invalid"
+    except NeuroSphereError as exc:
+        # A refused configuration keeps its own reason, so the operator sees what to change.
+        refused = exc.reason in ("static_credential_refused", "cloudauth_config")
+        detail = "names a secret that could not be read"
+        reason = exc.reason if refused and exc.reason else "pseudonym_key_unavailable"
+    raise _error("/pseudonym_key_reference", f"NS_AUTH_PSEUDONYM_KEY_REFERENCE {detail}", reason)
+
+
 def resolve_pseudonym_key(settings: AuthSettings, *, env: str) -> PseudonymKey:
     """The configured key, the public dev key when ``env == "local"`` and none is configured,
     else ``invalid_schema`` with reason ``pseudonym_key_missing``,
-    ``pseudonym_key_reference_missing`` or ``pseudonym_key_invalid``."""
+    ``pseudonym_key_reference_missing`` or ``pseudonym_key_invalid``; off Azure also
+    ``static_credential_refused`` and ``pseudonym_key_unavailable``."""
+    target = deployment_target()
+    if target is not DeploymentTarget.AZURE and env != "local":
+        return _read_key(settings, target)
     secret = settings.pseudonym_key
     value = secret.get_secret_value() if secret is not None else ""
     if not value:

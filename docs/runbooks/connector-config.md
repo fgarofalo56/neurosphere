@@ -12,6 +12,15 @@ logged or returned.
 
 For a hosted deployment that shows the tenant it runs in, follow `docs/deploy/hosted-real-tenant.md`.
 
+On AWS, Google Cloud and Kubernetes the reference names a secret in that platform's store instead:
+`aws_secrets_manager`, `gcp_secret_manager`, `kubernetes_secret` or `vault_kv`. The list route returns
+the kinds the deployment can read in `credential_kinds`, and the page offers only those. Any other
+kind is refused with `credential_kind_not_enabled` when it is saved. If a stored configuration still
+has one (after a move to another platform, for example), the role idles with
+`credential_reference_invalid`. `docs/runbooks/workload-identity.md` covers the stores and their
+allowlists. Connectors that need a managed identity (`foundry_discovery`, `otel`) and the estate
+connectors take Azure references only, so they cannot be configured off Azure.
+
 ## 1. Routes
 
 All routes are under `/api/v1/admin/sources/connectors` and need **customer-level**

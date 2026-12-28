@@ -18,6 +18,7 @@ from neurosphere_adapters_kafka.settings import KafkaSettings
 
 __all__ = [
     "STOP_TIMEOUT_SECONDS",
+    "HookTokenProvider",
     "LazyProducer",
     "OutgoingRecord",
     "connection_options",
@@ -33,6 +34,25 @@ STOP_TIMEOUT_SECONDS: Final = 10.0
 OutgoingRecord = tuple[str, bytes, bytes | None]
 
 
+class HookTokenProvider(AbstractTokenProvider):
+    """The ``KAFKA_AUTH`` hook (``async token() -> str``) as aiokafka's provider type.
+
+    aiokafka asks for a token on every new connection. A failure must read as a broker that cannot
+    be reached, which the clients retry; the hook's own error carries reason codes only.
+    """
+
+    def __init__(self, source: Any) -> None:
+        self._source = source
+
+    async def token(self) -> str:  # pyright: ignore[reportIncompatibleMethodOverride]
+        # The base class returns None by annotation and a str by contract.
+        try:
+            return str(await self._source.token())
+        except Exception:  # noqa: S110 - raised below, without the cause on the chain
+            pass
+        raise kafka.KafkaConnectionError("the broker sign-in is unavailable")
+
+
 def quiet_client_logs() -> None:
     """aiokafka logs record keys and values at DEBUG: keep its logger at WARNING or stricter."""
     library = logging.getLogger("aiokafka")
@@ -43,7 +63,7 @@ def quiet_client_logs() -> None:
 def connection_options(
     settings: KafkaSettings, token_provider: AbstractTokenProvider | None
 ) -> dict[str, Any]:
-    """Client keyword arguments. Outside ``local`` a token provider (PRP-94) is required."""
+    """Client keyword arguments. Outside ``local`` a token provider is required."""
     if token_provider is None and settings.environment != "local":
         raise PortUnavailableError(
             "kafka_auth_unconfigured",

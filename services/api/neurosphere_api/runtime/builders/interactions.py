@@ -65,7 +65,7 @@ from neurosphere_core.admin.runtime import StoredSettingsSnapshot
 from neurosphere_core.classification import default_detector_set
 from neurosphere_core.clients.factories import ENV_BLOB_CONNECTION_STRING
 from neurosphere_core.crypto import KEY_HOST_REFUSED, EnvelopeError, KeyWrapper
-from neurosphere_core.errors import InvalidSchemaError
+from neurosphere_core.errors import CapabilityUnavailableError, InvalidSchemaError
 from neurosphere_core.interactions import (
     CAPTURE_SETTING_KEY,
     DEFAULT_CAPTURE_POLICY_CONTAINER,
@@ -204,6 +204,8 @@ def _interaction_settings(
             settings=ctx.settings,
             environ=ctx.environ,
         )
+    except CapabilityUnavailableError as exc:  # no usable key service on this platform
+        raise ComponentUnavailableError(exc.reason or "key_wrap_unavailable") from None
     except EnvelopeError as exc:
         reason = "key_host_refused" if exc.reason == KEY_HOST_REFUSED else "key_wrap_unavailable"
         raise ComponentUnavailableError(reason) from None

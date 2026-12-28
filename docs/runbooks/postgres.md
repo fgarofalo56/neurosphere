@@ -18,9 +18,10 @@ Two limits follow from that:
 
 - **`/readyz` stays at 503 on these platforms.** The API starts and serves the areas marked yes,
   but readiness waits for every required store.
-- **Only a local installation can connect.** Outside `NS_ENV=local` a database password is
-  refused, and the token sign-in that replaces it arrives with PRP-94. Until then both the API and
-  the schema command stop with `postgres_auth_missing`.
+- **Outside `NS_ENV=local` a password in a setting is refused.** The API and the workers sign in with
+  an RDS or Cloud SQL IAM token, or with a password read from a secret store
+  (`docs/runbooks/workload-identity.md`). The schema command signs in the same way, so run it in a
+  pod with that identity.
 
 PostgreSQL 18 is the minimum version. The automated checks run on 18.7.
 
@@ -90,7 +91,8 @@ result is the readiness step `postgres`, and the API must be restarted after the
 | Reason | Meaning | What to do |
 |---|---|---|
 | `postgres_config` | a setting is missing or not allowed | read the setting named in the log |
-| `postgres_auth_missing` | token sign-in is selected and no token provider exists | expected until PRP-94 |
+| `postgres_auth_missing` | token sign-in is selected and no token provider exists | the `neurosphere-adapters-cloudauth` package is not installed |
+| `workload_identity_unconfigured` | no identity or password reference is configured | see `docs/runbooks/workload-identity.md` |
 | `postgres_unavailable` | the database cannot be reached or refuses the login | check host, network, role and rights; a missing `PGSSLROOTCERT` file also shows up here |
 | `postgres_schema_drift` | migrations are missing, unknown or changed, or an audit trigger is missing, disabled or altered | run `--apply`; if it still fails, compare the release with the database before anything else |
 | `platform_backend_missing` | the area has no PostgreSQL store yet | see "What works today" |
@@ -118,6 +120,6 @@ large exports slow, but nothing is left out.
 ## Not proven yet
 
 - Amazon RDS, Aurora, Cloud SQL and AlloyDB (PRP-98).
-- Token sign-in against a real server (PRP-94).
+- Token sign-in against a real server (PRP-98).
 - An encrypted connection to a real server, and performance at full scale (PRP-98).
 - Backup and restore (PRP-98).

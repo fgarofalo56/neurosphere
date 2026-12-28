@@ -113,7 +113,9 @@ def build_router() -> APIRouter:
         documents = await service.list(
             connector_kind=connector_kind, include_retired=include_retired, limit=limit
         )
-        return ConnectorPage(items=[view(d) for d in documents])
+        return ConnectorPage(
+            items=[view(d) for d in documents], credential_kinds=service.credential_kinds()
+        )
 
     @router.get("/{config_id}", response_model=ConnectorView)
     async def get_connector(

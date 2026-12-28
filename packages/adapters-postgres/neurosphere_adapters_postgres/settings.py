@@ -4,7 +4,7 @@ Use :func:`load_postgres_settings` with ``Settings.env``. The environment name i
 an ``NS_POSTGRES_*`` variable, so nothing in the environment can relax the rules below:
 
 * outside ``local`` a password is refused, whether it is set or only selected (``AUTH=password``);
-  credentials come from the token provider (PRP-94);
+  credentials come from the token provider (``neurosphere_adapters_cloudauth``);
 * outside ``local`` ``SSLMODE`` defaults to ``verify-full`` and anything weaker than ``require`` is
   refused. ``verify-ca`` and ``verify-full`` read the CA file that ``PGSSLROOTCERT`` names (an
   asyncpg/libpq convention).

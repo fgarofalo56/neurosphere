@@ -22,6 +22,8 @@ export const OFF_REASON_TEXT: Readonly<Record<string, string>> = {
   key_vault_not_configured: "No content encryption key is configured.",
   key_host_refused: "The content encryption key is in a vault this cloud does not allow.",
   key_wrap_unavailable: "The content encryption key cannot be used.",
+  capture_key_wrap_unavailable:
+    "Content capture is off: this platform has no supported content encryption key service.",
   local_key_not_allowed: "A local development key is not allowed outside local runs.",
   local_key_file_missing: "The local development key file is missing.",
   blob_not_configured: "No content storage is configured.",

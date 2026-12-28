@@ -93,6 +93,10 @@ class ConnectorAdminService:
         self._plane = plane
         self._scope = scope
 
+    def credential_kinds(self) -> list[str]:
+        """The kinds of reference this deployment can resolve (constant per deployment)."""
+        return sorted(self._plane.admin.accepted_kinds)
+
     # -- audit ---------------------------------------------------------------------------------
 
     def _audit_repository(self) -> AuditRepository:

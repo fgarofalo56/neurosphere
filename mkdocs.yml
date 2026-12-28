@@ -148,6 +148,7 @@ nav:
       - runbooks/identity-admin.md
       - runbooks/entra-role-mapping.md
       - runbooks/identity-oidc.md
+      - runbooks/workload-identity.md
       - runbooks/connector-config.md
       - runbooks/azure-monitor-ai-telemetry.md
       - runbooks/platform-config.md

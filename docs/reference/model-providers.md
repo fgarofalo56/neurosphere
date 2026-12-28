@@ -11,7 +11,7 @@ real provider: every adapter is tested with recorded exchanges and local contain
 | Copilot with `openai_compatible`, `bedrock` or `vertex` | Built. Disabled with `not_verified`: the shipped capability matrix has no row for these models, so none can be enabled yet. |
 | Judge with `openai_compatible` or `bedrock` | Built. Not wired into the evaluation worker. |
 | Judge with `vertex` | Not built (`judge_not_verified`). |
-| Outbound credentials off Azure | Not wired. The platform backend that supplies them is a separate change (PRP-94). |
+| Outbound credentials off Azure | Bedrock signs with the EKS role, Vertex uses the GKE service account, and `openai_compatible` sends the token `NS_SECRETS_MODEL_TOKEN_REFERENCE` names. See `docs/runbooks/workload-identity.md`. |
 | OTLP export | Built. |
 | PostgreSQL analytics | Built. The matrix enables it on `aws` and `gcp` only; the connection pool is not wired (`analytics_executor_unavailable`). |
 
