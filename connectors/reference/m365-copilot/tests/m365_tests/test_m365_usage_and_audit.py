@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+import httpx
 import pytest
 from neurosphere_connector_m365_copilot import DESCRIPTOR, M365CopilotConnector
 from neurosphere_connector_m365_copilot.audit import MAX_BLOBS_PER_WINDOW
@@ -11,7 +12,16 @@ from neurosphere_connector_m365_copilot.connector import MAX_WINDOWS_PER_RUN
 from neurosphere_connector_m365_copilot.hosts import usage_url
 from neurosphere_contracts.estate.v1.usage_report import UsageReport
 
-from .m365_fakes import AUDIT_BLOB, NOW, SINCE, Recorder, config, context, tenant_handler
+from .m365_fakes import (
+    AUDIT_BLOB,
+    NOW,
+    SINCE,
+    Recorder,
+    blob_uri,
+    config,
+    context,
+    tenant_handler,
+)
 
 
 def connector() -> M365CopilotConnector:
@@ -218,3 +228,25 @@ async def test_the_connector_requests_exactly_the_quoted_address() -> None:
     ctx, _ = context(recorder, cfg=cfg(USAGE_ONLY))
     await connector().collect(ctx)
     assert [str(r.url) for r in recorder.requests] == [usage_url("D28")]
+
+
+async def test_a_window_over_the_blob_cap_is_split_and_reported_whole() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/content"):
+            start, end = request.url.params["startTime"], request.url.params["endTime"]
+            if not start.startswith("2026-12-19T08"):
+                return httpx.Response(200, json=[])
+            whole_hour = end.startswith("2026-12-19T09")
+            count = MAX_BLOBS_PER_WINDOW + 1 if whole_hour and start.endswith("08:00:00") else 1
+            stamp = start[-8:].replace(":", "")
+            uris = [f"{blob_uri(i)}-{stamp}" for i in range(count)]
+            return httpx.Response(200, json=[{"contentUri": u} for u in uris])
+        return httpx.Response(200, json=AUDIT_BLOB)
+
+    ctx, sink = context(Recorder(handle), cfg=cfg(AUDIT_ONLY))
+    result = await connector().collect(ctx)
+    assert result.reason is None
+    assert [r.report_id.root for r in sink.reports] == ["m365-audit-20261219t0800-20261219t0900"]
+    assert metric(sink.reports[0], "interactions").value == 6  # both halves
+    assert metric(sink.reports[0], "active_users").value == 2  # the same people, counted once
+    assert result.watermark == NOW.replace(minute=0)

@@ -128,7 +128,11 @@ run). No per-user, per-thread or per-agent row is emitted.
   (AF20051). The connector reads fixed one-hour availability windows (start inclusive, end
   exclusive, as documented) and reports each window as `period_total`. The period is the
   availability window, not the event time. Event-to-availability latency for Copilot records: not
-  fetched (OPEN).
+  fetched (OPEN). Because the windows are keyed on availability, an event that arrives late is in
+  a later window and is not lost when the watermark passes an empty one, so no recent hours are
+  held back (checked in the PRP-122 follow-up, #600). A window over the blob or page cap is read
+  again in halves down to 15 minutes and reported as one hour; only a 15-minute slice still over
+  the cap, or a first window that spends the whole request budget, is a recorded gap.
 
 ## Rate limits
 
