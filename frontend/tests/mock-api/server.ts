@@ -49,6 +49,8 @@ export interface MockApiOptions {
   readonly apiBaseUrl: string;
   /** "demo" serves the richer local-demo fixtures; anything else is the e2e profile. */
   readonly profile?: string;
+  /** Sign-in the served config.json asks for (PRP-93); default Entra. */
+  readonly identityKind?: MockIdentityKind;
 }
 
 function problem(correlationId: string, instance: string): ProblemDetails {
@@ -89,8 +91,29 @@ export function roleFromAuthorization(header: string | undefined): string | unde
   return role === "" ? undefined : role;
 }
 
+export type MockIdentityKind = "entra" | "oidc";
+
+/** Issuer of the OIDC variant. `.invalid` never resolves: a spec answers for it (`fakeIdp.ts`). */
+export const MOCK_OIDC_AUTHORITY = "https://idp.invalid/realms/neurosphere";
+
 /** The runtime config.json the e2e app must receive (apiBaseUrl points at this server). */
-export function mockPublicConfig(apiBaseUrl: string): Record<string, string> {
+export function mockPublicConfig(
+  apiBaseUrl: string,
+  identityKind: MockIdentityKind = "entra",
+): Record<string, unknown> {
+  if (identityKind === "oidc") {
+    return {
+      cloud: "commercial",
+      apiBaseUrl,
+      identity: {
+        kind: "oidc",
+        authority: MOCK_OIDC_AUTHORITY,
+        clientId: "neurosphere-web",
+        scope: "openid profile",
+        redirectPath: "/",
+      },
+    };
+  }
   return {
     cloud: "commercial",
     tenantId: "00000000-0000-0000-0000-000000000000",
@@ -2795,7 +2818,7 @@ export function createMockApi(options: MockApiOptions): Server {
       return;
     }
     if (url.pathname === "/config.json") {
-      send(res, 200, mockPublicConfig(options.apiBaseUrl), cors);
+      send(res, 200, mockPublicConfig(options.apiBaseUrl, options.identityKind), cors);
       return;
     }
     if (url.pathname === ME_DOMAINS_PATH) {
@@ -2892,6 +2915,7 @@ if (isMain) {
     allowedOrigin: appOrigin,
     apiBaseUrl: `http://127.0.0.1:${port}`,
     profile: process.env["NS_MOCK_PROFILE"] ?? "e2e",
+    identityKind: process.env["NS_MOCK_IDENTITY_KIND"] === "oidc" ? "oidc" : "entra",
   });
   server.listen(port, "127.0.0.1", () => {
     console.log(`mock api listening on http://127.0.0.1:${port}`);
