@@ -90,6 +90,8 @@ describe("sign-in response", () => {
     for (const bad of [
       "//evil.example/",
       "/\\evil.example",
+      "/.//evil.example/x",
+      "/%2e//evil.example",
       "https://evil.example/",
       7,
       undefined,

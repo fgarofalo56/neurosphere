@@ -77,7 +77,8 @@ function isAuthority(value: string): boolean {
 
 /** One absolute path of this origin: no scheme-relative `//host`, query, fragment or escape. */
 function isRedirectPath(value: string): boolean {
-  return /^\/(?:[A-Za-z0-9._~-]+\/?)*$/.test(value);
+  // Each segment is matched once, so a long segment with a bad last character fails in linear time.
+  return /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?)?$/.test(value);
 }
 
 /** Validates the `identity` block; `undefined` when absent or after reporting its problems. */

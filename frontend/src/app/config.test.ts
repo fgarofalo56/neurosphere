@@ -116,6 +116,12 @@ describe("identity block (PRP-93)", () => {
     ["no openid scope", { ...oidc, scope: "profile" }, /openid/],
     ["foreign redirect", { ...oidc, redirectPath: "//evil.example" }, /identity.redirectPath/],
     ["absolute redirect", { ...oidc, redirectPath: "https://e.example" }, /identity.redirectPath/],
+    [
+      "long redirect segment with a bad last character",
+      { ...oidc, redirectPath: `/${"a".repeat(60)}?` },
+      /identity.redirectPath/,
+    ],
+    ["redirect with an empty segment", { ...oidc, redirectPath: "/a//b" }, /identity.redirectPath/],
     ["entra without tenant", { kind: "entra", clientId: "c" }, /identity.tenantId/],
   ])("reports %s once", (_name, identity, message) => {
     const problems = problemsOf({ ...base, apiScope: "s", identity });
