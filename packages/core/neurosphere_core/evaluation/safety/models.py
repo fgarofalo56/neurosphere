@@ -63,14 +63,20 @@ _SECRET_SHAPES: Final = tuple(
     re.compile(p)
     for p in (
         r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----",
-        r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*",
+        (
+            r"(^|[^A-Za-z0-9_-])(?=[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{4,}\.)"
+            r"[A-Za-z0-9_-]*eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
+        ),
         r"[Bb][Ee][Aa][Rr][Ee][Rr][ \t]+[A-Za-z0-9._~+/=-]{8,}",
         r"(AKIA|ASIA)[A-Z0-9]{16}",
         r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})",
         r"sk-[A-Za-z0-9_-]{20,}",
         r"(AccountKey|SharedAccessKey)=[A-Za-z0-9+/]{8,}",
         r"sig=[A-Za-z0-9%+/=]{20,}",
-        r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@",
+        (
+            r"(^|[^A-Za-z0-9+.-])[0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*"
+            r"://[^\s/@:]+:[^\s/@]+@"
+        ),
     )
 )
 _ID_PART: Final = re.compile(r"[^a-z0-9._-]")

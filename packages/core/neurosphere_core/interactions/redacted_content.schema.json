@@ -92,7 +92,7 @@
           },
           {
             "description": "JWT",
-            "pattern": "eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*"
+            "pattern": "(^|[^A-Za-z0-9_-])(?=[A-Za-z0-9_-]{7,}\\.[A-Za-z0-9_-]{4,}\\.)[A-Za-z0-9_-]*eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*"
           },
           {
             "description": "bearer token",
@@ -120,7 +120,7 @@
           },
           {
             "description": "URL with userinfo",
-            "pattern": "[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@:]+:[^\\s/@]+@"
+            "pattern": "(^|[^A-Za-z0-9+.-])[0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@:]+:[^\\s/@]+@"
           }
         ]
       }
