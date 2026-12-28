@@ -1,12 +1,13 @@
 /**
  * Fake MSAL instance for the e2e build only (C12: no tenant, no Azure calls).
  * The integrator wires it in main.tsx when `import.meta.env.MODE === "e2e"` by
- * dynamic import and passes it as `authInstance` to <Providers>.
+ * dynamic import and passes it, wrapped as an `AuthClient`, to <Providers>.
  *
  * The access token is an obviously fake string; the mock API reads the role
  * from its suffix (see tests/mock-api/server.ts).
  */
 import type { AccountInfo, IPublicClientApplication } from "@azure/msal-browser";
+import { createMsalAuthClient, type MsalAuthClient } from "../../src/auth/msal";
 
 export const STUB_ROLES = ["Viewer"] as const;
 export const STUB_TOKEN = `ns-e2e-fake-token.${STUB_ROLES[0]}`;
@@ -68,4 +69,15 @@ export function createStubMsalInstance(
     logoutRedirect: () => Promise.resolve(),
   };
   return stub as unknown as IPublicClientApplication;
+}
+
+/** The stub behind the app's `AuthClient` seam. The config values are never used to sign in. */
+export function createStubAuthClient(roles?: readonly string[]): MsalAuthClient {
+  const config = {
+    cloud: "commercial",
+    tenantId: "e2e",
+    clientId: "e2e",
+    apiScope: "e2e",
+  } as const;
+  return createMsalAuthClient(config, createStubMsalInstance(roles));
 }

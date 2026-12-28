@@ -66,6 +66,7 @@ unless stated. Versions are major.minor; exact pins live in `uv.lock` and
 | TypeScript | **6.0.x** | Apache-2.0 | https://www.npmjs.com/package/typescript | TS 7 is incompatible with typescript-eslint 8.71 (`<6.1`) |
 | @fluentui/react-components | 9.74 | MIT | https://www.npmjs.com/package/@fluentui/react-components | peer React `<20` |
 | @azure/msal-browser / msal-react | 5.25 / 5.7 | MIT | npm | msal-react peers React `^19.2.1` |
+| oidc-client-ts | 3.5 | Apache-2.0 | https://www.npmjs.com/package/oidc-client-ts | generic OIDC sign-in (PRP-93), code flow with PKCE; loaded beside MSAL, one of the two per deployment; brings `jwt-decode` (MIT) |
 | sigma / graphology | 4.0 / 0.26 | MIT | npm | WebGL map. **@cosmograph is CC-BY-NC and must not be used** |
 | vega-lite / vega-embed / vega-interpreter | 6.5 / 7.3 / current | BSD-3 | npm | Vega compiles expressions with `Function` by default (https://vega.github.io/vega/usage/#csp); untrusted chart plans must use `vega-interpreter`, an allowlist schema, and no `url` data or loader |
 | @tanstack/react-query / react-router / zustand | 5.104 / 8.4 / 5.0 | MIT | npm | |
@@ -323,7 +324,7 @@ only when the package is dev-only (hypothesis, for example).
 | wrapt | 2.5.0 | BSD-2-Clause | https://pypi.org/project/wrapt/ | runtime; no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | https://pypi.org/project/yarl/ | runtime; no EOL published locally; Dependabot tracks releases |
 
-#### npm (pnpm-lock.yaml): 449 packages
+#### npm (pnpm-lock.yaml): 451 packages
 
 | Component | Pin | Licence | Source | Note |
 |---|---|---|---|---|
@@ -626,6 +627,7 @@ only when the package is dev-only (hypothesis, for example).
 | json-schema-traverse | 1.0.0 | MIT | https://www.npmjs.com/package/json-schema-traverse | runtime; no EOL published locally; Dependabot tracks releases |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | https://www.npmjs.com/package/json-stable-stringify-without-jsonify | dev-only; no EOL published locally; Dependabot tracks releases |
 | json-stringify-pretty-compact | 4.0.0 | MIT | https://www.npmjs.com/package/json-stringify-pretty-compact | runtime; no EOL published locally; Dependabot tracks releases |
+| jwt-decode | 4.0.0 | MIT | https://www.npmjs.com/package/jwt-decode | runtime; no EOL published locally; Dependabot tracks releases |
 | keyborg | 3.498.0 | MIT | https://www.npmjs.com/package/keyborg | runtime; no EOL published locally; Dependabot tracks releases |
 | keyv | 5.6.0 | MIT | https://www.npmjs.com/package/keyv | dev-only; no EOL published locally; Dependabot tracks releases |
 | levn | 0.4.1 | MIT | https://www.npmjs.com/package/levn | dev-only; 0.x: minor releases may break; no support window recorded |
@@ -657,6 +659,7 @@ only when the package is dev-only (hypothesis, for example).
 | napi-windows-process-start-time | 0.1.0 | MIT | https://www.npmjs.com/package/napi-windows-process-start-time | dev-only; 0.x: minor releases may break; no support window recorded |
 | natural-compare | 1.4.0 | MIT | https://www.npmjs.com/package/natural-compare | dev-only; no EOL published locally; Dependabot tracks releases |
 | obug | 3.0.0 | MIT | https://www.npmjs.com/package/obug | dev-only; no EOL published locally; Dependabot tracks releases |
+| oidc-client-ts | 3.5.0 | Apache-2.0 | https://www.npmjs.com/package/oidc-client-ts | runtime; no EOL published locally; Dependabot tracks releases |
 | optionator | 0.9.4 | MIT | https://www.npmjs.com/package/optionator | dev-only; 0.x: minor releases may break; no support window recorded |
 | outvariant | 1.4.3 | MIT | https://www.npmjs.com/package/outvariant | dev-only; no EOL published locally; Dependabot tracks releases |
 | p-limit | 3.1.0 | MIT | https://www.npmjs.com/package/p-limit | dev-only; no EOL published locally; Dependabot tracks releases |

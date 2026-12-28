@@ -110,6 +110,14 @@ class AuthSettings(BaseSettings):
     pseudonym_key: SecretStr | None = None
     pseudonym_key_reference: str | None = None
     policy_container: str = Field(default=DEFAULT_POLICY_CONTAINER, min_length=1, max_length=255)
+    #: ``NS_AUTH_PROVIDER``, same meaning as on the API: ``oidc`` reads ``NS_AUTH_OIDC_*`` and
+    #: ignores the tenant ids (PRP-93).
+    provider: Literal["entra", "oidc"] = "entra"
+
+    @field_validator("provider", mode="before")
+    @classmethod
+    def _blank_provider_is_entra(cls, value: Any) -> Any:
+        return "entra" if isinstance(value, str) and not value.strip() else value
 
     @field_validator("tenant_id", "customer_id", "pseudonym_key_reference", mode="before")
     @classmethod

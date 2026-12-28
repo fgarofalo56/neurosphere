@@ -9,6 +9,9 @@ revocation says so. There is no unrestricted bypass.
 configuration (``NS_WORKER_TENANT_ID``/``NS_AUTH_TENANT_ID`` and ``NS_WORKER_OBJECT_ID``); the
 principal is only meaningful once an operator granted it in the policy store. Validating a real
 managed-identity token instead is a deployment follow-up behind the same ``ClaimsSource`` seam.
+With ``NS_AUTH_PROVIDER=oidc`` (PRP-93) the claims carry the configured OIDC issuer and tenant
+label instead, ``NS_WORKER_OBJECT_ID`` is the subject the issuer gives the worker's client, and
+the tenant ids above are ignored. The complete ``NS_AUTH_OIDC_*`` configuration is required.
 
 The principal pseudonym key MUST equal the API's, otherwise ``HMAC(tenant:oid)`` differs and the
 worker principal is unknown to the policy store. The derivation below mirrors the API's resolver
@@ -22,10 +25,11 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from neurosphere_core.auth.jwt import VerifiedClaims
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
+from neurosphere_core.auth.oidc import OidcIssuerConfig, load_oidc_config
 from neurosphere_core.auth.revocation import (
     DEFAULT_REVOCATION_CONTAINER,
     CachedRevocationChecker,
@@ -39,6 +43,7 @@ from neurosphere_core.auth.scope import (
 )
 from neurosphere_core.auth.scope.pseudonym import MIN_KEY_BYTES
 from neurosphere_core.cloud import Settings
+from neurosphere_core.errors import InvalidSchemaError
 from pydantic import ValidationError
 
 from neurosphere_workers.projections.catalog import WorkloadScopeProvider
@@ -91,17 +96,47 @@ def resolve_pseudonym_key(auth: AuthSettings, *, env: str) -> PseudonymKey:
         raise RoleConfigError("pseudonym_key_invalid") from None
 
 
+def _oidc_issuer(settings: Settings, auth: AuthSettings) -> OidcIssuerConfig | None:
+    """The configured OIDC issuer, or ``None`` on an Entra deployment."""
+    if auth.provider != "oidc":
+        return None
+    try:
+        return load_oidc_config(settings)
+    except InvalidSchemaError as exc:
+        raise RoleConfigError(exc.reason or "oidc_config_invalid") from None
+
+
 class EnvClaimsSource:
-    """``ClaimsSource`` for the worker's own workload principal (``identity_type == "app"``)."""
+    """``ClaimsSource`` for the worker's own workload principal (``identity_type == "app"``).
+
+    The identity provider is read from ``NS_AUTH_PROVIDER`` (the API builds this source too, for
+    its executor scope, with the tenant of the composed deriver).
+    """
 
     def __init__(self, settings: Settings, *, tenant_id: str, object_id: str) -> None:
         self._cloud = settings.cloud_profile.cloud
         self._login_host = settings.cloud_profile.login_host
         self._tenant = tenant_id
         self._object_id = object_id
+        self._oidc = _oidc_issuer(settings, AuthSettings())
 
     async def claims(self) -> VerifiedClaims:
         now = datetime.now(UTC)
+        if self._oidc is not None:
+            return VerifiedClaims(
+                issuer_kind="oidc",
+                cloud=self._cloud,
+                issuer=self._oidc.issuer,
+                audience=_AUDIENCE,
+                tenant_id=self._oidc.tenant_label,
+                object_id=self._object_id,
+                subject=self._object_id,
+                token_version=None,
+                issued_at=now - timedelta(seconds=60),
+                not_before=now - timedelta(seconds=60),
+                expires_at=now + _CLAIMS_LIFETIME,
+                identity_type="app",
+            )
         return VerifiedClaims(
             issuer_kind="entra",
             cloud=self._cloud,
@@ -126,6 +161,7 @@ class PolicyStack:
     revocation: CachedRevocationChecker
     key: PseudonymKey
     tenant_id: str
+    provider: Literal["entra", "oidc"] = "entra"
 
 
 def build_policy_stack(
@@ -137,12 +173,8 @@ def build_policy_stack(
     tenant_id: str | None,
 ) -> PolicyStack:
     """Raises ``RoleConfigError`` (terminal for the role) for a missing tenant or key."""
-    if tenant_id is None:
-        raise RoleConfigError("tenant_id_missing")
-    try:
-        tenant = normalize_tenant_id(tenant_id)
-    except ValueError:
-        raise RoleConfigError("tenant_id_invalid") from None
+    oidc = _oidc_issuer(settings, auth)
+    tenant = _entra_tenant(tenant_id) if oidc is None else oidc.tenant_label
     key = resolve_pseudonym_key(auth, env=settings.env)
     try:
         revocation_settings = load_revocation_settings()
@@ -159,7 +191,18 @@ def build_policy_stack(
         retention_seconds=revocation_settings.retention_seconds,
     )
     checker = CachedRevocationChecker.from_settings(revocation_store, revocation_settings)
-    return PolicyStack(policy=policy, revocation=checker, key=key, tenant_id=tenant)
+    return PolicyStack(
+        policy=policy, revocation=checker, key=key, tenant_id=tenant, provider=auth.provider
+    )
+
+
+def _entra_tenant(tenant_id: str | None) -> str:
+    if tenant_id is None:
+        raise RoleConfigError("tenant_id_missing")
+    try:
+        return normalize_tenant_id(tenant_id)
+    except ValueError:
+        raise RoleConfigError("tenant_id_invalid") from None
 
 
 class WorkerIdentity:
@@ -182,7 +225,10 @@ def build_identity(
         raise RoleConfigError("worker_object_id_missing")
     try:
         config = ScopeDerivationConfig(
-            cloud=settings.cloud_profile.cloud, tenant_id=stack.tenant_id, customer_id=customer_id
+            cloud=settings.cloud_profile.cloud,
+            provider=stack.provider,
+            tenant_id=stack.tenant_id,
+            customer_id=customer_id,
         )
     except ValidationError:
         raise RoleConfigError("scope_config_invalid") from None

@@ -16,7 +16,8 @@ The MCP server is its own OAuth 2.1 protected resource, distinct from the REST A
 The authorization server is never configured here: it is the Entra v2 issuer of the deployment's
 cloud profile and tenant, taken from the MCP ``JwtConfig`` (:func:`authorization_server_for`), so
 a Government deployment advertises ``login.microsoftonline.us`` and Commercial
-``login.microsoftonline.com`` without either being hard-coded.
+``login.microsoftonline.com`` without either being hard-coded. With a generic OIDC provider
+(PRP-93) it is the configured issuer.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from typing import Final
 from urllib.parse import urlsplit
 
 from neurosphere_core.auth.jwt import DevIssuerTrust, JwtConfig, entra_issuers
+from neurosphere_core.auth.oidc import OidcIssuerConfig
 from neurosphere_core.cloud import Settings
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
 from pydantic import Field, ValidationError, field_validator
@@ -151,8 +153,11 @@ def mcp_jwt_config(
     )
 
 
-def authorization_server_for(config: JwtConfig) -> str:
-    """The Entra v2 issuer (authorization server) of ``config``'s cloud and tenant."""
+def authorization_server_for(config: JwtConfig | OidcIssuerConfig) -> str:
+    """The Entra v2 issuer (authorization server) of ``config``'s cloud and tenant, or the
+    configured generic OIDC issuer."""
+    if isinstance(config, OidcIssuerConfig):
+        return config.issuer
     for issuer, version in entra_issuers(config.cloud, config.tenant_id).items():
         if version == "2.0":
             return issuer
