@@ -64,7 +64,6 @@ on a red `main`.
 |---|---|---|---|---|---|---|---|
 | 1 | [PRP-90: PostgreSQL data-plane stores](backlog/PRP-90-postgres-data-plane-stores.md) | sonnet | required | none | PRP-87 | - | `prp-90-postgres-data-plane-stores` |
 | 2 | [PRP-91: PostgreSQL control-plane stores and full-text search](backlog/PRP-91-postgres-control-plane-stores-and-search.md) | sonnet | required | none | PRP-90 | - | `prp-91-postgres-control-plane-stores-and-search` |
-| 3 | [PRP-94: Secret readers and workload identity for AWS, GCP and Kubernetes](backlog/PRP-94-secret-readers-and-workload-identity.md) | opus | required | none | - | - | `prp-94-secret-readers` |
 
 Gate before the next wave: Every store Protocol, including the governance-core stores, has a PostgreSQL implementation that passes the same conformance checks as the Cosmos one; secret readers and workload identity pass theirs.
 
@@ -72,8 +71,8 @@ Gate before the next wave: Every store Protocol, including the governance-core s
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-96: Helm for four platforms, portable compose profile, on-prem reference and air-gap bundle](backlog/PRP-96-helm-for-four-platforms-and-on-prem-reference.md) | sonnet | required | PRP-90, PRP-91, PRP-94 | - | - | `prp-96-helm-for-four-platforms-and-on-prem-reference` |
-| 2 | [PRP-97: Reference Terraform for AWS and GCP](backlog/PRP-97-terraform-reference-for-aws-and-gcp.md) | sonnet | required | PRP-94 | PRP-87, PRP-96 | - | `prp-97-terraform-reference-for-aws-and-gcp` |
+| 1 | [PRP-96: Helm for four platforms, portable compose profile, on-prem reference and air-gap bundle](backlog/PRP-96-helm-for-four-platforms-and-on-prem-reference.md) | sonnet | required | PRP-90, PRP-91 | - | - | `prp-96-helm-for-four-platforms-and-on-prem-reference` |
+| 2 | [PRP-97: Reference Terraform for AWS and GCP](backlog/PRP-97-terraform-reference-for-aws-and-gcp.md) | sonnet | required | none | PRP-87, PRP-96 | - | `prp-97-terraform-reference-for-aws-and-gcp` |
 
 Gate before the next wave: The chart renders for all four platforms and the Azure manifests are byte-identical to before; the on-prem reference installs on a local cluster; AWS and GCP Terraform validates.
 
@@ -81,7 +80,7 @@ Gate before the next wave: The chart renders for all four platforms and the Azur
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
 |---|---|---|---|---|---|---|---|
-| 1 | [PRP-98: Conformance matrix, DR and RPO/RTO per target, live-gate scripts, closing the ratchet](backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md) | sonnet | required | PRP-90, PRP-91, PRP-94, PRP-96, PRP-97 | - | - | `prp-98-conformance-matrix-dr-and-multicloud-live-gates` |
+| 1 | [PRP-98: Conformance matrix, DR and RPO/RTO per target, live-gate scripts, closing the ratchet](backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md) | sonnet | required | PRP-90, PRP-91, PRP-96, PRP-97 | - | - | `prp-98-conformance-matrix-dr-and-multicloud-live-gates` |
 
 Gate before the next wave: No Azure import remains outside adapter modules; the conformance matrix is published; per-target RPO/RTO are documented as unmeasured targets.
 
@@ -92,7 +91,6 @@ flowchart LR
   subgraph W37
     P90["PRP-90"]
     P91["PRP-91"]
-    P94["PRP-94"]
   end
   subgraph W38
     P96["PRP-96"]
@@ -103,11 +101,8 @@ flowchart LR
   end
   P90 --> P96
   P91 --> P96
-  P94 --> P96
-  P94 --> P97
   P90 --> P98
   P91 --> P98
-  P94 --> P98
   P96 --> P98
   P97 --> P98
 ```
@@ -143,20 +138,12 @@ Context for this run: wave W37 of PRPs/EXECUTION-PLAN.md, branch prp-90-postgres
 Context for this run: wave W37 of PRPs/EXECUTION-PLAN.md, branch prp-91-postgres-control-plane-stores-and-search cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
-### PRP-94 (W37)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-94-secret-readers-and-workload-identity.md
-
-Context for this run: wave W37 of PRPs/EXECUTION-PLAN.md, branch prp-94-secret-readers cut from origin/main, implementer model opus, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
-
 ### PRP-96 (W38)
 
 ```text
 /prp:prp-execute PRPs/backlog/PRP-96-helm-for-four-platforms-and-on-prem-reference.md
 
-Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-96-helm-for-four-platforms-and-on-prem-reference cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-90, PRP-91, PRP-94 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-96-helm-for-four-platforms-and-on-prem-reference cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-90, PRP-91 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-97 (W38)
@@ -164,7 +151,7 @@ Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-96-helm-for
 ```text
 /prp:prp-execute PRPs/backlog/PRP-97-terraform-reference-for-aws-and-gcp.md
 
-Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-97-terraform-reference-for-aws-and-gcp cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-94 are in PRPs/shipped/ on origin/main; if not, stop and say so. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-97-terraform-reference-for-aws-and-gcp cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. No PRP in this wave is assigned the compose stack: do not run docker compose or make stack-up unless I confirm no other session is using it. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 ### PRP-98 (W39)
@@ -172,7 +159,7 @@ Context for this run: wave W38 of PRPs/EXECUTION-PLAN.md, branch prp-97-terrafor
 ```text
 /prp:prp-execute PRPs/backlog/PRP-98-conformance-matrix-dr-and-multicloud-live-gates.md
 
-Context for this run: wave W39 of PRPs/EXECUTION-PLAN.md, branch prp-98-conformance-matrix-dr-and-multicloud-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-90, PRP-91, PRP-94, PRP-96, PRP-97 are in PRPs/shipped/ on origin/main; if not, stop and say so. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
+Context for this run: wave W39 of PRPs/EXECUTION-PLAN.md, branch prp-98-conformance-matrix-dr-and-multicloud-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. Before anything else confirm that PRP-90, PRP-91, PRP-96, PRP-97 are in PRPs/shipped/ on origin/main; if not, stop and say so. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
 ```
 
 <!-- execution-plan:end -->

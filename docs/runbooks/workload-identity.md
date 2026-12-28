@@ -89,12 +89,12 @@ A secret must be text of at most 64 KiB. Binary secrets in AWS Secrets Manager a
 
 Some settings name a secret by text:
 
-```text
-arn:aws:secretsmanager:<region>:<account>:secret:<name>-<suffix>
-projects/<project id>/secrets/<name>/versions/<number or latest>
-kubernetes:<secret name>/<key>
-vault:<mount>#<path>#<key>
-```
+| Store | Text |
+|---|---|
+| AWS Secrets Manager | `arn:aws:secretsmanager:<region>:<account>:secret:<name>-<suffix>` |
+| Google Secret Manager | `projects/<project id>/secrets/<name>/versions/<number or latest>` |
+| Kubernetes Secret | `kubernetes:<secret name>/<key>` |
+| Vault or OpenBao | `vault:<mount>#<path>#<key>` |
 
 | Variable | Secret | When it is read |
 |---|---|---|
