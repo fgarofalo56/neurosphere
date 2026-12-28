@@ -2,6 +2,7 @@
 name: PRP-94-secret-readers-and-workload-identity
 status: shipped
 shipped: 2026-12-28
+pr: 748
 started: 2026-12-28
 execution: session
 max_lanes: 1
@@ -258,7 +259,7 @@ Writing or rotating secrets; caching secret values; MCP outbound credential prov
 | 8 | done | same | leak suite, runbook, key wrap for three platforms, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-28, PR on branch `prp-94-secret-readers`. One session, no separate implementers. The `review: required` pass had not run when this note was written.
+- Date and PR: 2026-12-28, PR #748 (branch `prp-94-secret-readers`). One session, no separate implementers. The `review: required` pass had not run when this note was written.
 - Provided names (for PRP-96, PRP-97 and PRP-98 authors):
   - `neurosphere_core.platform.secret_refs`: `SECRET_KINDS`, `accepted_credential_kinds(platform)`, `reference_from_text`, `open_secret_reader`, `read_named_secret`.
   - `neurosphere_core.platform.auth_hooks`: registry keys `KAFKA_AUTH`, `OBJECT_STORE_AUTH`, `KEY_WRAPPER`, `DATABRICKS_TOKEN`, `ANALYTICS_POOL`, and `client_auth`.

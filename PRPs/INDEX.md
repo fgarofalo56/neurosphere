@@ -26,7 +26,7 @@ _none_
 |---|---|---|
 | [PRP-136-governance-live-gates-campaign](shipped/PRP-136-governance-live-gates-campaign.md) | 2026-12-28 | #727 |
 | [PRP-93-generic-oidc-identity](shipped/PRP-93-generic-oidc-identity.md) | 2026-12-28 | #739 |
-| [PRP-94-secret-readers-and-workload-identity](shipped/PRP-94-secret-readers-and-workload-identity.md) | 2026-12-28 |  |
+| [PRP-94-secret-readers-and-workload-identity](shipped/PRP-94-secret-readers-and-workload-identity.md) | 2026-12-28 | #748 |
 | [PRP-95-model-telemetry-and-analytics-adapters](shipped/PRP-95-model-telemetry-and-analytics-adapters.md) | 2026-12-28 | #738 |
 | [PRP-92-kafka-and-object-store-adapters](shipped/PRP-92-kafka-and-object-store-adapters.md) | 2026-12-27 | #722 |
 | [PRP-131-model-and-agent-cards-and-safety-evaluation-records](shipped/PRP-131-model-and-agent-cards-and-safety-evaluation-records.md) | 2026-12-21 |  |
