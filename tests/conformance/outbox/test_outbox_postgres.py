@@ -114,6 +114,22 @@ async def test_a_writer_slower_than_the_window_commits_nothing(pg_database: PgDa
     assert await PgOutboxStore(pg_database, settle_seconds=0).read_after(customer, None, 10) == []
 
 
+async def test_a_slow_statement_and_a_pause_cannot_add_up_past_the_window(
+    pg_database: PgDatabase,
+) -> None:
+    """Each step is under the 3 s limit of a 4 s window; together they are not, and an entry
+    committed then could already be behind a reader."""
+    rows = PgOutboxRows(pg_database, settle_seconds=4)
+    customer = checks._customer()
+    with pytest.raises(NeuroSphereError):
+        async with rows.writer() as connection:
+            document = checks.entry(customer, "slow-sum").model_dump(mode="json")
+            await rows.insert(connection, document)
+            await connection.execute("SELECT pg_sleep(2)")
+            await asyncio.sleep(1.8)
+    assert await PgOutboxStore(pg_database, settle_seconds=0).read_after(customer, None, 10) == []
+
+
 async def test_the_default_window_bounds_the_writer(pg_database: PgDatabase) -> None:
     rows = PgOutboxRows(pg_database, settle_seconds=5)
     async with rows.writer() as connection:
@@ -121,6 +137,8 @@ async def test_the_default_window_bounds_the_writer(pg_database: PgDatabase) -> 
         assert done3 == "4s"
         done4 = await connection.fetchval("SHOW idle_in_transaction_session_timeout")
         assert done4 == "4s"
+        total = await connection.fetchval("SHOW transaction_timeout")
+        assert total == "4s"
     async with pg_database.connection() as connection:
         done5 = await connection.fetchval("SHOW statement_timeout")
         assert done5 != "4s"

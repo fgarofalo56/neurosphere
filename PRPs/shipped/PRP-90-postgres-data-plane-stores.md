@@ -251,7 +251,7 @@ No paid call is made; every proof runs against a local PostgreSQL container. OPE
 |---|---|---|---|
 | 1 | done | `prp-90-postgres-data-plane-stores` | ledger store and package root |
 | 2 | done | same | aggregates |
-| 3 | done | same | outbox, checkpoints, migration 0005 (index only) |
+| 3 | done | same | outbox, checkpoints, migrations 0005 and 0006 (indexes only) |
 | 4 | done | same | markers, watermarks, quarantine |
 | 5 | done | same | price snapshots, lifecycle delete backends |
 | 6 | done, partly met | same | registration and role equivalence; `lifecycle` waits for PRP-91 |
@@ -269,16 +269,20 @@ No paid call is made; every proof runs against a local PostgreSQL container. OPE
   5. Outside ownership: `lifecycle/assembly.py`, `notifications/`, `connector_config/loader.py`, `policy_eval/assembly.py` (the #521 part), `runtime/builders/blob.py` and `admin_platform.py` (non-Azure branches only), `platform/inventory.py`, `tests/architecture/boundary.py`.
   6. The outbox order stamp is kept in the document (`ns_ts`) and migration 0005 adds only an index, because `verify_schema` compares columns exactly.
   7. Existing tests edited: PRP-89's registration, schema and collection tests, the composed API test, four worker test files that pinned "no document store off Azure", and the fake port set of the connector runner test.
+- After the first note, on the same PR:
+  - The usage report list filters that PR #744 added are applied by the estate store on PostgreSQL too.
+  - Review blocker: an accepted event holding U+0000 was refused by `jsonb` at the ledger or the accepted marker and redelivered without limit, stopping its partition. The edge now rejects it (`invalid_event`), the normalizer quarantines it before any store (`invalid_schema`), and any `InvalidSchemaError` from a sink quarantines that one event. This changes Azure behaviour: events containing U+0000 are rejected on every platform.
+  - Outbox writers also run under `transaction_timeout`; the commit flush itself is not bounded. Ledger and aggregate paging orders by the `id` column (migration 0006). A price read that times out is cancelled and reported as transient.
 - Descoped items: none. Price snapshots were not cut.
 - #521, done: `notifications/builder.py` and `wiring.py`, `connector_config/loader.py`, `policy_eval/assembly.py`. Remaining: `actions/apim.py`, `deploy_http.py`, `deploy_wiring.py`, `detections/role.py`, `sources_status/tick.py`, `load_review_policies`, the Cosmos admin repository in `connector_runner`, `budget_eval` and `alerting`, and the smaller leftovers.
 - #723, done: ingestion and API replay off Azure. The atomic-create probe is now on the ingestion path; no test runs it through a role.
 - OPEN gates: RDS, Aurora and Cloud SQL with IAM authentication, throughput, RPO, RTO and restore drill (PRP-98); the new check tables against a Cosmos emulator; `verify-gates.ps1 -Mode full` and the whole of `tests/security/authz` were not run locally.
 - Env vars for the operator: none new. PRP-89's `NS_POSTGRES_*` apply to the workers too.
-- Follow-up issue numbers: none created by this session. Proposed: (a) a string with U+0000 is refused by `jsonb`, so check ingest rejects it before the ledger; (b) PRP-91 must route `load_review_policies` and the source status store through ports before the HITL and gateway poll roles run off Azure; (c) delivery of notifications off Azure needs a secret reader.
+- Follow-up issue numbers: none created by this session. Proposed: (a) the archive refuses a `domain_id` containing `/`, which the canonical id pattern allows, so such an event is now quarantined; decide which of the two is wrong; (b) PRP-91 must route `load_review_policies` and the source status store through ports before the HITL and gateway poll roles run off Azure; (c) delivery of notifications off Azure needs a secret reader.
 - Product check (can an operator use it without editing files): partly. A local installation needs environment variables, the schema command and a role list. Outside `NS_ENV=local` nothing connects until PRP-94.
 
 ### Acceptance criteria not met
 - AC1 (index and blob deleted together over PRP-92's object store): the delete runs over the in-memory content backend. No content store exists off Azure (#723).
 - AC9 of the list (the four roles equal the in-memory run): `ingestion`, `projections` and `aggregates` do; `lifecycle` needs PRP-91's job, hold, queue and mapping stores.
 - Item 6 (no `azure.*` import on the path): the `neurosphere_core` package inits import the Azure SDK. The test asserts that no Azure client is constructed.
-- PRP exit: CI had not run when this note was written.
+- PRP exit: CI ran on the PR after the first note; the rework above was checked locally before it was pushed, and its CI result is on PR #745.

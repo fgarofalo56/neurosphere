@@ -14,6 +14,7 @@ import pytest
 from dp_support import CORE_TESTS, checks_of, load, names
 from neurosphere_adapters_postgres.collection import PgCollection, PgQuery
 from neurosphere_adapters_postgres.dataplane import common, lifecycle_delete, notifications
+from neurosphere_adapters_postgres.dataplane import prices as prices_module
 from neurosphere_adapters_postgres.dataplane.aggregates import PgAggregateStore
 from neurosphere_adapters_postgres.dataplane.capture_policies import PgCapturePolicyStore
 from neurosphere_adapters_postgres.dataplane.estate import (
@@ -161,6 +162,53 @@ def test_constants_match_the_cosmos_stores() -> None:
 
 
 # -- only a database can show these ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("container", ["cost-ledger", "aggregates"])
+async def test_pages_return_every_row_once_from_the_id_index(
+    container: str, pg_database: PgDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(common, "PAGE_SIZE", 3)
+    rows = PgCollection(pg_database, container, fields=("id",))
+    partition = {"customer_id": f"paging-{container}"}
+    ids = ["a", "B", "a-1", "a_1", "Z", "z", "10", "9", "é", "e", "aa"]
+    for document_id in ids:
+        await rows.insert(partition, {**partition, "id": document_id})
+
+    seen = [str(doc["id"]) async for doc in common.pages(rows, partition)]
+
+    assert seen == sorted(ids)  # code point order, as before; each once
+    read = rows._statements.query(  # pyright: ignore[reportPrivateUsage]
+        partition, PgQuery(limit=3, order="id", after="a")
+    )
+    async with pg_database.connection() as connection, connection.transaction():
+        await connection.execute("SET LOCAL enable_seqscan = off")
+        await connection.execute("SET LOCAL enable_bitmapscan = off")
+        plan = "\n".join(r[0] for r in await connection.fetch(f"EXPLAIN {read.sql}", *read.args))
+    assert f"{container.replace('-', '_')}_id_idx" in plan
+    assert "Sort" not in plan
+
+
+def test_a_price_read_that_times_out_is_transient_and_cancelled(
+    price_store: PgPriceSnapshotStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancelled = threading.Event()
+
+    async def hang(_snapshot_id: str) -> None:
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    monkeypatch.setattr(prices_module, "_SYNC_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(price_store._rows, "get", hang)  # pyright: ignore[reportPrivateUsage]
+
+    with pytest.raises(DependencyTransientError) as failed:
+        price_store.get("snapshot-x")
+
+    assert failed.value.reason == "price_snapshot_store_unavailable"
+    assert cancelled.wait(5)
 
 
 async def test_two_customers_with_one_candidate_id_keep_two_records(

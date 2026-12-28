@@ -8,8 +8,11 @@ under ``ns_ts`` (index ``outbox_ts_idx``, migration 0005). Entries of one custom
 strictly after a ``(ts, id)`` pair, ids compared in code point order.
 
 **Settle window.** A read returns only entries with ``ts <= now - settle``. A writer's transaction
-runs under a statement and idle timeout one second shorter than the window, so an entry that took
-its ``ts`` earlier cannot commit after a reader has passed that second.
+runs under ``transaction_timeout`` (PostgreSQL 17 and later) one second shorter than the window,
+which bounds everything it does before ``COMMIT``: statements and the pauses between them added
+together. The statement and idle timeouts alone apply to each on its own, so their sum could
+pass the window. Not bounded: the commit itself (the WAL flush and any synchronous replica). A
+commit stalled for longer than the remaining margin can still land behind a reader.
 """
 
 from __future__ import annotations
@@ -77,6 +80,7 @@ class PgOutboxRows:
         async with self._db.connection() as connection, connection.transaction():
             timeout = self.writer_timeout_ms
             if timeout is not None:
+                await connection.execute(f"SET LOCAL transaction_timeout = {int(timeout)}")
                 await connection.execute(f"SET LOCAL statement_timeout = {int(timeout)}")
                 await connection.execute(
                     f"SET LOCAL idle_in_transaction_session_timeout = {int(timeout)}"

@@ -3,9 +3,12 @@
 Isolation. Every call takes ``partition``: a mapping from each partition column of the table to a
 non-empty string. A missing, extra or empty value is refused before a connection is used. Every
 statement binds the partition values, the stored partition columns come from the call, and a
-document that does not carry the same values is refused. The one exception is
-:meth:`PgCollection.query_across_partitions`: opt-in per collection, and bound to a cloud and a
-customer instead.
+document that does not carry the same values is refused. Four reads span partitions.
+:meth:`PgCollection.query_partitions` takes a listed set, each partition fully bound. The other
+three need ``allow_cross_partition`` on the collection:
+:meth:`PgCollection.query_customer` (one customer's partitions),
+:meth:`PgCollection.query_across_partitions` (one customer and cloud) and
+:meth:`PgCollection.query_everything` (for reads a store Protocol declares as global).
 
 Documents. A returned document is a new ``dict`` with the concurrency token under ``_etag``, so
 code written for Cosmos rows keeps working. On write every top-level key that starts with ``_`` is
@@ -258,6 +261,8 @@ class StatementBuilder:
     def _text(self, name: str) -> str:
         """The field as text in code point order."""
         self._field(name)
+        if name == "id":  # the column holds the document's own id, and is indexed
+            return 't."id" COLLATE "C"'
         return f'(t."doc" ->> \'{name}\') COLLATE "C"'
 
     def _predicates(self, args: _Args, scope: str, query: PgQuery) -> list[str]:

@@ -2,7 +2,8 @@
 
 Per message, in order: parse and validate (malformed goes straight to quarantine, attempts=1,
 no retry), dedupe, watermark/late flag, sink writes with a bounded retry budget, accepted
-marker LAST, then watermark advance.
+marker LAST, then watermark advance. A message holding U+0000 in any string or key is
+malformed (``invalid_schema``) on every platform.
 
 Crash rule: the accepted marker is written only after every sink succeeded. A crash between a
 sink write and the marker makes the redelivered message re-run the sink writes, which are
@@ -10,8 +11,10 @@ idempotent by ``doc_id`` (see ``protocols.py``): never skipped, never double app
 
 Failure model: a sink that keeps raising ``DependencyTransientError`` exhausts its budget and
 the message is quarantined (``retry_budget_exhausted``) so a poison event cannot block its
-partition. Any other exception, and any failure of the quarantine sink itself, propagates:
-the batch is then NOT checkpointable (PRP-07 C4).
+partition. A store that refuses the document itself (``InvalidSchemaError``) would refuse
+every redelivery too, so that message is quarantined at once (``invalid_schema``). Any other
+exception, and any failure of the quarantine sink itself, propagates: the batch is then NOT
+checkpointable (PRP-07 C4).
 
 Duplicates are counted in ``BatchResult.duplicates`` and on the ``METRIC_INGEST_DUPLICATES``
 counter (PRP-05 observability constants). A duplicate still advances the watermark (monotonic,
@@ -23,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import random
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -31,12 +35,13 @@ from typing import Any
 
 from neurosphere_contracts.cost.v1.cost_record import CostRecord
 from neurosphere_contracts.telemetry.v1.telemetry_event import TelemetryEvent
-from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError
 from neurosphere_core.observability import METRIC_INGEST_DUPLICATES
 from neurosphere_core.payload import (
     DEFAULT_MAX_DEPTH,
     HubMessage,
     HubMessageKind,
+    contains_nul,
     drop_body_fields,
     find_body_fields,
     raw_json_exceeds_depth,
@@ -67,6 +72,7 @@ from neurosphere_workers.runtime import BackoffPolicy, BatchOutcome, retry_with_
 SUPPORTED_SCHEMA_MAJOR = "1"
 _MAX_ID_LENGTH = 256
 _METER_NAME = "neurosphere_workers.ingestion"
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass
@@ -143,6 +149,8 @@ def _parse(raw: RawMessage, cloud: str) -> NormalizedEvent:
         raise _Rejected(QuarantineReason.INVALID_WIRE) from None
     if find_body_fields(parsed):
         raise _Rejected(QuarantineReason.BODY_FIELD_PRESENT, parsed)
+    if contains_nul(parsed):  # before any store sees it
+        raise _Rejected(QuarantineReason.INVALID_SCHEMA, parsed)
     try:
         message = HubMessage.model_validate(parsed)
     except ValidationError:
@@ -256,6 +264,20 @@ async def process_batch(
         await deps.quarantine.write(record)  # a failure here propagates: no checkpoint
         quarantined[record.reason] = quarantined.get(record.reason, 0) + 1
 
+    async def quarantine_event(
+        raw: RawMessage, event: NormalizedEvent, reason: QuarantineReason, attempts: int
+    ) -> None:
+        await quarantine(
+            _quarantine_record(
+                raw,
+                reason,
+                attempts,
+                event.message.model_dump(mode="json"),
+                deps.clock(),
+                doc_id=event.doc_id,
+            )
+        )
+
     for raw in messages:
         try:
             event = _parse(raw, deps.cloud)
@@ -263,41 +285,46 @@ async def process_batch(
             await quarantine(_quarantine_record(raw, rej.reason, 1, rej.parsed, deps.clock()))
             continue
 
-        key = event.key
-        wm_key = (key.customer_id, key.source_id)
-        if await deps.markers.is_accepted(key):
-            duplicates += 1
-            duplicate_counter.add(1, {"ns.ingest.kind": event.message.kind.value})
-            # The first delivery may have died between the marker and the watermark advance
-            # (issue #29): advance is monotonic and idempotent, so repeat it for duplicates.
-            newest[wm_key] = await deps.watermarks.advance(*wm_key, event.event_time)
-            continue
-
-        if wm_key not in newest:
-            newest[wm_key] = await deps.watermarks.get(*wm_key)
-        seen = newest[wm_key]
-        is_late = seen is not None and event.event_time < seen - lateness
-        event = event.model_copy(update={"late": is_late})
-
         try:
-            await with_retry(lambda e=event: deps.archive.write(e))
-            await with_retry(lambda e=event: deps.ledger.accept(e))
-        except DependencyTransientError:
-            await quarantine(
-                _quarantine_record(
-                    raw,
-                    QuarantineReason.RETRY_BUDGET_EXHAUSTED,
-                    policy.max_attempts,
-                    event.message.model_dump(mode="json"),
-                    deps.clock(),
-                    doc_id=event.doc_id,
-                )
-            )
-            continue
+            key = event.key
+            wm_key = (key.customer_id, key.source_id)
+            if await deps.markers.is_accepted(key):
+                duplicates += 1
+                duplicate_counter.add(1, {"ns.ingest.kind": event.message.kind.value})
+                # The first delivery may have died between the marker and the watermark advance
+                # (issue #29): advance is monotonic and idempotent, so repeat it for duplicates.
+                newest[wm_key] = await deps.watermarks.advance(*wm_key, event.event_time)
+                continue
 
-        # Marker LAST, then the watermark (crash rule, module docstring).
-        await deps.markers.mark_accepted(key)
-        newest[wm_key] = await deps.watermarks.advance(*wm_key, event.event_time)
+            if wm_key not in newest:
+                newest[wm_key] = await deps.watermarks.get(*wm_key)
+            seen = newest[wm_key]
+            is_late = seen is not None and event.event_time < seen - lateness
+            event = event.model_copy(update={"late": is_late})
+
+            try:
+                await with_retry(lambda e=event: deps.archive.write(e))
+                await with_retry(lambda e=event: deps.ledger.accept(e))
+            except DependencyTransientError:
+                await quarantine_event(
+                    raw, event, QuarantineReason.RETRY_BUDGET_EXHAUSTED, policy.max_attempts
+                )
+                continue
+
+            # Marker LAST, then the watermark (crash rule, module docstring).
+            await deps.markers.mark_accepted(key)
+            newest[wm_key] = await deps.watermarks.advance(*wm_key, event.event_time)
+        except InvalidSchemaError as exc:
+            # The reason code only: the message text may quote the refused value.
+            _LOG.warning(
+                "a store refused an event: doc_id=%s partition=%s offset=%s reason=%s",
+                event.doc_id,
+                raw.partition_id,
+                raw.offset,
+                exc.reason,
+            )
+            await quarantine_event(raw, event, QuarantineReason.INVALID_SCHEMA, 1)
+            continue
         accepted += 1
         late += int(is_late)
 

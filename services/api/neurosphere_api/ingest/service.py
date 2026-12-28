@@ -5,6 +5,7 @@ rate limit (429) -> [router reads the body under the size cap] -> in-flight cap 
 -> depth scan -> parse ->
 drop prompt/response bodies -> verify claims (403, nothing published) -> map and validate each
 item (invalid items rejected individually) -> publish the valid ones -> result.
+An item whose message would hold U+0000 is an invalid item (``invalid_event``).
 
 Opt-in capture (PRP-103): when an :class:`~neurosphere_api.ingest.capture.EdgeCapture` is
 attached and active, the OTLP traces and CloudEvents telemetry paths extract body parts from the
@@ -43,6 +44,7 @@ from neurosphere_core.payload import (
     COST_CENTER_TAG,
     HubMessage,
     HubMessageKind,
+    contains_nul,
     drop_body_fields,
     sanitize_cost_center,
 )
@@ -284,6 +286,10 @@ class IngestService:
         data: dict[str, Any],
         cost_center: str | None = None,
     ) -> HubMessage:
+        """Every published message is built here. Raises ``MappingError`` when what would be
+        published holds U+0000."""
+        if contains_nul([event_id, request_id, cost_center, data]):
+            raise om.MappingError(ReasonCode.INVALID_EVENT)
         return HubMessage(
             kind=kind,
             event_id=event_id,
@@ -365,14 +371,13 @@ class IngestService:
                         event = om.map_span(
                             span, scope, received_at, resource=resource, drops=identity_drops
                         )
+                        message = self._telemetry_message(producer, scope, event, received_at)
                         if bodies is not None and capture is not None:
                             body = bodies[index] if index < len(bodies) else None
                             if body is not None:
                                 kind = producer.sources[scope.source_id]
                                 jobs.append(CaptureJob(len(messages), scope, kind, event, body))
-                        messages.append(
-                            self._telemetry_message(producer, scope, event, received_at)
-                        )
+                        messages.append(message)
                     except om.MappingError as exc:
                         rejected.append(RejectedItem(index=index, reason_code=exc.reason))
                     index += 1

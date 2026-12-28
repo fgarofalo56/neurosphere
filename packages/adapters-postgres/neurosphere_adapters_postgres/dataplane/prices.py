@@ -124,7 +124,14 @@ class PgPriceSnapshotStore:
         if loop is None or not loop.is_running():
             call.close()
             raise RuntimeError("PgPriceSnapshotStore has no running loop to work on")
-        return asyncio.run_coroutine_threadsafe(call, loop).result(_SYNC_TIMEOUT_SECONDS)
+        future = asyncio.run_coroutine_threadsafe(call, loop)
+        try:
+            return future.result(_SYNC_TIMEOUT_SECONDS)
+        except TimeoutError as exc:
+            future.cancel()  # cancels the task on the pool's loop
+            raise DependencyTransientError(
+                "price snapshot store unavailable", reason=_UNAVAILABLE
+            ) from exc
 
     def put(self, snapshot: PriceSnapshot) -> bool:
         return self._run(self._rows.put(snapshot))
