@@ -388,3 +388,52 @@ async def test_hung_policy_read_times_out_as_unavailable(
     await harness.start()
     assert harness.status == ("disabled", "policy_store_unavailable")
     assert harness.app.state.ingest_service.capture is None
+
+
+# --- the content container's identity ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("client_id", [None, "0b5d0c6e-1f2a-4b3c-8d4e-5f6a7b8c9d0e"])
+def test_the_content_container_uses_the_referenced_identity_and_no_ambient_credential(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client_id: str | None
+) -> None:
+    for name in ("AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_CLIENT_SECRET"):
+        monkeypatch.setenv(name, "ambient")
+    built: list[tuple[str, dict[str, Any]]] = []
+
+    class Closable:
+        async def close(self) -> None:
+            return None
+
+    def recorder(name: str) -> Any:
+        def build(*_args: Any, **kwargs: Any) -> Closable:
+            built.append((name, kwargs))
+            return Closable()
+
+        return build
+
+    for name in ("DefaultAzureCredential", "ManagedIdentityCredential"):
+        monkeypatch.setattr(f"azure.identity.aio.{name}", recorder(name))
+    monkeypatch.setattr("azure.storage.blob.aio.ContainerClient", recorder("ContainerClient"))
+    harness = Harness(tmp_path, env="prod")
+    reference = {"kind": "managed_identity", "managed_identity_client_id": client_id}
+    setting = SystemSetting.model_validate(
+        {
+            "schema_version": "1.0.0",
+            "setting_key": "interaction_capture",
+            "enabled": True,
+            "interaction_capture": _capture_body(
+                kek_provider="key_vault_key",
+                kek_uri="https://ns-kv.vault.azure.net/keys/content",
+                credential=reference,
+            ),
+        }
+    ).interaction_capture
+    assert setting is not None
+    ctx = BuildContext(harness.state, interactions.BUILDER)
+    interactions._content_container(ctx, interactions._interaction_settings(ctx, setting))
+    assert built[0] == (
+        "ManagedIdentityCredential",
+        {"client_id": client_id, "authority": "login.microsoftonline.com"},
+    )
+    assert [name for name, _ in built] == ["ManagedIdentityCredential", "ContainerClient"]

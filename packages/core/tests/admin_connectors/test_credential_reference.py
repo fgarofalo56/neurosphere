@@ -51,13 +51,15 @@ def test_lookalike_or_decorated_uris_are_refused_without_echo(uri: str) -> None:
     assert uri not in repr(caught.value.errors) and uri not in str(caught.value)
 
 
-def test_managed_identity_reference_needs_the_client_id_only() -> None:
+def test_managed_identity_reference_takes_the_client_id_only() -> None:
     ok = check_credential_reference(
         {"kind": "managed_identity", "managed_identity_client_id": GUID}, "commercial"
     )
     assert ok.managed_identity_client_id == GUID
     with pytest.raises(InvalidSchemaError):
-        check_credential_reference({"kind": "managed_identity"}, "commercial")
+        check_credential_reference(
+            {"kind": "managed_identity", "secret_uri": COMMERCIAL}, "commercial"
+        )
 
 
 def test_secret_value_member_does_not_exist() -> None:

@@ -132,6 +132,9 @@ fields above; a file it cannot read is a reason code, never a zero.
   credentials in the URL, and its host is `githubusercontent.com` or a subdomain of it (declared
   as an allowed host); any other host is refused with `download_link_host_rejected`. The
   `githubusercontent.com` family is an assumption to confirm in the live run (PRP-136).
+- Redirects: the package checks only the links it builds or is given. The control for a redirect
+  is the runner's HTTP client, which follows none and refuses a `Location` off the descriptor's
+  allowed hosts (`connector_runner/egress.py`, proven in `test_connector_egress.py`).
 
 ## Content fields present and dropped
 

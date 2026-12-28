@@ -32,7 +32,8 @@ GRAPH_SCOPE: Final = "https://graph.microsoft.com/.default"
 MANAGE_SCOPE: Final = "https://manage.office.com/.default"
 ALL_TOKEN_SCOPES: Final = (GRAPH_SCOPE, MANAGE_SCOPE)
 
-#: Documented period values the connector requests (``ALL`` is not requested).
+#: Values documented for the v1.0 path that the connector requests (``ALL`` is not requested;
+#: ``D30`` belongs to the beta path, which is never used).
 USAGE_PERIODS: Final = {"D7": 7, "D28": 28, "D90": 90, "D180": 180}
 _USAGE_BASE: Final = "https://graph.microsoft.com/v1.0/copilot/reports/"
 _MANAGE_ROOT: Final = "https://manage.office.com/api/v1.0/"
@@ -40,10 +41,14 @@ _TENANT: Final = re.compile(r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{
 
 
 def usage_url(period: str) -> str:
-    """Graph v1.0 usage report for one documented period (``version`` is left at its default)."""
+    """Graph v1.0 usage report for one documented period (``version`` is left at its default).
+
+    The period is a string parameter, so it is sent in single quotes (unquoted it is refused with
+    400). Only a value in :data:`USAGE_PERIODS` is ever placed in the URL.
+    """
     if period not in USAGE_PERIODS:
         raise ValueError("unsupported usage period")
-    return f"{_USAGE_BASE}getMicrosoft365CopilotUsageUserDetail(period={period})"
+    return f"{_USAGE_BASE}getMicrosoft365CopilotUsageUserDetail(period='{period}')"
 
 
 def tenant_id_of(raw: object) -> str | None:

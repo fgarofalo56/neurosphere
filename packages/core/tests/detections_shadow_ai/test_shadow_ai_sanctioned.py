@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -30,7 +31,10 @@ A, B, C = guid("a"), guid("b"), guid("c")
 
 
 class Aliases:
-    def __init__(self, values: dict[tuple[str, str], str], *, fail: bool = False) -> None:
+    def __init__(
+        self, values: dict[tuple[str, str], str], *, fail: bool = False, status: str = "active"
+    ) -> None:
+        self.status = status
         self.values = values
         self.fail = fail
         self.keys: list[AliasKey] = []
@@ -42,6 +46,9 @@ class Aliases:
         self.keys.append(key)
         self.scopes.append(scope)
         return self.values.get((key.alias_kind, key.alias_value))
+
+    async def get_entity(self, scope: Any, entity_id: str) -> Any:
+        return SimpleNamespace(lifecycle_status=self.status)
 
 
 async def _scope() -> str:
@@ -137,3 +144,11 @@ def test_known_list_loader() -> None:
     ):
         with pytest.raises(KnownAppsError):
             KnownAiApps.from_yaml(broken)
+
+
+@pytest.mark.parametrize("status", ["draft", "deprecated", "retired"])
+async def test_only_an_active_catalog_entity_sanctions(status: str) -> None:
+    aliases = Aliases({("external_id", B): "x"}, status=status)
+    read = await SanctionedResolver([], RepositoryAliasLookup(aliases, _scope)).resolve([B])
+    assert read.sanctioned == frozenset()
+    assert read.catalog_checked is True

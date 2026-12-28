@@ -237,10 +237,11 @@ def _content_container(ctx: BuildContext, settings: InteractionSettings) -> Any:
             raise ComponentUnavailableError("blob_not_configured") from None
     else:
         # Managed or workload identity only (as the archive container): never a key.
-        options: dict[str, Any] = {
-            "authority": ctx.settings.cloud_profile.login_host,
-            "exclude_environment_credential": True,
-        }
+        options: dict[str, Any] = {"authority": ctx.settings.cloud_profile.login_host}
+        if settings.managed_identity:
+            options["managed_identity_only"] = True
+        else:
+            options["exclude_environment_credential"] = True
         if settings.managed_identity_client_id is not None:
             options["managed_identity_client_id"] = settings.managed_identity_client_id
         identity = ctx.port(ApiPortName.credential, **options)

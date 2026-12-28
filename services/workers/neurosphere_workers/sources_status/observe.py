@@ -86,9 +86,12 @@ def observe_billing(status: TickStatus) -> RunObservation:
     if code == "idle":
         return RunObservation("idle", None, counts)
     if code == "read_failed":
-        # The poller keeps no error class for a failed blob read; the export container is the
-        # only thing read, so the missing Storage Blob Data Reader role is the stated cause.
-        return RunObservation("failed", SOURCE_ACCESS_DENIED, counts)
+        # Only a 401 or 403 says a role is missing; a bad export file is not a network fault.
+        if classify_failure(status.read_error) is not None:
+            return RunObservation("failed", SOURCE_ACCESS_DENIED, counts)
+        if status.read_error == "InvalidSchemaError":
+            return RunObservation("failed", INCOMPLETE_EXPORT, counts)
+        return RunObservation("failed", SOURCE_UNREACHABLE, counts)
     if code == "ingest_failed":
         return RunObservation("failed", INGEST_FAILED, counts)
     if code == "no_closed_month":

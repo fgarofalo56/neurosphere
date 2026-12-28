@@ -507,3 +507,10 @@ def test_a_broken_connector_package_is_skipped_not_fatal() -> None:
 
 def test_the_plane_type() -> None:
     assert isinstance(build().composed.app.state.estate_coverage, CoveragePlane)
+
+
+def test_a_run_state_with_no_run_time_is_stale() -> None:
+    world = build()
+    world.add_config()
+    world.put(stored(last_run_at=None, state="healthy"))
+    assert world.row("openai_enterprise")["state"] == "stale"

@@ -54,7 +54,7 @@ def test_foundry_partial_and_idle() -> None:
         ("ok", "ok", None),
         ("unchanged", "ok", "unchanged"),
         ("incomplete", "partial", "incomplete_export"),
-        ("read_failed", "failed", "source_access_denied"),
+        ("read_failed", "failed", "source_unreachable"),
         ("ingest_failed", "failed", "ingest_failed"),
         ("idle", "idle", None),
     ],
@@ -101,3 +101,17 @@ def test_gateway_ingest_cloud_and_unknown_failures_have_their_own_codes() -> Non
     assert observe_gateway(["ingest_failed"]).reason == "ingest_failed"
     assert observe_gateway(["cloud_mismatch"]).reason == "cloud_not_supported"
     assert observe_gateway(["poll_failed:dependency_transient"]).reason == "source_unreachable"
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        ("ForbiddenError", "source_access_denied"),
+        ("UnauthorizedError", "source_access_denied"),
+        ("DependencyTransientError", "source_unreachable"),
+        ("InvalidSchemaError", "incomplete_export"),
+    ],
+)
+def test_billing_read_failure_keeps_its_error_class(error: str, reason: str) -> None:
+    seen = observe_billing(TickStatus(status="read_failed", read_error=error))
+    assert (seen.state, seen.reason) == ("failed", reason)
