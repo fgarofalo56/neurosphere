@@ -236,9 +236,8 @@ class ApprovalRecords(Protocol):
 
     async def decisions(self, item_id: str) -> Sequence[ImmutableDecision]: ...
 
-    async def decision_audit_id(
-        self, item: ReviewItem, decision: ImmutableDecision
-    ) -> str | None: ...
+    async def decision_audit_id(self, item: ReviewItem, decision: ImmutableDecision) -> str | None:
+        """The audit record written for ``decision``; ``None`` when there is none."""
 
 
 def _person_id(item: ReviewItem, decision: ImmutableDecision) -> str | None:

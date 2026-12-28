@@ -395,7 +395,8 @@ async def test_rollback_leaves_a_binding_created_after_the_publish_alone() -> No
     await handler.rollback(run, applied.target, applied.rollback_token)
 
     modes = await _binding_modes(world)
-    assert modes.pop(later) == "audit"
+    later_mode = modes.pop(later)
+    assert later_mode == "audit"
     assert set(modes) == created and set(modes.values()) == {"off"}
 
 
