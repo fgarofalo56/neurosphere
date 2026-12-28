@@ -43,6 +43,10 @@ from neurosphere_core.classification import (
     redact,
     secret_detectors,
 )
+from neurosphere_core.classification.detectors.customer import (
+    CustomerPatternDetector,
+    PatternRefused,
+)
 
 from ._values import (
     ALL_PLACEHOLDERS,
@@ -272,6 +276,60 @@ def test_internal_step_raising_fails_closed(
     monkeypatch.setattr(engine, step, boom)
     result = redact(TEXT, part="prompt", config=CONFIG, detector_set=default_detector_set())
     _assert_failed(result, "detector_error", all_logs)
+
+
+def _customer_set() -> DetectorSet:
+    return default_detector_set(
+        patterns=(
+            CustomerPattern(pattern_id="emp", pattern="EMP-[0-9]{6}", sensitivity_category="pii"),
+        )
+    )
+
+
+def test_customer_chunk_step_raising_fails_closed(
+    all_logs: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``_run_chunked`` runs only for a set with customer detectors."""
+
+    def boom(*_args: object, **_kwargs: object) -> Any:
+        raise RuntimeError(f"step failed on {TEXT}")
+
+    monkeypatch.setattr(engine, "_run_chunked", boom)
+    result = redact(TEXT, part="prompt", config=CONFIG, detector_set=_customer_set())
+    _assert_failed(result, "detector_error", all_logs)
+
+
+def test_pattern_refused_while_running_is_pattern_unsafe(
+    all_logs: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A customer pattern refused inside ``redact`` keeps its own reason."""
+
+    def refuse(_self: object, _text: str) -> Any:
+        raise PatternRefused("too_complex")
+
+    monkeypatch.setattr(CustomerPatternDetector, "find", refuse)
+    result = redact(TEXT, part="prompt", config=CONFIG, detector_set=_customer_set())
+    _assert_failed(result, "pattern_unsafe", all_logs)
+
+
+@pytest.mark.parametrize("name", ["_Unmarked", "_run_unmarked"])
+def test_step_without_marks_raising_fails_closed(
+    all_logs: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> Any:
+        raise RuntimeError(f"step failed on {TEXT}")
+
+    monkeypatch.setattr(engine, name, boom)
+    result = redact(f"{TEXT} é", part="prompt", config=CONFIG, detector_set=default_detector_set())
+    _assert_failed(result, "detector_error", all_logs)
+
+
+def test_a_logger_created_later_is_captured(all_logs: pytest.LogCaptureFixture) -> None:
+    late = logging.getLogger("ns.test.issue409.late")
+    late.propagate = False
+    late.setLevel(logging.CRITICAL)
+    late.debug("seen")
+    assert [r.getMessage() for r in all_logs.records] == ["seen"]
 
 
 def test_unicodedata_raising_fails_closed(

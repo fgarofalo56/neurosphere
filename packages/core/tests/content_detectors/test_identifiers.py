@@ -105,7 +105,7 @@ def test_detector_set_shape() -> None:
     for d in detectors:
         assert isinstance(d, Detector)
         assert _ID_RE.match(d.detector_id)
-        assert d.version == "1.0.0"
+        assert d.version == ("1.0.1" if d.detector_id in {"iban", "ip_address"} else "1.0.0")
         assert d.kinds == frozenset({d.detector_id})
         assert d.kinds <= ALL_CATEGORIES
         assert d.always_redact is False
@@ -164,7 +164,7 @@ def test_card_not_part_of_longer_run() -> None:
 
 @pytest.mark.parametrize(
     ("country", "bban_len"),
-    [("DE", 18), ("GB", 18), ("FR", 23), ("NO", 11), ("LC", 28), ("XK", 30)],
+    [("DE", 18), ("GB", 18), ("FR", 23), ("NO", 11), ("LC", 28), ("XK", 16), ("ZZ", 30)],
 )
 def test_iban_valid_found_invalid_not(country: str, bban_len: int) -> None:
     rng = _rng(bban_len)
@@ -172,7 +172,9 @@ def test_iban_valid_found_invalid_not(country: str, bban_len: int) -> None:
     for _ in range(5):
         iban = _iban(rng, country, bban_len)
         assert iban_valid(iban)
-        for shown in (iban, iban.lower(), _group(iban, " ")):
+        # A country outside the length table counts in upper case only.
+        lower = () if country == "ZZ" else (iban.lower(),)
+        for shown in (iban, *lower, _group(iban, " ")):
             text = f"IBAN: {shown}. Ok"
             assert _spans(det, text) == [shown]
             assert det.find(text)[0].confidence == "high"

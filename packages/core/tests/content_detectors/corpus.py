@@ -442,8 +442,10 @@ def _base64_blob(rng: random.Random) -> _Item:
 
 
 def _data_uri(rng: random.Random) -> _Item:
-    mime = rng.choice(["image/png", "image/gif", "application/pdf"])
-    return _Item(f"data:{mime};base64," + base64.b64encode(rng.randbytes(60)).decode())
+    mime, signature = rng.choice(
+        [("image/png", b"\x89PNG\r\n\x1a\n"), ("image/gif", b"GIF89a"), ("application/pdf", b"")]
+    )
+    return _Item(f"data:{mime};base64," + base64.b64encode(signature + rng.randbytes(60)).decode())
 
 
 def _sri_hash(rng: random.Random) -> _Item:
@@ -922,7 +924,7 @@ _NOTES: Final[Mapping[str, str]] = MappingProxyType(
                 "email_address",
                 "also matches `user:pw@host` inside credential URLs (the URL placeholder wins)",
             ),
-            ("ip_address", "4-part versions read as IPv4; `a::b` slices read as IPv6"),
+            ("ip_address", "4-part versions read as IPv4"),
             ("guid", "includes GUIDs inside Azure resource IDs"),
         )
     )

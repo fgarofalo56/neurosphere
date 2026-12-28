@@ -51,8 +51,15 @@ SECRET_TEXT_PATTERNS: dict[str, str] = _MOD.SECRET_TEXT_PATTERNS
 
 DETECTORS: tuple[Detector, ...] = secret_detectors()
 BY_ID = {d.detector_id: d for d in DETECTORS}
-#: Detectors changed since the set was first published (whole values of any length).
-_VERSIONS = {"password_assignment": "1.0.1", "vendor_api_key": "1.0.1"}
+#: Detectors changed since the set was first published (PRP-111, issues 389 and 409).
+_VERSIONS = {
+    "bearer_token": "1.0.1",
+    "connection_string": "1.0.1",
+    "opaque_secret": "1.0.1",
+    "password_assignment": "1.0.2",
+    "url_with_credentials": "1.0.1",
+    "vendor_api_key": "1.0.2",
+}
 SEEDS = range(40)
 CONTEXTS = (
     "{}",
@@ -213,10 +220,10 @@ def test_every_validator_pattern_has_a_detected_generator() -> None:
 #: Glue that must not hide a credential from the detectors (``secret_free_text`` has no left
 #: boundaries, so neither may the redaction that feeds it).
 _ADVERSARIAL_GLUE = ("x", "_", "ri", "di", " " * 20, "token_", '"', "'", "=")
-#: ``sk_``/``pk_`` and Slack ``xox`` keep a deliberate left word boundary (``task_``/``desk_``
-#: identifiers); the validator has no rule for them, so after a glued letter only the
-#: validator half of the parity check applies.
-_WORD_BOUNDARY_KINDS = frozenset({"sk_pk_underscore", "slack_xoxb"})
+#: An ``sk_``/``pk_`` key glued to a letter needs a body with both cases and a digit (``task_``
+#: and ``desk_`` identifiers end the same way); the validator has no rule for them, so after a
+#: glued letter only the validator half of the parity check applies.
+_WORD_BOUNDARY_KINDS = frozenset({"sk_pk_underscore"})
 
 
 @pytest.mark.parametrize("kind", sorted(CREDENTIAL_GENERATORS))

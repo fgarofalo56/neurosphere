@@ -31,9 +31,15 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
+from dataclasses import replace
 from typing import Final
 
-from neurosphere_core.classification.models import Category, Confidence, Match
+from neurosphere_core.classification.models import (
+    PLACEHOLDER_RE,
+    Category,
+    Confidence,
+    Match,
+)
 from neurosphere_core.classification.protocol import Detector
 
 __all__ = [
@@ -51,7 +57,10 @@ __all__ = [
 
 _VERSION: Final = "1.0.0"
 #: Detectors whose labelled values are spanned whole whatever their length.
-_WHOLE_VALUE_VERSION: Final = "1.0.1"
+_WHOLE_VALUE_VERSION: Final = "1.0.2"
+#: Detectors changed by issues 389 and 409. The set version does not move: capture policies name
+#: it, and one that names another version captures nothing until it is approved again.
+_PATCHED_VERSION: Final = "1.0.1"
 #: Most characters (or two-character escapes) of a value the labelled patterns match.
 _HEAD_CHARS: Final = 512
 _PLACEHOLDER_START: Final = "[[ns-redacted:"
@@ -171,20 +180,31 @@ class JwtDetector(_Base):
 #: accepts JSON-escaped whitespace (``\t``, ``\n``, ``\r``, ``\ ``, ``\u0009``, `` ``, with
 #: up to 8 backslashes for text encoded more than once): every item starts with a blank or a
 #: backslash run and the run is possessive, so it is still scanned once.
+#: ``Bearer:token``, ``bearer=token`` and ``"bearer": "token"`` count too. So does a token on the
+#: next line, when it holds something a word of prose does not (``_TOKEN_MARK``).
+_BLANK: Final = r"(?:\s|\\{1,8}+(?:[tnr ]|u0009|u000a|u000d|u0020))"
 _BEARER: Final = re.compile(
-    r"(?i)bearer(?:[ \t]|\\{1,8}+(?:[tnr ]|u0009|u0020))++(?P<token>[A-Za-z0-9._~+/=-]{8,}+)"
+    rf"(?i)bearer(?P<gap>{_BLANK}++|[\"']?+{_BLANK}*+[:=]{_BLANK}*+[\"']?+)"
+    r"(?P<token>[A-Za-z0-9._~+/=-]{8,}+)"
 )
+_LINE_END: Final = re.compile(r"[\r\n\v\f]|\\[nr]|\\u000[ad]", re.IGNORECASE)
+_TOKEN_MARK: Final = re.compile(r"[0-9_~+/=]|[a-z][A-Z]")
 
 
 class BearerTokenDetector(_Base):
     """Case-insensitive ``bearer`` plus a token of 8 or more token characters."""
 
     detector_id = "bearer_token"
+    version = _PATCHED_VERSION
     kinds = frozenset({"bearer_token"})
     _category = "bearer_token"
 
     def find(self, text: str) -> tuple[Match, ...]:
-        return tuple(self._match(m.start("token"), m.end("token")) for m in _BEARER.finditer(text))
+        return tuple(
+            self._match(m.start("token"), m.end("token"))
+            for m in _BEARER.finditer(text)
+            if _LINE_END.search(m["gap"]) is None or _TOKEN_MARK.search(m["token"]) is not None
+        )
 
 
 # --- cloud_access_key --------------------------------------------------------------------
@@ -215,7 +235,14 @@ _SK_PK: Final = re.compile(r"(?<![A-Za-z0-9])(?:sk|pk)[-_](?P<body>[A-Za-z0-9_-]
 #: no output that rule rejects survives. It also hits ``disk-encryption-...`` style slugs, so
 #: matches only this rule finds are reported at low confidence (accepted over-redaction).
 _SK_DASH: Final = re.compile(r"sk-[A-Za-z0-9_-]{20,}+")
-_SLACK: Final = re.compile(r"(?<![A-Za-z0-9])xox[bap][-_][A-Za-z0-9_-]{16,}")
+#: An ``sk_``/``pk_`` key glued to a letter or digit. ``task_``, ``disk_`` and ``desk_`` names
+#: end the same way, so the body must hold a run of 16 characters with both cases and a digit.
+_SK_PK_GLUED: Final = re.compile(
+    r"(?<=[A-Za-z0-9])(?:sk|pk)[-_](?:(?:live|test|prod|proj)[-_])?+"
+    r"(?P<body>[A-Za-z0-9]{16,}+)[A-Za-z0-9_-]*+"
+)
+#: No left boundary: no word ends in ``xoxb-``.
+_SLACK: Final = re.compile(r"xox[bap][-_][A-Za-z0-9_-]{16,}")
 #: Header and query-parameter context (source 6). The value is spanned, the label kept; a bare
 #: 32-hex string is never matched. The value class excludes ``[`` (placeholders). A value that
 #: fills the bound is extended with ``_KEY_RUN``.
@@ -225,6 +252,14 @@ _KEY_CONTEXT: Final = re.compile(
 )
 _KEY_RUN: Final = re.compile(r"[A-Za-z0-9%+/=_-]*+")
 _UPPER_OR_DIGIT: Final = re.compile(r"[A-Z0-9]")
+
+
+def _mixed_case_digit(run: str) -> bool:
+    return (
+        any(c.isupper() for c in run)
+        and any(c.islower() for c in run)
+        and any(c.isdigit() for c in run)
+    )
 
 
 class VendorApiKeyDetector(_Base):
@@ -248,6 +283,7 @@ class VendorApiKeyDetector(_Base):
             for m in _SK_PK.finditer(text)
             if _UPPER_OR_DIGIT.search(m.group("body"))
         )
+        spans.update(m.span() for m in _SK_PK_GLUED.finditer(text) if _mixed_case_digit(m["body"]))
         spans.update((m.start(), m.end()) for m in _SLACK.finditer(text))
         spans.update(self._key_context_spans(text))
         low = {(m.start(), m.end()) for m in _SK_DASH.finditer(text)} - spans
@@ -284,11 +320,13 @@ class VendorApiKeyDetector(_Base):
 
 #: Anchors that carry key material. ``SharedAccessSignature sr=`` is the Event Hubs SAS token;
 #: ``sig=`` is a storage or Event Hubs SAS signature (Clarification 10); like
-#: ``secret_free_text`` it has no left boundary (``xsig=...`` is still a signature).
+#: ``secret_free_text`` it has no left boundary (``xsig=...`` is still a signature). The ``=`` may
+#: be URL-encoded, once or twice (``sig%3D``, ``AccountKey%253D``).
 _CONN_ANCHOR: Final = re.compile(
-    r"(?i)(?:AccountKey|SharedAccessKey|SharedAccessSignature)[ \t]{0,2}=[ \t]{0,2}"
+    r"(?i)(?:AccountKey|SharedAccessKey|SharedAccessSignature)"
+    r"(?:[ \t]{0,2}=[ \t]{0,2}|%(?:25)?3D)"
     r"|SharedAccessSignature[ \t]{1,4}(?=sr=)"
-    r"|sig="
+    r"|sig(?:=|%(?:25)?3D)"
 )
 #: Characters that end a connection-string token (whitespace, quotes, brackets, comma).
 _TOKEN_STOP: Final = frozenset(" \t\r\n\f\v\"'`<>()[]{},")
@@ -306,6 +344,7 @@ class ConnectionStringDetector(_Base):
     """
 
     detector_id = "connection_string"
+    version = _PATCHED_VERSION
     kinds = frozenset({"connection_string"})
     _category = "connection_string"
 
@@ -347,12 +386,25 @@ _SCHEME_MAX: Final = 32
 #: stops at ``:``; the password run stops at ``/`` and whitespace, which end the region, and
 #: backtracks at most once over it to the last ``@``.
 _USERINFO: Final = re.compile(r"(?P<user>[^\s/:]*+):[^\s/]+@")
+#: Userinfo without a password (``https://<token>@host``): the whole of it can be the credential.
+_USER_ONLY: Final = re.compile(r"(?P<user>[^\s/:?#@\"'<>\[\]]++)@(?=[A-Za-z0-9])")
+#: Schemes that put a container name before the ``@`` (``abfss://<container>@<account>...``).
+_CONTAINER_SCHEMES: Final = frozenset({"abfs", "abfss", "wasb", "wasbs"})
+#: The fixed login of every git-over-SSH address; it is not an account name.
+_GIT_SCHEMES: Final = frozenset({"ssh", "git", "git+ssh"})
+
+
+def _names_no_account(scheme: str, user: str) -> bool:
+    scheme = scheme.lower()
+    return scheme in _CONTAINER_SCHEMES or (scheme in _GIT_SCHEMES and user == "git")
 
 
 class UrlWithCredentialsDetector(_Base):
-    """``scheme://user:password@``; the span runs from the scheme through the ``@``."""
+    """``scheme://user:password@`` and ``scheme://token@``; the span runs from the scheme through
+    the ``@``. Without a password the confidence is medium: it can be a plain account name."""
 
     detector_id = "url_with_credentials"
+    version = _PATCHED_VERSION
     kinds = frozenset({"url_with_credentials"})
     _category = "url_with_credentials"
 
@@ -371,10 +423,17 @@ class UrlWithCredentialsDetector(_Base):
             if start >= sep.start():
                 continue
             info = _USERINFO.match(text, sep.end())
-            if info is None or info.group("user").startswith(_PLACEHOLDER_START):
+            if info is not None:
+                if PLACEHOLDER_RE.fullmatch(text, sep.end(), info.end() - 1):
+                    continue  # the whole userinfo is already a placeholder
+                out.append(self._match(start, info.end()))
+                floor = info.end()
                 continue
-            out.append(self._match(start, info.end()))
-            floor = info.end()
+            login = _USER_ONLY.match(text, sep.end())
+            if login is None or _names_no_account(text[start : sep.start()], login["user"]):
+                continue
+            out.append(replace(self._match(start, login.end()), confidence="medium"))
+            floor = login.end()
         return tuple(out)
 
 
@@ -518,7 +577,9 @@ class _ValueEnds:
       escaped value): the rest of that line. Nothing tells where such a value stops, and it may
       hold blanks, so text after it on the line is redacted too rather than risk a residue.
 
-    A value of ``_HEAD_CHARS`` characters or fewer keeps the end the patterns gave it.
+    A value of ``_HEAD_CHARS`` characters or fewer keeps the end the patterns gave it, except one
+    in JSON-escaped quotes that holds an escaped quote of its own: the patterns end it there, so it
+    goes on to the closing quote of its own level.
 
     Linear: line ends and bare runs are remembered, and a scan for a closing quote stops at the
     next opening quote of the same kind and level, because that quote closes it as well. So
@@ -537,9 +598,14 @@ class _ValueEnds:
     def end(self, start: int, matched: int) -> int:
         """End of the value that starts at ``start``; at least ``matched`` (its matched end)."""
         line_end = self._end_of_line(start)
+        opening = _VALUE_OPENING.match(self._text, start)
+        if opening is not None and opening["escape"]:
+            body, level = opening.end(), len(opening["escape"])
+            close, stop = self._escaped_close(body, line_end, opening["quote"], level)
+            if stop > close:  # a certain closing quote, not a cut-off value
+                return max(matched, stop)
         if line_end - start <= _HEAD_CHARS:
             return matched
-        opening = _VALUE_OPENING.match(self._text, start)
         if opening is None:
             return self._bare(matched) if matched - start >= _HEAD_CHARS else matched
         body, quote, level = opening.end(), opening["quote"], len(opening["escape"])
@@ -848,12 +914,37 @@ _MAX_MEAN_LOWER_RUN: Final = 3.0
 _LOWER_RUN: Final = re.compile(r"[a-z]+")
 
 
+#: Runs whose exact shape says they are public: they are digests or image bytes, not keys.
+#: Subresource integrity: the algorithm and exactly the base64 length of its digest.
+_SRI: Final = re.compile(
+    r"sha256-[A-Za-z0-9+/]{43}=|sha384-[A-Za-z0-9+/]{64}|sha512-[A-Za-z0-9+/]{86}=="
+)
+#: A hex digest glued to a label that names one (``IMAGE_SHA256=...``). Another label
+#: (``NOTE=``, ``ENCRYPTION_KEY=``) stays redacted: 64 hex digits are also an AES key.
+_LABELLED_DIGEST: Final = re.compile(
+    r"(?:[A-Za-z0-9]{1,32}_){0,6}+(?i:sha(?:1|256|384|512)?|digest|checksum|commit)"
+    r"=(?:[0-9a-f]{40}|[0-9a-f]{64}|[0-9a-f]{96}|[0-9a-f]{128})"
+)
+#: The base64 of each image format's signature. A ``data:`` URI without it is still redacted.
+_IMAGE_SIGNATURES: Final[tuple[tuple[str, str], ...]] = (
+    ("data:image/png;base64,", "iVBORw0KGg"),
+    ("data:image/jpeg;base64,", "/9j/"),
+    ("data:image/gif;base64,", "R0lGOD"),
+    ("data:image/webp;base64,", "UklGR"),
+)
+
+
+def _is_public_shape(text: str, start: int, run: str) -> bool:
+    if _SRI.fullmatch(run) is not None or _LABELLED_DIGEST.fullmatch(run) is not None:
+        return True
+    return any(
+        run.startswith(signature) and text.endswith(prefix, 0, start)
+        for prefix, signature in _IMAGE_SIGNATURES
+    )
+
+
 def _looks_like_key_material(run: str) -> bool:
-    if not (
-        any(c.isupper() for c in run)
-        and any(c.islower() for c in run)
-        and any(c.isdigit() for c in run)
-    ):
+    if not _mixed_case_digit(run):
         return False
     size = len(run)
     entropy = -sum((k / size) * math.log2(k / size) for k in Counter(run).values())
@@ -870,10 +961,12 @@ class OpaqueSecretDetector(_Base):
     uppercase letter, a lowercase letter and a digit, its Shannon entropy is at least 4.0 bits
     per character, and its lowercase letters average fewer than 3 per run (so camelCase
     identifiers, paths, slugs, hex digests and repeated characters do not match). Category
-    ``other``, confidence ``low``, sensitivity ``credentials``, always replaced.
+    ``other``, confidence ``low``, sensitivity ``credentials``, always replaced. Integrity
+    hashes, labelled digests and inline images are left (``_is_public_shape``).
     """
 
     detector_id = "opaque_secret"
+    version = _PATCHED_VERSION
     kinds = frozenset({"other"})
     _category = "other"
     _confidence = "low"
@@ -884,6 +977,7 @@ class OpaqueSecretDetector(_Base):
             self._match(m.start(), m.end())
             for m in _OPAQUE_RUN.finditer(text)
             if _looks_like_key_material(m.group())
+            and not _is_public_shape(text, m.start(), m.group())
         )
 
 

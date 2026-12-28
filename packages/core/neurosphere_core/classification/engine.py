@@ -11,6 +11,10 @@ Pipeline:
    ``input_too_large``.
 2. Normalize (Clarification 7): NFKC, then remove zero-width, invisible formatting and bidi
    control characters. Detection runs on, and the output is, the normalized text.
+   Accent marks are kept in the output, but one inserted into a value hides it from the patterns
+   (``AKIA`` with an acute accent on a letter). So when the text has a Latin letter with a mark,
+   the built-in detectors also read a copy without marks, and what they find there is mapped
+   back to the normalized text and replaced with its marks.
 3. Detect within a deadline (``time.monotonic``, ``budget.max_seconds``). Built-in detectors
    (linear, tested on 1 MB) run on the whole text so a long credential (a private-key block)
    is never split. Customer detectors run on ``budget.chunk_chars`` chunks overlapping by
@@ -31,7 +35,8 @@ Pipeline:
    (credential category, then ``always_redact``, then configured; then longer span, higher
    confidence, earlier detector). A cluster with no must-redact member is kept as written and
    reported as one ``kept`` finding of its top member.
-5. Findings: one per (category, detector, action) with the exact cluster count, up to 64
+5. Findings: one per (category, detector, action) with the cluster count (exact up to the
+   contract's limit of 100,000, and that number above it), up to 64
    offsets into the REDACTED text, the highest confidence, the detector version and the
    sensitivity category. Never matched text.
 6. Self-check: every ``always_redact`` or credential-category detector runs again over the
@@ -42,9 +47,12 @@ Any ``Exception`` anywhere is ``detector_error``. Nothing here logs.
 
 from __future__ import annotations
 
+import re
 import time
 import unicodedata
-from dataclasses import dataclass
+from bisect import bisect_left
+from dataclasses import dataclass, replace
+from functools import cache
 from typing import Final, cast
 
 from neurosphere_core.classification.detector_set import DetectorSet
@@ -98,6 +106,9 @@ _STRIP_INVISIBLE: Final[dict[int, None]] = dict.fromkeys(_INVISIBLE)
 
 _CONFIDENCE_RANK: Final[dict[str, int]] = {"high": 0, "medium": 1, "low": 2}
 _MAX_OFFSETS: Final = 64
+#: PRP-99 ``DetectionFinding.count`` maximum; a larger count is reported as this one.
+_MAX_COUNT: Final = 100_000
+_NON_ASCII: Final = re.compile(r"[^\x00-\x7f]")
 _DEFAULT_BUDGET: Final = RedactionBudget()
 
 
@@ -128,6 +139,76 @@ class _Clock:
 
 def _normalize(text: str) -> str:
     return unicodedata.normalize("NFKC", text).translate(_STRIP_INVISIBLE)
+
+
+@cache
+def _base_letter(char: str) -> str | None:
+    """``"A"`` for an accented ``A``; ``""`` for a mark on its own; ``None`` for anything else."""
+    if unicodedata.category(char) in ("Mn", "Me"):
+        return ""
+    decomposed = unicodedata.normalize("NFD", char)
+    base, marks = decomposed[0], decomposed[1:]
+    if marks and base.isascii() and all(unicodedata.category(m) == "Mn" for m in marks):
+        return base
+    return None
+
+
+class _Unmarked:
+    """``text`` without the marks on ASCII letters and digits, and the way back to its offsets."""
+
+    __slots__ = ("_removed", "text")
+
+    def __init__(self, text: str) -> None:
+        pieces: list[str] = []
+        cursor = 0
+        #: Offsets in ``text`` of removed characters; everything else keeps its order.
+        self._removed: list[int] = []
+        plain_until = 0  # the characters up to here end in an ASCII one, marks aside
+        for found in _NON_ASCII.finditer(text):
+            at = found.start()
+            base = _base_letter(found.group())
+            if base is None:
+                continue
+            if base == "":
+                on_ascii = at > 0 and (at == plain_until or text[at - 1].isascii())
+                if not on_ascii:
+                    continue
+                self._removed.append(at)
+            pieces.append(text[cursor:at])
+            pieces.append(base)
+            cursor = plain_until = at + 1
+        self.text: str | None = "".join((*pieces, text[cursor:])) if pieces else None
+
+    def original(self, start: int, end: int) -> tuple[int, int]:
+        """The span in the original text, with any mark that follows its last character."""
+        return self._offset(start), self._offset(end - 1) + 1 + self._marks_after(end)
+
+    def _offset(self, position: int) -> int:
+        # The removed offsets before ``position``: each one moves it one further.
+        low, high = 0, len(self._removed)
+        while low < high:
+            middle = (low + high) // 2
+            if self._removed[middle] - middle <= position:
+                low = middle + 1
+            else:
+                high = middle
+        return position + low
+
+    def _marks_after(self, end: int) -> int:
+        at = self._offset(end - 1) + 1
+        index = bisect_left(self._removed, at)
+        count = 0
+        while index + count < len(self._removed) and self._removed[index + count] == at + count:
+            count += 1
+        return count
+
+
+def _run_unmarked(detector: Detector, unmarked: _Unmarked, text: str, clock: _Clock) -> list[Match]:
+    out: list[Match] = []
+    for m in _run_whole(detector, text, clock):
+        start, end = unmarked.original(m.start, m.end)
+        out.append(replace(m, start=start, end=end))
+    return out
 
 
 def _validated(match: object, detector: Detector, length: int, offset: int) -> Match:
@@ -199,11 +280,16 @@ def _detect(
     customer = set(map(id, detector_set.customer_detectors))
     if customer and 2 * detector_set.customer_max_width + 2 > budget.chunk_overlap:
         raise _Fail("pattern_unsafe")
+    unmarked = _Unmarked(text)
     for index, detector in enumerate(detector_set.all_detectors):
         if id(detector) in customer:
             matches = _run_chunked(detector, text, clock, budget.chunk_chars, budget.chunk_overlap)
         else:
             matches = _run_whole(detector, text, clock)
+            if unmarked.text is not None:
+                found = _run_unmarked(detector, unmarked, unmarked.text, clock)
+                known = set(matches)
+                matches += [m for m in found if m not in known]
         hits.extend(_Hit(m, index) for m in matches)
     return hits
 
@@ -314,7 +400,7 @@ def _findings(
             part=part,
             detector_id=detector.detector_id,
             detector_version=detector.version,
-            count=len(positions),
+            count=min(len(positions), _MAX_COUNT),
             action=cast("Action", action),
             confidence=cast("Confidence", confidence),
             offsets=offsets,

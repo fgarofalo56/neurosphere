@@ -36,7 +36,9 @@ from neurosphere_core.classification.detectors.identifiers import identifier_det
 from neurosphere_core.classification.detectors.secret_detectors import secret_detectors
 from neurosphere_core.classification.protocol import Detector
 
-#: Version of the default detector set; bump whenever a built-in detector changes.
+#: Version of the default detector set. A capture policy names it and captures nothing under
+#: another version, so a patch to a detector bumps that detector's own version (and the digest),
+#: not this one; bump it when a change needs every policy approved again.
 DEFAULT_SET_ID: Final = "ns-default"
 DEFAULT_SET_VERSION: Final = "ns-detectors-1.0.0"
 

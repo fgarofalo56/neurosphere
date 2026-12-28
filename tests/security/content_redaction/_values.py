@@ -150,19 +150,51 @@ def log_text(records: Iterable[logging.LogRecord]) -> str:
     return "\n".join(parts)
 
 
+def _open_logger(base: type[logging.Logger]) -> type[logging.Logger]:
+    """A logger class that always propagates and always logs from DEBUG up."""
+
+    def always(_self: logging.Logger) -> bool:
+        return True
+
+    def ignore(_self: logging.Logger, _value: object) -> None:
+        return None
+
+    def at_debug(self: logging.Logger, _level: int | str) -> None:
+        self.level = logging.DEBUG
+
+    return type(
+        "OpenLogger", (base,), {"propagate": property(always, ignore), "setLevel": at_debug}
+    )
+
+
 def capture_all_loggers(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
-    """Route every existing logger at DEBUG into ``caplog`` (root plus named loggers)."""
+    """Route every logger at DEBUG into ``caplog``: root, named, and any created meanwhile.
+
+    A logger created later can set ``propagate = False`` or its own level, so its records would
+    never reach the root handler. While this is active such a logger is an instance of a class
+    that refuses both.
+    """
     caplog.set_level(logging.DEBUG)
     manager = logging.Logger.manager
+    previous_class, own_class = logging.getLoggerClass(), manager.loggerClass
     restore: list[tuple[logging.Logger, int, bool]] = []
     for name in list(manager.loggerDict):
         logger = logging.getLogger(name)
         restore.append((logger, logger.level, logger.propagate))
         logger.setLevel(logging.DEBUG)
         logger.propagate = True
+    manager.setLoggerClass(_open_logger(previous_class))
+    created_from = set(manager.loggerDict)
     try:
         yield
     finally:
+        manager.loggerClass = own_class
+        for name in set(manager.loggerDict) - created_from:
+            logger = manager.loggerDict[name]
+            if isinstance(logger, logging.Logger):
+                logger.__class__ = previous_class
+                logger.propagate = True
+                logger.setLevel(logging.NOTSET)
         for logger, level, propagate in restore:
             logger.setLevel(level)
             logger.propagate = propagate
