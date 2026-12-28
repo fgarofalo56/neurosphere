@@ -43,10 +43,27 @@ export const CONNECTOR_KINDS = [
 ] as const;
 export type ConnectorKind = (typeof CONNECTOR_KINDS)[number];
 
+/** The CredentialReference kinds that name a stored secret or an Azure identity. */
+export type CredentialReferenceKind =
+  | "key_vault_secret"
+  | "managed_identity"
+  | "aws_secrets_manager"
+  | "gcp_secret_manager"
+  | "kubernetes_secret"
+  | "vault_kv";
+
+/** Names only; there is no member for a value. */
 export interface CredentialReference {
-  readonly kind: "key_vault_secret" | "managed_identity";
+  readonly kind: CredentialReferenceKind;
   readonly secret_uri?: string | null;
   readonly managed_identity_client_id?: string | null;
+  readonly secret_arn?: string | null;
+  readonly secret_version_name?: string | null;
+  readonly kubernetes_secret_name?: string | null;
+  readonly kubernetes_secret_key?: string | null;
+  readonly vault_mount?: string | null;
+  readonly vault_path?: string | null;
+  readonly vault_key?: string | null;
 }
 
 export type SettingScalar = string | number | boolean;
@@ -82,6 +99,8 @@ export interface WorkerAccessView {
 
 export interface ConnectorPage {
   readonly items: readonly ConnectorView[];
+  /** The reference kinds this deployment can resolve; absent from an older API. */
+  readonly credential_kinds?: readonly string[];
 }
 
 export interface ConnectorConfigBody {

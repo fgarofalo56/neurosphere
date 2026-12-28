@@ -12,9 +12,11 @@ from typing import Final, cast
 
 from neurosphere_contracts.admin.v1.admin_config_document import AdminConfigDocument
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
+from neurosphere_contracts.admin.v1.credential_reference import CredentialReference
+from neurosphere_core.admin.models import AZURE_KINDS
 from pydantic import BaseModel, ConfigDict, Field
 
-__all__ = ["ConnectorPage", "ConnectorView", "CredentialView", "view"]
+__all__ = ["ConnectorPage", "ConnectorView", "CredentialView", "PlatformCredentialView", "view"]
 
 MAX_PAGE_LIMIT: Final = 200
 
@@ -25,7 +27,14 @@ class CredentialView(BaseModel):
     kind: str
     secret_uri: str | None = None
     managed_identity_client_id: str | None = None
-    # Names of a secret on AWS, Google Cloud or Kubernetes (PRP-94); never a value.
+
+
+class PlatformCredentialView(BaseModel):
+    """The names of a secret on AWS, Google Cloud or Kubernetes (PRP-94); never a value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
     secret_arn: str | None = None
     secret_version_name: str | None = None
     kubernetes_secret_name: str | None = None
@@ -42,7 +51,7 @@ class ConnectorView(BaseModel):
     connector_kind: str
     domain_ids: list[str]
     settings: dict[str, str | int | bool]
-    credential: CredentialView | None
+    credential: CredentialView | PlatformCredentialView | None
     enabled: bool
     status: str
     version: int
@@ -60,6 +69,19 @@ class ConnectorPage(BaseModel):
     credential_kinds: list[str] = Field(default_factory=list)
 
 
+def _credential(ref: CredentialReference) -> CredentialView | PlatformCredentialView:
+    if ref.kind in AZURE_KINDS:
+        return CredentialView(
+            kind=ref.kind,
+            secret_uri=ref.secret_uri,
+            managed_identity_client_id=ref.managed_identity_client_id,
+        )
+    names = ref.model_dump(
+        include=set(PlatformCredentialView.model_fields), mode="json", exclude_none=True
+    )
+    return PlatformCredentialView.model_validate(names)
+
+
 def view(document: AdminConfigDocument, warnings: tuple[str, ...] = ()) -> ConnectorView:
     body = document.body
     assert isinstance(body, ConnectorConfig)
@@ -71,20 +93,7 @@ def view(document: AdminConfigDocument, warnings: tuple[str, ...] = ()) -> Conne
         settings={
             k: cast("str | int | bool", getattr(v, "root", v)) for k, v in body.settings.items()
         },
-        credential=None
-        if credential is None
-        else CredentialView(
-            kind=credential.kind,
-            secret_uri=credential.secret_uri,
-            managed_identity_client_id=credential.managed_identity_client_id,
-            secret_arn=credential.secret_arn,
-            secret_version_name=credential.secret_version_name,
-            kubernetes_secret_name=credential.kubernetes_secret_name,
-            kubernetes_secret_key=credential.kubernetes_secret_key,
-            vault_mount=credential.vault_mount,
-            vault_path=credential.vault_path,
-            vault_key=credential.vault_key,
-        ),
+        credential=None if credential is None else _credential(credential),
         enabled=body.enabled,
         status=document.status,
         version=document.version.root,

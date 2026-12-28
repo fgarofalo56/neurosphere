@@ -30,6 +30,7 @@ import {
   credentialProblem,
   describeReference,
   fromReference,
+  offeredKinds,
   toReference,
   type CredentialDraft,
 } from "./credentialReference";
@@ -602,6 +603,7 @@ function ConnectorsBody(): ReactElement {
       </Field>
       <CredentialReferenceField
         value={form.credential}
+        kinds={offeredKinds(query.data?.data.credential_kinds)}
         onChange={(credential) => setForm({ ...form, credential })}
       />
       <Checkbox

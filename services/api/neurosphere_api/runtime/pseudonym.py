@@ -88,8 +88,11 @@ def _read_key(settings: AuthSettings, target: DeploymentTarget) -> PseudonymKey:
         detail, reason = "names no secret of this platform", "pseudonym_key_invalid"
     except ValueError:
         detail, reason = "names a secret that is too short for a key", "pseudonym_key_invalid"
-    except NeuroSphereError:
-        detail, reason = "names a secret that could not be read", "pseudonym_key_unavailable"
+    except NeuroSphereError as exc:
+        # A refused configuration keeps its own reason, so the operator sees what to change.
+        refused = exc.reason in ("static_credential_refused", "cloudauth_config")
+        detail = "names a secret that could not be read"
+        reason = exc.reason if refused and exc.reason else "pseudonym_key_unavailable"
     raise _error("/pseudonym_key_reference", f"NS_AUTH_PSEUDONYM_KEY_REFERENCE {detail}", reason)
 
 

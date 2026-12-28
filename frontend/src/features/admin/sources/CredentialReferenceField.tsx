@@ -1,31 +1,41 @@
 import { Field, Input, Select } from "@fluentui/react-components";
 import type { ReactElement } from "react";
 import {
+  AZURE_KINDS,
+  KIND_SPECS,
   credentialProblem,
   type CredentialDraft,
   type CredentialKind,
 } from "./credentialReference";
+import type { CredentialReferenceKind } from "./types";
 
 /**
- * A credential REFERENCE only: a Key Vault secret URI or a managed identity client id. Anything
- * that does not look like one is blocked before sending; the API remains the authority.
+ * A credential REFERENCE only: the name of a secret or an identity, in the kinds the deployment can
+ * resolve. Anything that does not look like one is blocked before sending; the API remains the
+ * authority.
  */
 export function CredentialReferenceField({
   value,
   onChange,
   allowNone = true,
   allowKeyVault = true,
+  kinds = AZURE_KINDS,
   serverError,
 }: {
   readonly value: CredentialDraft;
   readonly onChange: (next: CredentialDraft) => void;
   readonly allowNone?: boolean;
   readonly allowKeyVault?: boolean;
+  readonly kinds?: readonly CredentialReferenceKind[];
   readonly serverError?: string | undefined;
 }): ReactElement {
-  const problem = value.kind === "none" ? undefined : credentialProblem(value);
+  const problem = credentialProblem(value);
   const touched = value.value.trim() !== "";
   const message = serverError ?? (touched ? problem : undefined);
+  const offered = kinds.filter((kind) => allowKeyVault || kind !== "key_vault_secret");
+  // A stored reference of a kind that is no longer offered stays visible until it is changed.
+  const options =
+    value.kind === "none" || offered.includes(value.kind) ? offered : [...offered, value.kind];
   return (
     <>
       <Field label="Credential type">
@@ -34,19 +44,16 @@ export function CredentialReferenceField({
           onChange={(_e, d) => onChange({ kind: d.value as CredentialKind, value: "" })}
         >
           {allowNone ? <option value="none">None</option> : null}
-          {allowKeyVault ? (
-            <option value="key_vault_secret">Key Vault secret reference</option>
-          ) : null}
-          <option value="managed_identity">Managed identity</option>
+          {options.map((kind) => (
+            <option key={kind} value={kind}>
+              {KIND_SPECS[kind].option}
+            </option>
+          ))}
         </Select>
       </Field>
       {value.kind === "none" ? null : (
         <Field
-          label={
-            value.kind === "key_vault_secret"
-              ? "Key Vault secret URI"
-              : "Managed identity client id"
-          }
+          label={KIND_SPECS[value.kind].label}
           required
           validationState={message === undefined ? "none" : "error"}
           validationMessage={message}

@@ -94,8 +94,10 @@ def _read_key(auth: AuthSettings, target: DeploymentTarget) -> PseudonymKey:
         )
     except (InvalidSchemaError, ValueError):  # no such reference here, or too short
         reason = "pseudonym_key_invalid"
-    except NeuroSphereError:
-        reason = "pseudonym_key_unavailable"
+    except NeuroSphereError as exc:
+        # A refused configuration keeps its own reason, so the operator sees what to change.
+        refused = exc.reason in ("static_credential_refused", "cloudauth_config")
+        reason = exc.reason if refused and exc.reason else "pseudonym_key_unavailable"
     raise RoleConfigError(reason)
 
 

@@ -141,3 +141,34 @@ def test_no_token_is_401(world: ConnectorsWorld) -> None:
 def test_a_second_active_config_of_the_kind_is_409(world: ConnectorsWorld) -> None:
     assert _create(world).status_code == 201
     assert _create(world, gateway_body(connector_id="gateway-two")).status_code == 409
+
+
+def test_the_list_names_the_reference_kinds_of_the_deployment(world: ConnectorsWorld) -> None:
+    listed = world.composed.client().get(BASE, headers=world.auth(CUSTOMER_ADMIN)).json()
+    assert listed["credential_kinds"] == ["key_vault_secret", "managed_identity"]
+
+
+def test_a_reference_of_another_platform_is_stored_and_shown_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from neurosphere_core.platform.secret_refs import accepted_credential_kinds
+
+    monkeypatch.setenv("NS_PLATFORM", "aws")
+    world = ConnectorsWorld.build()
+    world.repository.accepted_kinds = accepted_credential_kinds("aws")
+    arn = "arn:aws:secretsmanager:eu-west-1:123456789012:secret:ns/producer-a1b2c3"
+    created = _create(
+        world, gateway_body(credential={"kind": "aws_secrets_manager", "secret_arn": arn})
+    )
+    assert created.status_code == 201, created.text
+    shown = created.json()["credential"]
+    assert {k: v for k, v in shown.items() if v} == {
+        "kind": "aws_secrets_manager",
+        "secret_arn": arn,
+    }
+    listed = world.composed.client().get(BASE, headers=world.auth(CUSTOMER_ADMIN)).json()
+    assert listed["credential_kinds"] == ["aws_secrets_manager", "kubernetes_secret", "vault_kv"]
+    assert arn not in json.dumps(world.records())
+    refused = _create(world, gateway_body(connector_id="gateway-two"))
+    assert refused.status_code == 422
+    assert refused.json()["reason"] == "credential_kind_not_enabled"
