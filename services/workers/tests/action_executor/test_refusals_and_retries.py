@@ -100,7 +100,6 @@ async def test_a_refused_apply_is_terminal_with_its_own_reason(
 
 
 async def test_a_refused_read_back_after_a_refused_apply_flags_the_operator() -> None:
-    """Forbidden (unlike not found) says nothing about the target, so a person must look."""
     h = Harness()
     key = await h.executing()
     h.connector.apply_error = ForbiddenError(reason="scope_denied")

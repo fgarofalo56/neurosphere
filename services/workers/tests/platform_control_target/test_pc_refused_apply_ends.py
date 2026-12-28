@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from neurosphere_connector.write import WriteTargetRegistry
+from neurosphere_connector.write import WriteRequest, WriteTargetRegistry
 from neurosphere_core.actions import ExecutionRecord, IntentKey
 from neurosphere_core.actions.platform_control import (
     capture_change_diff,
@@ -25,6 +25,7 @@ from neurosphere_workers.actions import RETRY_BUDGET_EXHAUSTED, ActionExecutorWo
 from neurosphere_workers.actions.platform_control import (
     APPROVAL_UNRESOLVED,
     WORKER_SCOPE_DENIED,
+    PlatformControlDryRunResult,
     PlatformControlExecutor,
 )
 from neurosphere_workers.runtime import BackoffPolicy
@@ -69,6 +70,18 @@ def propose_new_policy() -> Change:
     )
 
 
+def lose_the_role_after_the_dry_run(world: World) -> None:
+    """The worker may curate when it plans and no longer when it applies."""
+    real = world.connector.dry_run
+
+    async def dry_run(request: WriteRequest) -> PlatformControlDryRunResult:
+        planned = await real(request)
+        world.scopes.scope = make_scope(role="viewer")
+        return planned
+
+    world.connector.dry_run = dry_run  # type: ignore[method-assign]
+
+
 def worker_for(
     h: Harness, world: World, clock: WallClock, worker_id: str = "exec-pc-1", **options: Any
 ) -> ActionExecutorWorker:
@@ -97,7 +110,8 @@ async def assert_refused(h: Harness, key: IntentKey, reason: str) -> None:
 
 
 async def test_a_refused_proposal_of_a_new_policy_fails_and_is_not_picked_up_again() -> None:
-    world, h, clock = await make_world(make_scope(role="viewer")), Harness(), WallClock()
+    world, h, clock = await make_world(), Harness(), WallClock()
+    lose_the_role_after_the_dry_run(world)
     key = await h.approved(propose_new_policy())
     worker = worker_for(h, world, clock)
 
@@ -109,11 +123,16 @@ async def test_a_refused_proposal_of_a_new_policy_fails_and_is_not_picked_up_aga
     clock.advance(hours=1)
     assert await worker.run_once() == []
     assert await world.capture.get(NEW_CAPTURE_ID, customer_id=CUSTOMER) is None
+    stored = await h.current(key)
+    assert stored.execution is not None
+    assert stored.execution.details["operator_attention"] is True
+    assert stored.execution.details["verify_error"] == "capture_policy_not_found"
 
 
 @pytest.mark.parametrize("kind", KINDS)
 async def test_a_refused_apply_of_every_platform_control_kind_is_terminal(kind: str) -> None:
-    world, h, clock = await make_world(make_scope(role="viewer")), Harness(), WallClock()
+    world, h, clock = await make_world(), Harness(), WallClock()
+    lose_the_role_after_the_dry_run(world)
     key = await h.approved(world.change(kind))
 
     reports = await worker_for(h, world, clock).run_once()

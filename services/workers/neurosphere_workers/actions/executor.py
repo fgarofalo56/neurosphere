@@ -90,7 +90,6 @@ from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.errors import (
     CapabilityUnavailableError,
     NeuroSphereError,
-    NotFoundError,
     StaleVersionError,
 )
 from neurosphere_core.gateway.mode import GATEWAY_NOT_REGISTERED
@@ -823,9 +822,7 @@ class ActionExecutor:
                         details={"verify_error": reason},
                     )
                 ) from None
-            details: dict[str, Any] = {"verify_error": reason}
-            if known_error is None or not isinstance(exc, NotFoundError):
-                details["operator_attention"] = True
+            details = {"verify_error": reason, "operator_attention": True}
             raise _Halt(
                 await self._finish(
                     stored, "failed", known_error or APPLY_NOT_OBSERVED, details=details

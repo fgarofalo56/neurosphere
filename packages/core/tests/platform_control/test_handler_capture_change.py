@@ -354,3 +354,19 @@ async def test_rollback_leaves_a_later_change_alone() -> None:
     stored = await store.get(CAPTURE_ID, customer_id=CUSTOMER)
     assert stored is not None
     assert stored.policy.state == "suspended"
+
+
+async def test_a_client_supplied_previous_version_is_ignored() -> None:
+    """A client may send back the body it read; the store names the version really replaced."""
+    store, audit = await _seeded(), audit_repo()
+    handler = _handler(store, audit)
+    body = {**capture_doc(), "version": 40, "previous_version": 39, "display_name": "Renamed"}
+    proposal = PlatformControlRequest(KIND, TARGET, "v1", capture_change_diff("propose", 1, body))
+    run = ctx(SCOPE)
+
+    await handler.apply(run, proposal)
+
+    stored = await store.get(CAPTURE_ID, customer_id=CUSTOMER)
+    assert stored is not None
+    assert (stored.policy.version, stored.policy.previous_version) == (2, 1)
+    assert (await handler.read_back(run, proposal)).matched

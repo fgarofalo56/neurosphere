@@ -8,7 +8,9 @@ action executor makes, for the five governance kinds (``agent_version_approve``,
 ``effect: neurosphere_state``); nothing here stands in for an external change.
 
 * ``dry_run`` plans through the handler (grammar, cloud boundary, scope, current version) and
-  writes nothing; the result carries ``evidence`` with ``effect: neurosphere_state``. Handler
+  writes nothing; the result carries ``evidence`` with ``effect: neurosphere_state``. It also
+  refuses ``worker_scope_denied`` when the worker's scope lacks ``catalog.curate`` in the target's
+  domain, so a proposal the worker could never apply fails at validation, not at apply. Handler
   refusals (``action_kind_mismatch``, ``stale_version``, ``point_cannot_enforce``,
   ``cloud_boundary_mismatch``, ...) propagate unchanged as the taxonomy errors the executor maps.
 * ``apply`` and ``rollback`` write under the WORKER's own derived scope (``ScopeProvider``),
@@ -24,8 +26,10 @@ from the diff. :class:`PlatformControlExecutor` (an ``ActionExecutor`` subclass,
 composed with APIM publication recording) loads the stored intent before each pass, resolves
 the approval from the linked maker-checker review item and its effective decision, and binds
 :class:`ExecutionIds` in a ``ContextVar`` for exactly that pass (reset in ``finally``). The
-approval's durable id is the effective ``ApprovalDecision.decision_id`` (the decision log entry
-is itself audited on the domain chain); ``decided_by`` is the reviewer's person canonical id.
+approval's id is the ``audit_id`` of the audit record the decision log wrote for the effective
+decision (found on the domain's chain by operation, intent and decision digest, so it is the same
+after a restart); an approval without that record is no approval. ``decided_by`` is the reviewer's
+person canonical id.
 ``apply`` and ``rollback`` refuse ``intent_evidence_required`` when no ids are bound for the
 request's target; ``dry_run`` and ``verify`` also work without them (the API's validation path)
 and then infer the kind from the target type and diff grammar.
@@ -77,6 +81,7 @@ from neurosphere_core.actions.platform_control import (
     EFFECT_NEUROSPHERE_STATE,
     EVIDENCE_REQUIRED,
     ROLLBACK_UNAVAILABLE,
+    TARGET_DOMAIN_MISMATCH,
     AgentVersionHandler,
     CapturePolicyChangeHandler,
     EnforcementModeChangeHandler,
@@ -87,6 +92,7 @@ from neurosphere_core.actions.platform_control import (
     PriorStateStore,
     parse_agent_version_approve_diff,
     parse_agent_version_suspend_diff,
+    target_domain_mismatch,
 )
 from neurosphere_core.actions.targets import (
     PLATFORM_CONTROL_ACTION_KINDS,
@@ -175,8 +181,6 @@ ROLLBACK_OPERATION: Final = "platform_control.rollback"
 WORKER_SCOPE_DENIED: Final = "worker_scope_denied"
 #: The worker's derived scope could not be obtained (identity not configured or lookup failed).
 WORKER_SCOPE_UNAVAILABLE: Final = "worker_scope_unavailable"
-#: The handler's target lives in another domain than the intent.
-TARGET_DOMAIN_MISMATCH: Final = "target_domain_mismatch"
 #: The approval of a platform-control intent could not be read (an outage is retried within the
 #: executor's budget, a refusal fails the intent).
 APPROVAL_UNRESOLVED: Final = "approval_unresolved"
@@ -199,8 +203,8 @@ def _utc_now() -> datetime:
 class ExecutionIds:
     """The executed intent's ids, from the STORED intent and its approval (never the diff).
 
-    ``audit_id`` is the effective approval decision's id (a lowercase UUID, see the module
-    docstring); ``decided_by`` the approver's person canonical id (``None`` when the reviewer is
+    ``audit_id`` is the approval's audit record (a lowercase UUID, see the module docstring);
+    ``decided_by`` the approver's person canonical id (``None`` when the reviewer is
     not a person). ``target_id`` binds the ids to exactly one target.
     """
 
@@ -231,6 +235,10 @@ class ApprovalRecords(Protocol):
     async def get(self, item_id: str) -> ReviewItem | None: ...
 
     async def decisions(self, item_id: str) -> Sequence[ImmutableDecision]: ...
+
+    async def decision_audit_id(
+        self, item: ReviewItem, decision: ImmutableDecision
+    ) -> str | None: ...
 
 
 def _person_id(item: ReviewItem, decision: ImmutableDecision) -> str | None:
@@ -279,9 +287,19 @@ async def resolve_execution_ids(
         or decision.approved_confirmation_hash.root != confirmation.root
     ):
         return None
+    audit_id = await approvals.decision_audit_id(item, decision)
+    if audit_id is None:
+        logger.error(
+            "approval has no audit record; nothing is applied",
+            extra={
+                "event": "action.platform_control_approval_unaudited",
+                "intent_id": stored.intent_id,
+            },
+        )
+        return None
     return ExecutionIds(
         intent_id=stored.intent_id,
-        audit_id=decision.decision_id.root,
+        audit_id=audit_id,
         decided_by=_person_id(item, decision),
         correlation_id=f"platform-control-{stored.intent_id[:8]}",
         customer_id=stored.customer_id,
@@ -373,7 +391,7 @@ class _ContextBinding:
 
 def _check_approvals(approvals: object) -> ApprovalRecords:
     if not isinstance(approvals, ApprovalRecords):
-        raise TypeError("approvals must provide get(item_id) and decisions(item_id)")
+        raise TypeError("approvals must provide get, decisions and decision_audit_id")
     return approvals
 
 
@@ -821,10 +839,11 @@ class PlatformControlConnector:
             intent_id=ids.intent_id,
             audit_id=ids.audit_id,
             decided_by=ids.decided_by,
+            domain_id=ids.domain_id,
         )
 
-    def _require_curate(self, scope: IdentityScope, ids: ExecutionIds) -> None:
-        if scope.customer_id != ids.customer_id or ids.domain_id not in domains_with_permission(
+    def _require_curate(self, scope: IdentityScope, customer_id: str, domain_id: object) -> None:
+        if scope.customer_id != customer_id or domain_id not in domains_with_permission(
             scope, Permission.CATALOG_CURATE, now=self._clock()
         ):
             raise ForbiddenError(
@@ -872,7 +891,15 @@ class PlatformControlConnector:
         kind = self._kind(request, ids)
         handler = self._handlers.require(kind, request.target.entity_type)
         ctx = await self._context(ids)
+        if ids is not None:
+            self._require_curate(ctx.scope, ids.customer_id, ids.domain_id)
         planned = await handler.plan(ctx, self._request(kind, request))
+        domain = planned.evidence.get("domain_id")
+        if ids is None:
+            # The API's validation path knows no intent: the plan names the target's domain.
+            self._require_curate(ctx.scope, ctx.scope.customer_id, domain)
+        elif domain is not None and domain != ids.domain_id:
+            raise target_domain_mismatch()
         evidence: dict[str, EvidenceValue] = dict(planned.evidence)
         evidence["effect"] = EFFECT_NEUROSPHERE_STATE
         evidence["effect_label"] = EFFECT_LABEL
@@ -892,15 +919,12 @@ class PlatformControlConnector:
         kind = ids.action_kind
         handler = self._handlers.require(kind, request.target.entity_type)
         ctx = await self._context(ids)
-        self._require_curate(ctx.scope, ids)
+        self._require_curate(ctx.scope, ids.customer_id, ids.domain_id)
         pc_request = self._request(kind, request)
         planned = await handler.plan(ctx, pc_request)
         domain = planned.evidence.get("domain_id")
         if domain is not None and domain != ids.domain_id:
-            raise ForbiddenError(
-                "the target lives in another domain than the intent",
-                reason=TARGET_DOMAIN_MISMATCH,
-            )
+            raise target_domain_mismatch()
         audit_ctx = self._audit_context(ctx.scope, ids, APPLY_OPERATION)
         target = request.target
         before = make_subject(
@@ -996,7 +1020,7 @@ class PlatformControlConnector:
         token = applied.rollback_token
         handler = self._handlers.require(ids.action_kind, target.entity_type)
         ctx = await self._context(ids)
-        self._require_curate(ctx.scope, ids)
+        self._require_curate(ctx.scope, ids.customer_id, ids.domain_id)
         audit_ctx = self._audit_context(ctx.scope, ids, ROLLBACK_OPERATION)
         before = make_subject(
             target.canonical_id,

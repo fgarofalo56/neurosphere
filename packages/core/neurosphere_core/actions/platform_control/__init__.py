@@ -20,6 +20,7 @@ governed state is the target, never a stand-in for an external change.
   repository, and their diff grammar.
 """
 
+from neurosphere_core.actions.platform_control._common import target_domain_mismatch
 from neurosphere_core.actions.platform_control.agent_version import (
     AGENT_VERSION_APPROVE_KIND,
     AGENT_VERSION_ENTITY_TYPE,
@@ -76,6 +77,7 @@ from neurosphere_core.actions.platform_control.protocol import (
     ROLLBACK_TOKEN_MAX_CHARS,
     ROLLBACK_TOKEN_TOO_LARGE,
     ROLLBACK_UNAVAILABLE,
+    TARGET_DOMAIN_MISMATCH,
     TARGET_NOT_FOUND,
     TARGET_VERSION_CHANGED,
     AppliedChange,
@@ -126,6 +128,7 @@ __all__ = [
     "ROLLBACK_UNAVAILABLE",
     "SNAPSHOT_KEY_MAX_CHARS",
     "SNAPSHOT_PARTITION_KEY_PATH",
+    "TARGET_DOMAIN_MISMATCH",
     "TARGET_NOT_FOUND",
     "TARGET_VERSION_CHANGED",
     "AgentVersionApproveDiff",
@@ -162,4 +165,5 @@ __all__ = [
     "parse_capture_change_diff",
     "point_can_enforce",
     "snapshot_key",
+    "target_domain_mismatch",
 ]

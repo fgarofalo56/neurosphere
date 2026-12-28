@@ -54,6 +54,7 @@ __all__ = [
     "ROLLBACK_TOKEN_MAX_CHARS",
     "ROLLBACK_TOKEN_TOO_LARGE",
     "ROLLBACK_UNAVAILABLE",
+    "TARGET_DOMAIN_MISMATCH",
     "TARGET_NOT_FOUND",
     "TARGET_VERSION_CHANGED",
     "AppliedChange",
@@ -97,6 +98,9 @@ INVALID_SNAPSHOT_KEY: Final = "invalid_snapshot_key"
 #: ``ApplyResult.rollback_token`` is capped at this many characters (connector SDK write models).
 ROLLBACK_TOKEN_MAX_CHARS: Final = 1024
 
+#: The target lives in another domain than the executed intent.
+TARGET_DOMAIN_MISMATCH: Final = "target_domain_mismatch"
+
 #: Every reason a platform-control handler raises itself (store reasons pass through).
 PLATFORM_CONTROL_REASONS: Final = frozenset(
     {
@@ -112,6 +116,7 @@ PLATFORM_CONTROL_REASONS: Final = frozenset(
         ROLLBACK_TOKEN_TOO_LARGE,
         PRIOR_STATE_CONFLICT,
         INVALID_SNAPSHOT_KEY,
+        TARGET_DOMAIN_MISMATCH,
         TARGET_VERSION_CHANGED,
     }
 )
@@ -127,7 +132,8 @@ class PlatformControlContext:
     ``intent_id`` is the executed intent and ``audit_id`` the audit record of the approval that
     authorizes it (both lowercase UUIDs; required by :meth:`PlatformControlHandler.apply`).
     ``decided_by`` is the approver's person canonical id stamped on an agent version's approval
-    block (``None`` when the caller does not know it).
+    block (``None`` when the caller does not know it). ``domain_id`` is the executed intent's
+    domain: a rollback refuses a target that lives in another one, even inside the scope.
     """
 
     scope: IdentityScope
@@ -135,6 +141,7 @@ class PlatformControlContext:
     intent_id: str | None = None
     audit_id: str | None = None
     decided_by: str | None = None
+    domain_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
