@@ -41,7 +41,14 @@ def _steps_text(job: dict[str, Any]) -> str:
 
 
 def test_jobs_exist(jobs: dict[str, Any]) -> None:
-    assert list(jobs) == ["resolve", "plan", "apply", "north-star-readiness", "publish-release"]
+    assert list(jobs) == [
+        "resolve",
+        "find-release",
+        "plan",
+        "apply",
+        "north-star-readiness",
+        "publish-release",
+    ]
 
 
 def test_no_pull_request_or_push_trigger(wf: dict[str, Any]) -> None:
@@ -98,12 +105,23 @@ def test_id_token_only_where_login_happens(wf: dict[str, Any], jobs: dict[str, A
     for name in ("resolve", "plan", "apply", "north-star-readiness"):
         assert jobs[name]["permissions"].get("contents") == "read"
     writers = {n for n, j in jobs.items() if "write" in j["permissions"].values()}
-    assert writers == {"plan", "apply", "north-star-readiness", "publish-release"}
+    assert writers == {"find-release", "plan", "apply", "north-star-readiness", "publish-release"}
     # PRP-109: the readiness job only reads Azure after the OIDC login; id-token is its one write.
     assert jobs["north-star-readiness"]["permissions"] == {"id-token": "write", "contents": "read"}
     assert [n for n, j in jobs.items() if j["permissions"].get("contents") == "write"] == [
-        "publish-release"
+        "find-release",
+        "publish-release",
     ]
+
+
+def test_the_release_lookup_can_see_a_draft_without_a_checkout(jobs: dict[str, Any]) -> None:
+    """#344: drafts are invisible to a read token, and a write token must not meet repo code."""
+    job = jobs["find-release"]
+    assert job["permissions"] == {"contents": "write"}
+    assert not [s for s in job["steps"] if "uses" in s]
+    assert "gh release view" in _steps_text(job)
+    assert "gh release view" not in _steps_text(jobs["resolve"])
+    assert "find-release" in jobs["plan"]["needs"]
 
 
 def test_environments(jobs: dict[str, Any]) -> None:
