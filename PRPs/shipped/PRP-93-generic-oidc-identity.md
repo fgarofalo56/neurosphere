@@ -2,7 +2,7 @@
 name: PRP-93-generic-oidc-identity
 status: shipped
 shipped: 2026-12-28
-pr: 0
+pr: 739
 started: 2026-12-28
 execution: session
 priority: P3
@@ -267,7 +267,7 @@ Several providers at once; group-to-role synchronisation from token claims into 
 | 8 | merged | close-out commit | Runbook, changelog, planning files. `openapi.json` is unchanged. 2026-12-28 |
 
 ## Completion note (filled at ship)
-- Date and PR: 2026-12-28, PR #0 (branch `prp-93-generic-oidc`).
+- Date and PR: 2026-12-28, PR #739 (branch `prp-93-generic-oidc`).
 - Deviations:
   1. `NS_AUTH_OIDC_REQUIRE_NBF` is a new setting that is not in the PRP-85 registry. Criterion 3 refuses a token without `nbf`, and Keycloak 26.8.2 access tokens have none (observed), so a literal reading would refuse every Keycloak user. The default stays `true`; the two profiles set it to `false`, and then `iat` is the lower bound. A present `nbf` is always checked.
   2. `services/api/neurosphere_api/runtime/builders/authz.py` was edited, as item 4 allows: the PRP-87 seam has no port for the authenticator.

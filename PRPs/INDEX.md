@@ -27,7 +27,7 @@ _none_
 | PRP | Shipped | PR |
 |---|---|---|
 | [PRP-136-governance-live-gates-campaign](shipped/PRP-136-governance-live-gates-campaign.md) | 2026-12-28 | #727 |
-| [PRP-93-generic-oidc-identity](shipped/PRP-93-generic-oidc-identity.md) | 2026-12-28 | #0 |
+| [PRP-93-generic-oidc-identity](shipped/PRP-93-generic-oidc-identity.md) | 2026-12-28 | #739 |
 | [PRP-92-kafka-and-object-store-adapters](shipped/PRP-92-kafka-and-object-store-adapters.md) | 2026-12-27 | #722 |
 | [PRP-131-model-and-agent-cards-and-safety-evaluation-records](shipped/PRP-131-model-and-agent-cards-and-safety-evaluation-records.md) | 2026-12-21 |  |
 | [PRP-135-semantic-matching-and-embedding-port](shipped/PRP-135-semantic-matching-and-embedding-port.md) | 2026-12-21 |  |
