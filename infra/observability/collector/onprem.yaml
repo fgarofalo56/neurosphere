@@ -1,0 +1,38 @@
+# Reference OpenTelemetry Collector config for NeuroSphere on on-prem Kubernetes (PRP-95 item 5).
+# NeuroSphere sends OTLP/HTTP here (NS_TELEMETRY_EXPORTER=otlp,
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318). Both signals are forwarded over OTLP/HTTP
+# to the backend the operator runs, named by NS_OTLP_BACKEND_ENDPOINT (a base URL; the exporter
+# appends /v1/traces and /v1/metrics). Nothing leaves the cluster unless that URL does, so an
+# air-gapped install points it at an in-cluster backend.
+# Image: otel/opentelemetry-collector-contrib:0.165.0 (the tag docker-compose.yml pins).
+# Component names verified 2026-12-28; sources in docs/reference/model-providers.md.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch:
+
+exporters:
+  otlp_http:
+    endpoint: ${env:NS_OTLP_BACKEND_ENDPOINT}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http]

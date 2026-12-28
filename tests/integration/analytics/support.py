@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from neurosphere_core.analytics.base import (
     AnalyticsAdapter,
     Cloud,
+    ExecutionLimits,
+    ExecutionOutcome,
+    Statement,
     StubSqlEndpoint,
 )
 from neurosphere_core.analytics.base import create_adapter as registry_create
+from neurosphere_core.analytics.base.records import format_timestamp
 from neurosphere_core.analytics.databricks import DatabricksConfig, sqlite_shims
 from neurosphere_core.analytics.fabric import fabric_stub_shims
 from neurosphere_core.analytics.fixture import (
@@ -20,6 +25,8 @@ from neurosphere_core.analytics.fixture import (
     make_request,
     make_scope,
 )
+from neurosphere_core.analytics.postgres import create_adapter as create_postgres
+from neurosphere_core.analytics.postgres import sqlite_shims as postgres_shims
 from neurosphere_core.analytics.synapse.stub_shims import synapse_stub_shims
 
 REGION: dict[str, str] = {"commercial": "eastus2", "government": "usgovvirginia"}
@@ -31,11 +38,21 @@ DBX_HOST: dict[str, str] = {
     "commercial": "adb-1234567890123456.7.azuredatabricks.net",
     "government": "adb-1234567890123456.7.databricks.azure.us",
 }
-ADAPTERS = ("fabric", "synapse-serverless", "synapse-dedicated", "databricks")
+ADAPTERS = ("fabric", "synapse-serverless", "synapse-dedicated", "databricks", "postgres")
 
 
 def fixture_adapter(cloud: Cloud) -> FixtureAnalytics:
     return FixtureAnalytics(build_dataset(cloud), cloud=cloud, sandbox=True)
+
+
+class IsoTextEndpoint(StubSqlEndpoint):
+    """The stub stores timestamps as ISO text, so a bound ``datetime`` is formatted the same way."""
+
+    async def execute(self, statement: Statement, *, limits: ExecutionLimits) -> ExecutionOutcome:
+        params = tuple(
+            format_timestamp(p) if isinstance(p, datetime) else p for p in statement.params
+        )
+        return await super().execute(Statement(statement.sql, params), limits=limits)
 
 
 @dataclass(frozen=True)
@@ -65,6 +82,12 @@ def build_adapter(kind: str, cloud: Cloud, region: str | None = None) -> Built:
             "synapse", cloud=cloud, region=region, config=config, executor=endpoint
         )
         return Built(adapter, endpoint)
+    if kind == "postgres":
+        # Built through the vendor factory: the matrix has no Azure-platform postgres row.
+        endpoint = IsoTextEndpoint(records, shims=postgres_shims(), schema="analytics")
+        return Built(
+            create_postgres(cloud=cloud, region=region, config={}, executor=endpoint), endpoint
+        )
     assert kind == "databricks"
     dbx = DatabricksConfig.model_validate(
         {

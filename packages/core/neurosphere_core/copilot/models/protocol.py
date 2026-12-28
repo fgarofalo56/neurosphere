@@ -9,8 +9,20 @@ from pydantic import BaseModel, ConfigDict
 
 from neurosphere_core.copilot.models.types import ModelEvent, ModelRequest
 
-AdapterKind = Literal["fixture", "approved_endpoint", "foundry_agent"]
-ADAPTER_KINDS: tuple[AdapterKind, ...] = ("fixture", "approved_endpoint", "foundry_agent")
+AdapterKind = Literal[
+    "fixture",
+    "approved_endpoint",
+    "foundry_agent",
+    "openai_compatible",
+    "bedrock",
+    "vertex",
+]
+#: The kinds that predate the portable targets; on Azure with no portable kind configured they
+#: are the only ones reported.
+AZURE_ADAPTER_KINDS: tuple[AdapterKind, ...] = ("fixture", "approved_endpoint", "foundry_agent")
+#: Model adapters for non-Azure targets (PRP-95), built by ``neurosphere_adapters_models``.
+PORTABLE_ADAPTER_KINDS: tuple[AdapterKind, ...] = ("openai_compatible", "bedrock", "vertex")
+ADAPTER_KINDS: tuple[AdapterKind, ...] = AZURE_ADAPTER_KINDS + PORTABLE_ADAPTER_KINDS
 
 
 class AdapterDescriptor(BaseModel):

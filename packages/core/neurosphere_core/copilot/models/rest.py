@@ -47,12 +47,12 @@ def _token_text(value: str | SecretStr) -> str:
     return value.get_secret_value() if isinstance(value, SecretStr) else value
 
 
-async def bearer_headers(
-    credential: TokenSource, scope: str, correlation_id: str
+async def provider_headers(
+    credential: TokenSource, *scopes: str, accept: str = "text/event-stream"
 ) -> dict[str, str]:
-    """Authorization headers from a managed-identity token (never logged)."""
+    """Authorization headers with no vendor-specific header (never logged)."""
     try:
-        token = await credential.get_token(scope)
+        token = await credential.get_token(*scopes)
     except Exception as exc:
         raise DependencyTransientError(
             "model endpoint token acquisition failed", reason="token_unavailable"
@@ -60,9 +60,16 @@ async def bearer_headers(
     return {
         "Authorization": f"Bearer {_token_text(token.token)}",
         "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-        "x-ms-client-request-id": correlation_id,
+        "Accept": accept,
     }
+
+
+async def bearer_headers(
+    credential: TokenSource, scope: str, correlation_id: str
+) -> dict[str, str]:
+    """``provider_headers`` plus the Azure request-correlation header."""
+    headers = await provider_headers(credential, scope)
+    return {**headers, "x-ms-client-request-id": correlation_id}
 
 
 def error_for_status(response: httpx.Response) -> NeuroSphereError:

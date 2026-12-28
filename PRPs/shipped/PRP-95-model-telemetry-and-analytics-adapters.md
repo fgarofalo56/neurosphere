@@ -1,6 +1,11 @@
 ---
 name: PRP-95-model-telemetry-and-analytics-adapters
-status: backlog
+status: shipped
+shipped: 2026-12-28
+pr: 738
+started: 2026-12-28
+execution: session
+max_lanes: 1
 priority: P3
 order: 86
 review: required
@@ -33,16 +38,16 @@ Out of scope: secret readers and the credential providers that mint bearer token
 - Analytics already has a neutral seam: `Dialect` Protocol (`analytics/base/dialect.py:43`), `SqlExecutor` (`analytics/base/enforcement.py:68`), `VENDOR_FACTORIES` (`analytics/base/registry.py:35-39`), and an equivalence suite with the fixture adapter as oracle (`tests/integration/analytics/test_equivalence.py`). The Databricks executor already takes a `TokenProvider = Callable[[], Awaitable[str]]` (`analytics/databricks/executor.py:28,91`); only `create_databricks_executor` builds `DefaultAzureCredential` (`executor.py:168-195`).
 
 ## Acceptance criteria
-- [ ] Given `AdapterConfig(kind="openai_compatible"|"bedrock"|"vertex", ...)`, When `resolve_adapters` runs, Then each kind appears once in the result (enabled, or disabled with a reason code), `fixture` is still always enabled, and the existing three kinds resolve exactly as before (existing `packages/core/tests/copilot` suites pass unchanged).
-- [ ] Given a non-Azure `NS_PLATFORM`, When an endpoint host is not in the operator-approved exact-host list, Then it is refused with `endpoint_not_approved` before any request; a suffix or substring match is never accepted; an embedded credential or non-https URL is refused as today.
-- [ ] Given `NS_CLOUD=government`, When any of the new kinds is configured, Then it is refused (`endpoint_cloud_mismatch` or a platform reason): Government data is never routed to a non-Azure model endpoint and the Government host rule is byte-for-byte unchanged.
-- [ ] Given the recorded conversation fixtures, When the shared adapter contract suite runs, Then `openai_compatible`, `bedrock` and `vertex` normalize them to the same `TextDelta`, `ToolCallRequested`, `ActionSuggestion` and exactly one `Completed` events as the existing adapters, with the model never supplying tool definitions (the tool allowlist stays server-side), abstention on an invalid response, and no prompt, response body or credential in any error or log line.
-- [ ] Given HTTP 401, 403, 429 (with and without a retry hint) and 5xx from a recorded provider, Then the taxonomy errors are the existing ones (`unauthorized`, `forbidden`, `rate_limited`, `dependency_transient`) and the message carries the status code only.
-- [ ] Given `NS_TELEMETRY_EXPORTER=otlp` and an OTLP endpoint, When `configure_telemetry` runs, Then spans and metrics are handed to an OTLP exporter built without network access at construction (verified with an in-process receiver or an injected exporter); given the variable unset, behaviour and the Azure Monitor path are unchanged, and no exporter is attached when `NS_ENV=local`.
-- [ ] Given `NS_ANALYTICS_BACKEND=postgres`, When the analytics registry resolves it, Then the capability matrix gates it like the other vendors (disabled with a reason where no row exists), the adapter renders only fixed parameterised statements from allowlisted identifiers, and `tests/integration/analytics/test_equivalence.py` passes for it with the fixture adapter as oracle against a PostgreSQL container (marker `portable`) and against a stub executor in the default run.
-- [ ] Given a caller-supplied token provider, When `create_databricks_executor` is used, Then no Azure credential is constructed; given none, the Azure default is unchanged (existing `test_databricks_executor.py` passes).
-- [ ] Reference Collector configurations for AWS, GCP and on-prem exist under `infra/observability/collector/`, contain no credential or account literal, and are parsed by a test; exporter names and image tag are recorded as verified from documentation with the date.
-- [ ] Provider request and response shapes used by each adapter are recorded in `docs/` with the source URL and verification date; the Vertex section says which parts were verified and which were not.
+- [x] Given `AdapterConfig(kind="openai_compatible"|"bedrock"|"vertex", ...)`, When `resolve_adapters` runs, Then each kind appears once in the result (enabled, or disabled with a reason code), `fixture` is still always enabled, and the existing three kinds resolve exactly as before (existing `packages/core/tests/copilot` suites pass unchanged).
+- [x] Given a non-Azure `NS_PLATFORM`, When an endpoint host is not in the operator-approved exact-host list, Then it is refused with `endpoint_not_approved` before any request; a suffix or substring match is never accepted; an embedded credential or non-https URL is refused as today.
+- [x] Given `NS_CLOUD=government`, When any of the new kinds is configured, Then it is refused (`endpoint_cloud_mismatch` or a platform reason): Government data is never routed to a non-Azure model endpoint and the Government host rule is byte-for-byte unchanged.
+- [x] Given the recorded conversation fixtures, When the shared adapter contract suite runs, Then `openai_compatible`, `bedrock` and `vertex` normalize them to the same `TextDelta`, `ToolCallRequested`, `ActionSuggestion` and exactly one `Completed` events as the existing adapters, with the model never supplying tool definitions (the tool allowlist stays server-side), abstention on an invalid response, and no prompt, response body or credential in any error or log line.
+- [x] Given HTTP 401, 403, 429 (with and without a retry hint) and 5xx from a recorded provider, Then the taxonomy errors are the existing ones (`unauthorized`, `forbidden`, `rate_limited`, `dependency_transient`) and the message carries the status code only.
+- [x] Given `NS_TELEMETRY_EXPORTER=otlp` and an OTLP endpoint, When `configure_telemetry` runs, Then spans and metrics are handed to an OTLP exporter built without network access at construction (verified with an in-process receiver or an injected exporter); given the variable unset, behaviour and the Azure Monitor path are unchanged, and no exporter is attached when `NS_ENV=local`.
+- [x] Given `NS_ANALYTICS_BACKEND=postgres`, When the analytics registry resolves it, Then the capability matrix gates it like the other vendors (disabled with a reason where no row exists), the adapter renders only fixed parameterised statements from allowlisted identifiers, and `tests/integration/analytics/test_equivalence.py` passes for it with the fixture adapter as oracle against a PostgreSQL container (marker `portable`) and against a stub executor in the default run.
+- [x] Given a caller-supplied token provider, When `create_databricks_executor` is used, Then no Azure credential is constructed; given none, the Azure default is unchanged (existing `test_databricks_executor.py` passes).
+- [x] Reference Collector configurations for AWS, GCP and on-prem exist under `infra/observability/collector/`, contain no credential or account literal, and are parsed by a test; exporter names and image tag are recorded as verified from documentation with the date.
+- [x] Provider request and response shapes used by each adapter are recorded in `docs/` with the source URL and verification date; the Vertex section says which parts were verified and which were not.
 - PRP exit: touched suites, `packages/core/tests/copilot`, `tests/security`, ruff, pyright, `validate_planning.py` pass; PR open with CI green; every live model call listed OPEN.
 
 ## Clarifications (decided)
@@ -239,20 +244,30 @@ Secret readers or token minting (PRP-94); Pub/Sub, OpenSearch, ClickHouse adapte
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | serial-after PRP-87 |
-| 8 | todo | | |
+| 1 | done | prp-95-model-telemetry-and-analytics-adapters | kinds, approved hosts, gating, factory registry |
+| 2 | done | same | OpenAI-compatible adapter and judge; broken twins fail the suite |
+| 3 | done | same | Bedrock Converse and ConverseStream over boto3 |
+| 4 | done | same | Vertex over its OpenAI-compatible endpoint; judge not built |
+| 5 | done | same | OTLP selection and three Collector configs |
+| 6 | done | same | PostgreSQL dialect, executor, DDL; 6 container tests |
+| 7 | done | same | Databricks token provider; builder modes and backend |
+| 8 | done | same | doc, leak ceiling 18 to 16, changelog, close-out |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-28, PR #738. One session, no separate implementers. The `review: required` pass had not run when this note was written.
+- Evidence: `packages/core/tests/copilot_models_portable`, `tests/conformance/model_adapter` (openai_compatible, vertex, bedrock; two broken adapters fail), `tests/conformance/telemetry` (a factory that drops traces and three broken configs fail), `packages/core/tests/observability_otlp`, `packages/core/tests/analytics_postgres`, `tests/integration/analytics` (stub), `tests/conformance/analytics` (PostgreSQL 18.7 container, 6 passed). Local run before the PR: 1229 core, conformance and architecture tests, 803 security tests (without `tests/security/authz`), Snyk Code with no new finding.
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issue numbers:
-- Product check (can an operator use it without editing files):
+  1. The shipped code wins over the PRP text: `boto3` with `asyncio.to_thread`, not `aiobotocore` (as PRP-92 did). No dependency was added.
+  2. Off Azure, `approved_endpoint` and `foundry_agent` are refused with `platform_not_supported`.
+  3. `resolve_adapters` reports the three portable kinds only off Azure or when one is configured, so the Azure result is unchanged.
+  4. Model ids use a new `AdapterConfig.model_id` (`NS_COPILOT_DEPLOYMENT`), because the Azure `deployment` grammar rejects `/` and `:`.
+  5. `KNOWN_LEAKS`: the Azure imports moved to new `platform/azure/{telemetry,databricks}.py`.
+  6. PostgreSQL reads the `rds_postgresql` or `cloud_sql_postgresql` row of the platform; there is no `postgres` row. Its `rows_scanned` counts rows that passed the filters.
+  7. Outside the declared files: `builders/{copilot,analytics}.py`, `dashboards/analytics.py`, `platform/inventory.py` and `docs/dev/platform-ports.md`, the two `platform/azure` files, `tests/conformance/analytics/`, `services/api/tests/runtime_planes/test_copilot_portable_modes.py`, `mkdocs.yml`.
+  8. #689: the PostgreSQL analytics part is covered for AWS and GCP by deviation 6. On-prem Kubernetes has no row.
+- Descoped items: none.
+- UNVERIFIED (also in `docs/reference/model-providers.md`): Vertex `finish_reason` values, usage in the stream, `response_format`, tool-call `index`, tool schema dialect; Bedrock binary event-stream framing; how far a given OpenAI-compatible server follows the OpenAI request fields; the Collector configs have never been started.
+- OPEN gates: one Bedrock, one Vertex and one OpenAI-compatible turn; OTLP export into a real backend; PostgreSQL analytics on RDS or Cloud SQL; Databricks with a neutral token provider. All need `NS_LIVE_APPROVED=1` and belong to PRP-98.
+- Env vars for the operator: `NS_COPILOT_MODE` (`openai_compatible`, `bedrock`, `vertex`), `NS_COPILOT_APPROVED_HOSTS`, `NS_COPILOT_ENDPOINT`, `NS_COPILOT_DEPLOYMENT`, `NS_COPILOT_REGION`, `NS_COPILOT_MODEL_FEATURE`, `NS_TELEMETRY_EXPORTER`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `NS_ANALYTICS_BACKEND=postgres`, `NS_ANALYTICS_REGION`; `NS_OTLP_BACKEND_ENDPOINT` for the on-prem Collector.
+- Follow-up issue numbers: none filed; proposed in the PR session report.
+- Product check (can an operator use it without editing files): partly. OTLP export is usable by settings. No portable model can be enabled (no matrix row), outbound credentials and the PostgreSQL pool wait for PRP-94, and the Helm values for these settings are PRP-96.

@@ -166,40 +166,53 @@ class DatabricksStatementExecutor:
 
 
 def create_databricks_executor(
-    *, host: str, warehouse_id: str, scope: str = DATABRICKS_SCOPE, authority: str | None = None
+    *,
+    host: str,
+    warehouse_id: str,
+    scope: str = DATABRICKS_SCOPE,
+    authority: str | None = None,
+    token_provider: TokenProvider | None = None,
 ) -> tuple[DatabricksStatementExecutor, Callable[[], Awaitable[None]]]:
     """Build the real client without any network access (the token and the first request
     happen on ``execute``). Returns the executor and an async ``close`` for shutdown.
 
+    With ``token_provider`` no Azure credential is constructed (``scope`` and ``authority`` are
+    then unused and the caller owns the provider). Without it the Azure default applies, and
     ``authority`` is the Entra login host of the deployment cloud (never the other cloud's)."""
     import httpx
-    from azure.identity.aio import DefaultAzureCredential
 
-    credential = (
-        DefaultAzureCredential(authority=authority) if authority else DefaultAzureCredential()
-    )
+    close_token: Callable[[], Awaitable[None]] | None = None
+    if token_provider is None:
+        # Lazy: only the Azure default loads the Azure identity SDK.
+        from neurosphere_core.platform.azure.databricks import databricks_token_source
+
+        token_provider, close_token = databricks_token_source(scope, authority)
     client = httpx.AsyncClient(
         base_url=f"https://{host}", timeout=httpx.Timeout(60.0), follow_redirects=False
     )
-
-    async def token() -> str:
-        return (await credential.get_token(scope)).token
 
     async def close() -> None:
         try:
             await client.aclose()
         finally:
-            await credential.close()
+            if close_token is not None:
+                await close_token()
 
-    return DatabricksStatementExecutor(client, token, warehouse_id=warehouse_id), close
+    return DatabricksStatementExecutor(client, token_provider, warehouse_id=warehouse_id), close
 
 
 @asynccontextmanager
 async def open_databricks_executor(
-    *, host: str, warehouse_id: str, scope: str = DATABRICKS_SCOPE
+    *,
+    host: str,
+    warehouse_id: str,
+    scope: str = DATABRICKS_SCOPE,
+    token_provider: TokenProvider | None = None,
 ) -> AsyncIterator[DatabricksStatementExecutor]:
     """The real client as an async context manager (closed on exit)."""
-    executor, close = create_databricks_executor(host=host, warehouse_id=warehouse_id, scope=scope)
+    executor, close = create_databricks_executor(
+        host=host, warehouse_id=warehouse_id, scope=scope, token_provider=token_provider
+    )
     try:
         yield executor
     finally:
