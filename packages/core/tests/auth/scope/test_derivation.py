@@ -353,6 +353,7 @@ def test_derivation_api_accepts_only_verified_claims() -> None:
         # PRP-138: deployment configuration set where the deriver is built, never per request.
         "claim_mapping",
         "domain_directory",
+        "group_resolver",  # issue 331: deployment wiring, off by default
         "claim_grant_observer",
         "allow_dev_issuer",
     }
