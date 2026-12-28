@@ -27,6 +27,7 @@ async def test_first_domain_registers_the_control_domain() -> None:
     assert write.control_registered
     assert await registry.is_registered(CUSTOMER, FINANCE)
     assert await registry.is_registered(CUSTOMER, CONTROL)
+    assert set(await registry.active_domain_ids(CUSTOMER)) == {CONTROL, FINANCE}
     control = await admin.get(CUSTOMER, CONTROL)
     assert control is not None and control.body.is_control_domain is True  # type: ignore[union-attr]
 
@@ -84,6 +85,7 @@ async def test_retired_domain_keeps_its_record_and_stops_being_registered() -> N
     )
     assert retired.status == "retired"
     assert not await registry.is_registered(CUSTOMER, FINANCE)
+    assert await registry.active_domain_ids(CUSTOMER) == (CONTROL,)
     assert await admin.get(CUSTOMER, FINANCE) is not None
     assert [d.id.root for d in await admin.list(CUSTOMER)] == [CONTROL]
     assert len(await admin.list(CUSTOMER, include_retired=True)) == 2

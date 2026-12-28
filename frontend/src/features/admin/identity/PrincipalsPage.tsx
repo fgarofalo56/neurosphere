@@ -9,6 +9,7 @@ import {
 } from "../../../design-system";
 import { principalHref } from "../shared/adminPaths";
 import { CopyableId, CursorPager, QueryErrorState } from "../shared/AdminStates";
+import { ClaimPrincipalsPanel } from "./ClaimPrincipalsPanel";
 import { usePrincipals } from "./hooks";
 import { MY_ACCESS_ID, MyAccessPanel } from "./MyAccessPanel";
 import { RoleMappingPanel } from "./RoleMappingPanel";
@@ -101,6 +102,7 @@ export function PrincipalsPage(): ReactElement {
   return (
     <PageTemplate title={S.listTitle} summary={S.listDescription} help={S.listHelp}>
       <ListBody />
+      <ClaimPrincipalsPanel />
       <RoleMappingPanel />
       <MyAccessPanel />
     </PageTemplate>

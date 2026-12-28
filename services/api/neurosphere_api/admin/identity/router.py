@@ -8,8 +8,9 @@
 | PUT/DELETE | ``/principals/{principal_id}/domain-memberships/{domain_id}`` | ``policy.manage`` |
 | PUT/DELETE | ``/principals/{principal_id}/grants/{grant_id}``             | ``policy.manage`` |
 | GET        | ``/role-mapping`` (PRP-138, read only, ``role_mapping``)       | ``policy.manage`` |
+| GET        | ``/claim-mapped-principals`` (#333, ``claim_principals``)      | ``policy.manage`` |
 
-``/role-mapping`` is deployment-scoped: ``policy.manage`` on the customer control domain.
+The last two are deployment-scoped: ``policy.manage`` on the customer control domain.
 
 ``require(policy.manage)`` (held in at least one domain) is only the first gate: the service
 then checks every domain the change names, self-modification and customer-wide authority (see
@@ -32,6 +33,7 @@ from neurosphere_core.auth.scope import Permission
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
 from neurosphere_core.scope import IdentityScope
 
+from neurosphere_api.admin.identity.claim_principals import build_claim_principals_router
 from neurosphere_api.admin.identity.models import (
     ADMIN_SCHEMA_VERSION,
     DEFAULT_PAGE_LIMIT,
@@ -214,4 +216,5 @@ def build_router() -> APIRouter:
 
     # PRP-138 item 5: the effective Entra role mapping, read only, deployment-scoped.
     router.include_router(build_role_mapping_router())
+    router.include_router(build_claim_principals_router())
     return router

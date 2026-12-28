@@ -20,6 +20,7 @@ Component                 ``app.state`` keys
                           ``audit_search_store`` (PRP-40)
 ``audit_siem``            ``siem_sink_health`` (optional, PRP-40): ``disabled`` for sink
                           ``none``, ``failed`` ``audit_siem_settings_invalid`` on a bad setting
+                          and ``audit_siem_build_failed`` on any other build error
 ``review_router``         ``review_router`` (HITL-backed; also builds and publishes the
                           ``HitlService``)
 ``replay``                ``trace_reader``, ``replay_payload_policy``
@@ -48,6 +49,7 @@ rather than returning an empty result that looks like "nothing matched".
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -415,7 +417,10 @@ def _agent_matcher(ctx: BuildContext) -> None:
 # -- audit, HITL review router --------------------------------------------------------------
 
 
+_log = logging.getLogger("neurosphere_api.runtime")
 _SIEM_INVALID: Final = "audit_siem_settings_invalid"
+#: The sink's client or credential raised something unexpected while it was built (#439).
+_SIEM_BUILD_FAILED: Final = "audit_siem_build_failed"
 
 
 def _eventhubs_sink(ctx: BuildContext, conf: AuditSiemSettings) -> SiemSink:
@@ -509,6 +514,13 @@ def _siem_exporter(ctx: BuildContext) -> SiemExporter | None:
     except ComponentUnavailableError as exc:
         _publish_siem_health(ctx, SiemSinkHealth(conf.sink, state="failed", reason=exc.reason))
         ctx.failed("audit_siem", exc.reason)
+        return None
+    except Exception as exc:
+        _log.error("audit SIEM sink could not be built: %s", type(exc).__name__)
+        _publish_siem_health(
+            ctx, SiemSinkHealth(conf.sink, state="failed", reason=_SIEM_BUILD_FAILED)
+        )
+        ctx.failed("audit_siem", _SIEM_BUILD_FAILED)
         return None
     health = SiemSinkHealth(conf.sink)
     _publish_siem_health(ctx, health)

@@ -68,6 +68,13 @@ class AuthSettings(BaseSettings):
     #: ``NS_AUTH_ROLE_MAPPINGS``: the Entra claim to role mapping as a JSON object (PRP-138; not a
     #: secret). Unset or blank means the mapping is off. Parsed and checked by the authz builder.
     role_mappings: str | None = None
+    #: ``NS_AUTH_GROUPS_OVERAGE`` (issue 331): ``deny`` applies no group entry to a token with a
+    #: group overage; ``graph`` looks the groups up in Microsoft Graph with the API's managed
+    #: identity (``NS_AUTH_GRAPH_CLIENT_ID`` names a user-assigned one). Entra only.
+    groups_overage: Literal["deny", "graph"] = "deny"
+    graph_client_id: str | None = Field(
+        default=None, pattern=r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"
+    )
     #: ``NS_AUTH_PROVIDER``: exactly one identity provider per deployment (PRP-93). With ``oidc``
     #: the tenant id and audiences above are ignored and ``NS_AUTH_OIDC_*`` applies.
     provider: Literal["entra", "oidc"] = "entra"
@@ -77,12 +84,19 @@ class AuthSettings(BaseSettings):
     def _blank_provider_is_entra(cls, value: Any) -> Any:
         return "entra" if isinstance(value, str) and not value.strip() else value
 
+    @field_validator("groups_overage", mode="before")
+    @classmethod
+    def _blank_overage_is_deny(cls, value: Any) -> Any:
+        return "deny" if isinstance(value, str) and not value.strip() else value
+
     @field_validator("audiences", mode="before")
     @classmethod
     def _comma_audiences(cls, value: Any) -> Any:
         return _split_commas(value)
 
-    @field_validator("tenant_id", "customer_id", "pseudonym_key_reference", mode="before")
+    @field_validator(
+        "tenant_id", "customer_id", "pseudonym_key_reference", "graph_client_id", mode="before"
+    )
     @classmethod
     def _blank_is_unset(cls, value: Any) -> Any:
         if isinstance(value, str) and not value.strip():

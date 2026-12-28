@@ -230,3 +230,9 @@ def test_production_main_builds_the_oidc_validator(monkeypatch: pytest.MonkeyPat
     config = app.state.authz.authenticator.config
     assert (config.jwks_uri, config.env, config.dev_issuer) == (JWKS_URI, "prod", None)
     assert "k" * 40 not in json.dumps(config.model_dump(mode="json"))
+
+
+def test_the_graph_group_lookup_is_refused_with_oidc(monkeypatch: pytest.MonkeyPatch) -> None:
+    oidc_env(monkeypatch, NS_AUTH_GROUPS_OVERAGE="graph")
+    status = compose_oidc().composed.registry.get("authz")
+    assert (status.state, status.reason) == ("failed", "groups_overage_provider_unsupported")

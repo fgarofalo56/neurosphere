@@ -7,20 +7,95 @@ no role, header or flag skips a check.
 
 The console page for this API arrives with PRP-53. Until then, call the API with a bearer token.
 
-## 1. Bootstrap the first admin (script)
+## 1. The first administrator
 
-The API needs an existing admin, so the first one is granted with the operator script, exactly as
-before. It writes a time-bound `admin` assignment over the sandbox domains, including the
-customer-control domain, so that admin holds customer-wide `policy.manage`.
+The API needs an existing administrator before it accepts a change, and administrators cannot change
+their own access. So the deployment names an owner, and the API writes the owner's row when it
+starts (issue 730).
+
+| Provider | Setting that names the owner |
+|---|---|
+| Entra | `owners` in `NS_AUTH_ROLE_MAPPINGS`, see [entra-role-mapping.md](entra-role-mapping.md) |
+| OIDC | `NS_AUTH_OIDC_OWNER_SUBJECT`, see [identity-oidc.md](identity-oidc.md#the-first-administrator) |
+
+The row holds two assignments, both valid for 365 days:
+
+| Assignment | Role | Domains |
+|---|---|---|
+| `first-admin-bootstrap-admin` | `admin` | the customer control domain and the ordinary domains |
+| `first-admin-bootstrap-steward` | `domain_steward` | the ordinary domains |
+
+The ordinary domains are those registered and active at that moment, plus the ones listed in
+`NS_AUTH_OIDC_OWNER_DOMAINS` on OIDC. With none, only the first assignment is written. `admin` lets
+the owner manage access. `domain_steward` lets the owner propose or approve an action: the action
+executor and the reviewer check read the policy store only, so a role that comes from Entra does not
+count there.
+
+It happens once per owner. The API leaves an existing row alone, never adds a domain or renews an
+expiry, and does not bring back a row an administrator removed. An owner who is revoked at that
+moment gets no row. The log says `first administrator bootstrap` with the outcome (`row_written`,
+`row_exists`, `owner_revoked` or `already_ran`) or with a reason code when it failed; after a failure
+the next start tries again. The audit trail has the operation `policy.first_admin_bootstrap` by the
+actor `first-admin-bootstrap`.
+
+### The second person
+
+Actions need a maker and an approver, and nobody can be both. The owner adds the second person:
+
+Find the second person's principal id. Run this where the API runs, with their Entra object id or
+their OIDC subject. It reads the API's settings, prints the id and changes nothing:
+
+```bash
+python -m neurosphere_api.admin.identity.principal_id <object-id-or-subject>
+```
+
+Make them a member of the domain with
+`PUT /api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id}`:
+
+    {
+      "schema_version": "1.0.0",
+      "op": "add",
+      "principal_id": "<principal id>",
+      "domain_id": "<domain id>",
+      "reason": "second_person"
+    }
+
+Then give them `domain_steward` with
+`PUT /api/v1/admin/identity/principals/{principal_id}/role-assignments/second-steward`. Send the
+`ETag` of the previous answer as `If-Match`:
+
+    {
+      "schema_version": "1.0.0",
+      "op": "assign",
+      "principal_id": "<principal id>",
+      "assignment_id": "second-steward",
+      "role": "domain_steward",
+      "domain_ids": ["<domain id>"],
+      "reason": "second_person"
+    }
+
+Now either of them can make a change and the other can approve it.
+
+Also give a second person `admin` on the customer control domain and on your domains, with an
+`expires_at`, before the owner's row expires. Only another administrator can renew the owner's row or
+add a domain to it. On Entra the owner's mapped roles cover new domains at the API: the owner gives
+the second person `admin` and `domain_steward` on the new domain, and the second person then adds it
+to the owner's row.
+
+### With the operator script (local and hosted demo)
+
+`make grant-operator` still works for the sandbox. It writes a time-bound `admin`
+assignment over the sandbox domains, including the customer-control domain, so that admin holds
+customer-wide `policy.manage`.
 
 ```bash
 make grant-operator OPERATOR_OID=<object-id> OPERATOR_ROLE=admin
 ```
 
-The script needs `NS_AUTH_TENANT_ID` (see [operations.md](operations.md)). Run it once per new
-deployment, or to recover when no admin is left. Everything after this uses the API.
+The script needs `NS_AUTH_TENANT_ID` (see [operations.md](operations.md)) and takes Entra object ids
+only. Everything after this uses the API.
 
-Without a script: since PRP-138 an Entra app role (or group) can make someone an administrator
+Since PRP-138 an Entra app role (or group) can also make someone an administrator
 through the deployment setting `NS_AUTH_ROLE_MAPPINGS`, with nothing written to the policy
 store. See [entra-role-mapping.md](entra-role-mapping.md) for the setting, the Entra step,
 revocation and the first-admin walkthrough.
@@ -35,6 +110,7 @@ raw object ids are never accepted or returned.
 |---|---|---|
 | GET | `/principals?limit=&cursor=` | `policy.manage` |
 | GET | `/principals/{principal_id}` | `policy.manage` |
+| GET | `/claim-mapped-principals` | `policy.manage` on the customer control domain |
 | PUT, DELETE | `/principals/{principal_id}/role-assignments/{assignment_id}` | `policy.manage` |
 | PUT, DELETE | `/principals/{principal_id}/domain-memberships/{domain_id}` | `policy.manage` |
 | PUT, DELETE | `/principals/{principal_id}/grants/{grant_id}` | `policy.manage` |
@@ -104,6 +180,6 @@ has no retention, so an unlifted block keeps that principal locked out after a r
 
 ## 8. Settings
 
-No new environment variables. The API uses `NS_AUTH_POLICY_CONTAINER` (the policy container
+The API uses `NS_AUTH_POLICY_CONTAINER` (the policy container
 derivation reads) and the existing `NS_REVOCATION_TTL_SECONDS`,
 `NS_REVOCATION_RETENTION_SECONDS` and `NS_REVOCATION_CLOCK_SKEW_SECONDS`.

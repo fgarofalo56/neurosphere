@@ -30,7 +30,9 @@ applied it. Gateway/tool-call/SDK effects need PRP-112 to PRP-114.
 
 A proposer needs `action.propose` in the target domain. Capture enablement is proposed by a domain
 steward, per domain and source; capture remains off until an approved activation executes.
-A **second domain steward** holding `action.approve` in the target domain approves every kind.
+A **second domain steward** holding `action.approve` in the target domain approves every kind. Maker
+and approver each need their own policy-store row there: see
+[The first administrator](identity-admin.md#1-the-first-administrator).
 The maker cannot self-approve, even if a stored maker-checker review policy says
 `self_approval_forbidden: false`; the pin wins and logs `self_approval_pinned`.
 An admin role alone cannot propose or approve these changes. No approver-permission override

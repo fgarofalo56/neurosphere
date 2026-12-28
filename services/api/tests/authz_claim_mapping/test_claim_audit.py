@@ -256,6 +256,26 @@ def test_once_per_token_then_again_for_a_second_token() -> None:
     assert len(_records(repo)) == 4
 
 
+def test_two_tokens_issued_in_the_same_second_are_two_records() -> None:
+    """#335: they differ in their expiry only."""
+    repo = _repo()
+    scope = _scope(FakeClock())
+    observer = ClaimGrantAuditObserver(lambda: repo)
+    for expires_at in (at(3600), at(4200), at(3600)):
+        asyncio.run(observer.on_claim_grants(scope, (_grant(),), at(0), expires_at))
+    assert len(_records(repo)) == 2
+
+
+def test_a_failed_append_counts_no_grant() -> None:
+    stats = ClaimMappingStats(parse_claim_role_mapping(json.dumps(MAPPING_DOC)))  # type: ignore[arg-type]
+    failing = FailingRepository(_repo(), failures=1)
+    observer = ClaimGrantAuditObserver(lambda: failing, stats=stats)  # type: ignore[arg-type, return-value]
+    scope = _scope(FakeClock())
+    with pytest.raises(DependencyTransientError):
+        _notify(observer, scope, (_grant(),), at(0))
+    assert ClaimMappingStats.APPLIED not in stats.snapshot()
+
+
 def test_derivations_through_the_deriver_audit_once_per_token() -> None:
     clock = FakeClock()
     repo = _repo()
@@ -273,7 +293,7 @@ def test_derivations_through_the_deriver_audit_once_per_token() -> None:
     clock.advance(30)
     asyncio.run(deriver.derive(_claims(clock)))  # a fresh token
     assert len(_records(repo)) == 2
-    assert stats.snapshot()[ClaimMappingStats.APPLIED] == 3
+    assert stats.snapshot()[ClaimMappingStats.APPLIED] == 2  # one per token (#336)
 
 
 def test_failed_append_raises_and_is_retried_on_the_next_request() -> None:

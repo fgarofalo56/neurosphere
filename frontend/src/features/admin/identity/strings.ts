@@ -110,6 +110,23 @@ export const IDENTITY_STRINGS = {
     principalsNote:
       "Users who get a role from Entra and have no stored policy are not in the principals list. Their use of a mapped role is recorded on the audit chain.",
   },
+  claimPrincipals: {
+    title: "People with a role from Entra",
+    description:
+      "Read only. The latest use of a role from the Entra role mapping, per person. These people are in the list above only if someone also gave them a stored role.",
+    loading: "Loading people with a role from Entra",
+    empty: (days: number): string => `Nobody used a role from Entra in the last ${days} days`,
+    emptyNext: "A person appears here after they sign in with a mapped role.",
+    truncated: "There are more records than this view reads. Some people may be missing.",
+    headers: {
+      principal: "Principal",
+      roles: "Roles",
+      source: "Source",
+      domains: "Domains",
+      seen: "Last sign-in recorded",
+    },
+    claims: { roles: "App role", groups: "Group", owner: "Deployment owner" },
+  },
   myAccess: {
     title: "Your access",
     description: "The roles the API applies to your own requests, and where each came from.",

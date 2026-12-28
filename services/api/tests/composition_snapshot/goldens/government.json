@@ -567,6 +567,7 @@
     "PUT /api/v1/admin/identity/principals/{principal_id}/grants/{grant_id} put_grant",
     "DELETE /api/v1/admin/identity/principals/{principal_id}/grants/{grant_id} delete_grant",
     "GET /api/v1/admin/identity/role-mapping get_role_mapping",
+    "GET /api/v1/admin/identity/claim-mapped-principals list_claim_mapped_principals",
     "POST /api/v1/admin/identity/principals/{principal_id}/revocation revoke_principal",
     "GET /api/v1/admin/identity/principals/{principal_id}/revocation get_revocation",
     "DELETE /api/v1/admin/identity/principals/{principal_id}/revocation lift_revocation",

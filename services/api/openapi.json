@@ -6325,6 +6325,74 @@
         "title": "CircuitBreakerRule",
         "type": "object"
       },
+      "ClaimMappedPrincipal": {
+        "additionalProperties": false,
+        "description": "One person, as of the last token a mapped role was applied to.",
+        "properties": {
+          "claims": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "domain_count": {
+            "title": "Domain Count",
+            "type": "integer"
+          },
+          "last_seen_at": {
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "principal_id": {
+            "title": "Principal Id",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "principal_id",
+          "last_seen_at",
+          "roles",
+          "claims",
+          "domain_count"
+        ],
+        "title": "ClaimMappedPrincipal",
+        "type": "object"
+      },
+      "ClaimMappedPrincipals": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimMappedPrincipal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "truncated",
+          "items"
+        ],
+        "title": "ClaimMappedPrincipals",
+        "type": "object"
+      },
       "Classification": {
         "default": "unknown",
         "enum": [
@@ -35578,6 +35646,29 @@
         "summary": "Disable Rule",
         "tags": [
           "alert-rules"
+        ]
+      }
+    },
+    "/api/v1/admin/identity/claim-mapped-principals": {
+      "get": {
+        "description": "People who got a role from the Entra role mapping in the last 30 days, newest first. They have no stored policy document unless an administrator gave them one.",
+        "operationId": "list_claim_mapped_principals_api_v1_admin_identity_claim_mapped_principals_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimMappedPrincipals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Claim Mapped Principals",
+        "tags": [
+          "admin-identity",
+          "admin-identity"
         ]
       }
     },

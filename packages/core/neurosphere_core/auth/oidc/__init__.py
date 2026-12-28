@@ -5,6 +5,7 @@ from neurosphere_core.auth.oidc.config import (
     ClaimMap,
     OidcIssuerConfig,
     OidcSettings,
+    is_usable_subject,
     load_oidc_config,
 )
 from neurosphere_core.auth.oidc.validator import OidcValidator, create_oidc_validator
@@ -16,5 +17,6 @@ __all__ = [
     "OidcSettings",
     "OidcValidator",
     "create_oidc_validator",
+    "is_usable_subject",
     "load_oidc_config",
 ]

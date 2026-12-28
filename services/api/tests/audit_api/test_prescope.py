@@ -11,12 +11,14 @@ import asyncio
 import dataclasses
 import io
 import json
+import time
 from datetime import datetime
 from typing import Any
 
 import pytest
 from authz.authz_helpers import (  # pyright: ignore[reportMissingImports]
     ALICE,
+    BOB,
     FINANCE,
     FakeClock,
     Harness,
@@ -25,7 +27,7 @@ from authz.authz_helpers import (  # pyright: ignore[reportMissingImports]
     pseudonymizer,
     role,
 )
-from neurosphere_api.audit.prescope import NO_SCOPE_HASH, PrescopeAuditor
+from neurosphere_api.audit.prescope import DEDUPE_SECONDS, NO_SCOPE_HASH, PrescopeAuditor
 from neurosphere_api.authz.dependencies import PRESCOPE_AUDIT_ATTRIBUTE
 from neurosphere_core.audit import AuditRepository, InMemoryAuditStore
 from neurosphere_core.audit.siem import SiemExporter, StdoutSink
@@ -117,6 +119,46 @@ async def test_timeout_gets_a_denial_record() -> None:
     assert response.json()["reason"] == "authz_timeout"
     (record,) = await _denials(repository)
     assert record.denial is not None and record.denial.reason == "authz_timeout"
+
+
+async def test_a_hung_audit_store_does_not_hold_the_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#439: the denial is answered; the record is given up and the next request tries again."""
+    monkeypatch.setattr("neurosphere_api.authz.dependencies.PRESCOPE_AUDIT_TIMEOUT_SECONDS", 0.05)
+    h = harness(policy(ALICE, role(Role.ANALYST, FINANCE)), revocation_checker=_Revoked())
+    repository, _ = _install(h)
+    append = repository.append
+
+    async def hang(*_: Any) -> Any:
+        await asyncio.sleep(30)
+
+    monkeypatch.setattr(repository, "append", hang)
+    started = time.monotonic()
+    response = h.client.get(PROTECTED, headers=h.auth(ALICE))
+    assert time.monotonic() - started < 10
+    assert (response.status_code, response.json()["reason"]) == (403, "principal_revoked")
+    assert await _denials(repository) == []
+    monkeypatch.setattr(repository, "append", append)
+    h.client.get(PROTECTED, headers=h.auth(ALICE))
+    assert len(await _denials(repository)) == 1
+
+
+async def test_a_repeated_denial_is_recorded_once_per_window() -> None:
+    """#439: a revoked principal with a valid token cannot fill the denials chain."""
+    h = harness(policy(ALICE, role(Role.ANALYST, FINANCE)), revocation_checker=_Revoked())
+    repository, auditor = _install(h)
+    elapsed = [0.0]
+    auditor._monotonic = lambda: elapsed[0]
+    for _ in range(5):
+        assert h.client.get(PROTECTED, headers=h.auth(ALICE)).status_code == 403
+    assert len(await _denials(repository)) == 1
+    assert auditor.suppressed == 4
+    h.client.get(PROTECTED, headers=h.auth(BOB))  # another principal is another denial
+    assert len(await _denials(repository)) == 2
+    elapsed[0] = DEDUPE_SECONDS
+    h.client.get(PROTECTED, headers=h.auth(ALICE))
+    assert len(await _denials(repository)) == 3
 
 
 @pytest.mark.parametrize(

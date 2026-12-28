@@ -6,8 +6,9 @@ builds the token validator (item 1) and the scope deriver (item 2) and calls
 (reason ``authz_unconfigured``): an unwired deployment never serves a protected route.
 
 The validator and deriver are typed by protocol so tests and later PRPs can substitute fakes,
-but the production pair is ``JwtValidator`` + ``ScopeDeriver``. When both concrete types are
-passed, their cloud and tenant bindings must agree or wiring fails at startup.
+but the production pair is ``JwtValidator`` (or ``OidcValidator``) + ``ScopeDeriver``. When both
+concrete types are passed, their provider, cloud and tenant bindings must agree or wiring fails
+at startup.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from typing import Final, Protocol, runtime_checkable
 
 from fastapi import FastAPI, Request
 from neurosphere_core.auth.jwt import Clock, JwtValidator, VerifiedClaims
+from neurosphere_core.auth.oidc import OidcValidator
 from neurosphere_core.auth.scope import ScopeDerivation, ScopeDeriver
 from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError
 
@@ -102,12 +104,19 @@ def configure_authz(
 
 
 def _check_binding(authenticator: TokenAuthenticator, scope_source: ScopeSource) -> None:
-    if not isinstance(authenticator, JwtValidator) or not isinstance(scope_source, ScopeDeriver):
+    if not isinstance(authenticator, JwtValidator | OidcValidator) or not isinstance(
+        scope_source, ScopeDeriver
+    ):
         return
-    jwt_cfg, scope_cfg = authenticator.config, scope_source.config
-    if jwt_cfg.cloud is not scope_cfg.cloud or jwt_cfg.tenant_id != scope_cfg.tenant_id:
+    provider = "oidc" if isinstance(authenticator, OidcValidator) else "entra"
+    token_cfg, scope_cfg = authenticator.config, scope_source.config
+    if (
+        provider != scope_cfg.provider
+        or token_cfg.cloud is not scope_cfg.cloud
+        or token_cfg.tenant_id != scope_cfg.tenant_id
+    ):
         raise InvalidSchemaError(
-            "token validator and scope deriver are bound to different clouds or tenants",
+            "token validator and scope deriver are bound to different providers, clouds or tenants",
             reason="config",
         )
 

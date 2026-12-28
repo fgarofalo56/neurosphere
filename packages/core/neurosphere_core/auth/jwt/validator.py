@@ -218,10 +218,24 @@ class JwtValidator:
             raise _reject("malformed_token") from None
 
 
+def finite_epoch(value: Any) -> float | None:
+    """``value`` as epoch seconds, or ``None`` when it is not a finite JSON number.
+
+    An integer too large for a float makes ``math.isfinite`` raise ``OverflowError`` (#742).
+    """
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        return float(value) if math.isfinite(value) else None
+    except OverflowError:
+        return None
+
+
 def _epoch(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    epoch = finite_epoch(value)
+    if epoch is None:
         raise _reject("malformed_token")
-    return float(value)
+    return epoch
 
 
 def _utc(epoch: float) -> datetime:

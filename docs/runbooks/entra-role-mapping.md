@@ -17,7 +17,8 @@ mapped NeuroSphere role to that request's scope.
 
 - **Nothing is written to the policy store.** The role exists only while the token is valid.
   A mapped administrator who has no stored policy document does not appear in the principals
-  list; the audit record `identity.claim_role_applied` is the trail.
+  list. **People with a role from Entra** on the same page shows them, with the last 30 days read
+  from the audit record `identity.claim_role_applied`.
 - **The role lasts as long as the token.** The mapped assignment expires at the token's `exp`.
   Nothing renews it except a new token from Entra.
 - **No extra power.** A mapped `admin` holds exactly the normal `admin` permission set, the same
@@ -88,7 +89,7 @@ a domain created later is covered) plus the customer control domain. The documen
   mapping's tenant and audience only. An app-only token never matches. Object ids are written
   as GUIDs, at most 8 owners, no duplicates.
 - Owner roles are mapped roles like any other: they exist only while the token is valid (they
-  expire at the token's `exp`), are never stored, and are audited as `identity.claim_role_applied`
+  expire at the token's `exp`), are not stored, and are audited as `identity.claim_role_applied`
   with claim kind `owner`. Removing the object id from the list removes them at the next token.
 - There is still no wildcard or superuser permission. The owner holds the union of the five role
   permission sets and nothing more. `interaction_investigator` is not part of it: it stays a
@@ -98,6 +99,11 @@ a domain created later is covered) plus the customer control domain. The documen
   approve their own action intent, review item or policy exception. Self-approval is pinned off
   for every review kind; a stored review policy that says otherwise is read as "forbidden" and
   the API refuses to store one.
+- The mapped roles count at the API only. The action executor and the reviewer check read the policy
+  store, so the API also writes each owner one policy-store row at its first start (issue 730).
+  [identity-admin.md](identity-admin.md#1-the-first-administrator) says what it holds and how a second
+  person gets a row. Taking an owner off the list does not remove that row: another administrator
+  removes it.
 - Failures use closed reason codes: `invalid_owners`, `too_many_owners`, `invalid_owner_entry`,
   `invalid_owner_object_id`, `duplicate_owner`.
 
@@ -168,9 +174,38 @@ those before you turn the mapping on. The Entra role mapping panel in the consol
 - A `groups` entry instead reads the token's `groups` claim, which needs the API app to emit
   group claims (for example "Groups assigned to the application"; direct membership only).
 - Group overage: when a user is in more than 200 groups, Entra leaves `groups` out of the token
-  and sends an overage indicator instead. NeuroSphere then applies no `groups` entry (app role
-  entries still apply), makes no Microsoft Graph call, counts it as `groups_overage`, and
-  `GET /api/v1/me/access` reports `groups_overage: true`. Use an app role for those users.
+  and sends an overage indicator instead. By default NeuroSphere then applies no `groups` entry (app
+  role entries still apply), makes no Microsoft Graph call, counts it as `groups_overage`, and
+  `GET /api/v1/me/access` reports `groups_overage: true`. Use an app role for those users, or turn on
+  the lookup below.
+
+### Look up the groups in Microsoft Graph (off by default)
+
+Set `NS_AUTH_GROUPS_OVERAGE` to `graph` on the API. For a token with a group overage the API then asks
+Graph for the person's groups with its own managed identity and applies the matching `groups`
+entries. The live check is OPEN: nobody has run this against a real tenant.
+
+1. Grant the API's managed identity the Graph application permissions `User.ReadBasic.All` and
+   `GroupMember.Read.All`. Microsoft lists them as the least privileged for
+   [getMemberObjects](https://learn.microsoft.com/graph/api/directoryobject-getmemberobjects) on
+   another user, read on 2026-12-28. That they are enough in your cloud is UNVERIFIED.
+2. If the identity is user-assigned, set `NS_AUTH_GRAPH_CLIENT_ID` to its client id.
+3. Allow the API to reach `graph.microsoft.com`, or `graph.microsoft.us` in Government. No other Graph
+   host is used, and the address inside the token is ignored.
+
+What to know before you turn it on:
+
+- The answer includes groups the person is in through another group. If the token normally carries
+  only groups assigned to the application, or direct membership, the lookup can match more.
+- An answer is kept in memory until that token expires, and a failure for one minute.
+- When the lookup fails, no `groups` entry applies and the audit trail gets one
+  `identity.groups_overage_unresolved` record for that token with the reason: `graph_forbidden`,
+  `graph_token_unavailable`, `graph_timeout`, `graph_unavailable`, `graph_object_id_invalid`,
+  `graph_result_invalid`, `graph_result_incomplete` or `graph_result_too_large` (over 10000 ids or
+  1 MiB). Whether Graph ever answers in pages here is UNVERIFIED; such an answer is refused as
+  incomplete.
+- The setting stops the `authz` component with `groups_overage_local_unsupported` when `NS_ENV` is
+  `local`, and with `groups_overage_provider_unsupported` on an OIDC deployment.
 
 ## 6. Revocation
 
@@ -191,8 +226,9 @@ those before you turn the mapping on. The Entra role mapping panel in the consol
 4. Open Admin, Identity, "Your access": you should see `admin` with source `entra_app_role` and
    `customer_control` true. The Admin pages now load.
 5. Register your first domain. It is covered by the `all` entry within about 30 seconds.
-6. Optional: give yourself or a colleague a stored, time-bound assignment through the identity
-   admin API as a fallback; the old `sbx_grant_operator.py` script is no longer needed for this.
+6. Before anyone proposes or approves an action, both people need a policy-store row: the API ignores
+   mapped roles there. Name yourself in `owners` for yours, and follow
+   [The second person](identity-admin.md#the-second-person) for the other.
 
 ## 8. Display roles and API roles
 
@@ -239,5 +275,6 @@ browser check and the gate stays OPEN (exit 3).
 ## 11. Rollback
 
 Unset `NS_AUTH_ROLE_MAPPINGS` and restart the API. Every scope is then derived from the policy
-store alone, as before. Nothing was stored, so there is nothing to clean up. Remove the Entra
+store alone, as before. Mapped roles were never stored. A row the API wrote for a listed owner stays
+until another administrator removes it. Remove the Entra
 app role assignments too if they should no longer drive the menu.

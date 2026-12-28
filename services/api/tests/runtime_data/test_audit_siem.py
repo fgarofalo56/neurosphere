@@ -382,6 +382,26 @@ def test_invalid_eventhubs_settings_fail_audit_siem(
     assert composed.registry.get("audit").state == "ok"
 
 
+def test_an_unexpected_build_error_fails_only_audit_siem(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#439: a credential or producer constructor that raises does not abort the data builder."""
+
+    def explode(*_: Any) -> Any:
+        raise RuntimeError("canary detail")
+
+    monkeypatch.setattr("neurosphere_api.runtime.builders.data._eventhubs_sink", explode)
+    composed = _compose_eventhubs(
+        monkeypatch, _FakeProducer(), EVENTHUBS_NAMESPACE="ns-audit", EVENTHUBS_NAME="audit"
+    )
+    status = composed.registry.get("audit_siem")
+    assert (status.state, status.reason) == ("failed", "audit_siem_build_failed")
+    for name in ("audit", "replay", "review_router", "realtime"):
+        assert composed.registry.get(name).state == "ok", name
+    assert composed.app.state.siem_sink_health.snapshot().sink == "eventhubs"
+    assert "canary detail" not in caplog.text
+
+
 def _non_local(monkeypatch: pytest.MonkeyPatch, cloud: str) -> None:
     """Compose the REAL producer path outside local (no network: the client is lazy)."""
     monkeypatch.setenv("NS_ENV", "dev")

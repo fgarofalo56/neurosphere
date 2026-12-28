@@ -1,4 +1,3 @@
-import { useMsal } from "@azure/msal-react";
 import {
   createContext,
   useCallback,
@@ -12,6 +11,7 @@ import {
 } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { ForbiddenError, createQueryHook } from "../api/index.js";
+import { useAccount } from "../auth/useAccount";
 import { humanizeId } from "../design-system";
 
 /**
@@ -71,8 +71,8 @@ export function domainSecondaryText(domain: DomainEntry): string {
 }
 
 /**
- * Pseudonymous storage key suffix: the first 128 bits of SHA-256 over the account's
- * homeAccountId, hex. The raw ID and the e-mail never reach storage. Returns null when Web
+ * Pseudonymous storage key suffix: the first 128 bits of SHA-256 over the account's id
+ * (MSAL homeAccountId, or the OIDC account id), hex. The raw ID and the e-mail never reach storage. Returns null when Web
  * Crypto is unavailable (for example a non-secure origin): then nothing is persisted.
  */
 export async function pseudonymousUserKey(homeAccountId: string): Promise<string | null> {
@@ -139,9 +139,7 @@ export function useDomainData(): DomainData | null {
  * Mounted in `Providers` (inside auth + query, outside the router).
  */
 export function DomainProvider({ children }: { readonly children: ReactNode }): ReactElement {
-  const { instance, accounts } = useMsal();
-  const account = instance.getActiveAccount() ?? accounts[0] ?? null;
-  const homeAccountId = account?.homeAccountId ?? "";
+  const accountId = useAccount()?.id ?? "";
 
   const [userKey, setUserKey] = useState<string | null>(null);
   const [stored, setStored] = useState<string | null>(null);
@@ -150,7 +148,7 @@ export function DomainProvider({ children }: { readonly children: ReactNode }): 
 
   useEffect(() => {
     let cancelled = false;
-    void pseudonymousUserKey(homeAccountId).then(
+    void pseudonymousUserKey(accountId).then(
       (key) => {
         if (cancelled) return;
         setUserKey(key);
@@ -166,7 +164,7 @@ export function DomainProvider({ children }: { readonly children: ReactNode }): 
     return () => {
       cancelled = true;
     };
-  }, [homeAccountId]);
+  }, [accountId]);
 
   // The account disappeared (menu sign-out, sign-out in another tab, MSAL dropping the account):
   // remove the last-domain key of the user who was just here. A switch to a different account
@@ -175,11 +173,11 @@ export function DomainProvider({ children }: { readonly children: ReactNode }): 
   useEffect(() => {
     const previous = lastUserKey.current;
     lastUserKey.current = userKey;
-    if (previous !== null && userKey === null && homeAccountId === "") {
+    if (previous !== null && userKey === null && accountId === "") {
       removeStored(lastDomainStorageKey(previous));
       setStored(null);
     }
-  }, [userKey, homeAccountId]);
+  }, [userKey, accountId]);
 
   const query = useMeDomains({});
   const domains = useMemo(() => query.data?.items ?? [], [query.data]);

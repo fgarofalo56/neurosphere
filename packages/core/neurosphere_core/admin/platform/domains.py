@@ -123,6 +123,18 @@ class DomainRegistry:
             customer_id, DOMAIN_KIND, include_retired=include_retired, limit=MAX_LIST_LIMIT
         )
 
+    async def active_domain_ids(self, customer_id: str) -> tuple[str, ...]:
+        """Canonical ids of the registered domains that are not retired, control domain included.
+
+        At most ``MAX_LIST_LIMIT``: a result of that length may be cut off, so a caller that
+        needs every domain must refuse it.
+        """
+        return tuple(
+            document.body.domain_id.root
+            for document in await self._all(customer_id, include_retired=False)
+            if document.status == "active" and isinstance(document.body, DomainDefinition)
+        )
+
     async def has_any(self, customer_id: str) -> bool:
         """True once the customer registered at least one domain (retired ones count)."""
         return bool(await self._all(customer_id, include_retired=True))
