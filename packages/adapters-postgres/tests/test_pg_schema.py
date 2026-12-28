@@ -31,6 +31,8 @@ PUBLISHED = {
     2: "06d22b2b6333c5bc20d730246a16cd2567131c17361195f6ac0b497517facf33",
     3: "f03fe9485a5781ef736d9b5e7ab55480cdd94196d8747cac87f90cb9386e0d43",
     4: "2de30542d8217461358c2bbc62f13ccec978ddd6dbe47e9e0880031ac51f9d4f",
+    5: "daeae4d8918e73f252e7d57ab132a3d19261862cec6c53e13d9bb38e3c712442",
+    6: "55e13c6573d1efd13e754551c95d982d0ba30bd288e96c4f9e38a390224bfaa8",
 }
 NEW = ContainerSpec("new-things", ("/customer_id", "/domain_id"), "tests", default_ttl=-1)
 
@@ -133,11 +135,11 @@ def test_new_container_is_drift_until_generated(versions: Path) -> None:
     before = (versions / "0001_initial.sql").read_bytes()
     path = generate_next("new_things", specs, versions)
     assert path is not None
-    assert path.name == "0005_new_things.sql"
+    assert path.name == f"{len(PUBLISHED) + 1:04d}_new_things.sql"
     assert offline_drift(specs, versions) == []
     assert generate_next("again", specs, versions) is None
     assert (versions / "0001_initial.sql").read_bytes() == before
-    second = load_migrations(versions)[4]
+    second = load_migrations(versions)[-1]
     assert re.findall(r'CREATE TABLE "(\w+)"', second.sql) == ["new_things"]
     # The shipped containers no longer match: the container was removed again.
     assert offline_drift(CONTAINERS, versions) == ["table new_things: no container declares it"]

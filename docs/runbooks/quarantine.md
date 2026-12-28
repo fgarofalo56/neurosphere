@@ -8,7 +8,7 @@ Event Hubs has no built-in dead-letter queue, so the ingestion worker quarantine
 |--------|---------|
 | `invalid_wire` | Not JSON, not a hub message, or the wrong wire shape. |
 | `depth_exceeded` | JSON nesting over the shared limit. |
-| `invalid_schema` | The data violates the telemetry or cost contract. |
+| `invalid_schema` | The data violates the telemetry or cost contract, holds the character U+0000 in a value or key, or a store refused the document. |
 | `unsupported_schema_version` | Unknown major schema version or unknown fields (usually a newer producer). |
 | `body_field_present` | A prompt or response field survived the edge. |
 | `cloud_mismatch` | The message cloud differs from the worker's cloud. |

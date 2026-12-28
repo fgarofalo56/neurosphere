@@ -137,6 +137,26 @@ def find_body_fields(payload: Any) -> list[str]:
     return found
 
 
+def contains_nul(payload: Any) -> bool:
+    """True if U+0000 is in any string value or key, at any depth. Iterative.
+
+    No legitimate event holds one, and ``jsonb`` refuses it, so the edge and the normalizer
+    reject it on every platform.
+    """
+    stack: list[Any] = [payload]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            if "\0" in node:
+                return True
+        elif isinstance(node, dict):
+            stack.extend(node.keys())
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return False
+
+
 def json_depth(payload: Any) -> int:
     """Container nesting depth: a scalar is 0, `[]` / `{}` is 1, `[[]]` is 2. Iterative."""
     deepest = 0

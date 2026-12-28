@@ -55,9 +55,11 @@ def test_options_are_strict() -> None:
         backends.port(WorkerPortName.estate_stores, settings)  # ``db`` is required
 
 
-def test_a_target_without_a_backend_refuses() -> None:
+def test_a_target_without_a_backend_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    from neurosphere_core.platform import registry
     from neurosphere_core.platform.errors import PortUnavailableError
 
+    monkeypatch.setattr(registry, "entry_points", lambda *, group: [])  # no adapter installed
     settings = Settings(env="local", platform=DeploymentTarget.AWS)
     with pytest.raises(PortUnavailableError):
         select_worker_backends(settings).port(WorkerPortName.estate_stores, settings, db=_Db())

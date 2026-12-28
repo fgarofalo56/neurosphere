@@ -61,7 +61,12 @@ def load_settings() -> BudgetEvalSettings:
 
 async def build_budget_eval(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     backends = select_worker_backends(cfg.settings)
-    for port in (WorkerPortName.documents, WorkerPortName.aggregate_stores):
+    # Its only output is notifications, which only a platform with the Azure identity delivers.
+    for port in (
+        WorkerPortName.documents,
+        WorkerPortName.aggregate_stores,
+        WorkerPortName.azure_workload_identity,
+    ):
         if not backends.supports(port):
             raise PortUnavailableError(
                 "platform_backend_missing",

@@ -3,7 +3,7 @@
 Built from the public client factories only (``runtime.factories`` imports this module for its
 ``BUILDERS`` table, so importing its private helpers here would be circular):
 
-* Cosmos ``notification_outbox`` (``CosmosOutboxStore``) and ``admin_config`` (channels,
+* the ``notification_outbox`` and ``admin_config`` stores of the platform backend (channels,
   subscriptions and the ``notifications`` setting, read through ``ChannelRegistry``);
 * the scope recheck: ``SubscriptionResolver`` over the SHARED permission rechecker
   (:func:`~neurosphere_workers.runtime.rechecker.build_permission_rechecker`, the construction the
@@ -18,21 +18,18 @@ them (``cfg.settings.env`` and ``cfg.cloud``).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
-from neurosphere_core.admin import CosmosAdminConfigRepository
-from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.cloud import CloudName
 from neurosphere_core.notifications import ChannelRegistry, Outbox, SubscriptionResolver
-from neurosphere_core.notifications.cosmos_store import CosmosOutboxStore
 from neurosphere_core.notifications.egress import EgressGuard
-from neurosphere_core.stores import ensure_local_containers
 
 from neurosphere_workers.connector_config.resolve import build_reader
 from neurosphere_workers.notifications.worker import ROLE_NAME, NotificationDeliveryWorker
 from neurosphere_workers.runtime.adapters import TickWorker, WorkerRole
+from neurosphere_workers.runtime.backends import WorkerPortName, select_worker_backends
 from neurosphere_workers.runtime.identity import build_policy_stack
 from neurosphere_workers.runtime.rechecker import build_permission_rechecker
 
@@ -42,41 +39,36 @@ if TYPE_CHECKING:
 
 __all__ = ["build_notifications"]
 
-_AUDIT_CONTAINER: Final = "audit"
-_AUDIT_TAIL_CONTAINER: Final = "audit_tail"
 _VAULT_TIMEOUT_SECONDS: Final = 10.0
 
 
 async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     customer = cfg.customer_id
-    cosmos = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    if cfg.settings.env == "local":
-        await ensure_local_containers(cosmos, cfg.settings, database=cfg.store.database)
+    backends = select_worker_backends(cfg.settings)
     database = cfg.store.database
-    registry = ChannelRegistry(
-        CosmosAdminConfigRepository.from_client(
-            cosmos,
-            database=database,
-            cloud=cfg.cloud,  # type: ignore[arg-type]
-        )
+    cosmos = await backends.aport(
+        WorkerPortName.documents,
+        cfg.settings,
+        lifetime=lifetime,
+        database=database,
+        cosmos_account=cfg.store.cosmos_account,
+        client_factory=create_cosmos_client,
     )
+
+    def store(name: WorkerPortName, **options: Any) -> Any:
+        return backends.port(name, cfg.settings, documents=cosmos, database=database, **options)
+
+    registry = ChannelRegistry(store(WorkerPortName.admin_config, shared=True, cloud=cfg.cloud))
     stack = build_policy_stack(
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     worker = NotificationDeliveryWorker(
-        outbox=Outbox(CosmosOutboxStore.from_client(cosmos, database=database)),
+        outbox=Outbox(store(WorkerPortName.notification_outbox)),
         registry=registry,
         resolver=SubscriptionResolver(registry, build_permission_rechecker(cfg.settings, stack)),
         secrets=build_reader(CloudName(cfg.cloud), client_id=None, timeout=_VAULT_TIMEOUT_SECONDS),
         guard=EgressGuard(),
-        audit=AuditRepository(
-            CosmosAuditStore.from_client(
-                cosmos,
-                database=database,
-                container=_AUDIT_CONTAINER,
-                tail_container=_AUDIT_TAIL_CONTAINER,
-            )
-        ),
+        audit=AuditRepository(store(WorkerPortName.audit_chain)),
         customer_id=customer,
         ns_env=cfg.settings.env,
         deployment_cloud=cfg.cloud,

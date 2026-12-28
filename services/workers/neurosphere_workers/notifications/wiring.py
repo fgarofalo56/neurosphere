@@ -13,7 +13,6 @@ import logging
 import os
 from typing import TYPE_CHECKING, Any, Final
 
-from neurosphere_core.admin import CosmosAdminConfigRepository
 from neurosphere_core.clients.factories import ENV_COSMOS_KEY
 from neurosphere_core.errors import NeuroSphereError
 from neurosphere_core.notifications import (
@@ -22,9 +21,9 @@ from neurosphere_core.notifications import (
     Outbox,
     SubscriptionResolver,
 )
-from neurosphere_core.notifications.cosmos_store import CosmosOutboxStore
 from neurosphere_core.notifications.hitl import OutboxNotifier
 
+from neurosphere_workers.runtime.backends import WorkerPortName, select_worker_backends
 from neurosphere_workers.runtime.identity import build_policy_stack
 from neurosphere_workers.runtime.rechecker import build_permission_rechecker
 from neurosphere_workers.runtime.roles import RoleConfigError
@@ -59,17 +58,17 @@ def build_publisher(cfg: RuntimeConfig, cosmos: Any) -> NotificationPublisher | 
             },
         )
         return None
-    database = cfg.store.database
-    registry = ChannelRegistry(
-        CosmosAdminConfigRepository.from_client(
-            cosmos,
-            database=database,
-            cloud=cfg.cloud,  # type: ignore[arg-type]
+    backends = select_worker_backends(cfg.settings)
+
+    def store(name: WorkerPortName, **options: Any) -> Any:
+        return backends.port(
+            name, cfg.settings, documents=cosmos, database=cfg.store.database, **options
         )
-    )
+
+    registry = ChannelRegistry(store(WorkerPortName.admin_config, shared=True, cloud=cfg.cloud))
     return NotificationPublisher(
         SubscriptionResolver(registry, build_permission_rechecker(cfg.settings, stack)),
-        Outbox(CosmosOutboxStore.from_client(cosmos, database=database)),
+        Outbox(store(WorkerPortName.notification_outbox)),
         registry,
     )
 

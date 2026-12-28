@@ -27,6 +27,7 @@ from neurosphere_adapters_postgres.foundation.review_queue import PostgresReview
 from neurosphere_adapters_postgres.foundation.revocation import PostgresRevocationStore
 from neurosphere_adapters_postgres.pool import PgDatabase
 from neurosphere_adapters_postgres.registration import register
+from neurosphere_adapters_postgres.registry import dataplane
 from neurosphere_adapters_postgres.registry.composition import PgDocuments, shared_database
 from neurosphere_adapters_postgres.registry.foundation import WorkerPort
 from neurosphere_core.clients.lifetime import ClientLifetime
@@ -130,23 +131,39 @@ def _worker(port: WorkerPort) -> PortName:
 @pytest.mark.parametrize("target", TARGETS)
 def test_the_foundation_ports_are_registered_and_no_others(target: DeploymentTarget) -> None:
     backends = _backends(target)
-    assert {port for port in PortName if backends.supports(port)} == set(CORE)
+    assert {port for port in PortName if backends.supports(port)} == set(CORE) | set(
+        dataplane.CORE_PORTS
+    )
     assert all(backends.supports(_worker(port)) for port in WorkerPort)
     assert backends.supports(PLATFORM_STARTUP)
 
 
 @pytest.mark.parametrize("target", TARGETS)
-def test_no_worker_port_beyond_the_four_is_registered(target: DeploymentTarget) -> None:
-    """Above all not ``worker_documents``, which tells the workers that their roles can run."""
+def test_exactly_these_worker_ports_are_registered(target: DeploymentTarget) -> None:
+    """A role runs off Azure only when every port it asks for is here, so the list is pinned."""
     from neurosphere_workers.runtime.backends import WorkerPortName
 
     backends = _backends(target)
-    assert {port.value for port in WorkerPortName if backends.supports(cast(PortName, port))} == {
-        "worker_catalog_store",
-        "worker_audit_chain",
-        "worker_admin_config",
-        "worker_policy_stack_stores",
-    }
+    served = {port.value for port in WorkerPortName if backends.supports(cast(PortName, port))}
+    assert served == {port.value for port in WorkerPort} | set(dataplane.WORKER_PORTS)
+    assert served.isdisjoint(
+        {
+            "worker_lifecycle_stores",
+            "worker_policy_eval_backends",
+            "worker_azure_workload_identity",
+            "worker_hitl_stores",
+            "worker_action_stores",
+            "worker_gateway_store",
+        }
+    )
+
+
+def test_the_service_port_names_are_those_of_the_services() -> None:
+    from neurosphere_api.runtime.backends.ports import ApiPortName
+    from neurosphere_workers.runtime.backends import WorkerPortName
+
+    assert set(dataplane.API_PORTS) <= {port.value for port in ApiPortName}
+    assert set(dataplane.WORKER_PORTS) <= {port.value for port in WorkerPortName}
 
 
 def test_azure_gets_nothing() -> None:

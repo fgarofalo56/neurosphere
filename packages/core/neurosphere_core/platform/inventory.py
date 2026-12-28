@@ -80,6 +80,7 @@ def _spec(
 _PG = "PostgreSQL store"
 _CS = "neurosphere_core."
 _PGS = "neurosphere_adapters_postgres.foundation."
+_PGD = "neurosphere_adapters_postgres.dataplane."
 _MODELS = "neurosphere_adapters_models."
 
 PORTS: tuple[PortSpec, ...] = (
@@ -203,6 +204,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "ledger.cosmos.CosmosLedgerStore",),
         owner="PRP-90",
         what=_PG,
+        portable=(_PGD + "ledger.PgLedgerStore",),
     ),
     _spec(
         PortName.ledger_reader,
@@ -211,6 +213,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "ledger.service.StoreLedgerReader",),
         owner="PRP-90",
         what="PostgreSQL ledger store behind the reader",
+        portable=(_CS + "ledger.service.StoreLedgerReader",),
     ),
     _spec(
         PortName.aggregate_store,
@@ -219,6 +222,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "aggregates.cosmos.CosmosAggregateStore",),
         owner="PRP-90",
         what=_PG,
+        portable=(_PGD + "aggregates.PgAggregateStore",),
     ),
     _spec(
         PortName.recommendation_store,
@@ -243,6 +247,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "pricing.cosmos_store.CosmosPriceSnapshotStore",),
         owner="PRP-90",
         what=_PG,
+        portable=(_PGD + "prices.PgPriceSnapshotStore",),
     ),
     _spec(
         PortName.admin_config_store,

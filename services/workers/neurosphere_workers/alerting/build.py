@@ -92,11 +92,12 @@ async def build_alerting(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRu
     from neurosphere_core.ledger.service import StoreLedgerReader
 
     backends = select_worker_backends(cfg.settings)
-    if not backends.supports(WorkerPortName.documents):
-        raise PortUnavailableError(
-            "platform_backend_missing",
-            f"no backend for documents on {cfg.settings.platform.value}",
-        )
+    for port in (WorkerPortName.documents, WorkerPortName.azure_workload_identity):
+        if not backends.supports(port):
+            raise PortUnavailableError(
+                "platform_backend_missing",
+                f"no backend for {port.value} on {cfg.settings.platform.value}",
+            )
     settings = load_settings()
     customer = cfg.customer_id
     database = cfg.store.database

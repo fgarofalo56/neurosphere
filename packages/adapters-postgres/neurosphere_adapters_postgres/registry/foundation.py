@@ -6,9 +6,9 @@ on Azure. ``graph_query`` and every port of another store stay unregistered, so 
 ``platform_backend_missing``.
 
 Worker ports are registered under their string values, because this package must not import
-``services/workers``. ``worker_documents`` is not one of them: ``registry.dataplane`` says why, and
-what PRP-90 registers. The API's ``api_audit_search_store`` is supplied by the API itself over the
-``audit_store`` registered here.
+``services/workers``; ``worker_documents`` is registered by ``registry.dataplane``. The API's
+``api_audit_search_store`` is supplied by the API itself over the ``audit_store`` registered
+here.
 """
 
 from __future__ import annotations
@@ -186,11 +186,13 @@ def _worker_audit_chain(ctx: BackendContext, backends: Backends) -> object:
 
 
 def _worker_admin_config(ctx: BackendContext, backends: Backends) -> object:
-    """Ignored options: ``shared`` chooses between the shared Cosmos client and one of its own,
-    and ``cosmos_account`` names the account of the latter. Here it is always the composition's
-    one database."""
-    options_of(ctx, ("shared", "cosmos_account"), "worker_admin_config")
-    return _admin_config(ctx, backends)
+    """``cloud`` reaches the repository. The others are ignored: ``shared`` chooses between
+    the shared Cosmos client and one of its own, ``cosmos_account`` and ``client_factory`` name
+    that one. Here it is always the composition's one database."""
+    options = options_of(
+        ctx, ("shared", "cosmos_account", "cloud", "client_factory"), "worker_admin_config"
+    )
+    return _admin_config(ctx, backends, **{k: v for k, v in options.items() if k == "cloud"})
 
 
 def _worker_policy_stack_stores(ctx: BackendContext, backends: Backends) -> object:

@@ -41,7 +41,13 @@ CREDENTIAL = CredentialReference(
     kind="key_vault_secret",
     secret_uri="https://kv-fake.vault.azure.net/secrets/x",  # noqa: S106
 )
-SUPPORTED = frozenset({WorkerPortName.documents, WorkerPortName.estate_stores})
+SUPPORTED = frozenset(
+    {
+        WorkerPortName.documents,
+        WorkerPortName.estate_stores,
+        WorkerPortName.azure_workload_identity,
+    }
+)
 
 
 class _Database:

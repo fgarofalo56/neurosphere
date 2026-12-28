@@ -10,17 +10,40 @@ Azure deployments use Cosmos DB and need nothing from this page. On the other pl
 | Catalog and its relationships, catalog review queue | yes |
 | Access policy and policy administration, revocations | yes |
 | Audit chain and audit search, admin configuration | yes |
-| Cost ledger, aggregates, outbox, prices, ingestion markers | no (PRP-90) |
+| Cost ledger, aggregates, outbox, checkpoints, prices, ingestion markers | yes |
+| Interaction index, capture policies, notification outbox, connector status and usage | stores only |
 | Actions, human review, recommendations, evaluation, reports, MCP and gateway registries, search | no (PRP-91) |
-| Any worker role | no: the worker exits with `platform_backend_missing` |
+| Worker roles `ingestion`, `projections`, `aggregates` | yes |
+| Every other worker role | no: the worker exits with `platform_backend_missing` |
 
-Two limits follow from that:
+Limits that follow:
 
-- **`/readyz` stays at 503 on these platforms.** The API starts and serves the areas marked yes,
-  but readiness waits for every required store.
+- **`/readyz` stays at 503 on these platforms** until the PostgreSQL stores of PRP-91 exist.
 - **Only a local installation can connect.** Outside `NS_ENV=local` a database password is
-  refused, and the token sign-in that replaces it arrives with PRP-94. Until then both the API and
-  the schema command stop with `postgres_auth_missing`.
+  refused, and the token sign-in that replaces it arrives with PRP-94. Until then the API, the
+  workers and the schema command stop with `postgres_auth_missing`.
+- **Interaction capture stays off.** There is no content store for encrypted interaction
+  bodies outside Azure, so the capture and explorer areas report `platform_backend_missing`,
+  and the lifecycle role registers no `interaction_content` target.
+- **Notifications are not delivered.** Channel credentials are read from Key Vault, so the
+  `notifications`, `budget_eval`, `alerting`, `connector_runner`, `detections` and
+  `foundry_discovery` roles refuse to start.
+
+## Workers
+
+Run only the roles that are served, for example:
+
+```bash
+NS_WORKER_ROLES=ingestion,projections,aggregates uv run python -m neurosphere_workers.runtime
+```
+
+A role list with any other role makes the whole process exit. `ingestion` also needs the Kafka
+and object store settings of `docs/deploy/portable-streaming-and-objects.md`. Workers do not
+check the schema at startup and run no expiry sweeper: apply the schema first, and expired rows
+are removed by the API's sweeper.
+
+Outbox entries become visible to the projections five seconds after they are written, as on
+Cosmos DB. A write that would take longer than four seconds is cancelled and retried.
 
 PostgreSQL 18 is the minimum version. The automated checks run on 18.7.
 

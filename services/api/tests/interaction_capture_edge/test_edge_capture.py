@@ -543,3 +543,27 @@ def test_capture_target_carries_the_policy_limits() -> None:
 def test_module_exports_no_logger() -> None:
     """The adapter never logs: nothing there could leak a captured value."""
     assert not any(isinstance(v, logging.Logger) for v in vars(edge_module).values())
+
+
+async def test_a_rejected_nul_span_does_not_shift_the_next_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = await rig(tmp_path, monkeypatch)
+    nul = chr(0)
+    doc = traces_doc(
+        [
+            span("b7ad6b7169203331", {"gen_ai.prompt": canary(), "gen_ai.request.model": nul}),
+            span("b7ad6b7169203332", {"gen_ai.prompt": canary(), "gen_ai.request.model": "m-x"}),
+        ],
+        domain=DOMAIN,
+    )
+
+    result = await r.service.ingest_otlp_traces(r.producer, json.dumps(doc).encode())
+
+    assert result.accepted == 1
+    assert [(i.index, i.reason_code.value) for i in result.rejected] == [(0, "invalid_event")]
+    (message,) = _published(r)
+    (record,) = _index_docs(r)
+    assert message.data["span_id"] == "b7ad6b7169203332"
+    assert message.data["payload_ref"] is not None
+    assert record["event_id"] == message.event_id

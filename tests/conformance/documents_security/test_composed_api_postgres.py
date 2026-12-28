@@ -79,26 +79,21 @@ FOUNDATION = (
     "policy_admin",
     "revocation_service",
 )
+#: The components PRP-90's data-plane stores (and PRP-92's object store) bring up.
+DATA_PLANE = ("aggregates", "ledger", "federation", "map", "realtime", "replay")
 #: Every component that still blocks readiness, with its reason. The first group asks for a port
-#: that PRP-90 (data plane) or PRP-91 (control plane) registers; the second group only misses a
-#: component of the first one.
+#: that PRP-91 (control plane) registers; the second group only misses a component of the first.
 MISSING_STORE = (
-    "aggregates",
-    "ledger",
     "evaluation",
     "recommendations",
     "review_router",
-    "replay",
+    "reports",
     "mcp_admin",
     "gateway_plane",
 )
 MISSING_DEPENDENCY = {
-    "federation": "aggregate_reader_unavailable",
     "hitl": "hitl_service_unavailable",
-    "map": "aggregate_reader_unavailable",
     "action_plane": "hitl_service_unavailable",
-    "reports": "aggregate_reader_unavailable",
-    "realtime": "aggregate_reader_unavailable",
 }
 
 
@@ -277,6 +272,9 @@ def test_the_foundation_is_up_and_only_later_stores_block_readiness(
         status, details = _settled_readiness(client)
     assert registry.get("postgres").state == "ok"
     assert status == 503
+    assert {name: registry.get(name).state for name in DATA_PLANE} == dict.fromkeys(
+        DATA_PLANE, "ok"
+    )
     expected = {**dict.fromkeys(MISSING_STORE, "platform_backend_missing"), **MISSING_DEPENDENCY}
     assert {s.name: s.code for s in registry.blocking()} == expected
     assert {name for name, value in details.items() if value != "ok"} == {

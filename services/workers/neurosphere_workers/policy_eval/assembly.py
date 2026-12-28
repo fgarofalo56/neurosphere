@@ -4,10 +4,10 @@
 client factories only (``runtime.factories`` imports this module for its ``BUILDERS`` table, so
 importing its private ``_cosmos``/``_audit``/``_hitl_service`` helpers here would be circular):
 
-* the Cosmos client (``create_cosmos_client``; the local emulator gets its containers through
-  ``ensure_local_containers``, which declares the PRP-102 policy containers);
-* the audit repository (``CosmosAuditStore.from_client`` on ``audit`` + ``audit_tail``);
-* ``HitlService`` over ``CosmosHitlStore``/``CosmosDecisionStore`` with the stored review policy.
+* the document client and every store from the platform backend (``runtime.backends``; Cosmos on
+  Azure, where the local emulator gets its containers through ``ensure_local_containers``);
+* the audit repository over the ``audit_chain`` port;
+* ``HitlService`` over the ``hitl_stores`` port with the stored review policy.
   The role only READS review items (clarification 8: the exception decision is read back each
   tick); its reviewer authorizer refuses every reviewer, so it can never decide anything;
 * the catalog repository (search write-through when configured, for the projected ``Policy``
@@ -38,27 +38,18 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
-from neurosphere_core.admin import CosmosAdminConfigRepository
-from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
 from neurosphere_core.aggregates.subject import SubjectMetricsReader
-from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.audit.repository import AuditRepository
 from neurosphere_core.auth.scope.permissions import Permission
 from neurosphere_core.catalog.graph import RepositoryGraphQuery
 from neurosphere_core.catalog.graph.access import AccessEngine
 from neurosphere_core.catalog.protocol import CatalogRepository
-from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
 from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.clients.factories import ENV_COSMOS_KEY
 from neurosphere_core.governance.policy import (
     BindingStore,
-    CosmosBindingStore,
-    CosmosEvaluationStatusStore,
-    CosmosExceptionStore,
-    CosmosPolicyDefinitionStore,
-    CosmosViolationStore,
     EvaluationStatusStore,
     ExceptionReconciler,
     ExceptionStore,
@@ -82,22 +73,22 @@ from neurosphere_core.governance.policy.rules import (
 )
 from neurosphere_core.hitl import HitlService
 from neurosphere_core.hitl.decisions import DecisionLog
-from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
-from neurosphere_core.interactions import CosmosInteractionIndex
 from neurosphere_core.notifications.violations import ViolationNotificationSink
 from neurosphere_core.search.fixture import FixtureSearchIndex
-from neurosphere_core.stores import ensure_local_containers
 
 from neurosphere_workers.admin_platform import load_review_policies
 from neurosphere_workers.policy_eval.settings import PolicyEvalSettings, load_policy_eval_settings
 from neurosphere_workers.policy_eval.worker import ROLE_NAME, DueFirstPolicies, PolicyEvalWorker
 from neurosphere_workers.runtime.adapters import TickWorker, WorkerRole
+from neurosphere_workers.runtime.backends import (
+    PolicyEvalBackends,
+    WorkerPortName,
+    select_worker_backends,
+)
 from neurosphere_workers.runtime.identity import build_identity, build_policy_stack
 from neurosphere_workers.runtime.search_wiring import wrap_catalog_for_search
 
 if TYPE_CHECKING:
-    from azure.cosmos.aio import CosmosClient
-
     from neurosphere_workers.runtime.factories import RuntimeConfig
     from neurosphere_workers.runtime.supervisor import RoleRunnable
 
@@ -109,11 +100,6 @@ __all__ = [
     "interaction_finding_reader",
     "violation_event_sink",
 ]
-
-AUDIT_CONTAINER: Final = "audit"
-AUDIT_TAIL_CONTAINER: Final = "audit_tail"
-CATALOG_CONTAINER: Final = "catalog"
-AGGREGATES_CONTAINER: Final = "aggregates"
 
 
 def _utc_now() -> datetime:
@@ -140,8 +126,7 @@ def violation_event_sink(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Violat
 
     if not notifications_store_configured(cfg):
         return NoopViolationEventSink()
-    client = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    publisher = build_publisher(cfg, client)
+    publisher = build_publisher(cfg, _own_client(cfg, lifetime))
     return (
         ViolationNotificationSink(publisher) if publisher is not None else NoopViolationEventSink()
     )
@@ -164,14 +149,31 @@ def interaction_finding_reader(
     """
     if not os.environ.get("NS_INTERACTION_CONTENT_CONTAINER", "").strip():
         return None
-    if cfg.settings.env == "local":
-        if not os.environ.get(ENV_COSMOS_KEY):
+    backends = select_worker_backends(cfg.settings)
+    if backends.azure is not None:
+        if cfg.settings.env == "local":
+            if not os.environ.get(ENV_COSMOS_KEY):
+                return None
+        elif not cfg.store.cosmos_account:
             return None
-    elif not cfg.store.cosmos_account:
-        return None
-    client = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    index = CosmosInteractionIndex.from_client(client, database=cfg.store.database)
+    index = backends.port(
+        WorkerPortName.interaction_index,
+        cfg.settings,
+        documents=_own_client(cfg, lifetime),
+        database=cfg.store.database,
+    )
     return InteractionFindingReaderAdapter(index_only_source(index))
+
+
+def _own_client(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Any:
+    """A document client of the caller's own, from the platform backend."""
+    return select_worker_backends(cfg.settings).port(
+        WorkerPortName.own_documents,
+        cfg.settings,
+        lifetime=lifetime,
+        cosmos_account=cfg.store.cosmos_account,
+        client_factory=create_cosmos_client,
+    )
 
 
 # --------------------------------------------------------------------------------------------
@@ -281,28 +283,15 @@ def assemble_policy_eval(
     )
 
 
-async def _cosmos_client(cfg: RuntimeConfig, lifetime: ClientLifetime) -> CosmosClient:
-    """The role's Cosmos client (the same factory ``runtime.factories`` wraps)."""
-    client = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    if cfg.settings.env == "local":
-        await ensure_local_containers(client, cfg.settings, database=cfg.store.database)
-    return client
-
-
-def _cosmos_stores(cfg: RuntimeConfig, cosmos: Any) -> PolicyEvalStores:
-    database = cfg.store.database
-    return PolicyEvalStores(
-        policies=CosmosPolicyDefinitionStore.from_client(cosmos, database=database),
-        statuses=CosmosEvaluationStatusStore.from_client(cosmos, database=database),
-        violations=CosmosViolationStore.from_client(cosmos, database=database),
-        exceptions=CosmosExceptionStore.from_client(cosmos, database=database),
-        bindings=CosmosBindingStore(
-            CosmosAdminConfigRepository.from_client(
-                cosmos,
-                database=database,
-                cloud=cfg.cloud,  # type: ignore[arg-type]
-            )
-        ),
+async def _cosmos_client(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Any:
+    """The role's document client (the same port ``runtime.factories`` wraps)."""
+    return await select_worker_backends(cfg.settings).aport(
+        WorkerPortName.documents,
+        cfg.settings,
+        lifetime=lifetime,
+        database=cfg.store.database,
+        cosmos_account=cfg.store.cosmos_account,
+        client_factory=create_cosmos_client,
     )
 
 
@@ -313,17 +302,16 @@ async def build_policy_eval(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
     cosmos = await _cosmos_client(cfg, lifetime)
     database = cfg.store.database
     db = cosmos.get_database_client(database)
-    audit = AuditRepository(
-        CosmosAuditStore.from_client(
-            cosmos,
-            database=database,
-            container=AUDIT_CONTAINER,
-            tail_container=AUDIT_TAIL_CONTAINER,
-        )
-    )
+    backends = select_worker_backends(cfg.settings)
+
+    def store(name: WorkerPortName, **options: Any) -> Any:
+        return backends.port(name, cfg.settings, documents=cosmos, database=database, **options)
+
+    audit = AuditRepository(store(WorkerPortName.audit_chain))
+    hitl_store, decision_store = store(WorkerPortName.hitl_stores)
     hitl = HitlService(
-        CosmosHitlStore.from_client(cosmos, database=database),
-        DecisionLog(audit, CosmosDecisionStore.from_client(cosmos, database=database)),
+        hitl_store,
+        DecisionLog(audit, decision_store),
         audit,
         await load_review_policies(cfg, cosmos),
         _NoReviewerAuthorizer(),
@@ -332,21 +320,25 @@ async def build_policy_eval(cfg: RuntimeConfig, lifetime: ClientLifetime) -> Rol
         cfg.settings, cosmos=cosmos, auth=cfg.auth, store=cfg.store, tenant_id=cfg.tenant_id
     )
     identity = build_identity(cfg.settings, stack=stack, worker=cfg.worker, customer_id=customer)
+    stores: PolicyEvalBackends = store(WorkerPortName.policy_eval_backends, db=db, cloud=cfg.cloud)
     catalog = wrap_catalog_for_search(
-        cfg.cloud,
-        cfg.settings.cloud_profile,
-        lifetime,
-        CosmosCatalogRepository(db.get_container_client(CATALOG_CONTAINER)),
+        cfg.cloud, cfg.settings.cloud_profile, lifetime, stores.catalog
     )
     parts = assemble_policy_eval(
         customer_id=customer,
         cloud=cfg.cloud,
         settings=settings,
-        stores=_cosmos_stores(cfg, cosmos),
+        stores=PolicyEvalStores(
+            policies=stores.policies,
+            statuses=stores.statuses,
+            violations=stores.violations,
+            exceptions=stores.exceptions,
+            bindings=stores.bindings,
+        ),
         audit=audit,
         hitl=hitl,
         catalog=catalog,
-        metrics=CosmosAggregateStore(db.get_container_client(AGGREGATES_CONTAINER)),
+        metrics=stores.metrics,
         scope_provider=identity.scope_provider,
         cosmos_client=cosmos,
         events=violation_event_sink(cfg, lifetime),

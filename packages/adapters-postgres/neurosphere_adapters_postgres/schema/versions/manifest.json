@@ -415,6 +415,18 @@
           "append_only": false
         }
       }
+    },
+    {
+      "version": 5,
+      "name": "outbox_order_index",
+      "sha256": "daeae4d8918e73f252e7d57ab132a3d19261862cec6c53e13d9bb38e3c712442",
+      "tables": {}
+    },
+    {
+      "version": 6,
+      "name": "data_plane_id_order_index",
+      "sha256": "55e13c6573d1efd13e754551c95d982d0ba30bd288e96c4f9e38a390224bfaa8",
+      "tables": {}
     }
   ]
 }
