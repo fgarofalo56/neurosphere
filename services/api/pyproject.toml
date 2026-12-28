@@ -13,7 +13,7 @@ dependencies = [
   "neurosphere-adapters-objectstore",
   "neurosphere-adapters-cloudauth",
   "neurosphere-adapters-models",
-  "fastapi>=0.143,<0.166",
+  "fastapi>=0.143,<0.169",
   "pydantic>=2.14,<3",
   "uvicorn>=0.54,<0.55",
   "websockets>=15,<18",
