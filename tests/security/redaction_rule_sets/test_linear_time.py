@@ -31,7 +31,7 @@ from neurosphere_core.observability import redact_text as log_redact
 from .rule_set_corpus import random_texts, samples
 
 SIZE: Final = 200_000
-#: Seconds for ``SIZE`` characters. The old copilot rules needed about 40 minutes for "a-".
+#: Seconds for ``SIZE`` characters. The old copilot rules take about 20 minutes on "a-".
 BOUND: Final = 3.0
 _ROOT: Final = Path(__file__).resolve().parents[3]
 
