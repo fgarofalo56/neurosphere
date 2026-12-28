@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
-import type { IPublicClientApplication } from "@azure/msal-browser";
 import { createBrowserRouter, type RouteObject } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import type { AuthClient } from "../auth";
 import { loadConfig, type AppConfig } from "./config";
 import { ConfigContext } from "./ConfigContext";
 import { ConfigErrorScreen } from "./ConfigErrorScreen";
@@ -13,8 +13,8 @@ export interface AppProps {
   readonly extraRoutes?: readonly RouteObject[];
   readonly navItems?: readonly NavItem[];
   readonly useNavItems?: () => readonly NavItem[];
-  /** Test seam (e2e build only): mocked MSAL instance. */
-  readonly authInstance?: IPublicClientApplication | undefined;
+  /** Test seam (e2e build only): prepared sign-in client. */
+  readonly authClient?: AuthClient | undefined;
   /** Injectable for tests; defaults to fetching /config.json. */
   readonly configLoader?: () => Promise<AppConfig>;
 }
@@ -31,7 +31,7 @@ export function App({
   extraRoutes,
   navItems,
   useNavItems,
-  authInstance,
+  authClient,
   configLoader = defaultConfigLoader,
 }: AppProps): ReactElement {
   const [state, setState] = useState<ConfigState>({ status: "loading" });
@@ -61,7 +61,7 @@ export function App({
   if (state.status === "error") return <ConfigErrorScreen error={state.error} />;
   return (
     <ConfigContext.Provider value={state.config}>
-      <Providers authInstance={authInstance}>
+      <Providers authClient={authClient}>
         <ErrorBoundary>
           <RouterProvider router={router} />
         </ErrorBoundary>

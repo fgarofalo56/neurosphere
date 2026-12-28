@@ -6,6 +6,7 @@ import { THEME_STORAGE_KEY, getUiLayout, reloadStoredTheme, useThemeStore } from
 import { LAYOUT_MODULES, selectableLayoutIds } from "./layouts/registry";
 import { ConfigContext } from "./ConfigContext";
 import { Providers } from "./Providers";
+import { createMsalAuthClient } from "../auth";
 import type { AppConfig } from "./config";
 
 /**
@@ -37,7 +38,7 @@ function signedOut(): IPublicClientApplication {
 function renderRedirectScreen(config: AppConfig): HTMLElement {
   const { container } = render(
     <ConfigContext.Provider value={config}>
-      <Providers authInstance={signedOut()}>
+      <Providers authClient={createMsalAuthClient(config, signedOut())}>
         <p>app</p>
       </Providers>
     </ConfigContext.Provider>,

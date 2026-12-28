@@ -1,8 +1,11 @@
 import {
+  InteractionRequiredAuthError,
   PublicClientApplication,
+  type AccountInfo,
   type Configuration,
   type IPublicClientApplication,
 } from "@azure/msal-browser";
+import type { AuthClient } from "./AuthClient";
 import { resolveAuthority } from "./authority";
 import type { AuthConfig } from "./config";
 
@@ -35,4 +38,53 @@ export function buildMsalConfiguration(config: AuthConfig): Configuration {
 /** Creates the MSAL instance. Redirect flow is the default; no popup is used anywhere. */
 export function createMsalInstance(config: AuthConfig): IPublicClientApplication {
   return new PublicClientApplication(buildMsalConfiguration(config));
+}
+
+export interface MsalAuthClient extends AuthClient {
+  readonly kind: "entra";
+  readonly instance: IPublicClientApplication;
+}
+
+function pickAccount(instance: IPublicClientApplication): AccountInfo | null {
+  return instance.getActiveAccount() ?? instance.getAllAccounts()[0] ?? null;
+}
+
+/** Entra sign-in. Silent acquisition first; a redirect only when interaction is required. */
+export function createMsalAuthClient(
+  config: AuthConfig,
+  instance: IPublicClientApplication = createMsalInstance(config),
+): MsalAuthClient {
+  const scopes = [config.apiScope];
+  return {
+    kind: "entra",
+    instance,
+    signIn: () => instance.loginRedirect({ scopes: [...scopes] }),
+    async signOut() {
+      const account = pickAccount(instance);
+      await instance.logoutRedirect(account === null ? undefined : { account });
+    },
+    async getToken() {
+      const account = pickAccount(instance);
+      if (account === null) {
+        await instance.loginRedirect({ scopes: [...scopes] });
+        throw new Error("Redirecting to sign-in");
+      }
+      try {
+        const result = await instance.acquireTokenSilent({ scopes: [...scopes], account });
+        return result.accessToken;
+      } catch (error) {
+        if (error instanceof InteractionRequiredAuthError) {
+          await instance.acquireTokenRedirect({ scopes: [...scopes], account });
+          throw new Error("Redirecting to sign-in", { cause: error });
+        }
+        throw error;
+      }
+    },
+    account() {
+      const account = pickAccount(instance);
+      return account === null
+        ? null
+        : { id: account.homeAccountId, roles: account.idTokenClaims?.["roles"] };
+    },
+  };
 }

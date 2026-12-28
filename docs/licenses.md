@@ -208,7 +208,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | wrapt | 2.5.0 | BSD-2-Clause | runtime | no EOL published locally; Dependabot tracks releases |
 | yarl | 1.25.1 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 
-## npm (pnpm-lock.yaml) - 449 packages
+## npm (pnpm-lock.yaml) - 451 packages
 
 | Package | Version | Licence | Scope | Support note |
 | --- | --- | --- | --- | --- |
@@ -511,6 +511,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | json-schema-traverse | 1.0.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | json-stringify-pretty-compact | 4.0.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
+| jwt-decode | 4.0.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | keyborg | 3.498.0 | MIT | runtime | no EOL published locally; Dependabot tracks releases |
 | keyv | 5.6.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | levn | 0.4.1 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
@@ -542,6 +543,7 @@ Always denied: `@cosmograph/*` (CC-BY-NC (non-commercial); forbidden by ADR-0002
 | napi-windows-process-start-time | 0.1.0 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | natural-compare | 1.4.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | obug | 3.0.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
+| oidc-client-ts | 3.5.0 | Apache-2.0 | runtime | no EOL published locally; Dependabot tracks releases |
 | optionator | 0.9.4 | MIT | dev-only | 0.x: minor releases may break; no support window recorded |
 | outvariant | 1.4.3 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
 | p-limit | 3.1.0 | MIT | dev-only | no EOL published locally; Dependabot tracks releases |
