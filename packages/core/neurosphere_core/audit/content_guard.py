@@ -7,6 +7,10 @@ bodies, tokens, credentials, e-mail addresses / UPNs or raw directory object ids
 :func:`assert_metadata_only` runs inside ``seal`` (the only way a record is created), so no
 builder, caller or future code path can bypass it. Findings are reported as JSON pointers plus
 a category; the offending value is never echoed (it may be the secret).
+
+The value rules come from ``neurosphere_core.classification.text_rules`` (issue 408). The wider
+credential detectors are left out on purpose: a finding here refuses the record, and with it the
+audited change, so a category is added only with proof that no legitimate record carries it.
 """
 
 from __future__ import annotations
@@ -15,6 +19,7 @@ import re
 from collections.abc import Iterator, Mapping
 from typing import Any, Final
 
+from neurosphere_core.classification import text_rules
 from neurosphere_core.errors import InvalidSchemaError, ValidationIssue
 
 # Keys that would only exist if someone tried to smuggle a body or credential into a record.
@@ -44,12 +49,8 @@ FORBIDDEN_KEYS: Final = frozenset(
     }
 )
 
-_JWT: Final = re.compile(r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.?")
-_BEARER: Final = re.compile(r"(?i)\bbearer\s+\S")
-_EMAIL: Final = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_CONN_SECRET: Final = re.compile(r"(?i)\b(accountkey|sharedaccesskey|password|pwd|sig)=")
-_PEM: Final = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
-GUID: Final = re.compile(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+#: Shared with the SIEM scrubber.
+GUID: Final = text_rules.ANY_GUID
 
 # outcome.detail is a short machine code (``decision=allow``, ``target_drifted``), never prose:
 # free text is how a prompt or response body would leak in.
@@ -86,15 +87,15 @@ def _is_person_canonical_id(value: str) -> bool:
 
 def _string_findings(pointer: str, text: str) -> list[str]:
     found: list[str] = []
-    if _JWT.search(text):
+    if text_rules.jwt_spans(text):
         found.append("jwt")
-    if _BEARER.search(text):
+    if text_rules.BEARER_ANY.search(text):
         found.append("bearer_token")
-    if _EMAIL.search(text):
+    if text_rules.email_spans(text):
         found.append("email_or_upn")
-    if _CONN_SECRET.search(text):
+    if text_rules.KEY_ASSIGNMENT.search(text):
         found.append("credential")
-    if _PEM.search(text):
+    if text_rules.PRIVATE_KEY_HEADER.search(text):
         found.append("private_key")
     if GUID.search(text):
         if pointer == _CANONICAL_ID_POINTER:

@@ -17,6 +17,8 @@ Precision limits (documented, not bugs):
 - A 4-part version string such as ``1.2.3.4`` is a valid IPv4 address and is reported.
 - Adjacent digit groups merge into one card candidate (``4111 ... 1111 2`` is checked as
   one 17-digit number), so a card directly followed by a separated digit can be missed.
+- An IPv6 address of one or two groups written with ``::`` and no digit (``dead::beef``) is not
+  reported: it cannot be told from a slice or a scope name.
 - The Cisco ``xxxx.xxxx.xxxx`` MAC form needs at least one hex letter; all-digit Cisco MACs
   are not reported (they are indistinguishable from dotted phone numbers).
 - Input is assumed normalised by the engine (NFKC, zero-width removal); only ASCII digits
@@ -27,12 +29,16 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from neurosphere_core.classification.models import Category, Confidence, Match
 from neurosphere_core.classification.protocol import Detector
 
 _VERSION: Final = "1.0.0"
+#: ``iban`` and ``ip_address`` were narrowed by issue 409.
+_PATCHED_VERSION: Final = "1.0.1"
 
 
 class _PatternDetector:
@@ -124,6 +130,34 @@ _IBAN_RE: Final = re.compile(
 )
 
 
+#: Total length per country: the ISO 13616 registry, then the countries that use the format
+#: without being registered. Read from the "IBAN formats by country" tables of
+#: https://en.wikipedia.org/wiki/International_Bank_Account_Number on 2026-12-28.
+_IBAN_LENGTHS: Final[Mapping[str, int]] = MappingProxyType(
+    {
+        entry[:2]: int(entry[2:])
+        for entry in (
+            "AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BI27 BR29 BY28 CH21 CR22 CY28 CZ24 "
+            "DE22 DJ27 DK18 DO28 EE20 EG29 ES24 FI18 FK18 FO18 FR27 GB22 GE22 GI23 GL18 GR27 "
+            "GT28 HN28 HR21 HU28 IE22 IL23 IQ23 IS26 IT27 JO30 KW30 KZ20 LB28 LC32 LI21 LT20 "
+            "LU20 LV21 LY25 MC27 MD24 ME22 MK19 MN20 MR27 MT31 MU30 NI28 NL18 NO15 OM23 PK24 "
+            "PL28 PS29 PT25 QA29 RO24 RS22 RU33 SA24 SC31 SD18 SE24 SI19 SK24 SM27 SO23 ST25 "
+            "SV28 TL23 TN24 TR26 UA29 VA22 VG24 XK20 YE30 "
+            "AO25 BF28 BJ28 CF27 CG27 CI28 CM27 CV25 DZ26 GA27 GQ27 GW25 IR26 KM27 MA28 MG27 "
+            "ML28 MZ25 NE28 SN28 TD27 TG28"
+        ).split()
+    }
+)
+
+
+def _iban_shape(compact: str) -> bool:
+    """The country's own length. A country not in the table counts when written in upper case, so
+    a new registration is not missed and lowercase hex is not taken for one."""
+    country = compact[:2]
+    length = _IBAN_LENGTHS.get(country.upper())
+    return country.isupper() if length is None else len(compact) == length
+
+
 def iban_valid(compact: str) -> bool:
     """ISO 13616 check: 15-34 alphanumerics, moved-front remainder mod 97 equals 1."""
     if not 15 <= len(compact) <= 34 or not compact.isascii() or not compact.isalnum():
@@ -133,8 +167,14 @@ def iban_valid(compact: str) -> bool:
     return int(numeric) % 97 == 1
 
 
+def _is_iban(candidate: str) -> bool:
+    compact = candidate.replace(" ", "")
+    return iban_valid(compact) and _iban_shape(compact)
+
+
 class IbanDetector(_PatternDetector):
     detector_id = "iban"
+    version = _PATCHED_VERSION
     kinds = frozenset({"iban"})
     _category = "iban"
     _confidence = "high"
@@ -143,14 +183,14 @@ class IbanDetector(_PatternDetector):
     def _accept(self, m: re.Match[str]) -> tuple[int, int] | None:
         candidate = m.group()
         start = m.start()
-        if iban_valid(candidate.replace(" ", "")):
+        if _is_iban(candidate):
             return m.span()
         # A grouped candidate may have swallowed one short trailing word ("... 7034 and"):
         # retry once without it, only when that group is letters-only, so an invalid IBAN is
         # not rescued by a chance-valid prefix.
         cut = candidate.rfind(" ")
         if cut > 4 and candidate[cut + 1 :].isalpha():
-            if iban_valid(candidate[:cut].replace(" ", "")):
+            if _is_iban(candidate[:cut]):
                 return start, start + cut
         return None
 
@@ -237,8 +277,26 @@ _IPV6_RE: Final = re.compile(
 )
 
 
+#: Digits of a slice such as ``10:30::`` (a start and a stop, no step).
+_SLICE_BOUNDS: Final = re.compile(r"[0-9]{1,2}(?::[0-9]{1,2})?::")
+
+
+def _reads_as_slice(candidate: str) -> bool:
+    """A short ``::`` form that is a Python slice or a scope: ``a::b``, ``dead::beef``, ``10:30::``.
+
+    An address keeps a digit or at least three groups; ``2001:db8::`` and ``::1`` have them.
+    """
+    if "::" not in candidate or "." in candidate:
+        return False
+    if sum(1 for group in candidate.split(":") if group) >= 3:
+        return False
+    has_digit = any("0" <= c <= "9" for c in candidate)
+    return not has_digit or _SLICE_BOUNDS.fullmatch(candidate) is not None
+
+
 class IpAddressDetector(_PatternDetector):
     detector_id = "ip_address"
+    version = _PATCHED_VERSION
     kinds = frozenset({"ip_address"})
     _category = "ip_address"
     _confidence = "medium"
@@ -248,8 +306,8 @@ class IpAddressDetector(_PatternDetector):
         candidate = m.group()
         try:
             if ":" in candidate:
-                if not any(c in "0123456789abcdefABCDEF" for c in candidate):
-                    return None  # a bare "::" in prose is not worth reporting
+                if _reads_as_slice(candidate):  # and a bare "::" in prose
+                    return None
                 ipaddress.IPv6Address(candidate)
             else:
                 ipaddress.IPv4Address(candidate)  # rejects octets > 255 and leading zeros

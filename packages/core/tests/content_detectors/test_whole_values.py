@@ -452,12 +452,20 @@ def test_covers_everything_the_old_rules_covered(block: int) -> None:
 
 
 def test_values_within_the_bound_keep_their_exact_spans() -> None:
+    """Except a value in escaped quotes, which now runs to its own closing quote (issue 409)."""
+    longer = 0
     for case in range(8000):
         text = _random_text(random.Random(f"same:{case}"), long=False)
         if max(map(len, text.splitlines()), default=0) > _HEAD:
             continue
-        _check(_spans(ASSIGNMENT.find(text)) == assignment_spans_v1_0_0(text), case)
+        old, new = assignment_spans_v1_0_0(text), _spans(ASSIGNMENT.find(text))
+        if _BS + '"' in text or _BS + "'" in text:
+            _check(_cells(old) <= _cells(new), case)
+            longer += old != new
+        else:
+            _check(new == old, case)
         _check(_spans(VENDOR.find(text)) == key_context_spans_v1_0_0(text), case)
+    assert 0 < longer < 400, longer
 
 
 @pytest.mark.parametrize("size", [1, 8, 40, 400, 510, 511, 512])

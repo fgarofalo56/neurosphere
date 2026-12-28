@@ -42,9 +42,14 @@ UPPER_BOUNDS = ("maxLength", "maxItems", "maxProperties", "maximum", "exclusiveM
 LOWER_BOUNDS = ("minLength", "minItems", "minProperties", "minimum", "exclusiveMinimum")
 
 # (schema, JSON Pointer, change kind) -> reason. Every entry is recorded in ADR-0004.
-#: Empty after the PRP-86 refresh: its two region-pattern entries (owner decision D-4) are
-#: recorded in ADR-0004 and the snapshot now carries the widened patterns.
-ALLOWED_TIGHTENINGS: dict[tuple[str, str, str], str] = {}
+#: Two respelled patterns (issue 411). They decide as before on every text, which
+#: ``tests/security/redaction_rule_sets/test_linear_time.py`` checks against the old spelling.
+_LINEAR = "same texts refused, linear time instead of quadratic (ADR-0004, 2026-12-28)"
+_SECRET_FREE = "/$defs/secret_free_text/not/anyOf"
+ALLOWED_TIGHTENINGS: dict[tuple[str, str, str], str] = {
+    ("interactions/v1/redacted-content.schema.json", f"{_SECRET_FREE}/1", "pattern"): _LINEAR,
+    ("interactions/v1/redacted-content.schema.json", f"{_SECRET_FREE}/8", "pattern"): _LINEAR,
+}
 
 
 def _v1_files(root: Path) -> list[str]:

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Final
+
+from neurosphere_core.classification import text_rules
 
 REDACTED: Final = "[REDACTED]"
 
@@ -14,13 +16,15 @@ _SENSITIVE_KEYS: Final = frozenset(
     {"prompt", "response", "password", "authorization", "proxy-authorization"}
 )
 
-_BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+")
 _AUTH_HEADER = re.compile(r"""(?i)(\bauthorization["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\r\n,;]+)""")
 _SAS_SIG = re.compile(r"""(?i)\b(sig=)[^&\s"']+""")
 _CONN_KEY = re.compile(r"""(?i)\b(AccountKey|SharedAccessKey|Password|Pwd)(=)[^;\s"']+""")
 _SENSITIVE_FIELD = re.compile(
     r"""(?i)\b(prompt|response|password)(["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;&]+)"""
 )
+#: Detectors not used on log text: credential phrasing matches ordinary diagnostics ("the
+#: password is required", "token -> refresh"). The rules above cover the named fields.
+_NOT_FOR_LOGS: Final = frozenset({"password_assignment"})
 
 # Attributes every LogRecord carries; anything else came from `extra=`.
 STANDARD_ATTRS: Final = frozenset(
@@ -28,25 +32,38 @@ STANDARD_ATTRS: Final = frozenset(
 )
 
 
-def redact_text(text: str) -> str:
-    """Replace bearer tokens, SAS signatures, connection-string secrets and header values."""
+def mask_named_fields(text: str) -> str:
+    """Replace header values, bearer tokens, SAS signatures and connection-string secrets."""
     text = _AUTH_HEADER.sub(lambda m: m.group(1) + REDACTED, text)
-    text = _BEARER.sub(f"Bearer {REDACTED}", text)
+    text = text_rules.BEARER_TOKEN.sub(f"Bearer {REDACTED}", text)
     text = _SAS_SIG.sub(lambda m: m.group(1) + REDACTED, text)
     text = _CONN_KEY.sub(lambda m: m.group(1) + m.group(2) + REDACTED, text)
     return _SENSITIVE_FIELD.sub(lambda m: m.group(1) + m.group(2) + REDACTED, text)
 
 
-def redact_value(value: Any, *, key: str | None = None) -> Any:
+def mask_credentials(text: str) -> str:
+    """Replace what the shared credential detectors find: keys, JWTs, URLs with userinfo."""
+    found = text_rules.credential_spans(text, exclude=_NOT_FOR_LOGS)
+    return text_rules.replace_spans(text, ((s, e) for s, e, _ in found), REDACTED)
+
+
+def redact_text(text: str) -> str:
+    """Both rules above: named fields first, so their labels stay readable."""
+    return mask_credentials(mask_named_fields(text))
+
+
+def redact_value(
+    value: Any, *, key: str | None = None, text_rule: Callable[[str], str] = redact_text
+) -> Any:
     """Redact recursively; a sensitive key hides its whole value regardless of type."""
     if key is not None and key.lower() in _SENSITIVE_KEYS:
         return REDACTED
     if isinstance(value, str):
-        return redact_text(value)
+        return text_rule(value)
     if isinstance(value, Mapping):
-        return {str(k): redact_value(v, key=str(k)) for k, v in value.items()}  # pyright: ignore
+        return {str(k): redact_value(v, key=str(k), text_rule=text_rule) for k, v in value.items()}  # pyright: ignore
     if isinstance(value, (list, tuple, set, frozenset)):
-        return [redact_value(v) for v in value]  # pyright: ignore
+        return [redact_value(v, text_rule=text_rule) for v in value]  # pyright: ignore
     return value
 
 

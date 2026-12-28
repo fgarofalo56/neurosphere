@@ -36,6 +36,7 @@ from pydantic import Field, JsonValue, StrictInt, StrictStr, field_validator
 from neurosphere_core.auth.scope import Permission, domains_with_permission
 from neurosphere_core.catalog import EntityFilter
 from neurosphere_core.catalog.protocol import GraphResult, GraphSearchRequest
+from neurosphere_core.copilot.models.redaction import redact_text
 from neurosphere_core.copilot.retrieval.docs import DocsPassage, tokenize
 from neurosphere_core.copilot.retrieval.hybrid import RankedDocsSearcher, RankedPassages
 from neurosphere_core.copilot.tools.args import ToolArgs
@@ -149,7 +150,10 @@ def _catalog_rows(result: GraphResult, readable: frozenset[str], limit: int) -> 
             "entity_type": dump["entity_type"],
             "domain_id": domain,
             "description": (
-                description[:_MAX_DESCRIPTION_CHARS] if isinstance(description, str) else None
+                # Redact, then cap: a cut credential would no longer be recognised.
+                redact_text(description)[:_MAX_DESCRIPTION_CHARS]
+                if isinstance(description, str)
+                else None
             ),
             "tags": _bounded_list(dump.get("tags")),
             "capabilities": _bounded_list(dump.get("capabilities")),

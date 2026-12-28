@@ -13,6 +13,7 @@ from neurosphere_core.interactions import (
     InteractionQuery,
     InteractionStoreError,
 )
+from neurosphere_core.interactions.cosmos_index import list_cursor, split_list_cursor
 from neurosphere_core.interactions.models import encode_continuation, format_timestamp
 from pydantic import ValidationError
 
@@ -169,6 +170,39 @@ async def test_list_records_orders_by_id_and_is_bounded() -> None:
         await index.list_records(limit=MAX_QUERY_PAGE_SIZE + 1)
 
 
+def _domain(name: str) -> str:
+    return f"commercial:{CUSTOMER}:neurosphere:domain:{name}"
+
+
+async def test_list_records_loses_nothing_when_domains_share_an_id() -> None:
+    """Issue 411: the page boundary falls between two records with the same interaction id."""
+    index = InMemoryInteractionIndex()
+    shared = new_id()
+    expected = []
+    for name in ("a", "b/x", "b/y", "c", "d"):
+        await index.create(make_record(shared, domain_id=_domain(name)))
+        expected.append((shared, _domain(name)))
+    for _ in range(3):
+        iid = new_id()
+        await index.create(make_record(iid))
+        expected.append((iid, DOMAIN))
+    for limit in (1, 2, 3, 8):
+        seen: list[tuple[str, str]] = []
+        after: str | None = None
+        while page := await index.list_records(limit=limit, after=after):
+            seen += [(r.interaction_id.root, r.domain_id.root) for r in page]
+            after = list_cursor(page[-1])
+        assert seen == sorted(expected), limit
+
+
+def test_list_cursor_round_trips_a_domain_with_slashes() -> None:
+    iid = new_id()
+    cursor = list_cursor(make_record(iid, domain_id=OTHER_DOMAIN))
+    assert split_list_cursor(cursor) == (iid, OTHER_DOMAIN)
+    assert split_list_cursor(iid) == (iid, None)
+    assert split_list_cursor(iid + "/") == (iid, None)
+
+
 # --- Cosmos backend over a fake container ---------------------------------------------------
 
 
@@ -280,3 +314,59 @@ async def test_cosmos_query_refuses_foreign_rows_and_tokens() -> None:
         await index.query(_q(continuation=foreign_token))
     assert caught.value.reason == "invalid_query"
     assert len(fake.calls) == calls_before
+
+
+class _ListCosmos:
+    """Answers the two ``list_records`` queries from rows, ties in the worst order."""
+
+    def __init__(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def query_items(self, query: str, *, parameters: list[dict[str, Any]]) -> Any:
+        values = {p["name"]: p["value"] for p in parameters}
+        self.calls.append((query, values))
+        after, domain = values.get("@after"), values.get("@after_domain")
+        rows = [
+            r
+            for r in self.rows
+            if after is None
+            or r["id"] > after
+            or (domain is not None and r["id"] == after and r["domain_id"] > domain)
+        ]
+        if "@last" in values:
+            rows = [r for r in rows if r["id"] == values["@last"]]
+        else:
+            rows.sort(key=lambda r: r["domain_id"], reverse=True)
+            rows.sort(key=lambda r: r["id"])
+            rows = rows[: values["@limit"]]
+
+        async def gen() -> Any:
+            for row in rows:
+                yield row
+
+        return gen()
+
+
+async def test_cosmos_list_reads_every_record_that_shares_the_last_id() -> None:
+    shared = [new_id(), new_id()]
+    rows = [
+        {**make_record(iid, domain_id=_domain(name)).model_dump(mode="json"), "id": iid}
+        for iid in shared
+        for name in ("a", "b", "c", "d")
+    ] + [_row() for _ in range(3)]
+    expected = sorted((r["id"], r["domain_id"]) for r in rows)
+    for limit in (1, 2, 3, 5, 20):
+        fake = _ListCosmos(rows)
+        index = CosmosInteractionIndex(fake)  # type: ignore[arg-type]
+        seen: list[tuple[str, str]] = []
+        after: str | None = None
+        while page := await index.list_records(limit=limit, after=after):
+            assert len(page) <= limit
+            seen += [(r.interaction_id.root, r.domain_id.root) for r in page]
+            after = list_cursor(page[-1])
+        assert seen == expected, limit
+        for sql, values in fake.calls:
+            assert sql.count("ORDER BY") <= 1 and "c.id ASC, " not in sql
+            for value in values.values():
+                assert not isinstance(value, str) or value not in sql

@@ -39,6 +39,7 @@ __all__ = [
     "ContentContainer",
     "InMemoryInteractionContent",
     "content_blob_name",
+    "new_content_blob_name",
     "parse_content_blob_name",
 ]
 
@@ -91,6 +92,19 @@ def content_blob_name(
         f"{customer_id}/{domain}/{day.year:04d}/{day.month:02d}/{day.day:02d}/"
         f"{interaction_id}{BLOB_SUFFIX}"
     )
+
+
+def new_content_blob_name(
+    customer_id: str, domain_id: str, captured_at: datetime, interaction_id: str
+) -> str:
+    """:func:`content_blob_name` for a write: also refuses an id that ends in ``.``.
+
+    Azure Blob Storage advises against path segments that end in a dot. Names that already exist
+    are still built and parsed, so content stored before this rule can be read and purged.
+    """
+    if customer_id.endswith(".") or domain_id.endswith("."):
+        raise _bad_name()
+    return content_blob_name(customer_id, domain_id, captured_at, interaction_id)
 
 
 def parse_content_blob_name(name: object) -> ContentBlobName | None:

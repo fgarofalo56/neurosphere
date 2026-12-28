@@ -61,6 +61,7 @@ from neurosphere_core.interactions.blob_content import (
     ContentBackend,
     InMemoryInteractionContent,
     content_blob_name,
+    new_content_blob_name,
 )
 from neurosphere_core.interactions.cosmos_index import IndexBackend, InMemoryInteractionIndex
 from neurosphere_core.interactions.models import (
@@ -82,6 +83,7 @@ from neurosphere_core.lifecycle.policy import PolicyState
 __all__ = [
     "CONTENT_ALGORITHM",
     "CONTENT_FORMAT_VERSION",
+    "INVALID_WRITE",
     "METRIC_INTERACTION_ORPHAN_CLEANUP",
     "METRIC_INTERACTION_REFUSALS",
     "EncryptedInteractionStore",
@@ -96,6 +98,8 @@ __all__ = [
 _LOG = logging.getLogger(__name__)
 _METER_NAME: Final = "neurosphere_core.interactions"
 METRIC_INTERACTION_REFUSALS: Final = "ns.interactions.store.refusals"
+#: The refusal reason counted for an argument ``put`` rejects with ``TypeError`` or ``ValueError``.
+INVALID_WRITE: Final = "invalid_write"
 METRIC_INTERACTION_ORPHAN_CLEANUP: Final = "ns.interactions.store.orphan_cleanup"
 #: The ``format`` field bound into the AAD; bump only with a new content layout.
 CONTENT_FORMAT_VERSION: Final = "1"
@@ -272,6 +276,11 @@ class EncryptedInteractionStore:
         except (InteractionStoreError, EnvelopeError) as exc:
             self._refuse(exc.reason)
             raise
+        except (TypeError, ValueError):
+            # A bad argument: retention days, a record of another type, an id that cannot name a
+            # blob. The exception keeps its type; only the count gets a reason.
+            self._refuse(INVALID_WRITE)
+            raise
 
     async def _put(
         self, record: InteractionRecord, content: RedactedContent, capture_retention_days: int
@@ -311,7 +320,7 @@ class EncryptedInteractionStore:
         if not host.endswith(VAULT_SUFFIXES[CloudName(body["cloud"])]):
             raise EnvelopeError(KEY_HOST_REFUSED)
         captured = parse_timestamp(body["captured_at"])
-        name = content_blob_name(customer_id, domain_id, captured, interaction_id)
+        name = new_content_blob_name(customer_id, domain_id, captured, interaction_id)
         if await self._index.get(customer_id, domain_id, interaction_id) is not None:
             raise InteractionStoreError(INTERACTION_EXISTS)
 

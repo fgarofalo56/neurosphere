@@ -420,3 +420,17 @@ pattern in `admin/v1` changed.
 **Snapshot.** `ALLOWED_TIGHTENINGS` holds the two region-pattern entries above for the
 independent review. After the review accepts them, refresh
 `tests/contracts/fixtures/v1-baseline/` and empty the allowlist in the same change.
+
+## Amendment note (2026-12-28, issue 411)
+
+Two patterns of `redacted-content.schema.json` `$defs/secret_free_text` (JWT and URL with userinfo) are
+spelled differently, with no change to the texts they refuse. The old spelling could start at
+every character of a long run, so 32,768 characters of `a` cost more than a second per part on
+the write path. The new one enters a run once, at its left edge. It stays ECMA-262 compatible:
+the JWT pattern has a lookahead and neither has a lookbehind.
+
+`ALLOWED_TIGHTENINGS` holds the two pointers because the comparison sees any changed pattern as
+a tightening. `tests/security/redaction_rule_sets/test_linear_time.py` compares both spellings
+over generated texts. The username-only URL, `sig%3D` and the other variants of issue 389 are
+covered by the PRP-101 detectors, not by these patterns, because refusing them here would be a
+tightening of accepted text. Refresh the snapshot and empty the allowlist after review.

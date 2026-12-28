@@ -66,14 +66,14 @@
       "not": {
         "anyOf": [
           { "description": "private key block", "pattern": "-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----" },
-          { "description": "JWT", "pattern": "eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*" },
+          { "description": "JWT", "pattern": "(^|[^A-Za-z0-9_-])(?=[A-Za-z0-9_-]{7,}\\.[A-Za-z0-9_-]{4,}\\.)[A-Za-z0-9_-]*eyJ[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]{4,}\\.[A-Za-z0-9_-]*" },
           { "description": "bearer token", "pattern": "[Bb][Ee][Aa][Rr][Ee][Rr][ \\t]+[A-Za-z0-9._~+/=-]{8,}" },
           { "description": "AWS access key id", "pattern": "(AKIA|ASIA)[A-Z0-9]{16}" },
           { "description": "GitHub token", "pattern": "(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})" },
           { "description": "sk- key", "pattern": "sk-[A-Za-z0-9_-]{20,}" },
           { "description": "Azure storage or Service Bus key assignment", "pattern": "(AccountKey|SharedAccessKey)=[A-Za-z0-9+/]{8,}" },
           { "description": "SAS signature", "pattern": "sig=[A-Za-z0-9%+/=]{20,}" },
-          { "description": "URL with userinfo", "pattern": "[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@:]+:[^\\s/@]+@" }
+          { "description": "URL with userinfo", "pattern": "(^|[^A-Za-z0-9+.-])[0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*://[^\\s/@:]+:[^\\s/@]+@" }
         ]
       }
     }

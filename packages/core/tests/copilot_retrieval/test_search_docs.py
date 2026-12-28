@@ -36,6 +36,7 @@ from neurosphere_core.copilot.tools import (
     build_default_registry,
     search_docs_spec,
 )
+from neurosphere_core.copilot.tools.search_docs import _catalog_rows  # pyright: ignore[reportPrivateUsage]
 from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.scope import IdentityScope
 
@@ -210,6 +211,19 @@ async def test_no_docs_port_is_reported_and_other_sources_still_served() -> None
 
 
 # -- catalog -------------------------------------------------------------------------------------
+
+
+def test_a_credential_across_the_description_cap_leaves_nothing() -> None:
+    canary = "AK" + "IA" + "Q7" * 8
+    for before in (4, 8, 12, 16):
+        text = "x " * ((500 - before) // 2) + canary + " tail"
+        node = _agent("invoice", DOM_A, text)
+        ((_, _, _, _, data),) = _catalog_rows(
+            GraphResult(nodes=[node], edges=[], truncated=False), frozenset({DOM_A}), 5
+        )
+        shown = data["description"]
+        assert isinstance(shown, str) and len(shown) <= 500
+        assert canary[:4] not in shown
 
 
 async def test_catalog_receives_only_readable_domains_and_normalized_term() -> None:

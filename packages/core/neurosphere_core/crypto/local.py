@@ -5,12 +5,20 @@ local-only rule as the dev token issuer and the emulator client factories. The k
 created with owner-only permissions (``0o600``, exclusive create; on Windows the mode is
 best-effort) when absent. Data keys are wrapped with AES-256-GCM under the file key with a fresh
 random nonce. The key id is a short SHA-256 fingerprint, never the key; the path is never logged.
+
+A key file that cannot be written whole is removed again, so the next start creates a new one. On
+POSIX an existing key file that group or other can read is still used, with a warning
+(``local_key_file_permissions``): a bind mount from a Windows or macOS host shows every file that
+way, and refusing it would stop local development.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
+import stat
+from contextlib import suppress
 from pathlib import Path
 from typing import Final
 
@@ -26,6 +34,8 @@ from neurosphere_core.crypto.errors import (
 )
 from neurosphere_core.errors import InvalidSchemaError
 
+_LOG = logging.getLogger(__name__)
+
 __all__ = ["LOCAL_WRAP_ALGORITHM", "LocalFileKeyWrapper"]
 
 LOCAL_WRAP_ALGORITHM: Final = "local-a256gcm"
@@ -35,6 +45,25 @@ _FINGERPRINT_LABEL: Final = b"neurosphere-local-kek-fingerprint-v1"
 
 def _refused(detail: str) -> InvalidSchemaError:
     return InvalidSchemaError(detail, reason="config")
+
+
+def _has_posix_modes() -> bool:
+    return os.name == "posix"
+
+
+def _warn_if_shared(path: Path) -> None:
+    if _has_posix_modes() and stat.S_IMODE(path.stat().st_mode) & (stat.S_IRGRP | stat.S_IROTH):
+        _LOG.warning(
+            "the local key file can be read by other accounts",
+            extra={"reason": "local_key_file_permissions"},
+        )
+
+
+def _write_all(fd: int, material: bytes) -> None:
+    view = memoryview(material)
+    while view:
+        written = os.write(fd, view)
+        view = view[written:]
 
 
 def _load_or_create(path: Path) -> bytes:
@@ -48,17 +77,21 @@ def _load_or_create(path: Path) -> bytes:
         raise _refused("the local key file could not be created") from None
     else:
         material = os.urandom(_FILE_KEY_BYTES)
+        complete = False
         try:
-            view = memoryview(material)
-            while view:
-                written = os.write(fd, view)
-                view = view[written:]
+            _write_all(fd, material)
+            complete = True
         except OSError:
             raise _refused("the local key file could not be written") from None
         finally:
             os.close(fd)
+            if not complete:
+                # This call created the file, so nothing else can depend on the partial key.
+                with suppress(OSError):
+                    path.unlink()
         return material
     try:
+        _warn_if_shared(path)
         material = path.read_bytes()
     except OSError:
         raise _refused("the local key file could not be read") from None

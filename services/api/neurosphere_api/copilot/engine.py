@@ -369,12 +369,13 @@ def _cite_again(state: _Run, fault: str) -> str:
     )
 
 
-def _tool_content(result: ToolResult, state: _Run) -> str:
+def _tool_content(result: ToolResult, state: _Run, docs_base_url: str | None = None) -> str:
     """The tool result as JSON data for the model, redacted and bounded.
 
     Each record the model can see gets a short per-turn handle (``cite_as``: ``r1``, ``r2``...)
     and the answer cites that handle. Handles survive prompt redaction (record ids can be GUIDs,
-    which adapters replace) and are the only thing that resolves to a citation.
+    which adapters replace) and are the only thing that resolves to a citation. Page addresses
+    under ``docs_base_url`` stay readable.
     """
     records: list[dict[str, Any]] = [
         {"record_id": r.record_id, "kind": r.kind, "data": _bound_floats(r.data)}
@@ -395,7 +396,9 @@ def _tool_content(result: ToolResult, state: _Run) -> str:
         handle = f"r{len(state.aliases) + 1}"
         state.aliases[handle] = str(record["record_id"])
         record["cite_as"] = handle
-    return redact_text(json.dumps(payload, ensure_ascii=False, default=str))
+    return redact_text(
+        json.dumps(payload, ensure_ascii=False, default=str), docs_base_url=docs_base_url
+    )
 
 
 def _chart_record_ids(plan: Mapping[str, Any]) -> set[str] | None:
@@ -668,6 +671,7 @@ class CopilotEngine:
             tools=self._tool_specs(registry),
             max_output_tokens=self._settings.max_output_tokens,
             correlation_id=correlation_id[:128] or "copilot",
+            docs_base_url=self._extra.docs_base_url,
         )
         while True:
             try:
@@ -789,7 +793,7 @@ class CopilotEngine:
             raise _DeniedError(exc.reason or "forbidden") from None
         if call.tool_name in _QUERY_TOOLS:
             state.queries.append(_QueryCall(call.tool_name, dict(args), result))
-        return result, _tool_content(result, state)
+        return result, _tool_content(result, state, self._extra.docs_base_url)
 
     def _chart(self, arguments: Mapping[str, Any], state: _Run) -> str:
         plan = arguments.get("chart_plan")

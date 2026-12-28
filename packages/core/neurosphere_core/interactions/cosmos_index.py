@@ -52,10 +52,36 @@ __all__ = [
     "InMemoryInteractionIndex",
     "IndexBackend",
     "create_interaction_index_container",
+    "list_cursor",
+    "split_list_cursor",
 ]
 
 DEFAULT_INTERACTION_INDEX_CONTAINER: Final = "interaction_index"
 PARTITION_KEY_PATHS: Final = ("/customer_id", "/domain_id")
+
+
+def list_cursor(record: InteractionRecord) -> str:
+    """The ``list_records`` cursor that continues after ``record``."""
+    return f"{record.interaction_id.root}/{record.domain_id.root}"
+
+
+def split_list_cursor(after: str) -> tuple[str, str | None]:
+    """``(interaction_id, domain_id)`` of a cursor; a bare id has no domain."""
+    interaction_id, separator, domain_id = after.partition("/")
+    return interaction_id, domain_id if separator and domain_id else None
+
+
+def _is_after(doc: Mapping[str, Any], after: str | None) -> bool:
+    if after is None:
+        return True
+    interaction_id, domain_id = split_list_cursor(after)
+    if doc["id"] != interaction_id:
+        return str(doc["id"]) > interaction_id
+    return domain_id is not None and str(doc["domain_id"]) > domain_id
+
+
+def _list_key(doc: Mapping[str, Any]) -> tuple[str, str]:
+    return (str(doc["id"]), str(doc["domain_id"]))
 
 
 def _check_limit(limit: int) -> None:
@@ -95,7 +121,14 @@ class IndexBackend(Protocol):
         customer_id: str | None = None,
         principal_id: str | None = None,
     ) -> builtins.list[InteractionRecord]:
-        """Bounded page ordered by ``interaction_id`` ascending, after ``after`` (lifecycle)."""
+        """Bounded page ordered by ``interaction_id``, then ``domain_id``, ascending (lifecycle).
+
+        ``after`` is ``{interaction_id}/{domain_id}`` (:func:`list_cursor`) and the page starts
+        with the next pair. A bare interaction id skips every record with that id. Interaction ids
+        are random, but only their partition enforces that they are unique, so an implementation
+        orders and compares the pair: with the id alone, a page that ends between two domains
+        that share an id would lose the second record.
+        """
         ...
 
 
@@ -201,11 +234,11 @@ class InMemoryInteractionIndex:
             (
                 d
                 for d in self.documents.values()
-                if (after is None or d["id"] > after)
+                if _is_after(d, after)
                 and (customer_id is None or d["customer_id"] == customer_id)
                 and (principal_id is None or d.get("principal_id") == principal_id)
             ),
-            key=lambda d: str(d["id"]),
+            key=_list_key,
         )
         return [record_from_document(d) for d in rows[:limit]]
 
@@ -377,23 +410,42 @@ class CosmosInteractionIndex:
     ) -> builtins.list[InteractionRecord]:
         _check_limit(limit)
         clauses = ["IS_DEFINED(c.interaction_id)"]
-        params: builtins.list[dict[str, Any]] = [{"name": "@limit", "value": limit}]
+        params: builtins.list[dict[str, Any]] = []
         if after is not None:
-            clauses.append("c.id > @after")
-            params.append({"name": "@after", "value": after})
+            interaction_id, domain_id = split_list_cursor(after)
+            params.append({"name": "@after", "value": interaction_id})
+            if domain_id is None:
+                clauses.append("c.id > @after")
+            else:
+                clauses.append("(c.id > @after OR (c.id = @after AND c.domain_id > @after_domain))")
+                params.append({"name": "@after_domain", "value": domain_id})
         if customer_id is not None:
             clauses.append("c.customer_id = @customer_id")
             params.append({"name": "@customer_id", "value": customer_id})
         if principal_id is not None:
             clauses.append("c.principal_id = @principal_id")
             params.append({"name": "@principal_id", "value": principal_id})
-        sql = (
-            "SELECT TOP @limit * FROM c WHERE "  # noqa: S608
-            + " AND ".join(clauses)
-            + " ORDER BY c.id ASC"
+        where = " AND ".join(clauses)
+        # Only fixed clause text is interpolated. ORDER BY names one path: two would need a
+        # composite index, and the container has none.
+        rows = await self._rows(
+            f"SELECT TOP @limit * FROM c WHERE {where} ORDER BY c.id ASC",  # noqa: S608
+            [{"name": "@limit", "value": limit}, *params],
         )
+        if len(rows) >= limit:
+            # The page may have cut through records that share its last id, in no set order.
+            last = rows[-1]["id"]
+            tied = await self._rows(
+                f"SELECT * FROM c WHERE {where} AND c.id = @last",  # noqa: S608
+                [{"name": "@last", "value": last}, *params],
+            )
+            rows = [row for row in rows if row["id"] != last] + tied
+        return [record_from_document(row) for row in sorted(rows, key=_list_key)[:limit]]
+
+    async def _rows(
+        self, sql: str, params: builtins.list[dict[str, Any]]
+    ) -> builtins.list[dict[str, Any]]:
         try:
-            rows = [row async for row in self._container.query_items(sql, parameters=params)]
+            return [row async for row in self._container.query_items(sql, parameters=params)]
         except Exception as exc:
             _raise_mapped(exc)
-        return [record_from_document(row) for row in rows]

@@ -1532,10 +1532,15 @@ def check_content_envelope_parts(doc: Doc) -> Problems:
 
 # Python mirror of the `not` patterns in interactions/v1/redacted-content.schema.json
 # `$defs/secret_free_text` (a test keeps the two identical). PRP-101's credential detectors
-# must cover at least these formats.
+# must cover at least these formats. The JWT and URL patterns enter a run of token or scheme
+# characters once, at its left edge, so a long run costs one scan (issue 411); they accept and
+# refuse exactly the texts the shorter unanchored spelling did.
 SECRET_TEXT_PATTERNS: dict[str, str] = {
     "private key block": r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----",
-    "JWT": r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*",
+    "JWT": (
+        r"(^|[^A-Za-z0-9_-])(?=[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{4,}\.)"
+        r"[A-Za-z0-9_-]*eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*"
+    ),
     "bearer token": r"[Bb][Ee][Aa][Rr][Ee][Rr][ \t]+[A-Za-z0-9._~+/=-]{8,}",
     "AWS access key id": r"(AKIA|ASIA)[A-Z0-9]{16}",
     "GitHub token": r"(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})",
@@ -1544,7 +1549,10 @@ SECRET_TEXT_PATTERNS: dict[str, str] = {
         r"(AccountKey|SharedAccessKey)=[A-Za-z0-9+/]{8,}"
     ),
     "SAS signature": r"sig=[A-Za-z0-9%+/=]{20,}",
-    "URL with userinfo": r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@",
+    "URL with userinfo": (
+        r"(^|[^A-Za-z0-9+.-])[0-9+.-]*[A-Za-z][A-Za-z0-9+.-]*"
+        r"://[^\s/@:]+:[^\s/@]+@"
+    ),
 }
 
 

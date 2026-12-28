@@ -6,9 +6,9 @@ class ``interaction_content`` is purged as a unit. The backend is bound to one c
 read, listing and mutation addresses that customer's partition only.
 
 Record id: ``{interaction_id}/{domain_id}``. The interaction id (a lowercase UUID, fixed width)
-comes first so record-id order equals the index's ``id`` order and an ``after`` cursor maps to
-it exactly; the domain completes the index partition key (a domain id may itself contain ``/``,
-so the id is split at the fixed 36th character, never at a slash).
+comes first so record-id order equals the index's ``(id, domain_id)`` order and a record id is the
+index's ``after`` cursor; the domain completes the index partition key (a domain id may itself
+contain ``/``, so the id is split at the fixed 36th character, never at a slash).
 
 How a record maps onto :class:`~neurosphere_core.lifecycle.models.TargetRecord`:
 
@@ -47,7 +47,7 @@ from neurosphere_contracts.interactions.v1.interaction_record import Interaction
 
 from neurosphere_core.errors import CapabilityUnavailableError
 from neurosphere_core.interactions.blob_content import ContentBackend, content_blob_name
-from neurosphere_core.interactions.cosmos_index import IndexBackend
+from neurosphere_core.interactions.cosmos_index import IndexBackend, list_cursor
 from neurosphere_core.interactions.models import (
     CONTENT_RECORD_MISMATCH,
     DATA_CLASS_INTERACTION,
@@ -100,11 +100,10 @@ def parse_interaction_record_id(record_id: object) -> tuple[str, str] | None:
 
 
 def _cursor(after: str | None) -> str | None:
-    """Index ``id`` cursor for a record-id cursor (record-id order equals interaction-id order)."""
-    if after is None:
-        return None
-    parsed = parse_interaction_record_id(after)
-    return parsed[0] if parsed is not None else after[:_UUID_LEN]
+    """Index cursor for a record-id cursor: a record id is one already."""
+    if after is None or parse_interaction_record_id(after) is not None:
+        return after
+    return after[:_UUID_LEN]
 
 
 class InteractionLifecycleBackend:
@@ -211,7 +210,7 @@ class InteractionLifecycleBackend:
                     raise CapabilityUnavailableError("interaction_record_id_too_long")
             if len(rows) < step:
                 break
-            cursor = rows[-1].interaction_id.root
+            cursor = list_cursor(rows[-1])
         return out
 
     # -- DocumentBackend -----------------------------------------------------------------------
