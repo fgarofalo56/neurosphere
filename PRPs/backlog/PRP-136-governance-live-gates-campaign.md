@@ -246,11 +246,11 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | done | prp-136-governance-live-gates | 2026-12-21, no live call. Gate scripts present; --help refuses (exit 2) before argparse without NS_LIVE_APPROVED, flags read from source. az: Limitlessdata - DLZ, AzureCloud. G18 to G21 free (PRP-98 also assumes G18 to G20). OPEN up front: 8 Purview (needs existing account), 9 push (#593), 12 not built, 17 no live script plus PRP-135/#687, email and Cursor not built, 5 blocked until PRP-64 manage. Sheet in temp/campaign/approvals.md |
+| 1 | merged | prp-136-governance-live-gates | Resumed 2026-12-27 (s-d9b89e): origin/main merged, az now on Limitlessdata - Main, the sheet lives in the main checkout's temp/campaign/approvals.md. 2026-12-21, no live call. Gate scripts present; --help refuses (exit 2) before argparse without NS_LIVE_APPROVED, flags read from source. az: Limitlessdata - DLZ, AzureCloud. G18 to G21 free (PRP-98 also assumes G18 to G20). OPEN up front: 8 Purview (needs existing account), 9 push (#593), 12 not built, 17 no live script plus PRP-135/#687, email and Cursor not built, 5 blocked until PRP-64 manage. Sheet in temp/campaign/approvals.md |
 | 2 | todo | | |
 | 3 | todo | | |
 | 4 | todo | | |
-| 5 | todo | | serial-after PRP-64 |
+| 5 | todo | | serial-after PRP-64. 2026-12-27: PRP-64 shipped with G17 manage OPEN (docs/evidence/G17/manage-OPEN-20261205.md), so the dependency is unmet: record OPEN (not run) unless the owner reruns manage first |
 | 6 | todo | | |
 | 7 | todo | | |
 | 8 | todo | | |
@@ -262,8 +262,8 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 | 14 | todo | | |
 | 15 | todo | | |
 | 16 | todo | | |
-| 17 | todo | | serial-after PRP-135 |
-| 18 | todo | | serial-after PRP-64 |
+| 17 | todo | | serial-after PRP-135. 2026-12-27: PRP-135 merged (PR 686); #687 still open, so one API replica and low caps if run |
+| 18 | todo | | serial-after PRP-64. 2026-12-27: PRP-64 close-out is on main, unblocked |
 
 ## Completion note (filled at ship)
 - Date, PR:
