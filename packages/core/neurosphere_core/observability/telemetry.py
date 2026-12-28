@@ -19,7 +19,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 from urllib.parse import urlsplit
 
 from opentelemetry.sdk.metrics import MeterProvider
@@ -31,7 +31,9 @@ from opentelemetry.trace import Tracer
 
 from neurosphere_core.cloud.settings import Settings
 from neurosphere_core.observability.metrics import SloMetrics
-from neurosphere_core.platform.ports.telemetry import TelemetryExporters
+
+if TYPE_CHECKING:
+    from neurosphere_core.platform.ports.telemetry import TelemetryExporters
 
 EXPORTER_SETTING: Final = "NS_TELEMETRY_EXPORTER"
 OTLP_ENDPOINT: Final = "OTEL_EXPORTER_OTLP_ENDPOINT"
@@ -108,6 +110,9 @@ def otlp_exporters(environ: Mapping[str, str] | None = None) -> TelemetryExporte
     traces, metrics = (_otlp_url(env, signal) for signal in _SIGNALS)
     from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
     from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+
+    # Lazy: the ports package imports modules that import this one.
+    from neurosphere_core.platform.ports.telemetry import TelemetryExporters
 
     return TelemetryExporters(
         metric_readers=(PeriodicExportingMetricReader(OTLPMetricExporter(endpoint=metrics)),),
