@@ -16,6 +16,10 @@ worker replicas never run the same config at once.
 
 What it cannot do:
 
+- **No run-now.** There is no way to start one config on demand. A run that fails because a
+  dependency is unavailable (a reason ending `_unavailable` other than a credential or salt one,
+  `dependency_transient` or `connector_unreachable`) is retried after the backoff, up to five times
+  in a row. Any other failure, and a dependency that stays down, waits the full interval.
 - **No hot reload.** The configs are read once at start. A change to a config, a salt or a
   descriptor applies after the worker restarts.
 - **No write connectors.** A descriptor with mode `write` (`github_issues`) is never scheduled. Its
