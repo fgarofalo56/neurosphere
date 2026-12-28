@@ -101,8 +101,7 @@ class GraphGroupResolver:
         async with lock:
             answer = self._answers.get(key)
             if answer is None or self._clock() >= answer.until:
-                answer = await self._ask(claims, wanted, token_expiry=key[2])
-                self._remember(key, answer)
+                answer = await self._ask(key, claims, wanted)
         if answer.groups is None:
             raise _failed(answer.reason)
         return answer.groups & wanted
@@ -113,17 +112,23 @@ class GraphGroupResolver:
         while len(self._answers) > MAX_CACHED_TOKENS:
             self._answers.popitem(last=False)
 
-    async def _ask(
-        self, claims: VerifiedClaims, wanted: frozenset[str], *, token_expiry: float
-    ) -> _Answer:
+    def _remember_failure(self, key: _TokenKey, reason: str | None) -> None:
+        until = min(self._clock() + FAILURE_SECONDS, key[2])
+        self._remember(key, _Answer(None, until, reason or "graph_unavailable"))
+
+    async def _ask(self, key: _TokenKey, claims: VerifiedClaims, wanted: frozenset[str]) -> _Answer:
         try:
             async with asyncio.timeout(LOOKUP_SECONDS):
                 found = await self._member_objects(claims.object_id)
-        except (DependencyTransientError, TimeoutError) as exc:
-            reason = "graph_timeout" if isinstance(exc, TimeoutError) else exc.reason
-            until = min(self._clock() + FAILURE_SECONDS, token_expiry)
-            return _Answer(None, until, reason or "graph_unavailable")
-        return _Answer(found & wanted, token_expiry)
+        except TimeoutError:
+            self._remember_failure(key, "graph_timeout")
+            raise _failed("graph_timeout") from None
+        except DependencyTransientError as exc:
+            self._remember_failure(key, exc.reason)
+            raise
+        answer = _Answer(found & wanted, key[2])
+        self._remember(key, answer)
+        return answer
 
     async def _member_objects(self, object_id: str) -> frozenset[str]:
         try:
