@@ -173,9 +173,38 @@ those before you turn the mapping on. The Entra role mapping panel in the consol
 - A `groups` entry instead reads the token's `groups` claim, which needs the API app to emit
   group claims (for example "Groups assigned to the application"; direct membership only).
 - Group overage: when a user is in more than 200 groups, Entra leaves `groups` out of the token
-  and sends an overage indicator instead. NeuroSphere then applies no `groups` entry (app role
-  entries still apply), makes no Microsoft Graph call, counts it as `groups_overage`, and
-  `GET /api/v1/me/access` reports `groups_overage: true`. Use an app role for those users.
+  and sends an overage indicator instead. By default NeuroSphere then applies no `groups` entry (app
+  role entries still apply), makes no Microsoft Graph call, counts it as `groups_overage`, and
+  `GET /api/v1/me/access` reports `groups_overage: true`. Use an app role for those users, or turn on
+  the lookup below.
+
+### Look up the groups in Microsoft Graph (off by default)
+
+Set `NS_AUTH_GROUPS_OVERAGE` to `graph` on the API. For a token with a group overage the API then asks
+Graph for the person's groups with its own managed identity and applies the matching `groups`
+entries. The live check is OPEN: nobody has run this against a real tenant.
+
+1. Grant the API's managed identity the Graph application permissions `User.ReadBasic.All` and
+   `GroupMember.Read.All`. Microsoft lists them as the least privileged for
+   [getMemberObjects](https://learn.microsoft.com/graph/api/directoryobject-getmemberobjects) on
+   another user, read on 2026-12-28. That they are enough in your cloud is UNVERIFIED.
+2. If the identity is user-assigned, set `NS_AUTH_GRAPH_CLIENT_ID` to its client id.
+3. Allow the API to reach `graph.microsoft.com`, or `graph.microsoft.us` in Government. No other Graph
+   host is used, and the address inside the token is ignored.
+
+What to know before you turn it on:
+
+- The answer includes groups the person is in through another group. If the token normally carries
+  only groups assigned to the application, or direct membership, the lookup can match more.
+- An answer is kept in memory until that token expires, and a failure for one minute.
+- When the lookup fails, no `groups` entry applies and the audit trail gets one
+  `identity.groups_overage_unresolved` record for that token with the reason: `graph_forbidden`,
+  `graph_token_unavailable`, `graph_timeout`, `graph_unavailable`, `graph_object_id_invalid`,
+  `graph_result_invalid`, `graph_result_incomplete` or `graph_result_too_large` (over 10000 ids or
+  1 MiB). Whether Graph ever answers in pages here is UNVERIFIED; such an answer is refused as
+  incomplete.
+- The setting stops the `authz` component with `groups_overage_local_unsupported` when `NS_ENV` is
+  `local`, and with `groups_overage_provider_unsupported` on an OIDC deployment.
 
 ## 6. Revocation
 

@@ -32,6 +32,10 @@ Production wiring (no other path exists from ``main``):
   ``DOMAIN_REGISTRY`` per call (the admin_platform builder publishes it later), the
   :class:`ClaimGrantAuditObserver` (audit repository resolved per call); the local token
   issuer is accepted for mapping only in ``NS_ENV=local`` (``deriver_mapping_options``).
+* ``NS_AUTH_GROUPS_OVERAGE=graph`` (issue 331, off by default): a :class:`GraphGroupResolver` over
+  the API's managed identity for tokens with a group overage. Refused with OIDC
+  (``groups_overage_provider_unsupported``) and in ``NS_ENV=local``, where the credential would
+  be a person's (``groups_overage_local_unsupported``). Built only with a mapping.
 * ``denial_recorder``: :class:`AuditDenialRecorder`, appending a ``denied`` record to the
   ``AUDIT_REPOSITORY`` for every refused ``require`` check (PRP-06: a denied attempt is audited
   too). The data builder publishes that repository AFTER this builder runs, so the recorder
@@ -50,7 +54,7 @@ import re
 import time
 import uuid
 from collections.abc import Callable
-from typing import Final
+from typing import Any, Final
 
 import httpx
 from neurosphere_contracts.audit.v1.audit_record import Subject
@@ -77,6 +81,7 @@ from neurosphere_core.auth.revocation import (
 from neurosphere_core.auth.scope import (
     ClaimRoleMapping,
     ClaimRoleMappingError,
+    GroupOverageResolver,
     PolicyRepository,
     PrincipalPseudonymizer,
     ScopeDerivationConfig,
@@ -104,6 +109,8 @@ from neurosphere_api.authz.claim_audit import (
     deriver_mapping_options,
     install_claim_mapping_stats,
 )
+from neurosphere_api.authz.group_overage import GraphGroupResolver
+from neurosphere_api.runtime.backends.ports import ApiPortName
 from neurosphere_api.runtime.builders import (
     AUDIT_REPOSITORY,
     AUTH_SETTINGS,
@@ -295,6 +302,8 @@ def _oidc_issuer(ctx: BuildContext, auth: AuthSettings) -> OidcIssuerConfig | No
         raise ComponentUnavailableError(exc.reason or "oidc_config_invalid") from None
     if auth.role_mappings is not None and auth.role_mappings.strip():
         raise ComponentUnavailableError("role_mapping_provider_unsupported")
+    if auth.groups_overage != "deny":
+        raise ComponentUnavailableError("groups_overage_provider_unsupported")
     return config
 
 
@@ -350,6 +359,22 @@ def _claim_mapping(
     return mapping
 
 
+def _group_resolver(ctx: BuildContext, auth: AuthSettings, clock: Clock) -> GroupOverageResolver:
+    if ctx.settings.env == "local":
+        raise ComponentUnavailableError("groups_overage_local_unsupported")
+    profile = ctx.settings.cloud_profile
+    options: dict[str, Any] = {
+        "authority": profile.login_host,
+        "exclude_environment_credential": True,
+    }
+    if auth.graph_client_id is not None:
+        options["managed_identity_client_id"] = auth.graph_client_id
+    credential = ctx.lifetime.register(ctx.port(ApiPortName.credential, **options))
+    client = httpx.AsyncClient(timeout=DEFAULT_FETCH_TIMEOUT_SECONDS, follow_redirects=False)
+    ctx.lifetime.register(_HttpxCloser(client))
+    return GraphGroupResolver(client, credential, cloud=profile.cloud, clock=clock)
+
+
 def _deriver(
     ctx: BuildContext,
     auth: AuthSettings,
@@ -384,7 +409,10 @@ def _deriver(
     # Mapping off: no mapping argument is passed, so the deriver keeps every default.
     directory: RegistryDomainDirectory | None = None
     observer: ClaimGrantAuditObserver | None = None
+    resolver: GroupOverageResolver | None = None
     if mapping is not None:
+        if auth.groups_overage == "graph":
+            resolver = _group_resolver(ctx, auth, clock)
         stats = ClaimMappingStats(mapping)
         directory = RegistryDomainDirectory(
             lambda: ctx.maybe_shared(DOMAIN_REGISTRY), cloud=config.cloud.value
@@ -402,7 +430,11 @@ def _deriver(
         revocation_checker=checker,
         clock=clock,
         **deriver_mapping_options(
-            mapping, domain_directory=directory, observer=observer, env=ctx.settings.env
+            mapping,
+            domain_directory=directory,
+            observer=observer,
+            env=ctx.settings.env,
+            group_resolver=resolver,
         ),
     )
     ctx.publish(PSEUDONYMIZER, pseudonymizer)

@@ -9,7 +9,8 @@ exception (PRP-138): when the deployment configures an explicit ``ClaimRoleMappi
 issuer is Entra (the dev issuer only when the deployment allows it, local only), whose tenant and
 audience equal the ones the mapping is bound to, and which is a delegated user token (not
 app-only, ``scp`` present) receives the mapped role for each matching ``roles`` value or
-``groups`` object id (never on group overage). Such a role is time-bound to the token's expiry,
+``groups`` object id (on group overage only with a resolver: issue 331, off by default). Such a
+role is time-bound to the token's expiry,
 is never stored, and with no mapping configured no role or group claim is read at all.
 
 Derivation, in order (any failure denies; nothing returns a partial or empty scope on error):
@@ -43,7 +44,7 @@ import functools
 import re
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Final, Literal
 
@@ -68,8 +69,11 @@ from neurosphere_core.auth.scope.claim_mapping import (
     ClaimGrantObserver,
     ClaimRoleMapping,
     DomainDirectory,
+    GroupOverageObserver,
+    GroupOverageResolver,
     is_deployment_owner,
     matching_entries,
+    overage_group_values,
 )
 from neurosphere_core.auth.scope.hashing import compute_scope_hash
 from neurosphere_core.auth.scope.permissions import (
@@ -156,6 +160,8 @@ class ScopeDerivation:
     grant_ids: tuple[str, ...]
     #: Roles applied from the claim role mapping (PRP-138); empty when none matched or off.
     claim_grants: tuple[ClaimGrant, ...] = ()
+    #: True when the token had a group overage and a resolver answered for it (issue 331).
+    groups_resolved: bool = False
 
 
 def _ts(value: datetime) -> str:
@@ -208,6 +214,7 @@ class ScopeDeriver:
         domain_directory: DomainDirectory | None = None,
         claim_grant_observer: ClaimGrantObserver | None = None,
         allow_dev_issuer: bool = False,
+        group_resolver: GroupOverageResolver | None = None,
     ) -> None:
         # Required on purpose: ``None`` would silently skip revocation. Opting out is
         # ``NoRevocationCheck()`` so it is visible where the deriver is built.
@@ -227,6 +234,8 @@ class ScopeDeriver:
             raise TypeError("claim_grant_observer must implement ClaimGrantObserver or be None")
         if not isinstance(allow_dev_issuer, bool):
             raise TypeError("allow_dev_issuer must be a bool")
+        if group_resolver is not None and claim_mapping is None:
+            raise ValueError("a group overage resolver requires a claim role mapping")
         self._config = config
         self._repo = policy_repository
         self._pseudonymizer = pseudonymizer
@@ -236,6 +245,7 @@ class ScopeDeriver:
         self._directory = domain_directory
         self._observer = claim_grant_observer
         self._allow_dev_issuer = allow_dev_issuer
+        self._group_resolver = group_resolver
         cache_args: dict[str, Any] = {
             "ttl_seconds": config.policy_cache_ttl_seconds,
             "max_entries": config.cache_max_entries,
@@ -304,12 +314,23 @@ class ScopeDeriver:
             raise _invalid_policy("policy document belongs to another principal")
         if self._claim_mapping is None:
             return self._build(claims, principal_id, kind, version, policy, now)
-        mapped = await self._claim_grants(self._claim_mapping, claims)
+        groups, unresolved = await self._overage_groups(self._claim_mapping, claims)
+        mapped = await self._claim_grants(self._claim_mapping, claims, groups or frozenset())
         derivation = self._build(claims, principal_id, kind, version, policy, now, mapped)
         observer = self._observer
         if mapped and observer is not None:
-            await self._notify(observer, derivation.scope, mapped, claims)
-        return derivation
+            await self._notify(
+                observer.on_claim_grants(
+                    derivation.scope, mapped, claims.issued_at, claims.expires_at
+                )
+            )
+        if unresolved is not None and isinstance(observer, GroupOverageObserver):
+            await self._notify(
+                observer.on_groups_unresolved(
+                    derivation.scope, unresolved, claims.issued_at, claims.expires_at
+                )
+            )
+        return replace(derivation, groups_resolved=groups is not None)
 
     def invalidate_principal(self, principal_id: str) -> int:
         """Drop cached policy documents for one principal (revocation cache hook, item 5)."""
@@ -361,11 +382,39 @@ class ScopeDeriver:
             return False
         return (type_ == "domain") is domain
 
-    async def _claim_grants(
+    async def _overage_groups(
         self, mapping: ClaimRoleMapping, claims: VerifiedClaims
+    ) -> tuple[frozenset[str] | None, str | None]:
+        """The mapped groups of an overage token, or the reason code why they are unknown.
+
+        Both ``None`` when there is nothing to look up. A failure never raises: the person keeps
+        the roles that do not depend on a group, and no group entry applies.
+        """
+        resolver = self._group_resolver
+        if resolver is None:
+            return None, None
+        wanted = overage_group_values(mapping, claims, allow_dev_issuer=self._allow_dev_issuer)
+        if not wanted:
+            return None, None
+        try:
+            async with asyncio.timeout(self._config.store_timeout_seconds):
+                return await resolver.mapped_groups(claims, wanted), None
+        except TimeoutError:
+            return None, "groups_lookup_timeout"
+        except Exception as exc:
+            reason = exc.reason if isinstance(exc, NeuroSphereError) else None
+            return None, reason or "groups_lookup_failed"
+
+    async def _claim_grants(
+        self, mapping: ClaimRoleMapping, claims: VerifiedClaims, groups: frozenset[str]
     ) -> tuple[ClaimGrant, ...]:
         """Roles the mapping confers on ``claims`` (issuer, tenant, audience: the matcher's)."""
-        entries = matching_entries(mapping, claims, allow_dev_issuer=self._allow_dev_issuer)
+        entries = matching_entries(
+            mapping,
+            claims,
+            allow_dev_issuer=self._allow_dev_issuer,
+            resolved_groups=groups,
+        )
         owner = is_deployment_owner(mapping, claims, allow_dev_issuer=self._allow_dev_issuer)
         if not entries and not owner:
             return ()
@@ -438,16 +487,10 @@ class ScopeDeriver:
             raise _directory_unavailable(upstream_invalid=True)
         return tuple(sorted({str(item) for item in items}))
 
-    async def _notify(
-        self,
-        observer: ClaimGrantObserver,
-        scope: IdentityScope,
-        grants: tuple[ClaimGrant, ...],
-        claims: VerifiedClaims,
-    ) -> None:
+    async def _notify(self, notification: Awaitable[None]) -> None:
         try:
             async with asyncio.timeout(self._config.store_timeout_seconds):
-                await observer.on_claim_grants(scope, grants, claims.issued_at, claims.expires_at)
+                await notification
         except Exception as exc:
             raise DependencyTransientError(
                 "claim role audit unavailable", reason="audit_write_failed"

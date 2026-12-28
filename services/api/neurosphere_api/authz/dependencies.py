@@ -159,7 +159,9 @@ async def current_derivation(
         raise DependencyTransientError(
             "scope source returned an invalid scope", reason="authz_invalid_scope"
         )
-    overage = getattr(claims, "groups_overage", False) is True
+    # An overage a resolver answered for (issue 331) hides nothing from the caller any more.
+    flagged = getattr(claims, "groups_overage", False) is True
+    overage = flagged and not derivation.groups_resolved
     setattr(request.state, GROUPS_OVERAGE_ATTRIBUTE, overage)
     stats = claim_mapping_stats(request.app.state)
     if stats is not None:

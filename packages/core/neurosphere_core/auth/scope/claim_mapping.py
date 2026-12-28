@@ -17,8 +17,9 @@ Rules enforced here:
   delegated user token of the mapping's tenant whose object id is listed is a deployment owner
   and holds every role in ``OWNER_ROLES`` (``interaction_investigator`` is never part of it).
   The same issuer, tenant, audience and delegated-user binding as the entries applies.
-* ``roles`` values match by exact string equality; ``groups`` values by lowercase GUID, and never
-  when the token signals a group overage.
+* ``roles`` values match by exact string equality; ``groups`` values by lowercase GUID. When the
+  token signals a group overage its own ``groups`` never match; only groups a
+  ``GroupOverageResolver`` looked up for that token do (issue 331, off by default).
 
 The module logs nothing and does no I/O.
 """
@@ -59,9 +60,12 @@ __all__ = [
     "ClaimRoleMapping",
     "ClaimRoleMappingError",
     "DomainDirectory",
+    "GroupOverageObserver",
+    "GroupOverageResolver",
     "OwnerEntry",
     "is_deployment_owner",
     "matching_entries",
+    "overage_group_values",
     "parse_claim_role_mapping",
 ]
 
@@ -189,6 +193,24 @@ class ClaimGrantObserver(Protocol):
         grants: tuple[ClaimGrant, ...],
         issued_at: datetime,
         expires_at: datetime,
+    ) -> None: ...
+
+
+@runtime_checkable
+class GroupOverageResolver(Protocol):
+    """Looks up which mapped groups an overage token's person is in (issue 331)."""
+
+    async def mapped_groups(self, claims: VerifiedClaims, wanted: frozenset[str]) -> frozenset[str]:
+        """The members of ``wanted`` (lowercase group ids) the person is in, or raise."""
+        ...
+
+
+@runtime_checkable
+class GroupOverageObserver(Protocol):
+    """Told that a resolver could not answer, so no group entry was applied (the audit hook)."""
+
+    async def on_groups_unresolved(
+        self, scope: IdentityScope, reason: str, issued_at: datetime, expires_at: datetime
     ) -> None: ...
 
 
@@ -381,15 +403,32 @@ def is_deployment_owner(
     return any(owner.object_id == oid for owner in mapping.owners)
 
 
-def matching_entries(
+def overage_group_values(
     mapping: ClaimRoleMapping, claims: VerifiedClaims, *, allow_dev_issuer: bool
+) -> frozenset[str]:
+    """The mapped group ids worth looking up for ``claims``; empty when a lookup cannot matter."""
+    if not claims.groups_overage or not _bound(mapping, claims, allow_dev_issuer=allow_dev_issuer):
+        return frozenset()
+    return frozenset(entry.value for entry in mapping.entries if entry.claim == "groups")
+
+
+def matching_entries(
+    mapping: ClaimRoleMapping,
+    claims: VerifiedClaims,
+    *,
+    allow_dev_issuer: bool,
+    resolved_groups: frozenset[str] = frozenset(),
 ) -> tuple[ClaimRoleEntry, ...]:
-    """Entries of ``mapping`` that ``claims`` matches, in mapping order; empty when not bound."""
+    """Entries of ``mapping`` that ``claims`` matches, in mapping order; empty when not bound.
+
+    ``resolved_groups`` stand in for the ``groups`` claim of an overage token and are ignored for
+    any other token.
+    """
     if not _bound(mapping, claims, allow_dev_issuer=allow_dev_issuer):
         return ()
     token_roles = frozenset(claims.roles)
     overage = bool(getattr(claims, "groups_overage", False))
-    token_groups = frozenset() if overage else frozenset(g.lower() for g in claims.groups)
+    token_groups = resolved_groups if overage else frozenset(g.lower() for g in claims.groups)
     matched: list[ClaimRoleEntry] = []
     for entry in mapping.entries:
         values = token_roles if entry.claim == "roles" else token_groups

@@ -11,6 +11,9 @@ each token that results in a mapped role appends ONE ``identity.claim_role_appli
   ids. Never a token, a claim list, a group object id or a name: the mapping entry id stands in
   for the group (the audit metadata guard refuses GUID-shaped values anyway).
 
+When a group overage could not be looked up (issue 331), one
+``identity.groups_overage_unresolved`` record per token says so, with the reason code.
+
 "Once per token" is per process (PRP-138 clarification 13): a bounded cache keyed by principal,
 token issued-at and expiry, and the sorted entry ids. A key is remembered only AFTER the append
 succeeded, so a failed write is retried on the next request. A missing audit repository or a failed
@@ -30,7 +33,7 @@ import uuid
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from neurosphere_core.audit import AuditContext, AuditRepository, build_after, make_subject
 from neurosphere_core.audit.chains import domain_audit_chain_id
@@ -40,6 +43,7 @@ from neurosphere_core.auth.scope import (
     ClaimGrantObserver,
     ClaimRoleMapping,
     DomainDirectory,
+    GroupOverageResolver,
     customer_control_domain_id,
 )
 from neurosphere_core.errors import DependencyTransientError
@@ -49,6 +53,7 @@ __all__ = [
     "CLAIM_MAPPING_STATS_ATTRIBUTE",
     "CLAIM_ROLE_APPLIED_OPERATION",
     "DEFAULT_SEEN_TOKENS",
+    "GROUPS_UNRESOLVED_OPERATION",
     "ClaimGrantAuditObserver",
     "ClaimMappingStats",
     "claim_mapping_stats",
@@ -59,6 +64,8 @@ __all__ = [
 
 #: Audit operation of a record written when a mapped role is applied to a token.
 CLAIM_ROLE_APPLIED_OPERATION: Final = "identity.claim_role_applied"
+#: Audit operation of a record written when an overage token's groups could not be looked up.
+GROUPS_UNRESOLVED_OPERATION: Final = "identity.groups_overage_unresolved"
 #: Bound of the once-per-token cache (oldest key evicted first).
 DEFAULT_SEEN_TOKENS: Final = 10_000
 #: ``app.state`` attribute of the :class:`ClaimMappingStats` (absent when no mapping is set).
@@ -133,6 +140,7 @@ def deriver_mapping_options(
     domain_directory: DomainDirectory | None,
     observer: ClaimGrantObserver | None,
     env: str,
+    group_resolver: GroupOverageResolver | None = None,
 ) -> dict[str, Any]:
     """The ``ScopeDeriver`` keyword arguments of the claim role mapping (PRP-138).
 
@@ -147,6 +155,7 @@ def deriver_mapping_options(
         "domain_directory": domain_directory,
         "claim_grant_observer": observer,
         "allow_dev_issuer": env == "local",
+        "group_resolver": group_resolver,
     }
 
 
@@ -208,16 +217,12 @@ class ClaimGrantAuditObserver:
         self._seen: OrderedDict[_SeenKey, None] = OrderedDict()
         self._lock = threading.Lock()
 
+    @staticmethod
     def _key(
-        self,
-        scope: IdentityScope,
-        grants: tuple[ClaimGrant, ...],
-        issued_at: datetime,
-        expires_at: datetime,
+        scope: IdentityScope, what: tuple[str, ...], issued_at: datetime, expires_at: datetime
     ) -> _SeenKey:
         principal = scope.to_contract().principal.principal_pseudonym
-        entries = tuple(sorted({grant.entry_id for grant in grants}))
-        return (str(principal), _epoch(issued_at), _epoch(expires_at), entries)
+        return (str(principal), _epoch(issued_at), _epoch(expires_at), what)
 
     def _already_audited(self, key: _SeenKey) -> bool:
         with self._lock:
@@ -247,9 +252,34 @@ class ClaimGrantAuditObserver:
     ) -> None:
         if not grants:
             return
-        key = self._key(scope, grants, issued_at, expires_at)
+        entries = tuple(sorted({grant.entry_id for grant in grants}))
+        key = self._key(scope, entries, issued_at, expires_at)
         if self._already_audited(key):
             return
+        detail = claim_role_applied_detail(grants, issued_at, expires_at)
+        await self._append(scope, CLAIM_ROLE_APPLIED_OPERATION, "succeeded", detail)
+        self._remember(key)
+        if self._stats is not None:
+            self._stats.add(ClaimMappingStats.APPLIED, len(grants))
+
+    async def on_groups_unresolved(
+        self, scope: IdentityScope, reason: str, issued_at: datetime, expires_at: datetime
+    ) -> None:
+        """One ``failed`` record per token: no group entry was applied, for ``reason``."""
+        # An entry id holds no dot, so this key never equals one of ``on_claim_grants``.
+        key = self._key(scope, (GROUPS_UNRESOLVED_OPERATION,), issued_at, expires_at)
+        if self._already_audited(key):
+            return
+        await self._append(scope, GROUPS_UNRESOLVED_OPERATION, "failed", reason)
+        self._remember(key)
+
+    async def _append(
+        self,
+        scope: IdentityScope,
+        operation: str,
+        result: Literal["succeeded", "failed"],
+        detail: str,
+    ) -> None:
         repository = self._repository()
         if repository is None:
             raise DependencyTransientError(
@@ -260,17 +290,14 @@ class ClaimGrantAuditObserver:
         ctx = AuditContext.from_scope(
             scope,
             correlation_id=f"{_CORRELATION_PREFIX}{uuid.uuid4().hex}",
-            operation=CLAIM_ROLE_APPLIED_OPERATION,
+            operation=operation,
             channel="rest",
         )
         draft = build_after(
             ctx,
             make_subject(control, _ENTITY_DOMAIN),
-            result="succeeded",
+            result=result,
             verified=False,
-            detail=claim_role_applied_detail(grants, issued_at, expires_at),
+            detail=detail,
         )
         await repository.append(chain, draft)
-        self._remember(key)
-        if self._stats is not None:
-            self._stats.add(ClaimMappingStats.APPLIED, len(grants))
