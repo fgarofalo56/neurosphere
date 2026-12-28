@@ -155,7 +155,10 @@
         "owner": "PRP-58"
       }
     },
-    "/admin/system": { "allowed": { "reason": "status panel with no list", "owner": "PRP-53" } },
+    "/admin/system": {
+      "content": "system-summary",
+      "allowed": { "reason": "status panel with no list", "owner": "PRP-53" }
+    },
     "/audit": {
       "rows": "audit-row",
       "allowed": {
@@ -247,6 +250,7 @@
       "allowed": { "reason": "no latency series before the first gateway read", "owner": "PRP-139" }
     },
     "/deploy": {
+      "content": "step-title",
       "allowed": { "reason": "scan form; no API call until a scan is submitted", "owner": "PRP-8" }
     },
     "/deploy/capabilities": {

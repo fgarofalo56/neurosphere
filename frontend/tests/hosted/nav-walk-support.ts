@@ -191,6 +191,10 @@ export interface PageProbe {
   readonly notConfigured: boolean;
   readonly errorBoundary: boolean;
   readonly hasHeading: boolean;
+  /** False when the network never went idle: the page was read while still loading. */
+  readonly settled: boolean;
+  /** False when the page's `content` test id never rendered; true when none is expected. */
+  readonly hasContent: boolean;
 }
 
 /** Reads what the page shows once it has settled. */
@@ -200,13 +204,26 @@ export async function probePage(page: Page, expectation: NavExpectation): Promis
     .waitFor({ timeout: 30_000 })
     .then(() => true)
     .catch(() => false);
-  await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+  const settled = await page
+    .waitForLoadState("networkidle", { timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  const hasContent =
+    expectation.content === undefined ||
+    (await page
+      .getByTestId(expectation.content)
+      .first()
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false));
   const settle = [
     "[data-slot='empty-state']",
     "[data-testid='error-state']",
     ...(expectation.rows === undefined ? [] : [`[data-testid='${expectation.rows}']`]),
     ...(expectation.empty === undefined ? [] : [`[data-testid='${expectation.empty}']`]),
   ].join(", ");
+  // A timeout here is not swallowed into a pass: the row and empty-marker rules in `judge` fail
+  // zero rows without a marker unless the entry records why.
   if (expectation.rows !== undefined) {
     await page
       .locator(settle)
@@ -236,6 +253,8 @@ export async function probePage(page: Page, expectation: NavExpectation): Promis
     notConfigured: NOT_CONFIGURED.test(text),
     errorBoundary: boundary,
     hasHeading,
+    settled,
+    hasContent,
   };
 }
 
@@ -259,6 +278,8 @@ export function judge(
 
   if (!probe.hasHeading) failures.push("no page heading rendered");
   if (probe.errorBoundary) failures.push("error boundary or error state shown");
+  if (!probe.settled) failures.push("page never settled (network not idle), so it was not judged");
+  if (!probe.hasContent) failures.push(`no ${String(expectation.content)} content rendered`);
 
   if (probe.notConfigured) {
     if (allowed?.not_configured === true) {
@@ -308,6 +329,10 @@ export function judge(
         } else if (!probe.sourceAware) {
           failures.push("empty state is not the source-aware one (PRP-139)");
         } else {
+          // PRP-82 allows an empty state only for a source that is not connected or OPEN, so a
+          // connected source with no data is written down as OPEN.
+          const open = own.filter((s) => s.state === "connected_no_data").map((s) => s.source);
+          if (open.length > 0) reasons.push(`OPEN: connected_no_data for ${open.join(", ")}`);
           reasons.push(
             `empty, source-aware: ${own.map((s) => `${s.source}=${String(s.state)}`).join(", ")}`,
           );
