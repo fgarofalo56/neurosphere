@@ -1,13 +1,17 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { InteractionStatus, type IPublicClientApplication } from "@azure/msal-browser";
 import { MsalProvider, useIsAuthenticated, useMsal } from "@azure/msal-react";
-import type { AuthConfig } from "./config";
-import { createMsalInstance } from "./msal";
-import { registerTokenSource } from "./token";
+import { createAuthClient, type AuthClient, type IdentitySource } from "./AuthClient";
+import { createMsalAuthClient, type MsalAuthClient } from "./msal";
+import { OidcAuthProvider } from "./OidcAuthProvider";
+import type { OidcAuthClient } from "./oidcClient";
+import { registerAuthClient } from "./token";
 
 export interface AuthProviderProps {
-  readonly config: AuthConfig;
+  readonly config: IdentitySource;
   readonly children: ReactNode;
+  /** Test seam: a prepared client. Used only when its kind is the one `config` asks for. */
+  readonly client?: AuthClient | undefined;
   /** Test seam: inject a mocked MSAL instance. Production omits it. */
   readonly instance?: IPublicClientApplication | undefined;
   /** Shown while sign-in is in progress. */
@@ -46,13 +50,45 @@ function AuthGate({
   return <>{authenticated ? children : fallback}</>;
 }
 
-export function AuthProvider({ config, children, instance, fallback = null }: AuthProviderProps) {
-  const msal = useMemo(() => instance ?? createMsalInstance(config), [instance, config]);
+function chooseClient(
+  config: IdentitySource,
+  prepared: AuthClient | undefined,
+  instance: IPublicClientApplication | undefined,
+): AuthClient {
+  const kind = config.identity?.kind ?? "entra";
+  if (prepared?.kind === kind) return prepared;
+  if (kind === "entra" && instance !== undefined) return createMsalAuthClient(config, instance);
+  return createAuthClient(config);
+}
 
-  useEffect(() => registerTokenSource(msal, config.apiScope), [msal, config.apiScope]);
+/** `kind` decides: the two factories are the only makers of an `AuthClient`. */
+function isOidc(client: AuthClient): client is OidcAuthClient {
+  return client.kind === "oidc";
+}
 
+export function AuthProvider({
+  config,
+  children,
+  client: prepared,
+  instance,
+  fallback = null,
+}: AuthProviderProps) {
+  const client = useMemo(
+    () => chooseClient(config, prepared, instance),
+    [config, prepared, instance],
+  );
+
+  useEffect(() => registerAuthClient(client), [client]);
+
+  if (isOidc(client)) {
+    return (
+      <OidcAuthProvider client={client} fallback={fallback}>
+        {children}
+      </OidcAuthProvider>
+    );
+  }
   return (
-    <MsalProvider instance={msal}>
+    <MsalProvider instance={(client as MsalAuthClient).instance}>
       <AuthGate apiScope={config.apiScope} fallback={fallback}>
         {children}
       </AuthGate>

@@ -43,6 +43,99 @@ describe("parseConfig", () => {
   });
 });
 
+describe("identity block (PRP-93)", () => {
+  const base = { cloud: "commercial", apiBaseUrl: "https://api.example.test" };
+  const oidc = {
+    kind: "oidc",
+    authority: "https://idp.example.test/realms/ns",
+    clientId: "ns-web",
+    scope: "openid profile",
+    redirectPath: "/signed-in",
+  };
+
+  function problemsOf(raw: unknown): readonly string[] {
+    try {
+      parseConfig(raw);
+    } catch (error) {
+      if (error instanceof ConfigError) return error.problems;
+      throw error;
+    }
+    return [];
+  }
+
+  it("leaves a legacy config exactly as it was", () => {
+    expect(parseConfig(valid)).toEqual(valid);
+  });
+
+  it("reads kind entra into the fields MSAL uses", () => {
+    const identity = { kind: "entra", tenantId: "t", clientId: "c" };
+    expect(parseConfig({ ...base, apiScope: "api://x/access", identity })).toMatchObject({
+      tenantId: "t",
+      clientId: "c",
+      apiScope: "api://x/access",
+      identity,
+    });
+  });
+
+  it("reads kind oidc without any Entra field", () => {
+    expect(parseConfig({ ...base, identity: oidc })).toEqual({
+      ...base,
+      tenantId: "",
+      clientId: "ns-web",
+      apiScope: "openid profile",
+      identity: oidc,
+    });
+  });
+
+  it("defaults the redirect path to the start page", () => {
+    const identity = { ...oidc, redirectPath: undefined };
+    expect(parseConfig({ ...base, identity }).identity).toMatchObject({ redirectPath: "/" });
+  });
+
+  it("allows an http issuer on this machine only", () => {
+    const at = (authority: string) => problemsOf({ ...base, identity: { ...oidc, authority } });
+    expect(at("http://127.0.0.1:28080/realms/ns")).toEqual([]);
+    expect(at("http://idp.example.test/realms/ns")).toHaveLength(1);
+    expect(at("http://127.0.0.1.evil.example/")).toHaveLength(1);
+  });
+
+  it.each([
+    ["not an object", "oidc", /"identity" must be an object/],
+    ["unknown kind", { kind: "saml" }, /identity.kind/],
+    ["no kind", { ...oidc, kind: undefined }, /identity.kind/],
+    ["no authority", { ...oidc, authority: "" }, /identity.authority/],
+    ["authority not a URL", { ...oidc, authority: "idp" }, /identity.authority/],
+    ["script authority", { ...oidc, authority: "javascript:alert(1)" }, /identity.authority/],
+    [
+      "authority with query",
+      { ...oidc, authority: "https://i.example/?a=b" },
+      /identity.authority/,
+    ],
+    ["authority with user", { ...oidc, authority: "https://u@i.example/" }, /identity.authority/],
+    ["no client id", { ...oidc, clientId: 5 }, /identity.clientId/],
+    ["no openid scope", { ...oidc, scope: "profile" }, /openid/],
+    ["foreign redirect", { ...oidc, redirectPath: "//evil.example" }, /identity.redirectPath/],
+    ["absolute redirect", { ...oidc, redirectPath: "https://e.example" }, /identity.redirectPath/],
+    [
+      "long redirect segment with a bad last character",
+      { ...oidc, redirectPath: `/${"a".repeat(60)}?` },
+      /identity.redirectPath/,
+    ],
+    ["redirect with an empty segment", { ...oidc, redirectPath: "/a//b" }, /identity.redirectPath/],
+    ["entra without tenant", { kind: "entra", clientId: "c" }, /identity.tenantId/],
+  ])("reports %s once", (_name, identity, message) => {
+    const problems = problemsOf({ ...base, apiScope: "s", identity });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(message);
+  });
+
+  it("refuses oidc in the government cloud", () => {
+    expect(problemsOf({ ...base, cloud: "government", identity: oidc })).toEqual([
+      '"identity.kind" "oidc" is not available with "cloud" "government"',
+    ]);
+  });
+});
+
 describe("loadConfig", () => {
   it("loads a valid config", async () => {
     await expect(loadConfig(fetchOf(valid), "/config.json", {})).resolves.toMatchObject({

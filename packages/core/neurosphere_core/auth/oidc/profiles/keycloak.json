@@ -1,0 +1,17 @@
+{
+  "name": "keycloak",
+  "evidence": "Observed on 2026-12-28 with quay.io/keycloak/keycloak:26.8.2 and the realm in infra/compose/portable/keycloak/realm.json.",
+  "settings": {
+    "AUDIENCE_MODE": "aud",
+    "SUBJECT_CLAIM": "sub",
+    "CLIENT_ID_CLAIM": "azp",
+    "ROLES_CLAIM": "realm_access.roles",
+    "GROUPS_CLAIM": "groups",
+    "SCOPES_CLAIM": "scope",
+    "REQUIRED_CLAIMS": "typ=Bearer",
+    "REQUIRE_NBF": "false"
+  },
+  "unverified": [
+    "a customer-operated realm (own mappers, client scopes or signing keys)"
+  ]
+}

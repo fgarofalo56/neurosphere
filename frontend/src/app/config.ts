@@ -8,12 +8,27 @@ import type { ThemeName } from "../design-system/tokens";
 export const CLOUDS = ["commercial", "government"] as const;
 export type Cloud = (typeof CLOUDS)[number];
 
+/** The `identity` block (PRP-93): which sign-in this deployment uses. */
+export type IdentityConfig =
+  | { readonly kind: "entra"; readonly tenantId: string; readonly clientId: string }
+  | {
+      readonly kind: "oidc";
+      /** Issuer URL; https, or http on this machine for local development. */
+      readonly authority: string;
+      readonly clientId: string;
+      readonly scope: string;
+      readonly redirectPath: string;
+    };
+
 export interface AppConfig {
   readonly cloud: Cloud;
+  /** Entra tenant; empty when `identity.kind` is `oidc`. */
   readonly tenantId: string;
   readonly clientId: string;
   readonly apiBaseUrl: string;
   readonly apiScope: string;
+  /** Absent when config.json has only the top-level `tenantId` and `clientId`: that is Entra. */
+  readonly identity?: IdentityConfig;
   /** Deployment default theme pack id. Presentation only; a user's saved choice wins. */
   readonly defaultThemePack?: string;
   /** Deployment default theme mode. Presentation only; a user's saved choice wins. */
@@ -35,6 +50,8 @@ export class ConfigError extends Error {
 }
 
 const STRING_FIELDS = ["tenantId", "clientId", "apiBaseUrl", "apiScope"] as const;
+const DEFAULT_REDIRECT_PATH = "/";
+const LOOPBACK_HOSTS: readonly string[] = ["127.0.0.1", "localhost", "[::1]"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,10 +61,99 @@ function isCloud(value: unknown): value is Cloud {
   return typeof value === "string" && (CLOUDS as readonly string[]).includes(value);
 }
 
+/** An issuer URL the browser may be sent to: https, or http on a loopback host. */
+function isAuthority(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  const secure =
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname));
+  return secure && !/[?#\s]/.test(value) && url.username === "" && url.password === "";
+}
+
+/** One absolute path of this origin: no scheme-relative `//host`, query, fragment or escape. */
+function isRedirectPath(value: string): boolean {
+  // Each segment is matched once, so a long segment with a bad last character fails in linear time.
+  return /^\/(?:[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?)?$/.test(value);
+}
+
+/** Validates the `identity` block; `undefined` when absent or after reporting its problems. */
+function parseIdentity(
+  raw: unknown,
+  cloud: unknown,
+  problems: string[],
+): IdentityConfig | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) {
+    problems.push('"identity" must be an object');
+    return undefined;
+  }
+  const before = problems.length;
+  const text = (field: string): string => {
+    const value = raw[field];
+    if (typeof value === "string" && value.trim() !== "") return value.trim();
+    problems.push(`"identity.${field}" must be a non-empty string`);
+    return "";
+  };
+  if (raw["kind"] === "entra") {
+    const identity = {
+      kind: "entra",
+      tenantId: text("tenantId"),
+      clientId: text("clientId"),
+    } as const;
+    return problems.length === before ? identity : undefined;
+  }
+  if (raw["kind"] !== "oidc") {
+    problems.push('"identity.kind" must be "entra" or "oidc"');
+    return undefined;
+  }
+  if (cloud === "government") {
+    problems.push('"identity.kind" "oidc" is not available with "cloud" "government"');
+  }
+  const authority = text("authority");
+  if (authority !== "" && !isAuthority(authority)) {
+    problems.push('"identity.authority" must be an https URL without query or fragment');
+  }
+  const clientId = text("clientId");
+  const scope = text("scope");
+  if (scope !== "" && !scope.split(/\s+/).includes("openid")) {
+    problems.push('"identity.scope" must include "openid"');
+  }
+  const redirectPath =
+    raw["redirectPath"] === undefined ? DEFAULT_REDIRECT_PATH : text("redirectPath");
+  if (redirectPath !== "" && !isRedirectPath(redirectPath)) {
+    problems.push('"identity.redirectPath" must be a plain path that starts with "/"');
+  }
+  return problems.length === before
+    ? { kind: "oidc", authority, clientId, scope, redirectPath }
+    : undefined;
+}
+
+/** The top-level sign-in fields that an `identity` block replaces, whichever kind it names. */
+function topLevelFromIdentity(raw: Record<string, unknown>): Record<string, unknown> {
+  const identity = raw["identity"];
+  if (!isRecord(identity)) return raw;
+  if (identity["kind"] === "entra") {
+    return { ...raw, tenantId: identity["tenantId"], clientId: identity["clientId"] };
+  }
+  return { ...raw, clientId: identity["clientId"], apiScope: identity["scope"] };
+}
+
 /** Validates an untrusted value into an AppConfig, or throws ConfigError listing every problem. */
-export function parseConfig(raw: unknown): AppConfig {
-  if (!isRecord(raw)) throw new ConfigError(["config must be a JSON object"]);
+export function parseConfig(input: unknown): AppConfig {
+  if (!isRecord(input)) throw new ConfigError(["config must be a JSON object"]);
   const problems: string[] = [];
+  const identity = parseIdentity(input["identity"], input["cloud"], problems);
+  const raw = topLevelFromIdentity(input);
+  // Fields the identity block supplies (or, for oidc, that do not apply) are reported above only.
+  const block = input["identity"];
+  let covered: readonly string[] = [];
+  if (isRecord(block) && block["kind"] === "entra") covered = ["tenantId", "clientId"];
+  else if (block !== undefined) covered = ["tenantId", "clientId", "apiScope"];
 
   if (raw["cloud"] === undefined) {
     problems.push('"cloud" is required (commercial or government)');
@@ -59,7 +165,7 @@ export function parseConfig(raw: unknown): AppConfig {
   for (const field of STRING_FIELDS) {
     const value = raw[field];
     if (typeof value !== "string" || value.trim() === "") {
-      problems.push(`"${field}" must be a non-empty string`);
+      if (!covered.includes(field)) problems.push(`"${field}" must be a non-empty string`);
     } else {
       strings[field] = value.trim();
     }
@@ -89,10 +195,11 @@ export function parseConfig(raw: unknown): AppConfig {
 
   return {
     cloud,
-    tenantId: strings["tenantId"] ?? "",
+    tenantId: identity?.kind === "oidc" ? "" : (strings["tenantId"] ?? ""),
     clientId: strings["clientId"] ?? "",
     apiBaseUrl: strings["apiBaseUrl"] ?? "",
     apiScope: strings["apiScope"] ?? "",
+    ...(identity === undefined ? {} : { identity }),
     ...(isThemePackId(themePack) ? { defaultThemePack: themePack } : {}),
     ...(isThemeName(themeMode) ? { defaultThemeMode: themeMode } : {}),
     ...(isUiStyleId(uiStyle) ? { defaultUiStyle: uiStyle } : {}),

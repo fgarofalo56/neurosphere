@@ -37,6 +37,7 @@ from neurosphere_core.actions.platform_control._common import (
     not_found,
     principal_id,
     require_evidence,
+    require_intent_domain,
     require_kind,
     stale,
     token_field,
@@ -296,6 +297,7 @@ class EnforcementModeChangeHandler:
             )
         version_after = token_field(body, "version_after", int)
         stored = await self._load(ctx, binding_id)
+        require_intent_domain(ctx, stored.binding.domain_id.root)
         if stored.version != version_after or _mode_of(stored) == prior:
             # Already rolled back, or a later change moved the binding: undoing it would be wrong.
             return RollbackOutcome(target=target, status="not_needed")

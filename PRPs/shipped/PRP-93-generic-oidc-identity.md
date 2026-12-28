@@ -1,6 +1,10 @@
 ---
 name: PRP-93-generic-oidc-identity
-status: backlog
+status: shipped
+shipped: 2026-12-28
+pr: 739
+started: 2026-12-28
+execution: session
 priority: P3
 order: 84
 review: required
@@ -33,16 +37,16 @@ Out of scope: workload identity, secret readers and IAM tokens (PRP-94); Helm va
 - Token roles are not an authorization input today (no consumer of `VerifiedClaims.roles` or `.groups` in `packages/core` or `services/api`; scope comes from `PolicyRepository` in `derivation.py:159-205`). The OIDC path must keep it that way, so a role claim injected by a misconfigured IdP grants nothing.
 
 ## Acceptance criteria
-- [ ] Given `NS_AUTH_PROVIDER` unset or `entra`, Then every existing JWT, scope, authz and realtime suite passes unchanged and the Entra validator, config and claims behave byte-for-byte as before (golden test over a fixed token set: same accept/reject and same reason codes).
-- [ ] Given `NS_AUTH_PROVIDER=oidc` and a complete `NS_AUTH_OIDC_*` configuration, When a token signed by the configured issuer with an allowed audience arrives, Then the API returns `VerifiedClaims` with `issuer_kind="oidc"`, `tenant_id` = the configured tenant label, `object_id` = the mapped subject, and the request is authorized only by what the policy store grants that pseudonymous principal.
-- [ ] Rejections (401, one body, reason code only, never token content): issuer not exactly equal; audience not in the list (or, in `client_id` mode, client id not in the list); `alg` other than RS256 including `none`, HS256 signed with the public key, and a `kid` not in the pinned JWKS; expired, not yet valid, or missing `exp`/`nbf`/`iat`; missing or non-string subject; tenant claim configured and missing or different; a required exact-value claim (for example `token_use=access`) missing or different; a mapped list claim that is not a list of strings.
-- [ ] Configuration fails closed at startup (component `authz` disabled with a reason code, never a permissive default): missing issuer, JWKS URI, audiences or client ids, tenant label or subject claim; JWKS URI not `https` or not on the issuer's origin (unless an explicit allowlisted origin is configured); `http` issuer outside `NS_ENV=local`; wildcard audience; `NS_AUTH_PROVIDER=oidc` with `NS_CLOUD=government`.
-- [ ] Role-claim injection: a valid OIDC token carrying `roles: ["Admin"]` (and the Keycloak and Cognito group claim shapes) for a principal with no policy assignment gets 403 on an admin route and appears as a denial record; token roles and groups never change the derived `IdentityScope`.
-- [ ] The dev issuer stays local-only exactly as today (`config.py` `_dev_issuer_local_only`); the OIDC config cannot be used to smuggle a dev issuer in any other environment.
-- [ ] The MCP server verifier (`services/api/neurosphere_api/mcp/server/verifier.py:45-90`) and the realtime gateway (`services/api/neurosphere_api/realtime/gateway.py:234-240`) accept OIDC tokens through the same authenticator with no code path of their own; stdio MCP still accepts only the dev issuer.
-- [ ] Workers on an OIDC deployment build their own `VerifiedClaims` with `issuer_kind="oidc"` and the configured tenant label; the pseudonymous principal id equals the one the API derives for the same subject (shared pseudonym key).
-- [ ] Keycloak conformance: against the local container realm, the suite covers a good token, wrong issuer, wrong audience, algorithm confusion, expired, missing subject and role-claim injection; Cognito and an optional customer IdP are configuration profiles tested with recorded metadata documents and locally signed tokens.
-- [ ] Frontend: runtime config `identity.kind` selects `entra` (MSAL, unchanged behaviour and visuals) or `oidc` (authorization code with PKCE through `oidc-client-ts`); invalid identity config shows the existing configuration error page; vitest, typecheck, lint and the e2e suite pass for both kinds on the mock API; no token is written to `localStorage` (session storage or memory only, as MSAL is configured today).
+- [x] Given `NS_AUTH_PROVIDER` unset or `entra`, Then every existing JWT, scope, authz and realtime suite passes unchanged and the Entra validator, config and claims behave byte-for-byte as before (golden test over a fixed token set: same accept/reject and same reason codes).
+- [x] Given `NS_AUTH_PROVIDER=oidc` and a complete `NS_AUTH_OIDC_*` configuration, When a token signed by the configured issuer with an allowed audience arrives, Then the API returns `VerifiedClaims` with `issuer_kind="oidc"`, `tenant_id` = the configured tenant label, `object_id` = the mapped subject, and the request is authorized only by what the policy store grants that pseudonymous principal.
+- [x] Rejections (401, one body, reason code only, never token content): issuer not exactly equal; audience not in the list (or, in `client_id` mode, client id not in the list); `alg` other than RS256 including `none`, HS256 signed with the public key, and a `kid` not in the pinned JWKS; expired, not yet valid, or missing `exp`/`nbf`/`iat`; missing or non-string subject; tenant claim configured and missing or different; a required exact-value claim (for example `token_use=access`) missing or different; a mapped list claim that is not a list of strings.
+- [x] Configuration fails closed at startup (component `authz` disabled with a reason code, never a permissive default): missing issuer, JWKS URI, audiences or client ids, tenant label or subject claim; JWKS URI not `https` or not on the issuer's origin (unless an explicit allowlisted origin is configured); `http` issuer outside `NS_ENV=local`; wildcard audience; `NS_AUTH_PROVIDER=oidc` with `NS_CLOUD=government`.
+- [x] Role-claim injection: a valid OIDC token carrying `roles: ["Admin"]` (and the Keycloak and Cognito group claim shapes) for a principal with no policy assignment gets 403 on an admin route and appears as a denial record; token roles and groups never change the derived `IdentityScope`.
+- [x] The dev issuer stays local-only exactly as today (`config.py` `_dev_issuer_local_only`); the OIDC config cannot be used to smuggle a dev issuer in any other environment.
+- [x] The MCP server verifier (`services/api/neurosphere_api/mcp/server/verifier.py:45-90`) and the realtime gateway (`services/api/neurosphere_api/realtime/gateway.py:234-240`) accept OIDC tokens through the same authenticator with no code path of their own; stdio MCP still accepts only the dev issuer.
+- [x] Workers on an OIDC deployment build their own `VerifiedClaims` with `issuer_kind="oidc"` and the configured tenant label; the pseudonymous principal id equals the one the API derives for the same subject (shared pseudonym key).
+- [x] Keycloak conformance: against the local container realm, the suite covers a good token, wrong issuer, wrong audience, algorithm confusion, expired, missing subject and role-claim injection; Cognito and an optional customer IdP are configuration profiles tested with recorded metadata documents and locally signed tokens.
+- [x] Frontend: runtime config `identity.kind` selects `entra` (MSAL, unchanged behaviour and visuals) or `oidc` (authorization code with PKCE through `oidc-client-ts`); invalid identity config shows the existing configuration error page; vitest, typecheck, lint and the e2e suite pass for both kinds on the mock API; no token is written to `localStorage` (session storage or memory only, as MSAL is configured today).
 - PRP exit: touched suites, `tests/security/authz`, ruff, pyright, frontend gates and `validate_planning.py` pass; the Keycloak conformance run passes locally with output recorded; PR open with CI green.
 
 ## Clarifications (decided)
@@ -248,25 +252,35 @@ Several providers at once; group-to-role synchronisation from token claims into 
 - [x] Every item has owned files declared
 - [x] Every item has acceptance criteria and pattern references
 - [x] Gates are executable commands, not intentions
-- [ ] All clarification questions are decided, not guessed (D-1 and D-2 were decided by the owner 2026-11-16; rows 3 and 4 (owner decisions D-6 and D-3 in PRP-85) and the UNVERIFIED provider facts in rows 6 and 8 need owner confirmation or item-5 observation)
+- [x] All clarification questions are decided, not guessed (D-1 and D-2 were decided by the owner 2026-11-16; rows 3 and 4 (owner decisions D-6 and D-3 in PRP-85) and the UNVERIFIED provider facts in rows 6 and 8 need owner confirmation or item-5 observation)
 
 ## Execution state
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
-| 1 | todo | | |
-| 2 | todo | | |
-| 3 | todo | | |
-| 4 | todo | | |
-| 5 | todo | | |
-| 6 | todo | | |
-| 7 | todo | | |
-| 8 | todo | | |
+| 1 | merged | 7a7a48f7, 8aca4e25 | Golden written and committed before any other change: 47 cases. 2026-12-28 |
+| 2 | merged | 8aca4e25 | 47 named configuration refusals, each with its reason code. 2026-12-28 |
+| 3 | merged | 8aca4e25 | 52 named token refusals in `aud` mode, 4 in `client_id` mode, algorithm confusion in its own file. Snyk: no new finding. 2026-12-28 |
+| 4 | merged | 8aca4e25, f6e7b4d3 | The PRP-87 seam has no authenticator port, so `runtime/builders/authz.py` was edited. The orchestrator approved the MCP edits. 2026-12-28 |
+| 5 | merged | f6e7b4d3 | Keycloak 26.8.2 container: 16 of 16. Fixture issuer and broken validators: 12 of 12. 2026-12-28 |
+| 6 | merged | bd3e77a6 | `oidc-client-ts` 3.5.0, Apache-2.0; licence gate passes with 638 dependencies. 2026-12-28 |
+| 7 | merged | bd3e77a6 | The spec runs the real `oidc-client-ts` client against a fake provider made of Playwright routes. 2026-12-28 |
+| 8 | merged | close-out commit | Runbook, changelog, planning files. `openapi.json` is unchanged. 2026-12-28 |
 
 ## Completion note (filled at ship)
-- Date and PR:
+- Date and PR: 2026-12-28, PR #739 (branch `prp-93-generic-oidc`).
 - Deviations:
-- Descoped items:
-- OPEN gates:
-- Env vars for the operator:
-- Follow-up issues:
-- Product check (can an operator configure and use it without editing files or calling raw APIs?):
+  1. `NS_AUTH_OIDC_REQUIRE_NBF` is a new setting that is not in the PRP-85 registry. Criterion 3 refuses a token without `nbf`, and Keycloak 26.8.2 access tokens have none (observed), so a literal reading would refuse every Keycloak user. The default stays `true`; the two profiles set it to `false`, and then `iat` is the lower bound. A present `nbf` is always checked.
+  2. `services/api/neurosphere_api/runtime/builders/authz.py` was edited, as item 4 allows: the PRP-87 seam has no port for the authenticator.
+  3. `runtime/builders/mcp.py`, `mcp/server/factory.py` and `mcp/server/settings.py` were edited outside the ownership list. The MCP builder required a GUID tenant and always built an Entra validator, so criterion 7 needed it. The orchestrator approved this on 2026-12-28; the Entra lines are unchanged.
+  4. Two frontend tests outside the list changed because the seam changed: `src/app/domain.test.tsx` and `src/app/providers-theme.test.tsx`, setup lines only.
+  5. A refused configuration shows component state `failed`, the state the shipped registry uses, not `disabled` as criterion 4 words it.
+  6. A token role mapping (`NS_AUTH_ROLE_MAPPINGS`, PRP-138, newer than this PRP's text) is refused with the `oidc` provider.
+  7. An Entra authority is refused as an OIDC issuer, so the generic path cannot stand in for the strict one.
+  8. In `client_id` mode a token that carries `aud` is refused.
+  9. The conformance files are named `test_oidc_fixture_issuer.py`, `test_oidc_keycloak.py` and `test_oidc_broken.py`, because the runner finds suites by the ending `_keycloak.py`.
+  10. An absent roles or groups claim is read as an empty list. Neither grants anything.
+- Descoped items: none.
+- OPEN gates: Cognito sign-in and token validation against a real user pool (its profile stays UNVERIFIED), a customer-operated Keycloak realm, a browser sign-in against a real provider (the e2e provider is a fake), any Google identity option, sign-in on EKS or GKE through the chart. All belong to PRP-98, the chart part to PRP-96.
+- Env vars for the operator: `NS_AUTH_PROVIDER`, `NS_AUTH_OIDC_ISSUER`, `NS_AUTH_OIDC_JWKS_URI`, `NS_AUTH_OIDC_JWKS_ALLOWED_ORIGIN`, `NS_AUTH_OIDC_AUDIENCE_MODE`, `NS_AUTH_OIDC_AUDIENCES`, `NS_AUTH_OIDC_CLIENT_ID_CLAIM`, `NS_AUTH_OIDC_CLIENT_IDS`, `NS_AUTH_OIDC_TENANT_LABEL`, `NS_AUTH_OIDC_TENANT_CLAIM`, `NS_AUTH_OIDC_SUBJECT_CLAIM`, `NS_AUTH_OIDC_ROLES_CLAIM`, `NS_AUTH_OIDC_GROUPS_CLAIM`, `NS_AUTH_OIDC_SCOPES_CLAIM`, `NS_AUTH_OIDC_IDENTITY_TYPE_CLAIM`, `NS_AUTH_OIDC_APP_IDENTITY_VALUES`, `NS_AUTH_OIDC_REQUIRED_CLAIMS`, `NS_AUTH_OIDC_REQUIRE_NBF`, `NS_AUTH_OIDC_LEEWAY_SECONDS`. The web application reads the `identity` block of `config.json`.
+- Follow-up issues: none filed; proposed in the PR report: a first administrator for an OIDC deployment, the remembered domain on OIDC (`frontend/src/app/domain.tsx` reads MSAL only), `NS_AUTH_OIDC_REQUIRE_NBF` in the ADR-0010 registry and the PRP-96 values.
+- Product check (can an operator configure and use it without editing files or calling raw APIs?): no. Sign-in works, but nothing creates the first administrator of an OIDC deployment, the web image renders `config.json` for Entra only (mount one until PRP-96), and outside `NS_ENV=local` the pseudonym key still needs an Azure Key Vault reference (PRP-94). `docs/runbooks/identity-oidc.md` says so.

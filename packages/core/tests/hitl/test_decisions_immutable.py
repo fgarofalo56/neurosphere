@@ -54,7 +54,7 @@ def test_decision_log_refuses_update_and_delete(name: str) -> None:
 
 def test_decision_surfaces_have_no_mutating_method() -> None:
     log_public = {n for n, _ in inspect.getmembers(DecisionLog) if not n.startswith("_")}
-    assert log_public == {"append", "get", "list_for_item", *_REFUSED}
+    assert log_public == {"append", "audit_id_of", "get", "list_for_item", *_REFUSED}
     store_public = {n for n in vars(DecisionStore) if not n.startswith("_")}
     assert store_public == {"create", "get", "list_for_item"}
 

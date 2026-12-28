@@ -1,5 +1,5 @@
-import { useMsal } from "@azure/msal-react";
 import { parseRoles, rolesLabel, type NsRole } from "./roles";
+import { useAccount } from "./useAccount";
 
 export interface RolesView {
   readonly roles: readonly NsRole[];
@@ -12,8 +12,6 @@ export interface RolesView {
  * Claims never grant access; the API decides authorization server-side.
  */
 export function useRoles(): RolesView {
-  const { instance, accounts } = useMsal();
-  const account = instance.getActiveAccount() ?? accounts[0] ?? null;
-  const roles = parseRoles(account?.idTokenClaims?.["roles"]);
+  const roles = parseRoles(useAccount()?.roles);
   return { roles, label: rolesLabel(roles), hasRoles: roles.length > 0 };
 }
