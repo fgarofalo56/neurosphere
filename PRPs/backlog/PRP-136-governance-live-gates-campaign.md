@@ -263,7 +263,7 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 | 15 | todo | | approved 2026-12-27, cap USD 2. Hosted accepts only the bare client id as audience; app-only tokens need a policy-store viewer assignment, not an app role; waiting on the owner app and test repository |
 | 16 | todo | | approved 2026-12-27, cap USD 0. Hosted has no alerting role (owner chose not to add it) and one identity only, so no incident and no second approver: expected OPEN (not run) |
 | 17 | merged | prp-136-governance-live-gates | OPEN (not run): owner declined 2026-12-27 (no live script, #687 open). docs/evidence/governance/embedding-OPEN-20261228.md |
-| 18 | todo | | serial-after PRP-64. 2026-12-27: PRP-64 close-out is on main, unblocked |
+| 18 | todo | | serial-after PRP-64. 2026-12-27: PRP-64 close-out is on main, unblocked. Teardown owed at close-out (owner said 2026-12-27 to create what the run needs): remove connector_runner from hosted NS_WORKER_ROLES (added 2026-12-28 03:07Z, workers healthy after restart; temp/campaign/add-roles.sh remove); delete the throwaway test user ns-steward-b (created 2026-12-28 with the domain_steward app role; temp/campaign/create-steward-b.sh delete); revoke any worker-identity Graph permission granted for items 7, 10, 14 (temp/campaign/grant-worker-graph.sh revoke; none granted yet) |
 
 ## Completion note (filled at ship)
 - Date, PR:
