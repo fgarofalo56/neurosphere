@@ -23,7 +23,10 @@ from neurosphere_connector.vault import SecretValue
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.cloud import CloudName, profile_for
 
-from neurosphere_workers.connector_config.keyvault import CredentialFactory, WorkloadCredential
+from neurosphere_workers.connector_config.keyvault import (
+    CredentialFactory,
+    managed_identity_factory,
+)
 from neurosphere_workers.connector_runner.reasons import SCOPE_NOT_DECLARED, TOKEN_UNAVAILABLE
 
 __all__ = ["CredentialFactory", "ManagedIdentityTokens", "managed_identity_factory"]
@@ -32,16 +35,6 @@ __all__ = ["CredentialFactory", "ManagedIdentityTokens", "managed_identity_facto
 _RENEW_BEFORE_SECONDS: Final = 120
 #: A single token request is abandoned after this long.
 _TOKEN_TIMEOUT_SECONDS: Final = 30.0
-
-
-def managed_identity_factory(authority: str, client_id: str | None, /) -> WorkloadCredential:
-    """The managed identity itself: the system-assigned one when ``client_id`` is ``None``.
-
-    On AKS the SDK uses the pod's workload identity, ``AZURE_CLIENT_ID`` when no id is given.
-    """
-    from azure.identity import ManagedIdentityCredential
-
-    return ManagedIdentityCredential(client_id=client_id, authority=authority)
 
 
 class ManagedIdentityTokens:
