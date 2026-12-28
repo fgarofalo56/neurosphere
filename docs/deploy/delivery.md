@@ -31,7 +31,8 @@ The diagram source was rendered locally with the mermaid-cli package (version 12
 
 | Job | Environment | Permissions | What it does |
 |---|---|---|---|
-| `resolve` | none | `contents: read` | Checks the trigger (a `push` run of `release` that succeeded, or a manual run on `main`), validates the tag as SemVer, requires the tag commit to be an ancestor of `main`, requires the GitHub Release to exist, and fixes the date-derived parameters (delete-after date, budget start) once so plan and apply agree. |
+| `resolve` | none | `contents: read` | Checks the trigger (a `push` run of `release` that succeeded, or a manual run on `main`), validates the tag as SemVer, requires the tag commit to be an ancestor of `main`, and fixes the date-derived parameters (delete-after date, budget start) once so plan and apply agree. |
+| `find-release` | none | `contents: write` | Fails unless the tag has a GitHub Release. The release is still a draft here and GitHub shows drafts only to a token that can write, so this is its own job: nothing is checked out and it makes one read call. |
 | `plan` | `hosted-demo-plan` | `id-token: write`, `contents: read` | Logs in, runs `hosted_demo.py plan`, writes the plan sha256 and the change counts to the job summary, uploads the scrubbed evidence for 7 days. |
 | `apply` | `hosted-demo` (required reviewers) | `id-token: write`, `contents: read` | Waits for approval, runs `hosted_demo.py deploy --approve-plan <hash from plan>` with the `hub-subnet,hub-pe,hub-dns,budget` tokens, restarts the frontend site, runs `scripts/gates/hosted_smoke.py`, fails on any red check. |
 | `publish-release` | none | `contents: write` | Publishes the draft release of the tag (the prerelease flag is kept). No Azure login. Runs only when `apply` succeeded. |

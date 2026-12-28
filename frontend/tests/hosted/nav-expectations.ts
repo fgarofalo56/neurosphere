@@ -44,6 +44,8 @@ export interface NavExpectation {
   readonly rows?: string;
   /** `data-testid` of the page's own empty state (the shared `empty-state` slot is always checked). */
   readonly empty?: string;
+  /** `data-testid` a page with no rows must render, so a heading alone does not pass it. */
+  readonly content?: string;
   /** Sources (PRP-139 source status) the page reads. */
   readonly sources?: readonly SourceKey[];
   readonly via?: Via;
