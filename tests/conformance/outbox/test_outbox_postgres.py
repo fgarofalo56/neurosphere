@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from neurosphere_adapters_postgres.dataplane.outbox import PgOutboxRows
 from neurosphere_adapters_postgres.pool import PgDatabase
+from neurosphere_adapters_postgres.settings import PostgresSettings
 from neurosphere_core.errors import NeuroSphereError
 from neurosphere_workers.postgres_stores.checkpoint import PgRuntimeCheckpointStore
 from neurosphere_workers.postgres_stores.outbox import PgCheckpointStore, PgOutboxStore
@@ -117,3 +118,30 @@ async def test_the_default_window_bounds_the_writer(pg_database: PgDatabase) -> 
         assert await connection.fetchval("SHOW idle_in_transaction_session_timeout") == "4s"
     async with pg_database.connection() as connection:
         assert await connection.fetchval("SHOW statement_timeout") != "4s"
+
+
+async def test_a_cancelled_write_commits_nothing_and_frees_its_connection(
+    pg_settings: PostgresSettings,
+) -> None:
+    db = PgDatabase(pg_settings.model_copy(update={"pool_max": 1}))
+    rows = PgOutboxRows(db, settle_seconds=0)
+    customer = checks._customer()
+    inserted = asyncio.Event()
+
+    async def hang() -> None:
+        async with rows.writer() as connection:
+            await rows.insert(connection, checks.entry(customer, "a").model_dump(mode="json"))
+            inserted.set()
+            await asyncio.sleep(60)
+
+    try:
+        task = asyncio.create_task(hang())
+        await inserted.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        # The only connection of the pool is free again, and the insert was rolled back.
+        store = PgOutboxStore(db, settle_seconds=0)
+        assert await asyncio.wait_for(store.read_after(customer, None, 10), 10) == []
+    finally:
+        await db.close()

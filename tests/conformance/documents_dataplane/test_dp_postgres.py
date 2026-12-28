@@ -246,3 +246,18 @@ async def test_hostile_values_stay_values(pg_database: PgDatabase) -> None:
     index = PgNotificationOutboxStore(pg_database)
     assert await index.list_deliveries(hostile, status=hostile, channel_id=hostile) == []
     assert await ledger.list_allocations("still-there") == []
+
+
+async def test_a_failed_bucket_replace_changes_nothing(pg_database: PgDatabase) -> None:
+    checks = checks_of("aggregates")
+    store = PgAggregateStore(pg_database)
+    start = checks.format_bucket(checks.NOW)
+    before = [checks.point("atomic-a", "agent:a")]
+    await store.replace_bucket("atomic-a", checks.DOMAIN, "hour", start, before)
+    mixed = [checks.point("atomic-a", "agent:b"), checks.point("atomic-other", "agent:c")]
+    with pytest.raises(InvalidSchemaError):
+        await store.replace_bucket("atomic-a", checks.DOMAIN, "hour", start, mixed)
+    found = await store.latest_subject_points(
+        "atomic-a", checks.DOMAIN, "agent", ["agent:a", "agent:b"], checks.window()
+    )
+    assert list(found.points) == ["agent:a"]

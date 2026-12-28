@@ -4,10 +4,10 @@
 client factories only (``runtime.factories`` imports this module for its ``BUILDERS`` table, so
 importing its private ``_cosmos``/``_audit``/``_hitl_service`` helpers here would be circular):
 
-* the Cosmos client (``create_cosmos_client``; the local emulator gets its containers through
-  ``ensure_local_containers``, which declares the PRP-102 policy containers);
-* the audit repository (``CosmosAuditStore.from_client`` on ``audit`` + ``audit_tail``);
-* ``HitlService`` over ``CosmosHitlStore``/``CosmosDecisionStore`` with the stored review policy.
+* the document client and every store from the platform backend (``runtime.backends``; Cosmos on
+  Azure, where the local emulator gets its containers through ``ensure_local_containers``);
+* the audit repository over the ``audit_chain`` port;
+* ``HitlService`` over the ``hitl_stores`` port with the stored review policy.
   The role only READS review items (clarification 8: the exception decision is read back each
   tick); its reviewer authorizer refuses every reviewer, so it can never decide anything;
 * the catalog repository (search write-through when configured, for the projected ``Policy``
@@ -38,7 +38,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any
 
 from neurosphere_core.aggregates.subject import SubjectMetricsReader
 from neurosphere_core.audit.repository import AuditRepository
@@ -100,11 +100,6 @@ __all__ = [
     "interaction_finding_reader",
     "violation_event_sink",
 ]
-
-AUDIT_CONTAINER: Final = "audit"
-AUDIT_TAIL_CONTAINER: Final = "audit_tail"
-CATALOG_CONTAINER: Final = "catalog"
-AGGREGATES_CONTAINER: Final = "aggregates"
 
 
 def _utc_now() -> datetime:
