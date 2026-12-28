@@ -229,3 +229,13 @@ def test_live_check_refuses_without_approval_budget_organization_and_operator(
     ok = ["--budget-cap-usd", "5", "--organization", "synthetic-org", "--operator", "op1"]
     assert live_check.main(ok) == 3
     assert "OPEN" in capsys.readouterr().out
+
+
+async def test_a_persons_key_shows_the_key_id_and_a_service_key_keeps_its_name() -> None:
+    mine = api_key(1, name="jane-laptop")
+    shared = api_key(2, name="build-pipeline")
+    shared["principal"] = {"type": "service_account_actor", "service_account_id": "svac_01Syn"}
+    ctx, _, inventory = context(Recorder(Vendor(keys=[mine, shared])))
+    await _connector().collect(ctx)
+    names = {a["display_name"] for k, _, a in inventory.created if k == "workload_identity"}
+    assert names == {"API key apikey_01SyntheticKey01", "build-pipeline"}
