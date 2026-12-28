@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import contextvars
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol, runtime_checkable
@@ -177,7 +177,8 @@ WORKER_SCOPE_DENIED: Final = "worker_scope_denied"
 WORKER_SCOPE_UNAVAILABLE: Final = "worker_scope_unavailable"
 #: The handler's target lives in another domain than the intent.
 TARGET_DOMAIN_MISMATCH: Final = "target_domain_mismatch"
-#: The approval of a platform-control intent could not be read (retried on a later pass).
+#: The approval of a platform-control intent could not be read (an outage is retried within the
+#: executor's budget, a refusal fails the intent).
 APPROVAL_UNRESOLVED: Final = "approval_unresolved"
 
 _EFFECT_DETAIL: Final = f"effect={EFFECT_NEUROSPHERE_STATE}"
@@ -245,7 +246,8 @@ async def resolve_execution_ids(
     """The ids of an approved platform-control intent, or ``None`` when there is no approval
     bound to exactly this intent and confirmation (apply then refuses, nothing is written).
 
-    Store failures propagate (the executor pass is deferred, never failed on an outage).
+    Store failures propagate: the executor retries an outage within its retry budget and fails
+    the intent when the lookup is refused. Nothing is applied either way.
     """
     intent = stored.intent
     item_id = stored.review_item_id
@@ -297,7 +299,10 @@ class _ContextBinding:
     _pc_registry: WriteTargetRegistry
 
     async def _bind_and_run(
-        self, key: IntentKey, run: Callable[[IntentKey], Any]
+        self,
+        key: IntentKey,
+        run: Callable[[IntentKey], Awaitable[ExecutionReport]],
+        stop: Callable[[IntentKey, Exception, str], Awaitable[ExecutionReport]],
     ) -> ExecutionReport:
         ids: ExecutionIds | None = None
         try:
@@ -314,17 +319,17 @@ class _ContextBinding:
             except Exception as exc:
                 reason = exc.reason if isinstance(exc, NeuroSphereError) else None
                 logger.warning(
-                    "platform-control approval lookup failed; deferring",
+                    "platform-control approval lookup failed; nothing is applied",
                     extra={
                         "event": "action.platform_control_approval_unresolved",
                         "intent_id": key.intent_id,
                         "reason": reason if isinstance(reason, str) else APPROVAL_UNRESOLVED,
                     },
                 )
-                return ExecutionReport(key.intent_id, "deferred", APPROVAL_UNRESOLVED, stored.state)
+                return await stop(key, exc, APPROVAL_UNRESOLVED)
         token = _EXECUTION.set(ids)
         try:
-            report: ExecutionReport = await run(key)
+            report = await run(key)
         finally:
             _EXECUTION.reset(token)
         if (
@@ -389,7 +394,7 @@ class PlatformControlExecutor(_ContextBinding, ActionExecutor):
         self._pc_registry = registry
 
     async def execute(self, key: IntentKey) -> ExecutionReport:
-        return await self._bind_and_run(key, super().execute)
+        return await self._bind_and_run(key, super().execute, self._stop_before_pass)
 
 
 class PlatformControlPublicationExecutor(_ContextBinding, PublicationRecordingExecutor):
@@ -412,7 +417,7 @@ class PlatformControlPublicationExecutor(_ContextBinding, PublicationRecordingEx
         self._pc_registry = registry
 
     async def execute(self, key: IntentKey) -> ExecutionReport:
-        return await self._bind_and_run(key, super().execute)
+        return await self._bind_and_run(key, super().execute, self._stop_before_pass)
 
 
 def compose_platform_control_executor(
