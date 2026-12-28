@@ -13,6 +13,7 @@ can an Entra authority: those have their own, stricter provider (``NS_AUTH_PROVI
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Mapping
 from typing import Annotated, Any, Final, Literal, Self
@@ -80,6 +81,7 @@ CONFIG_REASONS: Final[Mapping[str, str]] = {
     "oidc_claim_path_invalid": "a claim must be a top-level name or parent.member",
     "oidc_required_claims_invalid": "required claims must be unique name=value pairs",
     "oidc_identity_type_incomplete": "the identity type claim and its app values go together",
+    "oidc_unknown_setting": "an environment variable with the NS_AUTH_OIDC_ prefix is unknown",
     _FALLBACK_REASON: "invalid OIDC configuration",
 }
 
@@ -388,11 +390,24 @@ def _build(values: Mapping[str, Any]) -> OidcIssuerConfig:
         raise _invalid(_reason_of(exc)) from None
 
 
+def _refuse_unknown_names() -> None:
+    """A misspelled ``NS_AUTH_OIDC_*`` name would silently drop a check (#742).
+
+    Names are compared without case, as pydantic-settings reads them. Neither the name nor the
+    value is repeated.
+    """
+    known = {f"{ENV_PREFIX}{name}".upper() for name in OidcSettings.model_fields}
+    if any(n.upper().startswith(ENV_PREFIX) and n.upper() not in known for n in os.environ):
+        raise _invalid("oidc_unknown_setting")
+
+
 def load_oidc_config(settings: Settings, oidc: OidcSettings | None = None) -> OidcIssuerConfig:
     """Read and validate ``NS_AUTH_OIDC_*``. Every fault raises ``invalid_schema`` whose reason
     is one of :data:`CONFIG_REASONS`; there is no permissive default."""
     if settings.cloud_profile.cloud is not CloudName.COMMERCIAL:
         raise _invalid("oidc_government_unsupported")
+    if oidc is None:
+        _refuse_unknown_names()
     try:
         raw = oidc or OidcSettings()
     except ValidationError:

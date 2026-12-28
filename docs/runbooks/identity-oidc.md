@@ -103,8 +103,7 @@ is the origin plus `/`. Allow the application's origin for cross-origin requests
 endpoint. A mistake in the `identity` block shows the configuration error page.
 
 Tokens stay in the browser's session storage. When the access token is about to expire the
-application uses the refresh token, and without one it goes back to the provider. The remembered
-last domain is not kept between visits on OIDC.
+application uses the refresh token, and without one it goes back to the provider.
 
 ## Keycloak
 
@@ -160,6 +159,7 @@ with one of the reasons below. Protected routes then answer 503 `authz_unconfigu
 | Reason | Fix |
 |---|---|
 | `oidc_..._missing` | set the named variable |
+| `oidc_unknown_setting` | a variable starting with `NS_AUTH_OIDC_` is not in the table above, usually a typo. Correct or remove it |
 | `oidc_issuer_invalid`, `oidc_jwks_uri_invalid` | a plain URL with a lower-case host, no query |
 | `oidc_issuer_not_https`, `oidc_jwks_uri_not_https` | use https |
 | `oidc_jwks_origin_mismatch` | the key URL is on another origin: set the allowed origin |

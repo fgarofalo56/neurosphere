@@ -187,7 +187,7 @@ def _accepted_audiences(validator: JwtValidator | OidcValidator) -> set[str]:
 
 def _check_validator(validator: JwtValidator | OidcValidator, settings: McpServerSettings) -> None:
     if not isinstance(validator, JwtValidator | OidcValidator):
-        raise _config_error("the MCP token validator must be a JwtValidator")
+        raise _config_error("the MCP token validator must be a JwtValidator or an OidcValidator")
     if _accepted_audiences(validator) != set(settings.effective_audiences):
         raise _config_error("the MCP token validator must accept exactly the MCP audiences")
 

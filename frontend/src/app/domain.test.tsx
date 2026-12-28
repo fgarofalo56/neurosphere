@@ -8,6 +8,7 @@ import { createApiClient, ForbiddenError, QueryProvider } from "../api/index.js"
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
 import { createMsalAuthClient } from "../auth/msal";
 import { registerAuthClient } from "../auth/token";
+import { OidcAccountContext } from "../auth/useAccount";
 import { humanizeId } from "../design-system";
 import {
   DomainProvider,
@@ -17,6 +18,7 @@ import {
   domainSecondaryText,
   lastDomainStorageKey,
   pseudonymousUserKey,
+  useDomainData,
 } from "./domain";
 import {
   accountWith,
@@ -312,6 +314,36 @@ describe("last selected domain in localStorage", () => {
     expect(dump).not.toContain(account.homeAccountId);
     expect(dump).not.toContain(account.username);
     expect(key.startsWith(LAST_DOMAIN_KEY_PREFIX)).toBe(true);
+  });
+
+  it("remembers the domain of an OIDC account, which MSAL does not know (issue 742)", async () => {
+    const id = "https://idp.example.test/realms/ns|subject-1";
+    const userKey = await pseudonymousUserKey(id);
+    localStorage.setItem(lastDomainStorageKey(userKey ?? ""), OPS);
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => Promise.resolve("test-credential"),
+      fetchImpl: () => Promise.resolve(ok()()),
+      maxRetries: 0,
+    });
+    function Probe() {
+      const data = useDomainData();
+      return (
+        <button onClick={() => data?.remember(FINANCE)}>{data?.defaultDomainId ?? "none"}</button>
+      );
+    }
+    render(
+      <OidcAccountContext.Provider value={{ id, roles: undefined }}>
+        <QueryProvider client={client}>
+          <DomainProvider>
+            <Probe />
+          </DomainProvider>
+        </QueryProvider>
+      </OidcAccountContext.Provider>,
+    );
+    await userEvent.setup().click(await screen.findByRole("button", { name: OPS }));
+    expect(await screen.findByRole("button", { name: FINANCE })).toBeInTheDocument();
+    expect({ ...localStorage }).toEqual({ [lastDomainStorageKey(userKey ?? "")]: FINANCE });
   });
 
   it("writes nothing to localStorage just by loading the shell", async () => {

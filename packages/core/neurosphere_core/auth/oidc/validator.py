@@ -12,7 +12,6 @@ claim map. A claim that is missing, of another shape or ambiguous denies the tok
 
 from __future__ import annotations
 
-import math
 import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -33,7 +32,7 @@ from neurosphere_core.auth.jwt.jwks import (
     JwksCache,
     SigningKey,
 )
-from neurosphere_core.auth.jwt.validator import extract_bearer_token
+from neurosphere_core.auth.jwt.validator import extract_bearer_token, finite_epoch
 from neurosphere_core.auth.oidc.config import ClaimPath, OidcIssuerConfig
 from neurosphere_core.errors import InvalidSchemaError, UnauthorizedError
 
@@ -278,9 +277,10 @@ def _epoch(payload: Mapping[str, Any], name: str) -> float:
     value = payload.get(name)
     if value is None:
         raise _reject("missing_claim")
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    epoch = finite_epoch(value)
+    if epoch is None:
         raise _reject("malformed_token")
-    return float(value)
+    return epoch
 
 
 def _utc(epoch: float) -> datetime:
