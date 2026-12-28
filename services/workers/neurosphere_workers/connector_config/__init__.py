@@ -11,7 +11,10 @@ from neurosphere_workers.connector_config.keyvault import (
     ConnectorCredentialUnavailableError,
     KeyVaultSecretReader,
 )
-from neurosphere_workers.connector_config.loader import load_stored_config
+from neurosphere_workers.connector_config.loader import (
+    ConnectorStoreUnavailableError,
+    load_stored_config,
+)
 from neurosphere_workers.connector_config.resolve import (
     resolve_azure_monitor_ai_settings,
     resolve_billing_export_settings,
@@ -26,6 +29,7 @@ __all__ = [
     "ConnectorConfigSettings",
     "ConnectorCredentialUnavailableError",
     "ConnectorIdle",
+    "ConnectorStoreUnavailableError",
     "KeyVaultSecretReader",
     "load_stored_config",
     "resolve_azure_monitor_ai_settings",

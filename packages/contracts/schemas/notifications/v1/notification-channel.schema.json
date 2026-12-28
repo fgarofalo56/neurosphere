@@ -49,25 +49,31 @@
       "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)*[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
     },
     "endpoint_credential": {
-      "description": "Key Vault secret holding the endpoint URL or transport settings. Null only when local_sink is true.",
+      "description": "Key Vault secret holding the endpoint URL or transport settings, or (PRP-86) a reference to a secret in another secret store (secret_store_reference). Null only when local_sink is true.",
       "anyOf": [
         {
           "$ref": "#/$defs/key_vault_secret_reference"
         },
         {
           "type": "null"
+        },
+        {
+          "$ref": "#/$defs/secret_store_reference"
         }
       ],
       "default": null
     },
     "hmac_credential": {
-      "description": "Key Vault secret holding the webhook signing material. Required (non-null) for kind webhook unless local_sink.",
+      "description": "Key Vault secret holding the webhook signing material, or (PRP-86) a reference to a secret in another secret store (secret_store_reference). Required (non-null) for kind webhook unless local_sink.",
       "anyOf": [
         {
           "$ref": "#/$defs/key_vault_secret_reference"
         },
         {
           "type": "null"
+        },
+        {
+          "$ref": "#/$defs/secret_store_reference"
         }
       ],
       "default": null
@@ -139,6 +145,21 @@
         },
         {
           "properties": { "kind": { "const": "key_vault_secret" } }
+        }
+      ]
+    },
+    "secret_store_reference": {
+      "description": "PRP-86: a CredentialReference to a secret held in AWS Secrets Manager, Google Secret Manager, a Kubernetes Secret or Vault KV (identities alone, managed_identity and workload_identity, cannot hold an endpoint). Accepted only where the deployment enables the kind (core accepted_kinds; none by default until PRP-94) and never on a Government channel (check_credential_reference_cloud).",
+      "allOf": [
+        {
+          "$ref": "../../admin/v1/credential-reference.schema.json"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": ["aws_secrets_manager", "gcp_secret_manager", "kubernetes_secret", "vault_kv"]
+            }
+          }
         }
       ]
     }

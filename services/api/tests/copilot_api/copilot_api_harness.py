@@ -10,9 +10,10 @@ suite asserts that set stays inside the derived scope.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -399,6 +400,7 @@ def make_engine(
     *,
     settings: CopilotSettings | None = None,
     chart_validator: ChartPlanValidator | None = None,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> CopilotEngine:
     return CopilotEngine(
         adapter=adapter,
@@ -406,6 +408,7 @@ def make_engine(
         settings=settings or CopilotSettings(),
         chart_validator=chart_validator,
         clock=lambda: NOW,
+        sleep=sleep,
     )
 
 

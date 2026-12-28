@@ -18,7 +18,11 @@ import {
   type StatusTone,
 } from "../../../../design-system";
 import { toChartSeries } from "../../../dashboards/chartData";
+import { SyntheticPricesPill } from "../../../dashboards/components";
 import { COST_DASHBOARD_PATH } from "../../../dashboards/paths";
+import { isUnpriced, seriesUsesSyntheticPrices } from "../../../dashboards/prices";
+import { syntheticLabel } from "../../../dashboards/strings";
+import { UnpricedNotice } from "../../../dashboards/UnpricedNotice";
 import type { Series } from "../../../dashboards/types";
 import { REVIEW_PATH } from "../../../review/paths";
 import { ACTIONS_PATH } from "../../../actions/paths";
@@ -144,11 +148,15 @@ function CostKpis(): ReactElement {
       />
     );
   }
+  const priced = rows.filter((s) => !isUnpriced(s));
   return (
     <>
-      {rows.map((series) => {
+      {priced.map((series) => {
         const values = seriesValues(series);
-        const label = `Spend, last 7 days (${seriesLabel(series)})`;
+        const label = syntheticLabel(
+          `Spend, last 7 days (${seriesLabel(series)})`,
+          seriesUsesSyntheticPrices(series),
+        );
         const value = costValue(series);
         return (
           <KpiCard
@@ -173,6 +181,7 @@ function CostKpis(): ReactElement {
           />
         );
       })}
+      {priced.length < rows.length ? <UnpricedNotice /> : null}
     </>
   );
 }
@@ -321,16 +330,23 @@ function DailySpend({ domainId }: { readonly domainId: string }): ReactElement {
   } else {
     body = (
       <div className={styles.stack}>
-        {rows.map((s) => (
-          <TimeSeriesChart
-            key={s.key}
-            series={[toChartSeries(s)]}
-            variant="area"
-            height={180}
-            ariaLabel={`Daily spend, ${seriesLabel(s)}`}
-            legend={false}
-          />
-        ))}
+        {rows.some(isUnpriced) ? <UnpricedNotice /> : null}
+        {rows
+          .filter((s) => !isUnpriced(s))
+          .map((s) => (
+            <TimeSeriesChart
+              key={s.key}
+              series={[toChartSeries(s)]}
+              variant="area"
+              height={180}
+              ariaLabel={syntheticLabel(
+                `Daily spend, ${seriesLabel(s)}`,
+                seriesUsesSyntheticPrices(s),
+              )}
+              legend={false}
+            />
+          ))}
+        {rows.some(seriesUsesSyntheticPrices) ? <SyntheticPricesPill /> : null}
       </div>
     );
   }

@@ -405,6 +405,121 @@
         "instance_path": "/cloud"
       },
       "why": "one cloud per deployment"
+    },
+    {
+      "schema": "../capability-matrix-entry.schema.json",
+      "file": "capability-matrix-entry/valid/aws-commercial-eks-row.json",
+      "valid": true
+    },
+    {
+      "schema": "../capability-matrix-entry.schema.json",
+      "file": "capability-matrix-entry/valid/gcp-hyphenated-region-row.json",
+      "valid": true
+    },
+    {
+      "schema": "../capability-matrix-entry.schema.json",
+      "file": "capability-matrix-entry/invalid/aws-government-row.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "const",
+        "instance_path": "/platform"
+      },
+      "why": "government is valid only with platform azure (PRP-86)"
+    },
+    {
+      "schema": "../capability-matrix-entry.schema.json",
+      "file": "capability-matrix-entry/invalid/aws-govcloud-looking-region.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "not",
+        "instance_path": "/region"
+      },
+      "why": "a non-Azure row never names a GovCloud-looking region (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/valid/aws-eks-postgres-draft.json",
+      "valid": true
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/valid/gcp-gke-postgres-draft.json",
+      "valid": true
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/valid/kubernetes-onprem-draft.json",
+      "valid": true
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/eks-with-gcp.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "const",
+        "instance_path": "/platform"
+      },
+      "why": "eks requires platform aws (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/eks-without-platform.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "required",
+        "instance_path": ""
+      },
+      "why": "eks requires platform aws; an absent platform is azure (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/fabric-on-aws.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "not",
+        "instance_path": "/analytics_backend"
+      },
+      "why": "fabric and synapse are platform azure only (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/aks-on-gcp.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "not",
+        "instance_path": "/hosting_profile"
+      },
+      "why": "aks and appservice are platform azure only (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/government-on-aws.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "const",
+        "instance_path": "/cloud"
+      },
+      "why": "government is valid only with platform azure (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/aws-govcloud-region.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "not",
+        "instance_path": "/regions/1"
+      },
+      "why": "a non-Azure manifest never lists a GovCloud-looking region (PRP-86)"
+    },
+    {
+      "schema": "../deployment-manifest.schema.json",
+      "file": "deployment-manifest/invalid/aws-china-region.json",
+      "valid": false,
+      "expected_error": {
+        "keyword": "not",
+        "instance_path": "/regions/0"
+      },
+      "why": "AWS deployments are in the commercial aws partition only (PRP-86)"
     }
   ]
 }

@@ -54,11 +54,16 @@ export function formatCurrency(
   }
 }
 
-/** Milliseconds as a short duration such as "1h 2m 3s" or "250 ms". */
+/**
+ * Milliseconds as a short duration: "250 ms", "4.0s" (one decimal below a minute),
+ * "1h 2m 3s". Rounds to the nearest shown unit, never down.
+ */
 export function formatDuration(ms: number | null | undefined): string {
   if (!isFiniteNumber(ms) || ms < 0) return UNKNOWN_TEXT;
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  const totalSeconds = Math.floor(ms / 1000);
+  if (Math.round(ms) < 1000) return `${Math.round(ms)} ms`;
+  const tenths = Math.round(ms / 100);
+  if (tenths < 600) return `${(tenths / 10).toFixed(1)}s`;
+  const totalSeconds = Math.round(ms / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -67,8 +72,23 @@ export function formatDuration(ms: number | null | undefined): string {
   if (days > 0) parts.push(`${days}d`);
   if (hours > 0) parts.push(`${hours}h`);
   if (minutes > 0) parts.push(`${minutes}m`);
-  if (seconds > 0 || parts.length === 0) parts.push(`${seconds}s`);
+  if (seconds > 0) parts.push(`${seconds}s`);
   return parts.join(" ");
+}
+
+/**
+ * A data lag in seconds: "120 s" (exact below three minutes), "12 min", "8 h 17 min",
+ * "3 d" from two days up.
+ */
+export function formatLag(seconds: number | null | undefined): string {
+  if (!isFiniteNumber(seconds) || seconds < 0) return UNKNOWN_TEXT;
+  if (Math.round(seconds) < 180) return `${Math.round(seconds)} s`;
+  const totalMinutes = Math.round(seconds / 60);
+  if (totalMinutes < 60) return `${totalMinutes} min`;
+  if (totalMinutes >= 2880) return `${Math.round(totalMinutes / 1440)} d`;
+  const minutes = totalMinutes % 60;
+  const hours = `${Math.floor(totalMinutes / 60)} h`;
+  return minutes === 0 ? hours : `${hours} ${minutes} min`;
 }
 
 const RELATIVE_UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [

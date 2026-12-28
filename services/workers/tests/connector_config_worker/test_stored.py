@@ -33,6 +33,7 @@ def test_allowed_settings_match_the_documented_list() -> None:
             "max_queries_per_tick",
             "max_events_per_tick",
             "app_role_names",
+            "read_foundry_requests",
             "allow_unverified_government",
             "producer_id",
             "source_id",
@@ -41,6 +42,12 @@ def test_allowed_settings_match_the_documented_list() -> None:
             "managed_identity_client_id",
         }
     )
+
+
+def test_the_foundry_log_switch_is_off_unless_stored() -> None:
+    assert _build().read_foundry_requests is False
+    assert _build(read_foundry_requests=True).read_foundry_requests is True
+    assert _build(read_foundry_requests="true").read_foundry_requests is True
 
 
 def test_stored_values_win_and_environment_does_not_leak(

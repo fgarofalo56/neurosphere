@@ -107,6 +107,13 @@ NPM_PLATFORM_GATED: dict[tuple[str, str], tuple[str, str]] = {
         ("@napi-rs/wasm-runtime", "1.2.6"),
         ("@tybys/wasm-util", "0.10.4"),
     )
+} | {
+    ("napi-windows-process-start-time", "0.1.0"): (
+        "MIT",
+        "npm registry `license` field, "
+        "https://registry.npmjs.org/napi-windows-process-start-time/0.1.0, retrieved "
+        "2026-12-23; os: [win32], so pnpm installs it on no CI runner or image platform",
+    ),
 }
 # glob over the package name -> why one installed member can speak for the whole family.
 # Resolution needs an INSTALLED sibling at the SAME version whose own metadata gives the

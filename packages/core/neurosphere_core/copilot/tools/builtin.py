@@ -16,7 +16,7 @@ import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, get_args
 
 from neurosphere_contracts.query.v1.structured_query import StructuredQuery
 
@@ -25,7 +25,10 @@ from neurosphere_core.aggregates import AggregateWindow, Grain, parse_time
 from neurosphere_core.audit.canonical import sha256_digest
 from neurosphere_core.auth.scope import Permission, domains_with_permission, permits
 from neurosphere_core.catalog import EntityFilter
+from neurosphere_core.catalog.protocol import EntityTypeName
 from neurosphere_core.copilot.tools.args import (
+    LIST_REFUSED_FIELDS,
+    PLAIN_REFUSED_FIELDS,
     CostSummaryArgs,
     EvidenceArgs,
     ListRecommendationsArgs,
@@ -77,7 +80,6 @@ TOOL_NAMES: Final = (
 
 _CATALOG_LIFECYCLES: Final = ("draft", "active", "deprecated", "retired")
 _NON_CATALOG_ENTITIES: Final = ("telemetry_event", "cost_record", "evaluation_result")
-_PLAIN_QUERY_FIELDS: Final = ("cursor", "fields", "group_by", "sort", "traversal")
 
 Row = tuple[str, str, str, "str | None", dict[str, Any]]
 """(record_id, kind, source, as_of, data): the raw material of one record and its citation."""
@@ -98,6 +100,40 @@ class ToolDependencies:
     drafter: ActionDrafter
     clock: Callable[[], datetime] = _utc_now
     freshness: FreshnessPolicy = field(default_factory=FreshnessPolicy)
+
+
+# -- usage text for the model --------------------------------------------------------------------
+
+# The argument schema alone does not say that everything nests under ``query``, nor the limits the
+# handlers add, and small models then send the query fields at the top level (issues 489, 511).
+# ``test_tool_usage_examples.py`` validates each example against the tool's argument model.
+_LIST_USAGE = (
+    " Put every query field inside `query`, never at the top level. operation is list, "
+    "max_depth is 0, and only lifecycle_status and domain_id can be filtered. entity selects the "
+    "one type that is returned, so set it to the type the question is about, one of: "
+    f"{', '.join(get_args(EntityTypeName))}. "
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "model_deployment", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}} '
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "tool", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
+_COST_USAGE = (
+    " Put every query field inside `query`; only metric (cost, latency or errors) sits beside it. "
+    "operation is aggregate, max_depth is 0, time_range is required and time_bucket is day or "
+    'hour. Example arguments: {"metric": "cost", "query": {"schema_version": "1.0.0", '
+    '"operation": "aggregate", "entity": "cost_record", "time_range": {"start": '
+    '"2026-01-01T00:00:00Z", "end": "2026-01-08T00:00:00Z"}, "time_bucket": "day", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
+_RECOMMENDATION_USAGE = (
+    " Put every query field inside `query`, never at the top level. operation is list, entity is "
+    "recommendation, max_depth is 0, and only kind and domain_id can be filtered. "
+    "Example arguments: "
+    '{"query": {"schema_version": "1.0.0", "operation": "list", "entity": "recommendation", '
+    '"budget": {"timeout_ms": 5000, "limit": 50, "max_depth": 0}}}'
+)
 
 
 # -- shared helpers ------------------------------------------------------------------------------
@@ -122,9 +158,9 @@ def _require_query(query: StructuredQuery, operation: str) -> None:
         raise ToolBudgetError(f"operation must be {operation}", reason="unsupported_operation")
     if query.budget.max_depth != 0:
         raise ToolBudgetError("max_depth must be 0 for this tool", reason="depth_denied")
-    unsupported = [name for name in _PLAIN_QUERY_FIELDS if getattr(query, name) is not None]
+    unsupported = [name for name in PLAIN_REFUSED_FIELDS if getattr(query, name) is not None]
     if operation == "list":
-        unsupported += [n for n in ("aggregations", "time_bucket") if getattr(query, n) is not None]
+        unsupported += [n for n in LIST_REFUSED_FIELDS if getattr(query, n) is not None]
     if unsupported:
         raise ToolBudgetError(
             "query uses clauses this tool does not support", reason="unsupported_query"
@@ -189,7 +225,7 @@ def _build_result(
                 kind=kind,
                 source=source,
                 as_of=as_of,
-                freshness=deps.freshness.state(as_of, now),
+                freshness=deps.freshness.of_row(kind, source, as_of, now),
             )
         )
     return ToolResult(
@@ -453,14 +489,15 @@ def build_default_registry(
         [
             ToolSpec(
                 "search_catalog",
-                "Search catalog entities in the caller's readable domains.",
+                "Search catalog entities in the caller's readable domains." + _LIST_USAGE,
                 SearchCatalogArgs,
                 Permission.DATA_READ,
                 _search_catalog(deps),
             ),
             ToolSpec(
                 "get_cost_summary",
-                "Cost, latency or error aggregates for the caller's readable domains.",
+                "Cost, latency or error aggregates for the caller's readable domains."
+                + _COST_USAGE,
                 CostSummaryArgs,
                 Permission.DATA_READ,
                 _get_cost_summary(deps),
@@ -474,7 +511,7 @@ def build_default_registry(
             ),
             ToolSpec(
                 "list_recommendations",
-                "List recommendations in the caller's readable domains.",
+                "List recommendations in the caller's readable domains." + _RECOMMENDATION_USAGE,
                 ListRecommendationsArgs,
                 Permission.DATA_READ,
                 _list_recommendations(deps),

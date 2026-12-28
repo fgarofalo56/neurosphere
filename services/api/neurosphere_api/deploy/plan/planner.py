@@ -38,6 +38,7 @@ from neurosphere_core.capabilities import (
     DeploymentProfile,
     validate_profile,
 )
+from neurosphere_core.errors import InvalidSchemaError
 
 from neurosphere_api.deploy.plan.models import (
     DeploymentPlan,
@@ -78,6 +79,27 @@ _PLATFORM_SERVICES = (
     "container_registry",
 )
 _HOSTING_SERVICE = {"aks": "kubernetes", "appservice": "app_service"}
+
+
+def _require_planned_platform(platform: str, hosting: str) -> None:
+    """The planner plans Azure deployments only (PRP-86 review fix).
+
+    PRP-86 widened ``DeploymentProfile`` with ``platform`` (aws, gcp, kubernetes) and hosting
+    values (eks, gke, kubernetes) for later multi-cloud PRPs. Planning those is not built yet
+    (PRP-96/97), so the planner refuses them up front with a typed 422 instead of crashing on an
+    unknown hosting key or emitting an Azure manifest that carries another platform's region.
+    """
+    if platform != "azure":
+        raise InvalidSchemaError(
+            "the deployment planner supports the azure platform only",
+            reason="platform_not_supported",
+        )
+    if hosting not in _HOSTING_SERVICE:
+        raise InvalidSchemaError(
+            "the deployment planner supports aks or appservice hosting only",
+            reason="hosting_not_supported",
+        )
+
 
 _UNKNOWN_REASONS: dict[str, str] = {
     "sku": "SKU fit is not evaluated without live resource detail",
@@ -323,6 +345,7 @@ def build_plan(
     plan_id: str | None = None,
 ) -> DeploymentPlan:
     profile = request.profile
+    _require_planned_platform(profile.platform, profile.hosting)
     now = now or datetime.now(UTC)
     result = validate_profile(profile, matrix=matrix, today=now.astimezone(UTC).date())
 

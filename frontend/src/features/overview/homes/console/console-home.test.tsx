@@ -230,3 +230,49 @@ describe("console data helpers", () => {
     expect(firstRunSteps(entries([]))[1]?.status).toBe("later");
   });
 });
+
+const madeUp = {
+  value: 4,
+  status: "known",
+  complete: true,
+  price_version: null,
+  synthetic_prices: true,
+};
+const noPrice = { value: null, status: "unknown", complete: false, price_version: null };
+const PRICE_SERIES = [
+  {
+    key: "estimated:USD",
+    label: "Estimated cost (USD)",
+    kind: "estimated",
+    unit: "currency",
+    currency: "USD",
+    total: madeUp,
+    points: [{ t: "2026-12-10T00:00:00Z", value: madeUp }],
+  },
+  {
+    key: "estimated:XXX",
+    label: "Estimated cost (currency undetermined)",
+    kind: "estimated",
+    unit: "currency",
+    currency: null,
+    total: noPrice,
+    points: [{ t: "2026-12-10T00:00:00Z", value: noPrice }],
+  },
+];
+
+describe("Console home: prices", () => {
+  it("marks synthetic spend and says some calls have no price", async () => {
+    renderHome(
+      homeFetch(entries(["connected", "connected", "connected", "connected"]), (path) =>
+        path.endsWith("/cost") ? json({ series: PRICE_SERIES }) : undefined,
+      ),
+    );
+    expect(
+      await screen.findByRole("group", {
+        name: "Spend, last 7 days (USD, estimated), synthetic price list, not real prices",
+      }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("note", { name: "Some calls have no price" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Connect billing" })).toBeNull();
+  });
+});

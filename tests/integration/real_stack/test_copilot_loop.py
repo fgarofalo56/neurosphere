@@ -67,7 +67,7 @@ from neurosphere_core.copilot.models import (
 from neurosphere_core.copilot.models.recorded import HttpRecording, replay_transport
 from neurosphere_core.scope import IdentityScope
 
-from .conftest import real_stack_tenant
+from .conftest import real_stack_tenant, startup_finished
 
 pytestmark = pytest.mark.integration
 
@@ -493,6 +493,7 @@ async def copilot_app(
     )
     try:
         async with app.router.lifespan_context(app):
+            await startup_finished()
             yield app, world, transport, registry
     finally:
         await _drop_database(throwaway_database)
@@ -567,7 +568,7 @@ async def test_copilot_to_report_loop_on_the_emulators(
             world.agent_b1,
         }, citations
         for cit in citations:
-            assert cit["freshness"] != "unknown", cit
+            assert cit["freshness"] == "unknown", cit  # as_of is the last change
             record = await catalog.get_entity(seed_scope, cit["record_id"])
             assert record is not None
             assert cit["as_of"] == record.updated_at.root, (cit, record.updated_at.root)

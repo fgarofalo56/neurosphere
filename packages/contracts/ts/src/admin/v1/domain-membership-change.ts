@@ -15,7 +15,7 @@ export interface DomainMembershipChange {
   schema_version: string;
   op: "add" | "remove";
   /**
-   * Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer: cloud:customer:entra:(person|principal):p-<64 hex>. Never a UPN, email address or raw directory object id.
+   * Canonical pseudonymous principal id minted by the PRP-06 pseudonymizer from the identity provider's subject: cloud:customer:entra:(person|principal):p-<64 hex>. The literal entra segment is a namespace label kept for every identity provider (ADR-0010 D-3: OIDC principals are minted under it by PRP-93); it does not mean the principal is in Microsoft Entra ID. Never a UPN, email address or raw identity provider object id.
    */
   principal_id: string;
   /**

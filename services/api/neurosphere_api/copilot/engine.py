@@ -8,13 +8,17 @@ outcome. The rules, in the order they bind:
 2. The model is offered exactly the registry manifest (plus ``render_chart`` when a chart
    validator is bound). Scope is the server-derived ``IdentityScope`` and is never a model input.
 3. Any policy refusal (unregistered tool or argument, scope-shaped argument, missing permission,
-   raw query, domain outside the scope, rejected chart plan) ends the turn as ``denied``.
+   raw query, domain outside the scope, rejected chart plan) ends the turn as ``denied``. A
+   malformed call (invalid values, or the tool's own nested fields sent one level too high) is
+   refused and audited too, but the model is told what the tool accepts and may try again within
+   the turn's iteration budget; the new call passes every check from the start (issue 511).
 4. The model's final text is held back until it passes the output guard (no echoed system
    instructions, no secret-shaped content): a violation is ``denied`` and no token is released.
 5. No tool records -> ``abstain`` (``no_authorized_evidence``). A citation that no tool result of
    this turn produced -> ``abstain`` (``unsupported_citation``). An answer without any
-   citation -> ``abstain`` (``uncited_answer``). Citations in events are built from tool
-   results, never from model text.
+   citation -> ``abstain`` (``uncited_answer``). Both only after the model was told once, within
+   the iteration budget, which handles it may cite (issue 709). Citations in events are built
+   from tool results, never from model text.
 6. Chat never confirms or executes: drafts come only from the ``propose_action`` tool.
 
 Prompt, tool-result and response bodies are never logged.
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -46,6 +51,7 @@ from neurosphere_core.copilot.models import (
 )
 from neurosphere_core.copilot.models import ToolSpec as ModelToolSpec
 from neurosphere_core.copilot.tools import (
+    ArgumentNotAllowedError,
     CatalogReader,
     Citation,
     CopilotToolDependencies,
@@ -57,6 +63,7 @@ from neurosphere_core.copilot.tools import (
     ToolResult,
     ToolSpec,
     build_copilot_registry,
+    model_parameters,
     unknown_citations,
 )
 from neurosphere_core.copilot.tools.registry import ToolDecisionHook
@@ -65,6 +72,7 @@ from neurosphere_core.errors import (
     ForbiddenError,
     InvalidSchemaError,
     NeuroSphereError,
+    RateLimitedError,
 )
 from neurosphere_core.observability import get_logger
 from neurosphere_core.scope import IdentityScope
@@ -131,6 +139,8 @@ CHART_TOOL: Final = "render_chart"
 _UNREGISTERED: Final = "<unregistered>"
 _TOKEN_CHUNK: Final = 80
 _MAX_TOOL_CONTENT: Final = 24_000
+_MAX_PROBLEMS: Final = 8
+_SAFE_POINTER: Final = re.compile(r"[A-Za-z0-9_/.\-]{1,200}")
 
 SYSTEM_PROMPT: Final = (
     "You are the NeuroSphere governance copilot for one signed-in user. Answer only from the "
@@ -261,6 +271,8 @@ class _Run:
     charts: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     aliases: dict[str, str] = field(default_factory=dict[str, str])
     """Citation handle -> record id, for the records the model was shown this turn."""
+    throttle_wait: float = 0.0
+    """Seconds spent waiting for a rate-limited model; the turn deadline moves by as much."""
 
 
 def _utc_now() -> datetime:
@@ -311,6 +323,50 @@ def _bound_floats(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_bound_floats(v) for v in cast(Sequence[Any], value)]
     return value
+
+
+def _correction(exc: InvalidSchemaError | ArgumentNotAllowedError) -> str:
+    """What the model is told about a malformed call: fixed text, field paths and error types.
+
+    Never an argument value. Paths can hold key names the model itself sent, so they are
+    restricted to a plain charset and bounded.
+    """
+    body: dict[str, Any] = {"error": exc.reason or "invalid_arguments"}
+    if isinstance(exc, ArgumentNotAllowedError):
+        body["allowed_arguments"] = list(exc.allowed)
+        body["hint"] = "Send only these top-level arguments; nest every other field inside them."
+        return json.dumps(body)
+    if exc.detail:
+        body["detail"] = exc.detail
+    if exc.errors:
+        body["problems"] = [
+            {
+                "path": e.pointer if _SAFE_POINTER.fullmatch(e.pointer) else "<unprintable>",
+                "type": e.detail,
+            }
+            for e in exc.errors[:_MAX_PROBLEMS]
+        ]
+    return json.dumps(body)
+
+
+#: Citation verdicts the model may correct once per turn; every other verdict is final.
+_CITATION_FAULTS: Final = {
+    "uncited_answer": "Your answer cited no record",
+    "unsupported_citation": "Your answer cited a handle that no tool result has",
+}
+
+
+def _cite_again(state: _Run, fault: str) -> str:
+    """The one correction a badly cited answer gets: fixed text plus this turn's own handles."""
+    count = len(state.aliases)  # handles are always r1..rN
+    handles = "r1" if count == 1 else f"r1 to r{count}"
+    return (
+        f"{_CITATION_FAULTS[fault]}, so it was not shown to the user. Answer again and cite every "
+        f"statement with [cite:<handle>]. The handles you may cite are {handles}, each the cite_as "
+        "value of the record that supports the statement. Put one handle in each marker: "
+        "[cite:<handle>][cite:<handle>] for two records, never a list or a range. If no returned "
+        "record supports an answer, say so and cite nothing."
+    )
 
 
 def _tool_content(result: ToolResult, state: _Run) -> str:
@@ -405,8 +461,10 @@ class CopilotEngine:
         clock: Callable[[], datetime] = _utc_now,
         extra_ports: CopilotExtraPorts | None = None,
         tool_auditor: CopilotToolAuditor | None = None,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._adapter = adapter
+        self._sleep = sleep
         self._ports = ports
         self._settings = settings or CopilotSettings()
         self._charts_enabled = chart_validator is not None
@@ -493,6 +551,7 @@ class CopilotEngine:
         terminal: SseEvent | None = None
         final_text: str | None = None
         iterations = 0
+        asked_to_cite = False
         try:
             deadline = asyncio.get_running_loop().time() + self._settings.turn_timeout_seconds
             for _ in range(self._settings.max_tool_iterations):
@@ -500,15 +559,30 @@ class CopilotEngine:
                 yield SseEvent(
                     name="progress", payload=ProgressEvent(phase="model", iteration=iterations)
                 )
-                collected = await self._model_pass(registry, turns, correlation_id, deadline)
+                collected = await self._model_pass(registry, turns, correlation_id, deadline, state)
                 if not collected.calls:
+                    if not asked_to_cite and iterations < self._settings.max_tool_iterations:
+                        fault = self._citation_fault(message_id, collected.text, state)
+                        if fault is not None:
+                            asked_to_cite = True
+                            turns.append(ConversationTurn(role="assistant", content=collected.text))
+                            turns.append(
+                                ConversationTurn(role="user", content=_cite_again(state, fault))
+                            )
+                            continue
                     final_text = collected.text
                     break
                 yield SseEvent(
                     name="progress", payload=ProgressEvent(phase="tools", iteration=iterations)
                 )
                 async for event in self._tool_phase(
-                    registry, scope, context, collected, turns, state, deadline
+                    registry,
+                    scope,
+                    context,
+                    collected,
+                    turns,
+                    state,
+                    deadline + state.throttle_wait,
                 ):
                     yield event
             else:
@@ -549,6 +623,7 @@ class CopilotEngine:
                 "correlation_id": correlation_id,
                 "iterations": iterations,
                 "tool_results": len(state.results),
+                "throttle_wait_seconds": state.throttle_wait,
                 "duration_ms": int((time.monotonic() - started) * 1000),
             },
         )
@@ -560,7 +635,7 @@ class CopilotEngine:
             ModelToolSpec(
                 name=s.name,
                 description=s.description,
-                parameters=s.args_model.model_json_schema(),
+                parameters=model_parameters(s.args_model),
             )
             for s in registry.manifest()
         ]
@@ -585,6 +660,7 @@ class CopilotEngine:
         turns: Sequence[ConversationTurn],
         correlation_id: str,
         deadline: float,
+        state: _Run,
     ) -> _Collected:
         request = ModelRequest(
             system=SYSTEM_PROMPT,
@@ -593,6 +669,28 @@ class CopilotEngine:
             max_output_tokens=self._settings.max_output_tokens,
             correlation_id=correlation_id[:128] or "copilot",
         )
+        while True:
+            try:
+                return await self._read_model(request, deadline + state.throttle_wait)
+            except RateLimitedError as exc:
+                # The endpoint refuses before it streams, so nothing of this pass was used and
+                # no tool ran: sending the same request again repeats nothing.
+                wait = float(max(exc.retry_after_seconds or 1, 1))
+                retrying = state.throttle_wait + wait <= self._settings.max_throttle_wait_seconds
+                _LOG.warning(
+                    "copilot model rate limited",
+                    extra={
+                        "correlation_id": correlation_id,
+                        "retry_after_seconds": wait,
+                        "retrying": retrying,
+                    },
+                )
+                if not retrying:
+                    raise
+                await self._sleep(wait)
+                state.throttle_wait += wait
+
+    async def _read_model(self, request: ModelRequest, deadline: float) -> _Collected:
         limit = self._settings.max_output_tokens * 8
         out = _Collected()
         parts: list[str] = []
@@ -638,8 +736,8 @@ class CopilotEngine:
             except _DeniedError:
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="refused"))
                 raise
-            except InvalidSchemaError as exc:
-                result, content = None, json.dumps({"error": exc.reason or "invalid_arguments"})
+            except (InvalidSchemaError, ArgumentNotAllowedError) as exc:
+                result, content = None, _correction(exc)
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="refused"))
             else:
                 yield SseEvent(name="tool", payload=ToolEvent(name=name, status="ok"))
@@ -664,25 +762,31 @@ class CopilotEngine:
         state: _Run,
         deadline: float,
     ) -> tuple[ToolResult | None, str]:
-        """Run one call. Policy refusals raise ``_DeniedError``; a bad-arguments error propagates as
-        ``InvalidSchemaError`` for the model to correct; dependency failures end the turn."""
+        """Run one call. Policy refusals raise ``_DeniedError``; a malformed call propagates as
+        ``InvalidSchemaError`` or ``ArgumentNotAllowedError`` for the model to correct; dependency
+        failures end the turn."""
         if call.tool_name == CHART_TOOL:
             return None, self._chart(call.arguments, state)
         args: Mapping[str, object] = call.arguments
         if call.tool_name in registry.names:
-            if any(d not in scope.allowed_domains for d in domain_filter_values(args)):
+            # The second reading covers query fields sent one level too high: another domain is
+            # a policy refusal wherever the filter sits, not a mistake to correct.
+            asked = (*domain_filter_values(args), *domain_filter_values({"query": args}))
+            if any(d not in scope.allowed_domains for d in asked):
                 raise _DeniedError("domain_out_of_scope")
             if context.narrowed and isinstance(args.get("query"), Mapping):
                 args = rewrite_domain_filter(args, context.applied_domains)
         try:
             async with asyncio.timeout_at(deadline):
                 result = await registry.invoke(call.tool_name, args, scope)
-        except ForbiddenError as exc:
-            raise _DeniedError(exc.reason or "forbidden") from None
-        except InvalidSchemaError:
+        except (InvalidSchemaError, ArgumentNotAllowedError) as exc:
+            if isinstance(exc, ArgumentNotAllowedError) and not exc.misplaced:
+                raise _DeniedError(exc.reason or "forbidden") from None  # an invented argument
             if has_raw_query(args):  # query text instead of a structured query
                 raise _DeniedError("raw_query_refused") from None
             raise
+        except ForbiddenError as exc:
+            raise _DeniedError(exc.reason or "forbidden") from None
         if call.tool_name in _QUERY_TOOLS:
             state.queries.append(_QueryCall(call.tool_name, dict(args), result))
         return result, _tool_content(result, state)
@@ -795,6 +899,19 @@ class CopilotEngine:
                 ),
             )
         yield SseEvent(name="done", payload=DoneEvent(message_id=message_id))
+
+    def _citation_fault(self, message_id: str, text: str, state: _Run) -> str | None:
+        """The reason code when only the citations of the answer are wrong, else None."""
+        if not state.aliases:
+            return None
+        verdict = self._judge(message_id, text, state)
+        if (
+            isinstance(verdict, SseEvent)
+            and isinstance(verdict.payload, AbstainEvent)
+            and verdict.payload.reason_code in _CITATION_FAULTS
+        ):
+            return verdict.payload.reason_code
+        return None
 
     def _judge(
         self, message_id: str, text: str, state: _Run

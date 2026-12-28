@@ -1,9 +1,0 @@
-### Added
-- Chargeback and showback under `/api/v1/finops/chargeback`: the ledger of a domain grouped by cost center with an unallocated row, an allocation coverage figure, estimated and invoiced kept apart, and a chargeback view that counts only invoiced amounts of closed billing periods and lists the rest as pending. CSV and JSON export needs `data.export` and writes one `finops.chargeback_export` audit record before the body is returned. The Chargeback page sits next to Forecast (PRP-134).
-- A usage-per-agent table beside the cost centers, from the hourly aggregates. It shows events and known tokens; cost per agent is not available there and is shown as such (PRP-134).
-- Product metrics under `/api/v1/metrics/product` and the Product metrics page: recommendation acceptance rate and agent metadata completeness per domain; copilot weekly active users and copilot answer time for customer-level administrators. Each is a measurement with numerator, denominator, window and source; the original PRD figure is printed as a target and nothing is graded. The manual-search comparison is shown as not measurable (PRP-134).
-- Copilot usage records in the `product_usage` container: one week-bound digest per person per week and one anonymous document per turn, expiring after 120 days. No principal id, conversation id or question text is stored. Groups under `NS_METRICS_MIN_GROUP` (default 3) are withheld (PRP-134).
-- Optional component `product_metrics` with `NS_METRICS_USAGE_ENABLED`, `NS_METRICS_USAGE_TTL_DAYS`, `NS_METRICS_MIN_GROUP`, `NS_METRICS_BACKEND`, `NS_METRICS_DATA_ORIGIN`, `NS_METRICS_DIGEST_SALT` and `NS_CHARGEBACK_MAX_ENTRIES` (PRP-134).
-
-### Changed
-- The copilot router reads an optional `app.state.copilot_usage_sink` at turn start and at the terminal event. With none installed behaviour is unchanged (PRP-134).

@@ -46,6 +46,19 @@ describe("formatters", () => {
     expect(formatDuration(-5)).toBe("unknown");
   });
 
+  it.each([
+    [999.4, "999 ms"],
+    [999.6, "1.0s"],
+    [1198, "1.2s"],
+    [3990, "4.0s"],
+    [59_940, "59.9s"],
+    [59_960, "1m"],
+    [60_000, "1m"],
+    [119_900, "2m"],
+  ])("rounds %d ms to the nearest shown unit (issue 710)", (ms, text) => {
+    expect(formatDuration(ms)).toBe(text);
+  });
+
   it("formats relative and absolute time deterministically", () => {
     const now = "2026-03-04T12:00:00Z";
     expect(formatRelativeTime("2026-03-04T09:00:00Z", now)).toBe("3 hours ago");

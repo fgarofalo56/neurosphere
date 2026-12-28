@@ -124,6 +124,7 @@ nav:
       - deploy/hosted-real-tenant.md
       - deploy/hosted-everything-on.md
       - deploy/delivery.md
+      - deploy/portable-streaming-and-objects.md
   - Runbooks:
       - runbooks/operations.md
       - runbooks/write-targets.md
@@ -179,6 +180,7 @@ nav:
       - runbooks/new-user-test.md
       - runbooks/budgets.md
       - runbooks/agent-identity.md
+      - runbooks/semantic-search.md
   - Walkthroughs:
       - walkthroughs/admin.md
       - walkthroughs/analyst.md

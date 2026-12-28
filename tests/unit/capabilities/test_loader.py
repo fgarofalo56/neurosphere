@@ -11,7 +11,8 @@ import yaml
 from neurosphere_core.capabilities import MatrixLoadError, load_matrix
 from rows import raw_row
 
-TODAY = date(2026, 11, 11)
+# 2026-12-21: the PRP-135 embedding rows and the PRP-86 AWS and GCP rows were observed that day.
+TODAY = date(2026, 12, 21)
 
 
 def write(tmp_path: Path, name: str, rows: list[dict[str, Any]]) -> None:
@@ -20,8 +21,13 @@ def write(tmp_path: Path, name: str, rows: list[dict[str, Any]]) -> None:
 
 def test_shipped_matrix_loads() -> None:
     matrix = load_matrix(today=TODAY)
-    assert len(matrix) == 662
-    assert len(matrix.services()) == 11
+    azure = [r for r in matrix if r.platform in (None, "azure")]
+    # 662 shipped rows plus the 14 PRP-135 text-embedding-3 rows (all Azure).
+    assert len(azure) == 676
+    assert len({r.service for r in azure}) == 11
+    # PRP-86 item 4: 174 AWS rows and 212 GCP rows.
+    assert len(matrix) == 676 + 174 + 212
+    assert len(matrix.services()) == 11 + 10
 
 
 @pytest.mark.parametrize("missing", ["source_url", "observed_on"])
@@ -63,7 +69,7 @@ def test_id_must_equal_derived_id(tmp_path: Path) -> None:
 
 
 def test_future_observed_on_fails(tmp_path: Path) -> None:
-    write(tmp_path, "a.yaml", [raw_row(observed_on="2026-12-01")])
+    write(tmp_path, "a.yaml", [raw_row(observed_on="2027-01-15")])
     with pytest.raises(MatrixLoadError, match="future"):
         load_matrix(tmp_path, today=TODAY)
 

@@ -89,6 +89,7 @@ def test_fully_configured_app_is_ready(monkeypatch: pytest.MonkeyPatch) -> None:
         "composition.tool_guard.disabled": "ok",
         "composition.governance_decide.disabled": "ok",
         "composition.notifications.disabled": "ok",
+        "composition.embedding.disabled": "ok",
         "composition.quarantine_reader.disabled": "ok",
         "composition.risk_register.disabled": "ok",
         "composition.incidents.disabled": "ok",
@@ -197,6 +198,7 @@ def test_default_builders_cover_every_component_exactly_once() -> None:
     assert [spec.name for spec in default_builders()] == [
         "authz",
         "notifications",
+        "embedding",
         "data",
         "planes",
         "copilot",
@@ -251,6 +253,7 @@ def test_stub_builders_only_replace_placeholders() -> None:
     assert names == [
         "authz",
         "notifications",
+        "embedding",
         "stub-data",
         "stub-planes",
         "copilot",

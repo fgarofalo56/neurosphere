@@ -24,6 +24,8 @@ SECRETS = [
     "dapi" + uuid.uuid4().hex,
     "pass" + "word=" + uuid.uuid4().hex[:12],
 ]
+# Fixed names: a random value in a test id differs per process, and parallel workers must agree.
+SECRET_IDS = ["jwt", "account-key", "bearer", "dapi", "password"]
 
 _ROOT: list[Path] = [Path("/nonexistent-evidence-root")]
 
@@ -52,7 +54,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("NS_LIVE_APPROVED", "1")
 
 
-@pytest.mark.parametrize("secret", SECRETS)
+@pytest.mark.parametrize("secret", SECRETS, ids=SECRET_IDS)
 def test_scrubber_rejects_credential_shapes_in_values(secret: str) -> None:
     mod = load()
     with pytest.raises(mod.ScrubError):
@@ -72,7 +74,7 @@ def test_scrubber_accepts_ordinary_evidence() -> None:
     load().scrub({"status": "PASS", "reason": "all cases passed", "region": "eastus2"})
 
 
-@pytest.mark.parametrize("secret", SECRETS)
+@pytest.mark.parametrize("secret", SECRETS, ids=SECRET_IDS)
 def test_a_credential_in_a_result_fails_the_run_and_writes_nothing(
     secret: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

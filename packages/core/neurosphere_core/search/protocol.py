@@ -59,6 +59,11 @@ class SearchRequest(BaseModel):
     term: Annotated[StrictStr, Field(max_length=256)]
     filters: SearchFilters = Field(default_factory=SearchFilters)
     budget: Budget
+    mode: Literal["lexical", "hybrid"] | None = None
+    """``None`` takes the deployment default (lexical unless hybrid search is composed).
+
+    Hybrid ranking happens only when the deployment composed it (``NS_SEARCH_MODE=hybrid`` with a
+    healthy embedding provider) and the request does not ask for ``lexical``. PRP-135."""
 
 
 class SearchHit(BaseModel):
@@ -66,6 +71,10 @@ class SearchHit(BaseModel):
 
     id: CanonicalIdStr
     score: StrictFloat
+    lexical_score: StrictFloat | None = None
+    """BM25 score of the lexical leg; ``None`` when that leg did not run or did not return it."""
+    vector_score: StrictFloat | None = None
+    """Cosine similarity of the vector leg; ``None`` when that leg did not run or return it."""
 
 
 class SearchResult(BaseModel):
@@ -79,6 +88,12 @@ class SearchResult(BaseModel):
     partial: bool
     """True when a budget stopped the result early; the caller must label it as partial."""
     partial_reason: Literal["limit", "timeout_ms"] | None = None
+    ranking: Literal["lexical", "hybrid"] | None = None
+    """Which ranking produced the order; ``None`` when no hybrid composition was involved."""
+    signals_used: list[Literal["lexical", "embedding"]] = Field(default_factory=list)
+    """The signals behind the order (empty when no hybrid composition was involved)."""
+    fallback_reason: StrictStr | None = None
+    """Why hybrid fell back to lexical (a closed code such as ``embedding_timeout``)."""
 
 
 @runtime_checkable

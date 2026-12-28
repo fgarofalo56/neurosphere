@@ -327,3 +327,54 @@ describe("Briefing home: no domain", () => {
     expect(screen.queryByRole("link", { name: "Connect a source" })).toBeNull();
   });
 });
+
+const madeUp = {
+  value: 4,
+  status: "known",
+  complete: true,
+  price_version: null,
+  synthetic_prices: true,
+};
+const noPrice = { value: null, status: "unknown", complete: false, price_version: null };
+const PRICE_SERIES = [
+  {
+    key: "estimated:USD",
+    label: "Estimated cost (USD)",
+    kind: "estimated",
+    unit: "currency",
+    currency: "USD",
+    total: madeUp,
+    points: [{ t: "2026-12-10T00:00:00Z", value: madeUp }],
+  },
+  {
+    key: "estimated:XXX",
+    label: "Estimated cost (currency undetermined)",
+    kind: "estimated",
+    unit: "currency",
+    currency: null,
+    total: noPrice,
+    points: [{ t: "2026-12-10T00:00:00Z", value: noPrice }],
+  },
+];
+
+describe("Briefing home: prices", () => {
+  it("carries the synthetic note into the sentence and says some calls have no price", async () => {
+    renderHome({ ...defaultRoutes(), cost: () => json({ series: PRICE_SERIES }) });
+    const sentence = await screen.findByTestId("spend-sentence");
+    expect(sentence.textContent).toBe(
+      "You spent $4.00 (estimated, synthetic price list, not real prices) on AI in the last 7 days.",
+    );
+    expect(screen.getByRole("note", { name: "Some calls have no price" })).toBeTruthy();
+    expect(
+      screen.getByRole("group", { name: /, synthetic price list, not real prices$/ }),
+    ).toBeTruthy();
+  });
+
+  it("does not claim no spend when every call is unpriced", async () => {
+    renderHome({ ...defaultRoutes(), cost: () => json({ series: PRICE_SERIES.slice(1) }) });
+    expect(await screen.findAllByRole("note", { name: "Some calls have no price" })).toHaveLength(
+      2,
+    );
+    expect(screen.queryByText("No spend recorded yet.")).toBeNull();
+  });
+});

@@ -716,3 +716,185 @@
   observed_on: '2026-11-11'
   notes: gpt-4.1-mini version 2025-04-14 on Data Zone Standard in westus3 per the Commercial region availability page; quota
     is not captured. Availability only; no authorization is claimed.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.commercial.canadaeast.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: commercial
+  region: canadaeast
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.commercial.eastus.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: commercial
+  region: eastus
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.commercial.eastus2.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: commercial
+  region: eastus2
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.commercial.westus.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: commercial
+  region: westus
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.commercial.canadaeast.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: commercial
+  region: canadaeast
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.commercial.eastus.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: commercial
+  region: eastus
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.commercial.eastus2.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: commercial
+  region: eastus2
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.commercial.westus3.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: commercial
+  region: westus3
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-region-availability
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Standard (regional) per the Commercial region availability page (retrieved 2026-12-21); a Global deployment may process data outside the region and is not a row here; quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.government.usgovarizona.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: government
+  region: usgovarizona
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Standard in usgovarizona only (not usgovvirginia) per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.government.usgovarizona.data-zone-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: government
+  region: usgovarizona
+  sku: Data Zone Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Data Zone Standard per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_small.government.usgovvirginia.data-zone-standard
+  service: foundry
+  feature: model_text_embedding_3_small
+  cloud: government
+  region: usgovvirginia
+  sku: Data Zone Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-small version 1 on Data Zone Standard per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.government.usgovarizona.regional-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: government
+  region: usgovarizona
+  sku: Regional Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Standard in usgovarizona only (not usgovvirginia) per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.government.usgovarizona.data-zone-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: government
+  region: usgovarizona
+  sku: Data Zone Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Data Zone Standard per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.
+- schema_version: 1.1.0
+  id: foundry.model_text_embedding_3_large.government.usgovvirginia.data-zone-standard
+  service: foundry
+  feature: model_text_embedding_3_large
+  cloud: government
+  region: usgovvirginia
+  sku: Data Zone Standard
+  availability: available
+  ga_status: unverified
+  authorization_scope: none_claimed
+  source_url: https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure-gov
+  observed_on: '2026-12-21'
+  notes: text-embedding-3-large version 1 on Data Zone Standard per the Government models page (retrieved 2026-12-21); quota and maturity are not captured.

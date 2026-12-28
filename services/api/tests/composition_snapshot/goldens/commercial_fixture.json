@@ -2,6 +2,7 @@
   "builders": [
     "authz",
     "notifications",
+    "embedding",
     "data",
     "planes",
     "copilot",
@@ -146,6 +147,12 @@
       "required": true,
       "state": "ok",
       "step": true
+    },
+    "embedding": {
+      "reason": null,
+      "required": false,
+      "state": "disabled",
+      "step": false
     },
     "evaluation": {
       "reason": null,
@@ -333,6 +340,12 @@
       "state": "ok",
       "step": false
     },
+    "startup_hooks": {
+      "reason": null,
+      "required": true,
+      "state": "ok",
+      "step": true
+    },
     "tool_guard": {
       "reason": null,
       "required": false,
@@ -359,6 +372,7 @@
         "composition.admin_platform.disabled": "ok",
         "composition.admin_producers.disabled": "ok",
         "composition.audit_siem.disabled": "ok",
+        "composition.embedding.disabled": "ok",
         "composition.ingest.disabled": "ok",
         "composition.interaction_capture.disabled": "ok",
         "composition.interaction_explorer.disabled": "ok",
@@ -814,6 +828,9 @@
         "runtime_api:FakeContainer",
         "runtime_api:FakeDatabase"
       ]
+    },
+    "embedding_runtime": {
+      "class": "neurosphere_api:EmbeddingRuntime"
     },
     "hitl_service": {
       "class": "neurosphere_core:HitlService",
@@ -1299,6 +1316,9 @@
         "runtime_api:FakeDatabase"
       ]
     },
+    "embedding_runtime": {
+      "class": "neurosphere_api:EmbeddingRuntime"
+    },
     "estate_coverage": {
       "class": "neurosphere_api:CoveragePlane",
       "reaches": [
@@ -1660,6 +1680,9 @@
         "neurosphere_core:PrincipalPseudonymizer",
         "neurosphere_core:PseudonymKey"
       ]
+    },
+    "price_snapshot_store": {
+      "class": "none"
     },
     "product_metrics": {
       "class": "neurosphere_api:ProductMetricsPlane",

@@ -6,10 +6,16 @@ Rules enforced here (the generated model alone does not express them):
   ``observed_on`` fails loading, naming the file and row);
 * cloud/region consistency: Government rows use ``usgov*``/``usdod*``, ``global`` or ``*``;
   Commercial rows never use ``usgov*``/``usdod*``;
-* ``id`` equals the derived convention ``<service>.<feature>.<cloud>.<region>.<sku-or-any>``
-  (replicates ``capability_row_id`` in ``tests/contracts/validators.py``, which lives under
-  tests and is not importable from the product package);
-* ids and (service, feature, cloud, region, sku) keys are unique across the whole matrix;
+* platform rules (PRP-86): a row without ``platform`` is an Azure row; ``government`` is valid
+  only with ``azure``; an Azure row keeps the unhyphenated ARM region form; a non-Azure row
+  never names a Government-looking region (``usgov``, ``usdod``, ``us-gov-``, ``us-dod-``) and
+  an AWS row never names a ``cn-`` (``aws-cn`` partition) region;
+* ``id`` equals the derived convention ``<service>.<feature>.<cloud>.<region>.<sku-or-any>``,
+  prefixed with ``<platform>.`` for a non-Azure row (replicates ``capability_row_id`` in
+  ``tests/contracts/validators.py``, which lives under tests and is not importable from the
+  product package);
+* ids and (platform, service, feature, cloud, region, sku) keys are unique across the whole
+  matrix (an Azure row's key keeps its pre-PRP-86 five-part shape);
 * ``observed_on`` is a real date and not in the future.
 """
 
@@ -19,7 +25,7 @@ import re
 from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Final, Literal
 
 import yaml
 from neurosphere_contracts.deployment.v1.capability_matrix_entry import CapabilityMatrixEntry
@@ -29,28 +35,52 @@ DATA_DIR = Path(__file__).parent / "data"
 
 _GOV_REGION_RE = re.compile(r"^(us(gov|dod)[a-z0-9]+|global|\*)$")
 _GOV_PREFIX_RE = re.compile(r"^us(gov|dod)")
+#: Region form of an Azure row: the pre-PRP-86 contract pattern, unchanged.
+_AZURE_REGION_RE = re.compile(r"\*|[a-z][a-z0-9]{2,39}")
+#: Government-looking region names a non-Azure row may never use (usgov, usdod, us-gov-, us-dod-).
+_GOV_LOOKING_RE = re.compile(r"^us-?(gov|dod)")
 
-RowKey = tuple[str, str, str, str, str | None]
+Platform = Literal["azure", "aws", "gcp", "kubernetes"]
+AZURE: Final = "azure"
+
+#: Azure row: (service, feature, cloud, region, sku), the pre-PRP-86 shape, unchanged.
+#: Other platforms: (platform, service, feature, cloud, region, sku); the two never collide.
+RowKey = tuple[str | None, ...]
 
 
 class MatrixLoadError(ValueError):
     """The matrix failed to load; the message names the file and row."""
 
 
+def row_platform(entry: CapabilityMatrixEntry) -> Platform:
+    """The row's platform; a row without one (every pre-PRP-86 row) is an Azure row."""
+    return entry.platform or AZURE
+
+
 def derive_row_id(entry: CapabilityMatrixEntry) -> str:
-    """Derived row id (see ``capability_row_id`` in tests/contracts/validators.py)."""
+    """Derived row id (see ``capability_row_id`` in tests/contracts/validators.py).
+
+    Azure rows keep ``<service>.<feature>.<cloud>.<region>.<sku-or-any>``; other platforms are
+    prefixed with ``<platform>.`` (PRP-86 Clarification 3).
+    """
     if entry.sku is None:
         sku_part = "any"
     else:
         sku_part = re.sub(r"[^a-z0-9_-]+", "-", entry.sku.lower()).strip("-") or "any"
     region_part = "any" if entry.region == "*" else entry.region
-    return ".".join([entry.service, entry.feature, entry.cloud, region_part, sku_part]).lower()
+    parts = [entry.service, entry.feature, entry.cloud, region_part, sku_part]
+    platform = row_platform(entry)
+    if platform != AZURE:
+        parts.insert(0, platform)
+    return ".".join(parts).lower()
 
 
 def row_key(entry: CapabilityMatrixEntry) -> RowKey:
     # SKUs compare case-insensitively, consistent with resolution which lowercases them.
     sku = entry.sku.lower() if entry.sku is not None else None
-    return (entry.service, entry.feature, entry.cloud, entry.region, sku)
+    key: RowKey = (entry.service, entry.feature, entry.cloud, entry.region, sku)
+    platform = row_platform(entry)
+    return key if platform == AZURE else (platform, *key)
 
 
 def observed_date(entry: CapabilityMatrixEntry) -> date:
@@ -78,8 +108,24 @@ class CapabilityMatrix(BaseModel):
         return next((r for r in self.rows if r.id == row_id), None)
 
 
-def _check_row(entry: CapabilityMatrixEntry, today: date) -> list[str]:
+def _check_platform(entry: CapabilityMatrixEntry) -> list[str]:
+    platform = row_platform(entry)
+    if platform == AZURE:
+        if not _AZURE_REGION_RE.fullmatch(entry.region):
+            return [f"azure row region {entry.region!r} is not an ARM region name"]
+        return []
     problems: list[str] = []
+    if entry.cloud == "government":
+        problems.append(f"government is valid only with platform azure, not {platform}")
+    if _GOV_LOOKING_RE.match(entry.region):
+        problems.append(f"{platform} row has a Government-looking region {entry.region!r}")
+    if platform == "aws" and entry.region.startswith("cn-"):
+        problems.append(f"aws row region {entry.region!r} is outside the aws partition")
+    return problems
+
+
+def _check_row(entry: CapabilityMatrixEntry, today: date) -> list[str]:
+    problems: list[str] = _check_platform(entry)
     if entry.cloud == "government" and not _GOV_REGION_RE.match(entry.region):
         problems.append(f"government row has non-government region {entry.region!r}")
     if entry.cloud == "commercial" and _GOV_PREFIX_RE.match(entry.region):

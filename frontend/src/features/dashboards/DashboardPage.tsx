@@ -20,9 +20,17 @@ import {
 import { ForbiddenState } from "../workspaces/ForbiddenState";
 import { groupSeries, groupTitle, toChartSeries, type ChartGroup } from "./chartData";
 import { CONNECTORS_HREF, NoDataEmptyState } from "../source-status";
-import { AnalyticsChip, DASHBOARD_SOURCES, LagIndicator, SeriesBlock } from "./components";
+import {
+  AnalyticsChip,
+  DASHBOARD_SOURCES,
+  LagIndicator,
+  SeriesBlock,
+  SyntheticPricesPill,
+} from "./components";
 import { useDashboard } from "./hooks";
-import { STRINGS } from "./strings";
+import { isUnpriced, latestKnownPoint, seriesUsesSyntheticPrices } from "./prices";
+import { STRINGS, latestBucketLabel, syntheticLabel } from "./strings";
+import { UnpricedNotice } from "./UnpricedNotice";
 import type { DashboardMetric, Grain, Series } from "./types";
 
 export interface DashboardPageProps {
@@ -95,12 +103,38 @@ function ChartPanel({
   const hasPoints = chartSeries.some((s) => s.points.length > 0);
   return (
     <Panel title={groupTitle(group, metric)} level={3} testId="chart-panel">
+      {group.series.some(seriesUsesSyntheticPrices) ? <SyntheticPricesPill /> : null}
       {hasPoints ? (
         <TimeSeriesChart series={chartSeries} grain={grain} variant="line" height={260} />
       ) : (
         <NoDataEmptyState what={STRINGS.chartEmpty} sources={DASHBOARD_SOURCES} />
       )}
     </Panel>
+  );
+}
+
+/** The headline card of one series. */
+function SeriesKpi({ s, grain }: { readonly s: Series; readonly grain: Grain }): ReactElement {
+  const known = s.total.status === "known" && s.total.value !== null;
+  // Percentiles have no total over the range: show the newest bucket and say which one it is.
+  const latest = !known && s.unit === "ms" ? latestKnownPoint(s) : null;
+  const label = syntheticLabel(s.label, seriesUsesSyntheticPrices(s));
+  return (
+    <KpiCard
+      label={latest === null ? label : latestBucketLabel(label, latest.t, grain)}
+      {...(known
+        ? { value: totalText(s) }
+        : latest !== null
+          ? { value: formatDuration(latest.value) }
+          : {
+              state: "no-data" as const,
+              next: { label: STRINGS.kpiNoDataNext, to: CONNECTORS_HREF },
+            })}
+      accent={!known ? "unknown" : s.total.complete ? "ok" : "degraded"}
+      {...(known && !s.total.complete
+        ? { delta: { text: STRINGS.incompleteDelta, direction: "flat" as const } }
+        : {})}
+    />
   );
 }
 
@@ -158,7 +192,8 @@ function MetricSection({
   }
   const data = query.data;
   const showPrice = metric === "cost";
-  const groups = groupSeries(data.series);
+  const priced = data.series.filter((s) => !isUnpriced(s));
+  const groups = groupSeries(priced);
   return (
     <section
       className={`${styles.section} ${density === "compact" ? styles.sectionCompact : ""}`}
@@ -167,22 +202,10 @@ function MetricSection({
     >
       <h2 className={styles.heading}>{metric}</h2>
       <div className={styles.strip} data-slot="dashboard-kpis">
-        {data.series.map((s) => (
-          <KpiCard
-            key={s.key}
-            label={s.label}
-            {...(s.total.status === "known" && s.total.value !== null
-              ? { value: totalText(s) }
-              : {
-                  state: "no-data" as const,
-                  next: { label: STRINGS.kpiNoDataNext, to: CONNECTORS_HREF },
-                })}
-            accent={s.total.status !== "known" ? "unknown" : s.total.complete ? "ok" : "degraded"}
-            {...(s.total.status === "known" && !s.total.complete
-              ? { delta: { text: STRINGS.incompleteDelta, direction: "flat" as const } }
-              : {})}
-          />
+        {priced.map((s) => (
+          <SeriesKpi key={s.key} s={s} grain={grain} />
         ))}
+        {priced.length < data.series.length ? <UnpricedNotice /> : null}
         <LagIndicator freshness={data.freshness} />
         <AnalyticsChip analytics={data.analytics} />
       </div>
@@ -210,7 +233,7 @@ function MetricSection({
             ))}
           </div>
           <div className={styles.blocks}>
-            {data.series.map((s) => (
+            {priced.map((s) => (
               <SeriesBlock key={s.key} series={s} showPrice={showPrice} grain={grain} />
             ))}
           </div>

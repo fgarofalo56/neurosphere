@@ -710,6 +710,146 @@
       "file": "valid/admin-config-document.enforcement-binding.json",
       "schema": "admin-config-document.schema.json",
       "valid": true
+    },
+    {
+      "file": "valid/credential-reference.aws-secrets-manager.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/credential-reference.gcp-secret-manager.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/credential-reference.kubernetes-secret.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/credential-reference.vault-kv.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/credential-reference.workload-identity-aws.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "valid/credential-reference.workload-identity-gcp.json",
+      "schema": "credential-reference.schema.json",
+      "valid": true
+    },
+    {
+      "file": "invalid/credential-reference.aws-extra-member.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.aws-secrets-manager.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "not"
+      },
+      "reason": "each kind carries exactly its own members (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.aws-secret-value.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.aws-secrets-manager.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "additionalProperties"
+      },
+      "reason": "no member can hold a credential value"
+    },
+    {
+      "file": "invalid/credential-reference.aws-us-gov-arn.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.aws-secrets-manager.json",
+      "expected_error": {
+        "instance_path": "/secret_arn",
+        "keyword": "pattern"
+      },
+      "reason": "only the commercial aws partition is accepted (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.aws-cn-region-arn.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.aws-secrets-manager.json",
+      "expected_error": {
+        "instance_path": "/secret_arn",
+        "keyword": "not"
+      },
+      "reason": "an aws-cn region is outside the commercial aws partition (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.gcp-query-string.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.gcp-secret-manager.json",
+      "expected_error": {
+        "instance_path": "/secret_version_name",
+        "keyword": "pattern"
+      },
+      "reason": "a reference carries no query string (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.vault-secret-shaped-key.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.vault-kv.json",
+      "expected_error": {
+        "instance_path": "/vault_key",
+        "keyword": "not"
+      },
+      "reason": "a reference member never matches a known credential format (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.vault-path-traversal.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.vault-kv.json",
+      "expected_error": {
+        "instance_path": "/vault_path",
+        "keyword": "not"
+      },
+      "reason": "no . or .. path segment (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.kubernetes-missing-key.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.kubernetes-secret.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "required"
+      },
+      "reason": "kubernetes_secret needs a name and a key (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.workload-identity-fragment.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.workload-identity-gcp.json",
+      "expected_error": {
+        "instance_path": "/workload_identity_subject",
+        "keyword": "pattern"
+      },
+      "reason": "a reference carries no fragment (PRP-86)"
+    },
+    {
+      "file": "invalid/credential-reference.key-vault-with-secret-arn.json",
+      "schema": "credential-reference.schema.json",
+      "valid": false,
+      "derived_from": "valid/credential-reference.aws-secrets-manager.json",
+      "expected_error": {
+        "instance_path": "",
+        "keyword": "required"
+      },
+      "reason": "key_vault_secret needs secret_uri and no PRP-86 member"
     }
   ]
 }

@@ -35,5 +35,18 @@ def entry(**overrides: Any) -> CapabilityMatrixEntry:
     return CapabilityMatrixEntry.model_validate(raw_row(**overrides))
 
 
+def platform_row(platform: str = "aws", **overrides: Any) -> CapabilityMatrixEntry:
+    """A commercial row of a non-Azure platform (PRP-86), schema_version 1.2.0."""
+    defaults: dict[str, Any] = {
+        "schema_version": "1.2.0",
+        "platform": platform,
+        "service": "eks",
+        "cloud": "commercial",
+        "region": "us-east-1",
+        "ga_status": "unverified",
+    }
+    return entry(**{**defaults, **overrides})
+
+
 def matrix(*rows: CapabilityMatrixEntry) -> CapabilityMatrix:
     return matrix_from_rows(rows)

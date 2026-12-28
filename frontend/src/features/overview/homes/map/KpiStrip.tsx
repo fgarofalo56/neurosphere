@@ -2,7 +2,10 @@ import { makeStyles, tokens } from "@fluentui/react-components";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { KpiCard, formatCurrency } from "../../../../design-system";
+import { isUnpriced, seriesUsesSyntheticPrices } from "../../../dashboards/prices";
+import { syntheticLabel } from "../../../dashboards/strings";
 import type { Series } from "../../../dashboards/types";
+import { UnpricedNotice } from "../../../dashboards/UnpricedNotice";
 import { CONNECTORS_HREF } from "../../../source-status/strings";
 import {
   countText,
@@ -63,27 +66,30 @@ function CostKpis({ query }: { readonly query: UseQueryResult<CostResponse> }): 
       />
     );
   }
+  const priced = rows.filter((s) => !isUnpriced(s));
   return (
     <>
-      {rows.map((series) => {
+      {priced.map((series) => {
         const total = knownTotal(series);
         const currency = series.currency;
+        const label = syntheticLabel(S.spend(7, series.kind), seriesUsesSyntheticPrices(series));
         return total === null || currency === null ? (
           <KpiCard
             key={series.key}
-            label={S.spend(7, series.kind)}
+            label={label}
             state="no-data"
             next={{ label: S.connectBilling, to: CONNECTORS_HREF }}
           />
         ) : (
           <KpiCard
             key={series.key}
-            label={S.spend(7, series.kind)}
+            label={label}
             value={formatCurrency(total, currency)}
             testId="kpi-spend"
           />
         );
       })}
+      {priced.length < rows.length ? <UnpricedNotice /> : null}
     </>
   );
 }

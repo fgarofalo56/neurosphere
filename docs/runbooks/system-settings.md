@@ -24,7 +24,8 @@ trail. Reads need it too, because these settings act on the whole deployment.
 
 `GET /status` lists every component of the composition registry (the one `/readyz` reads) with
 `state` (`ok`, `failed`, `disabled`, `not_built`), `required`, the failure `reason` code and
-`blocks_readiness`, plus the `cosmos_containers` startup step, the environment probe codes
+`blocks_readiness`, plus the startup steps `cosmos_containers` and `startup_hooks`
+(`pending` while they run), the environment probe codes
 (`cosmos`, `eventhubs`, `blob`: `ok`, `timeout`, `connection_refused`, `unavailable`, `probe_unconfigured`) and the
 state of the stored-settings read. The body holds names and reason codes only: never a
 configuration value, a host or a secret.
@@ -69,6 +70,7 @@ carries a reason code. The item ids are stable:
 | `optional.safety_evaluations` | `safety_evaluations` | as above | as above (`setting_off`, `catalog_unavailable`, `audit_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`); see `runbooks/cards-and-safety-records.md` |
 | `optional.cards` | `cards` | as above | as above (`setting_off`, `catalog_unavailable`, `cards_memory_not_local`, `cards_settings_invalid`) |
 | `optional.product_metrics` | `product_metrics` | as above | as above (`usage_disabled`, `product_metrics_memory_not_local`, `product_metrics_settings_invalid`); see `runbooks/chargeback-and-product-metrics.md` |
+| `optional.embedding` | `embedding` | as above | as above (`embedding_settings_invalid`); a disabled provider keeps its reason (for example `embedding_capability_unavailable`) off `/readyz`; see `runbooks/semantic-search.md` |
 | `ingest.producers` | `ingest` | ingestion is composed with producers | `ingest_producers_unconfigured` |
 | `ingestion.sources` | `ingestion` | no connector run failed and at least one succeeded | `no_successful_run` (missing), `source_status_unavailable` (missing), a connector failure code such as `worker_domain_access_missing` or `tick_error` (error) |
 | `write_targets.registered` | `write_targets` | a write connector is registered | `write_targets_unconfigured`, `write_targets_stored_not_registered` |

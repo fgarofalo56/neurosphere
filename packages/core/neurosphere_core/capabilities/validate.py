@@ -26,10 +26,19 @@ The shipped matrix has Government ``aks``/``app_service`` rows (``available``, `
 Government hosting resolves ``supported`` with a ``ga_unverified`` warning and Commercial
 hosting resolves ``unverified`` (disabled); no rows are invented here.
 
+Platform (PRP-86, ADR-0010 D-1): ``DeploymentProfile.platform`` defaults to ``azure``, and an
+Azure profile resolves exactly as before. Hosting ``eks``/``gke``/``kubernetes`` map to
+(``eks``|``gke``|``kubernetes``, ``base``) and analytics ``postgres`` to (``postgres``,
+``base``); with no row they resolve ``unverified`` (disabled). A non-Azure profile that requests
+a service in :data:`AZURE_ONLY_SERVICES` resolves ``disabled`` with ``reason_code``
+``platform_not_supported`` without consulting any row. ``government`` is valid only with
+``azure``.
+
 Resolution rules:
 
-* only rows of the profile's own cloud are ever consulted, so a Government profile can never
-  resolve a Commercial row and vice versa; there is no cross-cloud fallback;
+* only rows of the profile's own platform and cloud are ever consulted, so a Government profile
+  can never resolve a Commercial row and vice versa, and an AWS profile never resolves an Azure
+  or GCP row; there is no cross-cloud or cross-platform fallback;
 * region precedence: exact region, then the cloud's ``*`` wildcard (named regions of that
   cloud only, as ``capability_region_covers`` in tests/contracts/validators.py), then the
   cloud's ``global`` row (a non-regional offering). ``global`` is its own row;
@@ -45,20 +54,28 @@ from __future__ import annotations
 import re
 from datetime import UTC, date, datetime
 from functools import cache
-from typing import Literal, Self
+from typing import Final, Literal, Self
 
 from neurosphere_contracts.deployment.v1.capability_matrix_entry import CapabilityMatrixEntry
 from neurosphere_contracts.errors.v1.problem_details import ProblemDetails
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from neurosphere_core.capabilities.loader import CapabilityMatrix, load_matrix, observed_date
+from neurosphere_core.capabilities.loader import (
+    AZURE,
+    CapabilityMatrix,
+    Platform,
+    load_matrix,
+    observed_date,
+    row_platform,
+)
 
 STALE_AFTER_DAYS = 90
 DEFAULT_CORRELATION_ID = "capability-matrix-validation"
+PLATFORM_NOT_SUPPORTED: Final = "platform_not_supported"
 
 Cloud = Literal["commercial", "government"]
-Hosting = Literal["aks", "appservice"]
-Analytics = Literal["fabric", "synapse", "databricks"]
+Hosting = Literal["aks", "appservice", "eks", "gke", "kubernetes"]
+Analytics = Literal["fabric", "synapse", "databricks", "postgres"]
 Kind = Literal["hosting", "analytics", "feature"]
 Status = Literal["supported", "disabled"]
 Cause = Literal["unavailable", "unverified"]
@@ -66,15 +83,42 @@ Cause = Literal["unavailable", "unverified"]
 HOSTING_KEYS: dict[str, tuple[str, str]] = {
     "aks": ("aks", "base"),
     "appservice": ("app_service", "base"),
+    "eks": ("eks", "base"),
+    "gke": ("gke", "base"),
+    "kubernetes": ("kubernetes", "base"),
 }
 ANALYTICS_KEYS: dict[str, tuple[str, str]] = {
     "fabric": ("fabric", "base"),
     "synapse": ("synapse", "base"),
     "databricks": ("databricks", "base"),
+    "postgres": ("postgres", "base"),
 }
+
+#: Matrix services that exist only on Azure (every service of the shipped Azure rows, plus the
+#: Azure service keys the contract descriptions name). A non-Azure profile requesting one
+#: resolves ``platform_not_supported``; no row of another platform or cloud ever fills it.
+AZURE_ONLY_SERVICES: Final[frozenset[str]] = frozenset(
+    {
+        "ai_search",
+        "aks",
+        "apim",
+        "app_service",
+        "azure_openai",
+        "cosmos_db",
+        "databricks",
+        "event_hubs",
+        "fabric",
+        "foundry",
+        "resource_graph",
+        "synapse",
+    }
+)
 
 _GOV_REGION_RE = re.compile(r"^us(gov|dod)[a-z0-9]+$")
 _REGION_RE = re.compile(r"^[a-z][a-z0-9]{2,39}$")
+#: Non-Azure region form (the widened contract pattern without the * and global values).
+_PROVIDER_REGION_RE = re.compile(r"[a-z][a-z0-9]{2,39}|[a-z]{2,15}(-[a-z0-9]{1,15}){1,3}")
+_GOV_LOOKING_RE = re.compile(r"^us-?(gov|dod)")
 
 # Evidence-backed Government deployable regions. The reviewable record is
 # infra/bicep/params/government/sovereign-profile.yaml ``allowedRegions``; a parity test
@@ -105,9 +149,12 @@ class DeploymentProfile(BaseModel):
     analytics: Analytics
     features: tuple[FeatureRequest, ...] = ()
     allow_preview: bool = False
+    platform: Platform = AZURE
 
     @model_validator(mode="after")
     def _regions_belong_to_cloud(self) -> Self:
+        if self.platform != AZURE:
+            return self._check_provider_regions()
         for region in self.regions:
             if not _REGION_RE.match(region):
                 raise ValueError(f"region {region!r} must be a lowercase ARM region name")
@@ -128,6 +175,26 @@ class DeploymentProfile(BaseModel):
                     f"capability_unavailable: region {region!r} is not an evidence-backed "
                     f"Government region. Supported Government regions: {supported}"
                 )
+        if len(set(self.regions)) != len(self.regions):
+            raise ValueError("regions must be unique")
+        return self
+
+    def _check_provider_regions(self) -> Self:
+        """Non-Azure platforms: commercial only, no Government-looking or aws-cn region."""
+        if self.cloud != "commercial":
+            raise ValueError(
+                f"cloud {self.cloud!r} is valid only with platform 'azure', not {self.platform!r}"
+            )
+        for region in self.regions:
+            if not _PROVIDER_REGION_RE.fullmatch(region) or region == "global":
+                raise ValueError(f"region {region!r} must be a lowercase region name")
+            if _GOV_LOOKING_RE.match(region):
+                raise ValueError(
+                    f"region {region!r} looks like a Government region; Government is valid "
+                    "only with platform 'azure' (AWS GovCloud is not modelled)"
+                )
+            if self.platform == "aws" and region.startswith("cn-"):
+                raise ValueError(f"region {region!r} is outside the commercial aws partition")
         if len(set(self.regions)) != len(self.regions):
             raise ValueError("regions must be unique")
         return self
@@ -213,12 +280,22 @@ def _norm_sku(sku: str | None) -> str | None:
 
 
 def _resolve(
-    matrix: CapabilityMatrix, service: str, feature: str, cloud: str, region: str, sku: str | None
+    matrix: CapabilityMatrix,
+    service: str,
+    feature: str,
+    cloud: str,
+    region: str,
+    sku: str | None,
+    *,
+    platform: str = AZURE,
 ) -> tuple[CapabilityMatrixEntry | None, str | None]:
-    """Best row for the request, or (None, why-not). Only same-cloud rows are considered."""
+    """Best row for the request, or (None, why-not). Only same-platform, same-cloud rows are
+    considered (an Azure request reads exactly the rows it read before PRP-86)."""
     ranked: dict[int, list[CapabilityMatrixEntry]] = {}
     for row in matrix.rows:
         if row.service != service or row.feature != feature or row.cloud != cloud:
+            continue
+        if row_platform(row) != platform:
             continue
         rank = _region_rank(row.region, cloud, region)
         if rank is not None:
@@ -260,12 +337,14 @@ def tier_capability(
 ) -> CapabilityMatrixEntry | TierCapabilityUnknown:
     """The APIM row for a tier, feature and cloud, or an ``unverified`` result with a reason.
 
-    Only same-cloud rows are consulted (no cross-cloud fallback). The tier is the row ``sku``.
+    Only same-cloud Azure rows are consulted (no cross-cloud or cross-platform fallback). The
+    tier is the row ``sku``.
     """
     want = _norm_sku(tier)
     for row in matrix.rows:
         if (
-            row.service == "apim"
+            row_platform(row) == AZURE
+            and row.service == "apim"
             and row.feature == feature
             and row.cloud == cloud
             and _norm_sku(row.sku) == want
@@ -314,6 +393,7 @@ def _evaluate(
     allow_preview: bool,
     today: date,
     correlation_id: str,
+    platform: str = AZURE,
 ) -> CapabilityResult:
     capability = f"{kind}:{service}.{feature}" + (f"#{sku}" if sku else "")
     base = {
@@ -324,16 +404,25 @@ def _evaluate(
         "sku": sku,
         "region": region,
     }
-    row, why = _resolve(matrix, service, feature, cloud, region, sku)
     status: Status = "disabled"
     cause: Cause | None = None
     reason: str | None = None
     code: str | None = None
     warnings: list[str] = []
+    if platform != AZURE and service in AZURE_ONLY_SERVICES:
+        # Never consult a row: no Azure (or other-platform) row may fill the gap.
+        cause, code = "unavailable", PLATFORM_NOT_SUPPORTED
+        reason = (
+            f"{service}.{feature} is an Azure-only service and is not supported on platform "
+            f"{platform} ({cloud} {region}); no row of another platform or cloud is used."
+        )
+        return _finish(base, status, cause, reason, code, None, correlation_id, warnings, today)
+    row, why = _resolve(matrix, service, feature, cloud, region, sku, platform=platform)
+    where_cloud = cloud if platform == AZURE else f"{platform} {cloud}"
     if row is None:
         cause, code = "unverified", "not_verified"
         reason = (
-            f"No capability-matrix row for {service}.{feature} in {cloud} {region}"
+            f"No capability-matrix row for {service}.{feature} in {where_cloud} {region}"
             + (f" ({why})" if why else "")
             + "; unverified, so disabled. Availability must be verified from a cited source."
         )
@@ -347,17 +436,17 @@ def _evaluate(
             if row.region not in ("global", "*")
             else ("not_available_in_cloud")
         )
-        reason = f"{service}.{feature} is not available in {cloud} {region} per {where}."
+        reason = f"{service}.{feature} is not available in {where_cloud} {region} per {where}."
     elif row.availability == "unverified":
         cause, code = "unverified", "not_verified"
         reason = (
-            f"{service}.{feature} availability in {cloud} {region} is unverified per {where}; "
-            "disabled until verified."
+            f"{service}.{feature} availability in {where_cloud} {region} is unverified "
+            f"per {where}; disabled until verified."
         )
     elif preview and not allow_preview:
         cause, code = "unavailable", "preview_only"
         reason = (
-            f"{service}.{feature} is preview only in {cloud} {region} per {where}; "
+            f"{service}.{feature} is preview only in {where_cloud} {region} per {where}; "
             "the profile does not allow preview."
         )
     else:
@@ -437,6 +526,7 @@ def validate_profile(
             profile.allow_preview,
             today,
             correlation_id,
+            profile.platform,
         )
         for region in profile.regions
         for kind, service, feature, sku in requests

@@ -10,6 +10,9 @@ import {
   type HealthState,
 } from "../../../../design-system";
 import { COST_DASHBOARD_PATH } from "../../../dashboards/paths";
+import { isUnpriced, seriesUsesSyntheticPrices } from "../../../dashboards/prices";
+import { STRINGS as DASHBOARD_STRINGS } from "../../../dashboards/strings";
+import { UnpricedNotice } from "../../../dashboards/UnpricedNotice";
 import { AdminActionLink } from "../../../source-status";
 import { SOURCE_LABELS, CONNECTORS_HREF } from "../../../source-status/strings";
 import type { SourceState, SourceStatusEntry } from "../../../source-status/types";
@@ -86,7 +89,9 @@ export function SourcesCard({
 export function SpendCard({ domainId }: { readonly domainId: string }): ReactElement {
   const styles = useStyles();
   const q = useCostTile({ domainId });
-  const series = q.data?.series.find((s) => s.unit === "currency");
+  const rows = q.data?.series.filter((s) => s.unit === "currency") ?? [];
+  const series = rows.find((s) => !isUnpriced(s));
+  const unpriced = rows.some(isUnpriced);
   const values = (series?.points ?? []).map((p) =>
     p.value.status === "known" && p.value.value !== null ? p.value.value : null,
   );
@@ -104,7 +109,9 @@ export function SpendCard({ domainId }: { readonly domainId: string }): ReactEle
       {q.isError ? (
         <ErrorState title={S.spendFailed} variant="inline" onRetry={() => void q.refetch()} />
       ) : null}
+      {unpriced ? <UnpricedNotice /> : null}
       {q.data !== undefined &&
+      !(unpriced && series === undefined) &&
       (series === undefined || latest === undefined || currency === null) ? (
         <span className={styles.muted}>{S.spendNoData}</span>
       ) : null}
@@ -114,6 +121,9 @@ export function SpendCard({ domainId }: { readonly domainId: string }): ReactEle
             <span className={styles.big}>{formatCurrency(latest, currency)}</span>{" "}
             <span className={styles.muted}>{S.spendYesterday}</span>
           </div>
+          {seriesUsesSyntheticPrices(series) ? (
+            <span className={styles.muted}>{DASHBOARD_STRINGS.syntheticPrices}</span>
+          ) : null}
           <Sparkline
             values={values}
             label="Daily spend"

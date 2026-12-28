@@ -51,6 +51,9 @@ class AzureMonitorAiSettings(BaseSettings):
     max_events_per_tick: int = Field(default=20000, ge=1, le=100000)
     #: Optional comma list; rows of other ``AppRoleName`` values are skipped in the mapper.
     app_role_names: str | None = None
+    #: Also read model calls from the Foundry ``RequestResponse`` resource log. Off by default: a
+    #: workload that also sends GenAI spans to these workspaces would be counted twice.
+    read_foundry_requests: bool = False
     allow_unverified_government: bool = False
     producer_id: str = Field(default=DEFAULT_PRODUCER_ID, min_length=1, max_length=128)
     source_id: str = Field(default=DEFAULT_SOURCE_ID, min_length=1, max_length=128)

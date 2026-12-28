@@ -22,7 +22,7 @@ import logging
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, Final, Protocol
+from typing import Any, Final, Protocol, runtime_checkable
 
 from neurosphere_contracts.scope.v1.identity_scope import IdentityScope as ContractScope
 from pydantic import BaseModel
@@ -45,6 +45,7 @@ __all__ = [
     "CompositeIndexSink",
     "FixtureSearchStore",
     "IndexSink",
+    "RefreshAwareSink",
     "UploadBackend",
 ]
 
@@ -66,6 +67,19 @@ class IndexSink(Protocol):
 
     async def delete(self, ids: Sequence[str]) -> None:
         """Remove documents by canonical id. Unknown ids are ignored (idempotent)."""
+        ...
+
+
+@runtime_checkable
+class RefreshAwareSink(Protocol):
+    """Optional hooks for sinks that spend per refresh (PRP-135 embedding caps)."""
+
+    def begin_refresh(self) -> None:
+        """A refresh is starting: reset any per-refresh allowance."""
+        ...
+
+    async def finish_refresh(self) -> None:
+        """A refresh ended: retry work an exhausted allowance deferred."""
         ...
 
 
@@ -160,6 +174,16 @@ class CompositeIndexSink:
         for sink in self._sinks:
             await sink.delete(ids)
 
+    def begin_refresh(self) -> None:
+        for sink in self._sinks:
+            if isinstance(sink, RefreshAwareSink):
+                sink.begin_refresh()
+
+    async def finish_refresh(self) -> None:
+        for sink in self._sinks:
+            if isinstance(sink, RefreshAwareSink):
+                await sink.finish_refresh()
+
 
 def _digest(doc: SearchDocument) -> str:
     return hashlib.sha256(doc.model_dump_json().encode("utf-8")).hexdigest()
@@ -246,6 +270,8 @@ class CatalogIndexer:
         cursor = None
         enumerated: set[str] = set()
         complete = False
+        if isinstance(self._sink, RefreshAwareSink):
+            self._sink.begin_refresh()
         for _ in range(self._max_pages):
             page = await self._repo.list_entities(
                 scope,
@@ -274,5 +300,7 @@ class CatalogIndexer:
             # Re-check just before the delete (no await between this and remove's first await).
             candidates -= self._held_by_any_scope()
             removed = await self.remove(candidates)
+        if isinstance(self._sink, RefreshAwareSink):
+            await self._sink.finish_refresh()
         _log.info("catalog indexer refresh: %d documents upserted, %d removed", sent, removed)
         return sent

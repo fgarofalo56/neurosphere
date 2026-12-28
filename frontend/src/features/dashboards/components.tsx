@@ -12,6 +12,7 @@ import {
   useUiStyle,
 } from "../../design-system";
 import { NoDataEmptyState } from "../source-status";
+import { latestKnownPoint, seriesUsesSyntheticPrices, usesSyntheticPrices } from "./prices";
 import { STRINGS, lagText, priceVersionText } from "./strings";
 import type {
   AnalyticsState,
@@ -46,6 +47,14 @@ const useMetricStyles = makeStyles({
   },
 });
 
+export function SyntheticPricesPill(): ReactElement {
+  return (
+    <span data-testid="synthetic-prices">
+      <StatusPill tone="warning" label={STRINGS.syntheticPrices} />
+    </span>
+  );
+}
+
 export function MetricText({
   metric,
   unit,
@@ -73,6 +82,7 @@ export function MetricText({
           <StatusPill tone="warning" label={STRINGS.incompleteTotal} />
         </span>
       ) : null}
+      {usesSyntheticPrices(metric) ? <SyntheticPricesPill /> : null}
     </span>
   );
 }
@@ -254,6 +264,9 @@ export function SeriesBlock({
 }): ReactElement {
   const styles = useBlockStyles();
   const unit = unitLabel(series);
+  // A percentile has no total over buckets; "unknown" would read as missing data.
+  const noSingleFigure =
+    series.unit === "ms" && series.total.status !== "known" && latestKnownPoint(series) !== null;
   const columns: DataTableColumn<SeriesPoint>[] = [
     {
       key: "time",
@@ -291,7 +304,15 @@ export function SeriesBlock({
     <Panel title={series.label} level={3} landmark="group" testId="series-block">
       <div className={styles.total}>
         <span>{STRINGS.totalLabel}:</span>
-        <MetricText metric={series.total} unit={unit} />
+        {noSingleFigure ? (
+          <span>{STRINGS.noSingleFigure}</span>
+        ) : (
+          <MetricText metric={series.total} unit={unit} />
+        )}
+        {/* An unknown total carries no marker of its own; its points may still be made up. */}
+        {series.total.status !== "known" && seriesUsesSyntheticPrices(series) ? (
+          <SyntheticPricesPill />
+        ) : null}
         {series.kind !== null ? <KindBadge kind={series.kind} /> : null}
         {showPrice ? <PriceVersionBadge version={series.total.price_version} /> : null}
       </div>

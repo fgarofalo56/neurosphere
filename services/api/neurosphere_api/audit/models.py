@@ -36,7 +36,7 @@ class AuditSiemStatus(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    sink: Literal["none", "stdout", "file", "eventhubs", "unknown"]
+    sink: Literal["none", "stdout", "file", "eventhubs", "kafka", "unknown"]
     state: Literal["ok", "disabled", "failed", "not_built"]
     reason: str | None = None
     last_success_at: datetime | None = None

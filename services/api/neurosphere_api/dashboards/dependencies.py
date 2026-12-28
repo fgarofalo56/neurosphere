@@ -4,6 +4,8 @@
   closed with 503 when unset. Tests use ``app.dependency_overrides``.
 * :func:`get_analytics_probe` -- optional ``app.state.analytics_adapter``,
   ``analytics_region`` and ``analytics_health``; absent values are fine (state ``disabled``).
+* :func:`get_price_snapshot_store` -- optional ``app.state.price_snapshot_store``; without it
+  it is unknown whether a price list is synthetic.
 * :func:`get_clock` -- UTC now, overridable in tests.
 
 No ``from __future__ import annotations``: FastAPI inspects these signatures.
@@ -15,10 +17,17 @@ from datetime import UTC, datetime
 from fastapi import Request
 from neurosphere_core.aggregates import AggregateReader
 from neurosphere_core.errors import DependencyTransientError
+from neurosphere_core.pricing import PriceSnapshotStore
 
 from neurosphere_api.dashboards.analytics import AnalyticsProbe
 
-__all__ = ["Clock", "get_aggregate_reader", "get_analytics_probe", "get_clock"]
+__all__ = [
+    "Clock",
+    "get_aggregate_reader",
+    "get_analytics_probe",
+    "get_clock",
+    "get_price_snapshot_store",
+]
 
 Clock = Callable[[], datetime]
 
@@ -41,6 +50,11 @@ def get_analytics_probe(request: Request) -> AnalyticsProbe:
         region=region if isinstance(region, str) else None,
         health=health if callable(health) else None,
     )
+
+
+def get_price_snapshot_store(request: Request) -> PriceSnapshotStore | None:
+    store = getattr(request.app.state, "price_snapshot_store", None)
+    return store if isinstance(store, PriceSnapshotStore) else None
 
 
 def _utc_now() -> datetime:

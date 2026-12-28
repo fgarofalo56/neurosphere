@@ -9,6 +9,11 @@ report it as the reconciliation ``billing`` source (the outbox emits granularity
 has for request-less billing). Nothing is apportioned below the export's day-per-resource
 granularity.
 
+With ``export_folder`` the reader picks the newest closed month itself; while none exists the
+tick ends ``no_closed_month``, which is not a failure. With ``meter_categories`` the reader
+leaves other categories out of the aggregates; they are counted in
+``last_status.rows_filtered_by_category``.
+
 Closed months only: an actual-cost export for the still-open billing month is not an invoice (late
 usage restates those days), so only days whose calendar month (UTC, from the injectable clock) ended
 before the current month are posted as ``invoiced``. The export rows carry no billing-period end, so
@@ -28,6 +33,9 @@ Rules:
   basis) and exclude the amount and the export run, so re-reading the same or a later export
   yields the same ids and the pipeline dedupes on ``(customer_id, source_id, event_id)``.
   Limit: a later restatement of an already-ingested day keeps the first amount.
+* Nothing is posted from an incomplete export (a partition missing, or a row count that
+  differs from the manifest). A missing partition can hold more cost for a day already
+  seen, and the first amount posted for a day is the one that is kept.
 * The checkpoint is the SHA-256 of the manifest bytes of the last export fully posted. It is held
   in memory: a restart re-posts once, which the dedupe makes harmless. It advances only when the
   export was complete and every record was accepted. While open-period days were held, the
@@ -49,16 +57,24 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any, Final, Protocol
 
-from neurosphere_connector_azure_billing import BillingAggregate, BillingReadResult
+from neurosphere_connector_azure_billing import (
+    BillingAggregate,
+    BillingReadResult,
+    ExportNoClosedMonthError,
+)
 from neurosphere_contracts.cost.v1.cost_record import CostRecord
+from neurosphere_core.errors import InvalidSchemaError
 from neurosphere_core.payload import CLOUDEVENT_TYPE_COST
 from pydantic import ValidationError
 
 from neurosphere_workers.ingestion.gateway_poll import IngestPostError
 
 __all__ = [
+    "STATUS_CATEGORY_COLUMN_MISSING",
     "STATUS_INCOMPLETE",
     "STATUS_INGEST_FAILED",
+    "STATUS_LISTING_TOO_LARGE",
+    "STATUS_NO_CLOSED_MONTH",
     "STATUS_OK",
     "STATUS_READ_FAILED",
     "STATUS_UNCHANGED",
@@ -76,6 +92,14 @@ STATUS_UNCHANGED: Final = "unchanged"
 STATUS_INCOMPLETE: Final = "incomplete"
 STATUS_READ_FAILED: Final = "read_failed"
 STATUS_INGEST_FAILED: Final = "ingest_failed"
+STATUS_NO_CLOSED_MONTH: Final = "no_closed_month"
+STATUS_CATEGORY_COLUMN_MISSING: Final = "category_column_missing"
+STATUS_LISTING_TOO_LARGE: Final = "listing_too_large"
+#: Read errors whose cause is known, so they are not reported as a plain failed read.
+_READ_REASONS: Final = {
+    "export_meter_category_column_missing": STATUS_CATEGORY_COLUMN_MISSING,
+    "export_folder_listing_too_large": STATUS_LISTING_TOO_LARGE,
+}
 _SCHEMA_VERSION: Final = "1.0.0"
 _MAX_INTEGER_DIGITS: Final = 18
 _FRACTION: Final = Decimal(1).scaleb(-12)
@@ -99,6 +123,7 @@ class TickStatus:
     blobs_missing: tuple[str, ...] = ()
     held_open_period: int = 0
     restated: int = 0
+    rows_filtered_by_category: int = 0
 
 
 def _utcnow() -> datetime:
@@ -221,16 +246,25 @@ class BillingExportPoller:
         self.last_status = status
         try:
             result = await self._reader.read()
+        except ExportNoClosedMonthError:
+            logger.info(
+                "billing export folder has no closed month yet",
+                extra={"event": "billing_export.no_closed_month"},
+            )
+            status.status = STATUS_NO_CLOSED_MONTH
+            return
         except Exception as exc:  # blob 429/5xx, bad export: retried next tick, never a crash
             logger.warning(
                 "billing export read failed",
                 extra={"event": "billing_export.read_failed", "error": type(exc).__name__},
             )
-            status.status = STATUS_READ_FAILED
+            reason = exc.reason if isinstance(exc, InvalidSchemaError) else None
+            status.status = _READ_REASONS.get(reason or "", STATUS_READ_FAILED)
             return
         export = result.export
         status.rows_dropped_no_date = result.rows_dropped_no_date
         status.blobs_missing = export.blobs_missing
+        status.rows_filtered_by_category = result.rows_filtered_by_category
         now = self._clock().astimezone(UTC)
         month = (now.year, now.month)
         if (
@@ -240,6 +274,20 @@ class BillingExportPoller:
         ):
             status.status = STATUS_UNCHANGED
             return
+
+        if status.rows_dropped_no_date or not export.complete:
+            logger.warning(
+                "billing export incomplete or has dateless rows",
+                extra={
+                    "event": "billing_export.incomplete",
+                    "rows_dropped_no_date": status.rows_dropped_no_date,
+                    "blobs_missing": len(status.blobs_missing),
+                    "complete": export.complete,
+                },
+            )
+        if not export.complete:
+            status.status = STATUS_INCOMPLETE
+            return  # nothing posted, no checkpoint: the next tick re-reads
 
         events: list[dict[str, Any]] = []
         fresh: dict[str, str] = {}
@@ -284,16 +332,6 @@ class BillingExportPoller:
             status.status = STATUS_INGEST_FAILED
             return
 
-        if status.rows_dropped_no_date or status.blobs_missing or not export.complete:
-            logger.warning(
-                "billing export incomplete or has dateless rows",
-                extra={
-                    "event": "billing_export.incomplete",
-                    "rows_dropped_no_date": status.rows_dropped_no_date,
-                    "blobs_missing": len(status.blobs_missing),
-                    "complete": export.complete,
-                },
-            )
         if status.restated:
             logger.warning(
                 "billing export restated closed days (first amount kept)",
@@ -307,8 +345,8 @@ class BillingExportPoller:
                     "held_open_period": status.held_open_period,
                 },
             )
-        if not export.complete or not accepted_all:
-            status.status = STATUS_INCOMPLETE if not export.complete else STATUS_INGEST_FAILED
+        if not accepted_all:
+            status.status = STATUS_INGEST_FAILED
             return  # no checkpoint: the next tick re-reads, replays are deduped
         for digest, amount in fresh.items():
             self._posted_amounts.setdefault(digest, amount)

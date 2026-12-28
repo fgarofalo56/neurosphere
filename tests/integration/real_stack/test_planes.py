@@ -50,7 +50,7 @@ from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlSt
 from neurosphere_core.recommendations import InMemoryRecommendationStore
 from starlette.requests import Request
 
-from .conftest import real_stack_tenant
+from .conftest import real_stack_tenant, startup_finished
 
 pytestmark = pytest.mark.integration
 
@@ -180,6 +180,7 @@ async def test_planes_are_ok_and_a_drafted_intent_persists_unexecuted(
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=transport, base_url="http://testserver") as client,
     ):
+        await startup_finished()
         # The lifespan bootstrapped the containers; nothing failed at startup.
         ready = await client.get("/readyz")
         deps = ready.json()["dependencies"]

@@ -5,7 +5,9 @@ say WHICH kind's model applies. :data:`ADMIN_KIND_MODELS` pins it, and :func:`va
 validates a body against its kind's model and then the rules JSON Schema carries in ``if/then`` or
 ``not`` (which Pydantic ignores, PRP-01 deviation):
 
-* every ``CredentialReference`` names exactly the member its ``kind`` requires (A7);
+* every ``CredentialReference`` names exactly the members its ``kind`` requires (A7); all seven
+  kinds are recognised (PRP-86), a kind outside ``accepted_kinds`` (default the two Azure kinds)
+  is refused with ``credential_kind_not_enabled``, and Government accepts the Azure kinds only;
 * a ``SystemSetting`` carries exactly the member its ``setting_key`` names;
 * ``ConnectorConfig.settings`` keys are never secret-like (a credential is never a setting);
 * ``SpendBudget.thresholds_percent`` is strictly ascending; ``tags_filter`` has at most 16
@@ -52,6 +54,9 @@ __all__ = [
     "ADMIN_CONFIG_SCHEMA_VERSION",
     "ADMIN_KINDS",
     "ADMIN_KIND_MODELS",
+    "ALL_KINDS",
+    "AZURE_KINDS",
+    "CREDENTIAL_KIND_MEMBERS",
     "AdminBody",
     "AdminKindName",
     "CloudName",
@@ -129,7 +134,24 @@ _CANONICAL: Final = re.compile(
 _VAULT_SUFFIX: Final[Mapping[str, str]] = MappingProxyType(
     {"commercial": ".vault.azure.net", "government": ".vault.usgovcloudapi.net"}
 )
-_CREDENTIAL_KEYS: Final = frozenset({"kind", "secret_uri", "managed_identity_client_id"})
+#: Members each ``CredentialReference.kind`` carries, exactly (PRP-86 adds the last five kinds).
+CREDENTIAL_KIND_MEMBERS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "key_vault_secret": ("secret_uri",),
+        "managed_identity": ("managed_identity_client_id",),
+        "aws_secrets_manager": ("secret_arn",),
+        "gcp_secret_manager": ("secret_version_name",),
+        "kubernetes_secret": ("kubernetes_secret_name", "kubernetes_secret_key"),
+        "vault_kv": ("vault_mount", "vault_path", "vault_key"),
+        "workload_identity": ("workload_identity_subject",),
+    }
+)
+#: Every credential kind the contract defines.
+ALL_KINDS: Final[frozenset[str]] = frozenset(CREDENTIAL_KIND_MEMBERS)
+#: The kinds a deployment accepts by default: the two Azure kinds, until PRP-94 adds readers
+#: for the others and widens ``accepted_kinds`` from the platform. Government accepts only these.
+AZURE_KINDS: Final[frozenset[str]] = frozenset({"key_vault_secret", "managed_identity"})
+_CREDENTIAL_KEYS: Final = frozenset({"kind"}).union(*CREDENTIAL_KIND_MEMBERS.values())
 _MAX_TAGS: Final = 16
 _COST_CENTER: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
 _RETAIL_PRICES_URL: Final = re.compile(r"^https://prices\.azure\.com(/|$)")
@@ -163,28 +185,56 @@ def _walk(node: Any, pointer: str = "/body") -> Iterator[tuple[str, Any]]:
 def _is_credential(node: Any) -> bool:
     return (
         isinstance(node, Mapping)
-        and node.get("kind") in ("key_vault_secret", "managed_identity")
+        and node.get("kind") in ALL_KINDS
         and set(node) <= _CREDENTIAL_KEYS
     )
 
 
-def _check_credential(pointer: str, node: Mapping[str, Any], cloud: str | None) -> None:
+def _kind_not_enabled(pointer: str, detail: str) -> InvalidSchemaError:
+    return InvalidSchemaError(
+        "credential reference is invalid",
+        errors=[ValidationIssue(pointer, detail)],
+        reason="credential_kind_not_enabled",
+    )
+
+
+def _check_credential(
+    pointer: str, node: Mapping[str, Any], cloud: str | None, accepted_kinds: frozenset[str]
+) -> None:
+    kind = node["kind"]
+    if cloud == "government" and kind not in AZURE_KINDS:
+        raise _kind_not_enabled(pointer, "Government accepts the Azure credential kinds only")
+    if kind not in accepted_kinds:
+        raise _kind_not_enabled(pointer, "this credential kind is not enabled here")
     has_uri = node.get("secret_uri") is not None
     has_mi = node.get("managed_identity_client_id") is not None
-    if node["kind"] == "key_vault_secret":
-        if not has_uri or has_mi:
+    present = {m for m in _CREDENTIAL_KEYS - {"kind"} if node.get(m) is not None}
+    if kind == "key_vault_secret":
+        if not has_uri or present != {"secret_uri"}:
             raise _refuse(pointer, "key_vault_secret needs secret_uri and nothing else")
         host = urlsplit(str(node["secret_uri"])).hostname or ""
         if cloud is not None and not host.endswith(_VAULT_SUFFIX[cloud]):
             raise _refuse(f"{pointer}/secret_uri", "vault is not on the deployment cloud")
-    elif not has_mi or has_uri:
-        raise _refuse(pointer, "managed_identity needs managed_identity_client_id only")
+    elif kind == "managed_identity":
+        if not has_mi or present != {"managed_identity_client_id"}:
+            raise _refuse(pointer, "managed_identity needs managed_identity_client_id only")
+    else:
+        # PRP-86 kinds: exact members and the per-kind identifier grammar. Imported here, not at
+        # module level: references imports this module (CloudName), so a top-level import cycles.
+        from neurosphere_core.admin.connectors.references import parse_credential_reference
+
+        parse_credential_reference(node, cloud=cloud, pointer=pointer)
 
 
-def _check_tree(body: Mapping[str, Any], customer_id: str, cloud: str | None) -> None:
+def _check_tree(
+    body: Mapping[str, Any],
+    customer_id: str,
+    cloud: str | None,
+    accepted_kinds: frozenset[str] = AZURE_KINDS,
+) -> None:
     for pointer, node in _walk(body):
         if _is_credential(node):
-            _check_credential(pointer, node, cloud)
+            _check_credential(pointer, node, cloud, accepted_kinds)
         elif isinstance(node, str):
             match = _CANONICAL.fullmatch(node)
             if match is None:
@@ -250,11 +300,16 @@ def validate_admin_body(
     *,
     customer_id: str,
     cloud: CloudName | None = None,
+    accepted_kinds: frozenset[str] = AZURE_KINDS,
 ) -> AdminBody:
     """Validate ``body`` as ``kind``'s model plus the core rules above; returns the model.
 
     ``cloud`` is the deployment's cloud when the caller knows it (a store bound to one
     deployment always does); ``None`` skips only the cloud checks, never the customer checks.
+    ``accepted_kinds`` are the credential kinds this deployment can resolve (PRP-86; default the
+    two Azure kinds, widened by PRP-94): a reference of any other kind is refused with reason
+    ``credential_kind_not_enabled`` and nothing is stored. A Government cloud accepts the Azure
+    kinds only, whatever ``accepted_kinds`` says.
     """
     model_cls = ADMIN_KIND_MODELS[validate_kind(kind)]
     raw = body.model_dump(mode="json", exclude_none=True) if isinstance(body, BaseModel) else body
@@ -270,5 +325,7 @@ def validate_admin_body(
             reason="admin_body_invalid",
         ) from exc
     _check_kind_rules(model, customer_id, cloud)
-    _check_tree(model.model_dump(mode="json", exclude_none=True), customer_id, cloud)
+    _check_tree(
+        model.model_dump(mode="json", exclude_none=True), customer_id, cloud, accepted_kinds
+    )
     return model  # type: ignore[return-value]

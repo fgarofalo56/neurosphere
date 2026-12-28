@@ -7,11 +7,12 @@ a live key deployment and the Azure Government availability check stay OPEN.
 Default proof. ``default_baseline.json`` holds the compiled resource of each module from before the
 key parameters existed. With the defaults:
 
-* storage, Event Hubs and Search compile to the baseline ``properties`` object plus exactly one
-  new property whose value is a gate that yields ``null()`` (the property is absent at deploy);
+* storage, Event Hubs and Search compile to a ``union`` of the baseline ``properties`` object and
+  a gated object that is empty by default, so the key property is absent. It must never be sent
+  as null: Storage refuses that (UnknownEncryptionKeySource, hosted deploy, 2026-12-23);
 * Cosmos compiles to the baseline ``union(...)`` expression, byte for byte, with one more
   ``union`` argument that yields an empty object;
-* none of the four gets an ``identity`` unless the key gate holds.
+* none of the four gets a user-assigned ``identity`` unless the key gate holds.
 
 Keyed proof. The documented property names for each service are present, behind the same gate.
 Guards use the repo's deploy-time failure pattern (``v2GovernmentGuard`` in ``main.bicep``): a bad
@@ -68,6 +69,15 @@ def _account(template: dict[str, Any], module: str) -> dict[str, Any]:
     return found[0]
 
 
+def _account_text(template: dict[str, Any], module: str) -> str:
+    """The compiled resource plus the ``cmkProperties`` variable that it merges in."""
+    resource = _account(template, module)
+    if module in NEW_PROPERTY:
+        assert "variables('cmkProperties')" in resource["properties"], module
+        return json.dumps([resource, template["variables"]["cmkProperties"]])
+    return json.dumps(resource)
+
+
 def _top_args(expression: str) -> list[str]:
     """Top-level comma-separated arguments of an ARM ``name(...)`` call (strings respected)."""
     open_at = expression.index("(")
@@ -104,25 +114,33 @@ def test_default_cosmos_properties_are_the_baseline_expression_plus_an_empty_uni
 
 
 @pytest.mark.parametrize("module", ["storage", "eventhubs", "search"])
-def test_default_properties_equal_the_baseline_plus_one_null_gated_property(
+def test_default_properties_are_the_baseline_and_the_key_property_is_omitted(
     arm: dict[str, dict[str, Any]], module: str
 ) -> None:
     resource = _account(arm[module], module)
     new_name = NEW_PROPERTY[module]
-    properties = dict(resource["properties"])
-    gated = properties.pop(new_name)
-    assert properties == BASELINE[module]["properties"]
+    variables = arm[module]["variables"]
+    assert (
+        resource["properties"] == "[union(variables('baseProperties'), variables('cmkProperties'))]"
+    )
+    assert variables["baseProperties"] == BASELINE[module]["properties"]
+    gated = variables["cmkProperties"]
+    # One gate, an empty object on the default side, the new property only on the keyed side.
+    assert "null()" not in gated
+    assert f"createObject('{new_name}', " in gated
     assert resource["sku"] == BASELINE[module]["sku"]
     assert resource["apiVersion"] == BASELINE[module]["apiVersion"]
     assert gated.startswith("[if(")
     if module != "search":
-        assert gated.startswith("[if(variables('cmkEnabled'), ") and gated.endswith(", null())]")
+        assert gated.startswith("[if(variables('cmkEnabled'), ")
+        assert gated.endswith(", createObject())]")
         assert resource["identity"].startswith("[if(variables('cmkEnabled'), ")
-        assert resource["identity"].endswith(", null())]")
+        no_key = "createObject('type', 'None')" if module == "storage" else "null()"
+        assert resource["identity"].endswith(f", {no_key})]")
     else:
-        # Empty enforcement (or a refused combination) selects the first branch: null().
+        # Empty enforcement (or a refused combination) selects the first branch: {}.
         assert gated.startswith("[if(or(empty(parameters('cmkEnforcement')), ")
-        assert ", null(), createObject('enforcement', " in gated
+        assert ", createObject(), createObject('encryptionWithCmk', " in gated
         assert "identity" not in resource  # 2023-11-01 offers no user-assigned identity
 
 
@@ -150,14 +168,14 @@ def test_keyed_output_carries_the_documented_properties(arm: dict[str, dict[str,
     cosmos = json.dumps(_account(arm["cosmos"], "cosmos"))
     for needle in ("keyVaultKeyUri", "defaultIdentity", "UserAssignedIdentity=", "UserAssigned"):
         assert needle in cosmos, needle
-    storage = json.dumps(_account(arm["storage"], "storage"))
+    storage = _account_text(arm["storage"], "storage")
     for needle in ("Microsoft.Keyvault", "keyvaultproperties", "keyname", "keyvaulturi"):
         assert needle in storage, needle
     assert "userAssignedIdentity" in storage and "keyversion" in storage
-    hubs = json.dumps(_account(arm["eventhubs"], "eventhubs"))
+    hubs = _account_text(arm["eventhubs"], "eventhubs")
     for needle in ("Microsoft.KeyVault", "keyVaultProperties", "keyName", "keyVaultUri"):
         assert needle in hubs, needle
-    search = json.dumps(_account(arm["search"], "search"))
+    search = _account_text(arm["search"], "search")
     assert "encryptionWithCmk" in search and "enforcement" in search
     # 2023-11-01 has no service-level key property: none is emitted, no preview API is used.
     assert "serviceLevelEncryptionKey" not in search
@@ -173,7 +191,7 @@ def test_a_key_without_vault_or_identity_is_refused_by_a_guard(
     assert "cmk_key_requires_cmkKeyVaultUri" in guard
     # The guard is a lookup of a missing key in {ok: ''} and reaches the key property.
     assert arm[module]["variables"]["cmkGate"] == {"ok": ""}
-    account = json.dumps(_account(arm[module], module))
+    account = _account_text(arm[module], module)
     reaches_guard = "variables('cmkGuard')" in account or (
         "variables('cmkKeyUri')" in account
         and "variables('cmkGuard')" in arm[module]["variables"]["cmkKeyUri"]

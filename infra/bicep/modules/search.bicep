@@ -29,6 +29,24 @@ param cmkEnforcement string = ''
 var cmkGate = { ok: '' }
 var cmkGuard = cmkGate[(!empty(cmkEnforcement) && environment().name == 'AzureUSGovernment') ? 'cmk_unverified_in_government' : 'ok']
 
+var baseProperties = {
+  replicaCount: 1
+  partitionCount: 1
+  hostingMode: 'default'
+  disableLocalAuth: true
+  publicNetworkAccess: publicNetworkAccess == 'Enabled' ? 'enabled' : 'disabled'
+}
+// Left out unless cmkEnforcement is set, never sent as null (Storage refuses a null, see
+// storage.bicep). Reading cmkGuard here makes a refused combination fail the deployment (the
+// lookup of a missing key), so it can never deploy.
+var cmkProperties = (empty(cmkEnforcement) || !empty(cmkGuard))
+  ? {}
+  : {
+      encryptionWithCmk: {
+        enforcement: cmkEnforcement
+      }
+    }
+
 resource service 'Microsoft.Search/searchServices@2023-11-01' = if (empty(reuse)) {
   name: name
   location: location
@@ -36,22 +54,7 @@ resource service 'Microsoft.Search/searchServices@2023-11-01' = if (empty(reuse)
   sku: {
     name: skuName
   }
-  properties: {
-    replicaCount: 1
-    partitionCount: 1
-    hostingMode: 'default'
-    disableLocalAuth: true
-    publicNetworkAccess: publicNetworkAccess == 'Enabled' ? 'enabled' : 'disabled'
-    // Absent unless cmkEnforcement is set. Reading cmkGuard here makes a refused combination fail
-    // the deployment (the lookup of a missing key), so it can never deploy.
-    encryptionWithCmk: (empty(cmkEnforcement) || !empty(cmkGuard))
-      ? null
-      : {
-          enforcement: cmkEnforcement == 'Enabled'
-            ? 'Enabled'
-            : (cmkEnforcement == 'Disabled' ? 'Disabled' : 'Unspecified')
-        }
-  }
+  properties: union(baseProperties, cmkProperties)
 }
 
 @description('Resource id of the search service in use (reused or newly created).')

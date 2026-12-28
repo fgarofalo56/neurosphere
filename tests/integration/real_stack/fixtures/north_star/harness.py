@@ -48,7 +48,7 @@ from neurosphere_workers.runtime.supervisor import RoleSupervisor
 
 from sandbox.demo.governance.sink.server import SinkServer, make_server
 
-from ...conftest import real_stack_tenant
+from ...conftest import real_stack_tenant, startup_finished
 
 CUSTOMER: Final = "synthco"
 CLOUD: Final = "commercial"
@@ -211,6 +211,7 @@ async def running_api(
     assert configured is True
     compose_app(app, settings, CompositionOverrides(authenticator=validator, backends=backends))
     async with app.router.lifespan_context(app):
+        await startup_finished()
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://api.invalid"
         ) as client:

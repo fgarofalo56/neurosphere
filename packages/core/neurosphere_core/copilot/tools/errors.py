@@ -40,9 +40,17 @@ class ScopeArgumentRefusedError(ForbiddenError):
 
 
 class ArgumentNotAllowedError(ForbiddenError):
-    """The call carried an argument the tool does not declare."""
+    """The call carried an argument the tool does not declare.
 
-    def __init__(self) -> None:
+    ``misplaced`` is true only when every undeclared name is a real field of one of the tool's
+    own nested arguments, sent one level too high. An invented name is never "misplaced": that is
+    how a poisoned tool description asks for data to be smuggled out. ``allowed`` holds the names
+    the tool declares (server-side constants).
+    """
+
+    def __init__(self, *, allowed: tuple[str, ...] = (), misplaced: bool = False) -> None:
+        self.allowed = allowed
+        self.misplaced = misplaced
         super().__init__("argument is not allowed for this tool", reason="argument_not_allowed")
 
 

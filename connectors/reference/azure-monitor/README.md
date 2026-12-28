@@ -72,6 +72,7 @@ Two more `SourceKind`s read GenAI spans (model calls, tool calls, agent runs) fr
 
 - `SourceKind.APP_GENAI_DEPENDENCIES`: `AppDependencies` rows (client, internal and other span kinds) that carry `gen_ai.operation.name`.
 - `SourceKind.APP_GENAI_REQUESTS`: `AppRequests` rows (server spans, for example agent runs) that carry it.
+- `SourceKind.FOUNDRY_REQUESTS` (not a span kind, same query API): model calls in the `RequestResponse` resource log of a Foundry account (`AzureDiagnostics`). Fields per <https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging>; caller object id and IP address are never selected. `map_foundry_request_row` maps one row to one `model_call` event (`event_id = "foundry:<CorrelationId>"`, so a repeated log line is one call).
 - `map_genai_row(row, *, cloud, customer_id, source_id, domain_id, app_role_names=None)` maps one row to one `TelemetryEvent` (`event_id = "<OperationId>:<Id>"`, the edge's rule). An unusable row raises `GenAiRowSkipped` with a `reason` (`bad_ids`, `no_operation`, `bad_time`, `role_filtered`, `invalid_event`) so the caller can count by reason. `canonical_agent_id` is never set; `gen_ai.agent.id` goes to `external_agent_id` and the resolver (PRP-137) does the rest. When `ItemCount` is above 1 the event records `sampling.rate = 1/ItemCount`, method `unknown`; counts are never multiplied up.
 
 ### Read and never read

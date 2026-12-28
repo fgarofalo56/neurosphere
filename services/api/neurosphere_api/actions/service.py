@@ -105,6 +105,8 @@ class ActionApi:
         """
         if stored.state != "awaiting_confirmation" or stored.advisory:
             return view
+        if not self._plane.has_connector(stored.intent.action_kind, stored.domain_id):
+            return view
         connector = self._plane.connector_for(stored.intent.action_kind, stored.domain_id)
         plan_steps: Any = getattr(connector, "plan_steps", None)
         if plan_steps is None:
@@ -174,8 +176,9 @@ class ActionApi:
     ) -> ActionView:
         """Prerequisites plus the connector ``dry_run``: ``validated`` or ``failed``.
 
-        Transient failures (policy store, connector) raise 503 and leave the intent ``drafted``
-        so the call can be retried; a definite failure is recorded as a ``failed`` check.
+        Transient failures (policy store, connector, the API still starting) raise 503 and
+        leave the intent ``drafted`` so the call can be retried; a definite failure is recorded
+        as a ``failed`` check.
         """
         plane = self._plane
         stored = await load_intent(plane, key)

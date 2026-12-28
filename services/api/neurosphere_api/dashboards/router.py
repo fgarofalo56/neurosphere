@@ -35,6 +35,7 @@ from neurosphere_core.aggregates import (
 )
 from neurosphere_core.auth.scope import Permission
 from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError, NeuroSphereError
+from neurosphere_core.pricing import PriceSnapshotStore
 
 from neurosphere_api.authz import domain_from_path
 from neurosphere_api.authz.read_audit import ReadAudit, audited_read
@@ -44,6 +45,7 @@ from neurosphere_api.dashboards.dependencies import (
     get_aggregate_reader,
     get_analytics_probe,
     get_clock,
+    get_price_snapshot_store,
 )
 from neurosphere_api.dashboards.mapping import map_result
 from neurosphere_api.dashboards.models import (
@@ -53,6 +55,7 @@ from neurosphere_api.dashboards.models import (
     MetricName,
     Window,
 )
+from neurosphere_api.dashboards.prices import synthetic_flags
 from neurosphere_api.routers import RouterRegistry
 
 __all__ = ["PREFIX", "SERVER_TIMING", "build_router", "register"]
@@ -68,6 +71,7 @@ ReadAuditDep = Annotated[
 Reader = Annotated[AggregateReader, Depends(get_aggregate_reader)]
 Probe = Annotated[AnalyticsProbe, Depends(get_analytics_probe)]
 Now = Annotated[Clock, Depends(get_clock)]
+Prices = Annotated[PriceSnapshotStore | None, Depends(get_price_snapshot_store)]
 DomainPath = Annotated[str, Path(min_length=1, max_length=512)]
 Days = Annotated[int, Query(ge=1, le=90)]
 MaxSeries = Annotated[int, Query(ge=1, le=MAX_SERIES_CEILING)]
@@ -105,6 +109,7 @@ def build_router() -> APIRouter:
         reader: Reader,
         probe: Probe,
         clock: Now,
+        prices: Prices,
         days: Days = 30,
         grain: GrainName = "day",
         max_series: MaxSeries = 20,
@@ -136,7 +141,7 @@ def build_router() -> APIRouter:
                 "aggregates are unavailable", reason="aggregates_unavailable"
             ) from exc
         lag = status.lag_seconds(clock()) if status is not None else None
-        mapped = map_result(metric, result)
+        mapped = map_result(metric, result, await synthetic_flags(prices, result))
         analytics = await resolve_analytics(probe, lag)
         # Allowed-read audit (PRP-48 item 4): domain and series count only, never the data.
         await audit.allowed([domain], len(mapped.series))

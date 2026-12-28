@@ -18,7 +18,15 @@ beforeAll(() => {
 afterEach(cleanup);
 
 const LATENCY = response("latency", {
-  series: [series({ key: "p95", label: "Latency p95", unit: "ms", total: unknownMetric() })],
+  series: [
+    series({
+      key: "p95",
+      label: "Latency p95",
+      unit: "ms",
+      total: unknownMetric(),
+      points: [{ t: "2026-10-18", value: unknownMetric() }],
+    }),
+  ],
 });
 
 describe("dashboard page top", () => {

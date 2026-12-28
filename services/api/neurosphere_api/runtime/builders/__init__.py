@@ -444,6 +444,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
         copilot,
         data,
         edge,
+        embedding,
         estate,
         gateway,
         governance,
@@ -466,6 +467,7 @@ def default_builders() -> tuple[BuilderSpec, ...]:
     return (
         authz.BUILDER,
         notifications.BUILDER,  # before data: HitlService takes its notifiers at construction
+        embedding.BUILDER,  # PRP-135: optional; before data, whose search composition reads it
         data.BUILDER,
         planes.BUILDER,
         copilot.BUILDER,

@@ -33,6 +33,11 @@ describe("LagIndicator", () => {
     expect(screen.queryByTestId("billing-freshness")).toBeNull();
   });
 
+  it("renders a long lag in hours and minutes, never raw seconds", () => {
+    render(<LagIndicator freshness={{ ...FRESH, lag_seconds: 29824.190051 }} />);
+    expect(screen.getByTestId("lag").textContent).toBe("8 h 17 min");
+  });
+
   it("renders a zero lag as 0 s, not unknown", () => {
     render(<LagIndicator freshness={{ ...FRESH, lag_seconds: 0 }} />);
     expect(screen.getByTestId("lag").textContent).toBe("0 s");

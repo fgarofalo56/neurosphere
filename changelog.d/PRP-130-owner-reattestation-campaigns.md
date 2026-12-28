@@ -1,5 +1,0 @@
-### Added
-- Owner re-attestation campaigns: a steward starts a campaign with a due date, an optional cadence, reminder offsets and an escalation delay; the accountable person records `still_owned`, `still_needed`, `config_reviewed` or `retire_requested`, and an attested record is sealed and corrected only by a new record (PRP-130).
-- Worker role `attestation` (`NS_ATTESTATION_INTERVAL_SECONDS`, `NS_ATTESTATION_SUBJECT_BUDGET`, `NS_ATTESTATION_TIME_BUDGET_SECONDS`): one obligation per subject and cycle, reminders and an overdue notice through the notification outbox, one review per overdue obligation (waive on approval), and the owner stamp for `owner_recertification` (PRP-130).
-- Routes under `/api/v1/catalog/attestations` (campaigns, obligations, attest, evidence), the optional API component `attestation` (`NS_ATTESTATION_ENABLED`, `NS_ATTESTATION_BACKEND`) and the permission `attestation.manage` for Domain Steward and Admin (PRP-130).
-- The `required_attestation` policy rule kind and console pages `/attestations`, `/attestations/campaigns` and `/attestations/campaigns/detail` (PRP-130).

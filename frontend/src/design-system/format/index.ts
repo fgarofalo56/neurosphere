@@ -3,6 +3,7 @@ export {
   formatAbsoluteTime,
   formatCurrency,
   formatDuration,
+  formatLag,
   formatNumber,
   formatRelativeTime,
   formatUtcDay,

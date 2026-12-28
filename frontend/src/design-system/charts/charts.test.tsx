@@ -177,7 +177,9 @@ describe("reduced motion", () => {
       removeEventListener: () => undefined,
     }));
   }
-  it("is off when matchMedia is missing (jsdom)", () => {
+  it("is off when matchMedia is missing", () => {
+    // jsdom 31.3 added matchMedia, so the missing case has to be stubbed.
+    vi.stubGlobal("matchMedia", undefined);
     render(<TimeSeriesChart series={[series()]} />);
     expect(screen.getByRole("img").getAttribute("data-motion")).toBe("off");
     expect((screen.getByTestId("line-cost") as unknown as SVGElement).style.transition).toBe("");

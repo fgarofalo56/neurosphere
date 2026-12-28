@@ -4,7 +4,8 @@
 
 1. the key is one of :data:`~neurosphere_core.admin.runtime.keys.SETTING_KEYS`;
 2. no field NAME looks like a credential (the copilot ``KEY|SECRET|PASSWORD`` markers): only
-   ``setting_key`` and a ``credential.secret_uri`` reference are allowed, so a value that is a
+   ``setting_key`` and the members of a ``credential`` reference (``secret_uri`` and the PRP-86
+   identifiers such as ``secret_arn``) are allowed, so a value that is a
    key can never be stored (references only, A7);
 3. ``setting_key`` names the member the key carries;
 4. the body validates as ``system_setting`` (``validate_admin_body``: schema, exactly-one member,
@@ -31,7 +32,7 @@ from typing import Any, Final
 from neurosphere_contracts.admin.v1.system_setting import SystemSetting
 from pydantic import BaseModel
 
-from neurosphere_core.admin.models import CloudName, validate_admin_body
+from neurosphere_core.admin.models import CREDENTIAL_KIND_MEMBERS, CloudName, validate_admin_body
 from neurosphere_core.admin.runtime.keys import (
     SETTING_KEYS,
     SYSTEM_SETTING_KIND,
@@ -58,6 +59,7 @@ __all__ = [
 CREDENTIAL_MARKERS: Final = ("KEY", "SECRET", "PASSWORD")
 _SERVICE: Final = re.compile(r"^[a-z0-9][a-z0-9-]{0,48}[a-z0-9]$")
 _MODEL_KEYS: Final = frozenset({"copilot", "judge"})
+_REFERENCE_MEMBERS: Final = frozenset().union(*CREDENTIAL_KIND_MEMBERS.values())
 
 
 def _refuse(pointer: str, detail: str, reason: str) -> InvalidSchemaError:
@@ -80,7 +82,9 @@ def _names(node: Any, pointer: str, parent: str | None) -> Iterator[tuple[str, s
 def _allowed_name(name: str, parent: str | None, pointer: str) -> bool:
     if name == "setting_key" and pointer == "/body/setting_key":
         return True
-    return name == "secret_uri" and parent == "credential"
+    # A credential-reference member (secret_uri, or a PRP-86 identifier such as secret_arn or
+    # vault_key) names a reference, never a value; validate_admin_body checks its grammar.
+    return parent == "credential" and name in _REFERENCE_MEMBERS
 
 
 def refuse_credential_names(body: Mapping[str, Any]) -> None:

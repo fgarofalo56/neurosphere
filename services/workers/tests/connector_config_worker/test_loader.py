@@ -6,7 +6,10 @@ import asyncio
 import logging
 
 import pytest
-from neurosphere_workers.connector_config import load_stored_config
+from neurosphere_workers.connector_config import (
+    ConnectorStoreUnavailableError,
+    load_stored_config,
+)
 
 from .support import CUSTOMER, billing, gateway, repo, store
 
@@ -28,15 +31,18 @@ async def test_other_customers_configs_are_invisible() -> None:
     )
 
 
-async def test_store_failure_is_one_log_line_with_reason_and_never_raises(
+async def _no_wait(seconds: float) -> None:
+    return None
+
+
+async def test_store_failure_is_one_log_line_with_reason_and_raises(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     repository = repo()
     repository.fail_with(RuntimeError("cosmos down: https://secret-host"))
-    with caplog.at_level(logging.INFO):
-        assert (
-            await load_stored_config(repository, CUSTOMER, "gateway_poll", timeout_seconds=1)
-            is None
+    with caplog.at_level(logging.INFO), pytest.raises(ConnectorStoreUnavailableError):
+        await load_stored_config(
+            repository, CUSTOMER, "gateway_poll", timeout_seconds=1, sleep=_no_wait
         )
     lines = [
         r
@@ -55,6 +61,7 @@ async def test_slow_store_is_bounded_by_the_timeout() -> None:
         return []
 
     repository.list_by_kind = slow  # type: ignore[method-assign]
-    assert (
-        await load_stored_config(repository, CUSTOMER, "gateway_poll", timeout_seconds=0.05) is None
-    )
+    with pytest.raises(ConnectorStoreUnavailableError):
+        await load_stored_config(
+            repository, CUSTOMER, "gateway_poll", timeout_seconds=0.05, sleep=_no_wait
+        )

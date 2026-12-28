@@ -35,6 +35,11 @@ class BillingExportSettings(BaseSettings):
     container: str | None = None
     #: Full blob path of the export run's ``manifest.json`` (rootFolderPath/exportName/run).
     manifest_blob: str | None = None
+    #: ``<directory>/<exportName>`` inside the container; the newest closed month is read. Set
+    #: this or ``manifest_blob``, never both.
+    export_folder: str | None = Field(default=None, max_length=512)
+    #: Comma-separated meter categories to post; unset posts every row.
+    meter_categories: str | None = Field(default=None, max_length=512)
     #: Canonical domain id the billing records are attributed to.
     domain_id: str | None = None
     #: Cost basis of the configured export dataset. Only one basis is posted so actual and
@@ -56,6 +61,8 @@ class BillingExportSettings(BaseSettings):
         "storage_account_url",
         "container",
         "manifest_blob",
+        "export_folder",
+        "meter_categories",
         "domain_id",
         "api_base_url",
         mode="before",
@@ -65,6 +72,29 @@ class BillingExportSettings(BaseSettings):
         if isinstance(value, str):
             return value.strip() or None
         return value
+
+    @field_validator("export_folder")
+    @classmethod
+    def _folder(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        folder = value.strip("/")
+        if ".." in folder or "\\" in folder or any(p in ("", ".") for p in folder.split("/")):
+            raise ValueError("export_folder must be <directory>/<exportName> inside the container")
+        return folder
+
+    @field_validator("meter_categories")
+    @classmethod
+    def _categories(cls, value: str | None) -> str | None:
+        if value is not None and not any(item.strip() for item in value.split(",")):
+            raise ValueError("meter_categories names no category")
+        return value
+
+    @property
+    def meter_category_set(self) -> frozenset[str] | None:
+        if self.meter_categories is None:
+            return None
+        return frozenset(c.strip() for c in self.meter_categories.split(",") if c.strip())
 
     @property
     def unconfigured(self) -> bool:
@@ -77,9 +107,20 @@ class BillingExportSettings(BaseSettings):
             self.storage_account_url is None
             and self.container is None
             and self.manifest_blob is None
+            and self.export_folder is None
+            and self.meter_categories is None
             and self.domain_id is None
             and self.producer_secret is None
         )
+
+    @property
+    def location_problem(self) -> tuple[str, str] | None:
+        """(setting name, reason) unless exactly one of the two export locations is set."""
+        if self.manifest_blob is None and self.export_folder is None:
+            return "manifest_blob", "billing_export_manifest_blob_missing"
+        if self.manifest_blob is not None and self.export_folder is not None:
+            return "export_folder", "billing_export_location_conflict"
+        return None
 
     @property
     def domain_id_valid(self) -> bool:

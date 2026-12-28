@@ -17,8 +17,9 @@
    builders' startup hooks run. Off Azure, when the selected backends register a
    ``platform_startup``, its step (for example ``postgres``) runs in the same place and gates
    readiness in the same way; on Azure no such step exists. All of that runs in a BACKGROUND
-   task (PRP-51): the step is ``pending`` (blocking ``/readyz``) until it ends, and the lifespan
-   waits at most ``STARTUP_GRACE_SECONDS`` for it. At shutdown the task is cancelled, the hooks
+   task (PRP-51): the step is ``pending`` (blocking ``/readyz``) until it ends, and so is
+   ``startup_hooks`` until the last hook ends (issue 706). The lifespan waits at most
+   ``STARTUP_GRACE_SECONDS``. At shutdown the task is cancelled, the hooks
    run and the composition's clients close.
 
 It adds no route, so the exported OpenAPI document is unchanged.
@@ -60,6 +61,7 @@ from neurosphere_api.runtime.status import STARTUP_STEPS, ComponentRegistry, is_
 __all__ = [
     "CONTAINER_STEP",
     "CONTAINER_STEP_TIMEOUT_SECONDS",
+    "HOOKS_STEP",
     "STARTUP_GRACE_SECONDS",
     "STATE_ATTRIBUTE",
     "compose_app",
@@ -67,6 +69,7 @@ __all__ = [
 
 STATE_ATTRIBUTE: Final = "composition"
 CONTAINER_STEP: Final = "cosmos_containers"
+HOOKS_STEP: Final = "startup_hooks"
 CONTAINER_STEP_TIMEOUT_SECONDS: Final = 60.0
 #: How long the lifespan lets the background startup run before accepting traffic. Fast
 #: (emulator, fake) steps finish inside it so the first request sees the settled state; a
@@ -176,6 +179,8 @@ async def _run_startup(state: CompositionState, platform: PlatformStartup | None
             for component, owner in sorted(state.owners.items()):
                 if owner == builder_name and registry.get(component).state == "ok":
                     registry.failed(component, "startup_failed")
+    # A hook that raised is reported on its own components; the step only says "all have run".
+    registry.ok(HOOKS_STEP)
 
 
 def _wrap_lifespan(app: FastAPI, state: CompositionState, platform: PlatformStartup | None) -> None:
@@ -190,6 +195,8 @@ def _wrap_lifespan(app: FastAPI, state: CompositionState, platform: PlatformStar
                 state.registry.pending(CONTAINER_STEP)
             if platform is not None:
                 state.registry.pending(platform.step)
+            if state.startup:
+                state.registry.pending(HOOKS_STEP)
             task = asyncio.create_task(_run_startup(state, platform), name="ns-composition-startup")
             try:
                 await asyncio.wait({task}, timeout=STARTUP_GRACE_SECONDS)

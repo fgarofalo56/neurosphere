@@ -22,6 +22,7 @@ __all__ = [
     "APIM_USAGE_METRICS_COLUMNS",
     "APP_INSIGHTS_KINDS",
     "CONTENT_DENYLIST",
+    "FOUNDRY_REQUEST_COLUMNS",
     "GENAI_ATTRIBUTE_KEYS",
     "GENAI_COLUMNS",
     "MAX_ROWS",
@@ -48,6 +49,9 @@ class SourceKind(StrEnum):
     # APP_INSIGHTS_KINDS). Dependencies = client/internal spans, requests = server spans.
     APP_GENAI_DEPENDENCIES = "app_genai_dependencies"
     APP_GENAI_REQUESTS = "app_genai_requests"
+    # Model calls in the ``RequestResponse`` resource log of a Foundry (Cognitive Services)
+    # account; workspace query API.
+    FOUNDRY_REQUESTS = "foundry_requests"
 
 
 #: Kinds queried through the Application Insights query API (source id = App Insights app id).
@@ -229,6 +233,37 @@ def _genai_query(table: str) -> str:
 _APP_GENAI_DEPENDENCIES_QUERY: Final = _genai_query("AppDependencies")
 _APP_GENAI_REQUESTS_QUERY: Final = _genai_query("AppRequests")
 
+# Foundry model calls (issue 540). Documented fields of the ``RequestResponse`` category:
+# https://learn.microsoft.com/azure/foundry/how-to/diagnostic-logging (per-request token usage).
+# The log holds no message content. The caller's object id and IP address are in the same rows and
+# are never selected. ``column_ifexists``: ``AzureDiagnostics`` only has the columns some resource
+# in the workspace has written. ``AzureOpenAIRequestUsage`` repeats the same calls and is not read.
+FOUNDRY_REQUEST_COLUMNS: Final = (
+    "TimeGenerated",
+    "CorrelationId",
+    "DurationMs",
+    "HttpStatus",
+    "ModelName",
+    "ModelVersion",
+    "PromptTokens",
+    "CompletionTokens",
+)
+_FOUNDRY_REQUESTS_QUERY: Final = (
+    "AzureDiagnostics"
+    ' | where ResourceProvider =~ "MICROSOFT.COGNITIVESERVICES" and Category == "RequestResponse"'
+    ' | extend Detail=parse_json(tostring(column_ifexists("properties_s", "")))'
+    " | extend ModelName=tostring(Detail.modelName)"
+    " | where isnotempty(ModelName)"
+    ' | extend DurationMs=tolong(column_ifexists("DurationMs", long(null))),'
+    ' HttpStatus=coalesce(toint(column_ifexists("resultSignature_d", real(null))),'
+    ' toint(column_ifexists("ResultSignature", ""))),'
+    " ModelVersion=tostring(Detail.modelVersion),"
+    " PromptTokens=tolong(Detail.promptTokens),"
+    " CompletionTokens=tolong(Detail.completionTokens)"
+    f" | project {', '.join(FOUNDRY_REQUEST_COLUMNS)}"
+    f" | order by TimeGenerated asc | take {MAX_ROWS}"
+)
+
 TEMPLATES: Final = {
     SourceKind.LOG_ANALYTICS: _LOG_ANALYTICS_QUERY,
     SourceKind.APP_INSIGHTS: _APP_INSIGHTS_QUERY,
@@ -237,6 +272,7 @@ TEMPLATES: Final = {
     SourceKind.APIM_USAGE_METRICS: _APIM_USAGE_METRICS_QUERY,
     SourceKind.APP_GENAI_DEPENDENCIES: _APP_GENAI_DEPENDENCIES_QUERY,
     SourceKind.APP_GENAI_REQUESTS: _APP_GENAI_REQUESTS_QUERY,
+    SourceKind.FOUNDRY_REQUESTS: _FOUNDRY_REQUESTS_QUERY,
 }
 
 

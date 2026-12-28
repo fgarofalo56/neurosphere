@@ -73,6 +73,12 @@ const REASON_SENTENCES: Readonly<Record<string, string>> = {
   incomplete_export:
     "The export is not complete yet, for example a month that is still open. Only closed months are read.",
   unchanged: "Nothing changed since the last successful run.",
+  no_closed_month:
+    "No finished month is ready to read yet. Only an export written at least five days after the month ends is used. If one should be there, check the export folder setting and when the export runs.",
+  meter_category_column_missing:
+    "The export has no meter category column, so the category filter cannot be applied. Nothing was stored.",
+  export_folder_too_large:
+    "The export folder holds more files than one run will list. Point the setting at a smaller folder.",
   tick_error: "The last run stopped on an internal error. It will be tried again.",
   worker_domain_access_missing: "The ingestion worker has no access to the connector's domain.",
   awaiting_first_run: "Configured, waiting for the first run.",
@@ -213,7 +219,7 @@ export const CONNECTOR_STRINGS = {
   },
   settingsHint: "Scalar values only. Names such as secret, token or key are refused by the API.",
   azureMonitorHint:
-    "For Azure Monitor: workspace_ids (1 to 4 workspace GUIDs, comma separated), interval_seconds (60 or more), producer_id, source_id and api_base_url. The credential is the Key Vault reference of the producer secret; a managed identity is refused. One domain only.",
+    "For Azure Monitor: workspace_ids (1 to 4 workspace GUIDs, comma separated), interval_seconds (60 or more), producer_id, source_id and api_base_url. Add read_foundry_requests=true to read model calls from the Foundry request log too; leave it out if the same applications already send GenAI spans, or calls are counted twice. The credential is the Key Vault reference of the producer secret; a managed identity is refused. One domain only.",
   settingsInvalid: "Each line must look like name=value with a lower-case name.",
   restartNote:
     "Changes apply after the API and workers restart. For a Key Vault reference, grant the runtime identity the Key Vault Secrets User role on that vault.",

@@ -7,6 +7,7 @@ from neurosphere_connector_azure_monitor.connector import (
     PollResult,
 )
 from neurosphere_connector_azure_monitor.endpoints import ENDPOINTS, MonitorEndpoints, endpoints_for
+from neurosphere_connector_azure_monitor.foundry_mapping import map_foundry_request_row
 from neurosphere_connector_azure_monitor.gateway_content import (
     MAX_MESSAGE_CHARS,
     GatewayContent,
@@ -26,6 +27,7 @@ from neurosphere_connector_azure_monitor.genai_mapping import GenAiRowSkipped, m
 from neurosphere_connector_azure_monitor.queries import (
     APIM_LLM_CONTENT_COLUMNS,
     CONTENT_DENYLIST,
+    FOUNDRY_REQUEST_COLUMNS,
     GENAI_ATTRIBUTE_KEYS,
     GENAI_COLUMNS,
     CaptureAuthorization,
@@ -38,6 +40,7 @@ __all__ = [
     "APIM_LLM_CONTENT_COLUMNS",
     "CONTENT_DENYLIST",
     "ENDPOINTS",
+    "FOUNDRY_REQUEST_COLUMNS",
     "GENAI_ATTRIBUTE_KEYS",
     "GENAI_COLUMNS",
     "MAX_MESSAGE_CHARS",
@@ -61,6 +64,7 @@ __all__ = [
     "cost_center_tags",
     "endpoints_for",
     "hash_subscription_id",
+    "map_foundry_request_row",
     "map_gateway_row",
     "map_genai_row",
     "map_mcp_row",

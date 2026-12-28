@@ -264,7 +264,7 @@ def test_every_trace_read_appends_one_payload_free_allowed_read_record(
     assert str(PURPOSE["case_ref"]) not in dumped
 
 
-@pytest.mark.parametrize("who", [VIEWER, ADMIN])
+@pytest.mark.parametrize("who", [VIEWER, ADMIN], ids=["viewer", "admin"])
 def test_viewer_and_admin_get_payload_free_detail_without_error(api: ReplayApi, who: str) -> None:
     _, marks = two_interaction_trace(api)
     for params in ({}, PURPOSE_PARAMS, {"purpose_code": "curiosity"}):
@@ -489,7 +489,9 @@ def test_records_of_another_trace_are_never_attached_or_audited(api: ReplayApi) 
 # --- the archive reader never decrypts ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("pointer", [interaction_pointer(new_id()), "p/1", ""])
+@pytest.mark.parametrize(
+    "pointer", [interaction_pointer(new_id()), "p/1", ""], ids=["interaction", "other", "empty"]
+)
 def test_archive_reader_read_payload_is_always_none(pointer: str) -> None:
     reader = ArchiveTraceReader(container=SimpleNamespace())  # type: ignore[arg-type]
     assert asyncio.run(reader.read_payload(CUSTOMER, FINANCE, pointer)) is None

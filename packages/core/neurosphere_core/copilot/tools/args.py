@@ -8,7 +8,7 @@ query field anywhere.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Final, Literal
 
 from neurosphere_contracts.actions.v1.action_intent import EvidenceRef, ProposedDiff
 from neurosphere_contracts.actions.v1.target_ref import TargetRef
@@ -25,6 +25,12 @@ __all__ = [
     "ToolArgs",
 ]
 
+#: ``StructuredQuery`` clauses every plain read tool refuses.
+PLAIN_REFUSED_FIELDS: Final = ("cursor", "fields", "group_by", "sort", "traversal")
+#: Clauses a list tool refuses as well.
+LIST_REFUSED_FIELDS: Final = ("aggregations", "time_bucket")
+_VALUE_FILTERS: Final = frozenset({"BooleanFilter", "MoneyFilter", "NumberFilter", "TimeFilter"})
+
 EvidenceIdStr = Annotated[StrictStr, Field(min_length=1, max_length=256)]
 
 
@@ -33,12 +39,20 @@ class ToolArgs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    #: Query clauses and filter kinds the handler always refuses. They are left out of the schema
+    #: the model is offered (``model_schema``); the handler's own refusal stays the control.
+    refused_query_fields: ClassVar[frozenset[str]] = frozenset()
+    refused_filters: ClassVar[frozenset[str]] = frozenset()
+
     def requested_budget(self) -> Budget | None:
         """The model-requested budget, clamped by the registry; ``None`` uses the server default."""
         return None
 
 
 class SearchCatalogArgs(ToolArgs):
+    refused_query_fields = frozenset({*PLAIN_REFUSED_FIELDS, *LIST_REFUSED_FIELDS})
+    refused_filters = _VALUE_FILTERS
+
     query: StructuredQuery
 
     def requested_budget(self) -> Budget:
@@ -46,6 +60,9 @@ class SearchCatalogArgs(ToolArgs):
 
 
 class CostSummaryArgs(ToolArgs):
+    refused_query_fields = frozenset(PLAIN_REFUSED_FIELDS)
+    refused_filters = _VALUE_FILTERS | {"KeywordFilter"}
+
     query: StructuredQuery
     metric: Literal["cost", "latency", "errors"] = "cost"
 
@@ -54,6 +71,9 @@ class CostSummaryArgs(ToolArgs):
 
 
 class ListRecommendationsArgs(ToolArgs):
+    refused_query_fields = frozenset({*PLAIN_REFUSED_FIELDS, *LIST_REFUSED_FIELDS})
+    refused_filters = _VALUE_FILTERS
+
     query: StructuredQuery
 
     def requested_budget(self) -> Budget:

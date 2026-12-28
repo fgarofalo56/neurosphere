@@ -161,6 +161,22 @@ async def test_a_refused_call_writes_one_denied_record_with_the_reason_only() ->
     assert ARG_SENTINEL not in dumped and ARG_KEY not in dumped
 
 
+async def test_a_misplaced_argument_is_audited_before_the_model_tries_again() -> None:
+    repo = tools_repo()
+    auditor, _ = tools_auditor(repo)
+    model = ScriptedAdapter(
+        call("search_catalog", query_args("agent"), "c1"),
+        call("search_catalog", {"query": query_args("agent")}, "c2"),
+        say("Found [cite:r1]."),
+    )
+    turn = await run_turn(make_tools_engine(model, make_world(), auditor=auditor), analyst())
+    assert turn.terminal.name == "done"
+    records = tool_records(await all_records(repo))
+    assert sorted(r.kind for r in records) == ["after", "denied"]
+    refused = next(r for r in records if r.kind == "denied")
+    assert refused.denial is not None and refused.denial.reason == "argument_not_allowed"
+
+
 async def test_a_failed_call_writes_one_failed_record() -> None:
     repo = tools_repo()
     auditor, _ = tools_auditor(repo)
