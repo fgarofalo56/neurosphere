@@ -1,0 +1,19 @@
+{
+  "name": "cognito",
+  "evidence": "Built from documentation and recorded metadata. No real user pool was used.",
+  "settings": {
+    "AUDIENCE_MODE": "client_id",
+    "SUBJECT_CLAIM": "sub",
+    "CLIENT_ID_CLAIM": "client_id",
+    "GROUPS_CLAIM": "cognito:groups",
+    "SCOPES_CLAIM": "scope",
+    "REQUIRED_CLAIMS": "token_use=access",
+    "REQUIRE_NBF": "false"
+  },
+  "unverified": [
+    "access tokens carry client_id and token_use=access and no aud",
+    "access tokens carry no nbf",
+    "groups arrive in cognito:groups",
+    "the issuer and the JWKS URI share one origin"
+  ]
+}

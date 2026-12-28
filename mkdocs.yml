@@ -147,6 +147,7 @@ nav:
       - runbooks/api-path-aliases.md
       - runbooks/identity-admin.md
       - runbooks/entra-role-mapping.md
+      - runbooks/identity-oidc.md
       - runbooks/connector-config.md
       - runbooks/azure-monitor-ai-telemetry.md
       - runbooks/platform-config.md
@@ -194,6 +195,7 @@ nav:
       - reference/mcp.md
       - reference/sdk-python.md
       - reference/sdk-ts.md
+      - reference/model-providers.md
   - Operations:
       - ops/dr-runbook.md
       - ops/slo.md

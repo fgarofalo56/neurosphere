@@ -168,12 +168,10 @@ def scan_platform_package(repo_root: Path = REPO_ROOT) -> dict[str, list[str]]:
 # Path -> PRP that removes the leak. Regenerated from the tree at PRP-85 item 5.
 # After PRP-85 merges this dict and LEAK_CEILING are deletion-only Tier-2.
 KNOWN_LEAKS: dict[str, str] = {
-    "packages/core/neurosphere_core/analytics/databricks/executor.py": "PRP-95",
     "packages/core/neurosphere_core/clients/factories.py": "PRP-87",
     "packages/core/neurosphere_core/copilot/models/foundry_agent.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/blob_content.py": "PRP-87",
     "packages/core/neurosphere_core/interactions/policy_store.py": "PRP-87",
-    "packages/core/neurosphere_core/observability/telemetry.py": "PRP-95",
     "packages/core/neurosphere_core/sources_status/repository.py": "PRP-87",
     "packages/core/neurosphere_core/stores/containers.py": "PRP-98",
     "services/api/neurosphere_api/deploy/scan/bootstrap.py": "PRP-87",
@@ -188,4 +186,4 @@ KNOWN_LEAKS: dict[str, str] = {
 }
 # A literal, never len(KNOWN_LEAKS): a computed ceiling would let the dict grow.
 # A PRP that deletes entries lowers this number by the same amount.
-LEAK_CEILING: int = 17
+LEAK_CEILING: int = 15

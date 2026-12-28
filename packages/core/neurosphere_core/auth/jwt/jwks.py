@@ -134,7 +134,11 @@ class JwksFetcher(Protocol):
 
 
 class HttpJwksFetcher:
-    """Fetches one fixed HTTPS JWKS URL. No redirects; size-bounded; taxonomy errors only."""
+    """Fetches one fixed HTTPS JWKS URL. No redirects; size-bounded; taxonomy errors only.
+
+    ``allow_http`` exists for a local generic OIDC issuer (``OidcIssuerConfig`` accepts an http
+    JWKS URI only with ``NS_ENV=local``); the Entra path never sets it.
+    """
 
     def __init__(
         self,
@@ -143,8 +147,9 @@ class HttpJwksFetcher:
         *,
         timeout_seconds: float = DEFAULT_FETCH_TIMEOUT_SECONDS,
         max_bytes: int = DEFAULT_MAX_JWKS_BYTES,
+        allow_http: bool = False,
     ) -> None:
-        if not url.startswith("https://"):
+        if not url.startswith("https://") and not (allow_http and url.startswith("http://")):
             raise InvalidSchemaError("JWKS URL must use https", reason="config")
         self._client = client
         self._url = url

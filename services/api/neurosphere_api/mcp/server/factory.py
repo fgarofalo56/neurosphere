@@ -47,6 +47,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.shared.auth import ProtectedResourceMetadata
 from mcp.shared.exceptions import MCPError
 from neurosphere_core.auth.jwt import JwtValidator
+from neurosphere_core.auth.oidc import OidcValidator
 from neurosphere_core.auth.scope import (
     Permission,
     ScopeDerivation,
@@ -160,7 +161,7 @@ class McpServerMount:
     settings: McpServerSettings
     auth_settings: AuthSettings
     verifier: McpTokenVerifier
-    validator: JwtValidator
+    validator: JwtValidator | OidcValidator
     server: Server[Any]
     asgi_app: Starlette
     session_manager: StreamableHTTPSessionManager
@@ -178,26 +179,36 @@ def _config_error(detail: str) -> InvalidSchemaError:
     return InvalidSchemaError(detail, reason="config")
 
 
-def _check_validator(validator: JwtValidator, settings: McpServerSettings) -> None:
-    if not isinstance(validator, JwtValidator):
+def _accepted_audiences(validator: JwtValidator | OidcValidator) -> set[str]:
+    if isinstance(validator, OidcValidator):
+        return set(validator.config.accepted_audiences)
+    return set(validator.config.audiences)
+
+
+def _check_validator(validator: JwtValidator | OidcValidator, settings: McpServerSettings) -> None:
+    if not isinstance(validator, JwtValidator | OidcValidator):
         raise _config_error("the MCP token validator must be a JwtValidator")
-    if set(validator.config.audiences) != set(settings.effective_audiences):
+    if _accepted_audiences(validator) != set(settings.effective_audiences):
         raise _config_error("the MCP token validator must accept exactly the MCP audiences")
 
 
 def _rest_overlap(authz: object, mcp_audiences: set[str], rest_audiences: set[str]) -> bool:
     rest = set(rest_audiences)
-    if isinstance(authz, AuthzState) and isinstance(authz.authenticator, JwtValidator):
-        rest |= set(authz.authenticator.config.audiences)
+    if isinstance(authz, AuthzState) and isinstance(
+        authz.authenticator, JwtValidator | OidcValidator
+    ):
+        rest |= _accepted_audiences(authz.authenticator)
     return bool(rest & mcp_audiences)
 
 
-def _check_binding(authz: object, validator: JwtValidator) -> None:
+def _check_binding(authz: object, validator: JwtValidator | OidcValidator) -> None:
     if not isinstance(authz, AuthzState):
         return
     cfg = validator.config
     for bound in (authz.authenticator, authz.scope_source):
-        if isinstance(bound, JwtValidator | ScopeDeriver) and (
+        if isinstance(bound, JwtValidator | OidcValidator) and type(bound) is not type(validator):
+            raise _config_error("MCP and REST authorization use different identity providers")
+        if isinstance(bound, JwtValidator | OidcValidator | ScopeDeriver) and (
             bound.config.cloud is not cfg.cloud or bound.config.tenant_id != cfg.tenant_id
         ):
             raise _config_error("MCP and REST authorization are bound to different clouds/tenants")
@@ -505,14 +516,15 @@ def create_mcp_server(
     app: FastAPI,
     settings: McpServerSettings,
     *,
-    validator: JwtValidator,
+    validator: JwtValidator | OidcValidator,
     clock: Clock | None = None,
     refusal_sink: RefusalSink | None = None,
     rest_audiences: Iterable[str] = (),
 ) -> McpServerMount:
     """Build the MCP server for ``app`` and store the mount on ``app.state.mcp_server``.
 
-    ``validator`` is the MCP ``JwtValidator`` (``mcp_jwt_config`` + ``create_jwt_validator``).
+    ``validator`` is the MCP ``JwtValidator`` (``mcp_jwt_config`` + ``create_jwt_validator``), or
+    on an OIDC deployment the ``OidcValidator`` of the REST issuer bound to the MCP audiences.
     ``rest_audiences`` adds REST API audiences to the separation check beyond those of the
     installed ``app.state.authz`` validator. Any misconfiguration raises ``invalid_schema``.
     """

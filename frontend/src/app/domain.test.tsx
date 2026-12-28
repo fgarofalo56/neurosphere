@@ -6,7 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { useQuery } from "@tanstack/react-query";
 import { createApiClient, ForbiddenError, QueryProvider } from "../api/index.js";
 import { createStubMsalInstance } from "../../tests/e2e-support/stubMsal";
-import { registerTokenSource } from "../auth/token";
+import { createMsalAuthClient } from "../auth/msal";
+import { registerAuthClient } from "../auth/token";
 import { humanizeId } from "../design-system";
 import {
   DomainProvider,
@@ -345,7 +346,13 @@ describe("last selected domain in localStorage", () => {
     const key = lastDomainStorageKey(userKey ?? "");
     localStorage.setItem(key, OPS);
     const { msal } = renderShell({ account, respond: ok() });
-    registerTokenSource(msal, "api://test/access");
+    const config = {
+      cloud: "commercial",
+      tenantId: "t",
+      clientId: "c",
+      apiScope: "api://t/a",
+    } as const;
+    registerAuthClient(createMsalAuthClient(config, msal));
     const user = userEvent.setup();
     await screen.findByRole("combobox", { name: "Domain" });
     await user.click(screen.getByRole("button", { name: /^Account:/ }));
