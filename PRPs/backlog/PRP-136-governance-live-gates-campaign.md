@@ -247,9 +247,9 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 | Item | Status | Branch/worktree | Notes |
 |---|---|---|---|
 | 1 | merged | prp-136-governance-live-gates | Resumed 2026-12-27 (s-d9b89e): origin/main merged, az now on Limitlessdata - Main, the sheet lives in the main checkout's temp/campaign/approvals.md. 2026-12-21, no live call. Gate scripts present; --help refuses (exit 2) before argparse without NS_LIVE_APPROVED, flags read from source. az: Limitlessdata - DLZ, AzureCloud. G18 to G21 free (PRP-98 also assumes G18 to G20). OPEN up front: 8 Purview (needs existing account), 9 push (#593), 12 not built, 17 no live script plus PRP-135/#687, email and Cursor not built, 5 blocked until PRP-64 manage. Sheet in temp/campaign/approvals.md |
-| 2 | todo | | approved 2026-12-27, cap USD 5. Owner decision: run on the hosted key ns-interaction-kek, no key disable, so the best outcome is PARTIAL; not started |
-| 3 | todo | | approved 2026-12-27, cap USD 30. Owner has one identity only: rerun as far as one identity allows, outcome PARTIAL at best; not started |
-| 4 | todo | | approved by owner 2026-12-27, cap USD 0; not started |
+| 2 | todo | | approved 2026-12-27, cap USD 5. Owner decision: run on the hosted key ns-interaction-kek, no key disable, so the best outcome is PARTIAL. Hosted read 2026-12-28 (rc.16): capture state off, reason no_policy, zero capture policies; turning it on needs an approved capture_policy_change, and the owner cannot approve their own. Blocked on a second human identity (checker); not started |
+| 3 | todo | | approved 2026-12-27, cap USD 30. Owner has one identity only: rerun as far as one identity allows, outcome PARTIAL at best. Hosted read 2026-12-28 (rc.16): capture state off, reason no_policy, zero capture policies; turning it on needs an approved capture_policy_change, and the owner cannot approve their own. Blocked on a second human identity (checker), same blocker as the 2026-12-08 rc.7 run; not started |
+| 4 | todo | | approved 2026-12-27, cap USD 0. Hosted: notifications component ok, zero channels. The test route writes no delivery row, so the deliveries read needs a real event; waiting on the owner receiver and vault secrets |
 | 5 | merged | prp-136-governance-live-gates | OPEN (not run): PRP-64 shipped with G17 manage OPEN, dependency unmet. docs/evidence/governance/gateway-enforce-OPEN-20261228.md |
 | 6 | merged | prp-136-governance-live-gates | OPEN (not run): owner declined 2026-12-27. docs/evidence/governance/gateway-capture-OPEN-20261228.md |
 | 7 | todo | | approved 2026-12-27, cap USD 0. Needs connector_runner on hosted workers (owner approved temp/campaign/add-roles.sh); not started |
@@ -260,7 +260,7 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 | 12 | merged | prp-136-governance-live-gates | OPEN (not built). docs/evidence/governance/openai-enterprise-OPEN-20261228.md |
 | 13 | todo | | approved 2026-12-27, cap USD 5. Needs connector_runner on hosted workers (owner approved temp/campaign/add-roles.sh); not started |
 | 14 | todo | | approved 2026-12-27, cap USD 0. Needs connector_runner on hosted workers (owner approved temp/campaign/add-roles.sh); not started |
-| 15 | todo | | approved by owner 2026-12-27, cap USD 2; not started |
+| 15 | todo | | approved 2026-12-27, cap USD 2. Hosted accepts only the bare client id as audience; app-only tokens need a policy-store viewer assignment, not an app role; waiting on the owner app and test repository |
 | 16 | todo | | approved 2026-12-27, cap USD 0. Hosted has no alerting role (owner chose not to add it) and one identity only, so no incident and no second approver: expected OPEN (not run) |
 | 17 | merged | prp-136-governance-live-gates | OPEN (not run): owner declined 2026-12-27 (no live script, #687 open). docs/evidence/governance/embedding-OPEN-20261228.md |
 | 18 | todo | | serial-after PRP-64. 2026-12-27: PRP-64 close-out is on main, unblocked |
