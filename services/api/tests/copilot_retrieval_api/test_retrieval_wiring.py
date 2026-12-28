@@ -41,6 +41,7 @@ from neurosphere_api.copilot.retrieval_settings import (
 from neurosphere_api.copilot.tooling import CopilotExtraPorts, build_tool_ports
 from neurosphere_contracts.catalog.v1.agent import Agent  # noqa: F401  (import-path parity)
 from neurosphere_core.catalog.protocol import GraphResult, GraphSearchRequest
+from neurosphere_core.copilot.models import redact_request
 from neurosphere_core.copilot.retrieval.docs import DocsCorpus
 from neurosphere_core.copilot.retrieval.summaries import SummaryBatch, TelemetrySummary
 from neurosphere_core.copilot.tools import ToolDependencies, build_default_registry
@@ -203,6 +204,25 @@ async def test_a_docs_citation_carries_a_url_under_the_base_and_the_corpus_build
     wire = event.encode().decode()
     assert '"url":"' + BASE in wire and "window_start" not in wire
     assert turn.persisted[0].citations[0].url == payload.url
+
+
+async def test_the_model_sees_a_long_docs_url_whole(tmp_path: Path) -> None:
+    """Issue 483: the opaque-run rule used to turn the path and the anchor into a marker."""
+    slug = "register-a-producer-with-the-ingestion-edge-of-your-deployment"
+    page = tmp_path / "runbooks" / slug / "index.html"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        f'<article><h1 id="{slug}">Register a producer</h1><p>Open Producers.</p></article>',
+        encoding="utf-8",
+    )
+    docs = CopilotExtraPorts(docs=DocsCorpus.load(tmp_path, BASE), docs_base_url=BASE)
+    model = ScriptedAdapter(call("search_docs", SEARCH_DOCS), say("Open Producers [cite:r1]."))
+    await run_turn(_engine(model, docs), analyst())
+    url = f"{BASE}runbooks/{slug}/#{slug}"
+    assert f'"{url}"' in _tool_content(model)
+    # The adapter redacts the request again before it sends it.
+    sent = redact_request(model.requests[-1])
+    assert any(f'"{url}"' in t.content for t in sent.turns if t.role == "tool")
 
 
 async def test_a_url_outside_the_base_is_dropped() -> None:

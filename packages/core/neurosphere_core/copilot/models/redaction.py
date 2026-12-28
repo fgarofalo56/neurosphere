@@ -10,6 +10,16 @@ generic ``*token*/*secret*/*password*/*api_key* = value``; the label is kept, th
 emails, GUIDs, SSNs, phone numbers (US formats and E.164), street addresses (house number,
 street name, bounded suffix list) and card-like digit runs.
 
+The patterns live in ``neurosphere_core.classification.text_rules`` (issue 408). The broad rules
+run first and set the markers above; the measured PRP-101 credential detectors then read what is
+left, so a format only they know (a URL with userinfo, a connection string, a GitHub token) is
+masked too. Low-confidence detector matches are not used.
+
+Two shapes are kept from the long-opaque-run rule only, because masking them breaks citations
+(issue 483): an aggregate point id (``agg-`` and 40 hex digits), and, in a tool result, the
+address of a page under the deployment's docs address. See
+:func:`~neurosphere_core.classification.text_rules.mask_opaque_runs` for the exact shapes.
+
 Wire identifiers: ``tool_call_id`` / ``call_id`` must be opaque tokens
 (``[A-Za-z0-9_.:-]{1,128}``); anything else is replaced by a deterministic hash-derived id (the
 same input always maps to the same id, so call/result pairing survives) rather than failing the
@@ -24,8 +34,10 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Mapping
 from typing import Any, Final
 
+from neurosphere_core.classification import text_rules
 from neurosphere_core.copilot.models.types import (
     ConversationTurn,
     ModelRequest,
@@ -33,57 +45,20 @@ from neurosphere_core.copilot.models.types import (
     ToolSpec,
 )
 
-_RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
-    (
-        re.compile(
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"
-        ),
-        "[private-key]",
-    ),
-    (re.compile(r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}(?:\.[A-Za-z0-9_-]*)?"), "[token]"),
-    (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), "[token]"),
-    # Credential phrasing: keep the label, mask the value. Explicit labels also accept "is".
-    (
-        re.compile(
-            r"(?i)\b(account[-_]?key|shared[-_]?access[-_]?key|sharedaccesssignature|sig"
-            r"|password|passwd|pwd|passcode|pin|api[-_ ]?key|client[-_ ]?secret|secret)"
-            r"([\"']?(?:\s*[=:]\s*|\s+is\s+))(?![\[\s])(\"[^\"]*\"|'[^']*'|\S+)"
-        ),
-        r"\1\2[credential]",
-    ),
-    (re.compile(r"(?i)\b(passcode)(\s+)(?![\[\s]|is\b)(\S+)"), r"\1\2[credential]"),
-    # Generic key=value / key: value where the key names a secret ("max_tokens" is not one).
-    (
-        re.compile(
-            r"(?i)\b([A-Za-z0-9_.-]*(?:token|secret|password|apikey|api_key)"
-            r"(?![_.-]?(?:count|limit|usage|budget|used|total|max|min)\b)"
-            r"(?:[_.-][A-Za-z0-9_.-]*)?[\"']?\s*[=:]\s*)(?![\[\s])(\"[^\"]*\"|'[^']*'|\S+)"
-        ),
-        r"\1[credential]",
-    ),
-    (re.compile(r"\b(?:sk|pk|ghp|gho|xox[bap])[-_][A-Za-z0-9_-]{16,}\b"), "[credential]"),
-    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[credential]"),
-    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
-    (re.compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"), "[id]"),
-    (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[ssn]"),
-    # Phones: E.164 needs a leading "+", US formats need separators, so dates (2025-04-14),
-    # versions (1.1.0), SSNs (3-2-4) and plain counts never match. Runs before the card rule.
-    (re.compile(r"(?<![\w+])\+\d{8,15}\b"), "[phone]"),
-    (
-        re.compile(r"(?<![\w.-])(?:\+1[\s.-]?)?(?:\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]\d{4}\b"),
-        "[phone]",
-    ),
-    (re.compile(r"\b(?:\d[ -]?){13,19}\b"), "[card]"),
-    (
-        re.compile(
-            r"(?i)\b\d{1,6}\s+(?:(?:[a-z][a-z'.-]*|\d+(?:st|nd|rd|th))\s+){1,4}?"
-            r"(?:st|street|ave|avenue|rd|road|blvd|boulevard|ln|lane|dr|drive|ct|court|way"
-            r"|pl|place|pkwy|hwy)\b\.?"
-        ),
-        "[address]",
-    ),
-    # Long opaque runs (hex / base64-ish key material).
-    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}={0,2}"), "[credential]"),
+#: The marker for each credential category a shared detector reports.
+_CREDENTIAL_MARKERS: Final[Mapping[str, str]] = {
+    "private_key": "[private-key]",
+    "jwt": "[token]",
+    "bearer_token": "[token]",
+}
+#: Personal data, after the credential rules. Phones run before the card rule.
+_PERSONAL_RULES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (text_rules.GUID, "[id]"),
+    (text_rules.SSN_SHAPE, "[ssn]"),
+    (text_rules.PHONE_E164, "[phone]"),
+    (text_rules.PHONE_US, "[phone]"),
+    (text_rules.CARD_RUN, "[card]"),
+    (text_rules.STREET_ADDRESS, "[address]"),
 )
 
 
@@ -104,11 +79,36 @@ def _checked_tool_name(name: str) -> str:
     return name
 
 
-def redact_text(text: str) -> str:
-    """Replace PII- and secret-shaped substrings with fixed markers."""
-    for pattern, marker in _RULES:
+def redact_text(text: str, *, docs_base_url: str | None = None) -> str:
+    """Replace PII- and secret-shaped substrings with fixed markers.
+
+    ``docs_base_url`` is the deployment's docs address. Pass it only for a tool result.
+    """
+    text = text_rules.PRIVATE_KEY_BLOCK.sub("[private-key]", text)
+    text = text_rules.replace_spans(text, text_rules.jwt_spans(text), "[token]")
+    text = text_rules.BEARER_TOKEN.sub("[token]", text)
+    # Credential phrasing keeps the label and masks the value.
+    text = text_rules.CREDENTIAL_LABEL.sub(r"\1\2[credential]", text)
+    text = text_rules.PASSCODE_VALUE.sub(r"\1\2[credential]", text)
+    text = text_rules.mask_named_secrets(text, "[credential]")
+    text = text_rules.PREFIXED_KEY.sub("[credential]", text)
+    text = text_rules.ACCESS_KEY_ID.sub("[credential]", text)
+    text = text_rules.replace_spans(text, text_rules.email_spans(text), "[email]")
+    for pattern, marker in _PERSONAL_RULES:
         text = pattern.sub(marker, text)
-    return text
+    text = text_rules.mask_opaque_runs(text, "[credential]", docs_base_url=docs_base_url)
+    return _mask_detected(text)
+
+
+def _mask_detected(text: str) -> str:
+    out: list[str] = []
+    cursor = 0
+    for start, end, category in text_rules.credential_spans(text):
+        out.append(text[cursor:start])
+        out.append(_CREDENTIAL_MARKERS.get(category, "[credential]"))
+        cursor = end
+    out.append(text[cursor:])
+    return "".join(out)
 
 
 def redact_value(value: Any) -> Any:
@@ -122,10 +122,12 @@ def redact_value(value: Any) -> Any:
     return value
 
 
-def _redact_turn(turn: ConversationTurn) -> ConversationTurn:
+def _redact_turn(turn: ConversationTurn, docs_base_url: str | None) -> ConversationTurn:
     return turn.model_copy(
         update={
-            "content": redact_text(turn.content),
+            "content": redact_text(
+                turn.content, docs_base_url=docs_base_url if turn.role == "tool" else None
+            ),
             "tool_call_id": None if turn.tool_call_id is None else safe_call_id(turn.tool_call_id),
             "tool_calls": tuple(
                 ToolCallRequest(
@@ -144,7 +146,7 @@ def redact_request(request: ModelRequest) -> ModelRequest:
     return request.model_copy(
         update={
             "system": redact_text(request.system),
-            "turns": tuple(_redact_turn(t) for t in request.turns),
+            "turns": tuple(_redact_turn(t, request.docs_base_url) for t in request.turns),
             "tools": tuple(
                 ToolSpec(
                     name=t.name,

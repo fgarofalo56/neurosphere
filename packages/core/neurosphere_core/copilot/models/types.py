@@ -105,6 +105,9 @@ class ModelRequest(BaseModel):
     tools: tuple[ToolSpec, ...] = ()
     max_output_tokens: int = Field(default=1024, ge=1, le=32768)
     correlation_id: str = Field(default="copilot", min_length=1, max_length=128)
+    #: The deployment's docs address when a tool returns docs passages. Page addresses under it
+    #: stay readable in ``tool`` turns; it is never sent to a provider.
+    docs_base_url: str | None = None
 
     @field_validator("tools")
     @classmethod

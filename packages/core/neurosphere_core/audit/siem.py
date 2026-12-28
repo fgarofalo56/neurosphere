@@ -15,7 +15,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -29,12 +28,12 @@ from neurosphere_core.audit.siem_health import (
     SiemSinkHealth,
     failure_reason,
 )
+from neurosphere_core.classification import text_rules
 from neurosphere_core.observability import REDACTED, redact_value
+from neurosphere_core.observability.redaction import mask_credentials, mask_named_fields
 
 SIEM_EVENT_TYPE: Final = "neurosphere.audit.v1"
 
-_JWT: Final = re.compile(r"eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}(?:\.[A-Za-z0-9_-]*)?")
-_EMAIL: Final = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _ID_FIELDS: Final = frozenset({"audit_id", "intent_id"})
 _WITHHELD_FIELDS: Final = frozenset({"snapshot_ref"})
 
@@ -42,9 +41,12 @@ _log = logging.getLogger(__name__)
 
 
 def _scrub_text(text: str) -> str:
-    text = _JWT.sub(REDACTED, text)
-    text = _EMAIL.sub(REDACTED, text)
-    return GUID.sub(REDACTED, text)
+    text = text_rules.replace_spans(text, text_rules.jwt_spans(text), REDACTED)
+    text = text_rules.replace_spans(text, text_rules.email_spans(text), REDACTED)
+    text = GUID.sub(REDACTED, text)
+    # Last: the URL rule masks userinfo up to the ``@``, and an address rule that ran after it
+    # would no longer see (and mask) the host.
+    return mask_credentials(text)
 
 
 def _scrub(value: Any, key: str | None = None) -> Any:
@@ -61,7 +63,7 @@ def _scrub(value: Any, key: str | None = None) -> Any:
 
 def to_siem_event(record: AuditRecord) -> dict[str, Any]:
     """Redacted, flat-enough JSON event for a SIEM. Hashes are kept for chain correlation."""
-    document = redact_value(record.model_dump(mode="json"))
+    document = redact_value(record.model_dump(mode="json"), text_rule=mask_named_fields)
     event = _scrub(document)
     return {"event_type": SIEM_EVENT_TYPE, "record": event}
 
@@ -81,7 +83,7 @@ def to_siem_signal(event_type: str, fields: Mapping[str, Any]) -> dict[str, Any]
 
     ``fields`` is metadata only; it is redacted and scrubbed exactly like a record.
     """
-    document = redact_value(dict(fields))
+    document = redact_value(dict(fields), text_rule=mask_named_fields)
     return {"event_type": event_type, "signal": _scrub(document)}
 
 
