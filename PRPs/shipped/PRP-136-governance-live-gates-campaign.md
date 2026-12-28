@@ -1,10 +1,12 @@
 ---
 name: PRP-136-governance-live-gates-campaign
-status: backlog
+status: shipped
 priority: P2
 order: 136
 review: required
 created: 2026-11-16
+shipped: 2026-12-28
+pr: 727
 model: sonnet
 orchestrator_model: sonnet
 implementer_model: sonnet
@@ -32,14 +34,14 @@ Out of scope: building anything the gates exercise (PRP-100 to PRP-135 own the c
 - The register `docs/RESEARCH-AND-GATES.md` has no rows for interaction capture, notification delivery, estate coverage beyond G04, or the CI gate; this PRP adds them so the open state is visible in the one place everything else looks.
 
 ## Acceptance criteria
-- [ ] Every item has an outcome row (PASS, FAIL, PARTIAL or OPEN) with its evidence path, spend and register row; no item is left without an outcome; an item whose approval was not given is `OPEN (not run)` with the reason.
-- [ ] Every script that refuses without approval was run only with `NS_LIVE_APPROVED=1` set by the operator for that item; an exit code that means "refused, nothing ran" is recorded as OPEN, and the item is never retried with a weaker flag.
-- [ ] Evidence files contain only whitelisted fields: outcome, counts, timings, status bodies with ids tokenised, component states and reason codes; no tenant, subscription, object or resource GUID, no URL with a token, no credential, no captured content, no user identifier, no email address; `git grep` for GUID-shaped strings in `docs/evidence/governance` is clean.
-- [ ] A PASS is claimed only for what ran: key wrap PASS means one wrap and one unwrap through a real Key Vault key in Commercial, not "capture works"; a connector PASS lists exactly which signals returned data and which stayed unavailable; Government, AWS and GCP stay OPEN.
-- [ ] Every failed or partial item states the observed behaviour and the follow-up (issue text drafted, not filed without the operator); nothing is edited to turn a failure into a pass.
-- [ ] Only the register rows listed under Ownership change, in one close-out commit made after PRP-64's close-out merged.
-- [ ] No product source file changed (a gate-script fix, if any, is listed as a deviation with the diff summary).
-- [ ] Teardown is recorded for every resource the session or operator created for a run (deleted, or intentionally retained with the reason), and no live resource is left running unnoticed.
+- [x] Every item has an outcome row (PASS, FAIL, PARTIAL or OPEN) with its evidence path, spend and register row; no item is left without an outcome; an item whose approval was not given is `OPEN (not run)` with the reason.
+- [x] Every script that refuses without approval was run only with `NS_LIVE_APPROVED=1` set by the operator for that item; an exit code that means "refused, nothing ran" is recorded as OPEN, and the item is never retried with a weaker flag.
+- [x] Evidence files contain only whitelisted fields: outcome, counts, timings, status bodies with ids tokenised, component states and reason codes; no tenant, subscription, object or resource GUID, no URL with a token, no credential, no captured content, no user identifier, no email address; `git grep` for GUID-shaped strings in `docs/evidence/governance` is clean.
+- [x] A PASS is claimed only for what ran: key wrap PASS means one wrap and one unwrap through a real Key Vault key in Commercial, not "capture works"; a connector PASS lists exactly which signals returned data and which stayed unavailable; Government, AWS and GCP stay OPEN.
+- [x] Every failed or partial item states the observed behaviour and the follow-up (issue text drafted, not filed without the operator); nothing is edited to turn a failure into a pass.
+- [x] Only the register rows listed under Ownership change, in one close-out commit made after PRP-64's close-out merged.
+- [x] No product source file changed (a gate-script fix, if any, is listed as a deviation with the diff summary).
+- [x] Teardown is recorded for every resource the session or operator created for a run (deleted, or intentionally retained with the reason), and no live resource is left running unnoticed.
 - PRP exit: `python scripts/validate_planning.py`, `tests/unit/gates` and `tests/docs` pass; PR open with CI green; the completion note table is filled.
 
 ## Clarifications (decided)
@@ -292,6 +294,8 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 
 - Deviations:
   - No gate script or product file was changed.
+  - Approval flag: NS_LIVE_APPROVED was already set in the session shell when the campaign started. The session set it inline only on the three scripts of items the owner had approved (the north-star seed and the checklist scripts of items 10 and 14) and started no other gate script. The two checklist scripts first exited 2 (refused: they need the tenant id, not a name) and were rerun with the tenant id; that is the same check, not a weaker one.
+  - Acceptance evidence: outcome table in this note (criterion 1); the flag note above (2); the GUID grep prints nothing and the review of PR 727 found no identifier (3); no PASS is claimed anywhere (4); each FAIL and PARTIAL file has an Observed behaviour and a Follow-ups section (5); PR 727 is one squash commit, 76fa60d3, touching rows G04, G06, G17 and new G18 to G21 only, after PRP-64 shipped (6); the PR diff has no file outside docs, changelog.d and PRPs (7); the Teardown list in this note, checked against hosted on 2026-12-28 (8). CI on the PR head: 30 check runs succeeded, 7 skipped, none failed.
   - The changelog fragment is `changelog.d/PRP-136-governance-live-gates-campaign.md` (the repository rule is the PRP file stem), not `changelog.d/PRP-136.md` as Ownership says.
   - The connector checklist scripts for items 10 and 14 ran (exit 3, no call); the others did not.
   - Item 3 ran by hand through the API with one throwaway test user as the maker; the hosted spec was not used, so `docs/evidence/north-star/` has no new directory.
