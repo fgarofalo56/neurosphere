@@ -17,6 +17,7 @@ from neurosphere_core.admin.estate.repository import (
     clamp_limit,
     fence_of,
     new_etag,
+    period_stamp,
 )
 
 __all__ = [
@@ -143,9 +144,23 @@ class InMemoryUsageReportRepository(UsageReportRepository):
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None:
         return self._docs.get((customer_id, report_id))
 
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]:
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]:
+        since = None if period_from is None else period_stamp(period_from)
         rows = sorted(
-            (r for (c, _), r in self._docs.items() if c == customer_id),
+            (
+                r
+                for (c, _), r in self._docs.items()
+                if c == customer_id
+                and r.report_id.root.startswith(report_id_prefix or "")
+                and (since is None or r.period_start.root >= since)
+            ),
             key=lambda r: r.report_id.root,
         )
         return rows[: clamp_limit(limit)]
