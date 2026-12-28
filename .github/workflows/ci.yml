@@ -138,7 +138,7 @@ jobs:
         run: |
           test -n "$ARGS"
           # shellcheck disable=SC2086 # word splitting of the path list is intended
-          uv run pytest -q $ARGS
+          uv run pytest -q -n auto --dist loadfile $ARGS
 
   python-tests:
     name: python tests (${{ matrix.shard.name }})
