@@ -4,6 +4,7 @@ import { createQueryHook } from "../../../api/index.js";
 import { ADMIN_IDENTITY_API, identityPaths } from "../shared/adminPaths";
 import { useAdminGet, useEtagMutation, type AdminRequest } from "../shared/transport";
 import type {
+  ClaimPrincipalsView,
   MyAccessView,
   PrincipalListParams,
   PrincipalPageView,
@@ -26,6 +27,15 @@ export const useRoleMapping = createQueryHook<null, RoleMappingView>({
   key: "admin-role-mapping",
   fetcher: (client, _p, signal) =>
     client.get<RoleMappingView>(ROLE_MAPPING_PATH, undefined, signal),
+});
+
+export const CLAIM_PRINCIPALS_PATH = `${ADMIN_IDENTITY_API}/claim-mapped-principals`;
+
+/** People with a role from the Entra role mapping (needs deployment-scoped `policy.manage`). */
+export const useClaimPrincipals = createQueryHook<null, ClaimPrincipalsView>({
+  key: "admin-claim-principals",
+  fetcher: (client, _p, signal) =>
+    client.get<ClaimPrincipalsView>(CLAIM_PRINCIPALS_PATH, undefined, signal),
 });
 
 export const usePrincipals = createQueryHook<PrincipalListParams, PrincipalPageView>({

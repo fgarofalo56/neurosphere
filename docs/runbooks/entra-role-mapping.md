@@ -17,7 +17,8 @@ mapped NeuroSphere role to that request's scope.
 
 - **Nothing is written to the policy store.** The role exists only while the token is valid.
   A mapped administrator who has no stored policy document does not appear in the principals
-  list; the audit record `identity.claim_role_applied` is the trail.
+  list. **People with a role from Entra** on the same page shows them, with the last 30 days read
+  from the audit record `identity.claim_role_applied`.
 - **The role lasts as long as the token.** The mapped assignment expires at the token's `exp`.
   Nothing renews it except a new token from Entra.
 - **No extra power.** A mapped `admin` holds exactly the normal `admin` permission set, the same

@@ -1,10 +1,10 @@
 # API reference
 
 > Generated file. Do not edit; run `uv run python docs/reference/generate.py`.
-> Source commit: `8aca4e256d486146be23302adb819240db162542`. Generated: 2026-12-28.
+> Source commit: `28057b21af861d6098f89cbfc49a13dc9cab9a9a`. Generated: 2026-12-28.
 > Sources: `services/api/openapi.json`, `packages/contracts/schemas/errors/v1/error-codes.json`.
 
-NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 369 operations on 315 paths.
+NeuroSphere API version 0.1.0, OpenAPI 3.1.0. 370 operations on 316 paths.
 
 ## Status and verification
 
@@ -57,6 +57,7 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 | admin-connectors | POST | `/api/v1/admin/sources/connectors/{config_id}/worker-access` | Grant Worker Access |
 | admin-connectors | DELETE | `/api/v1/admin/sources/connectors/{config_id}/worker-access` | Revoke Worker Access |
 | admin-coverage | GET | `/api/v1/admin/sources/coverage` | Estate Coverage |
+| admin-identity | GET | `/api/v1/admin/identity/claim-mapped-principals` | List Claim Mapped Principals |
 | admin-identity | GET | `/api/v1/admin/identity/principals` | List Principals |
 | admin-identity | GET | `/api/v1/admin/identity/principals/{principal_id}` | Get Principal |
 | admin-identity | PUT | `/api/v1/admin/identity/principals/{principal_id}/domain-memberships/{domain_id}` | Put Domain Membership |
@@ -582,6 +583,13 @@ Framework-level validation failures on some routes surface as the OpenAPI `HTTPV
 - Responses: `200` `CoveragePage`
 
 ### Tag: admin-identity
+
+#### GET `/api/v1/admin/identity/claim-mapped-principals`
+
+- Operation id: `list_claim_mapped_principals_api_v1_admin_identity_claim_mapped_principals_get`
+- Summary: List Claim Mapped Principals
+- Description: People who got a role from the Entra role mapping in the last 30 days, newest first. They have no stored policy document unless an administrator gave them one.
+- Responses: `200` `ClaimMappedPrincipals`
 
 #### GET `/api/v1/admin/identity/principals`
 

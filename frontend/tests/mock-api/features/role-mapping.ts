@@ -11,6 +11,8 @@ import type { FeatureMockContext, FeatureMockHandler } from "./context.ts";
 export const ME_ACCESS_PATH = "/api/v1/me/access";
 export const ROLE_MAPPING_PATH = "/api/v1/admin/identity/role-mapping";
 
+export const CLAIM_PRINCIPALS_PATH = "/api/v1/admin/identity/claim-mapped-principals";
+
 export const ROLE_MAPPING_TENANT = "11111111-1111-1111-1111-111111111111";
 export const ROLE_MAPPING_AUDIENCE = "22222222-2222-2222-2222-222222222222";
 export const ROLE_MAPPING_DENIED_DETAIL =
@@ -76,6 +78,23 @@ function mapping(): Record<string, unknown> {
         domain_mode: "explicit",
         domain_ids: ["commercial:e2e:catalog:domain:finance"],
         customer_control: false,
+      },
+    ],
+  };
+}
+
+/** Issue 333: one person whose admin role comes from the `ns-admins` entry above. */
+function claimPrincipals(): Record<string, unknown> {
+  return {
+    window_days: 30,
+    truncated: false,
+    items: [
+      {
+        principal_id: `commercial:e2e:entra:person:p-${"c1".repeat(32)}`,
+        last_seen_at: "2026-11-18T14:00:00Z",
+        roles: ["admin"],
+        claims: ["roles"],
+        domain_count: 4,
       },
     ],
   };
@@ -171,7 +190,7 @@ export const handle: FeatureMockHandler = (ctx) => {
   const requestUrl = (ctx as { url?: URL }).url;
   if (requestUrl === undefined) return false;
   const path = requestUrl.pathname;
-  if (path !== ME_ACCESS_PATH && path !== ROLE_MAPPING_PATH) return false;
+  if (![ME_ACCESS_PATH, ROLE_MAPPING_PATH, CLAIM_PRINCIPALS_PATH].includes(path)) return false;
   if (!ctx.authorized) {
     json(ctx, 401, { error: "missing or unrecognised token" }, "application/json");
     return true;
@@ -188,6 +207,6 @@ export const handle: FeatureMockHandler = (ctx) => {
     forbidden(ctx);
     return true;
   }
-  json(ctx, 200, mapping(), "application/json");
+  json(ctx, 200, path === ROLE_MAPPING_PATH ? mapping() : claimPrincipals(), "application/json");
   return true;
 };

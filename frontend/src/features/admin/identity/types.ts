@@ -96,6 +96,22 @@ export interface MyAccessView {
   readonly roles: readonly AccessRoleView[];
 }
 
+/** One person who got a role from the Entra role mapping lately (issue 333). */
+export interface ClaimPrincipalView {
+  readonly principal_id: string;
+  readonly last_seen_at: string;
+  readonly roles: readonly string[];
+  readonly claims: readonly ("roles" | "groups" | "owner")[];
+  readonly domain_count: number;
+}
+
+/** `GET /api/v1/admin/identity/claim-mapped-principals`, read only. */
+export interface ClaimPrincipalsView {
+  readonly window_days: number;
+  readonly truncated: boolean;
+  readonly items: readonly ClaimPrincipalView[];
+}
+
 export interface RoleMappingEntryView {
   readonly id: string;
   readonly claim: "roles" | "groups";

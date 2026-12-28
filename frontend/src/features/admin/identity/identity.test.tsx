@@ -14,7 +14,7 @@ import {
 } from "../shared/test-support";
 import { buildRequest, EMPTY_FORM, diffOf, formValid, isExpired, toTimestamp } from "./changes";
 import { PrincipalDetailPage } from "./PrincipalDetailPage";
-import { ME_ACCESS_PATH, ROLE_MAPPING_PATH } from "./hooks";
+import { CLAIM_PRINCIPALS_PATH, ME_ACCESS_PATH, ROLE_MAPPING_PATH } from "./hooks";
 import { PrincipalsPage } from "./PrincipalsPage";
 import type { MyAccessView, PrincipalSummary, RoleMappingView } from "./types";
 
@@ -149,6 +149,9 @@ function withPanels(handler: FakeHandler): FakeHandler {
   return (req) => {
     if (req.url.pathname === ME_ACCESS_PATH) return { body: OWN_ACCESS };
     if (req.url.pathname === ROLE_MAPPING_PATH) return { body: ROLE_MAPPING };
+    if (req.url.pathname === CLAIM_PRINCIPALS_PATH) {
+      return { body: { window_days: 30, truncated: false, items: [] } };
+    }
     return handler(req);
   };
 }

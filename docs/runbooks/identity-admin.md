@@ -110,6 +110,7 @@ raw object ids are never accepted or returned.
 |---|---|---|
 | GET | `/principals?limit=&cursor=` | `policy.manage` |
 | GET | `/principals/{principal_id}` | `policy.manage` |
+| GET | `/claim-mapped-principals` | `policy.manage` on the customer control domain |
 | PUT, DELETE | `/principals/{principal_id}/role-assignments/{assignment_id}` | `policy.manage` |
 | PUT, DELETE | `/principals/{principal_id}/domain-memberships/{domain_id}` | `policy.manage` |
 | PUT, DELETE | `/principals/{principal_id}/grants/{grant_id}` | `policy.manage` |
