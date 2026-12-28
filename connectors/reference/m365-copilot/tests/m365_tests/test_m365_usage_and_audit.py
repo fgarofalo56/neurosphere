@@ -8,6 +8,7 @@ import pytest
 from neurosphere_connector_m365_copilot import DESCRIPTOR, M365CopilotConnector
 from neurosphere_connector_m365_copilot.audit import MAX_BLOBS_PER_WINDOW
 from neurosphere_connector_m365_copilot.connector import MAX_WINDOWS_PER_RUN
+from neurosphere_connector_m365_copilot.hosts import usage_url
 from neurosphere_contracts.estate.v1.usage_report import UsageReport
 
 from .m365_fakes import AUDIT_BLOB, NOW, SINCE, Recorder, config, context, tenant_handler
@@ -196,3 +197,24 @@ async def test_the_fixture_has_a_non_copilot_record_that_is_not_counted() -> Non
     ctx, sink = context(Recorder(tenant_handler()), cfg=cfg(AUDIT_ONLY))
     await connector().collect(ctx)
     assert metric(sink.reports[0], "interactions").value == 3
+
+
+@pytest.mark.parametrize("period", ["D7", "D28", "D90", "D180"])
+def test_the_usage_url_quotes_the_period(period: str) -> None:
+    assert usage_url(period) == (
+        "https://graph.microsoft.com/v1.0/copilot/reports/"
+        f"getMicrosoft365CopilotUsageUserDetail(period='{period}')"
+    )
+
+
+@pytest.mark.parametrize("period", ["D30", "ALL", "d28", "D28')/x", ""])
+def test_a_period_outside_the_allowlist_builds_no_url(period: str) -> None:
+    with pytest.raises(ValueError, match="unsupported usage period"):
+        usage_url(period)
+
+
+async def test_the_connector_requests_exactly_the_quoted_address() -> None:
+    recorder = Recorder(tenant_handler())
+    ctx, _ = context(recorder, cfg=cfg(USAGE_ONLY))
+    await connector().collect(ctx)
+    assert [str(r.url) for r in recorder.requests] == [usage_url("D28")]
