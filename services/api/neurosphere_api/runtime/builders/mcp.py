@@ -13,6 +13,10 @@
   the exact-path ``Route("/mcp")`` is appended to ``app.router.routes`` and the existing app
   lifespan runs the SDK session manager.
 
+``NS_AUTH_PROVIDER=oidc`` (PRP-93): the validator is the REST API's ``OidcValidator`` class over
+the same issuer configuration, bound to the MCP audiences (client ids in ``client_id`` mode). An
+incomplete ``NS_AUTH_OIDC_*`` leaves ``authz``, and with it this component, unavailable.
+
 Stored setting (PRP-45): a ``mcp_server`` setting in the startup snapshot replaces the
 ``NS_MCP_RESOURCE_SERVER_URL`` decision (its endpoint is the resource URL; ``enabled false`` is
 ``disabled``). Restart to apply.
@@ -37,6 +41,7 @@ from neurosphere_core.admin.runtime import mcp_server_init_args
 from neurosphere_core.auth.jwt import JwtValidator, create_jwt_validator
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
 from neurosphere_core.auth.jwt.jwks import DEFAULT_FETCH_TIMEOUT_SECONDS
+from neurosphere_core.auth.oidc import OidcValidator, create_oidc_validator, load_oidc_config
 from neurosphere_core.errors import InvalidSchemaError
 from pydantic import ValidationError
 
@@ -55,6 +60,7 @@ from neurosphere_api.runtime.builders import (
     BuilderSpec,
     ComponentUnavailableError,
 )
+from neurosphere_api.runtime.settings import AuthSettings
 
 __all__ = ["BUILDER", "COMPONENTS", "build"]
 
@@ -89,6 +95,31 @@ def _validator(ctx: BuildContext, settings: McpServerSettings, tenant_id: str) -
     return create_jwt_validator(config, client, clock=clock)
 
 
+def _oidc_validator(ctx: BuildContext, settings: McpServerSettings) -> OidcValidator:
+    try:
+        config = load_oidc_config(ctx.settings).for_audiences(settings.effective_audiences)
+    except InvalidSchemaError:
+        raise ComponentUnavailableError("mcp_config_invalid") from None
+    client = httpx.AsyncClient(timeout=DEFAULT_FETCH_TIMEOUT_SECONDS, follow_redirects=False)
+    ctx.lifetime.register(_HttpxCloser(client))
+    clock = ctx.overrides.clock
+    if clock is None:
+        return create_oidc_validator(config, client)
+    return create_oidc_validator(config, client, clock=clock)
+
+
+def _entra_validator(
+    ctx: BuildContext, settings: McpServerSettings, auth: AuthSettings
+) -> JwtValidator:
+    if auth.tenant_id is None:
+        raise ComponentUnavailableError("tenant_id_missing")
+    try:
+        tenant_id = normalize_tenant_id(auth.tenant_id)
+    except ValueError:
+        raise ComponentUnavailableError("tenant_id_invalid") from None
+    return _validator(ctx, settings, tenant_id)
+
+
 def _date_clock(ctx: BuildContext) -> Callable[[], datetime] | None:
     clock = ctx.overrides.clock
     if clock is None:
@@ -102,13 +133,11 @@ def _mount(ctx: BuildContext, settings: McpServerSettings) -> None:
     ctx.shared(AUTHENTICATOR)
     auth = ctx.shared(AUTH_SETTINGS)
     ctx.shared(ACTION_SERVICE)  # MCP tools share the ONE composed executor
-    if auth.tenant_id is None:
-        raise ComponentUnavailableError("tenant_id_missing")
-    try:
-        tenant_id = normalize_tenant_id(auth.tenant_id)
-    except ValueError:
-        raise ComponentUnavailableError("tenant_id_invalid") from None
-    validator = _validator(ctx, settings, tenant_id)
+    validator: JwtValidator | OidcValidator
+    if auth.provider == "oidc":
+        validator = _oidc_validator(ctx, settings)
+    else:
+        validator = _entra_validator(ctx, settings, auth)
     try:
         mount = create_mcp_server(
             ctx.app,

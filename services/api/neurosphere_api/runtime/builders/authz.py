@@ -18,6 +18,11 @@ Production wiring (no other path exists from ``main``):
   ``NS_AUTH_AUDIENCES``; no other key source is configured) and a ``ScopeDeriver`` over the two
   stores above plus the ``PrincipalPseudonymizer`` from :func:`resolve_pseudonym_key`, bound
   to ``NS_AUTH_CUSTOMER_ID``; then ``configure_authz``.
+* ``NS_AUTH_PROVIDER=oidc`` (PRP-93): ``create_oidc_validator`` over the issuer of
+  ``NS_AUTH_OIDC_*`` replaces the Entra validator, and the deriver is bound to the configured
+  tenant label. ``NS_AUTH_TENANT_ID`` and ``NS_AUTH_AUDIENCES`` are ignored. An incomplete or
+  unsafe configuration fails ``authz`` with its ``oidc_*`` reason, and a claim role mapping fails
+  it with ``role_mapping_provider_unsupported`` (token roles are never authority there).
 * ``CLAIM_ROLE_MAPPING`` (PRP-138): ``NS_AUTH_ROLE_MAPPINGS`` parsed with
   ``parse_claim_role_mapping``. Unset means off and the composition is exactly as without it. A
   malformed mapping, or an explicit domain id of another cloud or customer, fails ``authz`` with
@@ -62,6 +67,7 @@ from neurosphere_core.audit.chains import is_chain_customer_id
 from neurosphere_core.auth.jwt import Clock, JwtConfig, create_jwt_validator
 from neurosphere_core.auth.jwt.config import normalize_tenant_id
 from neurosphere_core.auth.jwt.jwks import DEFAULT_FETCH_TIMEOUT_SECONDS
+from neurosphere_core.auth.oidc import OidcIssuerConfig, create_oidc_validator, load_oidc_config
 from neurosphere_core.auth.revocation import (
     DEFAULT_REVOCATION_CONTAINER,
     CachedRevocationChecker,
@@ -280,6 +286,19 @@ def _revocation_checker(ctx: BuildContext, clock: Clock) -> CachedRevocationChec
     return CachedRevocationChecker.from_settings(store, revocation_settings, clock=clock)
 
 
+def _oidc_issuer(ctx: BuildContext, auth: AuthSettings) -> OidcIssuerConfig | None:
+    """The configured OIDC issuer, or ``None`` on an Entra deployment."""
+    if auth.provider != "oidc":
+        return None
+    try:
+        config = load_oidc_config(ctx.settings)
+    except InvalidSchemaError as exc:
+        raise ComponentUnavailableError(exc.reason or "oidc_config_invalid") from None
+    if auth.role_mappings is not None and auth.role_mappings.strip():
+        raise ComponentUnavailableError("role_mapping_provider_unsupported")
+    return config
+
+
 def _tenant(auth: AuthSettings) -> str:
     if auth.tenant_id is None:
         raise ComponentUnavailableError("tenant_id_missing")
@@ -359,7 +378,10 @@ def _deriver(
         raise ComponentUnavailableError("customer_id_missing")
     try:
         config = ScopeDerivationConfig(
-            cloud=ctx.settings.cloud_profile.cloud, tenant_id=tenant_id, customer_id=customer_id
+            cloud=ctx.settings.cloud_profile.cloud,
+            provider=auth.provider,
+            tenant_id=tenant_id,
+            customer_id=customer_id,
         )
     except ValidationError:
         raise ComponentUnavailableError("scope_config_invalid") from None
@@ -411,10 +433,18 @@ def _revocation_hooks(
 
 
 def _authenticator(
-    ctx: BuildContext, auth: AuthSettings, tenant_id: str, clock: Clock
+    ctx: BuildContext,
+    auth: AuthSettings,
+    tenant_id: str,
+    clock: Clock,
+    oidc: OidcIssuerConfig | None,
 ) -> TokenAuthenticator:
     if ctx.overrides.authenticator is not None:
         return ctx.overrides.authenticator
+    if oidc is not None:
+        client = httpx.AsyncClient(timeout=DEFAULT_FETCH_TIMEOUT_SECONDS, follow_redirects=False)
+        ctx.lifetime.register(_HttpxCloser(client))
+        return create_oidc_validator(oidc, client, clock=clock)
     if not auth.audiences:
         raise ComponentUnavailableError("audiences_missing")
     try:
@@ -450,13 +480,14 @@ def _authz(
     clock: Clock,
 ) -> None:
     _check_customer_id(ctx, auth)
-    tenant_id = _tenant(auth)
+    oidc = _oidc_issuer(ctx, auth)
+    tenant_id = _tenant(auth) if oidc is None else oidc.tenant_label
     scope_source: ScopeSource
     if ctx.overrides.scope_source is not None:
         scope_source = ctx.overrides.scope_source
     else:
         scope_source = _deriver(ctx, auth, tenant_id, policy, checker, hooks, clock)
-    authenticator = _authenticator(ctx, auth, tenant_id, clock)
+    authenticator = _authenticator(ctx, auth, tenant_id, clock, oidc)
     try:
         configure_authz(
             ctx.app,

@@ -14,7 +14,9 @@ is never stored, and with no mapping configured no role or group claim is read a
 
 Derivation, in order (any failure denies; nothing returns a partial or empty scope on error):
 
-1. Cloud and tenant must equal this deployment's binding (else ``unauthorized``); an expired
+1. Cloud, identity provider (``entra`` or, PRP-93, ``oidc``) and tenant must equal this
+   deployment's binding (else ``unauthorized``); on ``oidc`` the tenant is a configured label and
+   token roles and groups are never read, mapping or not. An expired
    token is ``unauthorized``. ``customer_id`` comes from the deployment's tenant binding.
 2. Principal id = HMAC pseudonym of tenant id + object id (C15).
 3. Revocation hook (item 5): revoked -> ``forbidden``; checker failure -> ``dependency_transient``.
@@ -43,7 +45,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Literal
 
 from neurosphere_contracts.scope.v1.identity_scope import IdentityScope as ContractIdentityScope
 from pydantic import (
@@ -52,6 +54,7 @@ from pydantic import (
     Field,
     StringConstraints,
     ValidationError,
+    ValidationInfo,
     field_validator,
 )
 
@@ -115,6 +118,7 @@ MAPPED_ASSIGNMENT_PREFIX: Final = "entra."
 MAX_ALL_DOMAINS: Final = 1000
 _CANONICAL = re.compile(CANONICAL_ID_PATTERN)
 _MAX_CANONICAL_LENGTH: Final = 512
+_TENANT_LABEL: Final = re.compile(r"[a-z0-9._-]{1,128}")
 
 
 class ScopeDerivationConfig(BaseModel):
@@ -123,6 +127,9 @@ class ScopeDerivationConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     cloud: CloudName
+    #: The deployment's one identity provider. Declared before ``tenant_id``, whose rule it sets.
+    provider: Literal["entra", "oidc"] = "entra"
+    #: The tenant GUID (``entra``) or the configured tenant label (``oidc``).
     tenant_id: str
     customer_id: Annotated[str, StringConstraints(pattern=r"^[a-z0-9._-]{1,128}$")]
     scope_ttl_seconds: int = Field(default=DEFAULT_SCOPE_TTL_SECONDS, ge=1, le=3600)
@@ -132,7 +139,11 @@ class ScopeDerivationConfig(BaseModel):
 
     @field_validator("tenant_id")
     @classmethod
-    def _tenant_guid(cls, value: str) -> str:
+    def _tenant_binding(cls, value: str, info: ValidationInfo) -> str:
+        if info.data.get("provider") == "oidc":
+            if _TENANT_LABEL.fullmatch(value) is None:
+                raise ValueError("tenant_id must be a tenant label for the oidc provider")
+            return value
         return normalize_tenant_id(value)
 
 
@@ -206,6 +217,8 @@ class ScopeDeriver:
             )
         if claim_mapping is not None and not isinstance(claim_mapping, ClaimRoleMapping):
             raise TypeError("claim_mapping must be a parsed ClaimRoleMapping or None")
+        if claim_mapping is not None and config.provider != "entra":
+            raise ValueError("a claim role mapping requires the entra provider")
         if domain_directory is not None and not isinstance(domain_directory, DomainDirectory):
             raise TypeError("domain_directory must implement DomainDirectory or be None")
         if claim_grant_observer is not None and not isinstance(
@@ -253,6 +266,8 @@ class ScopeDeriver:
         now = datetime.fromtimestamp(self._clock(), UTC)
         if claims.cloud is not cfg.cloud:
             raise UnauthorizedError("token cloud does not match deployment", reason="cloud")
+        if (claims.issuer_kind == "oidc") is not (cfg.provider == "oidc"):
+            raise UnauthorizedError("token issuer does not match deployment", reason="issuer_kind")
         if claims.tenant_id.lower() != cfg.tenant_id:
             raise UnauthorizedError("token tenant does not match deployment", reason="tenant")
         if claims.is_expired_at(now):
