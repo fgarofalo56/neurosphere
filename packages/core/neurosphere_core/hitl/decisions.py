@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from typing import Any, NoReturn, Protocol, runtime_checkable
+from datetime import datetime, timedelta
+from typing import Any, Final, NoReturn, Protocol, runtime_checkable
 
 from neurosphere_contracts.actions.v1.approval_decision import ApprovalDecision
+from neurosphere_contracts.audit.v1.audit_record import AuditRecord
 from pydantic import ConfigDict
 
 from neurosphere_core.audit import (
@@ -52,6 +54,10 @@ __all__ = [
 ]
 
 _MAX_PER_ITEM = 500
+_AUDIT_PAGE: Final = 200
+#: How far a record's ``recorded_at`` may lie from ``decided_at``: clock differences between the
+#: writers of one chain, and an audit append that had to retry.
+_AUDIT_SKEW: Final = timedelta(minutes=10)
 
 
 class ImmutableDecision(ApprovalDecision):
@@ -60,8 +66,16 @@ class ImmutableDecision(ApprovalDecision):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+def _instant(value: Any) -> datetime:
+    return datetime.fromisoformat(str(getattr(value, "root", value)))
+
+
 def decision_digest(decision: ApprovalDecision) -> str:
     return sha256_digest(decision.model_dump(mode="json"))
+
+
+def _operation(decision: ApprovalDecision) -> str:
+    return f"hitl.decision.{decision.review_kind}"
 
 
 def _append_only() -> NoReturn:
@@ -138,7 +152,7 @@ class DecisionLog:
             actor=frozen.reviewer,
             scope_hash=scope_hash,
             correlation_id=frozen.correlation_id,
-            operation=f"hitl.decision.{frozen.review_kind}",
+            operation=_operation(frozen),
             channel=channel,
             intent_id=None if frozen.intent_id is None else frozen.intent_id.root,
         )
@@ -188,6 +202,68 @@ class DecisionLog:
     async def list_for_item(self, review_item_id: str) -> list[ImmutableDecision]:
         docs = await self._store.list_for_item(review_item_id)
         return [ImmutableDecision.model_validate(doc) for doc in docs]
+
+    async def audit_id_of(
+        self, decision: ApprovalDecision, *, customer_id: str, domain_id: str
+    ) -> str | None:
+        """``audit_id`` of the ``after`` record :meth:`append` wrote for ``decision``.
+
+        Read from the domain's chain every time (nothing is stored beside the decision), so the
+        answer is the same in every process. The record must be the succeeded ``after`` of this
+        operation and intent and carry the decision's digest. ``None`` when there is none. The
+        newest page is read first (an approval is executed soon after it is given); an older
+        decision is found by the time it was made, so the whole chain is never scanned.
+        """
+        chain = audit_chain_for(customer_id, domain_id)
+        tail = await self._audit.tail(chain)
+        if tail is None:
+            return None
+        recent = max(0, tail.sequence - _AUDIT_PAGE + 1)
+        found = self._match(
+            await self._audit.read_range(chain, start=recent, limit=_AUDIT_PAGE), decision
+        )
+        if found is not None or recent == 0:
+            return found
+        decided = _instant(decision.decided_at)
+        start = await self._first_since(chain, decided - _AUDIT_SKEW, recent)
+        while start < recent:
+            page = await self._audit.read_range(chain, start=start, limit=_AUDIT_PAGE)
+            found = self._match(page, decision)
+            if found is not None:
+                return found
+            if not page or _instant(page[-1].recorded_at) > decided + _AUDIT_SKEW:
+                return None
+            start += _AUDIT_PAGE
+        return None
+
+    async def _first_since(self, chain: str, since: datetime, stop: int) -> int:
+        """Lowest sequence below ``stop`` recorded at or after ``since`` (binary search)."""
+        low, high = 0, stop
+        while low < high:
+            middle = (low + high) // 2
+            page = await self._audit.read_range(chain, start=middle, limit=1)
+            if page and _instant(page[0].recorded_at) < since:
+                low = middle + 1
+            else:
+                high = middle
+        return low
+
+    @staticmethod
+    def _match(records: list[AuditRecord], decision: ApprovalDecision) -> str | None:
+        digest = decision_digest(decision)
+        intent = None if decision.intent_id is None else decision.intent_id.root
+        for record in reversed(records):
+            wire = record.model_dump(mode="json")
+            outcome, subject = wire.get("outcome") or {}, wire.get("subject") or {}
+            if (
+                wire["kind"] == "after"
+                and wire["operation"] == _operation(decision)
+                and wire.get("intent_id") == intent
+                and outcome.get("result") == "succeeded"
+                and digests_equal(subject.get("state_digest"), digest)
+            ):
+                return str(wire["audit_id"])
+        return None
 
     # -- refused operations ------------------------------------------------------------------
 

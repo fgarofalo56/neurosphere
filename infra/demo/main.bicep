@@ -454,7 +454,8 @@ var apiSettingsWithWriteTargets = union(
 
 // NS_WORKER_OBJECT_ID is the workers' own system-assigned principal id, which exists only after
 // the site does (D8). The sites are therefore declared twice with identical resources: the
-// bootstrap pass creates them and their identities, the second pass adds the object id. Both
+// bootstrap pass creates them and their identities, the second pass adds the object id (to the
+// workers, which run as it, and to the API, which plans as it). Both
 // passes target the same resources, so the result is one plan, three sites.
 // Not 'all': the recommendations role is opt-in (recommendationsEnabled, PRP-58) and reads the
 // lakehouse archive (NS_WORKER_REC_SOURCE=archive), because the sandbox files of
@@ -562,7 +563,11 @@ module appService '../appservice/main.bicep' = {
     capacity: 1
     commonAppSettings: commonSettings
     keyVaultSecretUris: keyVaultReferences
-    apiAppSettings: apiSettingsWithWriteTargets
+    // The API plans platform-control changes under the workers' identity (PRP-108); without the
+    // id every dry run is refused worker_scope_unavailable.
+    apiAppSettings: union(apiSettingsWithWriteTargets, {
+      NS_WORKER_OBJECT_ID: appServiceBootstrap.outputs.workersPrincipalId
+    })
     probeCosmosUrl: probeCosmosUrl
     probeEventHubsHostPort: probeEventHubsHostPort
     probeBlobHostPort: probeBlobHostPort

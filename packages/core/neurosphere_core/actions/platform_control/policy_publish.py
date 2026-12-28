@@ -15,15 +15,17 @@ lifecycle's own before-record id). Read-back matches only when the definition AN
 restores the bindings' modes. The prior modes are recorded in a
 :class:`~neurosphere_core.actions.platform_control.snapshots.PriorStateStore` before the write
 (the token holds only ids, the version and the snapshot key, so it stays within 1024 characters
-whatever the binding count); bindings the publish created are the policy's bindings with no
-prior mode, and are turned ``off``. A missing snapshot is ``rollback_unavailable``. The shipped
-store has no published -> draft transition, so a
+whatever the binding count), together with the ids of the bindings this publish creates (binding
+ids are deterministic, so they are known before the write). Rollback turns exactly those ``off``;
+a binding a later version of the policy created is left alone. A missing snapshot is
+``rollback_unavailable``. The shipped store has no published -> draft transition, so a
 rolled-back version reads ``retired``, never ``draft``. A retire cannot be undone
 (``rollback_unavailable``: a retired version stays retired).
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Final
 
 from neurosphere_contracts.actions.v1.target_ref import TargetRef
@@ -42,6 +44,7 @@ from neurosphere_core.actions.platform_control._common import (
     principal_id,
     record_prior_state,
     require_evidence,
+    require_intent_domain,
     require_kind,
     stale,
     token_field,
@@ -73,9 +76,14 @@ from neurosphere_core.governance.policy.actions import (
 )
 from neurosphere_core.governance.policy.ids import (
     GOVERNANCE_POLICY_ENTITY_TYPE,
+    binding_id_for,
     policy_entity_canonical_id,
 )
-from neurosphere_core.governance.policy.lifecycle import LifecycleAuditContext, PolicyLifecycle
+from neurosphere_core.governance.policy.lifecycle import (
+    LifecycleAuditContext,
+    PolicyLifecycle,
+    binding_points_for,
+)
 from neurosphere_core.governance.policy.models import EnforcementModeName
 from neurosphere_core.governance.policy.store import (
     BindingStore,
@@ -216,6 +224,17 @@ class GovernancePolicyPublishHandler:
             b.binding.binding_id.root: (b.binding.mode.root if b.binding.mode else "audit")
             for b in before
         }
+        created_ids = (
+            sorted(
+                {
+                    binding_id_for(scope.customer_id, policy_id, point, None)
+                    for point in binding_points_for(stored.policy)
+                }
+                - prior_modes.keys()
+            )
+            if diff.stage == "publish"
+            else []
+        )
         # Every binding's prior mode is kept BEFORE the write (it grows with the binding count,
         # so it never goes in the token); a crash after the write can still roll back.
         key = await record_prior_state(
@@ -229,6 +248,7 @@ class GovernancePolicyPublishHandler:
                 "policy_version": diff.policy_version,
                 "stage": diff.stage,
                 "prior_modes": prior_modes,
+                "created_binding_ids": created_ids,
             },
         )
         audit_ctx = LifecycleAuditContext(
@@ -359,20 +379,11 @@ class GovernancePolicyPublishHandler:
                 "the snapshot names another change", reason=ROLLBACK_TOKEN_INVALID
             )
         scope = ctx.scope
-        # The bindings the publish created are the policy's bindings that had no prior mode:
-        # derived here rather than recorded after the write, so a crash mid-apply still undoes
-        # them.
-        current = await self._bindings.list(
-            scope.customer_id, policy_id=policy_id, domain_ids=scope.allowed_domains
-        )
-        created = sorted(
-            b.binding.binding_id.root
-            for b in current
-            if b.binding.binding_id.root not in prior_modes
-        )
+        created = await self._created_ids(ctx, snapshot, policy_id, prior_modes)
         stored = await self._policies.get(scope.customer_id, policy_id, version=version)
         if stored is None or stored.policy.domain_id.root not in scope.allowed_domains:
             raise not_found()
+        require_intent_domain(ctx, stored.policy.domain_id.root)
         changed = False
         version_after: str | None = None
         if stored.policy.status == "published":
@@ -396,6 +407,25 @@ class GovernancePolicyPublishHandler:
             status="rolled_back" if changed else "not_needed",
             version_after=version_after,
         )
+
+    async def _created_ids(
+        self,
+        ctx: PlatformControlContext,
+        snapshot: Mapping[str, Any],
+        policy_id: str,
+        prior_modes: Mapping[str, Any],
+    ) -> list[str]:
+        """The bindings this publish created, as recorded before it wrote."""
+        recorded = snapshot.get("created_binding_ids")
+        if recorded is None:
+            # A snapshot from before the ids were recorded: every binding with no prior mode.
+            current = await self._bindings.list(
+                ctx.scope.customer_id, policy_id=policy_id, domain_ids=ctx.scope.allowed_domains
+            )
+            return sorted({b.binding.binding_id.root for b in current} - prior_modes.keys())
+        if not isinstance(recorded, list) or not all(isinstance(i, str) for i in recorded):
+            raise InvalidSchemaError("the snapshot is not usable", reason=ROLLBACK_TOKEN_INVALID)
+        return [str(binding_id) for binding_id in recorded]
 
     async def _restore_mode(self, ctx: PlatformControlContext, binding_id: str, mode: str) -> bool:
         wanted = _MODES.get(mode)

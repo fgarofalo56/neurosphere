@@ -1,7 +1,8 @@
 """Composition settings, one class per concern (PRP-29 wire contract). Frozen, unknown refused.
 
-* ``NS_AUTH_*`` (:class:`AuthSettings`): the deployment's Entra tenant, REST audiences, customer
-  binding, principal pseudonym key and policy container.
+* ``NS_AUTH_*`` (:class:`AuthSettings`): the identity provider, the deployment's Entra tenant,
+  REST audiences, customer binding, principal pseudonym key and policy container.
+  ``NS_AUTH_OIDC_*`` belongs to ``neurosphere_core.auth.oidc`` (PRP-93).
 * ``NS_STORE_*`` (:class:`StoreSettings`): the Cosmos database (and, outside local, account).
   The emulator endpoint and key keep ``NS_COSMOS_ENDPOINT``/``NS_COSMOS_KEY`` (local only,
   read by ``neurosphere_core.clients``).
@@ -67,6 +68,14 @@ class AuthSettings(BaseSettings):
     #: ``NS_AUTH_ROLE_MAPPINGS``: the Entra claim to role mapping as a JSON object (PRP-138; not a
     #: secret). Unset or blank means the mapping is off. Parsed and checked by the authz builder.
     role_mappings: str | None = None
+    #: ``NS_AUTH_PROVIDER``: exactly one identity provider per deployment (PRP-93). With ``oidc``
+    #: the tenant id and audiences above are ignored and ``NS_AUTH_OIDC_*`` applies.
+    provider: Literal["entra", "oidc"] = "entra"
+
+    @field_validator("provider", mode="before")
+    @classmethod
+    def _blank_provider_is_entra(cls, value: Any) -> Any:
+        return "entra" if isinstance(value, str) and not value.strip() else value
 
     @field_validator("audiences", mode="before")
     @classmethod

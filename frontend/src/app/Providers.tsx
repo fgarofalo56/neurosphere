@@ -1,7 +1,6 @@
 import { useLayoutEffect, useMemo, type ReactElement, type ReactNode } from "react";
-import type { IPublicClientApplication } from "@azure/msal-browser";
 import { createApiClient, QueryProvider } from "../api";
-import { AuthProvider, getToken } from "../auth";
+import { AuthProvider, getToken, type AuthClient } from "../auth";
 import { AppThemeProvider, useThemeStore } from "../design-system";
 import { useAppConfig } from "./ConfigContext";
 import { DomainProvider } from "./domain";
@@ -9,8 +8,8 @@ import { selectableLayoutIds } from "./layouts/registry";
 
 export interface ProvidersProps {
   readonly children: ReactNode;
-  /** Test seam: inject a mocked MSAL instance (used by the e2e build only). */
-  readonly authInstance?: IPublicClientApplication | undefined;
+  /** Test seam: a prepared sign-in client (used by the e2e build only). */
+  readonly authClient?: AuthClient | undefined;
 }
 
 /**
@@ -46,7 +45,7 @@ function useDeploymentThemeDefault(): void {
  * SINGLE PLACE for provider composition, outermost first. The theme provider
  * wraps the auth provider so the login redirect screen is themed.
  */
-export function Providers({ children, authInstance }: ProvidersProps): ReactElement {
+export function Providers({ children, authClient }: ProvidersProps): ReactElement {
   const config = useAppConfig();
   useDeploymentThemeDefault();
   const client = useMemo(
@@ -55,7 +54,7 @@ export function Providers({ children, authInstance }: ProvidersProps): ReactElem
   );
   return (
     <AppThemeProvider>
-      <AuthProvider config={config} instance={authInstance}>
+      <AuthProvider config={config} client={authClient}>
         <QueryProvider client={client}>
           <DomainProvider>{children}</DomainProvider>
         </QueryProvider>

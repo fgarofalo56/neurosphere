@@ -206,6 +206,12 @@ class HitlService:
     async def decisions(self, item_id: str) -> list[ImmutableDecision]:
         return await self._decisions.list_for_item(item_id)
 
+    async def decision_audit_id(self, item: ReviewItem, decision: ImmutableDecision) -> str | None:
+        """The audit record of ``decision`` on ``item``'s domain chain (``DecisionLog``)."""
+        return await self._decisions.audit_id_of(
+            decision, customer_id=item.customer_id, domain_id=item.domain_id
+        )
+
     # -- assign ----------------------------------------------------------------------------
 
     async def assign(

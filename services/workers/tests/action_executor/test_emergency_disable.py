@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from neurosphere_connector.write import DryRunResult, WriteRequest
 from neurosphere_core.actions import IntentKey
-from neurosphere_workers.actions import ActionExecutorWorker
+from neurosphere_workers.actions import MAX_LOCAL_PAUSE, ActionExecutorWorker
 
 from .executor_support import CUSTOMER, CountingConnector, Harness, SimulatedCrash, phase_is
 
@@ -121,4 +121,5 @@ async def test_worker_pass_while_disabled_changes_nothing() -> None:
     for key in keys:
         await assert_intact(h, key)
     await enable(h)
+    h.clock.advance(MAX_LOCAL_PAUSE)  # a held intent is polled at a pace, not in a loop
     assert [r.outcome for r in await worker.run_once()] == ["succeeded"]

@@ -425,6 +425,8 @@ class FakeApprovals:
 
     items: dict[str, ReviewItem] = field(default_factory=dict)
     decided: dict[str, list[ImmutableDecision]] = field(default_factory=dict)
+    #: decision id -> the id of its audit record (removing one simulates an unaudited approval)
+    audit_ids: dict[str, str] = field(default_factory=dict)
     error: Exception | None = None
     reads: int = 0
 
@@ -437,6 +439,9 @@ class FakeApprovals:
     async def decisions(self, item_id: str) -> list[ImmutableDecision]:
         return list(self.decided.get(item_id, []))
 
+    async def decision_audit_id(self, item: ReviewItem, decision: ImmutableDecision) -> str | None:
+        return self.audit_ids.get(decision.decision_id.root)
+
     def record(
         self, stored: StoredIntent, *, decision: str = "approved", reviewer: str = "c"
     ) -> tuple[str, str]:
@@ -446,6 +451,7 @@ class FakeApprovals:
         assert confirmation is not None
         item_id = stored.review_item_id
         decision_id = synthetic_id()
+        self.audit_ids[decision_id] = synthetic_id()
         now = datetime.now(UTC)
         self.items[item_id] = ReviewItem.model_validate(
             {

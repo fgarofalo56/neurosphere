@@ -31,9 +31,21 @@ Emergency disable (mandatory ``ExecutionControl``): checked before claiming and 
 before apply. Disabled or control-store outage = no connector call, intent left in
 ``executing`` with its lease released and its phase unchanged; it resumes when re-enabled.
 
+Refusals end the intent. A non-retryable error (authorization, validation, a missing target) is
+never deferred: before the apply it fails the intent with its own reason; after a refused apply
+the target is read back once and the intent fails with the apply's reason, also when that
+read-back is itself refused (a refused proposal of a new record reads back ``not_found``). When
+an apply DID return and its read-back is refused, the change cannot be verified, so it is rolled
+back. Nothing is retried and nothing is applied a second time.
+
 Transient failures (policy store outage, connector ``retryable`` errors, store outage) release
-the lease and leave the phase as is; the next pass resumes. Another worker winning an ETag race
-or holding a live lease ends this pass with ``skipped``.
+the lease, leave the phase as is and count against ``retry_policy``: ``details.retry_at`` tells
+every worker when the next pass may start (exponential, capped), and the last allowed failure ends
+the intent ``failed`` ``retry_budget_exhausted``. Reaching the apply starts a fresh budget, so the
+read-back has all of it. The count lives in ``details.transient_failures``, not in ``attempts``,
+so a record an older release left behind with thousands of attempts starts at zero. Two waits are
+not counted: the emergency disable (the operator ends it) and an open apply window (time ends it).
+Another worker winning an ETag race or holding a live lease ends this pass with ``skipped``.
 
 Nothing secret is written: records hold connector result metadata, machine reason codes and
 digests; logs carry the intent id, phase and reason only (never principal ids or tokens).
@@ -68,10 +80,18 @@ from neurosphere_core.actions import (
     StoredIntent,
     require_execution_enabled,
 )
-from neurosphere_core.actions.errors import TARGET_VERSION_CHANGED
+from neurosphere_core.actions.errors import (
+    EMERGENCY_DISABLED,
+    EXECUTION_CONTROL_UNAVAILABLE,
+    TARGET_VERSION_CHANGED,
+)
 from neurosphere_core.audit.builders import OutcomeResult
 from neurosphere_core.audit.canonical import sha256_digest
-from neurosphere_core.errors import CapabilityUnavailableError, NeuroSphereError, StaleVersionError
+from neurosphere_core.errors import (
+    CapabilityUnavailableError,
+    NeuroSphereError,
+    StaleVersionError,
+)
 from neurosphere_core.gateway.mode import GATEWAY_NOT_REGISTERED
 from neurosphere_core.gateway.store import GatewayModeLookup
 from pydantic import ValidationError
@@ -89,6 +109,7 @@ from neurosphere_workers.actions.targets import (
     check_gateway_enforcement,
     resolve_connector,
 )
+from neurosphere_workers.runtime.backoff import BackoffPolicy
 
 __all__ = [
     "APPLY_FAILED_RESTORED",
@@ -98,11 +119,15 @@ __all__ = [
     "DEFAULT_LEASE",
     "DEFAULT_LEASE_RENEWAL",
     "DEFAULT_MAX_CONNECTOR_CALL",
+    "DEFAULT_RETRY_POLICY",
+    "EXECUTOR_ERROR",
     "LEASE_LOST",
+    "RETRY_BUDGET_EXHAUSTED",
     "ROLLBACK_FAILED",
     "ActionExecutor",
     "ExecutionReport",
     "ReportOutcome",
+    "retry_not_before",
 ]
 
 logger = logging.getLogger("neurosphere.workers.actions")
@@ -116,6 +141,15 @@ ROLLBACK_FAILED: Final = "rollback_failed"
 CANARY_FAILED: Final = "canary_failed"
 VERIFICATION_FAILED: Final = "verification_failed"
 CAPABILITY_UNAVAILABLE: Final = "capability_unavailable"
+#: Terminal reason: every allowed transient failure was used up.
+RETRY_BUDGET_EXHAUSTED: Final = "retry_budget_exhausted"
+#: An unexpected exception inside a pass (counted like a transient failure).
+EXECUTOR_ERROR: Final = "executor_error"
+_TRANSIENT_FAILURES: Final = "transient_failures"
+_LAST_TRANSIENT: Final = "last_transient_reason"
+_RETRY_AT: Final = "retry_at"
+#: Refusals the operator lifts: the intent waits, uncounted, for as long as it takes.
+_HOLD_REASONS: Final = frozenset({EMERGENCY_DISABLED, EXECUTION_CONTROL_UNAVAILABLE})
 _TERMINAL_STATES: Final = frozenset({"succeeded", "failed", "rolled_back", "expired"})
 _REASON_RE: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _LEASE_RENEWED_AT: Final = "lease_renewed_at"
@@ -136,6 +170,10 @@ _RESOLVE_REASONS: Final = frozenset(
 DEFAULT_MAX_CONNECTOR_CALL: Final = timedelta(minutes=15)
 DEFAULT_LEASE: Final = timedelta(minutes=20)
 DEFAULT_LEASE_RENEWAL: Final = timedelta(minutes=1)
+#: Transient failures: 5 s, doubling to at most 5 minutes, 15 tries (about 45 minutes in all).
+DEFAULT_RETRY_POLICY: Final = BackoffPolicy(
+    base_delay_seconds=5.0, max_delay_seconds=300.0, multiplier=2.0, max_attempts=15
+)
 
 Clock = Callable[[], datetime]
 Sleep = Callable[[float], Awaitable[None]]
@@ -168,6 +206,27 @@ def _wire(applied: ApplyResult) -> dict[str, Any]:
 
 def _retryable(exc: BaseException) -> bool:
     return not isinstance(exc, NeuroSphereError) or exc.retryable
+
+
+def _transient_failures(record: ExecutionRecord) -> int:
+    count = record.details.get(_TRANSIENT_FAILURES)
+    return count if isinstance(count, int) and not isinstance(count, bool) and count > 0 else 0
+
+
+def retry_not_before(stored: StoredIntent) -> datetime | None:
+    """When the next pass may start after a transient failure; ``None`` = now.
+
+    Read from the durable record, so it holds for every worker and across a restart. An unusable
+    value means "now": it must never park an intent.
+    """
+    value = stored.execution.details.get(_RETRY_AT) if stored.execution is not None else None
+    if not isinstance(value, str):
+        return None
+    try:
+        instant = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return instant if instant.tzinfo is not None else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -266,7 +325,8 @@ class ActionExecutor:
     ``worker_id`` names the lease owner. ``lease`` is renewed on every phase write and every
     ``lease_renewal`` while a connector apply/rollback runs; it must be at least
     ``max_connector_call`` (the declared longest single connector call) and more than twice
-    ``lease_renewal``. ``sleep`` paces renewals (injectable for tests).
+    ``lease_renewal``. ``sleep`` paces renewals (injectable for tests). ``retry_policy`` bounds
+    and spaces transient failures (see the module docstring).
     """
 
     def __init__(
@@ -286,6 +346,7 @@ class ActionExecutor:
         on_finished: FinishedHook | None = None,
         gateways: GatewayModeLookup | None = None,
         gateway_enforcement: GatewayEnforcementSources | None = None,
+        retry_policy: BackoffPolicy = DEFAULT_RETRY_POLICY,
     ) -> None:
         if not isinstance(execution_control, ExecutionControl):
             raise TypeError("execution_control is required: the emergency disable is mandatory")
@@ -312,6 +373,7 @@ class ActionExecutor:
         self._on_finished = on_finished
         self._gateways = gateways
         self._gateway_enforcement = gateway_enforcement
+        self._retry = retry_policy
 
     @property
     def worker_id(self) -> str:
@@ -326,10 +388,32 @@ class ActionExecutor:
         finished intent, which makes a failed hook retry-safe) the optional ``on_finished`` hook
         runs. A hook failure is logged and never changes the report or the intent.
         """
-        report = await self._execute_pass(key)
+        return await self._completed(key, await self._execute_pass(key))
+
+    async def _completed(self, key: IntentKey, report: ExecutionReport) -> ExecutionReport:
         if self._on_finished is not None and report.state in _TERMINAL_STATES:
             await self._notify_finished(key, report)
         return report
+
+    async def _stop_before_pass(
+        self, key: IntentKey, exc: Exception, reason: str
+    ) -> ExecutionReport:
+        """For subclasses: something this pass needs could not be obtained (``exc``).
+
+        Takes the intent exactly as a pass would (kill switch, lease), then applies the same
+        rules: transient is a counted, delayed retry; a refusal fails the intent. No connector
+        is called.
+        """
+        stored = await self._claim(key)
+        if isinstance(stored, ExecutionReport):
+            return await self._completed(key, stored)
+        if _retryable(exc):
+            report = await self._retry_later(stored, reason)
+        else:
+            report = await self._finish(
+                stored, "failed", reason, details=self._attention(stored, _reason(exc))
+            )
+        return await self._completed(key, report)
 
     async def _notify_finished(self, key: IntentKey, report: ExecutionReport) -> None:
         hook = self._on_finished
@@ -350,6 +434,22 @@ class ActionExecutor:
             )
 
     async def _execute_pass(self, key: IntentKey) -> ExecutionReport:
+        stored = await self._claim(key)
+        if isinstance(stored, ExecutionReport):
+            return stored
+        try:
+            return await self._run(stored)
+        except _Halt as halt:
+            return halt.report
+        except Exception as exc:
+            logger.exception(
+                "executor pass crashed",
+                extra={"event": "action.executor_error", "intent_id": key.intent_id},
+            )
+            return await self._after_crash(stored, exc)
+
+    async def _claim(self, key: IntentKey) -> StoredIntent | ExecutionReport:
+        """Lease the intent to this worker, or the report that ends the pass."""
         try:
             current = await self._service.get(key)
         except IntentNotFoundError:
@@ -362,17 +462,13 @@ class ActionExecutor:
         if disabled is not None:
             return self._report(key.intent_id, "deferred", disabled, current.state)
         try:
-            stored = await self._service.begin_execution(
+            return await self._service.begin_execution(
                 key, worker_id=self._worker_id, lease=self._lease, now=self._now()
             )
         except StaleVersionError as exc:  # live lease elsewhere or lost the claim race
             return self._report(key.intent_id, "skipped", _reason(exc), current.state)
         except NeuroSphereError as exc:
             return self._report(key.intent_id, "deferred", _reason(exc), current.state)
-        try:
-            return await self._run(stored)
-        except _Halt as halt:
-            return halt.report
 
     # -- main flow ---------------------------------------------------------------------------
 
@@ -428,8 +524,13 @@ class ActionExecutor:
             reason = exc.reason if exc.reason in _RESOLVE_REASONS else CAPABILITY_UNAVAILABLE
             details = {"operator_attention": True} if after_apply else None
             raise _Halt(await self._finish(stored, "failed", reason, details=details)) from None
-        except NeuroSphereError as exc:  # gateway registry outage: retried on a later pass
-            raise _Halt(await self._release(stored, _reason(exc))) from None
+        except NeuroSphereError as exc:
+            if exc.retryable:  # gateway registry outage
+                raise _Halt(await self._retry_later(stored, _reason(exc))) from None
+            details = self._attention(stored, _reason(exc))
+            raise _Halt(
+                await self._finish(stored, "failed", _reason(exc), details=details)
+            ) from None
 
     async def _recheck(self, stored: StoredIntent) -> StoredIntent:
         """Kill switch, stored binding and the maker's current ``action.execute`` (service)."""
@@ -450,7 +551,7 @@ class ActionExecutor:
             raise _Halt(await self._finish(stored, "failed", TARGET_VERSION_CHANGED)) from None
         except Exception as exc:
             if _retryable(exc):
-                raise _Halt(await self._release(stored, _reason(exc))) from None
+                raise _Halt(await self._retry_later(stored, _reason(exc))) from None
             raise _Halt(await self._finish(stored, "failed", _reason(exc))) from None
         if planned.target_version != request.target_version or planned.target != request.target:
             raise _Halt(await self._finish(stored, "failed", TARGET_VERSION_CHANGED))
@@ -479,6 +580,7 @@ class ActionExecutor:
             target_state_digest=before,
             phase="applying",
             apply_started_at=self._now(),
+            details={_TRANSIENT_FAILURES: 0, _RETRY_AT: None},
         )
         logger.info("applying", extra={"event": "action.apply", "intent_id": stored.intent_id})
         stored, applied = await self._leased_call(stored, lambda: connector.apply(request))
@@ -573,7 +675,7 @@ class ActionExecutor:
         known_error: str | None,
     ) -> ExecutionReport:
         """No apply result: read the target to learn whether the change landed."""
-        observed = await self._read_back(stored, connector, request)
+        observed = await self._read_back(stored, connector, request, known_error=known_error)
         if not observed.matched:
             if known_error is None and self._apply_window_open(stored):
                 # Another worker's apply may still be in flight (target still provisioning):
@@ -617,7 +719,7 @@ class ActionExecutor:
         record = stored.execution or ExecutionRecord()
         if record.canary is None:
             stored = await self._save(stored, phase="canary")
-            observed = await self._read_back(stored, connector, request)
+            observed = await self._read_back(stored, connector, request, applied=applied)
             try:
                 outcome: str = await self._canary.probe(request, applied, observed)
             except Exception:
@@ -628,7 +730,7 @@ class ActionExecutor:
             if outcome == "failed":
                 return await self._rollback(stored, connector, applied, CANARY_FAILED)
         stored = await self._save(stored, phase="verifying")
-        verified = await self._read_back(stored, connector, request)
+        verified = await self._read_back(stored, connector, request, applied=applied)
         stored = await self._save(
             stored,
             audit="after",
@@ -649,13 +751,15 @@ class ActionExecutor:
         connector: WriteConnector,
         applied: ApplyResult,
         reason: str,
+        *,
+        details: Mapping[str, Any] | None = None,
     ) -> ExecutionReport:
         stored = await self._save(
             stored,
             audit="before",
             reason=reason,
             phase="rolling_back",
-            details={"rollback_reason": reason},
+            details={"rollback_reason": reason, **(details or {})},
         )
         stored, undone = await self._leased_call(stored, lambda: connector.rollback(applied))
         if isinstance(undone, Exception):
@@ -684,13 +788,46 @@ class ActionExecutor:
         return await self._finish(stored, "rolled_back", reason)
 
     async def _read_back(
-        self, stored: StoredIntent, connector: WriteConnector, request: WriteRequest
+        self,
+        stored: StoredIntent,
+        connector: WriteConnector,
+        request: WriteRequest,
+        *,
+        applied: ApplyResult | None = None,
+        known_error: str | None = None,
     ) -> VerifyResult:
-        """Connector verify; any failure leaves the phase for a later pass (never re-apply)."""
+        """Connector verify (never a re-apply). A transient failure is retried on a later pass; a
+        refused read-back, or the last transient one, ends the intent (never ``succeeded``):
+
+        * with an apply result the change cannot be verified, so it is rolled back;
+        * without one the intent fails with the apply's own error (``known_error``), or with
+          ``apply_not_observed`` once no other worker's apply can still be in flight.
+        """
         try:
             return await connector.verify(request)
         except Exception as exc:
-            raise _Halt(await self._release(stored, _reason(exc))) from None
+            reason = _reason(exc)
+            if applied is None and known_error is None and self._apply_window_open(stored):
+                raise _Halt(await self._release(stored, reason)) from None
+            record = stored.execution or ExecutionRecord()
+            if _retryable(exc) and _transient_failures(record) + 1 < self._retry.max_attempts:
+                raise _Halt(await self._retry_later(stored, reason)) from None
+            if applied is not None:
+                raise _Halt(
+                    await self._rollback(
+                        stored,
+                        connector,
+                        applied,
+                        VERIFICATION_FAILED,
+                        details={"verify_error": reason},
+                    )
+                ) from None
+            details = {"verify_error": reason, "operator_attention": True}
+            raise _Halt(
+                await self._finish(
+                    stored, "failed", known_error or APPLY_NOT_OBSERVED, details=details
+                )
+            ) from None
 
     # -- helpers -----------------------------------------------------------------------------
 
@@ -815,7 +952,7 @@ class ActionExecutor:
             raise _Halt(self._report(stored.intent_id, "skipped", _reason(exc))) from None
         except NeuroSphereError as exc:
             # Audit or store outage: the step did not happen; hand the lease back if we can.
-            raise _Halt(await self._release(stored, _reason(exc))) from None
+            raise _Halt(await self._retry_later(stored, _reason(exc))) from None
 
     async def _finish(
         self,
@@ -839,18 +976,77 @@ class ActionExecutor:
         status = done.intent.status_reason
         return self._report(stored.intent_id, outcome, status or reason, done.state)
 
-    async def _release(self, stored: StoredIntent, reason: str) -> ExecutionReport:
+    async def _release(
+        self, stored: StoredIntent, reason: str, *, details: Mapping[str, Any] | None = None
+    ) -> ExecutionReport:
         """Give the lease back, keep the phase; a later pass resumes. Best effort."""
         record = stored.execution or ExecutionRecord()
+        update: dict[str, Any] = {"lease_owner": None, "lease_expires_at": None}
+        if details:
+            update["details"] = {**record.details, **details}
         try:
             await self._service.record_execution(
-                stored,
-                record.model_copy(update={"lease_owner": None, "lease_expires_at": None}),
-                now=self._now(),
+                stored, record.model_copy(update=update), now=self._now()
             )
         except NeuroSphereError:
             pass  # the lease simply lapses
         return self._report(stored.intent_id, "deferred", reason, stored.state)
+
+    async def _retry_later(self, stored: StoredIntent, reason: str) -> ExecutionReport:
+        """Count one transient failure and release until ``retry_at``; the last one is terminal."""
+        record = stored.execution or ExecutionRecord()
+        failures = _transient_failures(record) + 1
+        if failures < self._retry.max_attempts:
+            delay = timedelta(seconds=self._retry.delay_ceiling(failures - 1))
+            return await self._release(
+                stored,
+                reason,
+                details={
+                    _TRANSIENT_FAILURES: failures,
+                    _LAST_TRANSIENT: reason,
+                    _RETRY_AT: (self._now() + delay).isoformat(),
+                },
+            )
+        details = {_TRANSIENT_FAILURES: failures, _LAST_TRANSIENT: reason}
+        attention = self._attention(stored, reason)
+        if attention:
+            logger.error(
+                "retry budget exhausted after a possible apply",
+                extra={"event": "action.operator_attention", "intent_id": stored.intent_id},
+            )
+        return await self._finish(
+            stored, "failed", RETRY_BUDGET_EXHAUSTED, details={**details, **attention}
+        )
+
+    @staticmethod
+    def _attention(stored: StoredIntent, error: str) -> dict[str, Any]:
+        """Details of a failure that leaves a possible apply unverified; empty before the apply."""
+        record = stored.execution or ExecutionRecord()
+        if not record.apply_may_have_happened():
+            return {}
+        return {"operator_attention": True, "unverified_after": error}
+
+    def _still_mine(self, stored: StoredIntent, current: StoredIntent) -> bool:
+        """``current`` still carries the claim this pass made (owner and attempt number)."""
+        mine, now = stored.execution, current.execution
+        return (
+            mine is not None
+            and now is not None
+            and now.lease_owner == self._worker_id
+            and now.attempts == mine.attempts
+        )
+
+    async def _after_crash(self, stored: StoredIntent, exc: Exception) -> ExecutionReport:
+        """An unexpected exception ended the pass: a counted retry, if the intent is still ours."""
+        try:
+            current = await self._service.get(stored.key)
+        except (IntentNotFoundError, NeuroSphereError):
+            return self._report(stored.intent_id, "deferred", _reason(exc))
+        if current.state != "executing":
+            return self._report(stored.intent_id, "skipped", "not_executing", state=current.state)
+        if not self._still_mine(stored, current):
+            return self._report(stored.intent_id, "skipped", LEASE_LOST, current.state)
+        return await self._retry_later(current, EXECUTOR_ERROR)
 
     async def _after_refusal(self, stored: StoredIntent, exc: NeuroSphereError) -> ExecutionReport:
         """The service refused a recheck: it either failed the intent or changed nothing."""
@@ -863,7 +1059,15 @@ class ActionExecutor:
             return self._report(
                 stored.intent_id, outcome, current.intent.status_reason, current.state
             )
-        return await self._release(current, _reason(exc))
+        if not self._still_mine(stored, current):
+            # Another worker claimed it meanwhile: its lease is not ours to touch.
+            return self._report(stored.intent_id, "skipped", LEASE_LOST, current.state)
+        reason = _reason(exc)
+        if reason in _HOLD_REASONS:
+            return await self._release(current, reason)
+        if exc.retryable or isinstance(exc, StaleVersionError):
+            return await self._retry_later(current, reason)
+        return await self._finish(current, "failed", reason)
 
     def _report(
         self,

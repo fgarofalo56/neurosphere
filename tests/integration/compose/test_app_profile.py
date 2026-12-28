@@ -164,6 +164,9 @@ def test_makefile_stack_targets_match_compose_worker_identity() -> None:
     assert match.group(1) == WORKER_OBJECT_ID
     workers_env = _services()["workers"]["environment"]
     assert workers_env["NS_WORKER_OBJECT_ID"] == "${NS_WORKER_OBJECT_ID:-" + WORKER_OBJECT_ID + "}"
+    # The API plans platform-control changes under the same identity (issue #731).
+    api_env = _services()["api"]["environment"]
+    assert api_env["NS_WORKER_OBJECT_ID"] == workers_env["NS_WORKER_OBJECT_ID"]
     # The precheck names the variable it needs, and the seed runs after `up --wait`.
     assert "export NS_ENTRA_TENANT_ID first" in makefile
     assert "export NS_ENTRA_CLIENT_ID first" in makefile
