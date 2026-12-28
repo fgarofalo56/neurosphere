@@ -266,7 +266,7 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 | 18 | merged | prp-136-governance-live-gates | 2026-12-28: register rows, changelog fragment, completion note written; teardown done and listed in the completion note (the actions worker role stays off on hosted by the owner's decision) |
 
 ## Completion note (filled at ship)
-- Date, PR: 2026-12-28, PR number added at close.
+- Date, PR: 2026-12-28, PR 727.
 - Outcomes (item, outcome, evidence under `docs/evidence/governance/`, spend USD, register row):
 
 | Item | Outcome | Evidence | Spend | Row |
