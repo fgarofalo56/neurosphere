@@ -39,6 +39,10 @@ def _entra(cloud: CloudName = COM, version: str = "2.0", **overrides: Any) -> st
     return signer().sign(entra_claims(cloud, version=version, **overrides))
 
 
+def _without(claim: str) -> str:
+    return signer().sign({k: v for k, v in entra_claims().items() if k != claim})
+
+
 def _dev(**extra: Any) -> str:
     return signer(DEV_KID).mint(audience=AUDIENCE, object_id=OBJECT_ID, now=T0, extra=extra)
 
@@ -77,7 +81,7 @@ DECISIONS: list[tuple[str, str, Callable[[], str], str]] = [
     ("audience_list", "com", lambda: _entra(aud=[AUDIENCE]), "malformed_token"),
     # required claims (each Entra claim stays required)
     *[
-        (f"missing_{name}", "com", lambda name=name: _entra(**{name: None}), "missing_claim")
+        (f"missing_{name}", "com", lambda name=name: _without(name), "missing_claim")
         for name in ("iss", "aud", "exp", "nbf", "iat", "tid", "oid", "sub")
     ],
     ("oid_not_string", "com", lambda: _entra(oid=7), "malformed_token"),
