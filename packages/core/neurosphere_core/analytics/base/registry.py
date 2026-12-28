@@ -6,6 +6,11 @@
 Vendor factories are named by lazy module path strings, so ``base`` never imports a vendor
 package and adding a vendor adds nothing here.
 
+``platform`` is the ``NS_PLATFORM`` hosting target (PRP-95). Matrix rows of that platform are
+the only ones consulted. ``postgres`` reads the managed-database row of the platform
+(``rds_postgresql`` on AWS, ``cloud_sql_postgresql`` on GCP); elsewhere it reads ``postgres``,
+for which no row exists, so it is disabled.
+
 Vendor contract (Items 2-4): the module ``neurosphere_core.analytics.<name>`` exposes::
 
     def create_adapter(
@@ -37,9 +42,12 @@ VENDOR_FACTORIES: Final[dict[str, str]] = {
     "fabric": "neurosphere_core.analytics.fabric:create_adapter",
     "synapse": "neurosphere_core.analytics.synapse:create_adapter",
     "databricks": "neurosphere_core.analytics.databricks:create_adapter",
+    "postgres": "neurosphere_core.analytics.postgres:create_adapter",
 }
 FIXTURE_FACTORY: Final = "neurosphere_core.analytics.fixture:create_adapter"
-BACKENDS: Final = tuple(VENDOR_FACTORIES)
+#: Listed on Azure, as before; other platforms list ``postgres`` too.
+BACKENDS: Final = ("fabric", "synapse", "databricks")
+_POSTGRES_SERVICES: Final = {"aws": "rds_postgresql", "gcp": "cloud_sql_postgresql"}
 
 
 class BackendStatus(BaseModel):
@@ -55,11 +63,19 @@ class BackendStatus(BaseModel):
     warnings: tuple[str, ...] = ()
 
 
-def _capability(name: str, cloud: str, region: str) -> CapabilityResult:
+def _capability(name: str, cloud: str, region: str, platform: str) -> CapabilityResult:
+    service = _POSTGRES_SERVICES.get(platform) if name == "postgres" else None
     try:
         profile = DeploymentProfile.model_validate(
             # hosting is irrelevant to the analytics row; only the analytics result is read.
-            {"cloud": cloud, "regions": (region,), "hosting": "aks", "analytics": name}
+            {
+                "cloud": cloud,
+                "regions": (region,),
+                "hosting": "aks",
+                "analytics": name,
+                "platform": platform,
+                "features": ({"service": service, "feature": "base"},) if service else (),
+            }
         )
     except ValidationError as exc:
         # A refused Government region keeps its capability reason (issue #212, analytics bullet):
@@ -74,17 +90,18 @@ def _capability(name: str, cloud: str, region: str) -> CapabilityResult:
         raise InvalidSchemaError(
             "cloud, region or backend name is invalid", reason="analytics_profile"
         ) from None
+    wanted = "feature" if service else "analytics"
     for result in validate_profile(profile).results:
-        if result.kind == "analytics":
+        if result.kind == wanted:
             return result
     raise AssertionError("validate_profile returned no analytics result")  # pragma: no cover
 
 
-def list_backends(*, cloud: str, region: str) -> tuple[BackendStatus, ...]:
-    """All three vendor backends with supported/disabled status and the matrix reason."""
+def list_backends(*, cloud: str, region: str, platform: str = "azure") -> tuple[BackendStatus, ...]:
+    """Each vendor backend with supported/disabled status and the matrix reason."""
     out: list[BackendStatus] = []
-    for name in BACKENDS:
-        result = _capability(name, cloud, region)
+    for name in BACKENDS if platform == "azure" else (*BACKENDS, "postgres"):
+        result = _capability(name, cloud, region, platform)
         out.append(
             BackendStatus(
                 name=name,
@@ -120,6 +137,7 @@ def create_adapter(
     config: Mapping[str, Any] | None = None,
     executor: object | None = None,
     sandbox: bool = False,
+    platform: str = "azure",
 ) -> AnalyticsAdapter:
     """Build the named adapter if, and only if, the matrix supports it for ``cloud``/``region``.
 
@@ -133,7 +151,7 @@ def create_adapter(
         )
     if name not in VENDOR_FACTORIES:
         raise InvalidSchemaError(f"unknown analytics backend {name!r}", reason="analytics_backend")
-    capability = _capability(name, cloud, region)
+    capability = _capability(name, cloud, region, platform)
     if capability.status != "supported":
         raise CapabilityUnavailableError(
             capability.reason_code or "not_verified",
@@ -147,4 +165,6 @@ def create_adapter(
         raise CapabilityUnavailableError(
             "cloud_mismatch", f"adapter cloud {adapter.cloud} differs from requested {cloud}"
         )
+    if hasattr(adapter, "platform"):
+        adapter.platform = platform  # type: ignore[attr-defined]
     return adapter

@@ -2,7 +2,8 @@
 
 The fixture adapter is the oracle. The same synthetic ``build_dataset(cloud)`` is loaded into a
 ``StubSqlEndpoint`` behind each vendor adapter (Fabric, Synapse serverless, Synapse dedicated,
-Databricks), each built through its real config model and the capability-gated registry, and
+Databricks), each built through its real config model and the capability-gated registry
+(PostgreSQL through its vendor factory, since no Azure-platform row enables it), and
 every request must satisfy ``compare_results(fixture, adapter) == []``.
 
 Tolerance: counts, sums, min and max compare exactly (Decimal cost included); approximate
@@ -52,6 +53,7 @@ EXPECTED_SHIMS: dict[str, list[str]] = {
     ],
     "synapse-serverless": ["tsql-query-rewrites", "decimal-cost", "scan-counter"],
     "synapse-dedicated": ["tsql-query-rewrites", "decimal-cost", "scan-counter"],
+    "postgres": ["postgres-dialect", "decimal-cost", "scan-counter"],
     "databricks": [
         "databricks-dialect",
         "decimal-cost",
