@@ -101,7 +101,7 @@ def test_a_projected_token_is_read_again_each_time(tmp_path: Path) -> None:
         {"iss": "https://other.test"},
         {"iss": ISSUER + "/"},
         {"exp": 1},
-        {"exp": int(time.time()) + 5},
+        {"exp": "soon"},
         {"exp": None},
         {"exp": True},
         {"exp": "9999999999"},
@@ -111,6 +111,8 @@ def test_a_projected_token_is_read_again_each_time(tmp_path: Path) -> None:
 def test_a_token_for_someone_else_or_expired_is_not_sent(
     tmp_path: Path, claims: dict[str, Any]
 ) -> None:
+    if claims.get("exp") == "soon":  # a time in a parameter would make the test id unstable
+        claims = {"exp": int(time.time()) + 5}
     with pytest.raises(WorkloadIdentityError) as caught:
         token_file(tmp_path, "vault", **claims).read()
     _identity_failed(caught.value)

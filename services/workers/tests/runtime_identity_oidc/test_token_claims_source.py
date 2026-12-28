@@ -26,7 +26,10 @@ from neurosphere_workers.runtime.identity import (
 from neurosphere_workers.runtime.roles import RoleConfigError
 from neurosphere_workers.runtime.settings import WorkerSettings
 
-TENANT, OBJECT, AUDIENCE = (str(uuid.uuid4()) for _ in range(3))
+# Fixed: they appear in test ids, which every xdist worker must build alike.
+TENANT = "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0"
+OBJECT = "6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5"
+AUDIENCE = "7d2e3f4a-5b6c-4d7e-9f80-a1b2c3d4e5f6"
 CANARY = "zcanaryz" + uuid.uuid4().hex
 
 
