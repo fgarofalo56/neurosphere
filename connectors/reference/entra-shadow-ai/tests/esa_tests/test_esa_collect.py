@@ -328,7 +328,7 @@ async def test_a_resume_point_past_the_lookback_reports_a_retention_gap() -> Non
 
 
 async def test_with_sign_ins_off_the_sign_in_resume_point_does_not_move() -> None:
-    rec = Recorder(graph(grants=[]))
+    rec = Recorder(graph())
     ctx, sink = context(rec, cfg=config(settings={"sign_ins_enabled": False}))
     result = await connector().collect(ctx)
     assert result.watermark == SINCE
