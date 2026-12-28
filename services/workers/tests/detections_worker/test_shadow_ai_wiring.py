@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import authz.authz_helpers as helpers  # pyright: ignore[reportMissingImports]
@@ -89,6 +90,10 @@ class Aliases:
         if key.alias_kind == "external_id" and key.alias_value == APP_B:
             return "commercial:contoso:entra:application:b"
         return None
+
+    async def get_entity(self, scope: Any, entity_id: str) -> Any:
+        del scope, entity_id
+        return SimpleNamespace(lifecycle_status="active")
 
 
 async def _scope() -> str:

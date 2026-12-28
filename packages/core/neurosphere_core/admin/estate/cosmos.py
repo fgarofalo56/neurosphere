@@ -64,6 +64,7 @@ from neurosphere_core.admin.estate.repository import (
     clamp_limit,
     fence_of,
     new_etag,
+    period_stamp,
 )
 from neurosphere_core.errors import (
     DependencyTransientError,
@@ -497,13 +498,30 @@ class CosmosUsageReportRepository(UsageReportRepository):
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None:
         return (await self._read(customer_id, report_id))[0]
 
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]:
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]:
         bound = clamp_limit(limit)
-        sql = "SELECT TOP @limit * FROM c WHERE c.doc_type = @doc_type ORDER BY c.id ASC"
-        params = [
+        where = ["c.doc_type = @doc_type"]
+        params: builtins.list[dict[str, object]] = [
             {"name": "@limit", "value": bound},
             {"name": "@doc_type", "value": _USAGE_TYPE},
         ]
+        if report_id_prefix:
+            # A half-open string range is the prefix match (the document id is the report id).
+            end = report_id_prefix[:-1] + chr(ord(report_id_prefix[-1]) + 1)
+            where.append("c.id >= @prefix AND c.id < @prefix_end")
+            params.append({"name": "@prefix", "value": report_id_prefix})
+            params.append({"name": "@prefix_end", "value": end})
+        if period_from is not None:
+            where.append("c.period_start >= @period_from")
+            params.append({"name": "@period_from", "value": period_stamp(period_from)})
+        sql = f"SELECT TOP @limit * FROM c WHERE {' AND '.join(where)} ORDER BY c.id ASC"  # noqa: S608 - fixed clauses, values are parameters
         try:
             rows = [
                 row

@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from neurosphere_contracts.estate.v1.usage_report import UsageReport
@@ -52,6 +52,7 @@ __all__ = [
     "clamp_limit",
     "fence_of",
     "new_etag",
+    "period_stamp",
 ]
 
 LEASE_LOST: Final = "connector_lease_lost"
@@ -72,6 +73,11 @@ def bump_etag(etag: str) -> str:
     """The next ETag of the same acquisition (a renewal or a release)."""
     fence, _, generation = etag.partition(".")
     return f"{fence}.{int(generation) + 1 if generation.isdigit() else 1}"
+
+
+def period_stamp(moment: datetime) -> str:
+    """``moment`` in the form ``UsageReport.period_start`` is stored, so strings compare."""
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def clamp_limit(limit: int) -> int:
@@ -152,5 +158,16 @@ class UsageReportRepository(ABC):
     async def get(self, customer_id: str, report_id: str) -> UsageReport | None: ...
 
     @abstractmethod
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]:
-        """At most ``limit`` (max 500) reports for one customer, sorted by ``report_id``."""
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]:
+        """At most ``limit`` (max 500) reports for one customer, sorted by ``report_id``.
+
+        ``report_id_prefix`` and ``period_from`` (``period_start`` at or after it) filter before
+        the limit, so one reader's page is not filled by another connector's reports.
+        """

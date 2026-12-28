@@ -116,6 +116,8 @@ class IngestPort(Protocol):
 @dataclass(slots=True)
 class TickStatus:
     status: str = "idle"
+    #: Exception class of a failed read (a name only, never its text); empty otherwise.
+    read_error: str = ""
     posted: int = 0
     skipped_null_cost: int = 0
     skipped_unmappable: int = 0
@@ -260,6 +262,7 @@ class BillingExportPoller:
             )
             reason = exc.reason if isinstance(exc, InvalidSchemaError) else None
             status.status = _READ_REASONS.get(reason or "", STATUS_READ_FAILED)
+            status.read_error = type(exc).__name__
             return
         export = result.export
         status.rows_dropped_no_date = result.rows_dropped_no_date

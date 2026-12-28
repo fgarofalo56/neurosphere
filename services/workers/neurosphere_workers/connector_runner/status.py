@@ -38,6 +38,7 @@ class RunOutcome:
     reason: str | None
     success: bool
     result: RunResult | None = None
+    retryable: bool = True  # False: a refusal that waiting does not heal
 
 
 def classify_result(result: RunResult) -> RunOutcome:
@@ -70,7 +71,7 @@ def classify_failure(reason: str, consecutive_failures: int, *, hard: bool = Fal
     if reason == RATE_LIMITED:
         return RunOutcome("rate_limited", reason, False)
     failing = hard or reason in HARD_FAILURE_REASONS or consecutive_failures >= FAILING_AFTER
-    return RunOutcome("failing" if failing else "degraded", reason, False)
+    return RunOutcome("failing" if failing else "degraded", reason, False, retryable=not hard)
 
 
 class StatusWriter:

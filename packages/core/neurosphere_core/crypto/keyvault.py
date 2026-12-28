@@ -96,19 +96,27 @@ for _name in (
 
 
 def default_key_vault_token_provider(
-    cloud: CloudName, *, client_id: str | None = None
+    cloud: CloudName, *, client_id: str | None = None, managed_identity: bool = False
 ) -> TokenProvider:
-    """``DefaultAzureCredential`` (workload identity) with the cloud's Key Vault scope."""
+    """``DefaultAzureCredential`` (workload identity) with the cloud's Key Vault scope.
+
+    With ``managed_identity`` it is that identity only (system-assigned without ``client_id``),
+    never the default credential chain.
+    """
     scope = _SCOPES[cloud]
     authority = profile_for(cloud).login_host
 
     async def provide() -> str:
-        from azure.identity import DefaultAzureCredential
+        from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 
-        options: dict[str, Any] = {"authority": authority}
-        if client_id is not None:
-            options["managed_identity_client_id"] = client_id
-        credential = DefaultAzureCredential(**options)
+        credential: DefaultAzureCredential | ManagedIdentityCredential
+        if managed_identity:
+            credential = ManagedIdentityCredential(client_id=client_id, authority=authority)
+        else:
+            options: dict[str, Any] = {"authority": authority}
+            if client_id is not None:
+                options["managed_identity_client_id"] = client_id
+            credential = DefaultAzureCredential(**options)
         try:
             access = await asyncio.to_thread(credential.get_token, scope)
         finally:

@@ -188,8 +188,9 @@ def test_credential_reference_forms() -> None:
     assert ".vault.usgovcloudapi.net/" in gov["secret_uri"]
     both = {**kv, "managed_identity_client_id": mi["managed_identity_client_id"]}
     assert schema_errors(CREDENTIAL, both)
-    neither = {"kind": "managed_identity"}
-    assert schema_errors(CREDENTIAL, neither)
+    system_assigned = {"kind": "managed_identity"}
+    assert schema_errors(CREDENTIAL, system_assigned) == []
+    assert schema_errors(CREDENTIAL, {"kind": "key_vault_secret"})
 
 
 def test_check_credential_reference_cloud() -> None:

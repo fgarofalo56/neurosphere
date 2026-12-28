@@ -4,8 +4,8 @@
 ``entra_shadow_ai`` connector wrote (``codec.py``). Application identifiers and counts only: the
 report carries no person identifier, and neither does anything here.
 
-The reader lists the customer's usage reports (the repository returns at most 500, sorted by id)
-and keeps the shadow-AI ones of the deployment's cloud inside the window. A full page is
+The reader lists the customer's shadow-AI reports of the window (the repository returns at most
+500, sorted by id) and keeps the ones of the deployment's cloud. A full page is
 ``truncated``: what was cut off is unknown, so the rule marks its result partial and never treats
 an application as absent.
 """
@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Final, Protocol, runtime_checkable
 
 from neurosphere_contracts.estate.v1.usage_report import UsageReport
@@ -26,6 +26,7 @@ from neurosphere_core.detections.shadow_ai.codec import (
     METRIC_CONSENT_USER,
     METRIC_SIGN_INS,
     METRIC_USERS,
+    REPORT_PREFIX,
     SOURCE_SYSTEM,
     app_id_of,
     parse_report_id,
@@ -99,7 +100,14 @@ class AiAppObservationReader(Protocol):
 
 
 class UsageLister(Protocol):
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]: ...
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]: ...
 
 
 def _count(report: UsageReport, metric: str, app_id: str) -> Count:
@@ -151,15 +159,23 @@ class UsageReportObservationReader:
         self._clock = clock
 
     async def read(self) -> AiAppObservationRead:
+        oldest = (self._clock() - timedelta(days=self._window)).astimezone(UTC).date()
         try:
-            reports = list(await self._repo.list(self._customer, limit=MAX_REPORTS))
+            # Only shadow-AI reports of the window, so other connectors never fill the page.
+            reports = list(
+                await self._repo.list(
+                    self._customer,
+                    limit=MAX_REPORTS,
+                    report_id_prefix=REPORT_PREFIX,
+                    period_from=datetime.combine(oldest, time.min, tzinfo=UTC),
+                )
+            )
         except Exception as exc:
             logger.warning(
                 "shadow-ai usage read failed",
                 extra={"event": "worker.shadow_ai_usage_unreadable", "error": type(exc).__name__},
             )
             return AiAppObservationRead(status="unreadable", reason="usage_read_failed")
-        oldest = (self._clock() - timedelta(days=self._window)).astimezone(UTC).date()
         found: list[AiAppObservation] = []
         skipped = 0
         for report in reports:

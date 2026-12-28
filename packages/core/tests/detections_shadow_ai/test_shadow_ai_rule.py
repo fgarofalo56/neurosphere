@@ -94,11 +94,23 @@ class Repo:
         self.reports = list(reports)
         self.fail = fail
 
-    async def list(self, customer_id: str, *, limit: int = 200) -> Sequence[UsageReport]:
+    async def list(
+        self,
+        customer_id: str,
+        *,
+        limit: int = 200,
+        report_id_prefix: str | None = None,
+        period_from: datetime | None = None,
+    ) -> Sequence[UsageReport]:
         if self.fail:
             raise RuntimeError("store down")
         rows = sorted(
-            (r for r in self.reports if r.customer_id.root == customer_id),
+            (
+                r
+                for r in self.reports
+                if r.customer_id.root == customer_id
+                and r.report_id.root.startswith(report_id_prefix or "")
+            ),
             key=lambda r: r.report_id.root,
         )
         return rows[:limit]

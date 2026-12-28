@@ -27,9 +27,9 @@ All retrieved 2026-12-19.
 | Service principal by application id (as PRP-118 verified it, 2026-12-18) | https://learn.microsoft.com/graph/api/serviceprincipal-get?view=graph-rest-1.0 |
 | Graph national cloud service roots (as PRP-118 verified them, 2026-12-18) | https://learn.microsoft.com/graph/deployments |
 | Cloud-app discovery (Defender for Cloud Apps through Graph beta) | https://learn.microsoft.com/defender-cloud-apps/discovered-apps-api-graph , https://learn.microsoft.com/graph/api/security-cloudappdiscoveryreport-aggregatedappsdetails?view=graph-rest-beta , https://learn.microsoft.com/graph/api/resources/security-discoveredcloudappdetail?view=graph-rest-beta |
-| Known application: Security Copilot Portal | https://learn.microsoft.com/entra/identity/conditional-access/troubleshoot-security-copilot-policies |
-| Known application: ChatGridAI | https://learn.microsoft.com/microsoft-365-app-certification/azure/6fb92fef-2b39-4b77-99ff-5fb561616cd5 |
-| Known application: Youkeeps AI Personal Assistant | https://learn.microsoft.com/microsoft-365-app-certification/azure/fadf9244-dbd5-4bf7-be0d-e99dc624b379 |
+| Known application: Security Copilot Portal (`bb5ffd56-39eb-458c-a53a-775ba21277da`) | https://learn.microsoft.com/entra/identity/conditional-access/troubleshoot-security-copilot-policies |
+| Known application: ChatGridAI (`6fb92fef-2b39-4b77-99ff-5fb561616cd5`) | https://learn.microsoft.com/microsoft-365-app-certification/azure/6fb92fef-2b39-4b77-99ff-5fb561616cd5 |
+| Known application: Youkeeps AI Personal Assistant (`fadf9244-dbd5-4bf7-be0d-e99dc624b379`) | https://learn.microsoft.com/microsoft-365-app-certification/azure/fadf9244-dbd5-4bf7-be0d-e99dc624b379 |
 
 Application catalogue or well-known-application metadata: `not found` as an API. The known list
 (`known_ai_apps.yaml`) is written by hand from the three pages above, each entry with its URL and
@@ -162,7 +162,9 @@ an `app-` feature.
 | No credential, or a credential kind other than `managed_identity`, or a refused token | `connector_credential_unavailable` | nothing collected |
 | `AuditLog.Read.All` not consented (403) | `identity_consent_missing` | the run stops before the day; watermark unchanged; nothing stored is overwritten |
 | `Directory.Read.All` not consented, or any grant read fails | `consent_grants_unreadable` | grant counts null (not collected), never 0 |
-| A day over the page cap | `sign_ins_day_truncated` | that day is a recorded gap with no report |
+| A day over the page cap | `sign_ins_day_truncated` | that day is stored with null sign-in counts (unknown, never partial) |
+| A resume point older than the 6-day lookback | `retention_gap` | the days in between are not read |
+| Sign-ins switched off | none | the sign-in resume point does not move; one consent snapshot per run |
 | 429 | `rate_limited` | the run stops; the watermark stays at the last whole day |
 | Both sources switched off | `no_source_enabled` | nothing collected |
 | Malformed settings | `connector_settings_invalid` | nothing collected |

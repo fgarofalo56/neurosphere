@@ -120,8 +120,13 @@ def key_attributes(
     principal_id = None
     if principal is not None:
         principal_id = principal.user_id or principal.service_account_id
+    # A key of a person often carries their name ("jane-laptop"): only the key id is shown, also
+    # when the vendor does not say whose key it is.
+    owner = principal if principal is not None else creator
+    personal = owner is None or owner.type in ("user", "user_actor")
+    fallback = f"API key {api_key.id}"
     return {
-        "display_name": _name(api_key.name, f"API key {api_key.id}"),
+        "display_name": fallback if personal else _name(api_key.name, fallback),
         "identity_kind": "other",
         "discovery": "discovered",
         "source_connector_id": connector_id,

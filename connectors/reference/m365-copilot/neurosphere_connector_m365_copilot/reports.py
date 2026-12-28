@@ -54,6 +54,7 @@ def _build(
         "period_end": stamp(end),
         "granularity": "period_total",
         "metrics": list(metrics),
+        # The schema's meaning: the vendor can report per-user figures. Only counts are stored.
         "per_user_available": True,
         "collected_at": stamp(now),
     }
