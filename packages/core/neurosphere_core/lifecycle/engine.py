@@ -61,6 +61,8 @@ Clock = Callable[[], datetime]
 Cloud = Literal["commercial", "government"]
 Mode = Literal["dry_run", "execute"]
 _PAGE: Final = 200
+#: Pages one expiry sweep reads before it stops and leaves the rest to the next sweep.
+_MAX_SWEEP_PAGES: Final = 20
 _BACKOFF_CAP_SECONDS: Final = 3600
 _SLUG: Final = re.compile(r"[^a-z0-9._-]+")
 
@@ -130,6 +132,8 @@ class LifecycleEngine:
         self._mode: Mode = mode
         self._max_attempts = max(1, max_attempts)
         self._retry_base = max(1, retry_base_seconds)
+        #: Where the last sweep of a class stopped (target kind, container, class -> record id).
+        self._sweep_cursors: dict[tuple[str, str, str], str] = {}
 
     @property
     def mode(self) -> Mode:
@@ -687,20 +691,46 @@ class LifecycleEngine:
     async def sweep_expiry(
         self, ctx: AuditContext, *, target: LifecycleTarget, data_class: str, limit: int = 100
     ) -> list[LifecycleOutcome]:
-        """Submit EXPIRE for one bounded page of a class. Under no policy this deletes nothing."""
+        """Submit EXPIRE for the records of a class, page by page. Under no policy this deletes
+        nothing.
+
+        ``limit`` is the page size and the most records one sweep expires. Records that are held
+        or not due do not count against it, so a page full of them never hides the expired ones
+        behind it. A sweep also stops after ``_MAX_SWEEP_PAGES`` pages. The next sweep goes on
+        where this one stopped, then starts again at the first record; the position is in memory
+        only, so a restart starts at the first record too.
+        """
         if self._policy.policy is None:
             return []
+        key = (target.target_kind, target.container, data_class)
+        after = self._sweep_cursors.pop(key, None)
         out: list[LifecycleOutcome] = []
-        for rec in await target.list_records(data_class=data_class, limit=limit, after=None):
-            req = LifecycleRequest(
-                action=ActionKind.EXPIRE,
-                target=TargetRef(
-                    target_kind=target.target_kind,
-                    container=target.container,
-                    record_id=rec.record_id,
-                ),
-            )
-            out.append(await self.submit(req, ctx))
+        expired = 0
+        for _ in range(_MAX_SWEEP_PAGES):
+            page = await target.list_records(data_class=data_class, limit=limit, after=after)
+            if not page and after is not None and not out:
+                after = None  # the last sweep stopped at the very end
+                continue
+            for rec in page:
+                req = LifecycleRequest(
+                    action=ActionKind.EXPIRE,
+                    target=TargetRef(
+                        target_kind=target.target_kind,
+                        container=target.container,
+                        record_id=rec.record_id,
+                    ),
+                )
+                outcome = await self.submit(req, ctx)
+                out.append(outcome)
+                after = rec.record_id
+                expired += outcome.status not in (JobStatus.QUEUED, JobStatus.NOT_DUE)
+                if expired >= limit:
+                    self._sweep_cursors[key] = after
+                    return out
+            if len(page) < limit:
+                return out
+        if after is not None:
+            self._sweep_cursors[key] = after
         return out
 
     # -- export ------------------------------------------------------------------------------

@@ -20,6 +20,7 @@ from neurosphere_core.crypto import (
     open_envelope,
     seal,
 )
+from neurosphere_core.crypto import local as local_module
 from neurosphere_core.errors import InvalidSchemaError
 
 
@@ -108,3 +109,52 @@ def test_wrong_size_key_file_refused(tmp_path: Path) -> None:
     with pytest.raises(InvalidSchemaError) as caught:
         LocalFileKeyWrapper(path, settings=Settings(env="local"))
     assert str(path) not in str(caught.value)
+
+
+@pytest.mark.parametrize("failure", [OSError("disk full"), KeyboardInterrupt()])
+def test_a_partly_written_key_file_is_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: BaseException
+) -> None:
+    """Issue 411: the leftover used to be refused as "not a 32-byte key" on every later start."""
+    path = tmp_path / "kek.bin"
+    settings = Settings(env="local")
+    real_write = os.write
+    calls: list[int] = []
+
+    def partial(fd: int, data: bytes) -> int:
+        calls.append(len(data))
+        if len(calls) == 1:
+            return real_write(fd, bytes(data)[:7])
+        raise failure
+
+    monkeypatch.setattr(local_module.os, "write", partial)
+    expected = InvalidSchemaError if isinstance(failure, OSError) else KeyboardInterrupt
+    with pytest.raises(expected):
+        LocalFileKeyWrapper(path, settings=settings)
+    monkeypatch.undo()
+    assert len(calls) == 2
+    assert not path.exists()
+    assert LocalFileKeyWrapper(path, settings=settings).key_id.startswith("local:")
+
+
+@pytest.mark.parametrize(
+    ("mode", "warned"), [(0o600, False), (0o400, False), (0o640, True), (0o604, True)]
+)
+def test_a_key_file_others_can_read_is_used_with_a_warning(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    mode: int,
+    warned: bool,
+) -> None:
+    path = tmp_path / "kek.bin"
+    settings = Settings(env="local")
+    first = LocalFileKeyWrapper(path, settings=settings)
+    # Windows has no group or other bits, so the mode is supplied here on every platform.
+    monkeypatch.setattr(local_module, "_has_posix_modes", lambda: True)
+    monkeypatch.setattr(local_module.stat, "S_IMODE", lambda _mode: mode)
+    with caplog.at_level(logging.WARNING, logger=local_module.__name__):
+        assert LocalFileKeyWrapper(path, settings=settings).key_id == first.key_id
+    reasons = [getattr(r, "reason", None) for r in caplog.records]
+    assert reasons == (["local_key_file_permissions"] if warned else [])
+    assert all("kek.bin" not in r.getMessage() for r in caplog.records)

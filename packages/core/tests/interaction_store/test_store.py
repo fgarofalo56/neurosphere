@@ -221,6 +221,44 @@ async def test_record_and_content_must_agree(
     _assert_nothing_written(store)
 
 
+@pytest.mark.parametrize("days", [0, 366, True, "30", 1.5])
+async def test_bad_retention_days_are_counted(store: InMemoryInteractionStore, days: Any) -> None:
+    iid = new_id()
+    with pytest.raises(ValueError):
+        await store.put(make_record(iid), make_content(iid), capture_retention_days=days)
+    assert store.refusals == {"invalid_write": 1}
+    _assert_nothing_written(store)
+
+
+async def test_a_record_of_another_type_is_counted(store: InMemoryInteractionStore) -> None:
+    iid = new_id()
+    record: Any = make_record(iid).model_dump()
+    with pytest.raises(TypeError):
+        await store.put(record, make_content(iid), capture_retention_days=30)
+    assert store.refusals == {"invalid_write": 1}
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"customer_id": "acme."}, {"domain_id": DOMAIN + "."}, {"domain_id": DOMAIN + "/."}],
+)
+async def test_ids_that_end_in_a_dot_are_refused_and_counted(
+    store: InMemoryInteractionStore, overrides: dict[str, str]
+) -> None:
+    iid = new_id()
+    with pytest.raises(ValueError) as caught:
+        await store.put(make_record(iid, **overrides), make_content(iid), capture_retention_days=30)
+    assert str(caught.value) == "not an interaction content blob name"
+    assert store.refusals == {"invalid_write": 1}
+    _assert_nothing_written(store)
+
+
+def test_an_old_name_with_a_dot_can_still_be_read_and_purged() -> None:
+    name = content_blob_name("acme.", DOMAIN + ".", at("2026-11-20T10:15:01Z"), new_id())
+    parsed = parse_content_blob_name(name)
+    assert parsed is not None and parsed.customer_id == "acme."
+
+
 async def test_vault_on_another_cloud_is_refused(local_wrapper: Any) -> None:
     store = InMemoryInteractionStore(local_wrapper, kek_uri=GOV_KEK_URI, policy=policy())
     iid = new_id()

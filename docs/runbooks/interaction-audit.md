@@ -385,6 +385,13 @@ version may be disabled. A recorded key id that names a different vault or key i
   `max_retention_days`, never before `min_retention_days`.
 - A legal hold that selects `data_class=interaction_content`, a record, or a subject keeps the
   record; the outcome records `LEGAL_HOLD`.
+- The lifecycle hold registry decides what is held. `legal_hold_ids` on an index record is a copy
+  for display: the explorer and an export mark such a record as held, but the purge never reads the
+  field, and nothing keeps it in step with the registry. Check the registry
+  (`GET /api/v1/lifecycle/holds`) before you rely on a hold.
+- An expiry sweep reads up to 20 pages of a class and expires at most one page size of records
+  (default 100). Held records and records that are not due do not count, so they never keep later
+  ones from expiring. The next sweep goes on where the last one stopped.
 - A purge deletes the blob first, then the index document, and deletes only the blob name the
   store computes for that interaction, never a pointer read from the document. A purge
   interrupted between the two steps reads as `content_purged` and is completed by the next run.
