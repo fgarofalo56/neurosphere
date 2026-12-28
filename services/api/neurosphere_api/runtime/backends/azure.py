@@ -34,11 +34,12 @@ __all__ = ["AzureRuntime", "ContainerMissingError", "register"]
 #: Local emulator endpoint when ``NS_COSMOS_ENDPOINT`` is unset (the price store's sync client).
 _LOCAL_COSMOS_DEFAULT: Final = "https://127.0.0.1:8081"
 _SEARCH_GOV_AUDIENCE: Final = "https://search.azure.us"
-#: ``DefaultAzureCredential`` keywords the API builders pass.
+#: ``DefaultAzureCredential`` keywords the API builders pass, and ``managed_identity_only``.
 _CREDENTIAL_OPTIONS: Final = (
     "authority",
     "exclude_environment_credential",
     "managed_identity_client_id",
+    "managed_identity_only",
 )
 
 
@@ -176,8 +177,16 @@ def _sync_cosmos_client(ctx: BackendContext) -> object:
 
 
 def _credential(ctx: BackendContext) -> object:
-    """``DefaultAzureCredential(**options)`` (aio); the caller registers it for close."""
+    """``DefaultAzureCredential(**options)`` (aio); the caller registers it for close.
+
+    ``managed_identity_only`` gives a ``ManagedIdentityCredential``: the system-assigned identity
+    without ``managed_identity_client_id``, never the default chain's ambient credentials.
+    """
     options = _options(ctx, _CREDENTIAL_OPTIONS, "credential")
+    if options.get("managed_identity_only"):
+        return _load("azure.identity.aio", "ManagedIdentityCredential")(
+            client_id=options.get("managed_identity_client_id"), authority=options["authority"]
+        )
     return _load("azure.identity.aio", "DefaultAzureCredential")(**options)
 
 

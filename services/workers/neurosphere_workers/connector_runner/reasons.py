@@ -74,13 +74,14 @@ HARD_FAILURE_REASONS: Final = frozenset(
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
-def is_dependency_unavailable(reason: str | None) -> bool:
+def is_dependency_unavailable(reason: str | None, *, retryable: bool = True) -> bool:
     """A failure because something the run needs could not be reached: worth a short retry.
 
     ``revocation_unavailable``, ``policy_store_unavailable`` and the like, a transient dependency
-    error and an unreachable vendor host. A hard failure is never one.
+    error and an unreachable vendor host. A hard failure is never one, and neither is an error the
+    taxonomy marks not retryable, whatever its reason is called.
     """
-    if reason is None or reason in HARD_FAILURE_REASONS:
+    if not retryable or reason is None or reason in HARD_FAILURE_REASONS:
         return False
     return reason.endswith("_unavailable") or reason in (
         "dependency_transient",

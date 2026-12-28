@@ -82,7 +82,9 @@ class Schedule:
     def succeeded(self, config_id: str, interval: int) -> None:
         self._entries[config_id] = _Entry(self._clock() + self._jittered(interval), 0)
 
-    def failure_wait(self, failures: int, interval: int, reason: str | None) -> float:
+    def failure_wait(
+        self, failures: int, interval: int, reason: str | None, *, retryable: bool = True
+    ) -> float:
         """Seconds to wait after ``failures`` failed runs in a row.
 
         An unavailable dependency is retried after the backoff (never longer than the interval)
@@ -90,16 +92,22 @@ class Schedule:
         stays down, waits at least the interval.
         """
         backoff = self.backoff_seconds(failures)
-        if failures <= SHORT_RETRIES and is_dependency_unavailable(reason):
+        if failures <= SHORT_RETRIES and is_dependency_unavailable(reason, retryable=retryable):
             return min(float(interval), backoff)
         return max(float(interval), backoff)
 
     def failed(
-        self, config_id: str, interval: int, reason: str | None = None, *, failures: int = 0
+        self,
+        config_id: str,
+        interval: int,
+        reason: str | None = None,
+        *,
+        failures: int = 0,
+        retryable: bool = True,
     ) -> None:
         """Count one failed run; ``failures`` is the total the stored status already implies."""
         total = max(failures, self.failures(config_id) + 1)
-        wait = self.failure_wait(total, interval, reason)
+        wait = self.failure_wait(total, interval, reason, retryable=retryable)
         self._entries[config_id] = _Entry(self._clock() + self._jittered(wait), total)
 
     def deferred(self, config_id: str, wait_seconds: float) -> None:

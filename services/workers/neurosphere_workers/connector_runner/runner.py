@@ -252,7 +252,9 @@ class ConnectorRunner:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # a store outage must not leave an unobserved task exception
-            self._schedule.failed(config_id, interval, reason_of(exc))
+            self._schedule.failed(
+                config_id, interval, reason_of(exc), retryable=not is_hard_failure(exc)
+            )
             _log.warning(
                 "connector run failed",
                 extra={
@@ -311,7 +313,13 @@ class ConnectorRunner:
         if outcome.success:
             self._schedule.succeeded(config_id, interval)
         else:
-            self._schedule.failed(config_id, interval, outcome.reason, failures=failures + 1)
+            self._schedule.failed(
+                config_id,
+                interval,
+                outcome.reason,
+                failures=failures + 1,
+                retryable=outcome.retryable,
+            )
         _log.info(
             "connector run finished",
             extra={
@@ -325,13 +333,21 @@ class ConnectorRunner:
 
     def _due_at(self, previous: ConnectorStatus | None, interval: int) -> datetime | None:
         """When the stored status says the next run is due (no jitter): ``last_run_at`` plus the
-        interval, or after a failed run the wait ``Schedule.failure_wait`` gives for it."""
+        interval, or after a failed run the wait ``Schedule.failure_wait`` gives for it.
+
+        The document does not say whether the failure was retryable. ``failing`` may mean it was
+        not, so it gets the short retry only when this runner counted the same failures itself:
+        its own schedule has then already waited the right time.
+        """
         if previous is None or previous.last_run_at is None:
             return None
         failures = previous.consecutive_failures
         wait = float(interval)
         if failures > 0:
-            wait = self._schedule.failure_wait(failures, interval, previous.reason)
+            own = self._schedule.failures(previous.config_id) == failures
+            wait = self._schedule.failure_wait(
+                failures, interval, previous.reason, retryable=own or previous.state != "failing"
+            )
         # A replica whose clock runs ahead must not park a config for longer than one wait.
         return min(
             previous.last_run_at + timedelta(seconds=wait),
@@ -384,7 +400,7 @@ class ConnectorRunner:
             return classify_failure(reason_of(exc), failures + 1, hard=is_hard_failure(exc))
         finally:
             if built is not None:
-                await self._drain_hooks(config, built)
+                await self._drain_hooks(config, built, handle)
                 await built.http.aclose()
 
     async def _collect(self, connector: EstateConnector, built: BuiltRun) -> RunResult:
@@ -397,10 +413,22 @@ class ConnectorRunner:
             await built.event_sink.flush()
         return result
 
-    async def _drain_hooks(self, config: ConnectorConfig, built: BuiltRun) -> None:
-        """Run the async rotation hooks a resolver signal queued; nothing else schedules them."""
+    async def _drain_hooks(
+        self, config: ConnectorConfig, built: BuiltRun, handle: LeaseHandle
+    ) -> None:
+        """Run the async rotation hooks a resolver signal queued; nothing else schedules them.
+
+        The lease is no longer renewed here, so the hooks get one renewal interval and are not
+        run at all once the lease is lost: another runner owns the config then.
+        """
         try:
-            await built.ctx.credentials.drain_rotation_hooks()
+            handle.ensure()
+        except LeaseLostError:
+            return
+        try:
+            await asyncio.wait_for(
+                built.ctx.credentials.drain_rotation_hooks(), self._settings.lease_seconds / 3
+            )
         except Exception as exc:  # a connector's hook never changes the run's outcome
             _log.warning(
                 "connector rotation hook failed",

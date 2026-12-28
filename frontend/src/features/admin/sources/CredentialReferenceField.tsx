@@ -53,7 +53,7 @@ export function CredentialReferenceField({
           hint={
             value.kind === "key_vault_secret"
               ? "A reference only. Never paste a key, token or connection string."
-              : "Leave empty to use the system-assigned identity. Never paste a key or token."
+              : "Leave empty to use the system-assigned identity. On AKS, empty means the pod's workload identity (AZURE_CLIENT_ID). Never paste a key or token."
           }
         >
           <Input

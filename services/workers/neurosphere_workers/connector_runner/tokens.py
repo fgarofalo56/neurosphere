@@ -3,11 +3,12 @@
 ``ManagedIdentityTokens`` implements the SDK's vendor-free ``TokenSource``. It mints a token only
 when the config's credential kind is ``managed_identity`` AND the scope is one the descriptor
 declares in ``token_scopes``; anything else raises ``TokenRefusedError`` with a reason code before
-any credential object is built. The credential handling mirrors ``default_vault_token_provider``:
-``DefaultAzureCredential`` with the cloud's login authority and the credential's
-``managed_identity_client_id``. The blocking SDK call runs in a worker thread. The token is a
-``SecretValue``; no log line, status document, audit record or exception carries a token, a scope
-or the client id (every failure is the single reason ``connector_credential_unavailable``).
+any credential object is built. The credential is a ``ManagedIdentityCredential`` with the cloud's
+login authority and the reference's ``managed_identity_client_id``; it is never the default
+credential chain, which would pick up ambient credentials. The blocking SDK call runs in a worker
+thread. The token is a ``SecretValue``; no log line, status document, audit record or exception
+carries a token, a scope or the client id (every failure is the single reason
+``connector_credential_unavailable``).
 """
 
 from __future__ import annotations
@@ -22,18 +23,25 @@ from neurosphere_connector.vault import SecretValue
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
 from neurosphere_core.cloud import CloudName, profile_for
 
-from neurosphere_workers.connector_config.keyvault import (
-    CredentialFactory,
-    default_credential_factory,
-)
+from neurosphere_workers.connector_config.keyvault import CredentialFactory, WorkloadCredential
 from neurosphere_workers.connector_runner.reasons import SCOPE_NOT_DECLARED, TOKEN_UNAVAILABLE
 
-__all__ = ["CredentialFactory", "ManagedIdentityTokens", "default_credential_factory"]
+__all__ = ["CredentialFactory", "ManagedIdentityTokens", "managed_identity_factory"]
 
 #: A cached token is renewed this long before it expires.
 _RENEW_BEFORE_SECONDS: Final = 120
 #: A single token request is abandoned after this long.
 _TOKEN_TIMEOUT_SECONDS: Final = 30.0
+
+
+def managed_identity_factory(authority: str, client_id: str | None, /) -> WorkloadCredential:
+    """The managed identity itself: the system-assigned one when ``client_id`` is ``None``.
+
+    On AKS the SDK uses the pod's workload identity, ``AZURE_CLIENT_ID`` when no id is given.
+    """
+    from azure.identity import ManagedIdentityCredential
+
+    return ManagedIdentityCredential(client_id=client_id, authority=authority)
 
 
 class ManagedIdentityTokens:
@@ -58,7 +66,7 @@ class ManagedIdentityTokens:
         self._scopes = frozenset(descriptor.token_scopes)
         self._cloud = cloud
         self._clock = clock
-        self._factory = credential_factory or default_credential_factory
+        self._factory = credential_factory or managed_identity_factory
         self._cache: dict[str, tuple[SecretValue, float]] = {}
 
     def __repr__(self) -> str:

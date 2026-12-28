@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from neurosphere_connector import BindingEnvironment, ConnectorBinding, RunContext, RunResult
 from neurosphere_connector.vault import CredentialBroker
+from neurosphere_workers.connector_runner import RunnerSettings
 from neurosphere_workers.connector_runner.audit import EstateAuditor
 from neurosphere_workers.connector_runner.catalog_view import ScopedCatalogView
 from neurosphere_workers.connector_runner.context import _apply_binding, _FencedCreate
@@ -147,3 +149,42 @@ async def test_a_binding_create_port_is_type_checked_and_held_to_the_lease() -> 
     )
     with pytest.raises(TypeError):
         await _apply_binding(bad, _env(), None, handle)  # type: ignore[arg-type]
+
+
+async def test_a_hung_rotation_hook_does_not_hold_the_config_for_ever(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def hang(self: CredentialBroker) -> None:
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(CredentialBroker, "drain_rotation_hooks", hang)
+    world = World()
+    settings = RunnerSettings(jitter_percent=0, lease_seconds=3)  # one renewal interval is 1 s
+    runner = world.runner([make_descriptor()], [make_config()], settings=settings)
+    await asyncio.wait_for(run_once(runner), 10)
+    assert runner.in_flight == 0
+    status = await world.statuses.get(CUSTOMER, "cfg-a")
+    assert status is not None and status.state == "healthy"
+    failed = [r for r in caplog.records if "rotation hook" in r.getMessage()]
+    assert [getattr(r, "reason", None) for r in failed] == ["connector_run_timeout"]
+
+
+async def test_rotation_hooks_are_skipped_once_the_lease_is_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    drained: list[CredentialBroker] = []
+
+    async def drain(self: CredentialBroker) -> None:
+        drained.append(self)
+
+    monkeypatch.setattr(CredentialBroker, "drain_rotation_hooks", drain)
+    world = World()
+
+    async def collect(_ctx: RunContext) -> RunResult:
+        world.clock.advance(TTL.total_seconds() + 1)
+        return RunResult()
+
+    runner = world.runner([make_descriptor(collect=collect)], [make_config()])
+    await run_once(runner)
+    assert drained == []
+    assert await world.statuses.get(CUSTOMER, "cfg-a") is None

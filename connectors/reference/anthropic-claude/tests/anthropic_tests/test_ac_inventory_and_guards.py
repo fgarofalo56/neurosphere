@@ -239,3 +239,12 @@ async def test_a_persons_key_shows_the_key_id_and_a_service_key_keeps_its_name()
     await _connector().collect(ctx)
     names = {a["display_name"] for k, _, a in inventory.created if k == "workload_identity"}
     assert names == {"API key apikey_01SyntheticKey01", "build-pipeline"}
+
+
+async def test_a_key_with_no_known_owner_shows_the_key_id() -> None:
+    orphan = api_key(1, name="jane-laptop")
+    orphan["principal"] = orphan["created_by"] = None
+    ctx, _, inventory = context(Recorder(Vendor(keys=[orphan])))
+    await _connector().collect(ctx)
+    names = [a["display_name"] for k, _, a in inventory.created if k == "workload_identity"]
+    assert names == ["API key apikey_01SyntheticKey01"]

@@ -420,10 +420,11 @@ function credentialProblem(body: Record<string, unknown>): string | undefined {
       : "/body/credential/secret_uri: not a Key Vault secret reference";
   }
   if (c["kind"] === "managed_identity") {
-    return typeof c["managed_identity_client_id"] === "string" &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-        c["managed_identity_client_id"],
-      )
+    // Like the API: no client id means the system-assigned identity.
+    const id = c["managed_identity_client_id"] ?? null;
+    return id === null ||
+      (typeof id === "string" &&
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
       ? undefined
       : "/body/credential/managed_identity_client_id: not a client id";
   }

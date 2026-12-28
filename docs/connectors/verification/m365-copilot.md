@@ -131,8 +131,9 @@ run). No per-user, per-thread or per-agent row is emitted.
   fetched (OPEN). Because the windows are keyed on availability, an event that arrives late is in
   a later window and is not lost when the watermark passes an empty one, so no recent hours are
   held back (checked in the PRP-122 follow-up, #600). A window over the blob or page cap is read
-  again in halves down to 15 minutes and reported as one hour; only a 15-minute slice still over
-  the cap, or a first window that spends the whole request budget, is a recorded gap.
+  again in halves down to 15 minutes and reported as one hour, after every other window of the run
+  has been read. It is a recorded gap when a 15-minute slice is still over the cap, when a slice
+  cannot be read, or when the requests left for slices do not cover it.
 
 ## Rate limits
 
@@ -144,7 +145,8 @@ run). No per-user, per-thread or per-agent row is emitted.
 - Graph reports throttling and `Retry-After`: not fetched (OPEN). The connector never retries in
   process: on HTTP 429 it stops the run with reason `rate_limited` and a numeric `Retry-After`
   header, when present, only sets the runner's back-off (60 seconds when absent).
-- Per-run budget of the connector: at most 120 HTTP requests, 24 availability windows, 40
+- Per-run budget of the connector: at most 120 HTTP requests (of which at most 80 for reading
+  over-cap windows again in slices), 24 availability windows, 40
   blobs per window, 5 listing pages per window and 8 MiB per response.
 
 ## Cloud availability
@@ -190,6 +192,7 @@ scopes: `https://graph.microsoft.com/.default`, `https://manage.office.com/.defa
 | HTTP 429 | `rate_limited` | run stops, runner backs off |
 | Vendor 5xx, an unreadable body, an oversized body | `m365_vendor_error` | signal unavailable |
 | A window exceeding the blob or page cap | `audit_window_truncated` | the window is not emitted; the gap is counted and the watermark moves past it |
+| A resume point older than the 6-day lookback | `retention_gap` | the hours in between are not read |
 | Copilot Studio agent inventory | none read | coverage expects 3 signals (usage, audit, agent inventory) and the inventory is never counted as answered, so coverage is always partial. No agent is created. The Coverage page shows "agent inventory: not available" (delegated-only API). |
 
 Unknown is null in every metric, never 0. A partial read is never reported as complete.

@@ -113,7 +113,8 @@ is refused with `connector_credential_kind_unsupported`.
   `token_scopes`. An undeclared scope is refused with `connector_scope_not_declared`. Any failure
   to get a token is `connector_credential_unavailable`. No token, scope or client id is logged or
   stored. Give `managed_identity_client_id` for a user-assigned identity. Leave it out to use the
-  worker's system-assigned identity, which needs the vendor permissions granted to it. The hosted
+  worker's system-assigned identity, which needs the vendor permissions granted to it. On AKS,
+  leaving it out means the pod's workload identity, taken from `AZURE_CLIENT_ID`. The hosted
   profile has a system-assigned identity and grants it no vendor permission, and it does not run the
   `connector_runner`, `alerting` or `detections` roles.
 

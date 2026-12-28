@@ -7,7 +7,12 @@ import logging
 
 import pytest
 from neurosphere_connector import CoverageReport, RunContext, RunResult
-from neurosphere_core.errors import DependencyTransientError, ForbiddenError, RateLimitedError
+from neurosphere_core.errors import (
+    CapabilityUnavailableError,
+    DependencyTransientError,
+    ForbiddenError,
+    RateLimitedError,
+)
 from neurosphere_workers.connector_runner import RunnerSettings
 
 from .connector_runner_support import CUSTOMER, World, make_config, make_descriptor, run_once
@@ -409,3 +414,27 @@ async def test_an_unavailable_dependency_is_retried_on_the_backoff_not_the_inter
 def test_only_dependency_failures_get_the_short_retry(reason: str | None, short: bool) -> None:
     schedule = World().runner([make_descriptor()], [])._schedule
     assert schedule.failure_wait(1, 21600, reason) == (30.0 if short else 21600.0)
+
+
+async def test_a_non_retryable_error_named_unavailable_waits_the_interval() -> None:
+    calls: list[int] = []
+
+    async def collect(_ctx: RunContext) -> RunResult:
+        calls.append(1)
+        raise CapabilityUnavailableError("feature_unavailable")
+
+    world = World()
+    cfg = make_config(settings={"interval_seconds": 21600})
+    descriptor = make_descriptor(collect=collect)
+    runner = world.runner([descriptor], [cfg])
+    for expected in range(1, 5):
+        await run_once(runner)
+        assert len(calls) == expected
+        # Neither this runner nor a restarted one, which reads the stored status, runs it early.
+        world.clock.advance(21599)
+        await run_once(runner)
+        await run_once(world.runner([descriptor], [cfg]))
+        assert len(calls) == expected
+        world.clock.advance(1)
+    status = await _status(world)
+    assert status is not None and status.reason == "feature_unavailable"

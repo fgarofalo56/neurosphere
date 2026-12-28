@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import httpx
 import pytest
@@ -12,6 +13,7 @@ from neurosphere_workers.connector_config import (
     ConnectorCredentialUnavailableError,
     KeyVaultSecretReader,
 )
+from neurosphere_workers.connector_config.keyvault import default_credential_factory
 
 from .support import SECRET_VALUE, VAULT_URI
 
@@ -108,3 +110,15 @@ async def test_empty_or_malformed_value_is_unavailable() -> None:
         transport = httpx.MockTransport(lambda r, p=payload: httpx.Response(200, json=p))
         with pytest.raises(ConnectorCredentialUnavailableError):
             await _reader(transport).read(_ref())
+
+
+@pytest.mark.parametrize("client_id", [None, "6c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5"])
+def test_the_vault_reader_keeps_the_default_credential_chain(
+    monkeypatch: pytest.MonkeyPatch, client_id: str | None
+) -> None:
+    monkeypatch.setenv("AZURE_CLIENT_ID", "ambient")
+    built: list[dict[str, Any]] = []
+    monkeypatch.setattr("azure.identity.DefaultAzureCredential", lambda **kw: built.append(kw))
+    default_credential_factory("login.microsoftonline.com", client_id)
+    named = {} if client_id is None else {"managed_identity_client_id": client_id}
+    assert built == [{"authority": "login.microsoftonline.com", **named}]

@@ -29,7 +29,7 @@ __all__ = [
     "MAX_PAGES_PER_WINDOW",
     "MIN_SPLIT",
     "WindowResult",
-    "read_complete_window",
+    "read_split_window",
     "read_window",
 ]
 
@@ -49,6 +49,7 @@ class WindowResult:
     users: set[str] = field(default_factory=set)
     skipped_records: int = 0
     over_cap: bool = False  # truncated by the page or blob cap: a shorter window may fit
+    listed: int = 0  # blobs an over-cap window listed (at least this many)
 
     def add(self, other: WindowResult) -> None:
         self.blobs += other.blobs
@@ -72,7 +73,7 @@ def _on_manage_host(url: str, prefix: str) -> bool:
     )
 
 
-async def read_complete_window(
+async def read_split_window(
     http: httpx.AsyncClient,
     token: SecretValue,
     budget: Budget,
@@ -80,19 +81,26 @@ async def read_complete_window(
     start: datetime,
     end: datetime,
     pseudonymize: Pseudonymizer,
+    *,
+    listed: int,
 ) -> WindowResult:
-    """``read_window``, halving a window that is over a cap and adding the halves up.
+    """A window ``read_window`` found over a cap, read as two halves (each split again if needed).
 
-    The result covers ``start`` to ``end`` as one window. It stays ``truncated`` when a
-    :data:`MIN_SPLIT` slice is still over the cap, and carries the ``reason`` of a failed read.
+    The halves are added up, so the result covers ``start`` to ``end`` as one window. It is
+    ``truncated`` when a :data:`MIN_SPLIT` slice is still over the cap, or when ``budget`` cannot
+    pay for two listings and the ``listed`` blobs (nothing is requested then), and carries the
+    ``reason`` of a failed read.
     """
-    found = await read_window(http, token, budget, tenant_id, start, end, pseudonymize)
-    if not found.over_cap or end - start <= MIN_SPLIT:
-        return found
+    if end - start <= MIN_SPLIT or budget.remaining < listed + 2:
+        return WindowResult(truncated=True)
     middle = start + (end - start) / 2
     total = WindowResult()
     for low, high in ((start, middle), (middle, end)):
-        part = await read_complete_window(http, token, budget, tenant_id, low, high, pseudonymize)
+        part = await read_window(http, token, budget, tenant_id, low, high, pseudonymize)
+        if part.over_cap:
+            part = await read_split_window(
+                http, token, budget, tenant_id, low, high, pseudonymize, listed=part.listed
+            )
         if part.reason is not None or part.truncated:
             return part
         total.add(part)
@@ -115,7 +123,7 @@ async def read_window(
     pages = 0
     while next_url is not None:
         if pages >= MAX_PAGES_PER_WINDOW:
-            result.over_cap = not result.truncated
+            result.over_cap, result.listed = not result.truncated, len(uris)
             result.truncated = True
             return result
         reply: Reply = await get(http, next_url, token, budget)
@@ -143,7 +151,7 @@ async def read_window(
             return result
         next_url = reply.next_page
     if result.truncated or len(uris) > MAX_BLOBS_PER_WINDOW:
-        result.over_cap = not result.truncated
+        result.over_cap, result.listed = not result.truncated, len(uris)
         result.truncated = True
         return result
     result.blobs = len(uris)
