@@ -275,7 +275,7 @@ def test_mapped_token_is_applied_and_audited_end_to_end(monkeypatch: pytest.Monk
     assert records[0].operation == "identity.claim_role_applied"
     stats = claim_mapping_stats(composed.app.state)
     assert stats is not None
-    assert stats.snapshot()["applied"] == 3
+    assert stats.snapshot()["applied"] == 1  # grants, not requests (#336)
 
 
 def test_missing_audit_repository_answers_503(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -390,8 +390,9 @@ def test_local_issuer_is_mappable_only_in_local(env: str, allowed: bool) -> None
     assert options["allow_dev_issuer"] is allowed
 
 
+@pytest.mark.parametrize("env", ["dev", "test", "staging", "prod"])
 def test_outside_local_the_composed_deriver_refuses_the_local_issuer(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, env: str
 ) -> None:
     monkeypatch.setattr(
         "neurosphere_api.runtime.compose.refuse_overrides_outside_local", lambda *_: None
@@ -401,7 +402,7 @@ def test_outside_local_the_composed_deriver_refuses_the_local_issuer(
         "NS_AUTH_PSEUDONYM_KEY_REFERENCE", "https://ns-test-kv.vault.azure.net/secrets/pseudonym"
     )
     monkeypatch.setenv("NS_AUTH_ROLE_MAPPINGS", _mapping())
-    settings = Settings(env="dev", cloud=CloudName.COMMERCIAL)
+    settings = Settings(env=env, cloud=CloudName.COMMERCIAL)  # pyright: ignore[reportArgumentType]
     composed, captured = _compose(settings=settings)
     assert composed.registry.get("authz").state == "ok"
     assert captured.mapping is not None

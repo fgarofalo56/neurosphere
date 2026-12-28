@@ -17,6 +17,8 @@ from .runtime_helpers import configure_auth_env
 _API = Path(__file__).resolve().parents[2] / "neurosphere_api"
 _COMPOSITION_FILES = [*sorted((_API / "runtime").rglob("*.py")), _API / "main.py"]
 _FORBIDDEN = re.compile(r"DevIssuer|dev_issuer|StandIn")
+#: What the authorization package may say about it (#337): one option, local only.
+_ALLOWED_IN_AUTHZ = {"claim_audit.py": ['"allow_dev_issuer": env == "local",']}
 
 
 def test_composition_sources_name_no_test_issuer() -> None:
@@ -29,8 +31,17 @@ def test_composition_sources_name_no_test_issuer() -> None:
     assert offenders == {}
 
 
+def test_the_authorization_package_names_it_only_to_refuse_it_outside_local() -> None:
+    found: dict[str, list[str]] = {}
+    for path in sorted((_API / "authz").rglob("*.py")):
+        lines = [s.strip() for s in path.read_text("utf-8").splitlines() if _FORBIDDEN.search(s)]
+        if lines:
+            found[path.name] = lines
+    assert found == _ALLOWED_IN_AUTHZ
+
+
 def test_composition_never_imports_the_dev_issuer_module() -> None:
-    for path in _COMPOSITION_FILES:
+    for path in [*_COMPOSITION_FILES, *sorted((_API / "authz").rglob("*.py"))]:
         tree = ast.parse(path.read_text("utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module:

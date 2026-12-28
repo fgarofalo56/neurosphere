@@ -12,14 +12,15 @@ each token that results in a mapped role appends ONE ``identity.claim_role_appli
   for the group (the audit metadata guard refuses GUID-shaped values anyway).
 
 "Once per token" is per process (PRP-138 clarification 13): a bounded cache keyed by principal,
-token issued-at and the sorted entry ids. A key is remembered only AFTER the append succeeded, so
-a failed write is retried on the next request. A missing audit repository or a failed append
-raises; the deriver turns that into 503 ``audit_write_failed`` (fail closed, never an allow).
+token issued-at and expiry, and the sorted entry ids. A key is remembered only AFTER the append
+succeeded, so a failed write is retried on the next request. A missing audit repository or a failed
+append raises; the deriver turns that into 503 ``audit_write_failed`` (fail closed, never an allow).
 
 :class:`ClaimMappingStats` holds in-process counters (counts only; no ids, values or principals):
-``applied`` (grants applied), ``groups_overage`` (tokens with a group overage indicator) and
-``unmatched_values`` (role or group values of a bound token that no entry maps). The authz builder
-installs it on ``app.state`` only when a mapping is configured; ``current_derivation`` feeds it.
+``applied`` (grants recorded, once per token like the audit record), ``groups_overage`` (tokens with
+a group overage indicator) and ``unmatched_values`` (role or group values of a bound token that no
+entry maps). The authz builder installs it on ``app.state`` only when a mapping is configured;
+``current_derivation`` feeds it.
 """
 
 from __future__ import annotations
@@ -68,7 +69,7 @@ _MAX_DETAIL: Final = 128
 _ENTITY_DOMAIN: Final = "domain"
 _CORRELATION_PREFIX: Final = "corr-"
 
-_SeenKey = tuple[str, int, tuple[str, ...]]
+_SeenKey = tuple[str, int, int, tuple[str, ...]]
 
 
 class ClaimMappingStats:
@@ -208,11 +209,15 @@ class ClaimGrantAuditObserver:
         self._lock = threading.Lock()
 
     def _key(
-        self, scope: IdentityScope, grants: tuple[ClaimGrant, ...], issued_at: datetime
+        self,
+        scope: IdentityScope,
+        grants: tuple[ClaimGrant, ...],
+        issued_at: datetime,
+        expires_at: datetime,
     ) -> _SeenKey:
         principal = scope.to_contract().principal.principal_pseudonym
         entries = tuple(sorted({grant.entry_id for grant in grants}))
-        return (str(principal), _epoch(issued_at), entries)
+        return (str(principal), _epoch(issued_at), _epoch(expires_at), entries)
 
     def _already_audited(self, key: _SeenKey) -> bool:
         with self._lock:
@@ -242,9 +247,7 @@ class ClaimGrantAuditObserver:
     ) -> None:
         if not grants:
             return
-        if self._stats is not None:
-            self._stats.add(ClaimMappingStats.APPLIED, len(grants))
-        key = self._key(scope, grants, issued_at)
+        key = self._key(scope, grants, issued_at, expires_at)
         if self._already_audited(key):
             return
         repository = self._repository()
@@ -269,3 +272,5 @@ class ClaimGrantAuditObserver:
         )
         await repository.append(chain, draft)
         self._remember(key)
+        if self._stats is not None:
+            self._stats.add(ClaimMappingStats.APPLIED, len(grants))
