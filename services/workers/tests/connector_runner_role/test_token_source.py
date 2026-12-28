@@ -18,7 +18,10 @@ from neurosphere_workers.connector_runner.reasons import (
     TOKEN_UNAVAILABLE,
     reason_of,
 )
-from neurosphere_workers.connector_runner.tokens import ManagedIdentityTokens
+from neurosphere_workers.connector_runner.tokens import (
+    ManagedIdentityTokens,
+    default_credential_factory,
+)
 
 from .connector_runner_support import (
     CUSTOMER,
@@ -211,3 +214,19 @@ async def test_a_run_context_built_by_the_runner_exposes_tokens() -> None:
     await run_once(world.runner([make_descriptor(collect=collect)], [make_config()]))
     assert isinstance(seen[0], ManagedIdentityTokens)
     assert repr(seen[0]) == "ManagedIdentityTokens(...)"
+
+
+async def test_no_client_id_means_the_system_assigned_identity() -> None:
+    factory = Factory(FakeClock())
+    config = _with(CredentialReference.model_validate({"kind": "managed_identity"}))
+    await _tokens(config, factory).get(SCOPE)
+    assert factory.calls[0]["client_id"] is None
+
+
+def test_the_default_credential_names_no_client_id_when_none_is_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[dict[str, Any]] = []
+    monkeypatch.setattr("azure.identity.DefaultAzureCredential", lambda **kw: built.append(kw))
+    default_credential_factory("login.microsoftonline.com", None)
+    assert built == [{"authority": "login.microsoftonline.com"}]

@@ -207,7 +207,6 @@ def _check_credential(
     if kind not in accepted_kinds:
         raise _kind_not_enabled(pointer, "this credential kind is not enabled here")
     has_uri = node.get("secret_uri") is not None
-    has_mi = node.get("managed_identity_client_id") is not None
     present = {m for m in _CREDENTIAL_KEYS - {"kind"} if node.get(m) is not None}
     if kind == "key_vault_secret":
         if not has_uri or present != {"secret_uri"}:
@@ -216,8 +215,9 @@ def _check_credential(
         if cloud is not None and not host.endswith(_VAULT_SUFFIX[cloud]):
             raise _refuse(f"{pointer}/secret_uri", "vault is not on the deployment cloud")
     elif kind == "managed_identity":
-        if not has_mi or present != {"managed_identity_client_id"}:
-            raise _refuse(pointer, "managed_identity needs managed_identity_client_id only")
+        # No client id means the workload's system-assigned identity.
+        if present - {"managed_identity_client_id"}:
+            raise _refuse(pointer, "managed_identity takes managed_identity_client_id only")
     else:
         # PRP-86 kinds: exact members and the per-kind identifier grammar. Imported here, not at
         # module level: references imports this module (CloudName), so a top-level import cycles.

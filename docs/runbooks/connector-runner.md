@@ -112,7 +112,10 @@ is refused with `connector_credential_kind_unsupported`.
 - `managed_identity`: the runner mints a token only for a scope the descriptor declares in its
   `token_scopes`. An undeclared scope is refused with `connector_scope_not_declared`. Any failure
   to get a token is `connector_credential_unavailable`. No token, scope or client id is logged or
-  stored.
+  stored. Give `managed_identity_client_id` for a user-assigned identity. Leave it out to use the
+  worker's system-assigned identity, which needs the vendor permissions granted to it. The hosted
+  profile has a system-assigned identity and grants it no vendor permission, and it does not run the
+  `connector_runner`, `alerting` or `detections` roles.
 
 A connector that emits events also needs a producer registered in the producer admin page. Without
 one the posts are rejected (`events_rejected`).
