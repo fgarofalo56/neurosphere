@@ -1,0 +1,42 @@
+# Reference OpenTelemetry Collector config for NeuroSphere on AWS (PRP-95 item 5).
+# NeuroSphere sends OTLP/HTTP here (NS_TELEMETRY_EXPORTER=otlp,
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318). Traces go to AWS X-Ray and metrics to
+# Amazon CloudWatch. No credential is written here: the exporters use the AWS SDK default chain
+# (the pod's workload identity).
+# Image: otel/opentelemetry-collector-contrib:0.165.0 (the tag docker-compose.yml pins).
+# Component names verified 2026-12-28; sources in docs/reference/model-providers.md.
+# Not run against AWS (OPEN).
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch:
+
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+  awsemf:
+    region: ${env:AWS_REGION}
+    namespace: NeuroSphere
+    log_group_name: /neurosphere/metrics
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [awsemf]

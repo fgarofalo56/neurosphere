@@ -1,0 +1,37 @@
+# Reference OpenTelemetry Collector config for NeuroSphere on Google Cloud (PRP-95 item 5).
+# NeuroSphere sends OTLP/HTTP here (NS_TELEMETRY_EXPORTER=otlp,
+# OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318). Traces and metrics go to Cloud Trace and
+# Cloud Monitoring. No credential is written here: the exporter uses Application Default
+# Credentials (the pod's workload identity) and takes the project from them.
+# Image: otel/opentelemetry-collector-contrib:0.165.0 (the tag docker-compose.yml pins).
+# Component names verified 2026-12-28; sources in docs/reference/model-providers.md.
+# Not run against Google Cloud (OPEN).
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 25
+  batch:
+
+exporters:
+  googlecloud:
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [googlecloud]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [googlecloud]
