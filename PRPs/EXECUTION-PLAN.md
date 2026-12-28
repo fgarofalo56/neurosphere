@@ -58,14 +58,6 @@ on a red `main`.
 
 ## Waves and merge order
 
-### W33
-
-| Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
-|---|---|---|---|---|---|---|---|
-| 1 | [PRP-136: Governance live gates campaign (operator-attended)](backlog/PRP-136-governance-live-gates-campaign.md) | sonnet | required | none | PRP-135, PRP-64 | - | `prp-136-governance-live-gates` |
-
-Gate before the next wave: Every Azure and governance live gate has evidence or is recorded OPEN with its reason.
-
 ### W36
 
 | Merge | PRP | Model | Review | Blocked by | Serial-after items | Holds stack | Branch |
@@ -106,9 +98,6 @@ Gate before the next wave: No Azure import remains outside adapter modules; the 
 
 ```mermaid
 flowchart LR
-  subgraph W33
-    P136["PRP-136"]
-  end
   subgraph W36
     P93["PRP-93"]
     P95["PRP-95"]
@@ -156,14 +145,6 @@ A Tier-1 file has one owner per wave. Any other PRP touches it only in a `[seria
 ## Kickoff prompts
 
 Paste one into a fresh Claude Code session started at the repo root.
-
-### PRP-136 (W33)
-
-```text
-/prp:prp-execute PRPs/backlog/PRP-136-governance-live-gates-campaign.md
-
-Context for this run: wave W33 of PRPs/EXECUTION-PLAN.md, branch prp-136-governance-live-gates cut from origin/main, implementer model sonnet, review required. Read PRPs/reference/parallel-build-reference.md first, then the PRP. You hold the compose stack for this wave. Edit only the files in the PRP's Ownership block; add lines only to Tier-2 registries; leave Tier-3 generated files for the final close-out commit after rebasing on main. Do any [serial-after] item only after the named PRP has merged. No live or paid call without NS_LIVE_APPROVED=1 and my approval in this session; record what did not run as OPEN. Finish with the PRP's Validation gates, show their output, open the PR and report what works, what is partial and what is open.
-```
 
 ### PRP-93 (W36)
 
