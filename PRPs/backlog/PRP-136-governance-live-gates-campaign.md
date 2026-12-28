@@ -301,7 +301,7 @@ Product code, new scripts (a gate-script fix only), a CI job that runs live gate
 - OPEN gates: G04 (estate connectors), G06 (hosted capture), G17 (enforcement), G18, G19, G20, G21; Government everywhere; AWS and GCP out of scope.
 - Teardown (2026-12-28):
   - Deleted: test user `ns-steward-b`; user-assigned identity `nsdemo-workers-connectors-uami`; the six connector configs created for the run; the policy-store rows for the worker, `steward-b` and the owner on the test domain.
-  - Revoked: the five read permissions on the workers' system-assigned identity.
+  - Revoked: the five read permissions the owner granted to the workers' system-assigned identity before the first connector attempt (that identity could not be used by the connectors, so the same five were then granted to the user-assigned identity, which is deleted).
   - Removed: `connector_runner` from the hosted `NS_WORKER_ROLES`.
   - Retained on purpose: `NS_WORKER_OBJECT_ID` on the API site (the fix for defect 3; the next Bicep deploy removes it); the seeded north-star objects (for the rerun).
   - Left in a changed state: the `actions` worker role is OFF on hosted, by the owner's decision, because one `capture_policy_change` intent on the test domain is stuck in `executing` and restarting the role restarts its retry loop. Approved actions do not execute on hosted until the executor fix is deployed and the role is restored.

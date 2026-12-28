@@ -30,4 +30,4 @@ Not examined, because no run got to Graph: nesting, `servicePrincipalType` for m
 
 ## Teardown
 
-The config, the user-assigned identity and its permissions are removed at close-out (listed in the PRP's Execution state). Government: OPEN, no run.
+The config, the user-assigned identity and its permissions were removed at close-out on 2026-12-28 (listed in the PRP's completion note). Government: OPEN, no run.
