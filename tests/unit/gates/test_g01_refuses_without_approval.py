@@ -34,6 +34,8 @@ REUSED_APIM = (
 FAKE_JWT = "eyJ" + uuid.uuid4().hex + ".eyJ" + uuid.uuid4().hex + "." + uuid.uuid4().hex
 # No slash: one test appends the key to an ARM id, and a random `//` makes that id invalid.
 FAKE_KEY = "AccountKey=" + base64.b64encode(os.urandom(46)).decode().replace("/", "+")
+# These bytes encode to runs of slashes, the draw that used to break the id; tried on every run.
+FIXED_KEY = "AccountKey=" + base64.b64encode(b"ABCDEF" + b"\xff" * 40).decode().replace("/", "+")
 
 
 def _load() -> ModuleType:
@@ -301,9 +303,10 @@ def test_no_credential_value_reaches_evidence(tmp_path: Path) -> None:
         assert "ops@example.invalid" not in text
 
 
-def test_scrubber_fails_the_run_on_secret_in_whitelisted_field(tmp_path: Path) -> None:
+@pytest.mark.parametrize("key", [FAKE_KEY, FIXED_KEY], ids=["random", "all-plus"])
+def test_scrubber_fails_the_run_on_secret_in_whitelisted_field(tmp_path: Path, key: str) -> None:
     fake = FakeAz()
-    fake.resources[0]["id"] = KV_ID + "/" + FAKE_KEY  # whitelisted field carrying a secret
+    fake.resources[0]["id"] = KV_ID + "/" + key  # whitelisted field carrying a secret
     assert _run(fake, tmp_path) != 0
     path, ev = _evidence(tmp_path)
     assert ev["result"] == "FAIL"

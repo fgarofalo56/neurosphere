@@ -195,6 +195,7 @@ nav:
       - reference/mcp.md
       - reference/sdk-python.md
       - reference/sdk-ts.md
+      - reference/model-providers.md
   - Operations:
       - ops/dr-runbook.md
       - ops/slo.md

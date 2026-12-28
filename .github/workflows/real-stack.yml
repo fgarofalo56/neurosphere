@@ -17,6 +17,7 @@ on:
       - "scripts/sandbox/**"
       - "sandbox/**"
       - "tests/integration/real_stack/**"
+      - "tests/integration/ingestion/**"
       - "services/**"
       - "packages/**"
       - "connectors/**"
@@ -56,6 +57,10 @@ jobs:
         run: docker compose up -d --wait
       - name: Real-stack pytest suites
         run: uv run pytest -q -m integration tests/integration/real_stack
+      # Issue #523: no other job runs these. Each module restarts the Event Hubs emulator, so they
+      # run after the real-stack suites.
+      - name: Ingestion pipeline suites
+        run: uv run pytest -q -m integration tests/integration/ingestion
       - name: Emulator logs (on failure)
         if: failure()
         run: docker compose logs --no-color --tail 400

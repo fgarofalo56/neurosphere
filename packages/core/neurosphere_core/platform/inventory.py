@@ -80,6 +80,7 @@ def _spec(
 _PG = "PostgreSQL store"
 _CS = "neurosphere_core."
 _PGS = "neurosphere_adapters_postgres.foundation."
+_MODELS = "neurosphere_adapters_models."
 
 PORTS: tuple[PortSpec, ...] = (
     _spec(
@@ -351,6 +352,11 @@ PORTS: tuple[PortSpec, ...] = (
         ),
         owner="PRP-95",
         what="OpenAI-compatible, Bedrock or Vertex model adapter",
+        portable=(
+            _MODELS + "openai_compatible.OpenAICompatibleAdapter",
+            _MODELS + "bedrock.BedrockAdapter",
+            _MODELS + "vertex.VertexAdapter",
+        ),
         required=False,
     ),
     _spec(
@@ -360,6 +366,10 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "evaluation.endpoint_judge.EndpointJudge",),
         owner="PRP-95",
         what="endpoint judge",
+        portable=(
+            _CS + "evaluation.endpoint_judge.EndpointJudge",
+            _MODELS + "bedrock.BedrockJudge",
+        ),
         required=False,
     ),
     _spec(
@@ -369,6 +379,7 @@ PORTS: tuple[PortSpec, ...] = (
         (_CS + "observability.telemetry._azure_exporters",),
         owner="PRP-95",
         what="OTLP exporter",
+        portable=(_CS + "observability.telemetry.otlp_exporters",),
         required=False,
     ),
     _spec(
@@ -391,6 +402,7 @@ PORTS: tuple[PortSpec, ...] = (
         ),
         owner="PRP-95",
         what="PostgreSQL analytics dialect",
+        portable=(_CS + "analytics.postgres.adapter.PostgresAnalytics",),
         required=False,
     ),
 )
