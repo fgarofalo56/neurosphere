@@ -62,8 +62,10 @@ SAMPLES: dict[str, Template] = {
     "delete": lambda b, p, d: b.delete(p, d["id"], if_match=ETAG),
     "query": lambda b, p, d: b.query(p, FULL_QUERY),
     "query_partitions": lambda b, p, d: b.query_partitions([p, p], FULL_QUERY),
+    "count": lambda b, p, d: b.count(p, FULL_QUERY),
 }
-CROSS_PARTITION = "query_across_partitions"
+#: Each has its own test: they do not bind every partition column.
+CROSS_PARTITION = {"query_across_partitions", "query_customer", "query_everything"}
 NOT_TEMPLATES = {"partition_values"}
 
 
@@ -98,7 +100,7 @@ def test_every_template_is_enumerated() -> None:
         for name, _ in inspect.getmembers(StatementBuilder, inspect.isfunction)
         if not name.startswith("_")
     }
-    assert public == set(SAMPLES) | {CROSS_PARTITION} | NOT_TEMPLATES
+    assert public == set(SAMPLES) | CROSS_PARTITION | NOT_TEMPLATES
 
 
 def test_sql_is_written_only_in_the_builder() -> None:
@@ -178,6 +180,52 @@ def test_the_cross_partition_template_binds_cloud_and_customer() -> None:
     assert "(t.\"doc\" -> 'customer_id') = $1::jsonb" in statement.sql
     assert "(t.\"doc\" -> 'cloud') = $2::jsonb" in statement.sql
     assert "cust-a" not in statement.sql
+
+
+def test_the_customer_wide_template_binds_the_customer() -> None:
+    builder = _builder(table_for(container_spec("interaction_index")))
+    statement = builder.query_customer("cust-a", FULL_QUERY)
+    assert statement.args[0] == "cust-a"
+    assert 'WHERE t."customer_id" = $1 AND ' in statement.sql
+    assert "cust-a" not in statement.sql
+    with pytest.raises(ValueError, match="not partitioned by customer"):
+        _builder(table_for(container_spec("price_snapshots"))).query_customer("a", FULL_QUERY)
+    with pytest.raises(InvalidSchemaError):
+        builder.query_customer("", FULL_QUERY)
+
+
+@pytest.mark.parametrize("method", ["query_customer", "query_everything"])
+async def test_a_wider_read_is_refused_unless_the_collection_opts_in(method: str) -> None:
+    collection = _collection("interaction_index")
+    with pytest.raises(ValueError, match="cross-partition"):
+        if method == "query_customer":
+            await collection.query_customer("a", FULL_QUERY)
+        else:
+            await collection.query_everything(FULL_QUERY)
+
+
+def test_range_containment_and_keyset_values_are_bound() -> None:
+    builder = _builder(table_for(container_spec("policy")))
+    hostile = "x'; DROP TABLE policy; --"
+    query = PgQuery(
+        limit=3,
+        compare=(("kind", ">=", hostile),),
+        present=("status",),
+        contains=(("kind", [hostile]),),
+        order="status",
+        after_key=(hostile, hostile),
+    )
+    statement = builder.query({"customer_id": "a"}, query)
+    assert hostile not in statement.sql
+    assert statement.args.count(hostile) == 3 and [hostile] in statement.args
+    assert "(t.\"doc\" -> 'kind') @> $" in statement.sql
+    for bad in ("DROP", "status' --"):
+        with pytest.raises(ValueError, match="allowlisted"):
+            builder.query({"customer_id": "a"}, PgQuery(limit=1, compare=((bad, "<", "v"),)))
+    with pytest.raises(ValueError, match="comparison"):
+        PgQuery(limit=1, compare=(("kind", "=1 OR", "v"),))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="requires order"):
+        PgQuery(limit=1, after_key=("a", "b"))
 
 
 def test_text_order_uses_the_c_collation() -> None:

@@ -136,6 +136,11 @@ class PgDatabase:
     def schema(self) -> str:
         return self._settings.db_schema
 
+    @property
+    def loop(self) -> asyncio.AbstractEventLoop | None:
+        """The loop the pool is bound to, once something has used it."""
+        return self._loop
+
     def _loop_lock(self) -> asyncio.Lock:
         """The open/close lock of the loop this object is bound to (bound on first use)."""
         running = asyncio.get_running_loop()

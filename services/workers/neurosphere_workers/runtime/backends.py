@@ -48,6 +48,7 @@ __all__ = [
     "IngestionStores",
     "PipelineConstructors",
     "PlatformControlBackends",
+    "PolicyEvalBackends",
     "WorkerBackendContext",
     "WorkerBackendRegistry",
     "WorkerBackends",
@@ -115,6 +116,20 @@ class WorkerPortName(StrEnum):
     #: PRP-117. ``(lease store, status repository, usage repository)`` of ``connector_runner``
     #: over one database (containers ``connector_status`` and ``estate_usage``).
     estate_stores = "worker_estate_stores"
+    #: PRP-90. A document client of the caller's own (sync; nothing is provisioned).
+    own_documents = "worker_own_documents"
+    #: The notification outbox store over ``documents``.
+    notification_outbox = "worker_notification_outbox"
+    #: The interaction index store over ``documents``.
+    interaction_index = "worker_interaction_index"
+    #: ``(catalog backend, ledger backend)`` of the lifecycle targets (options ``db``, ``cloud``,
+    #: ``customer_id``).
+    lifecycle_documents = "worker_lifecycle_documents"
+    #: The stores of the ``policy_eval`` role (see :class:`PolicyEvalBackends`).
+    policy_eval_backends = "worker_policy_eval_backends"
+    #: The platform offers the workload's Azure identity. Roles that read Key Vault, ARM or an
+    #: Azure AI project ask for it; only Azure registers it, so they refuse elsewhere.
+    azure_workload_identity = "worker_azure_workload_identity"
 
 
 AnyPort = PortName | WorkerPortName
@@ -179,6 +194,19 @@ class PlatformControlBackends:
     snapshots: Any
     violations: Any
     catalog: Any
+    metrics: Any
+
+
+@dataclass(frozen=True)
+class PolicyEvalBackends:
+    """The stores the ``policy_eval_backends`` port returns (the role composes them)."""
+
+    catalog: Any
+    policies: Any
+    statuses: Any
+    violations: Any
+    exceptions: Any
+    bindings: Any
     metrics: Any
 
 

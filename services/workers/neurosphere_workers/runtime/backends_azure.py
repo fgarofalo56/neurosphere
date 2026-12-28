@@ -40,6 +40,8 @@ from neurosphere_core.aggregates.cosmos import CosmosAggregateStore
 from neurosphere_core.audit.cosmos_store import CosmosAuditStore
 from neurosphere_core.auth.revocation import CosmosRevocationStore
 from neurosphere_core.auth.scope import CosmosPolicyRepository
+from neurosphere_core.catalog.lifecycle_delete import CatalogLifecycleBackend
+from neurosphere_core.catalog.partitioning import PartitionKeyShape
 from neurosphere_core.catalog.repo.cosmos import CosmosCatalogRepository
 from neurosphere_core.catalog.review_queue_cosmos import CosmosReviewQueue
 from neurosphere_core.clients import (
@@ -62,12 +64,14 @@ from neurosphere_core.gateway import CosmosGatewayStore, create_gateway_containe
 from neurosphere_core.hitl_cosmos.store import CosmosDecisionStore, CosmosHitlStore
 from neurosphere_core.interactions import BlobInteractionContent, CosmosInteractionIndex
 from neurosphere_core.ledger.cosmos import CosmosLedgerStore
+from neurosphere_core.ledger.lifecycle_delete import LedgerLifecycleBackend
 from neurosphere_core.lifecycle.cosmos import (
     CosmosHoldRegistry,
     CosmosMappingStore,
     CosmosRequestQueue,
 )
 from neurosphere_core.lifecycle.jobs import CosmosJobStore
+from neurosphere_core.notifications.cosmos_store import CosmosOutboxStore as CosmosOutboxRows
 from neurosphere_core.platform import azure as core_azure
 from neurosphere_core.platform.azure.context import AzureBackendContext
 from neurosphere_core.platform.azure.objectstore import AzureBlobObjectStore
@@ -97,6 +101,7 @@ from neurosphere_workers.runtime.backends import (
     IngestionStores,
     PipelineConstructors,
     PlatformControlBackends,
+    PolicyEvalBackends,
     WorkerBackendRegistry,
     WorkerPortName,
     check_options,
@@ -602,15 +607,15 @@ def _evaluation_store(ctx: BackendContext) -> object:
 
 def _admin_config(ctx: BackendContext) -> object:
     """The stored-settings repository: over the shared client, else over a client of its own."""
-    options = _options(ctx, ("shared", "cosmos_account"), "admin_config")
+    options = _options(ctx, ("shared", "cosmos_account", "cloud", "client_factory"), "admin_config")
     azure = _azure(ctx)
     if options.get("shared"):
         client = azure.cosmos_client()
     else:
-        client = create_cosmos_client(
-            ctx.settings, lifetime=_lifetime(ctx), account=options.get("cosmos_account")
-        )
-    return CosmosAdminConfigRepository.from_client(client, database=azure.database_name())
+        make = options.get("client_factory") or create_cosmos_client
+        client = make(ctx.settings, lifetime=_lifetime(ctx), account=options.get("cosmos_account"))
+    named = {"cloud": options["cloud"]} if "cloud" in options else {}
+    return CosmosAdminConfigRepository.from_client(client, database=azure.database_name(), **named)
 
 
 def _platform_control_backends(ctx: BackendContext) -> object:
@@ -644,6 +649,75 @@ def _platform_control_backends(ctx: BackendContext) -> object:
         catalog=CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
         metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
     )
+
+
+def _own_documents(ctx: BackendContext) -> object:
+    """A Cosmos client of the caller's own, from the factory the caller's module names."""
+    options = _options(ctx, ("cosmos_account", "client_factory"), "own_documents")
+    make = options.get("client_factory") or create_cosmos_client
+    return make(ctx.settings, lifetime=_lifetime(ctx), account=options.get("cosmos_account"))
+
+
+def _notification_outbox(ctx: BackendContext) -> object:
+    _options(ctx, (), "notification_outbox")
+    azure = _azure(ctx)
+    return CosmosOutboxRows.from_client(azure.cosmos_client(), database=azure.database_name())
+
+
+def _interaction_index(ctx: BackendContext) -> object:
+    _options(ctx, (), "interaction_index")
+    azure = _azure(ctx)
+    return CosmosInteractionIndex.from_client(azure.cosmos_client(), database=azure.database_name())
+
+
+def _lifecycle_documents(ctx: BackendContext) -> object:
+    options = _options(ctx, ("db", "cloud", "customer_id"), "lifecycle_documents")
+    db = options["db"]
+    return (
+        CatalogLifecycleBackend(
+            db.get_container_client(_CATALOG_CONTAINER),
+            shape=PartitionKeyShape.FLAT_DOMAIN,
+            cloud=options["cloud"],
+            customer_id=options["customer_id"],
+        ),
+        LedgerLifecycleBackend(
+            db.get_container_client(_LEDGER_CONTAINER), customer_id=options["customer_id"]
+        ),
+    )
+
+
+def _policy_eval_backends(ctx: BackendContext) -> object:
+    """The Cosmos stores of the ``policy_eval`` role."""
+    options = _options(ctx, ("db", "cloud"), "policy_eval_backends")
+    from neurosphere_core.governance.policy import (
+        CosmosBindingStore,
+        CosmosEvaluationStatusStore,
+        CosmosExceptionStore,
+        CosmosPolicyDefinitionStore,
+        CosmosViolationStore,
+    )
+
+    azure = _azure(ctx)
+    client, database, db = azure.cosmos_client(), azure.database_name(), options["db"]
+    return PolicyEvalBackends(
+        catalog=CosmosCatalogRepository(db.get_container_client(_CATALOG_CONTAINER)),
+        policies=CosmosPolicyDefinitionStore.from_client(client, database=database),
+        statuses=CosmosEvaluationStatusStore.from_client(client, database=database),
+        violations=CosmosViolationStore.from_client(client, database=database),
+        exceptions=CosmosExceptionStore.from_client(client, database=database),
+        bindings=CosmosBindingStore(
+            CosmosAdminConfigRepository.from_client(
+                client, database=database, cloud=options["cloud"]
+            )
+        ),
+        metrics=CosmosAggregateStore(db.get_container_client(_AGGREGATES_CONTAINER)),
+    )
+
+
+def _azure_workload_identity(ctx: BackendContext) -> object:
+    """A marker port: roles ask ``supports``; building it gives the default credential."""
+    _options(ctx, (), "azure_workload_identity")
+    return new_credential(ctx.settings.cloud_profile.login_host)
 
 
 def new_credential(authority: str, **options: Any) -> Any:
@@ -845,3 +919,9 @@ def register(registry: WorkerBackendRegistry) -> None:
     registry.register(target, WorkerPortName.billing_reader, _billing_reader)
     registry.register(target, WorkerPortName.azure_monitor_poller, _azure_monitor_poller)
     registry.register(target, WorkerPortName.estate_stores, _estate_stores)
+    registry.register(target, WorkerPortName.own_documents, _own_documents)
+    registry.register(target, WorkerPortName.notification_outbox, _notification_outbox)
+    registry.register(target, WorkerPortName.interaction_index, _interaction_index)
+    registry.register(target, WorkerPortName.lifecycle_documents, _lifecycle_documents)
+    registry.register(target, WorkerPortName.policy_eval_backends, _policy_eval_backends)
+    registry.register(target, WorkerPortName.azure_workload_identity, _azure_workload_identity)

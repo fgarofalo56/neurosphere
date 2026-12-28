@@ -136,6 +136,7 @@ async def build_connector_runner(cfg: RuntimeConfig, lifetime: ClientLifetime) -
     backends = select_worker_backends(cfg.settings)
     _require_backend(backends, cfg, WorkerPortName.documents)
     _require_backend(backends, cfg, WorkerPortName.estate_stores)
+    _require_backend(backends, cfg, WorkerPortName.azure_workload_identity)  # Key Vault
     settings = RunnerSettings()
     options = ConnectorConfigSettings()
     customer = cfg.customer_id

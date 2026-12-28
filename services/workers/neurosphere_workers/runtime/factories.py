@@ -90,6 +90,7 @@ from neurosphere_core.lifecycle.settings import LifecycleSettings
 from neurosphere_core.objectstore import ObjectStore
 from neurosphere_core.platform.errors import PortUnavailableError
 from neurosphere_core.platform.registry import PortName
+from neurosphere_core.platform.target import DeploymentTarget
 from neurosphere_core.pricing import InMemoryPriceSnapshotStore
 from neurosphere_core.pricing.models import PriceSnapshot
 from neurosphere_core.scope import IdentityScope
@@ -656,7 +657,7 @@ async def build_notifications(cfg: RuntimeConfig, lifetime: ClientLifetime) -> R
     """The ``notifications`` role (PRP-107); its builder is imported lazily, as above."""
     from neurosphere_workers.notifications.builder import build_notifications as _build
 
-    _require_backend(cfg, WorkerPortName.documents)
+    _require_backend(cfg, WorkerPortName.azure_workload_identity)
     return await _build(cfg, lifetime)
 
 
@@ -998,6 +999,8 @@ def _lifecycle_storage_configured(cfg: RuntimeConfig | None) -> bool:
     """Cosmos is reachable by configuration: the emulator locally, else an account name."""
     if cfg is None:
         return False
+    if cfg.settings.platform is not DeploymentTarget.AZURE:
+        return True  # the platform's database is named by its own settings
     return cfg.settings.env == "local" or bool(cfg.store.cosmos_account)
 
 
@@ -1024,11 +1027,19 @@ def _lifecycle_targets(
     interaction_index, interaction_blobs = _store(
         cfg, WorkerPortName.interaction_backends, cosmos, lifetime=lifetime
     )
+    catalog_documents, ledger_documents = _store(
+        cfg,
+        WorkerPortName.lifecycle_documents,
+        cosmos,
+        db=db,
+        cloud=cfg.cloud,
+        customer_id=cfg.customer_id,
+    )
     return build_targets(
         cloud=cfg.cloud,
         customer_id=cfg.customer_id,
-        catalog_container=db.get_container_client(_CATALOG_CONTAINER),
-        ledger_container=db.get_container_client(_LEDGER_CONTAINER),
+        catalog_backend=catalog_documents,
+        ledger_backend=ledger_documents,
         archive_container=archive,
         archive_name=ArchiveSettings().container,
         interaction_index=interaction_index,
@@ -1037,6 +1048,9 @@ def _lifecycle_targets(
 
 
 async def build_lifecycle(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
+    # Off Azure there is no Cosmos account to be missing: without this the role would idle.
+    if cfg is not None:
+        _require_backend(cfg, WorkerPortName.lifecycle_stores)
     if not _lifecycle_storage_configured(cfg):
         # Explicitly idle by configuration: reported `idle` with this reason on /healthz and
         # /readyz, never polling, and not counted against readiness.
@@ -1525,6 +1539,7 @@ def _require_backend(cfg: RuntimeConfig, port: AnyPort) -> None:
 
 async def build_gateway_poll(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     _require_backend(cfg, WorkerPortName.documents)
+    _require_backend(cfg, WorkerPortName.gateway_store)
     poll = await resolve_gateway_poll_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(poll, ConnectorIdle) or poll.unconfigured:
@@ -1650,6 +1665,7 @@ async def build_azure_monitor_ai(cfg: RuntimeConfig, lifetime: ClientLifetime) -
 
 async def build_foundry_discovery(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:
     _require_backend(cfg, WorkerPortName.documents)
+    _require_backend(cfg, WorkerPortName.azure_workload_identity)
     disc = await resolve_foundry_discovery_settings(cfg, lifetime)
     status_repo = cosmos_repository(lambda: _cosmos(cfg, lifetime), database=cfg.store.database)
     if isinstance(disc, ConnectorIdle) or disc.unconfigured:
@@ -2326,21 +2342,33 @@ def role_factories(
     builders: Mapping[str, RoleBuilder] = BUILDERS,
 ) -> dict[str, RoleFactory]:
     """One supervisor factory per role, bound to ``cfg``."""
-    return {name: partial(_refusing, builders[name], cfg, _ROLE_PORTS.get(name)) for name in roles}
+    return {
+        name: partial(_refusing, builders[name], cfg, _ROLE_PORTS.get(name, ())) for name in roles
+    }
 
 
-#: Roles whose builder module (not owned by the runtime) builds its own Azure clients: the port
-#: the platform must offer, checked here BEFORE the builder runs so a non-Azure platform refuses
-#: without reaching that module (the module keeps its construction until its own follow-up).
-_ROLE_PORTS: Final[Mapping[str, AnyPort]] = {
-    "detections": WorkerPortName.documents,
-    "policy_eval": WorkerPortName.documents,
-    "notifications": WorkerPortName.documents,
+#: What a platform must offer for a role whose builder module is not the runtime's, checked here
+#: BEFORE the builder runs so a platform without it refuses without reaching that module:
+#: ``detections`` builds Azure clients of its own, ``policy_eval`` needs its stores and
+#: ``notifications`` reads channel credentials from Key Vault.
+_ROLE_PORTS: Final[Mapping[str, tuple[AnyPort, ...]]] = {
+    "detections": (WorkerPortName.documents, WorkerPortName.azure_workload_identity),
+    "policy_eval": (WorkerPortName.policy_eval_backends,),
+    "notifications": (WorkerPortName.azure_workload_identity,),
+    # PRP-90: these read settings before they reach the store they miss off Azure (PRP-91).
+    "actions": (WorkerPortName.action_stores,),
+    "hitl_timers": (WorkerPortName.hitl_stores,),
+    "recommendations": (WorkerPortName.recommendation_store,),
+    "evaluation": (WorkerPortName.evaluation_store,),
+    "attestation": (WorkerPortName.hitl_stores,),
 }
 
 
 async def _refusing(
-    builder: RoleBuilder, cfg: RuntimeConfig, port: AnyPort | None, lifetime: ClientLifetime
+    builder: RoleBuilder,
+    cfg: RuntimeConfig,
+    ports: tuple[AnyPort, ...],
+    lifetime: ClientLifetime,
 ) -> RoleRunnable:
     """Run builder; a platform with no backend for a port ends the role as a config failure.
 
@@ -2349,7 +2377,7 @@ async def _refusing(
     log line, instead of restarting a role that can never build.
     """
     try:
-        if port is not None:
+        for port in ports:
             _require_backend(cfg, port)
         return await builder(cfg, lifetime)
     except PortUnavailableError as exc:

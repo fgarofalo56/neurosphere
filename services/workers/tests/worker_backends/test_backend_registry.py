@@ -28,7 +28,7 @@ from neurosphere_workers.runtime.backends import (
     WorkerPortName,
     select_worker_backends,
 )
-from neurosphere_workers.runtime.roles import RoleConfigError
+from neurosphere_workers.runtime.roles import ROLE_NAMES, RoleConfigError
 from neurosphere_workers.runtime.settings import AuthSettings, StoreSettings, WorkerSettings
 
 REWIRED_ROLES = ("ingestion", "projections", "aggregates", "lifecycle")
@@ -331,26 +331,24 @@ AZURE_CLIENT_CLASSES = (
     azure.identity.aio.DefaultAzureCredential,
     azure.storage.blob.aio.ContainerClient,
 )
-#: Roles that only the missing ``worker_documents`` port stops: each would build, or construct its
-#: own Cosmos client, if an adapter registered it.
-ROLES_GATED_BY_DOCUMENTS = (
-    "policy_eval",
-    "notifications",
-    "connector_runner",
-    "detections",
-    "gateway_poll",
-    "foundry_discovery",
+#: Every role but the three PRP-90 serves off Azure (ingestion, projections, aggregates). Each still
+#: misses a store (PRP-91) or needs the Azure identity, and must not build any Azure client.
+ROLES_STILL_REFUSED = tuple(
+    name for name in ROLE_NAMES if name not in ("ingestion", "projections", "aggregates")
 )
 
 
 @pytest.mark.parametrize("target", NON_AZURE)
-@pytest.mark.parametrize("role", (*REWIRED_ROLES, *ROLES_GATED_BY_DOCUMENTS))
+@pytest.mark.parametrize("role", ROLES_STILL_REFUSED)
 async def test_a_role_still_refuses_with_the_real_adapters_and_a_database(
-    monkeypatch: pytest.MonkeyPatch, target: DeploymentTarget, role: str
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, target: DeploymentTarget, role: str
 ) -> None:
-    """A registered ``worker_documents`` reads as "this platform can run the role" (the factories
-    check only that port), so no adapter may register it before every store of the roles exists
-    (PRP-90 and PRP-91)."""
+    """``worker_documents`` is registered now, so each of these roles is stopped by a port of
+    its own; with a complete database configuration none may reach an Azure constructor."""
+    if role == "recommendations":
+        monkeypatch.setenv("NS_WORKER_REC_SOURCE", "archive")
+    if role == "evaluation":
+        monkeypatch.setenv("NS_WORKER_EVAL_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(registry_module, "entry_points", entry_points)  # undo ``_env``
     for name in ("SCHEMA", "SSLMODE"):
         monkeypatch.delenv(f"NS_POSTGRES_{name}", raising=False)

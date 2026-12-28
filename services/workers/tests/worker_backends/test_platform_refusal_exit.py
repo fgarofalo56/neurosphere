@@ -15,6 +15,7 @@ import pytest
 from neurosphere_core.clients import ClientLifetime
 from neurosphere_core.cloud import Settings
 from neurosphere_core.platform import DeploymentTarget
+from neurosphere_core.platform import registry as registry_module
 from neurosphere_workers.runtime import __main__ as runtime_main
 from neurosphere_workers.runtime.factories import BUILDERS, RoleBuilder, RuntimeConfig
 from neurosphere_workers.runtime.roles import RoleConfigError
@@ -56,8 +57,11 @@ class _Steady:
 
 @pytest.mark.parametrize("target", NON_AZURE)
 async def test_a_role_without_a_backend_ends_the_process_non_zero(
-    target: DeploymentTarget, caplog: pytest.LogCaptureFixture
+    target: DeploymentTarget,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    monkeypatch.setattr(registry_module, "entry_points", lambda *, group: [])  # no adapter
     steady = _Steady()
 
     async def build_steady(cfg: RuntimeConfig, lifetime: ClientLifetime) -> RoleRunnable:

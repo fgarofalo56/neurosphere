@@ -32,7 +32,7 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal, get_args
 
 from neurosphere_core.errors import (
     InternalError,
@@ -53,6 +53,7 @@ __all__ = [
     "ETAG_FIELD",
     "MAX_PARTITIONS",
     "MAX_QUERY_LIMIT",
+    "Comparison",
     "Document",
     "Partition",
     "PgCollection",
@@ -67,6 +68,8 @@ __all__ = [
 Document = dict[str, Any]
 Partition = Mapping[str, str]
 Scalar = str | int | bool | None
+Comparison = Literal["<", "<=", ">", ">="]
+_COMPARISONS: Final = frozenset(get_args(Comparison))
 
 ETAG_FIELD: Final = "_etag"
 #: The ceiling of ``catalog.repo.backend.Query``.
@@ -95,12 +98,24 @@ class PgQuery:
     order: str | None = None
     descending: bool = False
     after: str | None = None
+    compare: tuple[tuple[str, Comparison, str], ...] = ()
+    """Range predicates on string fields, in code point order (as Cosmos compares strings). A
+    document whose field is absent or not a string never matches."""
+    present: tuple[str, ...] = ()
+    """Fields the document must carry (``IS_DEFINED``)."""
+    contains: tuple[tuple[str, Any], ...] = ()
+    """JSON containment: the field (an array or object) contains the given value."""
+    after_key: tuple[str, str] | None = None
+    """Keyset on ``(order field, id)``: continues strictly past that pair, so paging is loss-free
+    when the order field repeats."""
 
     def __post_init__(self) -> None:
         if not 1 <= self.limit <= MAX_QUERY_LIMIT:
             raise ValueError(f"limit must be in 1..{MAX_QUERY_LIMIT}")
-        if self.after is not None and self.order is None:
+        if (self.after is not None or self.after_key is not None) and self.order is None:
             raise ValueError("after requires order")
+        if any(op not in _COMPARISONS for _, op, _ in self.compare):
+            raise ValueError("unknown comparison")
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,7 +255,12 @@ class StatementBuilder:
             return f"({self._field(name)}) = 'null'::jsonb"
         return f"({self._field(name)}) = {args.add(value)}::jsonb"
 
-    def _select(self, args: _Args, scope: str, query: PgQuery) -> Statement:
+    def _text(self, name: str) -> str:
+        """The field as text in code point order."""
+        self._field(name)
+        return f'(t."doc" ->> \'{name}\') COLLATE "C"'
+
+    def _predicates(self, args: _Args, scope: str, query: PgQuery) -> list[str]:
         clauses = [scope, _LIVE]
         clauses += [self._equals(args, name, value) for name, value in query.eq]
         clauses += [
@@ -250,11 +270,26 @@ class StatementBuilder:
         if query.either:
             group = [self._equals(args, name, value) for name, value in query.either]
             clauses.append(f"({' OR '.join(group)})")
+        for name, op, value in query.compare:
+            clauses.append(f"jsonb_typeof({self._field(name)}) = 'string'")
+            clauses.append(f"{self._text(name)} {op} {args.add(value)}::text")
+        clauses += [f"({self._field(name)}) IS NOT NULL" for name in query.present]
+        clauses += [
+            f"({self._field(name)}) @> {args.add(value)}::jsonb" for name, value in query.contains
+        ]
+        return clauses
+
+    def _select(self, args: _Args, scope: str, query: PgQuery) -> Statement:
+        clauses = self._predicates(args, scope, query)
         ordering = ""
         if query.order is not None:
-            self._field(query.order)
-            key = f'(t."doc" ->> \'{query.order}\') COLLATE "C"'
+            key = self._text(query.order)
             clauses.append(f"{key} IS NOT NULL")
+            if query.after_key is not None:
+                value, last_id = (args.add(part) for part in query.after_key)
+                past = "<" if query.descending else ">"
+                pair = f'({key}, t."id" COLLATE "C")'
+                clauses.append(f"{pair} {past} ({value}::text, {last_id}::text)")
             if query.after is not None:
                 after = args.add(query.after)
                 clauses.append(f"{key} {'<' if query.descending else '>'} {after}::text")
@@ -365,15 +400,40 @@ class StatementBuilder:
         )
         return Statement(sql, tuple(args.values))
 
-    def query(self, partition: Partition, query: PgQuery) -> Statement:
-        args = _Args()
-        scope = " AND ".join(
+    def _scope(self, args: _Args, partition: Partition) -> str:
+        return " AND ".join(
             f't."{column}" = {args.add(value)}'
             for column, value in zip(
                 self.table.partition_columns, self.partition_values(partition), strict=True
             )
         )
-        return self._select(args, scope, query)
+
+    def query(self, partition: Partition, query: PgQuery) -> Statement:
+        args = _Args()
+        return self._select(args, self._scope(args, partition), query)
+
+    def count(self, partition: Partition, query: PgQuery) -> Statement:
+        """One row, ``total``: the matching documents of one partition. ``limit`` and ordering
+        are ignored."""
+        args = _Args()
+        clauses = self._predicates(args, self._scope(args, partition), query)
+        sql = (
+            f'SELECT count(*) AS "total" FROM {self._from}'  # noqa: S608 - fixed fragments
+            f" WHERE {' AND '.join(clauses)}"
+        )
+        return Statement(sql, tuple(args.values))
+
+    def query_customer(self, customer_id: str, query: PgQuery) -> Statement:
+        """Every partition of one customer, for tables partitioned on the customer first."""
+        if self.table.partition_columns[0] != "customer_id":
+            raise ValueError("the table is not partitioned by customer")
+        args = _Args()
+        customer = args.add(_checked_text(customer_id, "customer_id", REASON_PARTITION))
+        return self._select(args, f't."customer_id" = {customer}', query)
+
+    def query_everything(self, query: PgQuery) -> Statement:
+        """Every partition. Only for the reads a store Protocol declares as global."""
+        return self._select(_Args(), "true", query)
 
     def query_partitions(self, partitions: Sequence[Partition], query: PgQuery) -> Statement:
         """``query`` over an explicit, non-empty list of partitions, each fully bound."""
@@ -594,6 +654,22 @@ class PgCollection(_Operations):
         domains of a scope). Refuses an empty list: an empty scope is the caller's answer to give.
         """
         return await self._run_query(self._statements.query_partitions(partitions, query))
+
+    async def count(self, partition: Partition, query: PgQuery) -> int:
+        """How many documents of one partition match; no document is read into the process."""
+        return int((await self._fetch(self._statements.count(partition, query)))[0]["total"])
+
+    async def query_customer(self, customer_id: str, query: PgQuery) -> list[Document]:
+        """Every partition of one customer (requires ``allow_cross_partition``)."""
+        if not self._allow_cross_partition:
+            raise ValueError("this collection does not allow cross-partition queries")
+        return await self._run_query(self._statements.query_customer(customer_id, query))
+
+    async def query_everything(self, query: PgQuery) -> list[Document]:
+        """Every customer (requires ``allow_cross_partition``). Never serve a caller's scope."""
+        if not self._allow_cross_partition:
+            raise ValueError("this collection does not allow cross-partition queries")
+        return await self._run_query(self._statements.query_everything(query))
 
     async def query_across_partitions(
         self, *, cloud: str, customer_id: str, query: PgQuery

@@ -15,10 +15,11 @@ import logging
 from typing import TYPE_CHECKING, Final
 
 from neurosphere_contracts.admin.v1.connector_config import ConnectorConfig
-from neurosphere_core.admin import AdminConfigRepository, CosmosAdminConfigRepository
+from neurosphere_core.admin import AdminConfigRepository
 from neurosphere_core.clients import ClientLifetime, create_cosmos_client
 from neurosphere_core.errors import DependencyTransientError, InvalidSchemaError
 
+from neurosphere_workers.runtime.backends import WorkerPortName, select_worker_backends
 from neurosphere_workers.runtime.backoff import BackoffPolicy, Sleep, retry_with_backoff
 
 if TYPE_CHECKING:
@@ -55,13 +56,17 @@ def _not_retryable(exc: Exception) -> bool:
 
 
 def open_repository(cfg: RuntimeConfig, lifetime: ClientLifetime) -> AdminConfigRepository:
-    """The ``admin_config`` repository on a Cosmos client of this deployment (raises if none)."""
-    client = create_cosmos_client(cfg.settings, lifetime=lifetime, account=cfg.store.cosmos_account)
-    return CosmosAdminConfigRepository.from_client(
-        client,
+    """The ``admin_config`` repository on a client of this platform (raises if none)."""
+    repository: AdminConfigRepository = select_worker_backends(cfg.settings).port(
+        WorkerPortName.admin_config,
+        cfg.settings,
+        lifetime=lifetime,
         database=cfg.store.database,
-        cloud=cfg.cloud,  # type: ignore[arg-type]
+        cosmos_account=cfg.store.cosmos_account,
+        cloud=cfg.cloud,
+        client_factory=create_cosmos_client,
     )
+    return repository
 
 
 def log_store_unavailable(kind: str) -> None:

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from neurosphere_core.audit import AuditRepository
-from neurosphere_core.catalog.lifecycle_delete import CatalogLifecycleBackend, catalog_target
+from neurosphere_core.catalog.lifecycle_delete import CatalogLifecycleBackend
 from neurosphere_core.catalog.partitioning import PartitionKeyShape
 from neurosphere_core.interactions.blob_content import ContentBackend
 from neurosphere_core.interactions.cosmos_index import IndexBackend
@@ -22,8 +22,9 @@ from neurosphere_core.interactions.lifecycle_delete import (
     InteractionLifecycleBackend,
     interaction_target,
 )
-from neurosphere_core.ledger.lifecycle_delete import LedgerLifecycleBackend, ledger_target
+from neurosphere_core.ledger.lifecycle_delete import LedgerLifecycleBackend
 from neurosphere_core.lifecycle import LifecycleEngine, TargetRegistry
+from neurosphere_core.lifecycle.adapters import CatalogTarget, DocumentBackend, LedgerTarget
 from neurosphere_core.lifecycle.archive_backend import (
     ArchiveContainer,
     ArchiveLifecycleBackend,
@@ -72,6 +73,8 @@ def build_targets(
     interaction_index: IndexBackend | None = None,
     interaction_blobs: ContentBackend | None = None,
     interaction_name: str = "interaction_index",
+    catalog_backend: DocumentBackend | None = None,
+    ledger_backend: DocumentBackend | None = None,
 ) -> TargetRegistry:
     """Register the catalog, ledger, archive and interaction targets that have a store behind them.
 
@@ -82,19 +85,18 @@ def build_targets(
     """
     registry = TargetRegistry()
     if catalog_container is not None:
-        backend = CatalogLifecycleBackend(
+        catalog_backend = CatalogLifecycleBackend(
             catalog_container,
             shape=PartitionKeyShape.FLAT_DOMAIN,
             cloud=cloud,
             customer_id=customer_id,
         )
-        registry.register(catalog_target(catalog_name, backend))
+    if catalog_backend is not None:
+        registry.register(CatalogTarget(catalog_name, catalog_backend))
     if ledger_container is not None:
-        registry.register(
-            ledger_target(
-                ledger_name, LedgerLifecycleBackend(ledger_container, customer_id=customer_id)
-            )
-        )
+        ledger_backend = LedgerLifecycleBackend(ledger_container, customer_id=customer_id)
+    if ledger_backend is not None:
+        registry.register(LedgerTarget(ledger_name, ledger_backend))
     if archive_container is not None:
         registry.register(
             archive_target(
